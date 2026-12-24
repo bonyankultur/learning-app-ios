@@ -52,7 +52,10 @@ final class ManualLoginTests: XCTestCase {
         XCTAssertEqual(app.buttons["TabBar.dashboardTab"].waitForExistence(timeout: 120), true, "No dashboard after login")
         // From here on, each missing part is reported, and the other pictures are still taken.
         continueAfterFailure = true
-        wait(seconds: 15)
+        for _ in 1...10 where !answerNotificationQuestion() {
+            wait(seconds: 2)
+        }
+        wait(seconds: 5)
         keepPicture("1-dashboard")
 
         openCourse(named: "Klass 6", picture: "2-class")
@@ -132,7 +135,11 @@ final class ManualLoginTests: XCTestCase {
             wait(seconds: 3)
         }
         XCTAssertEqual(allowButton.exists, true, "No allow page")
-        allowButton.tap()
+        // On a slow Mac, a press can come before the page listens to it.
+        for _ in 1...6 where allowButton.exists {
+            allowButton.tap()
+            wait(seconds: 10)
+        }
     }
 
     /// On a slow Mac, a tap can come before the page listens to it. So it is repeated until the field has the focus.
@@ -155,6 +162,15 @@ final class ManualLoginTests: XCTestCase {
             }
         }
         return false
+    }
+
+    /// Refuses notifications, because the question covers the dashboard. Returns true when it was asked.
+    private func answerNotificationQuestion() -> Bool {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let refuse = button(in: springboard.buttons, labels: ["Don’t Allow", "Don't Allow", "Tillåt inte"])
+        guard refuse.exists else { return false }
+        refuse.tap()
+        return true
     }
 
     private func openCourse(named name: String, picture: String) {

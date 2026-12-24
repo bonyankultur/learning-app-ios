@@ -1,0 +1,98 @@
+# Builds the Student app for a real iPhone, without a signature.
+#
+# An iPhone refuses an unsigned app. The signature is added later, outside GitHub,
+# so that no signing key or profile ever reaches this public repository. The
+# result holds only this repository's code and its public packages.
+name: iPhone build, unsigned
+
+# Started by hand only, because a build takes a long time.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-build
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  student:
+    name: Student app
+    # Standard Macs are free for public repositories only.
+    if: ${{ !github.event.repository.private }}
+    # Keep the plain label. The "-large" and "-xlarge" Macs always cost money.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: 1
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the machine
+        run: |
+          mkdir -p "$RUNNER_TEMP/output"
+          df -h /
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Generate the Xcode projects
+        run: |
+          make provision-ci
+          make sync-ci
+
+      - name: Download the Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -workspace Canvas.xcworkspace \
+            -scheme Student \
+            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -onlyUsePackageVersionsFromResolvedFile
+
+      - name: Build the app
+        run: |
+          xcodebuild build \
+            -workspace Canvas.xcworkspace \
+            -scheme Student \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -showBuildTimingSummary \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee "$RUNNER_TEMP/output/build.log" \
+            | xcbeautify --quiet
+
+      - name: Show what the build used
+        if: always()
+        run: |
+          df -h /
+          sysctl vm.swapusage
+          sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" 2>/dev/null || true
+
+      # ditto keeps the links and file rights that the frameworks need.
+      - name: Pack the app
+        run: |
+          app="$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos/Student.app"
+          du -sh "$app"
+          lipo -archs "$app/Student"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/output/Student-unsigned.zip"
+
+      - name: Keep the app and the build log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-build
+          path: ${{ runner.temp }}/output/
+          retention-days: 1
+          if-no-files-found: warn
