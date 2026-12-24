@@ -87,6 +87,18 @@ class CacheManagerTests: CoreTestCase {
         XCTAssertEqual(environment.userDefaults?.showGradesOnDashboard, true)
     }
 
+    func test_clear_shouldKeepWaitingCrashReports() {
+        let folder = URL.Directories.caches.appendingPathComponent("io.sentry")
+        let report = write("some report", in: folder)
+        let cache = write("some cache", in: URL.Directories.caches)
+
+        CacheManager.clear()
+
+        XCTAssertEqual(FileManager.default.fileExists(atPath: report.path), true)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: cache.path), false)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
     func testClearRNAsyncStorage() {
         let asyncStorage = URL.Directories.documents.appendingPathComponent("RCTAsyncLocalStorage_V1")
         try? FileManager.default.createDirectory(at: asyncStorage, withIntermediateDirectories: true)

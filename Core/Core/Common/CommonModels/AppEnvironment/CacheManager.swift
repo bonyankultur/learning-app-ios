@@ -73,12 +73,15 @@ public class CacheManager {
     }
 
     public static func clearCaches() {
-        clearDirectory(URL.Directories.caches(appGroup: nil))
+        // The crash package keeps its waiting reports here. Each new version clears the caches at its first start,
+        // and without this exception a crash of that first session is lost.
+        clearDirectory(URL.Directories.caches(appGroup: nil), excludingPaths: ["io.sentry", "SentryCrash"])
         clearDirectory(URL.Directories.caches(appGroup: Bundle.main.appGroupID()))
     }
 
     public static func clearLibrary() {
-        clearDirectory(URL.Directories.library)
+        // The caches are inside this folder, and clearCaches() decides about them.
+        clearDirectory(URL.Directories.library, excludingPaths: ["Caches"])
     }
 
     public static func clearRNAsyncStorage() {
