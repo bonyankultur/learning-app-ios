@@ -90,7 +90,10 @@ class CourseDetailsViewModelTests: CoreTestCase {
     func test_state_whenCourseIsClass_shouldNameSyllabusAsImportantInfo() {
         api.mock(GetCourse(courseID: "1"), value: .make(course_code: "some code"))
         api.mock(GetContextTabs(context: .course("1")), value: [.make(id: "syllabus", label: "some label")])
-        api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
+        api.mock(GetContextPermissions(context: .course("1"), permissions: [.useStudentView]), value: .make(use_student_view: false))
+        // The answer must come after the request, as from a real server. Else the page waits for it forever.
+        let toolsRequest = api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
+        toolsRequest.suspend()
         api.mock(GetDashboardCards(), value: [
             .make(assetString: "course_1", courseCode: "some code", id: "1", isHomeroom: true)
         ])
@@ -98,6 +101,7 @@ class CourseDetailsViewModelTests: CoreTestCase {
         let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
 
         testee.viewDidAppear()
+        toolsRequest.resume()
         drainMainQueue()
 
         guard case .data(let cells) = testee.state else { return XCTFail("Unexpected state") }
@@ -111,11 +115,15 @@ class CourseDetailsViewModelTests: CoreTestCase {
             .make(id: "modules", label: "some modules"),
             .make(id: "people", label: "some people")
         ])
-        api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
+        api.mock(GetContextPermissions(context: .course("1"), permissions: [.useStudentView]), value: .make(use_student_view: false))
+        // The answer must come after the request, as from a real server. Else the page waits for it forever.
+        let toolsRequest = api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
+        toolsRequest.suspend()
         AppEnvironment.shared.app = .student
         let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
 
         testee.viewDidAppear()
+        toolsRequest.resume()
         drainMainQueue()
 
         guard case .data(let cells) = testee.state else { return XCTFail("Unexpected state") }
