@@ -3,6 +3,7 @@
 
 The public code has no school in it. A school keeps this folder private, and runs this before it signs the app:
   school.json              {"name": ..., "version": ..., "build": ..., "login": {...}}   login: see SchoolLogin.swift
+                           "crash_reports": address of the school's Sentry project, "environment": see SchoolTelemetry.swift
   icon-120.png and icon-152.png, icon-167.png, icon-180.png
   SchoolLogo@3x.png        for the start page, 200 points wide. SchoolLogoDark@3x.png is for dark mode.
   SchoolSymbol@3x.png      for the loading page, 96 points wide. SchoolSymbolDark@3x.png is for dark mode.
@@ -59,6 +60,8 @@ def dress(app, folder):
                 CFBundleVersion=str(school["build"]), CFBundleShortVersionString=school["version"])
     if "login" in school:
         info["SchoolLogin"] = school["login"]
+    if "crash_reports" in school:
+        info.update(SentryDSN=school["crash_reports"], SentryEnvironment=school["environment"])
     # No link from outside may open a login here, and the first system screen stays plain.
     for key in ("CFBundleURLTypes", "UILaunchStoryboardName", "NSUserActivityTypes"):
         info.pop(key, None)

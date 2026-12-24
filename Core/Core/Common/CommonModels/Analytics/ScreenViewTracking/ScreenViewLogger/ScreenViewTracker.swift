@@ -35,6 +35,7 @@ class ScreenViewTrackerLive: ScreenViewTracker {
 
     func startTrackingTimeOnViewController() {
         startDate = Clock.now
+        SchoolTelemetry.screen(parameters.eventName)
     }
 
     func stopTrackingTimeOnViewController() {

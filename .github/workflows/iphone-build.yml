@@ -45,6 +45,13 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      # The app is for children. A fault in the filter of the crash reports stops the build in its first seconds.
+      - name: Check the privacy filter
+        run: |
+          xcrun swiftc Core/Core/Common/CommonModels/Analytics/Telemetry/TelemetryScrubber.swift \
+            scripts/telemetry-check/main.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check"
+
       - name: Generate the Xcode projects
         run: |
           make provision-ci
@@ -88,6 +95,13 @@ jobs:
           du -sh "$app"
           lipo -archs "$app/Student"
           ditto -c -k --keepParent "$app" "$RUNNER_TEMP/output/Student-unsigned.zip"
+          # The names and lines of the code, so that a crash report can be read.
+          mkdir "$RUNNER_TEMP/symbols"
+          find "$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos" -maxdepth 1 \
+            \( -name 'Student.app.dSYM' -o -name 'Core.framework.dSYM' -o -name 'TeacherKit.framework.dSYM' -o -name 'ParentKit.framework.dSYM' \) \
+            -exec cp -R {} "$RUNNER_TEMP/symbols/" \;
+          du -sh "$RUNNER_TEMP/symbols"/*
+          ditto -c -k "$RUNNER_TEMP/symbols" "$RUNNER_TEMP/output/symbols.zip"
 
       - name: Keep the app and the build log
         if: always()

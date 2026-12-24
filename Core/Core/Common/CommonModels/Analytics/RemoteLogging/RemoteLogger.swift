@@ -24,7 +24,7 @@ public protocol RemoteLogHandler: AnyObject {
 }
 
 /// This entity encapsulates methods that log debug data for developers to make crash / error debugging easier.
-/// This copy sets no `handler`, so nothing leaves the phone. A crash service of our own can be connected there.
+/// `SchoolTelemetry` is the `handler`, in builds that the school connects to its own crash service.
 public struct RemoteLogger {
     public static var shared: RemoteLogger = RemoteLogger()
 
