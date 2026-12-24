@@ -114,32 +114,6 @@ extension APIVerifyClient {
 }
 #endif
 
-// Not documented in canvas rest api
-struct GetMobileVerifyRequest: APIRequestable {
-    typealias Response = APIVerifyClient
-
-    let domain: String
-
-    var path: String {
-        if let overrideUrl = ProcessInfo.processInfo.environment["OVERRIDE_MOBILE_VERIFY_URL"] {
-            return overrideUrl
-        }
-        return MobileVerify.strategy.urlString
-    }
-
-    var query: [APIQueryItem] {
-        return [.value("domain", domain)]
-    }
-    var cachePolicy: URLRequest.CachePolicy {
-        return .reloadIgnoringLocalAndRemoteCacheData
-    }
-    let headers: [String: String?] = [
-        HttpHeader.accept: "application/json",
-        HttpHeader.authorization: nil
-    ]
-    let shouldAddNoVerifierQuery = false
-}
-
 // https://canvas.instructure.com/doc/api/file.oauth_endpoints.html#post-login-oauth2-token
 struct PostLoginOAuthRequest: APIRequestable {
     typealias Response = APIOAuthToken

@@ -96,6 +96,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
             LoginSession.add(fakeStudent)
         }
 
+        SchoolLogin.current?.forgetOtherServers()
         if let session = LoginSession.mostRecent {
             window?.rootViewController = LoadingViewController.create()
             window?.makeKeyAndVisible()
@@ -640,9 +641,8 @@ extension StudentAppDelegate {
 
 extension StudentAppDelegate {
     @objc @discardableResult func openURL(_ url: URL, userInfo: [String: Any]? = nil) -> Bool {
-        if LoginSession.mostRecent == nil, let host = url.host {
+        if LoginSession.mostRecent == nil, url.host != nil {
             let loginNav = LoginNavigationController.create(loginDelegate: self, app: .student)
-            loginNav.login(host: host)
             window?.rootViewController = loginNav
             RemoteLogger.shared.logBreadcrumb(route: "/login", viewController: window?.rootViewController)
         }
@@ -766,17 +766,6 @@ extension StudentAppDelegate: LoginDelegate {
 
 extension StudentAppDelegate {
     func application(_: UIApplication, continue userActivity: NSUserActivity, restorationHandler _: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
-        if userActivity.activityType == NSUserActivityTypeBrowsingWeb, let url = userActivity.webpageURL, let login = GetSSOLogin(url: url, app: .student) {
-            window?.rootViewController = LoadingViewController.create()
-            login.fetch(environment: environment) { [weak self] session, error in
-                guard let session = session, error == nil else {
-                    self?.changeUser()
-                    return
-                }
-                self?.userDidLogin(session: session)
-            }
-            return true
-        }
         if let path = userActivity.userInfo?["url"] as? String, let url = URL(string: path) {
             return openURL(url)
         }

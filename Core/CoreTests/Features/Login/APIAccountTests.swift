@@ -55,17 +55,6 @@ class APIAccountResultTests: XCTestCase {
         XCTAssertEqual("so much whitespace", result.name)
     }
 
-    func testGetAccountsSearchRequest() {
-        XCTAssertEqual(GetAccountsSearchRequest(searchTerm: "").path, "https://sso.canvaslms.com/api/v1/accounts/search")
-        XCTAssertEqual(GetAccountsSearchRequest(searchTerm: "abcd").queryItems, [
-            URLQueryItem(name: "per_page", value: "100"),
-            URLQueryItem(name: "search_term", value: "abcd")
-        ])
-        XCTAssertEqual(GetAccountsSearchRequest(searchTerm: "").headers, [
-            HttpHeader.authorization: nil
-        ])
-    }
-
     func testAccountResultsQueryBasedSorting() {
         let results: [APIAccountResult] = [
             .make(name: "Boston University", domain: "bu.edu"),

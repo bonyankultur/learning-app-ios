@@ -441,9 +441,8 @@ extension TeacherAppDelegate: RemoteLogHandler {
 
 extension TeacherAppDelegate {
     @objc @discardableResult func openURL(_ url: URL, userInfo: [String: Any]? = nil) -> Bool {
-        if LoginSession.mostRecent == nil, let host = url.host {
+        if LoginSession.mostRecent == nil, url.host != nil {
             let loginNav = LoginNavigationController.create(loginDelegate: self, app: .teacher)
-            loginNav.login(host: host)
             window?.rootViewController = loginNav
             RemoteLogger.shared.logBreadcrumb(route: "/login", viewController: window?.rootViewController)
         }
@@ -478,17 +477,6 @@ extension TeacherAppDelegate {
 
 extension TeacherAppDelegate {
     func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
-        if userActivity.activityType == NSUserActivityTypeBrowsingWeb, let url = userActivity.webpageURL, let login = GetSSOLogin(url: url, app: .teacher) {
-            window?.rootViewController = LoadingViewController.create()
-            login.fetch(environment: environment) { [weak self] session, error in
-                guard let session = session, error == nil else {
-                    self?.changeUser()
-                    return
-                }
-                self?.userDidLogin(session: session)
-            }
-            return true
-        }
         return false
     }
 }

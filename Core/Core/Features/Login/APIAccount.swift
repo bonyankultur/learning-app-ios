@@ -86,21 +86,3 @@ extension APIAccountResult {
     }
 }
 #endif
-
-// https://canvas.instructure.com/doc/api/account_domain_lookups.html#method.account_domain_lookups.search
-public struct GetAccountsSearchRequest: APIRequestable {
-    public typealias Response = [APIAccountResult]
-
-    public let searchTerm: String
-
-    public let path = API.loginURLString(path: "/api/v1/accounts/search")
-    public var query: [APIQueryItem] {
-        return [
-            .perPage(100),
-            .value("search_term", searchTerm)
-        ]
-    }
-    public let headers: [String: String?] = [
-        HttpHeader.authorization: nil
-    ]
-}

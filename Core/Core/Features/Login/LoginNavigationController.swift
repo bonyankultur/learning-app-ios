@@ -18,13 +18,15 @@
 
 import UIKit
 
-public class LoginNavigationController: UINavigationController {
+public class LoginNavigationController: UINavigationController, UINavigationControllerDelegate {
     weak var loginDelegate: LoginDelegate?
     var app: App = .student
 
     public static func create(loginDelegate: LoginDelegate, fromLaunch: Bool = false, app: App) -> LoginNavigationController {
-        let startView = LoginStartViewController.create(loginDelegate: loginDelegate, fromLaunch: fromLaunch, app: app, offlineModeInteractor: OfflineModeAssembly.make())
-        let controller = LoginNavigationController(rootViewController: startView)
+        weak var navigation: LoginNavigationController?
+        let startView = SchoolStartView(school: .current) { navigation?.logIn() }
+        let controller = LoginNavigationController(rootViewController: CoreHostingController(startView))
+        navigation = controller
         controller.app = app
         controller.loginDelegate = loginDelegate
         return controller
@@ -36,13 +38,26 @@ public class LoginNavigationController: UINavigationController {
             navigationBar.useStyle(.global)
         }
         isNavigationBarHidden = true
+        delegate = self
     }
 
-    public func login(host: String) {
-        viewControllers = [
-            LoginStartViewController.create(loginDelegate: loginDelegate, fromLaunch: false, app: app, offlineModeInteractor: OfflineModeAssembly.make()),
-            LoginFindSchoolViewController.create(loginDelegate: loginDelegate, method: .normalLogin),
-            LoginWebViewController.create(host: host, loginDelegate: loginDelegate, method: .normalLogin)
-        ]
+    /// The start page has no bar, also when the person comes back from the login page.
+    public func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
+        setNavigationBarHidden(viewController === viewControllers.first, animated: animated)
+    }
+
+    /// The web page takes its server from `SchoolLogin`, so it cannot open another one.
+    private func logIn() {
+        if OfflineModeAssembly.make().isNetworkOffline() {
+            return UIAlertController.showItemNotAvailableInOfflineAlert()
+        }
+        pushViewController(LoginWebViewController.create(loginDelegate: loginDelegate, method: .normalLogin), animated: true)
+    }
+}
+
+public extension UIWindow {
+
+    var isShowingLoginStartViewController: Bool {
+        (rootViewController as? LoginNavigationController)?.viewControllers.count == 1
     }
 }

@@ -45,7 +45,7 @@ final class SharedLoginTests: XCTestCase {
         // A second try starts logged in, if the first one failed after the login.
         if waitForLoginButton() {
             keepPicture("0-start")
-            app.buttons["LoginStart.lastLoginButton"].tap()
+            app.buttons["SchoolStart.logInButton"].tap()
             try logInOnWebPage()
         }
 
@@ -71,15 +71,15 @@ final class SharedLoginTests: XCTestCase {
 
     // MARK: - Private helpers
 
-    /// Gives the address and the key in the way a device manager does. A build for one school has them inside.
+    /// A signed build has the school's address and key inside. A debug build takes them from here.
     private func launchWithOneSchool() throws {
         let host = try environmentValue("TEST_SERVER_HOST")
         let id = try environmentValue("TEST_APP_KEY_ID")
         let secret = try environmentValue("TEST_APP_KEY_SECRET")
         app.launchArguments += [
-            "-com.apple.configuration.managed",
-            "<dict><key>enableLogin</key><true/><key>host</key><string>\(host)</string>"
-                + "<key>clientID</key><string>\(id)</string><key>clientSecret</key><string>\(secret)</string></dict>",
+            "-SchoolLogin",
+            "<dict><key>host</key><string>\(host)</string><key>clientID</key><string>\(id)</string>"
+                + "<key>clientSecret</key><string>\(secret)</string><key>color</key><string>#0F5C5C</string></dict>",
             "-AppleLanguages", "(sv)",
             "-AppleLocale", "sv_SE"
         ]
@@ -88,7 +88,7 @@ final class SharedLoginTests: XCTestCase {
 
     /// Returns false when the first page opens instead, because someone is logged in already.
     private func waitForLoginButton() -> Bool {
-        let loginButton = app.buttons["LoginStart.lastLoginButton"]
+        let loginButton = app.buttons["SchoolStart.logInButton"]
         for _ in 1...90 where !loginButton.exists || !loginButton.isHittable {
             if isLoggedIn { return false }
             wait(seconds: 1)

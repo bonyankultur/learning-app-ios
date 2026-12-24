@@ -33,12 +33,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         case timeout
 
         public var text: Text {
-            switch self {
-            case .invalidDomain:
-                return Text("Go back and make sure you entered a valid institution name.", bundle: .core)
-            case .timeout:
-                return Text("We received no response from the institution.\nGo back and make sure you entered a valid institution name.", bundle: .core)
-            }
+            Text("There was an unexpected error. Please try again.", bundle: .core)
         }
     }
 
@@ -71,16 +66,16 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
 
     public static func create(
         authenticationProvider: String? = nil,
-        host: String,
         mdmLogin: MDMLogin? = nil,
         loginDelegate: LoginDelegate?,
         method: AuthenticationMethod,
         pairingCode: String? = nil
     ) -> LoginWebViewController {
         let controller = LoginWebViewController()
-        controller.title = host
         controller.authenticationProvider = authenticationProvider
-        controller.host = host
+        let school = SchoolLogin.current
+        controller.host = school?.host ?? ""
+        controller.mobileVerifyModel = school?.client
         controller.mdmLogin = mdmLogin
         controller.loginDelegate = loginDelegate
         controller.method = method
@@ -98,21 +93,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         setupProgressView()
         setupIndeterminateLoadingIndicator()
 
-        // Manual OAuth provided mobileVerifyModel
-        if let mobileVerifyModel {
-            // Modify the title to include the url scheme to easily catch http/https errors.
-            // With one school, the address says nothing to the person.
-            title = MDMManager.shared.oauthClient == nil ? mobileVerifyModel.base_url?.absoluteString : nil
-            return loadLoginWebRequest()
-        }
-
-        // Lookup OAuth from mobile verify
-        task?.cancel()
-        task = API().makeRequest(GetMobileVerifyRequest(domain: host)) { [weak self] (response, _, _) in performUIUpdate {
-            self?.mobileVerifyModel = response
-            self?.task = nil
-            self?.loadLoginWebRequest()
-        } }
+        loadLoginWebRequest()
     }
 
     public override func viewWillAppear(_ animated: Bool) {

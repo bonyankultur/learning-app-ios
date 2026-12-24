@@ -63,7 +63,7 @@ class LoginAgainViewModel {
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
         Future { promise in
-            let controller = LoginWebViewController.create(host: host, loginDelegate: nil, method: .normalLogin)
+            let controller = LoginWebViewController.create(loginDelegate: nil, method: .normalLogin)
             controller.loginCompletion = { [unowned controller] newSession in
                 router.dismiss(controller) {
                     promise(.success(newSession))

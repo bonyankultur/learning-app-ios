@@ -23,15 +23,9 @@ import TestsFoundation
 class LoginNavigationControllerTests: CoreTestCase {
     lazy var controller = LoginNavigationController.create(loginDelegate: self, fromLaunch: false, app: .student)
 
-    func testLogin() {
-        controller.view.layoutIfNeeded()
-        XCTAssert(controller.viewControllers.first is LoginStartViewController)
-        XCTAssertTrue(controller.isNavigationBarHidden)
-
-        controller.login(host: "canvas.instructure.com")
-        XCTAssert(controller.viewControllers[0] is LoginStartViewController)
-        XCTAssert(controller.viewControllers[1] is LoginFindSchoolViewController)
-        XCTAssertEqual((controller.viewControllers[2] as? LoginWebViewController)?.host, "canvas.instructure.com")
+    func test_create_shouldShowOnlyStartPage() {
+        XCTAssertEqual(controller.viewControllers.count, 1)
+        XCTAssertEqual(controller.viewControllers.first is CoreHostingController<SchoolStartView>, true)
     }
 }
 
