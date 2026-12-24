@@ -207,7 +207,7 @@ final class ComposeMessageViewModel: ObservableObject {
         selectedRecipients.value.removeAll()
 
         if let context = selectedContext?.context, autoTeacherSelect {
-            selectedRecipients.send([.init(id: "\(context.canvasContextID)_teachers", name: String(localized: "Teachers"), avatarURL: nil)])
+            selectedRecipients.send([.init(id: "\(context.canvasContextID)_teachers", name: String(localized: "Teachers", bundle: .core), avatarURL: nil)])
         }
         getRecipients()
         closeCourseSelectorDelayed(viewController)

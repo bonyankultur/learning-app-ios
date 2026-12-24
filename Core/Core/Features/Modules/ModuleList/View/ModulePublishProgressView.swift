@@ -54,7 +54,7 @@ struct ModulePublishProgressView: View {
         case .allModulesAndItems:
             String(localized: "All Modules and Items", bundle: .core)
         case .allModules:
-            String(localized: "All Modules")
+            String(localized: "All Modules", bundle: .core)
         case .selectedModuleAndItems:
             String(localized: "Selected Module and Items", bundle: .core)
         case .selectedModule:

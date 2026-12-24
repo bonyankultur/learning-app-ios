@@ -40,7 +40,7 @@ private struct OccurrencesCountInputAlertViewModifier: ViewModifier {
             .alert(String(localized: "Number of Occurrences", bundle: .core),
                    isPresented: $isPresented) {
 
-                TextField("Occurrences", text: $inputModel.text)
+                TextField(String(localized: "Occurrences", bundle: .core), text: $inputModel.text)
                     .keyboardType(.asciiCapableNumberPad)
 
                 Button(role: .cancel, action: {

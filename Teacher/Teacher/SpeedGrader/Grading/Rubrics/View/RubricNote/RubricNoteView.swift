@@ -29,7 +29,7 @@ struct RubricNoteView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Rubric Note")
+            Text("Rubric Note", bundle: .teacher)
                 .font(.semibold14)
                 .foregroundStyle(Color.textDark)
                 .accessibilityHidden(true)

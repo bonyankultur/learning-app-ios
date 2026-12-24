@@ -38,7 +38,7 @@ struct RubricNoteCommentEditView: View {
     }
 
     var body: some View {
-        TextField("Note", text: $text, axis: .vertical)
+        TextField(String(localized: "Note", bundle: .teacher), text: $text, axis: .vertical)
             .textFieldStyle(.plain)
             .font(.regular14)
             .lineLimit(3)

@@ -41,12 +41,12 @@ public struct InboxSettingsView: View {
         .navigationBarItems(trailing: doneButton)
         .navigationTitle(String(localized: "Inbox Signature", bundle: .core), style: .modal)
         .alert(String(localized: "Failed to load Inbox Settings", bundle: .core), isPresented: $viewModel.showFailedToLoadDialog) {
-            Button("Go back", role: .cancel) { viewModel.didTapBack.accept(controller) }
-            Button("Retry") { viewModel.didTapRefresh.accept(controller) }
+            Button(String(localized: "Go back", bundle: .core), role: .cancel) { viewModel.didTapBack.accept(controller) }
+            Button(String(localized: "Retry", bundle: .core)) { viewModel.didTapRefresh.accept(controller) }
         }
         .alert(String(localized: "Failed to save Inbox Settings", bundle: .core), isPresented: $viewModel.showFailedToSaveDialog) {
-            Button("OK", role: .cancel) { }
-            Button("Retry") { viewModel.didTapSave.accept(controller) }
+            Button(String(localized: "OK", bundle: .core), role: .cancel) { }
+            Button(String(localized: "Retry", bundle: .core)) { viewModel.didTapSave.accept(controller) }
         }
     }
 

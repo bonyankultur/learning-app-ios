@@ -60,8 +60,8 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         let vc = CoreHostingController(
             InteractivePanda(
                 scene: SpacePanda(),
-                title: Text("No syllabus"),
-                subtitle: Text("There is no syllabus to display.")
+                title: Text("No syllabus", bundle: .core),
+                subtitle: Text("There is no syllabus to display.", bundle: .core)
             )
         )
         vc.view.backgroundColor = .backgroundLightest
