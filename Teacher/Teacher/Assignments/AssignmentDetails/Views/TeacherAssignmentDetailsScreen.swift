@@ -357,7 +357,7 @@ extension TeacherAssignmentDetailsScreen {
         if isTeacherEnrollment {
             items.append(
                 UIBarButtonItemWithCompletion(
-                    title: "SpeedGrader", // not localized on purpose
+                    title: String(localized: "Grade submissions", bundle: .teacher),
                     image: .speedGraderLine,
                     actionHandler: {
                         env.router.route(
