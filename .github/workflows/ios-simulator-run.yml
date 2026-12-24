@@ -150,6 +150,9 @@ jobs:
       # working. CODE_SIGNING_ALLOWED=NO would remove both.
       - name: Build the app
         if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
+        env:
+          # The crash test also needs the names and lines of the code.
+          SYMBOLS: ${{ inputs.test == 'crash report' && 'dwarf-with-dsym' || 'dwarf' }}
         run: |
           xcodebuild build \
             -workspace Canvas.xcworkspace \
@@ -159,9 +162,15 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
             -onlyUsePackageVersionsFromResolvedFile \
             -showBuildTimingSummary \
+            DEBUG_INFORMATION_FORMAT="$SYMBOLS" \
             COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
+          if [[ "$SYMBOLS" == dwarf-with-dsym ]]; then
+            mkdir "$RUNNER_TEMP/symbols"
+            cp -R "$RUNNER_TEMP"/derived-data/Build/Products/Debug-iphonesimulator/{Student.app,Core.framework}.dSYM "$RUNNER_TEMP/symbols/"
+            ditto -c -k "$RUNNER_TEMP/symbols" "$RUNNER_TEMP/output/symbols.zip"
+          fi
           mkdir -p "$RUNNER_TEMP/app"
           cp -R "$RUNNER_TEMP/derived-data/Build/Products/Debug-iphonesimulator/Student.app" "$RUNNER_TEMP/app/"
           scripts/keep-swedish.sh "$RUNNER_TEMP/app/Student.app"
@@ -243,13 +252,16 @@ jobs:
           python3 scripts/telemetry-check/receiver.py "$RUNNER_TEMP/output/reports" &
           bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           xcrun simctl install "$SIMULATOR_ID" "$app"
-          SIMCTL_CHILD_SCHOOL_TELEMETRY_TEST=1 xcrun simctl launch "$SIMULATOR_ID" "$bundle_id"
-          sleep 40
+          pid=$(SIMCTL_CHILD_SCHOOL_TELEMETRY_TEST=1 xcrun simctl launch "$SIMULATOR_ID" "$bundle_id" | awk '{print $NF}')
+          # The first start is slow on a standard Mac, so wait until the app really stops.
+          for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 3; done
+          if kill -0 "$pid" 2>/dev/null; then echo "::error::The app did not crash"; exit 1; fi
           # A crash is sent at the next start.
           xcrun simctl launch "$SIMULATOR_ID" "$bundle_id"
           sleep 40
           ls -la "$RUNNER_TEMP/output/reports"
           grep -l 'Telemetry test' "$RUNNER_TEMP"/output/reports/*
+          grep -l '"handled":false' "$RUNNER_TEMP"/output/reports/* || { echo "::error::The crash did not arrive"; exit 1; }
           if grep -ilE 'anna|homework|diary|example\.com|courses?.4711|abcdefgh1234' "$RUNNER_TEMP"/output/reports/*; then
             echo "::error::A private text is in a report"; exit 1
           fi
