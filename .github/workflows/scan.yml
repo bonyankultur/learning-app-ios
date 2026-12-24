@@ -17,9 +17,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: scan-${{ github.ref }}
-  cancel-in-progress: true
+# No `concurrency` on purpose: several people push to next close together, and each
+# pushed commit must keep its own answer. A cancelled scan would bar that commit
+# from main for good.
 
 defaults:
   run:
