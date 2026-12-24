@@ -22,6 +22,7 @@ import CombineSchedulers
 import QuickLook
 import QuickLookThumbnailing
 import UIKit
+import WebKit
 
 public class FileDetailsViewController: ScreenViewTrackableViewController, CoreWebViewLinkDelegate, ErrorViewController {
     @IBOutlet weak var spinnerView: CircleProgressView!
