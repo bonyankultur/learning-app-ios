@@ -135,6 +135,6 @@ struct WebSitePreviewView_Previews: PreviewProvider {
     }
 
     private static func setupPreview() {
-        AppEnvironment.shared.currentSession = LoginSession(baseURL: URL(string: "https://websitepreview.instructure.com")!, userID: "", userName: "")
+        AppEnvironment.shared.currentSession = LoginSession(baseURL: URL(string: "https://example.com")!, userID: "", userName: "")
     }
 }
