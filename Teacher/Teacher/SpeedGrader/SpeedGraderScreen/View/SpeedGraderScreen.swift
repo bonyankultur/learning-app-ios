@@ -86,7 +86,14 @@ struct SpeedGraderScreen: View, ScreenViewTrackable {
     }
 
     private var content: some View {
-        BaseScreen(state: viewModel.state, config: screenConfig) { proxy in
+        BaseScreen(
+            state: viewModel.state,
+            config: screenConfig,
+            refreshAction: { completion in
+                viewModel.reload()
+                completion()
+            }
+        ) { proxy in
             PagesViewControllerWrapper(
                 dataSource: viewModel,
                 delegate: viewModel,

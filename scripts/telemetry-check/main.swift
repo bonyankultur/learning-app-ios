@@ -23,6 +23,8 @@ expect(S.errorName("Background task com.school.sync expired."), "Background task
 expect(S.errorName("NSURLErrorDomain -1009"), "NSURLErrorDomain -1009")
 expect(S.errorName("Anna could not open homework.pdf"), "Other error")
 expect(S.errorName("Anna 12"), "Other error")
+expect(S.errorName("Grading screen load failed: NSCocoaErrorDomain 4865"), "Grading screen load failed: NSCocoaErrorDomain 4865")
+expect(S.errorName("Grading screen load failed: Anna homework.pdf"), "Grading screen load failed")
 
 // Routes in the app.
 expect(S.breadcrumb("Routing to: /courses/12/pages/annas-diary (PageDetailsViewController)"), "/courses/{id}/pages/{id} PageDetailsViewController")

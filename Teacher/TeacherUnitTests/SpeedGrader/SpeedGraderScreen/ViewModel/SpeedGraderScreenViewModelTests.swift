@@ -53,6 +53,9 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
         interactorMock.state.send(.error(.submissionNotFound))
         XCTAssertSingleOutputEquals(testee.$state.filter { $0 != .data(loadingOverlay: false) }, .empty)
         XCTAssertEqual(testee.isPostPolicyButtonVisible, false)
+
+        interactorMock.state.send(.error(.unexpectedError(NSError.internalError())))
+        XCTAssertSingleOutputEquals(testee.$state.filter { $0 != .empty }, .error)
     }
 
     func test_interactorContextInfo_mapsToViewModelContextInfo() {

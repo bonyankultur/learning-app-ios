@@ -66,6 +66,8 @@ public enum TelemetryScrubber {
     /// The name of a handled error, or a general name. The reason of an error is never sent, because it can hold
     /// file names, class names and ids.
     public static func errorName(_ name: String) -> String {
+        // Which call failed is told by the error's domain and code only.
+        if name.range(of: #"^Grading screen load failed: [A-Za-z][A-Za-z0-9_.]{2,80} -?[0-9]{1,9}$"#, options: .regularExpression) != nil { return name }
         if let known = knownErrors.first(where: { name.hasPrefix($0) }) { return known }
         // A system error: its domain and code, for example "NSURLErrorDomain -1009".
         if name.range(of: #"^(?=\S*(?:Domain|Error|\.))[A-Za-z][A-Za-z0-9_.]{2,80} -?[0-9]{1,9}$"#, options: .regularExpression) != nil { return name }
@@ -85,7 +87,7 @@ public enum TelemetryScrubber {
         "Studio Offline Sync Failed", "Error scanning video iframes elements",
         "CDCalendarFilterEntry save failed with invalid contextId", "Context created with invalid contextId",
         "Could not create assignment reminder trigger date", "Empty ID decoded from unhandled data",
-        "Unexpected Course Tab path format", "Telemetry test"
+        "Unexpected Course Tab path format", "Grading screen load failed", "Telemetry test"
     ]
 
     /// `Routing to: /courses/12 (CourseDetailsView)` becomes `/courses/{id} CourseDetailsView`.

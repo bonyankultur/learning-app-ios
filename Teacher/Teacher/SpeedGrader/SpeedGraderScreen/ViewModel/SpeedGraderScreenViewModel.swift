@@ -70,6 +70,10 @@ class SpeedGraderScreenViewModel: ObservableObject {
         interactor.load()
     }
 
+    func reload() {
+        interactor.load()
+    }
+
     // MARK: - State Subscription
 
     private func updateState(
@@ -80,6 +84,8 @@ class SpeedGraderScreenViewModel: ObservableObject {
                 switch state {
                 case .loading: return .loading
                 case .data: return .data(loadingOverlay: false)
+                // A failed call must not look like a class without answers.
+                case .error(.unexpectedError): return .error
                 case .error: return .empty
                 }
             }

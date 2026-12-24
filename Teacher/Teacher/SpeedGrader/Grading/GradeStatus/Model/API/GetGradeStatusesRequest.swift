@@ -50,7 +50,7 @@ struct GetGradeStatusesRequest: APIGraphQLRequestable {
 
 struct GetGradeStatusesResponse: Codable, Equatable {
     var customGradeStatuses: [Data.Course.CustomGradeStatusesConnection.CustomGradeStatus] {
-        data.course.customGradeStatusesConnection.nodes
+        data.course.customGradeStatusesConnection?.nodes ?? []
     }
     var defaultGradeStatuses: [String] {
         data.course.gradeStatuses
@@ -61,7 +61,8 @@ struct GetGradeStatusesResponse: Codable, Equatable {
         let course: Course
 
         struct Course: Codable, Equatable {
-            let customGradeStatusesConnection: CustomGradeStatusesConnection
+            /// Null when the server's setting for own statuses is off. That must not stop the grading.
+            let customGradeStatusesConnection: CustomGradeStatusesConnection?
             let gradeStatuses: [String]
 
             struct CustomGradeStatusesConnection: Codable, Equatable {

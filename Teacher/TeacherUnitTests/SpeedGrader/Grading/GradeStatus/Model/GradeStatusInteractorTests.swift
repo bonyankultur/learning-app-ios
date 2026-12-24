@@ -245,6 +245,18 @@ class GradeStatusInteractorTests: TeacherTestCase {
         XCTAssertEqual(testee.gradeStatuses[4].id, "acustom")
     }
 
+    func test_fetchGradeStatuses_whenServerHasNoOwnStatuses_shouldKeepStandardStatuses() {
+        let testee = GradeStatusInteractorLive(courseId: "1", assignmentId: "1", api: api)
+        api.mock(
+            GetGradeStatusesRequest(courseID: "1"),
+            value: .init(data: .init(course: .init(customGradeStatusesConnection: nil, gradeStatuses: ["none", "late"])))
+        )
+
+        XCTAssertFinish(testee.fetchGradeStatuses())
+
+        XCTAssertEqual(testee.gradeStatuses.map(\.id), ["none", "late"])
+    }
+
     private func seconds(forHours hours: Int) -> Int {
         hours * 60 * 60
     }

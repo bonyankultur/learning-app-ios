@@ -69,6 +69,8 @@ class SpeedGraderInteractorLive: SpeedGraderInteractor {
     }
 
     func load() {
+        subscriptions.removeAll()
+        state.send(.loading)
         let assignmentLoad = loadAssignment().share()
 
         Publishers.CombineLatest3(
@@ -111,6 +113,8 @@ class SpeedGraderInteractorLive: SpeedGraderInteractor {
             .receive(on: mainScheduler)
             .sink { [weak self] completion in
                 if let error = completion.error {
+                    let nsError = error as NSError
+                    RemoteLogger.shared.logError(name: "Grading screen load failed: \(nsError.domain) \(nsError.code)")
                     self?.state.send(.error(.unexpectedError(error)))
                 }
             } receiveValue: { [weak self] (assignment: Assignment, fetchedSubmissions: [Submission], gradingScheme: GradingScheme?) in

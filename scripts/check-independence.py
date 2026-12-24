@@ -16,8 +16,10 @@ ALLOWED = {
     # text: why it may stay
     "com.instructure.ios.teacher": "an internal name of a program part, not an address",
     "the address of our own crash service in the EU": "crash reports go only there, see SchoolTelemetry.swift",
+    "https://docs.sentry.io/": "a help page named in a message of the crash package, never opened",
 }
 ALLOWED_SERVICES = {
+    "sentrysdk": "the crash package, which sends only to the school's own project, see SchoolTelemetry.swift",
     "crashlytics": "only in the name of the function shouldRecordInCrashlytics, no package",
 }
 ALLOWED_LOOK = {
@@ -29,6 +31,7 @@ OWNERS = [b"instructure.com", b"instructure.design", b"instructure.io", b"insclo
           b"googleapis.com", b"app-measurement.com", b"google-analytics.com", b"newrelic.com", b"nr-data.net", b"sentry.io",
           b"itunes.apple.com", b"apps.apple.com"]
 SERVICES = [b"pendo.io", b"pendomanager", b"firebase", b"crashlytics", b"newrelic", b"sentrysdk", b"pandata"]
+NOT_A_SERVICE = {b"pandata": b"spandata"}  # "span data" is a word of the crash package
 FRAMEWORK = re.compile(r"(Pendo|Firebase|FBL|GoogleDataTransport|GoogleUtilities|GUL|nanopb|Promises|NewRelic|Sentry)[^/]*\.(framework|bundle)")
 LOOK = re.compile(rb"[\w-]*(?:panda|canvas[-_ ]?logo|instructure|logomark|wordmark)[\w-]*", re.I)
 # Words that the school does not use. Our own words are in texts/sv.json.
@@ -80,7 +83,7 @@ for name, data in files(sys.argv[1]):
             address =re.search(r"(?:https?://)?[\w.*%@-]*" + re.escape(part.decode()) + r"[\w./%?=&#:-]*", word, re.I)
             found.setdefault(address.group(0) if address else word, set()).add(short)
     for service in SERVICES:
-        if count := low.count(service):
+        if count := low.count(service) - (low.count(NOT_A_SERVICE[service]) if service in NOT_A_SERVICE else 0):
             services.setdefault(service.decode(), {})[short] = count
     if m := FRAMEWORK.search(name):
         frameworks.add(m.group(0))
