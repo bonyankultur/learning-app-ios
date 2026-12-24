@@ -105,7 +105,7 @@ jobs:
       - name: Fingerprint the app's code
         id: code
         run: |
-          key=$(git rev-parse HEAD:Core HEAD:Horizon HEAD:Student HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile \
+          key=$(git rev-parse HEAD:Core HEAD:Horizon HEAD:Student HEAD:Teacher HEAD:Parent HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile \
             | shasum -a 256 | cut -c1-24)
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
@@ -233,21 +233,27 @@ jobs:
           TEST_RUNNER_TEST_SERVER_HOST: ${{ secrets.TEST_SERVER_HOST }}
           TEST_RUNNER_TEST_APP_KEY_ID: ${{ secrets.TEST_APP_KEY_ID }}
           TEST_RUNNER_TEST_APP_KEY_SECRET: ${{ secrets.TEST_APP_KEY_SECRET }}
-          TEST_RUNNER_TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
+          TEST_PEOPLE: ${{ secrets.TEST_PEOPLE }}
           TEST_RUNNER_TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
         run: |
           mkdir -p "$RUNNER_TEMP/private"
-          xcrun simctl install "$SIMULATOR_ID" "$RUNNER_TEMP/app/Student.app"
-          # A standard Mac is slow and uneven, so a failed login is tried again, three times in all.
-          xcodebuild test-without-building \
-            -project LiveTests/LiveTests.xcodeproj \
-            -scheme LiveTests \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -derivedDataPath "$RUNNER_TEMP/test-data" \
-            -retry-tests-on-failure -test-iterations 3 \
-            -resultBundlePath "$RUNNER_TEMP/private/login.xcresult" \
-            > "$RUNNER_TEMP/private/test.log" 2>&1 && result=0 || result=$?
-          grep -E '^Test Case .*(passed|failed)|^\*\* TEST' "$RUNNER_TEMP/private/test.log" || true
+          result=0
+          # Each person starts with a new app and an empty keychain, so nobody inherits a login.
+          for person in $TEST_PEOPLE; do
+            xcrun simctl uninstall "$SIMULATOR_ID" com.instructure.icanvas || true
+            xcrun simctl keychain "$SIMULATOR_ID" reset
+            xcrun simctl install "$SIMULATOR_ID" "$RUNNER_TEMP/app/Student.app"
+            # A standard Mac is slow and uneven, so a failed login is tried again, three times in all.
+            TEST_RUNNER_TEST_USERNAME="$person" xcodebuild test-without-building \
+              -project LiveTests/LiveTests.xcodeproj \
+              -scheme LiveTests \
+              -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+              -derivedDataPath "$RUNNER_TEMP/test-data" \
+              -retry-tests-on-failure -test-iterations 3 \
+              -resultBundlePath "$RUNNER_TEMP/private/$person.xcresult" \
+              > "$RUNNER_TEMP/private/$person.log" 2>&1 || result=1
+            grep -E '^Test Case .*(passed|failed)|^\*\* TEST' "$RUNNER_TEMP/private/$person.log" || true
+          done
           exit "$result"
 
       - name: Encrypt the login test's result
@@ -257,7 +263,9 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           [[ -d private && -n "$RESULT_KEY" ]] || exit 0
-          xcrun xcresulttool export attachments --path private/login.xcresult --output-path private/pictures || true
+          for bundle in private/*.xcresult; do
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "${bundle%.xcresult}-pictures" || true
+          done
           tar -cz private | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt \
             -pass env:RESULT_KEY -out output/login-result.enc
           rm -rf private

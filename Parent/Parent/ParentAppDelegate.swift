@@ -24,8 +24,6 @@ import SafariServices
 import UIKit
 import UserNotifications
 
-var currentStudentID: String?
-
 @UIApplicationMain
 class ParentAppDelegate: UIResponder, UIApplicationDelegate {
     lazy var window: UIWindow? = ActAsUserWindow(frame: UIScreen.main.bounds, loginDelegate: self)

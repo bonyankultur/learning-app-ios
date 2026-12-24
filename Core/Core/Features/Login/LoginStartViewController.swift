@@ -155,6 +155,8 @@ class LoginStartViewController: UIViewController {
         canvasNetworkButton.setTitle(String(localized: "Canvas Network", bundle: .core), for: .normal)
         canvasNetworkButton.isHidden = loginDelegate?.supportsCanvasNetwork == false || MDMManager.shared.host != nil
         useQRCodeDivider.isHidden = canvasNetworkButton.isHidden
+        // With one school and one shared login, the start page has one button.
+        useQRCodeButton.isHidden = MDMManager.shared.oauthClient != nil
     }
 
     @objc func userDefaultsDidChange(_ notification: Notification) {
@@ -266,7 +268,17 @@ class LoginStartViewController: UIViewController {
 
         if let host = MDMManager.shared.host {
             let provider = MDMManager.shared.authenticationProvider
-            if method == .manualOAuthLogin {
+            if let client = MDMManager.shared.oauthClient {
+                let webLogin = LoginWebViewController.create(
+                    authenticationProvider: provider,
+                    host: host,
+                    loginDelegate: loginDelegate,
+                    method: .manualOAuthLogin
+                )
+                webLogin.mobileVerifyModel = client
+                controller = webLogin
+                analyticsRoute = "/login/weblogin"
+            } else if method == .manualOAuthLogin {
                 controller = LoginManualOAuthViewController.create(
                     authenticationProvider: provider,
                     host: host,

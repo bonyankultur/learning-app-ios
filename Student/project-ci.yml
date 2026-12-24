@@ -34,6 +34,10 @@ projectReferences:
     path: ../Core/Core.xcodeproj
   Horizon:
     path: ../Horizon/Horizon.xcodeproj
+  Teacher:
+    path: ../Teacher/Teacher.xcodeproj
+  Parent:
+    path: ../Parent/Parent.xcodeproj
 packages:
   BusinessLogic:
     path: ../packages/BusinessLogic

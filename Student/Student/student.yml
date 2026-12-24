@@ -30,6 +30,8 @@ targets:
       - target: SubmitAssignment
       - target: Widgets
       - target: Horizon/Horizon
+      - target: Teacher/TeacherKit
+      - target: Parent/ParentKit
     preBuildScripts:
       - path: ../../scripts/xcode-build-phases/swiftLint.sh
         name: SwiftLint

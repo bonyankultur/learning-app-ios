@@ -42,6 +42,38 @@ targets:
           - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist
           - $(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)
+  TeacherKit:
+    # The same screens as a building block for the Student app, without this app's own start code.
+    type: framework
+    platform: iOS
+    transitivelyLinkDependencies: false
+    settings:
+      APPLICATION_EXTENSION_API_ONLY: false
+      GENERATE_INFOPLIST_FILE: true
+      PRODUCT_BUNDLE_IDENTIFIER: com.instructure.ios.teacher.kit
+      TARGETED_DEVICE_FAMILY: 1,2
+    sources:
+      - path: ./
+        excludes:
+          - ".swiftlint.yml"
+          - "*.yml"
+          - "*.plist"
+          - "*.entitlements"
+          - "*.h"
+          - "AppIcon.icon"
+          - "InfoPlist.xcstrings"
+          - "LaunchScreen.*"
+          - "TeacherAppDelegate.swift"
+    dependencies:
+      - package: InstUI
+      - package: PSPDFKit
+      - package: Pendo
+      - package: Firebase
+        products:
+        - FirebaseCore
+        - FirebaseCrashlytics
+        - FirebaseRemoteConfig
+      - target: Core/Core
 schemes:
   Teacher:
     build:

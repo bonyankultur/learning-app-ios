@@ -101,7 +101,8 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         // Manual OAuth provided mobileVerifyModel
         if let mobileVerifyModel {
             // Modify the title to include the url scheme to easily catch http/https errors.
-            title = mobileVerifyModel.base_url?.absoluteString
+            // With one school, the address says nothing to the person.
+            title = MDMManager.shared.oauthClient == nil ? mobileVerifyModel.base_url?.absoluteString : nil
             return loadLoginWebRequest()
         }
 

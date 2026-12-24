@@ -18,16 +18,16 @@
 
 import XCTest
 
-/// Logs in to a self-hosted test server through the app's own screens.
+/// Logs in to a self-hosted test server with the app's one login button, and opens the view of the person's role.
 ///
-/// The normal login asks Instructure for the server's app key, and only their customers are listed there. The
-/// app's hidden "Manual OAuth Login" takes the key by hand instead, so it works with any Canvas server.
-///
-/// The server's address, the key and the login come from the environment. The result bundle holds everything
-/// that the test types, so it must never be published unencrypted.
-final class ManualLoginTests: XCTestCase {
+/// The server's address, the app's key and the login come from the environment. The result bundle holds everything
+/// that the test types and shows, so it must never be published unencrypted.
+final class SharedLoginTests: XCTestCase {
 
     private var app: XCUIApplication!
+    private var dashboardTab: XCUIElement { app.buttons["TabBar.dashboardTab"] }
+    private var parentCoursesTab: XCUIElement { app.buttons["TabBar.coursesTab"] }
+    private var isLoggedIn: Bool { dashboardTab.exists || parentCoursesTab.exists }
 
     override func setUp() {
         super.setUp()
@@ -40,53 +40,57 @@ final class ManualLoginTests: XCTestCase {
         super.tearDown()
     }
 
-    func test_manualLogin_shouldOpenDashboard() throws {
-        try launchWithManagedHost()
+    func test_sharedLogin_shouldOpenViewOfRole() throws {
+        try launchWithOneSchool()
         // A second try starts logged in, if the first one failed after the login.
         if waitForLoginButton() {
-            chooseManualOAuth()
-            try enterAppKey()
+            keepPicture("0-start")
+            app.buttons["LoginStart.lastLoginButton"].tap()
             try logInOnWebPage()
         }
 
-        XCTAssertEqual(app.buttons["TabBar.dashboardTab"].waitForExistence(timeout: 120), true, "No dashboard after login")
+        for _ in 1...120 where !isLoggedIn {
+            wait(seconds: 1)
+        }
+        XCTAssertEqual(isLoggedIn, true, "No first page after login")
         // From here on, each missing part is reported, and the other pictures are still taken.
         continueAfterFailure = true
         for _ in 1...10 where !answerNotificationQuestion() {
             wait(seconds: 2)
         }
-        wait(seconds: 5)
-        keepPicture("1-dashboard")
+        wait(seconds: 8)
+        keepPicture("1-first-page")
 
-        open("Dashboard.HomeroomCard.homeroomButton", named: "Klass 6", picture: "2-class")
-        open("HomeroomDetails.courseButton", named: "Kurs 1", picture: "3-course")
-        app.buttons["TabBar.dashboardTab"].tap()
-        wait(seconds: 3)
-        if !app.buttons["Dashboard.HomeroomCard.homeroomButton"].firstMatch.exists {
-            app.buttons["TabBar.dashboardTab"].tap()
+        if parentCoursesTab.exists {
+            open(app.staticTexts, named: "Kurs 1", picture: "2-course")
+        } else {
+            open(app.buttons.matching(identifier: "Dashboard.HomeroomCard.homeroomButton"), named: "Klass 6", picture: "2-class")
+            open(app.buttons.matching(identifier: "HomeroomDetails.courseButton"), named: "Kurs 1", picture: "3-course")
         }
-        open("Dashboard.HomeroomCard.courseButton", named: "Kurs 2", picture: "4-course-from-card")
     }
 
     // MARK: - Private helpers
 
-    /// Gives the address in the way a device manager does. The app's school search would send it to Instructure.
-    private func launchWithManagedHost() throws {
+    /// Gives the address and the key in the way a device manager does. A build for one school has them inside.
+    private func launchWithOneSchool() throws {
         let host = try environmentValue("TEST_SERVER_HOST")
+        let id = try environmentValue("TEST_APP_KEY_ID")
+        let secret = try environmentValue("TEST_APP_KEY_SECRET")
         app.launchArguments += [
             "-com.apple.configuration.managed",
-            "<dict><key>enableLogin</key><true/><key>host</key><string>\(host)</string></dict>",
+            "<dict><key>enableLogin</key><true/><key>host</key><string>\(host)</string>"
+                + "<key>clientID</key><string>\(id)</string><key>clientSecret</key><string>\(secret)</string></dict>",
             "-AppleLanguages", "(sv)",
             "-AppleLocale", "sv_SE"
         ]
         app.launch()
     }
 
-    /// Returns false when the dashboard opens instead, because someone is logged in already.
+    /// Returns false when the first page opens instead, because someone is logged in already.
     private func waitForLoginButton() -> Bool {
         let loginButton = app.buttons["LoginStart.lastLoginButton"]
-        for _ in 1...90 where !loginButton.exists {
-            if app.buttons["TabBar.dashboardTab"].exists { return false }
+        for _ in 1...90 where !loginButton.exists || !loginButton.isHittable {
+            if isLoggedIn { return false }
             wait(seconds: 1)
         }
         XCTAssertEqual(loginButton.exists, true, "No login button")
@@ -94,31 +98,7 @@ final class ManualLoginTests: XCTestCase {
         return true
     }
 
-    private func chooseManualOAuth() {
-        let methodLabel = app.staticTexts["LoginStart.authenticationMethodLabel"]
-        // Each double tap with two fingers goes one step: Canvas, Site Admin, Manual OAuth.
-        for _ in 1...3 {
-            app.buttons["LoginStart.lastLoginButton"].waitForHittable()
-            app.windows.firstMatch.tap(withNumberOfTaps: 2, numberOfTouches: 2)
-            wait(seconds: 2)
-        }
-        XCTAssertEqual(methodLabel.label.contains("OAuth"), true, "Manual login is not selected")
-        app.buttons["LoginStart.lastLoginButton"].tap()
-    }
-
-    private func enterAppKey() throws {
-        let idField = app.textFields.element(boundBy: 0)
-        XCTAssertEqual(idField.waitForExistence(timeout: 30), true, "No key fields")
-        enter(try environmentValue("TEST_APP_KEY_ID"), into: idField)
-
-        enter(try environmentValue("TEST_APP_KEY_SECRET"), into: app.textFields.element(boundBy: 1))
-        button(in: app.buttons, labels: ["Continue", "Fortsätt"]).tap()
-    }
-
     private func logInOnWebPage() throws {
-        for _ in 1...8 where !dismissSystemPrompt() {
-            wait(seconds: 1)
-        }
         let page = app.webViews.firstMatch
         let nameField = page.textFields.firstMatch
         XCTAssertEqual(nameField.waitForExistence(timeout: 120), true, "No web login page")
@@ -132,8 +112,7 @@ final class ManualLoginTests: XCTestCase {
         let logInButton = button(in: page.buttons, labels: ["Logga in", "Log In"])
         let allowButton = button(in: page.buttons, labels: ["Godkänn", "Authorize"])
         // A server that trusts the app, or that uses a shared login, shows no allow page.
-        let dashboardTab = app.buttons["TabBar.dashboardTab"]
-        for _ in 1...8 where !allowButton.exists && !dashboardTab.exists {
+        for _ in 1...8 where !allowButton.exists && !isLoggedIn {
             if passwordField.exists {
                 // A filled password field shows one dot for each character.
                 if (passwordField.value as? String)?.count != password.count {
@@ -146,12 +125,12 @@ final class ManualLoginTests: XCTestCase {
                     logInButton.tap()
                 }
             }
-            for _ in 1...10 where !allowButton.exists && !dashboardTab.exists && !dismissSystemPrompt() {
+            for _ in 1...10 where !allowButton.exists && !isLoggedIn && !dismissSystemPrompt() {
                 wait(seconds: 1)
             }
             wait(seconds: 3)
         }
-        XCTAssertEqual(allowButton.exists || dashboardTab.exists, true, "No allow page and no dashboard")
+        XCTAssertEqual(allowButton.exists || isLoggedIn, true, "No allow page and no dashboard")
         // On a slow Mac, a press can come before the page listens to it.
         for _ in 1...6 where allowButton.exists {
             allowButton.tap()
@@ -162,7 +141,7 @@ final class ManualLoginTests: XCTestCase {
     /// On a slow Mac, a tap can come before the page listens to it. So it is repeated until the field has the focus.
     private func enter(_ text: String, into field: XCUIElement) {
         for _ in 1...6 {
-            // iOS can lay its password question over the page at any time, also for the app key of the page before.
+            // iOS can lay its password question over the page at any time.
             dismissSystemPrompt()
             field.tap()
             wait(seconds: 2)
@@ -197,13 +176,11 @@ final class ManualLoginTests: XCTestCase {
         return true
     }
 
-    private func open(_ identifier: String, named name: String, picture: String) {
-        let target = app.buttons.matching(identifier: identifier)
-            .matching(NSPredicate(format: "label CONTAINS %@", name))
-            .firstMatch
+    private func open(_ query: XCUIElementQuery, named name: String, picture: String) {
+        let target = query.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         guard target.waitForExistence(timeout: 40) else {
             keepPicture(picture + "-missing")
-            return XCTFail("\(identifier) is missing")
+            return XCTFail("\(picture) is missing")
         }
         target.tap()
         wait(seconds: 12)
@@ -228,14 +205,5 @@ final class ManualLoginTests: XCTestCase {
     private func environmentValue(_ name: String) throws -> String {
         let value = ProcessInfo.processInfo.environment[name] ?? ""
         return try XCTUnwrap(value.isEmpty ? nil : value, "\(name) is missing")
-    }
-}
-
-private extension XCUIElement {
-
-    func waitForHittable(seconds: Int = 30) {
-        for _ in 1...seconds where !isHittable {
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
-        }
     }
 }

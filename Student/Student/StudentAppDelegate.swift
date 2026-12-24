@@ -23,8 +23,10 @@ import Firebase
 import Horizon
 import HorizonUI
 import PSPDFKit
+import TeacherKit
 import UIKit
 import UserNotifications
+import ParentKit
 import WidgetKit
 
 enum LoginError: Error {
@@ -141,6 +143,9 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
                     .eraseToAnyPublisher()
             }
             .flatMap { unownedSelf.getAppExperienceSummary() }
+            .flatMap { experience in
+                AppRole.ofCurrentUser(api: unownedSelf.environment.api).map { (experience, $0) }
+            }
             .mapError { unownedSelf.mapSetupError(error: $0, session: session) }
             .sink(
                 receiveCompletion: { completion in
@@ -151,10 +156,15 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
                         unownedSelf.showErrorAlert(error: error, session: session)
                     }
                 },
-                receiveValue: { experience in
+                receiveValue: { experience, role in
                     unownedSelf.refreshNotificationTab()
                     Analytics.shared.logSession(session)
-                    unownedSelf.setTabBarControllerFor(experience: experience, isStartup: true, session: session)
+                    switch role {
+                    case .student:
+                        unownedSelf.setTabBarControllerFor(experience: experience, isStartup: true, session: session)
+                    case .teacher, .parent:
+                        unownedSelf.setRootViewController(for: role)
+                    }
                 }
             )
             .store(in: &subscriptions)
@@ -427,6 +437,28 @@ extension StudentAppDelegate {
             .store(in: &subscriptions)
     }
 
+    /// The teacher's and the parent's view come from their own apps, with their own routes.
+    private func setRootViewController(for role: AppRole) {
+        guard let window else { return }
+        let controller: UIViewController
+        if role == .teacher {
+            environment.app = .teacher
+            environment.router = TeacherExperience.appRouter
+            controller = TeacherExperience.makeRootViewController()
+        } else {
+            environment.app = .parent
+            environment.router = ParentExperience.appRouter
+            controller = ParentExperience.makeRootViewController(env: environment)
+        }
+        controller.view.layoutIfNeeded()
+        UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
+            window.rootViewController = controller
+        }, completion: { [weak self] _ in
+            self?.environment.startupDidComplete()
+            UIApplication.shared.registerForPushNotifications()
+        })
+    }
+
     private func setTabBarControllerFor(experience: Experience, isStartup: Bool, session: LoginSession?) {
         switch experience {
         case .academic:
@@ -663,6 +695,9 @@ extension StudentAppDelegate: LoginDelegate {
     func changeUser() {
         shouldSetK5StudentView = false
         environment.k5.userDidLogout()
+        // The next person can have another role.
+        environment.app = .student
+        environment.router = academicRouter
         guard let window, window.isShowingLoginStartViewController == false else { return }
         analyticsHandler.endTracking()
         LoginViewModel().showLoginView(on: window, loginDelegate: self, app: .student)
