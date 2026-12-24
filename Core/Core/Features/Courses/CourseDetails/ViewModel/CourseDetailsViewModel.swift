@@ -35,6 +35,8 @@ public class CourseDetailsViewModel: ObservableObject {
     @Published public private(set) var homeSubLabel: String?
     @Published public private(set) var homeRoute: URL?
     @Published public private(set) var showHome: Bool
+    /// The courses of a class. Empty when this course is not a class.
+    @Published private(set) var homeroomCourses: [DashboardCard] = []
 
     @available(iOS, deprecated: 26)
     public let legacyHeaderViewModel = LegacyCourseDetailsHeaderViewModel()
@@ -42,7 +44,10 @@ public class CourseDetailsViewModel: ObservableObject {
     public var showSettings: Bool { isTeacher }
     public var showStudentView: Bool { isTeacher }
     public var courseName: String { course.first?.name ?? "" }
-    public var navigationBarTitle: String { course.first?.courseCode ?? "" }
+    public var navigationBarTitle: String {
+        // The code of a class and its courses is a grouping key, not a text for people.
+        isInHomeroom ? courseName : course.first?.courseCode ?? ""
+    }
     public var settingsRoute: URL? {
         guard let course = course.first else { return nil }
         return URL(string: "courses/\(course.id)/settings")
@@ -60,6 +65,15 @@ public class CourseDetailsViewModel: ObservableObject {
     private lazy var colors = env.subscribe(GetCustomColors())
     private lazy var course = env.subscribe(GetCourse(courseID: context.id)) { [weak self] in
         self?.courseDidUpdate()
+    }
+    private lazy var dashboardCards = env.subscribe(GetDashboardCards()) { [weak self] in
+        self?.updateHomeroomCourses()
+    }
+    private var isInHomeroom: Bool {
+        let cards = dashboardCards.all
+        return cards.homerooms.contains { homeroom in
+            homeroom.id == context.id || cards.courses(inHomeroom: homeroom).contains { $0.id == context.id }
+        }
     }
     private lazy var tabs = env.subscribe(GetContextTabs(context: context)) { [weak self] in
         self?.updateTabs()
@@ -104,6 +118,7 @@ public class CourseDetailsViewModel: ObservableObject {
         course.refresh()
         colors.refresh()
         tabs.refresh()
+        dashboardCards.refresh()
     }
 
     public func retryAfterError() {
@@ -167,7 +182,16 @@ public class CourseDetailsViewModel: ObservableObject {
         headerViewModel.courseUpdated(course)
         legacyHeaderViewModel.courseUpdated(course)
         courseColor = course.color
+        updateHomeroomCourses()
         setupHome(course: course)
+    }
+
+    private func updateHomeroomCourses() {
+        let cards = dashboardCards.all
+        guard let homeroom = cards.homerooms.first(where: { $0.id == context.id }) else { return }
+        homeroomCourses = cards.courses(inHomeroom: homeroom)
+        // A class has no lessons of its own, so it has no home page.
+        showHome = false
     }
 
     private func setupHome(course: Course) {

@@ -38407,6 +38407,16 @@
         }
       }
     },
+    "All Classes" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla klasser"
+          }
+        }
+      }
+    },
     "All annotations saved." : {
       "localizations" : {
         "ar" : {
@@ -77746,6 +77756,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇您的應用程式外觀！\n您可以稍後在設定選單中變更。"
+          }
+        }
+      }
+    },
+    "Classes" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasser"
           }
         }
       }

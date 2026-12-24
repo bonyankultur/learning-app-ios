@@ -1,0 +1,47 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Foundation
+
+/// Groups the courses of a class under the class itself, outside the elementary (K5) mode.
+///
+/// Canvas marks a class as a homeroom, but its API does not say which courses belong to it. The course codes
+/// say it instead: a class with the code "S6" has the courses "S6/Reading" and "S6/Writing".
+extension Array where Element == DashboardCard {
+
+    var homerooms: [DashboardCard] { filter(\.isHomeroom) }
+
+    func courses(inHomeroom homeroom: DashboardCard) -> [DashboardCard] {
+        filter { !$0.isHomeroom && $0.belongs(to: homeroom) }
+    }
+
+    /// The cards for the dashboard: each class, and the courses that are not in any class.
+    var withoutHomeroomCourses: [DashboardCard] {
+        let homerooms = homerooms
+        return filter { card in
+            card.isHomeroom || !homerooms.contains { card.belongs(to: $0) }
+        }
+    }
+}
+
+private extension DashboardCard {
+
+    func belongs(to homeroom: DashboardCard) -> Bool {
+        !homeroom.courseCode.isEmpty && courseCode.hasPrefix(homeroom.courseCode + "/")
+    }
+}

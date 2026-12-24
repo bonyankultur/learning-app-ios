@@ -121,7 +121,9 @@ final class ManualLoginTests: XCTestCase {
         // button is still there in that case, so it is pressed again.
         let logInButton = button(in: page.buttons, labels: ["Logga in", "Log In"])
         let allowButton = button(in: page.buttons, labels: ["Godkänn", "Authorize"])
-        for _ in 1...8 where !allowButton.exists {
+        // A server that trusts the app, or that uses a shared login, shows no allow page.
+        let dashboardTab = app.buttons["TabBar.dashboardTab"]
+        for _ in 1...8 where !allowButton.exists && !dashboardTab.exists {
             if logInButton.exists, logInButton.isHittable {
                 // A filled password field shows one dot for each character.
                 if (passwordField.value as? String)?.count != password.count {
@@ -129,12 +131,12 @@ final class ManualLoginTests: XCTestCase {
                 }
                 logInButton.tap()
             }
-            for _ in 1...10 where !allowButton.exists && !dismissSystemPrompt() {
+            for _ in 1...10 where !allowButton.exists && !dashboardTab.exists && !dismissSystemPrompt() {
                 wait(seconds: 1)
             }
             wait(seconds: 3)
         }
-        XCTAssertEqual(allowButton.exists, true, "No allow page")
+        XCTAssertEqual(allowButton.exists || dashboardTab.exists, true, "No allow page and no dashboard")
         // On a slow Mac, a press can come before the page listens to it.
         for _ in 1...6 where allowButton.exists {
             allowButton.tap()

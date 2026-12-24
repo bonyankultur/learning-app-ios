@@ -259,8 +259,9 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
             }
             .frame(minWidth: size.width, minHeight: size.height)
         case .data:
-            let courseCardList = courseCardListViewModel.courseCardList
-            coursesHeader(width: size.width)
+            let allCards = courseCardListViewModel.courseCardList
+            let courseCardList = allCards.withoutHomeroomCourses
+            coursesHeader(width: size.width, hasHomerooms: !allCards.homerooms.isEmpty)
 
             let hideColorOverlay = settings.first?.hideDashcardColorOverlays == true
             let layoutInfo = layoutViewModel.layoutInfo(for: size.width, horizontalSizeClass: horizontalSizeClass)
@@ -275,14 +276,24 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
                     get: { !offlineModeViewModel.isOffline || (card.isAvailableOffline && offlineModeViewModel.isOffline) },
                     set: { _ in }
                 )
-                DashboardCourseCardView(
-                    courseCard: card,
-                    hideColorOverlay: hideColorOverlay,
-                    showGrade: showGrade,
-                    width: layoutInfo.cardWidth,
-                    isWideLayout: layoutInfo.isWideLayout,
-                    isAvailable: availabilityBinding
-                )
+                SwiftUI.Group {
+                    if card.isHomeroom {
+                        HomeroomCardView(
+                            homeroom: card,
+                            courses: allCards.courses(inHomeroom: card),
+                            width: layoutInfo.cardWidth
+                        )
+                    } else {
+                        DashboardCourseCardView(
+                            courseCard: card,
+                            hideColorOverlay: hideColorOverlay,
+                            showGrade: showGrade,
+                            width: layoutInfo.cardWidth,
+                            isWideLayout: layoutInfo.isWideLayout,
+                            isAvailable: availabilityBinding
+                        )
+                    }
+                }
                 .frame(minHeight: layoutInfo.cardMinHeight)
                 .onDrag {
                     // To pass the ID in the item field the app needs to export a custom type identifier via the
@@ -316,15 +327,15 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
         }
     }
 
-    private func coursesHeader(width: CGFloat) -> some View {
+    private func coursesHeader(width: CGFloat, hasHomerooms: Bool = false) -> some View {
         HStack(alignment: .lastTextBaseline) {
-            Text("Courses", bundle: .core)
+            (hasHomerooms ? Text("Classes", bundle: .core) : Text("Courses", bundle: .core))
                 .font(.heavy24).foregroundColor(.textDarkest)
                 .identifier("Dashboard.coursesLabel")
                 .accessibility(addTraits: .isHeader)
             Spacer()
             Button(action: showAllCourses) {
-                Text("All Courses", bundle: .core)
+                (hasHomerooms ? Text("All Classes", bundle: .core) : Text("All Courses", bundle: .core))
                     .font(.semibold16).foregroundColor(Color(Brand.shared.linkColor))
             }
             .identifier("Dashboard.allCoursesButton")

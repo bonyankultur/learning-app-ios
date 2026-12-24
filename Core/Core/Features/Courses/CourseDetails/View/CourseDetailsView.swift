@@ -196,6 +196,9 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                     CourseDetailsCellView(viewModel: tabViewModel)
                     Divider()
                 }
+                if !viewModel.homeroomCourses.isEmpty {
+                    HomeroomCourseListView(courses: viewModel.homeroomCourses)
+                }
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
@@ -223,6 +226,9 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                     ForEach(tabViewModels, id: \.id) { tabViewModel in
                         CourseDetailsCellView(viewModel: tabViewModel)
                         Divider()
+                    }
+                    if !viewModel.homeroomCourses.isEmpty {
+                        HomeroomCourseListView(courses: viewModel.homeroomCourses)
                     }
                 }
                 .listRowInsets(EdgeInsets())
