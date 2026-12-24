@@ -27,7 +27,8 @@ public class API {
 
     public init(_ loginSession: LoginSession? = nil, baseURL: URL? = nil, urlSession: URLSession = .ephemeral) {
         self.loginSession = loginSession
-        self.baseURL = baseURL ?? loginSession?.baseURL ?? URL(string: "https://canvas.instructure.com/")!
+        // Without a login, the only other server is the school's own. The last one leads nowhere on purpose.
+        self.baseURL = baseURL ?? loginSession?.baseURL ?? SchoolLogin.current?.baseURL ?? URL(string: "https://school.invalid/")!
         self.urlSession = urlSession
     }
 

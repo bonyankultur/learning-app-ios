@@ -20,6 +20,7 @@ schemes:
       targets:
         LiveTests: [test]
     test:
-      language: sv
-      region: SE
+      # The phone is English here on purpose: the app must be Swedish on every phone.
+      language: en
+      region: US
       targets: [LiveTests]

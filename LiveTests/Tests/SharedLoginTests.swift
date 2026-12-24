@@ -55,10 +55,10 @@ final class SharedLoginTests: XCTestCase {
         XCTAssertEqual(isLoggedIn, true, "No first page after login")
         // From here on, each missing part is reported, and the other pictures are still taken.
         continueAfterFailure = true
-        for _ in 1...10 where !answerNotificationQuestion() {
-            wait(seconds: 2)
-        }
-        wait(seconds: 8)
+        wait(seconds: 12)
+        // The app is Swedish on every phone, and it asks nothing before the first page.
+        XCTAssertEqual(app.alerts.count, 0, "A message covers the first page")
+        XCTAssertEqual(answerNotificationQuestion(), false, "The app asks about notifications without push")
         keepPicture("1-first-page")
 
         if parentCoursesTab.exists {
@@ -79,9 +79,7 @@ final class SharedLoginTests: XCTestCase {
         app.launchArguments += [
             "-SchoolLogin",
             "<dict><key>host</key><string>\(host)</string><key>clientID</key><string>\(id)</string>"
-                + "<key>clientSecret</key><string>\(secret)</string><key>color</key><string>#0F5C5C</string></dict>",
-            "-AppleLanguages", "(sv)",
-            "-AppleLocale", "sv_SE"
+                + "<key>clientSecret</key><string>\(secret)</string><key>color</key><string>#0F5C5C</string></dict>"
         ]
         app.launch()
     }
@@ -109,7 +107,7 @@ final class SharedLoginTests: XCTestCase {
 
         // iOS can ask to save the password when the form is sent, and then the form is not sent. The login
         // button is still there in that case, so it is pressed again.
-        let logInButton = button(in: page.buttons, labels: ["Logga in", "Log In"])
+        let logInButton = button(in: page.buttons, labels: ["Logga in", "Log In", "Sign In"])
         let allowButton = button(in: page.buttons, labels: ["Godkänn", "Authorize"])
         // A server that trusts the app, or that uses a shared login, shows no allow page.
         for _ in 1...8 where !allowButton.exists && !isLoggedIn {

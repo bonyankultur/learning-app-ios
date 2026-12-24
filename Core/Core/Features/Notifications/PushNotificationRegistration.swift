@@ -23,7 +23,7 @@ public extension UIApplication {
     func registerForPushNotifications(
         notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current()
     ) {
-        guard !ProcessInfo.isUITest else { return }
+        guard !ProcessInfo.isUITest, SchoolLogin.current?.hasPush == true else { return }
 
         notificationCenter.requestAuthorization(options: [.badge, .sound, .alert]) { granted, error in
             guard granted, error == nil else { return }

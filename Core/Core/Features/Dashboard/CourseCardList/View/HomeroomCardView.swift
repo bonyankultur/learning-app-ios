@@ -112,7 +112,7 @@ private struct CourseTile: View {
 
     @ViewBuilder
     private var result: some View {
-        if let course = card.course {
+        if let course = card.course, !card.isTeacherEnrollment {
             Text(course.displayGrade)
                 .font(.semibold12)
                 .foregroundStyle(Color(card.color))

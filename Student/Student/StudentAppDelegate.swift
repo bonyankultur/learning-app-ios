@@ -516,7 +516,8 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
     }
 
     func application(_: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        environment.reportError(error)
+        // The person can do nothing about this, so it is not shown.
+        RemoteLogger.shared.logError(name: "Push registration failed", reason: error.localizedDescription)
     }
 
     func userNotificationCenter(

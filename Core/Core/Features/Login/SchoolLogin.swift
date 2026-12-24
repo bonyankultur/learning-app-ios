@@ -30,8 +30,10 @@ public struct SchoolLogin {
     let client: APIVerifyClient
     let color: UIColor
     let name: String
+    /// Only a build that is signed for push can register for it. Without this, iOS shows an error to the person.
+    let hasPush: Bool
 
-    private var baseURL: URL? { URL(string: "https://\(host)") }
+    var baseURL: URL? { URL(string: "https://\(host)") }
 
     public static var current: SchoolLogin? {
         SchoolLogin(values: testValues ?? Bundle.main.object(forInfoDictionaryKey: key) as? [String: Any])
@@ -53,6 +55,7 @@ public struct SchoolLogin {
         else { return nil }
         self.host = host
         self.color = UIColor(hexString: values?["color"] as? String) ?? .textDarkest
+        self.hasPush = values?["push"] as? Bool ?? false
         self.name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ""
         self.client = APIVerifyClient(authorized: true, base_url: URL(string: "https://\(host)"), client_id: id, client_secret: secret)
     }

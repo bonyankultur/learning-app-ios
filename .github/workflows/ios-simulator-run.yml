@@ -105,7 +105,7 @@ jobs:
       - name: Fingerprint the app's code
         id: code
         run: |
-          key=$(git rev-parse HEAD:Core HEAD:Horizon HEAD:Student HEAD:Teacher HEAD:Parent HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile \
+          key=$(git rev-parse HEAD:Core HEAD:Horizon HEAD:Student HEAD:Teacher HEAD:Parent HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile HEAD:scripts/keep-swedish.sh \
             | shasum -a 256 | cut -c1-24)
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
@@ -164,6 +164,8 @@ jobs:
             | xcbeautify --quiet
           mkdir -p "$RUNNER_TEMP/app"
           cp -R "$RUNNER_TEMP/derived-data/Build/Products/Debug-iphonesimulator/Student.app" "$RUNNER_TEMP/app/"
+          scripts/keep-swedish.sh "$RUNNER_TEMP/app/Student.app"
+          codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$RUNNER_TEMP/app/Student.app"
 
       - name: Keep the built app
         if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
