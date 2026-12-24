@@ -1,0 +1,14 @@
+[
+  "Core/Core/Resources/Localizable.xcstrings",
+  "Parent/Parent/InfoPlist.xcstrings",
+  "Parent/Parent/Localizable.xcstrings",
+  "Teacher/Teacher/InfoPlist.xcstrings",
+  "Teacher/Teacher/Localizable.xcstrings",
+  "Student/Student/InfoPlist.xcstrings",
+  "Student/Student/Localizable.xcstrings",
+  "Student/SubmitAssignment/InfoPlist.xcstrings",
+  "Student/SubmitAssignment/Localizable.xcstrings",
+  "Student/Widgets/Resources/InfoPlist.xcstrings",
+  "Student/Widgets/Resources/Localizable.xcstrings",
+  "Horizon/Horizon/Resources/Localizable.xcstrings"
+]

@@ -1,0 +1,89 @@
+//
+// This file is part of Canvas.
+// Copyright (C) 2025-present  Instructure, Inc.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Combine
+import Core
+import Foundation
+
+protocol DomainServiceProtocol {
+    func api() -> AnyPublisher<API, Error>
+}
+
+final class DomainService: DomainServiceProtocol {
+    // MARK: - Dependencies
+
+    private let baseURL: String
+    private let domainJWTService: DomainJWTService
+    private let region: String
+
+    // MARK: - Private
+
+    private var audience: String {
+        return baseURL.contains("horizon.cd.instructure.com") == true ? horizonCDURL : productionURL
+    }
+
+    private var horizonCDURL: String {
+        "journey-server-edge.us-east-1.core.inseng.io"
+    }
+
+    private var productionURL: String {
+        "journey-server-prod.\(region).core.inseng.io"
+    }
+
+    // MARK: - Init
+
+    init(
+        baseURL: String = AppEnvironment.shared.currentSession?.baseURL.absoluteString ?? "",
+        region: String? = AppEnvironment.shared.currentSession?.canvasRegion,
+        domainJWTService: DomainJWTService = DomainJWTService.shared
+    ) {
+        self.baseURL = baseURL
+        self.region = region ?? "us-east-1"
+        self.domainJWTService = domainJWTService
+    }
+
+    // MARK: - Public
+
+    /// Get the API for the domain service
+    func api() -> AnyPublisher<API, Error> {
+        domainJWTService
+            .getToken()
+            .tryMap { [weak self] jwt -> API in
+                guard let self, let url = URL(string: "https://\(self.audience)") else {
+                    throw DomainJWTService.Issue.unableToGetToken
+                }
+                return API(
+                    LoginSession(
+                        accessToken: jwt,
+                        baseURL: url,
+                        userID: "",
+                        userName: ""
+                    ),
+                    baseURL: url
+                )
+            }
+            .eraseToAnyPublisher()
+    }
+}
+
+enum DomainServiceWorkflow: String, CaseIterable {
+    case journey
+    case redwood
+    case pine
+    case cedar
+}

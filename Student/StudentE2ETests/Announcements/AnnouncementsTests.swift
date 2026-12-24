@@ -1,0 +1,152 @@
+//
+// This file is part of Canvas.
+// Copyright (C) 2022-present  Instructure, Inc.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import TestsFoundation
+import XCTest
+
+class AnnouncementsTests: E2ETestCase {
+    typealias Helper = AnnouncementsHelper
+    typealias DetailsHelper = Helper.Details
+    typealias AccountNotifications = Helper.AccountNotifications
+
+    func testAnnouncementsMatchWebOrder() {
+        // MARK: Seed the usual stuff
+        let student = seeder.createUser()
+        let course = seeder.createCourse()
+        seeder.enrollStudent(student, in: course)
+
+        // MARK: Create some announcements and get the user logged in
+        let announcements = Helper.createAnnouncements(course: course, count: 3)
+        logInDSUser(student)
+
+        // MARK: Navigate to Announcement page and check the order of the announcements
+        AnnouncementsHelper.navigateToAnnouncementsPage(course: course)
+
+        let firstAnnouncement = AnnouncementsHelper.cell(index: 0).waitUntil(.visible)
+        XCTAssertVisible(firstAnnouncement)
+        XCTAssertContains(firstAnnouncement.label, announcements[2].title)
+
+        let secondAnnouncement = AnnouncementsHelper.cell(index: 1).waitUntil(.visible)
+        XCTAssertVisible(secondAnnouncement)
+        XCTAssertContains(secondAnnouncement.label, announcements[1].title)
+
+        let thirdAnnouncement = AnnouncementsHelper.cell(index: 2).waitUntil(.visible)
+        XCTAssertVisible(thirdAnnouncement)
+        XCTAssertContains(thirdAnnouncement.label, announcements[0].title)
+    }
+
+    func testAccountNotification() {
+        // MARK: Seed the usual stuff
+        let student = seeder.createUser()
+        let course = seeder.createCourse()
+        seeder.enrollStudent(student, in: course)
+
+        // MARK: Post an account notification and get the user logged in
+        let globalAnnouncement = Helper.postAccountNotification()
+        logInDSUser(student)
+
+        // MARK: Check visibility of the course and the announcement notification title
+        let courseCard = DashboardHelper.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(courseCard)
+        let announcementTitle = Helper.notificationTitle(announcement: globalAnnouncement)
+        announcementTitle.actionUntilElementCondition(action: .pullToRefresh, condition: .visible, timeout: 60, gracePeriod: 3)
+        XCTAssertVisible(announcementTitle)
+
+        // MARK: Check visibility toggle and dismiss button of the announcement notificaiton
+        let toggleButton = AccountNotifications.toggleButton(notification: globalAnnouncement).waitUntil(.visible)
+        XCTAssertVisible(toggleButton)
+        XCTAssertEqual(toggleButton.label, "\(globalAnnouncement.subject), Tap to view announcement")
+        var dismissButton = AccountNotifications.dismissButton(notification: globalAnnouncement).waitUntil(.vanish)
+        XCTAssertTrue(dismissButton.isVanished)
+
+        // MARK: Tap the toggle button and check visibility of dismiss button again
+        toggleButton.hit()
+        dismissButton = dismissButton.waitUntil(.visible)
+        XCTAssertEqual(toggleButton.label, "Hide content for \(globalAnnouncement.subject)")
+        XCTAssertVisible(dismissButton)
+        XCTAssertEqual(dismissButton.label, "Dismiss \(globalAnnouncement.subject)")
+
+        // MARK: Check the message of the announcement
+        let announcementMessage = Helper.notificationMessage(announcement: globalAnnouncement).waitUntil(.visible)
+        XCTAssertVisible(announcementMessage)
+        XCTAssertEqual(announcementMessage.label, globalAnnouncement.message)
+
+        // MARK: Tap dismiss button and check the visibility
+        dismissButton.hit()
+        dismissButton = dismissButton.waitUntil(.vanish)
+        XCTAssertTrue(dismissButton.isVanished)
+    }
+
+    func testAnnouncementDetails() {
+        typealias NewDiscussion = DiscussionsHelper.NewDetails
+
+        // MARK: Seed the usual stuff with an announcement, enable NewDiscussion feature
+        let student = seeder.createUser()
+        let course = seeder.createCourse()
+        seeder.enrollStudent(student, in: course)
+        let announcement = Helper.createAnnouncement(course: course)
+
+        // MARK: Get the user logged in
+        logInDSUser(student)
+        let courseCard = DashboardHelper.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(courseCard)
+
+        // MARK: Navigate to Discussions and check visibility of buttons and labels
+        Helper.navigateToAnnouncementsPage(course: course)
+        let announcementsButton = Helper.cell(index: 0).waitUntil(.visible)
+        XCTAssertVisible(announcementsButton)
+        XCTAssertContains(announcementsButton.label, announcement.title)
+
+        announcementsButton.hit()
+        let searchField = NewDiscussion.searchField.waitUntil(.visible)
+        let filterByLabel = NewDiscussion.filterByLabel.waitUntil(.visible)
+        let sortButton = NewDiscussion.sort.waitUntil(.visible)
+        let viewSplitScreenButton = NewDiscussion.viewSplitScreenButton.waitUntil(.visible)
+        let subscribeButton = NewDiscussion.subscribeButton.waitUntil(.visible)
+        let manageDiscussionButton = NewDiscussion.manageDiscussionButton.waitUntil(.visible)
+        let announcementTitle = NewDiscussion.discussionTitle(discussion: announcement).waitUntil(.visible)
+        let announcementBody = NewDiscussion.discussionBody(discussion: announcement).waitUntil(.visible)
+        let replyButton = NewDiscussion.replyButton.waitUntil(.visible)
+        XCTAssertVisible(searchField)
+        XCTAssertVisible(filterByLabel)
+        XCTAssertVisible(sortButton)
+        XCTAssertContains(sortButton.stringValue, "Sort by")
+        XCTAssertVisible(viewSplitScreenButton)
+        XCTAssertVisible(subscribeButton)
+        XCTAssertVisible(manageDiscussionButton)
+        XCTAssertVisible(announcementTitle)
+        XCTAssertVisible(announcementBody)
+        XCTAssertVisible(replyButton)
+
+        viewSplitScreenButton.hit()
+        let viewInlineButton = NewDiscussion.viewInlineButton.waitUntil(.visible)
+        XCTAssertTrue(viewSplitScreenButton.isVanished)
+        XCTAssertVisible(viewInlineButton)
+
+        subscribeButton.hit()
+        let unsubscribeButton = NewDiscussion.unsubscribeButton.waitUntil(.visible)
+        XCTAssertTrue(subscribeButton.isVanished)
+        XCTAssertVisible(unsubscribeButton)
+
+        manageDiscussionButton.hit()
+        let markAllAsReadButton = NewDiscussion.markAllAsRead.waitUntil(.visible)
+        let markAllAsUnreadButton = NewDiscussion.markAllAsUnread.waitUntil(.visible)
+        XCTAssertVisible(markAllAsReadButton)
+        XCTAssertVisible(markAllAsUnreadButton)
+    }
+}

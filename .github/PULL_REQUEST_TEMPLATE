@@ -1,0 +1,29 @@
+## PR Info
+
+refs: [MBL-](https://instructure.atlassian.net/browse/MBL-)
+builds: Student, Teacher, Parent
+affects: Student, Teacher, Parent
+release note: 
+
+## Test Plan
+
+--- edit or delete this section ---
+## Screenshots
+
+<table>
+<tr><th>Before</th><th>After</th></tr>
+<tr>
+<td><img src="" maxHeight=500></td>
+<td><img src="" maxHeight=500></td>
+</tr>
+</table>
+
+## Checklist
+
+- [ ] Follow-up e2e test ticket created
+- [ ] A11y checked
+- [ ] Tested on phone
+- [ ] Tested on tablet
+- [ ] Tested in dark mode
+- [ ] Tested in light mode
+- [ ] Approve from product

@@ -1,0 +1,15 @@
+---
+targets:
+  HorizonUnitTests:    
+    type: bundle.unit-test
+    platform: iOS
+    settings:
+      APPLICATION_EXTENSION_API_ONLY: false
+      ENABLE_TESTABILITY: true
+    sources:
+      - path: ./
+        excludes:
+          - ".swiftlint.yml"
+    dependencies:
+      - target: Horizon
+      - target: Core/TestsFoundation

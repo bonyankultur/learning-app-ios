@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workspace
+   version = "1.0">
+   <FileRef
+      location = "group:Core/Core.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:Horizon/Horizon.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:Parent/Parent.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:Teacher/Teacher.xcodeproj">
+   </FileRef>
+   <FileRef
+      location = "group:Student/Student.xcodeproj">
+   </FileRef>
+   <Group
+      location = "group:packages"
+      name = "packages">
+      <FileRef
+         location = "group:HorizonUI">
+      </FileRef>
+      <FileRef
+         location = "group:BusinessLogic">
+      </FileRef>
+      <FileRef
+         location = "group:InstUI">
+      </FileRef>
+   </Group>
+   <Group
+      location = "container:TestPlans"
+      name = "TestPlans">
+      <FileRef
+         location = "group:CITests.xctestplan">
+      </FileRef>
+      <FileRef
+         location = "group:CoreTests.xctestplan">
+      </FileRef>
+      <FileRef
+         location = "group:IPadParentTests.xctestplan">
+      </FileRef>
+      <FileRef
+         location = "group:IPadStudentTests.xctestplan">
+      </FileRef>
+      <FileRef
+         location = "group:IPadTeacherTests.xctestplan">
+      </FileRef>
+      <FileRef
+         location = "group:IPadTests.xctestplan">
+      </FileRef>
+      <FileRef
+         location = "group:ParentE2E.xctestplan">
+      </FileRef>
+      <FileRef
+         location = "group:StudentE2E.xctestplan">
+      </FileRef>
+      <FileRef
+         location = "group:TeacherE2E.xctestplan">
+      </FileRef>
+   </Group>
+   <FileRef
+      location = "group:.bitrise">
+   </FileRef>
+   <FileRef
+      location = "group:package.json">
+   </FileRef>
+</Workspace>

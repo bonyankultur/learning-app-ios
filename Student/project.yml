@@ -1,0 +1,52 @@
+---
+name: Student
+attributes: { LastUpgradeCheck: "2640" }
+options:
+  groupSortPosition: top
+  bundleIdPrefix: com.instructure.icanvas
+  deploymentTarget:
+    iOS: 18.0
+  createIntermediateGroups: true
+  fileTypes:
+    "icon":
+      file: true
+settings:
+  CODE_SIGN_STYLE: Automatic ## This line is removed in the project-ci.yml file so Bitrise can manage code sign.
+  DEVELOPMENT_TEAM: B6333T4PXQ ## This line is removed in the project-ci.yml file so Bitrise can manage code sign.
+  CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: true
+  LOCALIZATION_PREFERS_STRING_CATALOGS: true
+  ENABLE_USER_SCRIPT_SANDBOXING: true
+  ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: false
+  STRING_CATALOG_GENERATE_SYMBOLS: false
+  CURRENT_PROJECT_VERSION: 0.0.1
+  MARKETING_VERSION: 0.0.1
+  platform: iOS
+sources:
+  - path: ./
+    excludes:
+      - ".swiftlint.yml"
+include:
+  - Student/student.yml
+  - SubmitAssignment/student-submit-assignment.yml
+  - Widgets/student-widgets.yml
+  - StudentE2ETests/student-e2e-tests.yml
+  - StudentUnitTests/student-unit-tests.yml
+projectReferences:
+  Core:
+    path: ../Core/Core.xcodeproj
+  Horizon:
+    path: ../Horizon/Horizon.xcodeproj
+packages:
+  BusinessLogic:
+    path: ../packages/BusinessLogic
+  InstUI:
+    path: ../packages/InstUI
+  Pendo:
+    url: https://github.com/pendo-io/pendo-mobile-sdk
+    exactVersion: 3.12.0
+  PSPDFKit:
+    url: https://github.com/PSPDFKit/PSPDFKit-SP
+    exactVersion: 26.6.0
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 12.11.0

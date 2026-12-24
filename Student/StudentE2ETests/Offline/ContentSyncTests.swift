@@ -1,0 +1,566 @@
+//
+// This file is part of Canvas.
+// Copyright (C) 2023-present  Instructure, Inc.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import TestsFoundation
+import XCTest
+
+class OfflineContentSyncTests: OfflineE2ETestCase {
+    typealias Dashboard = DashboardHelper
+    typealias Offline = Dashboard.Options.OfflineContent
+
+    func testDiscussionsSync() {
+        typealias Discussion = DiscussionsHelper
+        typealias DiscussionDetails = Discussion.Details
+
+        // MARK: Seed the usual stuff with a course containing a discussion
+        let student = seeder.createUser()
+        let course = seeder.createCourse()
+        let discussion = Discussion.createDiscussion(course: course)
+        seeder.enrollStudent(student, in: course)
+
+        // MARK: Get the user logged in, open "Dashboard Options", open "Manage Offline Content"
+        logInDSUser(student)
+        let dashboardOptionsButton = Dashboard.optionsButton.waitUntil(.visible)
+        let offlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        let onlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(dashboardOptionsButton)
+        XCTAssertVisible(offlineCourseCard)
+        XCTAssertVisible(onlineCourseCard)
+
+        dashboardOptionsButton.hit()
+        let manageOfflineContentButton = Dashboard.Options.manageOfflineContentButton.waitUntil(.visible)
+        XCTAssertVisible(manageOfflineContentButton)
+
+        manageOfflineContentButton.hit()
+
+        // MARK: Select discussions to sync
+        let arrowButton = Offline.arrowButtonOfCourse(course: course).waitUntil(.visible)
+        let unselectedTickerOfCourseButton = Offline.unselectedTickerOfCourseButton(course: course).waitUntil(.visible)
+        let partiallySelectedTickerOfCourseButton = Offline.partiallySelectedTickerOfCourseButton(course: course).waitUntil(.vanish)
+        let syncButton = Offline.syncButton.waitUntil(.visible)
+        XCTAssertVisible(arrowButton)
+        XCTAssertVisible(unselectedTickerOfCourseButton)
+        XCTAssertTrue(partiallySelectedTickerOfCourseButton.isVanished)
+        XCTAssertVisible(syncButton)
+
+        arrowButton.hit()
+        let discussionsButton = Offline.discussionsButton.waitUntil(.visible)
+        discussionsButton.hit()
+
+        XCTAssertTrue(unselectedTickerOfCourseButton.waitUntil(.vanish).isVanished)
+        XCTAssertVisible(partiallySelectedTickerOfCourseButton.waitUntil(.visible))
+
+        // MARK: Tap "Sync" button
+        syncButton.hit()
+        let alertSyncButton = Offline.alertSyncButton.waitUntil(.visible)
+        let alertSyncOfflineContentLabel = Offline.alertSyncOfflineContentLabel.waitUntil(.visible)
+        let alertCancelButton = Offline.alertCancelButton.waitUntil(.visible)
+        XCTAssertVisible(alertSyncOfflineContentLabel)
+        XCTAssertVisible(alertCancelButton)
+        XCTAssertVisible(alertSyncButton)
+
+        alertSyncButton.hit()
+        let successNotification = SpringboardAppHelper.successNotification.waitUntil(.visible, timeout: 30)
+        XCTAssertVisible(successNotification)
+
+        // MARK: Go offline, check the discussion
+        let isOffline = setNetworkStateOffline()
+        XCTAssertTrue(isOffline)
+
+        let offlineLineImage = Dashboard.offlineLine.waitUntil(.visible)
+        XCTAssertVisible(offlineLineImage)
+
+        offlineCourseCard.hit()
+        discussionsButton.waitUntil(.visible, timeout: 90)
+        XCTAssertVisible(discussionsButton)
+
+        discussionsButton.hit()
+        let discussionItem = Discussion.discussionButton(discussion: discussion).waitUntil(.visible)
+        XCTAssertVisible(discussionItem)
+
+        // MARK: Open the discussion, check details
+        discussionItem.hit()
+        let detailsNavBar = DiscussionDetails.navBar(course: course).waitUntil(.visible)
+        XCTAssertVisible(detailsNavBar)
+
+        let detailsOptionsButton = DiscussionDetails.optionsButton.waitUntil(.visible)
+        XCTAssertVisible(detailsOptionsButton)
+
+        let detailsTitleLabel = DiscussionDetails.titleLabel.waitUntil(.visible)
+        XCTAssertVisible(detailsTitleLabel)
+        XCTAssertEqual(detailsTitleLabel.label, discussion.title)
+
+        let detailsLastPostLabel = DiscussionDetails.lastPostLabel.waitUntil(.visible)
+        XCTAssertVisible(detailsLastPostLabel)
+
+        let detailsMessageLabel = DiscussionDetails.messageLabel.waitUntil(.visible)
+        XCTAssertVisible(detailsMessageLabel)
+        XCTAssertEqual(detailsMessageLabel.label, discussion.message)
+
+        let detailsReplyButton = DiscussionDetails.replyButton.waitUntil(.visible)
+        XCTAssertVisible(detailsReplyButton)
+    }
+
+    func testPagesSync() {
+        typealias Page = PagesHelper
+
+        // MARK: Seed the usual stuff with a course containing a page
+        let student = seeder.createUser()
+        let course = seeder.createCourse()
+        let page = Page.createPage(course: course)
+        seeder.enrollStudent(student, in: course)
+
+        // MARK: Get the user logged in, open "Dashboard Options", open "Manage Offline Content"
+        logInDSUser(student)
+        let dashboardOptionsButton = Dashboard.optionsButton.waitUntil(.visible)
+        let offlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        let onlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(dashboardOptionsButton)
+        XCTAssertVisible(offlineCourseCard)
+        XCTAssertVisible(onlineCourseCard)
+
+        dashboardOptionsButton.hit()
+        let manageOfflineContentButton = Dashboard.Options.manageOfflineContentButton.waitUntil(.visible)
+        XCTAssertVisible(manageOfflineContentButton)
+
+        manageOfflineContentButton.hit()
+
+        // MARK: Select pages to sync
+        let arrowButton = Offline.arrowButtonOfCourse(course: course).waitUntil(.visible)
+        let unselectedTickerOfCourseButton = Offline.unselectedTickerOfCourseButton(course: course).waitUntil(.visible)
+        let partiallySelectedTickerOfCourseButton = Offline.partiallySelectedTickerOfCourseButton(course: course).waitUntil(.vanish)
+        let syncButton = Offline.syncButton.waitUntil(.visible)
+        XCTAssertVisible(arrowButton)
+        XCTAssertVisible(unselectedTickerOfCourseButton)
+        XCTAssertTrue(partiallySelectedTickerOfCourseButton.isVanished)
+        XCTAssertVisible(syncButton)
+
+        arrowButton.hit()
+        let pagesButton = Offline.pagesButton.waitUntil(.visible)
+        pagesButton.hit()
+
+        XCTAssertTrue(unselectedTickerOfCourseButton.waitUntil(.vanish).isVanished)
+        XCTAssertVisible(partiallySelectedTickerOfCourseButton.waitUntil(.visible))
+
+        // MARK: Tap "Sync" button
+        syncButton.hit()
+        let alertSyncButton = Offline.alertSyncButton.waitUntil(.visible)
+        let alertSyncOfflineContentLabel = Offline.alertSyncOfflineContentLabel.waitUntil(.visible)
+        let alertCancelButton = Offline.alertCancelButton.waitUntil(.visible)
+        XCTAssertVisible(alertSyncOfflineContentLabel)
+        XCTAssertVisible(alertCancelButton)
+        XCTAssertVisible(alertSyncButton)
+
+        alertSyncButton.hit()
+        let successNotification = SpringboardAppHelper.successNotification.waitUntil(.visible, timeout: 30)
+        XCTAssertVisible(successNotification)
+
+        // MARK: Go offline, check the discussion
+        let isOffline = setNetworkStateOffline()
+        XCTAssertTrue(isOffline)
+
+        let offlineLineImage = Dashboard.offlineLine.waitUntil(.visible)
+        XCTAssertVisible(offlineLineImage)
+
+        offlineCourseCard.hit()
+        pagesButton.waitUntil(.visible, timeout: 90)
+        XCTAssertVisible(pagesButton)
+
+        pagesButton.hit()
+        let pageItem = Page.page(index: 0).waitUntil(.visible)
+        XCTAssertVisible(pageItem)
+
+        // MARK: Open the page, check title and body
+        pageItem.hit()
+        XCTAssertVisible(app.find(labelContaining: page.title).waitUntil(.visible))
+        XCTAssertVisible(app.find(labelContaining: page.body).waitUntil(.visible))
+    }
+
+    func testGradesSync() {
+        typealias Assignment = AssignmentsHelper
+        typealias Grade = GradesHelper
+
+        // MARK: Seed the usual stuff with a course containing an assignment
+        let student = seeder.createUser()
+        let course = seeder.createCourse()
+        let assignment = Assignment.createAssignment(course: course, gradingType: .letter_grade)
+        seeder.enrollStudent(student, in: course)
+
+        // MARK: Get the user logged in
+        logInDSUser(student)
+        let dashboardOptionsButton = Dashboard.optionsButton.waitUntil(.visible)
+        let courseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(dashboardOptionsButton)
+        XCTAssertVisible(courseCard)
+
+        // MARK: Create a submission for the assignment, get it graded
+        Grade.submitAssignment(course: course, student: student, assignment: assignment)
+        Grade.gradeAssignment(grade: "A", course: course, assignment: assignment, user: student)
+
+        // MARK: Open "Dashboard Options" then "Manage Offline Content"
+        dashboardOptionsButton.hit()
+        let manageOfflineContentButton = Dashboard.Options.manageOfflineContentButton.waitUntil(.visible)
+        XCTAssertVisible(manageOfflineContentButton)
+
+        manageOfflineContentButton.hit()
+
+        // MARK: Select grades to sync
+        let arrowButton = Offline.arrowButtonOfCourse(course: course).waitUntil(.visible)
+        let unselectedTickerOfCourseButton = Offline.unselectedTickerOfCourseButton(course: course).waitUntil(.visible)
+        let partiallySelectedTickerOfCourseButton = Offline.partiallySelectedTickerOfCourseButton(course: course).waitUntil(.vanish)
+        let syncButton = Offline.syncButton.waitUntil(.visible)
+        XCTAssertVisible(arrowButton)
+        XCTAssertVisible(unselectedTickerOfCourseButton)
+        XCTAssertTrue(partiallySelectedTickerOfCourseButton.isVanished)
+        XCTAssertVisible(syncButton)
+
+        arrowButton.hit()
+        let gradesButton = Offline.gradesButton.waitUntil(.visible)
+        gradesButton.hit()
+
+        XCTAssertTrue(unselectedTickerOfCourseButton.waitUntil(.vanish).isVanished)
+        XCTAssertVisible(partiallySelectedTickerOfCourseButton.waitUntil(.visible))
+
+        // MARK: Tap "Sync" button
+        syncButton.hit()
+        let alertSyncButton = Offline.alertSyncButton.waitUntil(.visible)
+        let alertSyncOfflineContentLabel = Offline.alertSyncOfflineContentLabel.waitUntil(.visible)
+        let alertCancelButton = Offline.alertCancelButton.waitUntil(.visible)
+        XCTAssertVisible(alertSyncOfflineContentLabel)
+        XCTAssertVisible(alertCancelButton)
+        XCTAssertVisible(alertSyncButton)
+
+        alertSyncButton.hit()
+        let successNotification = SpringboardAppHelper.successNotification.waitUntil(.visible, timeout: 30)
+        XCTAssertVisible(successNotification)
+
+        // MARK: Go offline, check the grade
+        let isOffline = setNetworkStateOffline()
+        XCTAssertTrue(isOffline)
+
+        let offlineLineImage = Dashboard.offlineLine.waitUntil(.visible)
+        XCTAssertVisible(offlineLineImage)
+
+        courseCard.hit()
+        gradesButton.waitUntil(.visible, timeout: 90)
+        XCTAssertVisible(gradesButton)
+
+        // MARK: Check grade and total grade
+        gradesButton.hit()
+        let totalGrade = Grade.totalGrade.waitUntil(.visible)
+        let gradeAssignmentCell = Grade.cell(assignment: assignment).waitUntil(.visible)
+        let gradedLabel = Grade.gradedLabel(assignmentCell: gradeAssignmentCell).waitUntil(.visible)
+        let gradeLabel = Grade.gradeLabel(assignmentCell: gradeAssignmentCell).waitUntil(.visible)
+        XCTAssertVisible(totalGrade)
+        XCTAssertEqual(totalGrade.waitUntil(.label(expected: "Total grade is 100%")).label, "Total grade is 100%")
+        XCTAssertVisible(gradedLabel)
+        XCTAssertVisible(gradeLabel)
+        XCTAssertEqual(gradeLabel.waitUntil(.label(expected: "Grade, 1 out of 1 (A)")).label, "Grade, 1 out of 1 (A)")
+    }
+
+    func testPeopleSync() {
+        typealias People = PeopleHelper
+        typealias ContextCard = People.ContextCard
+
+        // MARK: Seed the usual stuff with a course containing some people
+        let course = seeder.createCourse()
+        let student = BaseHelper.createUser(type: .student, enrollIn: course)
+        let students = BaseHelper.createUsers(2, type: .student, enrollIn: course)
+        let teachers = BaseHelper.createUsers(2, type: .teacher, enrollIn: course)
+
+        // MARK: Get the user logged in, open "Dashboard Options", open "Manage Offline Content"
+        logInDSUser(student)
+        let dashboardOptionsButton = Dashboard.optionsButton.waitUntil(.visible)
+        let offlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        let onlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(dashboardOptionsButton)
+        XCTAssertVisible(offlineCourseCard)
+        XCTAssertVisible(onlineCourseCard)
+
+        dashboardOptionsButton.hit()
+        let manageOfflineContentButton = Dashboard.Options.manageOfflineContentButton.waitUntil(.visible)
+        XCTAssertVisible(manageOfflineContentButton)
+
+        manageOfflineContentButton.hit()
+
+        // MARK: Select people to sync
+        let arrowButton = Offline.arrowButtonOfCourse(course: course).waitUntil(.visible)
+        let unselectedTickerOfCourseButton = Offline.unselectedTickerOfCourseButton(course: course).waitUntil(.visible)
+        let partiallySelectedTickerOfCourseButton = Offline.partiallySelectedTickerOfCourseButton(course: course).waitUntil(.vanish)
+        let syncButton = Offline.syncButton.waitUntil(.visible)
+        XCTAssertVisible(arrowButton)
+        XCTAssertVisible(unselectedTickerOfCourseButton)
+        XCTAssertTrue(partiallySelectedTickerOfCourseButton.isVanished)
+        XCTAssertVisible(syncButton)
+
+        arrowButton.hit()
+        let peopleButton = Offline.peopleButton.waitUntil(.visible)
+        peopleButton.hit()
+
+        XCTAssertTrue(unselectedTickerOfCourseButton.waitUntil(.vanish).isVanished)
+        XCTAssertVisible(partiallySelectedTickerOfCourseButton.waitUntil(.visible))
+
+        // MARK: Tap "Sync" button
+        syncButton.hit()
+        let alertSyncButton = Offline.alertSyncButton.waitUntil(.visible)
+        let alertSyncOfflineContentLabel = Offline.alertSyncOfflineContentLabel.waitUntil(.visible)
+        let alertCancelButton = Offline.alertCancelButton.waitUntil(.visible)
+        XCTAssertVisible(alertSyncOfflineContentLabel)
+        XCTAssertVisible(alertCancelButton)
+        XCTAssertVisible(alertSyncButton)
+
+        alertSyncButton.hit()
+        let successNotification = SpringboardAppHelper.successNotification.waitUntil(.visible, timeout: 30)
+        XCTAssertVisible(successNotification)
+
+        // MARK: Go offline, check the grade
+        let isOffline = setNetworkStateOffline()
+        XCTAssertTrue(isOffline)
+
+        let offlineLineImage = Dashboard.offlineLine.waitUntil(.visible)
+        XCTAssertVisible(offlineLineImage)
+
+        offlineCourseCard.hit()
+        peopleButton.waitUntil(.visible, timeout: 90)
+        XCTAssertVisible(peopleButton)
+
+        // MARK: Check people list
+        peopleButton.hit()
+        for p in 0 ..< students.count + teachers.count {
+            let person = PeopleHelper.peopleCell(index: p).waitUntil(.visible)
+            XCTAssertVisible(person)
+
+            let personNameLabel = PeopleHelper.nameLabelOfPeopleCell(index: p).waitUntil(.visible)
+            XCTAssertVisible(personNameLabel)
+
+            let expectedRoleLabel = teachers.filter { $0.name == personNameLabel.label }.count > 0 ? "Teacher" : "Student"
+
+            let personRoleLabel = PeopleHelper.roleLabelOfPeopleCell(index: p).waitUntil(.visible)
+            XCTAssertVisible(personRoleLabel)
+            XCTAssertEqual(personRoleLabel.label, expectedRoleLabel)
+        }
+    }
+
+    func testSyllabusSync() {
+        typealias Syllabus = SyllabusHelper
+        // MARK: Seed the usual stuff with a course containing a syllabus
+        let student = seeder.createUser()
+        let course = Syllabus.createCourseWithSyllabus()
+        seeder.enrollStudent(student, in: course)
+
+        // MARK: Get the user logged in, open "Dashboard Options", open "Manage Offline Content"
+        logInDSUser(student)
+        let dashboardOptionsButton = Dashboard.optionsButton.waitUntil(.visible)
+        let offlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        let onlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(dashboardOptionsButton)
+        XCTAssertVisible(offlineCourseCard)
+        XCTAssertVisible(onlineCourseCard)
+
+        dashboardOptionsButton.hit()
+        let manageOfflineContentButton = Dashboard.Options.manageOfflineContentButton.waitUntil(.visible)
+        XCTAssertVisible(manageOfflineContentButton)
+
+        manageOfflineContentButton.hit()
+
+        // MARK: Select syllabus to sync
+        let arrowButton = Offline.arrowButtonOfCourse(course: course).waitUntil(.visible)
+        let unselectedTickerOfCourseButton = Offline.unselectedTickerOfCourseButton(course: course).waitUntil(.visible)
+        let partiallySelectedTickerOfCourseButton = Offline.partiallySelectedTickerOfCourseButton(course: course).waitUntil(.vanish)
+        let syncButton = Offline.syncButton.waitUntil(.visible)
+        XCTAssertVisible(arrowButton)
+        XCTAssertVisible(unselectedTickerOfCourseButton)
+        XCTAssertTrue(partiallySelectedTickerOfCourseButton.isVanished)
+        XCTAssertVisible(syncButton)
+
+        arrowButton.hit()
+        let syllabusButton = Offline.syllabusButton.waitUntil(.visible)
+        syllabusButton.hit()
+
+        XCTAssertTrue(unselectedTickerOfCourseButton.waitUntil(.vanish).isVanished)
+        XCTAssertVisible(partiallySelectedTickerOfCourseButton.waitUntil(.visible))
+
+        // MARK: Tap "Sync" button
+        syncButton.hit()
+        let alertSyncButton = Offline.alertSyncButton.waitUntil(.visible)
+        let alertSyncOfflineContentLabel = Offline.alertSyncOfflineContentLabel.waitUntil(.visible)
+        let alertCancelButton = Offline.alertCancelButton.waitUntil(.visible)
+        XCTAssertVisible(alertSyncOfflineContentLabel)
+        XCTAssertVisible(alertCancelButton)
+        XCTAssertVisible(alertSyncButton)
+
+        alertSyncButton.hit()
+        let successNotification = SpringboardAppHelper.successNotification.waitUntil(.visible, timeout: 30)
+        XCTAssertVisible(successNotification)
+
+        // MARK: Go offline, check the syllabus
+        let isOffline = setNetworkStateOffline()
+        XCTAssertTrue(isOffline)
+
+        let offlineLineImage = Dashboard.offlineLine.waitUntil(.visible)
+        XCTAssertVisible(offlineLineImage)
+
+        offlineCourseCard.hit()
+        syllabusButton.waitUntil(.visible, timeout: 90)
+        XCTAssertVisible(syllabusButton)
+
+        // MARK: Check the syllabus
+        syllabusButton.hit()
+        let navBar = SyllabusHelper.navBar(course: course).waitUntil(.visible)
+        let syllabusBodyLabel = SyllabusHelper.syllabusBody.waitUntil(.visible)
+        XCTAssertVisible(navBar)
+        XCTAssertVisible(syllabusBodyLabel)
+        XCTAssertEqual(syllabusBodyLabel.label, course.syllabus_body!)
+    }
+
+    func testAssignmentSync() {
+        typealias Assignment = AssignmentsHelper
+        typealias DetailsHelper = Assignment.Details
+
+        // MARK: Seed the usual stuff with a course containing a syllabus
+        let student = seeder.createUser()
+        let course = seeder.createCourse()
+        seeder.enrollStudent(student, in: course)
+
+        let assignment = Assignment.createAssignment(course: course, submissionTypes: [.online_text_entry])
+
+        // MARK: Get the user logged in, open "Dashboard Options", open "Manage Offline Content"
+        logInDSUser(student)
+        let dashboardOptionsButton = Dashboard.optionsButton.waitUntil(.visible)
+        let offlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        let onlineCourseCard = Dashboard.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(dashboardOptionsButton)
+        XCTAssertVisible(offlineCourseCard)
+        XCTAssertVisible(onlineCourseCard)
+
+        dashboardOptionsButton.hit()
+        let manageOfflineContentButton = Dashboard.Options.manageOfflineContentButton.waitUntil(.visible)
+        XCTAssertVisible(manageOfflineContentButton)
+
+        manageOfflineContentButton.hit()
+
+        // MARK: Select assignment to sync
+        let arrowButton = Offline.arrowButtonOfCourse(course: course).waitUntil(.visible)
+        let unselectedTickerOfCourseButton = Offline.unselectedTickerOfCourseButton(course: course).waitUntil(.visible)
+        let partiallySelectedTickerOfCourseButton = Offline.partiallySelectedTickerOfCourseButton(course: course).waitUntil(.vanish)
+        let syncButton = Offline.syncButton.waitUntil(.visible)
+        XCTAssertVisible(arrowButton)
+        XCTAssertVisible(unselectedTickerOfCourseButton)
+        XCTAssertTrue(partiallySelectedTickerOfCourseButton.isVanished)
+        XCTAssertVisible(syncButton)
+
+        arrowButton.hit()
+        let assignmentsButton = Offline.assignmentsButton.waitUntil(.visible)
+        assignmentsButton.hit()
+
+        XCTAssertTrue(unselectedTickerOfCourseButton.waitUntil(.vanish).isVanished)
+        XCTAssertVisible(partiallySelectedTickerOfCourseButton.waitUntil(.visible))
+
+        // MARK: Tap "Sync" button
+        syncButton.hit()
+        let alertSyncButton = Offline.alertSyncButton.waitUntil(.visible)
+        let alertSyncOfflineContentLabel = Offline.alertSyncOfflineContentLabel.waitUntil(.visible)
+        let alertCancelButton = Offline.alertCancelButton.waitUntil(.visible)
+        XCTAssertVisible(alertSyncOfflineContentLabel)
+        XCTAssertVisible(alertCancelButton)
+        XCTAssertVisible(alertSyncButton)
+
+        alertSyncButton.hit()
+        let successNotification = SpringboardAppHelper.successNotification.waitUntil(.visible, timeout: 30)
+        XCTAssertVisible(successNotification)
+
+        // MARK: Go offline, check the syllabus
+        let isOffline = setNetworkStateOffline()
+        XCTAssertTrue(isOffline)
+
+        let offlineLineImage = Dashboard.offlineLine.waitUntil(.visible)
+        XCTAssertVisible(offlineLineImage)
+
+        offlineCourseCard.hit()
+        assignmentsButton.waitUntil(.visible, timeout: 90)
+        XCTAssertVisible(assignmentsButton)
+
+        // MARK: Navigate to Assignment List Page
+        assignmentsButton.hit()
+        let navBar = Assignment.navBar(course: course).waitUntil(.visible)
+
+        XCTAssertVisible(navBar)
+        let assignmentButton = Assignment.assignmentButton(assignment: assignment).waitUntil(.visible)
+        XCTAssertVisible(assignmentButton)
+        XCTAssertHasPrefix(assignmentButton.label, assignment.name)
+        XCTAssertContains(assignmentButton.label, "No Due Date")
+        XCTAssertContains(assignmentButton.label, "Not Submitted")
+        XCTAssertHasSuffix(assignmentButton.label.split(separator: " ").joined(), "-/1")
+
+        // MARK: Tap on the assignment and check details
+        assignmentButton.hit()
+        let nameLabel = DetailsHelper.name.waitUntil(.visible)
+        XCTAssertVisible(nameLabel)
+        XCTAssertEqual(nameLabel.label, assignment.name)
+
+        let pointsLabel = DetailsHelper.points.waitUntil(.visible)
+        XCTAssertVisible(pointsLabel)
+        XCTAssertEqual(pointsLabel.label, "\(assignment.points_possible!) pt")
+
+        let statusLabel = DetailsHelper.status.waitUntil(.visible)
+        XCTAssertVisible(statusLabel)
+        XCTAssertEqual(statusLabel.label, "Not Submitted")
+
+        let dueLabel = DetailsHelper.due.waitUntil(.visible)
+        XCTAssertVisible(dueLabel)
+        XCTAssertEqual(dueLabel.label, "No Due Date")
+
+        let submissionTypesLabel = DetailsHelper.submissionTypes.waitUntil(.visible)
+        XCTAssertVisible(submissionTypesLabel)
+        XCTAssertEqual(submissionTypesLabel.label, "Text Entry")
+
+        let descriptionLabel = DetailsHelper.description(assignment: assignment).waitUntil(.visible)
+        XCTAssertVisible(descriptionLabel)
+        XCTAssertEqual(descriptionLabel.label, assignment.description!)
+
+        let submitAssignmentButton = DetailsHelper.submitAssignmentButton.waitUntil(.visible)
+        XCTAssertVisible(submitAssignmentButton)
+        XCTAssertEqual(submitAssignmentButton.label, "Submit Assignment")
+        let submissionButton = DetailsHelper.submissionAndFeedbackButton.waitUntil(.visible)
+        XCTAssertVisible(submissionButton)
+
+        // MARK: Tap on the 'Submission & Rubric' and 'Submit Assignment' buttons and check if the offline mode dialog displayed and dismiss the dialog by hit the 'OK' button on it
+        submissionButton.hit()
+
+        XCTAssertVisible(Offline.offlineModeAlert)
+        XCTAssertVisible(Offline.offlineModeAlertTitleText)
+        XCTAssertEqual(Offline.offlineModeAlertTitleText.label, "Offline mode")
+        XCTAssertVisible(Offline.offlineModeAlertMessageText)
+        XCTAssertEqual(Offline.offlineModeAlertMessageText.label, "This item is not available offline.")
+        XCTAssertTrue(Offline.offlineModeAlertOkButton.isVisible && Offline.offlineModeAlertOkButton.isHittable)
+
+        Offline.offlineModeAlertOkButton.hit()
+        XCTAssertTrue(Offline.offlineModeAlertOkButton.waitUntil(.vanish).isVanished)
+
+        submitAssignmentButton.hit()
+
+        XCTAssertVisible(Offline.offlineModeAlert)
+        XCTAssertVisible(Offline.offlineModeAlertTitleText)
+        XCTAssertEqual(Offline.offlineModeAlertTitleText.label, "Offline mode")
+        XCTAssertVisible(Offline.offlineModeAlertMessageText)
+        XCTAssertEqual(Offline.offlineModeAlertMessageText.label, "This item is not available offline.")
+        XCTAssertTrue(Offline.offlineModeAlertOkButton.isVisible && Offline.offlineModeAlertOkButton.isHittable)
+        Offline.offlineModeAlertOkButton.hit()
+        XCTAssertTrue(Offline.offlineModeAlertOkButton.waitUntil(.vanish).isVanished)
+    }
+}

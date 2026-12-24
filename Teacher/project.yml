@@ -1,0 +1,46 @@
+---
+name: Teacher
+attributes: { LastUpgradeCheck: "2640" }
+options:
+  groupSortPosition: top
+  bundleIdPrefix: com.instructure.ios.teacher
+  deploymentTarget:
+    iOS: 18.0
+  createIntermediateGroups: true
+  fileTypes:
+    "icon":
+      file: true
+settings:
+  CODE_SIGN_STYLE: Automatic ## This line is removed in the project-ci.yml file so Bitrise can manage code sign.
+  DEVELOPMENT_TEAM: B6333T4PXQ ## This line is removed in the project-ci.yml file so Bitrise can manage code sign.
+  CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: true
+  LOCALIZATION_PREFERS_STRING_CATALOGS: true
+  ENABLE_USER_SCRIPT_SANDBOXING: true
+  ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: false
+  STRING_CATALOG_GENERATE_SYMBOLS: false
+  CURRENT_PROJECT_VERSION: 0.0.1
+  MARKETING_VERSION: 0.0.1
+  platform: iOS
+sources:
+  - path: ./
+    excludes:
+      - ".swiftlint.yml"
+include:
+  - Teacher/Teacher.yml
+  - TeacherE2ETests/teacher-e2e-tests.yml
+  - TeacherUnitTests/teacher-unit-tests.yml
+projectReferences:
+  Core:
+    path: ../Core/Core.xcodeproj
+packages:
+  InstUI:
+    path: ../packages/InstUI
+  Pendo:
+    url: https://github.com/pendo-io/pendo-mobile-sdk
+    exactVersion: 3.12.0
+  PSPDFKit:
+    url: https://github.com/PSPDFKit/PSPDFKit-SP
+    exactVersion: 26.6.0
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 12.11.0

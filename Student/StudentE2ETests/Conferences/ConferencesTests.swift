@@ -1,0 +1,67 @@
+//
+// This file is part of Canvas.
+// Copyright (C) 2023-present  Instructure, Inc.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import TestsFoundation
+import XCTest
+
+class ConferencesTests: E2ETestCase {
+    typealias Helper = ConferencesHelper
+    typealias DetailsHelper = Helper.Details
+
+    func testConferences() {
+        // MARK: Seed the usual stuff
+        let student = seeder.createUser()
+        let course = seeder.createCourse()
+        seeder.enrollStudent(student, in: course)
+        let conference = Helper.createConference(course: course)
+
+        // MARK: Get the user logged in, navigate to Conferences
+        logInDSUser(student)
+        let courseCard = DashboardHelper.courseCard(course: course).waitUntil(.visible)
+        XCTAssertVisible(courseCard)
+
+        Helper.navigateToConferences(course: course)
+        let navBar = Helper.navBar.waitUntil(.visible)
+        let newConferencesHeader = Helper.newConferencesHeader.waitUntil(.visible)
+        XCTAssertVisible(navBar)
+        XCTAssertVisible(newConferencesHeader)
+
+        // MARK: Check elements of Conferences
+        let conferenceTitle = Helper.cellTitle(conference: conference).waitUntil(.visible)
+        let conferenceStatus = Helper.cellStatus(conference: conference).waitUntil(.visible)
+        let conferenceDetails = Helper.cellDetails(conference: conference).waitUntil(.visible)
+        XCTAssertVisible(conferenceTitle)
+        XCTAssertVisible(conferenceStatus)
+        XCTAssertVisible(conferenceDetails)
+        XCTAssertEqual(conferenceTitle.label, conference.title)
+        XCTAssertEqual(conferenceStatus.label, "Not Started")
+        XCTAssertEqual(conferenceDetails.label, conference.description)
+
+        // MARK: Check elements of Conference Details
+        conferenceTitle.hit()
+        let detailsTitle = DetailsHelper.title.waitUntil(.visible)
+        let detailsStatus = DetailsHelper.status.waitUntil(.visible)
+        let detailsDetails = DetailsHelper.details.waitUntil(.visible)
+        XCTAssertVisible(detailsTitle)
+        XCTAssertVisible(detailsStatus)
+        XCTAssertVisible(detailsDetails)
+        XCTAssertEqual(detailsTitle.label, conference.title)
+        XCTAssertEqual(detailsStatus.label, "Not Started")
+        XCTAssertEqual(detailsDetails.label, conference.description)
+    }
+}

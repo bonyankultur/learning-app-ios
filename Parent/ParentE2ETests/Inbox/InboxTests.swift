@@ -1,0 +1,144 @@
+//
+// This file is part of Canvas.
+// Copyright (C) 2023-present  Instructure, Inc.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import TestsFoundation
+import XCTest
+
+class InboxTests: E2ETestCase {
+    typealias Helper = InboxHelper
+    typealias ComposeHelper = Helper.Composer
+    typealias DetailsHelper = Helper.Details
+    typealias FilterHelper = Helper.Filter
+    typealias ParentCoursePicker = InboxHelperParent.CoursePicker
+
+    func testSendMessage() {
+        // MARK: Seed the usual stuff
+        let student = seeder.createUser()
+        let teacher = seeder.createUser()
+        let parent = seeder.createUser()
+        let course = seeder.createCourse()
+        let subject = "Sample Subject of \(parent.name)"
+        let message = "Sample Message of \(parent.name)"
+        seeder.enrollStudent(student, in: course)
+        seeder.enrollParent(parent, in: course)
+        seeder.enrollTeacher(teacher, in: course)
+        seeder.addObservee(parent: parent, student: student)
+
+        // MARK: Get the user logged in, navigate to Inbox
+        logInDSUser(parent)
+        let profileButton = DashboardHelper.profileButton.waitUntil(.visible)
+        XCTAssertVisible(profileButton)
+
+        profileButton.hit()
+        let inboxButton = ProfileHelper.inboxButton.waitUntil(.visible)
+        XCTAssertVisible(inboxButton)
+
+        inboxButton.hit()
+
+        // MARK: Tap on the "New Message" button
+        let newMessageButton = Helper.newMessageButton.waitUntil(.visible)
+        XCTAssertVisible(newMessageButton)
+
+        newMessageButton.hit()
+        let studentContextButton = ParentCoursePicker.studentContext(courseName: course.name, studentDisplayName: student.name)
+        studentContextButton.hit()
+
+        // MARK: Check visibility of elements
+        let cancelButton = ComposeHelper.cancelButton.waitUntil(.visible)
+        XCTAssertVisible(cancelButton)
+
+        let attachButton = ComposeHelper.addAttachmentButton.waitUntil(.visible)
+        XCTAssertVisible(attachButton)
+
+        var sendButton = ComposeHelper.sendButton.waitUntil(.visible)
+        XCTAssertVisible(sendButton)
+
+        let selectedRecipient = ComposeHelper.recipientPillById(recipient: teacher).waitUntil(.visible)
+        XCTAssertVisible(selectedRecipient)
+
+        let recipientsButton = ComposeHelper.addRecipientButton.waitUntil(.visible)
+        XCTAssertVisible(recipientsButton)
+
+        let subjectInput = ComposeHelper.subjectInput.waitUntil(.visible)
+        XCTAssertVisible(subjectInput)
+
+        let messageInput = ComposeHelper.bodyInput.waitUntil(.visible)
+        XCTAssertVisible(messageInput)
+
+        // MARK: Fill "Subject" and "Message" inputs
+        subjectInput.hit()
+        subjectInput.cutText()
+        subjectInput.pasteText(text: subject)
+        messageInput.hit()
+        messageInput.pasteText(text: message)
+
+        // MARK: Tap "Send" button
+        sendButton = sendButton.waitUntil(.visible)
+        XCTAssertVisible(sendButton)
+        XCTAssertTrue(sendButton.isEnabled)
+
+        sendButton.hit()
+
+        // MARK: Check message in "Sent" filter tab
+        let filterByTypeButton = Helper.filterByTypeButton.waitUntil(.visible)
+        XCTAssertVisible(filterByTypeButton)
+
+        filterByTypeButton.hit()
+        let filterBySentButton = FilterHelper.sent.waitUntil(.visible)
+        XCTAssertVisible(filterBySentButton)
+
+        filterBySentButton.hit()
+
+        let conversation = Helper.conversationBySubject(subject: subject).waitUntil(.visible)
+        XCTAssertVisible(conversation)
+    }
+
+    func testMessageDetails() {
+        // MARK: Seed the usual stuff with a conversation
+        let parent = seeder.createUser()
+        let course = seeder.createCourse()
+        seeder.enrollParent(parent, in: course)
+
+        let conversation = InboxHelper.createConversation(course: course, recipients: [parent.id])
+
+        // MARK: Get the user logged in, navigate to Inbox
+        logInDSUser(parent)
+        let profileButton = DashboardHelper.profileButton.waitUntil(.visible)
+        XCTAssertVisible(profileButton)
+
+        profileButton.hit()
+        let inboxButton = ProfileHelper.inboxButton.waitUntil(.visible)
+        XCTAssertVisible(inboxButton)
+
+        inboxButton.hit()
+
+        // MARK: Check message item
+        let messageButton = Helper.conversation(conversation: conversation).waitUntil(.visible)
+        XCTAssertVisible(messageButton)
+        XCTAssertContains(messageButton.label, conversation.subject)
+
+        messageButton.hit()
+
+        // MARK: Check message details
+        let subjectLabel = DetailsHelper.subjectLabel.waitUntil(.visible)
+        XCTAssertVisible(subjectLabel)
+
+        let messageLabel = DetailsHelper.bodyLabel.waitUntil(.visible)
+        XCTAssertVisible(messageLabel)
+    }
+}

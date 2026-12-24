@@ -1,0 +1,154 @@
+# Builds the Student app on a GitHub-hosted Mac, opens it in an iPhone simulator
+# and keeps pictures and a video of what it shows.
+#
+# Everything this workflow prints or uploads is public. It needs no secrets, so
+# none may be added to it.
+name: iOS simulator run
+
+# Started by hand only, because a build takes a long time.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time. A second run waits instead of cancelling the first.
+concurrency:
+  group: ios-simulator-run
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  student:
+    name: Student app
+    # Standard Macs are free for public repositories only, so the job is skipped
+    # if this repository is ever made private.
+    if: ${{ !github.event.repository.private }}
+    # Keep the plain label. The "-large" and "-xlarge" Macs always cost money.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # The upstream project builds with Xcode 26.4. The default on this image is newer.
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-4
+      SIMULATOR_NAME: iPhone 17
+      HOMEBREW_NO_AUTO_UPDATE: 1
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Memory and disk are the tightest limits on the standard Mac.
+      - name: Show the machine
+        run: |
+          mkdir -p "$RUNNER_TEMP/output"
+          sysctl hw.ncpu hw.memsize
+          df -h /
+          xcodebuild -version
+
+      - name: Generate the Xcode projects
+        run: |
+          make provision-ci
+          make sync-ci
+
+      - name: Download the Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -workspace Canvas.xcworkspace \
+            -scheme Student \
+            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -onlyUsePackageVersionsFromResolvedFile
+          df -h /
+
+      - name: Choose the simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r \
+            --arg runtime "$SIMULATOR_RUNTIME" --arg name "$SIMULATOR_NAME" \
+            '[.devices[$runtime][]? | select(.name == $name) | .udid][0] // empty')
+          if [[ -z "$id" ]]; then
+            echo "::error::$SIMULATOR_NAME is not available for $SIMULATOR_RUNTIME"
+            exit 1
+          fi
+          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
+
+      # Signing stays at the project default. For a simulator, Xcode then signs
+      # locally without a certificate, which keeps the keychain and the app groups
+      # working. CODE_SIGNING_ALLOWED=NO would remove both.
+      - name: Build the app
+        run: |
+          xcodebuild build \
+            -workspace Canvas.xcworkspace \
+            -scheme Student \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            -showBuildTimingSummary \
+            COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
+            | tee "$RUNNER_TEMP/output/build.log" \
+            | xcbeautify --quiet
+
+      - name: Show what the build used
+        if: always()
+        run: |
+          df -h /
+          sysctl vm.swapusage
+          sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" || true
+
+      - name: Start the simulator
+        run: |
+          xcrun simctl boot "$SIMULATOR_ID"
+          xcrun simctl bootstatus "$SIMULATOR_ID"
+          xcrun simctl status_bar "$SIMULATOR_ID" override \
+            --time 9:41 --batteryState charged --batteryLevel 100
+
+      # The app has no server or account here, so it can show its start screen only.
+      - name: Open the app and take pictures
+        run: |
+          app="$RUNNER_TEMP/derived-data/Build/Products/Debug-iphonesimulator/Student.app"
+          out="$RUNNER_TEMP/output"
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          du -sh "$app"
+          xcrun simctl install "$SIMULATOR_ID" "$app"
+
+          xcrun simctl io "$SIMULATOR_ID" recordVideo --codec h264 --force "$out/launch.mp4" &
+          recorder=$!
+          trap 'kill -INT "$recorder" 2>/dev/null || true; wait "$recorder" || true' EXIT
+          sleep 3
+
+          # A simulated app is a normal process on the Mac, so a missing process
+          # after the wait means that the app crashed.
+          show() {
+            local picture=$1 pid
+            shift
+            xcrun simctl terminate "$SIMULATOR_ID" "$bundle_id" 2>/dev/null || true
+            pid=$(xcrun simctl launch "$SIMULATOR_ID" "$bundle_id" "$@" | awk '{print $NF}')
+            sleep 30
+            xcrun simctl io "$SIMULATOR_ID" screenshot "$out/$picture.png"
+            kill -0 "$pid"
+          }
+
+          show 1-start-english
+          show 2-start-swedish -AppleLanguages '(sv)' -AppleLocale sv_SE
+          xcrun simctl ui "$SIMULATOR_ID" appearance dark
+          show 3-start-swedish-dark -AppleLanguages '(sv)' -AppleLocale sv_SE
+
+      - name: Collect crash reports
+        if: failure()
+        run: |
+          find ~/Library/Logs/DiagnosticReports -name 'Student*' \
+            -exec cp {} "$RUNNER_TEMP/output/" \; || true
+
+      - name: Keep the pictures, the video and the build log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulator-run
+          path: ${{ runner.temp }}/output/
+          retention-days: 3
+          if-no-files-found: warn

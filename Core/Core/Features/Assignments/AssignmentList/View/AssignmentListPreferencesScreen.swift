@@ -1,0 +1,153 @@
+//
+// This file is part of Canvas.
+// Copyright (C) 2024-present  Instructure, Inc.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import SwiftUI
+
+public struct AssignmentListPreferencesScreen: View {
+    @Environment(\.viewController) private var viewController
+    @ObservedObject private var viewModel: AssignmentListPreferencesViewModel
+
+    public init(viewModel: AssignmentListPreferencesViewModel) {
+        self.viewModel = viewModel
+    }
+
+    public var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                if viewModel.isTeacher {
+                    teacherFilterSection
+                    teacherPublishStatusFilterSection
+                } else {
+                    studentFilterSection
+                }
+
+                sortBySection
+
+                if viewModel.isGradingPeriodsSectionVisible {
+                    gradingPeriodsSection
+                }
+            }
+        }
+        .tint(viewModel.courseColor)
+        .background(Color.backgroundLightest)
+        .navigationBarItems(leading: cancelButton, trailing: doneButton)
+        .navigationTitles(
+            title: String(localized: "Assignment List Preferences", bundle: .core),
+            subtitle: viewModel.courseName,
+            style: .modal
+        )
+        .onDisappear {
+            viewModel.didDismiss()
+        }
+    }
+
+    private var cancelButton: some View {
+        AUI.NavigationBarButton.cancel {
+            viewModel.didTapCancel(viewController: viewController)
+        }
+        .accessibilityIdentifier("AssignmentFilter.cancelButton")
+    }
+
+    private var doneButton: some View {
+        AUI.NavigationBarButton.done {
+            viewModel.didTapDone(viewController: viewController)
+        }
+        .accessibilityIdentifier("AssignmentFilter.doneButton")
+    }
+
+    // MARK: - Sections
+
+    @ViewBuilder
+    private var studentFilterSection: some View {
+        MultiSelectionView(
+            title: String(localized: "Assignment Filter", bundle: .core),
+            identifierGroup: "AssignmentFilter.studentFilterOptions",
+            options: viewModel.studentFilterOptions
+        )
+    }
+
+    @ViewBuilder
+    private var teacherFilterSection: some View {
+        SingleSelectionView(
+            title: String(localized: "Assignment Filter", bundle: .core),
+            identifierGroup: "AssignmentFilter.teacherFilterOptions",
+            options: viewModel.teacherFilterOptions
+        )
+    }
+
+    private var teacherPublishStatusFilterSection: some View {
+        SingleSelectionView(
+            title: String(localized: "Status Filter", bundle: .core),
+            identifierGroup: "AssignmentFilter.teacherPublishStatusFilterOptions",
+            options: viewModel.teacherPublishStatusFilterOptions
+        )
+    }
+
+    private var sortBySection: some View {
+        SingleSelectionView(
+            title: String(localized: "Grouped By", bundle: .core),
+            identifierGroup: "AssignmentFilter.sortModeOptions",
+            options: viewModel.sortModeOptions
+        )
+    }
+
+    private var gradingPeriodsSection: some View {
+        SingleSelectionView(
+            title: String(localized: "Grading Periods", bundle: .core),
+            identifierGroup: "AssignmentFilter.gradingPeriodOption",
+            options: viewModel.gradingPeriodOptions
+        )
+    }
+}
+
+#if DEBUG
+
+struct AssignmentFilterScreen_Previews: PreviewProvider {
+    private static let env = PreviewEnvironment()
+    private static let context = env.globalDatabase.viewContext
+    private static func createGradingPeriods() -> [GradingPeriod] {
+        let gradingPeriods = [
+            APIGradingPeriod.make(id: "1", title: "Summer"),
+            APIGradingPeriod.make(id: "2", title: "Autumn"),
+            APIGradingPeriod.make(id: "3", title: "Winter")
+        ]
+        return gradingPeriods.map {
+            GradingPeriod.save($0, courseID: "1", in: context)
+        }
+    }
+
+    static var previews: some View {
+        let gradingPeriods = createGradingPeriods()
+        let viewModel = AssignmentListPreferencesViewModel(
+            isTeacher: false,
+            initialFilterOptionsStudent: AssignmentFilterOptionStudent.allCases,
+            initialStatusFilterOptionTeacher: .allAssignments,
+            initialFilterOptionTeacher: .allAssignments,
+            sortingOptions: AssignmentListScreenViewModel.GroupingOptions.allCases,
+            initialSortingOption: AssignmentListScreenViewModel.GroupingOptions.dueDate,
+            gradingPeriods: gradingPeriods,
+            initialGradingPeriod: nil,
+            courseName: "Sample Course Name",
+            courseColor: .green,
+            env: AppEnvironment.shared,
+            completion: { _ in })
+        AssignmentListPreferencesScreen(viewModel: viewModel)
+    }
+}
+
+#endif

@@ -1,0 +1,104 @@
+{
+  "configurations" : [
+    {
+      "id" : "9DD8523F-E96A-4328-BDB2-9549C4DF9802",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : {
+      "targets" : [
+        {
+          "containerPath" : "container:CanvasCore\/CanvasCore.xcodeproj",
+          "identifier" : "2CAF1B131F72AEDB007225DF",
+          "name" : "CanvasCore"
+        },
+        {
+          "containerPath" : "container:Core\/Core.xcodeproj",
+          "identifier" : "B90FCF66245CD7327BEE2CBF",
+          "name" : "Core"
+        },
+        {
+          "containerPath" : "container:rn\/Teacher\/ios\/Teacher.xcodeproj",
+          "identifier" : "13B07F861A680F5B00A75B9A",
+          "name" : "Teacher"
+        },
+        {
+          "containerPath" : "container:Student\/Student.xcodeproj",
+          "identifier" : "8FD2A76760D57F6AC5D5C101",
+          "name" : "Student"
+        },
+        {
+          "containerPath" : "container:Student\/Student.xcodeproj",
+          "identifier" : "CF1908FC2672DCE67A245687",
+          "name" : "SubmitAssignment"
+        },
+        {
+          "containerPath" : "container:Student\/Student.xcodeproj",
+          "identifier" : "D2CCA6354F04E1FF4DD1485E",
+          "name" : "Widgets"
+        },
+        {
+          "containerPath" : "container:Parent\/Parent.xcodeproj",
+          "identifier" : "5A4DC779202A0919CE9AF177",
+          "name" : "Parent"
+        },
+        {
+          "containerPath" : "container:Horizon\/Horizon.xcodeproj",
+          "identifier" : "8A70486345F78B79281EC178",
+          "name" : "Horizon"
+        }
+      ]
+    },
+    "language" : "en",
+    "region" : "US"
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Teacher\/Teacher.xcodeproj",
+        "identifier" : "4F93B7247D9941F0080F583E",
+        "name" : "TeacherUnitTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Student\/Student.xcodeproj",
+        "identifier" : "4DF9E94388E5DAB2630B064B",
+        "name" : "StudentUnitTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:..\/packages\/BusinessLogic",
+        "identifier" : "BusinessLogicTests",
+        "name" : "BusinessLogicTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Parent\/Parent.xcodeproj",
+        "identifier" : "41BA2B211CB47478407A6101",
+        "name" : "ParentUnitTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Horizon\/Horizon.xcodeproj",
+        "identifier" : "CA820CCB914839A59CE7D531",
+        "name" : "HorizonUnitTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Core\/Core.xcodeproj",
+        "identifier" : "73B1A2AD90A7970B7DB39CDC",
+        "name" : "CoreTests"
+      }
+    }
+  ],
+  "version" : 1
+}
