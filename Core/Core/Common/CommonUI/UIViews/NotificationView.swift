@@ -21,7 +21,7 @@ import UIKit
 public class NotificationView: UIView {
 
     public let messageLabel = UILabel()
-    public var dismissHandler: EmptyHandler?
+    public var dismissHandler: (() -> Void)?
     let dismiss = UIButton()
     var showDismiss: Bool = false {
         didSet {

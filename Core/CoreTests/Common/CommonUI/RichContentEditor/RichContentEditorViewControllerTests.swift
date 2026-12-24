@@ -149,7 +149,7 @@ class RichContentEditorViewControllerTests: CoreTestCase, RichContentEditorDeleg
         controller.imagePickerController(MockPicker(), didFinishPickingMediaWithInfo: [:])
         XCTAssertEqual(error?.localizedDescription, "No image found from image picker")
         controller.imagePickerController(MockPicker(), didFinishPickingMediaWithInfo: [
-            .originalImage: UIImage(named: "wordmark", in: .core, compatibleWith: nil) as Any
+            .originalImage: UIImage.addLine as Any
         ])
         let context = environment.uploadManager.viewContext
         context.performAndWait {
