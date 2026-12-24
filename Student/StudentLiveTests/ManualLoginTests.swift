@@ -47,6 +47,8 @@ final class ManualLoginTests: XCTestCase {
         try logInOnWebPage()
 
         XCTAssertEqual(app.buttons["TabBar.dashboardTab"].waitForExistence(timeout: 120), true, "No dashboard after login")
+        // From here on, each missing part is reported, and the other pictures are still taken.
+        continueAfterFailure = true
         wait(seconds: 15)
         keepPicture("1-dashboard")
 
@@ -102,34 +104,51 @@ final class ManualLoginTests: XCTestCase {
         nameField.tap()
         nameField.typeText(try environmentValue("TEST_USERNAME"))
 
+        let password = try environmentValue("TEST_PASSWORD")
         let passwordField = page.secureTextFields.firstMatch
-        passwordField.tap()
-        passwordField.typeText(try environmentValue("TEST_PASSWORD") + "\n")
 
+        // iOS can ask to save the password when the form is sent, and then the form is not sent. The login
+        // button is still there in that case, so it is pressed again.
+        let logInButton = button(in: page.buttons, labels: ["Logga in", "Log In"])
         let allowButton = button(in: page.buttons, labels: ["Godkänn", "Authorize"])
-        for _ in 1...60 where !allowButton.exists {
-            dismissSystemPrompt()
-            wait(seconds: 1)
+        for _ in 1...8 where !allowButton.exists {
+            if logInButton.exists, logInButton.isHittable {
+                // A filled password field shows one dot for each character.
+                if (passwordField.value as? String)?.count != password.count {
+                    passwordField.tap()
+                    passwordField.typeText(password)
+                }
+                logInButton.tap()
+            }
+            for _ in 1...10 where !allowButton.exists && !dismissSystemPrompt() {
+                wait(seconds: 1)
+            }
+            wait(seconds: 3)
         }
         XCTAssertEqual(allowButton.exists, true, "No allow page")
         allowButton.tap()
     }
 
-    /// iOS can offer to save the password, on top of the app.
-    private func dismissSystemPrompt() {
+    /// Answers "Not Now" when iOS offers to save the password. Returns true when it was asked.
+    private func dismissSystemPrompt() -> Bool {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for label in ["Inte nu", "Not Now"] {
             for owner in [springboard, app!] where owner.buttons[label].exists {
                 owner.buttons[label].tap()
+                return true
             }
         }
+        return false
     }
 
     private func openCourse(named name: String, picture: String) {
         let card = app.buttons.matching(identifier: "Dashboard.CourseCard.cardButton")
             .matching(NSPredicate(format: "label CONTAINS %@", name))
             .firstMatch
-        XCTAssertEqual(card.waitForExistence(timeout: 30), true, "No course card")
+        guard card.waitForExistence(timeout: 30) else {
+            keepPicture(picture + "-missing")
+            return XCTFail("No course card")
+        }
         card.tap()
         wait(seconds: 12)
         keepPicture(picture)
