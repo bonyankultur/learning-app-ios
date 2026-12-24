@@ -90,7 +90,7 @@ extension CourseListViewController: UITableViewDataSource, UITableViewDelegate {
 
     public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeue(CourseListCell.self, for: indexPath)
-        cell.update(courses[indexPath], studentID: studentID)
+        cell.update(courses[indexPath], studentID: studentID, allCourses: courses.all)
         return cell
     }
 
@@ -105,7 +105,7 @@ class CourseListCell: UITableViewCell {
     @IBOutlet weak var codeLabel: UILabel!
     @IBOutlet weak var gradeLabel: UILabel!
 
-    func update(_ course: Course?, studentID: String) {
+    func update(_ course: Course?, studentID: String, allCourses: [Course] = []) {
         backgroundColor = .backgroundLightest
         let id = course?.id ?? ""
         accessibilityIdentifier = "course_cell_\(id)"
@@ -115,10 +115,14 @@ class CourseListCell: UITableViewCell {
         nameLabel.setText(course?.name, style: .textCellTitle)
 
         codeLabel.accessibilityIdentifier = "course_code_\(id)"
-        codeLabel.setText(course?.courseCode, style: .textCellSupportingTextBold)
+        // The code of a class and its courses is a grouping key, not a text for people.
+        let subtitle = course?.homeroom(in: allCourses)?.name ?? course?.publicDescription?.nilIfEmpty ?? course?.courseCode
+        codeLabel.setText(subtitle, style: .textCellSupportingTextBold)
 
         gradeLabel.accessibilityIdentifier = "course_grade_\(id)"
-        gradeLabel.setText(displayGrade(course, studentID: studentID), style: .textCellBottomLabel)
+        // The results are in the courses of a class, never in the class itself.
+        let isHomeroom = allCourses.contains { $0.homeroom(in: allCourses)?.id == id }
+        gradeLabel.setText(isHomeroom ? "" : displayGrade(course, studentID: studentID), style: .textCellBottomLabel)
     }
 
     func displayGrade(_ course: Course?, studentID: String) -> String {

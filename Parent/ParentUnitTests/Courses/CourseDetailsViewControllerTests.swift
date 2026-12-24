@@ -161,4 +161,14 @@ class CourseDetailsViewControllerTests: ParentTestCase {
         XCTAssertTrue(isSyllabusShown)
         XCTAssertFalse(isSummaryShown)
     }
+    func test_menu_whenCourseIsClass_shouldHaveOnlyImportantInfo() {
+        api.mock(GetFrontPageRequest(context: .course(courseID)), error: NSError.instructureError("not found"))
+        api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID), default_view: .syllabus, syllabus_body: "body"))
+        api.mock(vc.settings, value: .make(syllabus_course_summary: false, homeroom_course: true))
+
+        render()
+
+        XCTAssertEqual(vc.viewControllers.count, 1)
+        XCTAssertEqual(vc.menuItemTitle(at: IndexPath(item: 0, section: 0)), "Important Info")
+    }
 }

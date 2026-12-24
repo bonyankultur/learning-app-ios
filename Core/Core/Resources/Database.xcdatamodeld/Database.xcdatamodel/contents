@@ -754,6 +754,7 @@
     </entity>
     <entity name="CourseSettings" representedClassName="Core.CourseSettings" syncable="YES">
         <attribute name="courseID" attributeType="String"/>
+        <attribute name="isHomeroom" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
         <attribute name="restrictQuantitativeData" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="syllabusCourseSummary" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="usageRightsRequired" attributeType="Boolean" usesScalarValueType="YES"/>

@@ -43,6 +43,19 @@ final class HomeroomGroupingTests: CoreTestCase {
         XCTAssertEqual(makeCourse(description: nil).isForSmallChildren, false)
     }
 
+    // MARK: - Homeroom of a course
+
+    func test_homeroom_shouldComeFromTheCourseCode() {
+        let homeroom = Course.save(.make(id: "7", course_code: "code 1"), in: databaseClient)
+        let course = Course.save(.make(id: "42", course_code: "code 1/some subject"), in: databaseClient)
+        let otherCourse = Course.save(.make(id: "100", course_code: "code 10/some subject"), in: databaseClient)
+        let courses = [homeroom, course, otherCourse]
+
+        XCTAssertEqual(course.homeroom(in: courses), homeroom)
+        XCTAssertEqual(homeroom.homeroom(in: courses), nil)
+        XCTAssertEqual(otherCourse.homeroom(in: courses), nil)
+    }
+
     // MARK: - Private helpers
 
     private func makeCourse(description: String?) -> Course {

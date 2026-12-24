@@ -166,4 +166,20 @@ class CourseListViewControllerTests: ParentTestCase {
         XCTAssertEqual(controller.emptyTitleLabel.text, "No Courses")
         XCTAssertEqual(controller.emptyMessageLabel.text, "Your child’s courses might not be published yet.")
     }
+    func test_rows_whenCourseBelongsToClass_shouldShowNamesInsteadOfCodes() {
+        api.mock(controller.courses, value: [
+            .make(id: "1", name: "name 1", course_code: "code 1", enrollments: [.make(id: nil, course_id: "1")], public_description: "some time"),
+            .make(id: "2", name: "name 2", course_code: "code 1/some subject", enrollments: [.make(id: nil, course_id: "2")])
+        ])
+        controller.view.layoutIfNeeded()
+        controller.viewWillAppear(false)
+
+        let homeroomCell = controller.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? Parent.CourseListCell
+        XCTAssertEqual(homeroomCell?.codeLabel.text, "some time")
+        XCTAssertEqual(homeroomCell?.gradeLabel.text, "")
+
+        let courseCell = controller.tableView.cellForRow(at: IndexPath(row: 1, section: 0)) as? Parent.CourseListCell
+        XCTAssertEqual(courseCell?.codeLabel.text, "name 1")
+        XCTAssertEqual(courseCell?.gradeLabel.text, "No Grade")
+    }
 }

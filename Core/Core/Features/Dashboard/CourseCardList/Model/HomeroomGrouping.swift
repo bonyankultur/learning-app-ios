@@ -60,11 +60,23 @@ extension Course {
         else { return false }
         return oldest <= 9
     }
+
+    /// The class that this course belongs to. A parent has no dashboard cards of a child, only the courses.
+    public func homeroom(in courses: [Course]) -> Course? {
+        courses.first { courseCode?.isCourseCode(inHomeroom: $0.courseCode ?? "") == true }
+    }
 }
 
 private extension DashboardCard {
 
     func belongs(to homeroom: DashboardCard) -> Bool {
-        !homeroom.courseCode.isEmpty && courseCode.hasPrefix(homeroom.courseCode + "/")
+        courseCode.isCourseCode(inHomeroom: homeroom.courseCode)
+    }
+}
+
+private extension String {
+
+    func isCourseCode(inHomeroom homeroomCode: String) -> Bool {
+        !homeroomCode.isEmpty && hasPrefix(homeroomCode + "/")
     }
 }

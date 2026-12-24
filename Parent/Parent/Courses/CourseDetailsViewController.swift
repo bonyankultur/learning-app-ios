@@ -34,9 +34,13 @@ class CourseDetailsViewController: HorizontalMenuViewController {
     var replyButton: FloatingButton?
     var replyStarted: Bool = false
 
-    enum MenuItem: Int {
+    enum MenuItem {
         case grades, frontPage, syllabus, summary
     }
+    /// One for each view controller. A page can be missing, so its place in the menu does not tell what it is.
+    private var menuItems: [MenuItem] = []
+    /// A class has no results of its own, and its syllabus holds practical information.
+    private var isHomeroom: Bool { settings.first?.isHomeroom == true }
 
     lazy var customStatuses = env.subscribe(GetCustomGradeStatuses(courseID: courseID))
 
@@ -113,6 +117,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
             userID: studentID.value(for: targetEnv)
         )
         viewControllers.append(gradesViewController)
+        menuItems.append(.grades)
     }
 
     private func gradesTargetEnvironment() -> AppEnvironment {
@@ -128,11 +133,13 @@ class CourseDetailsViewController: HorizontalMenuViewController {
     func configureSyllabus() {
         syllabusViewController = Core.SyllabusViewController.create(courseID: courseID, env: env)
         viewControllers.append(syllabusViewController)
+        menuItems.append(.syllabus)
     }
 
     func configureSummary() {
         summaryViewController = Core.SyllabusSummaryViewController.create(courseID: courseID, colorDelegate: self, env: env)
         viewControllers.append(summaryViewController)
+        menuItems.append(.summary)
     }
 
     func configureFrontPage() {
@@ -142,6 +149,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         vc.webView.loadHTMLString(frontPages.first?.body ?? "", baseURL: frontPages.first?.htmlURL)
         frontPageViewController = vc
         viewControllers.append(vc)
+        menuItems.append(.frontPage)
     }
 
     func configureComposeMessageButton() {
@@ -171,22 +179,17 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         let pending = courses.pending || frontPages.pending || tabs.pending || settings.pending
         if !pending, readyToLayoutTabs, !didLayoutTabs, let course = courses.first {
             didLayoutTabs = true
-            configureGrades()
+            let showSyllabus = shouldShowSyllabus(of: course)
+
+            if !isHomeroom || !showSyllabus {
+                configureGrades()
+            }
 
             if let page = frontPages.first, !page.body.isEmpty {
                 configureFrontPage()
             }
 
             let showSummary = settings.first?.syllabusCourseSummary == true
-            let showSyllabus: Bool
-
-            switch course.defaultView {
-            case .syllabus:
-                showSyllabus = course.syllabusBody?.isEmpty == false
-            default:
-                let syllabusTab = tabs.first { $0.id == "syllabus" }
-                showSyllabus = syllabusTab != nil && course.syllabusBody?.isEmpty == false
-            }
 
             if showSyllabus {
                 configureSyllabus()
@@ -203,13 +206,18 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         }
     }
 
+    private func shouldShowSyllabus(of course: Course) -> Bool {
+        let hasTab = course.defaultView == .syllabus || tabs.contains { $0.id == "syllabus" }
+        return hasTab && course.syllabusBody?.isEmpty == false
+    }
+
     func messagingReady() {
         guard let course = courses.first else { return }
         let pending = teachers.pending || student.pending
         if !pending && replyStarted {
             let name = student.first?.fullName ?? ""
             var tabTitle = titleForSelectedTab() ?? ""
-            tabTitle = tabTitle.replacingOccurrences(of: String(localized: "Summary", bundle: .parent), with: String(localized: "Syllabus", bundle: .parent))
+            tabTitle = tabTitle.replacingOccurrences(of: String(localized: "Summary", bundle: .parent), with: syllabusTitle)
             var template = String(localized: "Regarding: %@, %@", bundle: .parent, comment: "Regarding <John Doe>, <Grades | Syllabus>")
             let subject = String.localizedStringWithFormat(template, name, tabTitle)
             template = String(localized: "Regarding: %@, %@", bundle: .parent, comment: "Regarding <John Doe>, [link to grades or syllabus]")
@@ -233,9 +241,13 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         }
     }
 
+    private var syllabusTitle: String {
+        isHomeroom ? SyllabusTabViewController.homeroomTitle : String(localized: "Syllabus", bundle: .parent)
+    }
+
     private func associatedTabConversationLink() -> String {
         let na = String(localized: "n/a", bundle: .parent)
-        guard let menuItem = MenuItem(rawValue: selectedIndexPath.row) else { return na }
+        guard let menuItem = menuItems[safeIndex: selectedIndexPath.row] else { return na }
         guard let baseURL = env.currentSession?.baseURL, var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: true) else { return na }
         switch menuItem {
         case .grades:
@@ -274,7 +286,7 @@ extension CourseDetailsViewController: ColorDelegate {
 
 extension CourseDetailsViewController: HorizontalPagedMenuDelegate {
     func accessibilityIdentifier(at: IndexPath) -> String {
-        guard let menuItem = MenuItem(rawValue: at.row) else { return "" }
+        guard let menuItem = menuItems[safeIndex: at.row] else { return "" }
         var identifier: String
         switch menuItem {
         case .grades: identifier = "grades"
@@ -290,21 +302,21 @@ extension CourseDetailsViewController: HorizontalPagedMenuDelegate {
     }
 
     func menuItemTitle(at: IndexPath) -> String {
-        guard let menuItem = MenuItem(rawValue: at.row) else { return "" }
+        guard let menuItem = menuItems[safeIndex: at.row] else { return "" }
         switch menuItem {
         case .grades:
             return String(localized: "Grades", bundle: .parent)
         case .frontPage:
             return String(localized: "Front Page", bundle: .parent)
         case .syllabus:
-            return String(localized: "Syllabus", bundle: .parent)
+            return syllabusTitle
         case .summary:
             return String(localized: "Summary", bundle: .parent)
         }
     }
 
     func didSelectMenuItem(at: IndexPath) {
-        guard let menuItem = MenuItem(rawValue: at.row) else { return }
+        guard let menuItem = menuItems[safeIndex: at.row] else { return }
 
         let targetVC: UIViewController? = switch menuItem {
         case .grades:

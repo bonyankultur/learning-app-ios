@@ -407,6 +407,7 @@ final public class CourseSettings: NSManagedObject {
     @NSManaged public var syllabusCourseSummary: Bool
     @NSManaged public var usageRightsRequired: Bool
     @NSManaged public var restrictQuantitativeData: Bool
+    @NSManaged public var isHomeroom: Bool
     @NSManaged public var course: Course?
 
     @discardableResult
@@ -421,6 +422,7 @@ final public class CourseSettings: NSManagedObject {
             settings.syllabusCourseSummary = false
             settings.usageRightsRequired = false
             settings.restrictQuantitativeData = false
+            settings.isHomeroom = false
             return settings
         }()
 
@@ -434,6 +436,10 @@ final public class CourseSettings: NSManagedObject {
 
         if let restrict_quantitative_data = item.restrict_quantitative_data, AppEnvironment.shared.app != .teacher {
             model.restrictQuantitativeData = restrict_quantitative_data
+        }
+
+        if let homeroom_course = item.homeroom_course {
+            model.isHomeroom = homeroom_course
         }
 
         if let course: Course = context.fetch(scope: .where(#keyPath(Course.id), equals: courseID)).first,

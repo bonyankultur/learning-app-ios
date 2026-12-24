@@ -111,6 +111,7 @@ public struct APICourseSettings: Codable, Equatable {
     public let syllabus_course_summary: Bool?
     public let restrict_quantitative_data: Bool?
     public let hide_final_grade: Bool?
+    public var homeroom_course: Bool?
 }
 
 public enum CourseDefaultView: String, Codable, CaseIterable {
@@ -236,13 +237,15 @@ extension APICourseSettings {
         usage_rights_required: Bool = false,
         syllabus_course_summary: Bool = true,
         restrict_quantitative_data: Bool? = nil,
-        hide_final_grade: Bool? = nil
+        hide_final_grade: Bool? = nil,
+        homeroom_course: Bool? = nil
     ) -> APICourseSettings {
         APICourseSettings(
             usage_rights_required: usage_rights_required,
             syllabus_course_summary: syllabus_course_summary,
             restrict_quantitative_data: restrict_quantitative_data,
-            hide_final_grade: hide_final_grade
+            hide_final_grade: hide_final_grade,
+            homeroom_course: homeroom_course
         )
     }
 }

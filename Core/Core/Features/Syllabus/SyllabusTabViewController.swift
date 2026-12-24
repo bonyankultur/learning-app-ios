@@ -27,7 +27,7 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
     private var context: Context?
 
     /// The name of this page in a class. The server has one name for all, and a class has no syllabus.
-    static var homeroomTitle: String { String(localized: "Important Info", bundle: .core) }
+    public static var homeroomTitle: String { String(localized: "Important Info", bundle: .core) }
     private var isHomeroom: Bool { DashboardCard.isHomeroom(courseID: courseID, in: env.database.viewContext) }
 
     open lazy var screenViewTrackingParameters = ScreenViewTrackingParameters(

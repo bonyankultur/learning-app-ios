@@ -75,4 +75,11 @@ class CourseSettingsTests: CoreTestCase {
         XCTAssertTrue(testee.syllabusCourseSummary)
         XCTAssertTrue(testee.usageRightsRequired)
     }
+    func test_isHomeroom_whenResponseHasNoValue_shouldKeepSavedValue() {
+        CourseSettings.save(.make(homeroom_course: true), courseID: "7", in: databaseClient)
+
+        let testee = CourseSettings.save(emptyAPIResponse, courseID: "7", in: databaseClient)
+
+        XCTAssertEqual(testee.isHomeroom, true)
+    }
 }
