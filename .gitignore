@@ -96,3 +96,6 @@ screenlog.0
 
 # VSCode SweetPad
 .vscode/launch.json
+
+# Python
+__pycache__/

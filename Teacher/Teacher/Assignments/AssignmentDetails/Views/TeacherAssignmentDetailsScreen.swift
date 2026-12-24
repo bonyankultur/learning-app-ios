@@ -338,8 +338,8 @@ extension TeacherAssignmentDetailsScreen {
             UIBarButtonItemWithCompletion(
                 title: String(localized: "Edit", bundle: .teacher),
                 image: .editLine,
-                actionHandler: { [_isTeacherEnrollment] in
-                    if _isTeacherEnrollment.wrappedValue {
+                actionHandler: { [isTeacherEnrollment = $isTeacherEnrollment] in
+                    if isTeacherEnrollment.wrappedValue {
                         env.router.route(to: "/courses/\(courseID)/assignments/\(assignmentID)/edit",
                                          from: controller,
                                          options: .modal(isDismissable: false, embedInNav: true))

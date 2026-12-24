@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""check-independence.py <app folder, .ipa or .zip> : finds every link to Instructure or to a tracking service in a built app.
+"""check-independence.py <app folder, .ipa or .zip> [--before-dressing] : finds every link to Instructure or to a tracking service in a built app.
 
 The upstream app belongs to Instructure and talks to its services. This copy must not. Run this on each build, so that
-an update from upstream cannot bring a link back. An address that may stay is listed below with its reason.
+an update from upstream cannot bring a link back. dress-app.py removes the app links and puts our own Swedish
+words in, so --before-dressing does not check those two. An address that may stay is listed below with its reason.
 """
 import json
 import os
@@ -14,6 +15,7 @@ import zipfile
 ALLOWED = {
     # text: why it may stay
     "com.instructure.ios.teacher": "an internal name of a program part, not an address",
+    "the address of our own crash service in the EU": "crash reports go only there, see SchoolTelemetry.swift",
 }
 ALLOWED_SERVICES = {
     "crashlytics": "only in the name of the function shouldRecordInCrashlytics, no package",
@@ -32,6 +34,10 @@ LOOK = re.compile(rb"[\w-]*(?:panda|canvas[-_ ]?logo|instructure|logomark|wordma
 # Words that the school does not use. Our own words are in texts/sv.json.
 OLD_WORDS = re.compile(r"lärosät|student|omdöm|modul", re.I)
 PRINTABLE = re.compile(rb"[\x21-\x7e]{4,}")
+# The school's own crash service. Its address is put into the signed app, and it may stand only in the app's own list.
+# The address holds a key, so this check never prints it.
+CRASH_ADDRESS = re.compile(r"https://[0-9a-f]+@o\d+\.ingest\.de\.sentry\.io/\d+")
+OWN_CRASH_SERVICE = "the address of our own crash service in the EU"
 
 
 def files(path):
@@ -67,7 +73,11 @@ for name, data in files(sys.argv[1]):
     low = data.lower()
     for part in OWNERS:
         for word in words_with(data, low, part):
-            address = re.search(r"(?:https?://)?[\w.*%@-]*" + re.escape(part.decode()) + r"[\w./%?=&#:-]*", word, re.I)
+            if part == b"sentry.io" and CRASH_ADDRESS.search(word):
+                place = OWN_CRASH_SERVICE if short == "Info.plist" else "a crash service address in the wrong place"
+                found.setdefault(place, set()).add(short)
+                continue
+            address =re.search(r"(?:https?://)?[\w.*%@-]*" + re.escape(part.decode()) + r"[\w./%?=&#:-]*", word, re.I)
             found.setdefault(address.group(0) if address else word, set()).add(short)
     for service in SERVICES:
         if count := low.count(service):
@@ -77,13 +87,13 @@ for name, data in files(sys.argv[1]):
     look.update(m.decode() for m in LOOK.findall(name.encode()))
     if name.endswith("Assets.car"):
         look.update(m.decode() for m in LOOK.findall(data))
-    if "sv.lproj/Localizable.strings" in name:
+    if "sv.lproj/Localizable.strings" in name and "--before-dressing" not in sys.argv:
         texts = plistlib.loads(data)
         for key, text in texts.items():
             if OLD_WORDS.search(json.dumps(text, ensure_ascii=False)):
                 old_words.append(f"{short.split('/')[-3] if '/' in short[9:] else 'app'}: {json.dumps(text, ensure_ascii=False)[:90]}")
     if name.endswith("Info.plist"):
-        for kind in plistlib.loads(data).get("CFBundleURLTypes", []):
+        for kind in [] if "--before-dressing" in sys.argv else plistlib.loads(data).get("CFBundleURLTypes", []):
             schemes.update(kind.get("CFBundleURLSchemes", []))
 
 bad = 0

@@ -52,6 +52,25 @@ jobs:
             scripts/telemetry-check/main.swift -o "$RUNNER_TEMP/check"
           "$RUNNER_TEMP/check"
 
+      # Two things are kept from one build to the next: the packages, and the result of each compile step by the
+      # fingerprint of its input. A code change makes a new entry, and the newest older entry fills the gaps.
+      - name: Fingerprint the app's code
+        id: code
+        run: |
+          key=$(git rev-parse HEAD:Core HEAD:Student HEAD:Teacher HEAD:Parent HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile \
+            | shasum -a 256 | cut -c1-24)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Get the kept compile results
+        id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/compile-cache
+            ${{ runner.temp }}/packages
+          key: iphone-compile-xcode-26.4.1-${{ steps.code.outputs.key }}
+          restore-keys: iphone-compile-xcode-26.4.1-
+
       - name: Generate the Xcode projects
         run: |
           make provision-ci
@@ -63,8 +82,10 @@ jobs:
             -workspace Canvas.xcworkspace \
             -scheme Student \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" \
             -onlyUsePackageVersionsFromResolvedFile
 
+      # "singlefile" compiles each file alone. With the usual whole-module way, one changed line compiles all of Core again.
       - name: Build the app
         run: |
           xcodebuild build \
@@ -73,18 +94,32 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" \
             -onlyUsePackageVersionsFromResolvedFile \
             -showBuildTimingSummary \
             COMPILER_INDEX_STORE_ENABLE=NO \
+            SWIFT_COMPILATION_MODE=singlefile \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/compile-cache" \
             CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
+
+      - name: Keep the compile results
+        if: ${{ steps.kept.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/compile-cache
+            ${{ runner.temp }}/packages
+          key: ${{ steps.kept.outputs.cache-primary-key }}
 
       - name: Show what the build used
         if: always()
         run: |
           df -h /
           sysctl vm.swapusage
+          du -sh "$RUNNER_TEMP/compile-cache" "$RUNNER_TEMP/packages" || true
           sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" 2>/dev/null || true
 
       # ditto keeps the links and file rights that the frameworks need.

@@ -36,7 +36,7 @@ struct CommentInputView: View {
 
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
 
-    @State private var commentSubject = CurrentValueSubject<String, Never>("")
+    @State private var commentSubject: CurrentValueSubject<String, Never>
     @State private var comment: String = ""
 
     private let commentLibraryButtonType: CommentLibraryButtonType

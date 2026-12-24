@@ -124,7 +124,7 @@ public class DocViewerViewController: UIViewController {
         else { return loadFallback() }
 
         self.metadata = metadata
-        let document = Document(url: localURL)
+        let document = PSPDFKit.Document(url: localURL)
         if let annotationMeta = metadata.annotations {
             document.defaultAnnotationUsername = annotationMeta.user_name
             document.didCreateDocumentProviderBlock = { [weak self] documentProvider in
@@ -162,7 +162,7 @@ public class DocViewerViewController: UIViewController {
         }
 
         if let url = session.localURL {
-            return load(document: Document(url: url))
+            return load(document: PSPDFKit.Document(url: url))
         }
 
         guard !fallbackUsed else { return }
@@ -172,7 +172,7 @@ public class DocViewerViewController: UIViewController {
         session.loadDocument(downloadURL: fallbackURL)
     }
 
-    func load(document: Document) {
+    func load(document: PSPDFKit.Document) {
         pdf.document = document
         pdf.view.isHidden = false
         loadingView.isHidden = true
