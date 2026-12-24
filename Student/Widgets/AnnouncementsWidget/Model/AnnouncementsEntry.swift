@@ -36,7 +36,7 @@ struct AnnouncementsEntry: TimelineEntry {
 #if DEBUG
 extension AnnouncementsEntry {
     public static func make() -> AnnouncementsEntry {
-        let url = URL(string: "https://www.instructure.com/")!
+        let url = URL(string: "https://school.invalid/")!
 
         return AnnouncementsEntry(
             announcements: [

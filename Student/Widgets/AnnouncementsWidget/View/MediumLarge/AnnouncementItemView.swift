@@ -66,7 +66,7 @@ struct AnnouncementItemView_Previews: PreviewProvider {
         let item = AnnouncementItem(
             title: "Finals are moving to another week.",
             date: Date(),
-            url: URL(string: "https://www.instructure.com/")!,
+            url: URL(string: "https://school.invalid/")!,
             authorName: "Thomas McKempis",
             courseName: "Introduction to the solar system",
             courseColor: .textInfo)

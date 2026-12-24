@@ -137,7 +137,7 @@ class ProfileSettingsViewControllerTests: CoreTestCase {
         waitUntil(shouldFail: true) {
             vc.tableView.numberOfSections >= 2 &&
             vc.tableView.numberOfRows(inSection: 0) >= 6 &&
-            vc.tableView.numberOfRows(inSection: 1) >= 2
+            vc.tableView.numberOfRows(inSection: 1) >= 1
         }
 
         var cell = vc.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? RightDetailTableViewCell

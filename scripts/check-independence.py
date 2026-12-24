@@ -4,6 +4,7 @@
 The upstream app belongs to Instructure and talks to its services. This copy must not. Run this on each build, so that
 an update from upstream cannot bring a link back. An address that may stay is listed below with its reason.
 """
+import json
 import os
 import plistlib
 import re
@@ -11,15 +12,25 @@ import sys
 import zipfile
 
 ALLOWED = {
-    # address: why it may stay
+    # text: why it may stay
+    "com.instructure.ios.teacher": "an internal name of a program part, not an address",
 }
-OWNERS = [b"instructure.com", b"instructure.design", b"instructure.io", b"inscloudgate.net", b"inseng.test", b"canvaslms.com",
-          b"canvas.net", b"masteryconnect.com", b"pendo.io", b"crashlytics.com", b"firebase.com", b"firebaseio.com",
+ALLOWED_SERVICES = {
+    "crashlytics": "only in the name of the function shouldRecordInCrashlytics, no package",
+}
+ALLOWED_LOOK = {
+    r"(Panda[A-Z]\w+|WhitePanda|no-match-panda)": "the name of an empty picture, see EmptyPanda.swift",
+    r"student-logomark": "the name of a plain course icon in the widgets",
+}
+OWNERS = [b"instructure.com", b"instructure.design", b"instructure.io", b"inscloudgate.net", b"inseng.", b"canvaslms.com",
+          b"canvas.net", b"instructuremedia.com", b"masteryconnect.com", b"pendo.io", b"crashlytics.com", b"firebase.com", b"firebaseio.com",
           b"googleapis.com", b"app-measurement.com", b"google-analytics.com", b"newrelic.com", b"nr-data.net", b"sentry.io",
           b"itunes.apple.com", b"apps.apple.com"]
 SERVICES = [b"pendo.io", b"pendomanager", b"firebase", b"crashlytics", b"newrelic", b"sentrysdk", b"pandata"]
 FRAMEWORK = re.compile(r"(Pendo|Firebase|FBL|GoogleDataTransport|GoogleUtilities|GUL|nanopb|Promises|NewRelic|Sentry)[^/]*\.(framework|bundle)")
 LOOK = re.compile(rb"[\w-]*(?:panda|canvas[-_ ]?logo|instructure|logomark|wordmark)[\w-]*", re.I)
+# Words that the school does not use. Our own words are in texts/sv.json.
+OLD_WORDS = re.compile(r"lärosät|student|omdöm|modul", re.I)
 PRINTABLE = re.compile(rb"[\x21-\x7e]{4,}")
 
 
@@ -50,7 +61,7 @@ def words_with(data, low, part):
         at = low.find(part, max(at + len(part), word.end()))
 
 
-found, services, frameworks, look, schemes = {}, {}, set(), set(), set()
+found, services, frameworks, look, schemes, old_words = {}, {}, set(), set(), set(), []
 for name, data in files(sys.argv[1]):
     short = re.sub(r"^(Payload/)?[^/]+\.app/", "", name)
     low = data.lower()
@@ -66,6 +77,11 @@ for name, data in files(sys.argv[1]):
     look.update(m.decode() for m in LOOK.findall(name.encode()))
     if name.endswith("Assets.car"):
         look.update(m.decode() for m in LOOK.findall(data))
+    if "sv.lproj/Localizable.strings" in name:
+        texts = plistlib.loads(data)
+        for key, text in texts.items():
+            if OLD_WORDS.search(json.dumps(text, ensure_ascii=False)):
+                old_words.append(f"{short.split('/')[-3] if '/' in short[9:] else 'app'}: {json.dumps(text, ensure_ascii=False)[:90]}")
     if name.endswith("Info.plist"):
         for kind in plistlib.loads(data).get("CFBundleURLTypes", []):
             schemes.update(kind.get("CFBundleURLSchemes", []))
@@ -78,8 +94,19 @@ for address, places in sorted(found.items()):
     print(f"  {'stays: ' + reason if reason else 'FOUND'} | {address} | {', '.join(sorted(places)[:3])}")
 print("NAMES OF TRACKING SERVICES IN THE PROGRAMS")
 for service, places in sorted(services.items()):
-    print(f"  {service}: {sum(places.values())} times in {', '.join(sorted(places)[:3])}")
+    reason = ALLOWED_SERVICES.get(service)
+    bad += reason is None
+    print(f"  {'stays: ' + reason if reason else 'FOUND'} | {service}: {sum(places.values())} times in {', '.join(sorted(places)[:3])}")
 print("TRACKING PACKAGES:", ", ".join(sorted(frameworks)) or "none")
 print("APP LINKS:", ", ".join(sorted(schemes)) or "none")
-print(f"PICTURES AND NAMES ({len(look)}):", ", ".join(sorted(look)) or "none")
-sys.exit(1 if bad or services or frameworks or schemes or look else 0)
+print("OLD SWEDISH WORDS")
+for text in old_words:
+    print("  FOUND |", text)
+print("PICTURES AND NAMES")
+for pattern, reason in ALLOWED_LOOK.items():
+    known = {x for x in look if re.fullmatch(pattern, x)}
+    look -= known
+    if known:
+        print(f"  stays: {reason} | {len(known)}")
+print("  FOUND |", ", ".join(sorted(look)) or "nothing else")
+sys.exit(1 if bad or frameworks or schemes or look or old_words else 0)

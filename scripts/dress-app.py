@@ -6,6 +6,7 @@ The public code has no school in it. A school keeps this folder private, and run
   icon-120.png and icon-152.png, icon-167.png, icon-180.png
   SchoolLogo@3x.png        for the start page, 200 points wide. SchoolLogoDark@3x.png is for dark mode.
   SchoolSymbol@3x.png      for the loading page, 96 points wide. SchoolSymbolDark@3x.png is for dark mode.
+The Swedish words in texts/sv.json go in at the same time.
 A missing picture is not a fault: the app then shows the name, or a spinner. Sign the app again after this.
 """
 import json
@@ -18,7 +19,36 @@ ICONS = {"icon-120.png": "SchoolIcon60x60@2x.png", "icon-180.png": "SchoolIcon60
          "icon-152.png": "SchoolIcon76x76@2x~ipad.png", "icon-167.png": "SchoolIcon83.5x83.5@2x~ipad.png"}
 
 
+# Our own words for the texts of the upstream app: {part: {English text: Swedish text}}.
+WORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../texts/sv.json")
+PARTS = {"Student": "", "Core": "Frameworks/Core.framework/", "Teacher": "Frameworks/TeacherKit.framework/",
+         "Parent": "Frameworks/ParentKit.framework/"}
+
+
+def use_our_words(app):
+    """Lays our words over the texts in the built app. So an update from upstream does not bring the old words back,
+    and a new word needs no compile. A text that the app no longer has is only reported."""
+    with open(WORDS) as f:
+        words = json.load(f)
+    for part, texts in words.items():
+        left = dict(texts)
+        for name in ("Localizable.strings", "Localizable.stringsdict"):
+            path = f"{app}/{PARTS[part]}sv.lproj/{name}"
+            if not os.path.exists(path):
+                continue
+            with open(path, "rb") as f:
+                old = plistlib.load(f)
+            new = {key: left.pop(key) for key in list(left) if key in old}
+            # A number text must stay a number text, or the app shows its code.
+            assert all(isinstance(old[key], type(value)) for key, value in new.items()), path
+            with open(path, "wb") as f:
+                plistlib.dump({**old, **new}, f, fmt=plistlib.FMT_BINARY)
+        for key in left:
+            print(f"no longer in the app, {part}: {key[:70]!r}")
+
+
 def dress(app, folder):
+    use_our_words(app)
     with open(f"{folder}/school.json") as f:
         school = json.load(f)
     path = f"{app}/Info.plist"
@@ -33,6 +63,15 @@ def dress(app, folder):
     for key in ("CFBundleURLTypes", "UILaunchStoryboardName", "NSUserActivityTypes"):
         info.pop(key, None)
     info["UILaunchScreen"] = {}
+    # The parts carry the links of their old apps. They do nothing there, but they are not ours.
+    for part in os.listdir(f"{app}/Frameworks"):
+        part = f"{app}/Frameworks/{part}/Info.plist"
+        if os.path.exists(part):
+            with open(part, "rb") as f:
+                values = plistlib.load(f)
+            if values.pop("CFBundleURLTypes", None):
+                with open(part, "wb") as f:
+                    plistlib.dump(values, f, fmt=plistlib.FMT_BINARY)
 
     def put(source, target):
         shutil.copyfile(f"{folder}/{source}", f"{app}/{target}")

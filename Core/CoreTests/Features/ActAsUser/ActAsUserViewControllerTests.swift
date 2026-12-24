@@ -65,12 +65,6 @@ class ActAsUserViewControllerTests: CoreTestCase, LoginDelegate {
         XCTAssertEqual(session?.masquerader, URL(string: "https://canvas.instructure.com/users/1"))
         session = nil
 
-        API(baseURL: URL(string: "https://cgnu.instructure.com")).mock(GetUserRequest(userID: "1"), value: .make())
-        controller.domainTextField.text = "cgnu"
-        controller.actAsUserButton.sendActions(for: .primaryActionTriggered)
-        XCTAssertNotNil(session)
-        session = nil
-
         environment.currentSession = nil
         controller.actAsUserButton.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual((router.presented as? UIAlertController)?.title, "Error")

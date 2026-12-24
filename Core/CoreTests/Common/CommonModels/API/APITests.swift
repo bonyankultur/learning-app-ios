@@ -94,7 +94,7 @@ class APITests: XCTestCase {
         let expected = URL(string: "https://foo.com")!
         XCTAssertEqual(API(.make(baseURL: expected)).baseURL, expected)
         XCTAssertEqual(API(.make(baseURL: URL(string: "https://bar.com")!), baseURL: expected).baseURL, expected)
-        XCTAssertEqual(API().baseURL, URL(string: "https://canvas.instructure.com/"))
+        XCTAssertEqual(API().baseURL, URL(string: "https://school.invalid/"))
     }
 
     func testMakeRequestInvalidPath() {

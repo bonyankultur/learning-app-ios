@@ -22,11 +22,24 @@ import XCTest
 
 class PushNotificationRegistrationTests: CoreTestCase {
 
-    func testRequeststNotificationAuthorization() {
-        let testee = UIApplication.shared
+    override func tearDown() {
+        UserDefaults.standard.removeObject(forKey: SchoolLogin.key)
+        super.tearDown()
+    }
 
-        testee.registerForPushNotifications(notificationCenter: notificationCenter)
+    func test_registerForPushNotifications_shouldAskOnlyInAppWithPush() {
+        // WHEN the app is not signed for push
+        UIApplication.shared.registerForPushNotifications(notificationCenter: notificationCenter)
+        // THEN
+        XCTAssertEqual(notificationCenter.authorizationRequestOptions, nil)
 
+        // WHEN the app is signed for push
+        UserDefaults.standard.set(
+            ["host": "some.domain.com", "clientID": "some id", "clientSecret": "some secret", "push": true],
+            forKey: SchoolLogin.key
+        )
+        UIApplication.shared.registerForPushNotifications(notificationCenter: notificationCenter)
+        // THEN
         XCTAssertEqual(notificationCenter.authorizationRequestOptions, [.badge, .sound, .alert])
     }
 }

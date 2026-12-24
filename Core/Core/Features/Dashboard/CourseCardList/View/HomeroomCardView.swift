@@ -116,22 +116,20 @@ private struct CourseTile: View {
     }
 }
 
-/// The student's result on a picture. A teacher has no result of their own.
+/// The student's result on a picture. Without a result there is no mark, because an empty one looks like a button.
 private struct ResultMark: View {
 
     @ObservedObject var card: DashboardCard
 
     var body: some View {
-        if let course = card.course, !card.isTeacherEnrollment {
-            let hasResult = !course.displayGrade.isLocalizedNA
-            Text(verbatim: hasResult ? course.displayGrade : "–")
+        if let course = card.course, !card.isTeacherEnrollment, !course.displayGrade.isLocalizedNA {
+            Text(verbatim: course.displayGrade)
                 .font(.semibold12)
                 .foregroundStyle(Color(card.color))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(Capsule().fill(Color.backgroundLightest))
                 .padding(6)
-                .accessibilityLabel(hasResult ? Text(course.displayGrade) : Text("Not Graded", bundle: .core))
         }
     }
 }

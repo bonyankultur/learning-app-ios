@@ -41,7 +41,7 @@ class LoginAgainViewModel {
     ) -> AnyPublisher<Void, Never> {
         Future { promise in
             let message = String(
-                localized: "You'll need to log in again due to your institute's security policy.\nOnce logged in, you can continue working seamlessly.",
+                localized: "You need to log in again.",
                 bundle: .core
             )
             let alert = UIAlertController(
@@ -49,7 +49,7 @@ class LoginAgainViewModel {
                 message: message,
                 preferredStyle: .alert
             )
-            alert.addAction(AlertAction(String(localized: "OK", bundle: .core), style: .default) { _ in
+            alert.addAction(AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
                 promise(.success)
             })
             router.show(alert, from: rootViewController)
