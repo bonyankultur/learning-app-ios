@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Foundation
+import UIKit
 
 public struct MDMLogin: Equatable {
     public let host: String
@@ -32,6 +32,8 @@ public class MDMManager: NSObject {
     public private(set) var authenticationProvider: String?
     /// The key of this app on a self-hosted server. With it, the login button opens the login page directly.
     public private(set) var oauthClient: APIVerifyClient?
+    /// The school's colour on the start page.
+    private(set) var schoolColor: UIColor?
     public private(set) var logins: [MDMLogin] = []
     @objc dynamic public private(set) var loginsRaw: [String: Any]?
     private var token: NSObjectProtocol?
@@ -62,6 +64,7 @@ public class MDMManager: NSObject {
         authenticationProvider = loginsRaw?["authenticationProvider"] as? String
         if let host, let id = loginsRaw?["clientID"] as? String, let secret = loginsRaw?["clientSecret"] as? String {
             oauthClient = APIVerifyClient(authorized: true, base_url: URL(string: "https://\(host)"), client_id: id, client_secret: secret)
+            schoolColor = (loginsRaw?["color"] as? String).flatMap { UIColor(hexString: $0) }
         }
         guard let users = loginsRaw?["users"] as? [[String: Any]] else { return }
         for user in users {

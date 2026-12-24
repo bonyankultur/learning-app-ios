@@ -107,6 +107,10 @@ class LoginStartViewController: UIViewController {
             logoView.superview?.accessibilityLabel = "Canvas"
         }
 
+        if MDMManager.shared.oauthClient != nil {
+            showSchoolName(color: MDMManager.shared.schoolColor ?? Brand.shared.primary)
+        }
+
         let loginText = String(localized: "Log In", bundle: .core)
         if MDMManager.shared.host != nil {
             findSchoolButton.isHidden = true
@@ -134,6 +138,23 @@ class LoginStartViewController: UIViewController {
 
         update()
         refreshLogins()
+    }
+
+    /// A build for one school shows the school's name, and nothing of the app's own brand.
+    private func showSchoolName(color: UIColor) {
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? ""
+        let text = NSAttributedString(string: name, attributes: [
+            .font: UIFont.scaledNamedFont(.bold34),
+            .foregroundColor: color.ensureContrast(against: .backgroundLightest)
+        ])
+        logoView.image = nil
+        animatableLogo.image = nil
+        wordmark.image = UIGraphicsImageRenderer(size: text.size())
+            .image { _ in text.draw(at: .zero) }
+            .withRenderingMode(.alwaysOriginal)
+        wordmark.contentMode = .scaleAspectFit
+        logoView.superview?.accessibilityLabel = name
+        lastLoginButton.backgroundColor = color
     }
 
     override func didRotate(from fromInterfaceOrientation: UIInterfaceOrientation) {
