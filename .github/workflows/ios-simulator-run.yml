@@ -16,6 +16,10 @@ on:
         type: choice
         options: [start screens, live login]
         default: start screens
+      other-identity:
+        description: Start screens only - run the app under another bundle identity
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -184,8 +188,17 @@ jobs:
       # The app has no server or account here, so it can show its start screen only.
       - name: Open the app and take pictures
         if: ${{ inputs.test != 'live login' }}
+        env:
+          OTHER_IDENTITY: ${{ inputs.other-identity }}
         run: |
           app="$RUNNER_TEMP/app/Student.app"
+          # A copy that is signed for an own team has another identity, no extensions and
+          # none of Instructure's shared groups. This shows that the app starts like that too.
+          if [[ "$OTHER_IDENTITY" == true ]]; then
+            rm -rf "$app/PlugIns"
+            /usr/libexec/PlistBuddy -c 'Set CFBundleIdentifier org.example.learning' "$app/Info.plist"
+            codesign --force --sign - "$app"
+          fi
           out="$RUNNER_TEMP/output"
           bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           du -sh "$app"
