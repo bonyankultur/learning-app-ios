@@ -35,7 +35,8 @@ enum ColorScheme: String, CaseIterable {
     }
 
     var color: UIColor {
-        UIColor(named: rawValue)!
+        // These colours are in the parent building block, not in the app that holds it.
+        UIColor(named: rawValue, in: .parent, compatibleWith: nil) ?? .textInfo
     }
 
     private static let CurrentIndexKey = "current__color_index"

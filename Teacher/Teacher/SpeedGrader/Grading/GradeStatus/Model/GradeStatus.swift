@@ -50,11 +50,11 @@ enum GradeStatus: Equatable, Identifiable, OptionItemIdentifiable {
 
     var name: String {
         switch self {
-        case .late: return String(localized: "Late")
-        case .missing: return String(localized: "Missing")
-        case .excused: return String(localized: "Excused")
-        case .extended: return String(localized: "Extended")
-        case .none: return String(localized: "None")
+        case .late: return String(localized: "Late", bundle: .teacher)
+        case .missing: return String(localized: "Missing", bundle: .teacher)
+        case .excused: return String(localized: "Excused", bundle: .teacher)
+        case .extended: return String(localized: "Extended", bundle: .teacher)
+        case .none: return String(localized: "None", bundle: .teacher)
         case .unknownDefault(let value): return value.capitalized
         // The name is entered by the teacher, so we can't localize it
         // just use what we received from the API.
