@@ -1,0 +1,38 @@
+# Checks that a GitHub-hosted Mac can reach the temporary test server, before a
+# long simulator run depends on it.
+#
+# Everything this workflow prints is public, but the server's address is not. The
+# secret holds the host name alone, because GitHub hides only the exact secret
+# text: with a full URL in the secret, a bare host name in an error would show.
+name: Test server check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-server-check
+  cancel-in-progress: true
+
+jobs:
+  reach:
+    name: Reach the server from a Mac
+    # Standard Macs are free for public repositories only.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - name: Open the start page
+        env:
+          TEST_SERVER_HOST: ${{ secrets.TEST_SERVER_HOST }}
+        run: |
+          if [[ -z "$TEST_SERVER_HOST" ]]; then
+            echo "::error::No test server is open"
+            exit 1
+          fi
+          # Only the status and the time are printed, never the page or the headers.
+          curl --silent --output /dev/null --max-time 20 --retry 3 --retry-all-errors --fail \
+            --write-out 'status %{http_code} in %{time_total} s, certificate check %{ssl_verify_result}\n' \
+            "https://$TEST_SERVER_HOST/" || { echo "::error::The test server did not answer"; exit 1; }
