@@ -69,7 +69,7 @@ public extension InteractivePanda.Config {
 
     static func error(
         scene: PandaScene = (NoResultsPanda() as PandaScene),
-        title: String = String(localized: "Something Went Wrong", bundle: .core),
+        title: String = String(localized: "Could Not Load", bundle: .core),
         subtitle: String? = String(localized: "Pull to refresh to try again", bundle: .core)
     ) -> Self {
         .init(

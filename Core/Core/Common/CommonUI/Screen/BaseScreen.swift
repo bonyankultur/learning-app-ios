@@ -86,6 +86,7 @@ public struct BaseScreen<Content>: View where Content: View {
     private let state: ScreenState
     private let config: BaseScreenConfig
     private let refreshAction: (@escaping RefreshCompletion) -> Void
+    private let canReload: Bool
     private let content: (GeometryProxy) -> Content
 
     /// - Parameters:
@@ -100,12 +101,13 @@ public struct BaseScreen<Content>: View where Content: View {
     public init(
         state: ScreenState,
         config: BaseScreenConfig = .init(),
-        refreshAction: @escaping (@escaping RefreshCompletion) -> Void = EmptyRefreshAction,
+        refreshAction: ((@escaping RefreshCompletion) -> Void)? = nil,
         content: @escaping (GeometryProxy) -> Content
     ) {
         self.state = state
         self.config = config
-        self.refreshAction = refreshAction
+        self.refreshAction = refreshAction ?? Self.EmptyRefreshAction
+        self.canReload = refreshAction != nil
         self.content = content
     }
 
@@ -115,7 +117,7 @@ public struct BaseScreen<Content>: View where Content: View {
             case .loading:
                 loadingIndicator(showOverlay: false)
             case .error:
-                panda(config: config.errorPandaConfig)
+                panda(config: config.errorPandaConfig, reload: canReload ? { refreshAction {} } : nil)
             case .empty:
                 panda(config: config.emptyPandaConfig)
             case .data(let loadingOverlay):
@@ -140,11 +142,11 @@ public struct BaseScreen<Content>: View where Content: View {
             )
     }
 
-    private func panda(config pandaConfig: InteractivePanda.Config)
+    private func panda(config pandaConfig: InteractivePanda.Config, reload: (() -> Void)? = nil)
     -> some View {
         GeometryReader { geometry in
             ScrollView {
-                InteractivePanda(config: pandaConfig)
+                InteractivePanda(config: pandaConfig, reload: reload)
                     .frame(
                         minWidth: geometry.size.width,
                         minHeight: geometry.size.height,

@@ -40,7 +40,7 @@ public class InboxViewModel: ObservableObject {
                              text: String(localized: "Tap the \"+\" to create a new conversation", bundle: .core))
 
     public let errorState = (scene: NoResultsPanda() as PandaScene,
-                             title: String(localized: "Something Went Wrong", bundle: .core),
+                             title: String(localized: "Could Not Load", bundle: .core),
                              text: String(localized: "Pull to refresh to try again", bundle: .core))
 
     // MARK: - Inputs

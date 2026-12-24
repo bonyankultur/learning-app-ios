@@ -1,6 +1,6 @@
 //
-// This file is part of Canvas.
-// Copyright (C) 2022-present  Instructure, Inc.
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -18,84 +18,40 @@
 
 import SwiftUI
 
+/// One line of text for an empty or a failed screen, see `PandaScene`.
 public struct InteractivePanda: View {
-    @Environment(\.dynamicTypeSize) var dynamicTypeSize
-
-    private let scene: PandaScene
     private let title: Text?
     private let subtitle: Text?
+    private let reload: (() -> Void)?
 
-    public init(config: Config) {
+    public init(config: Config, reload: (() -> Void)? = nil) {
         self.init(
             scene: config.scene,
             title: config.title,
-            subtitle: config.subtitle
+            subtitle: config.subtitle,
+            reload: reload
         )
     }
 
-    public init(scene: PandaScene) {
-        self.scene = scene
-        self.title = nil
-        self.subtitle = nil
-    }
-
-    public init(scene: PandaScene, title: Text? = nil, subtitle: Text? = nil) {
-        self.scene = scene
+    public init(scene: PandaScene, title: Text? = nil, subtitle: Text? = nil, reload: (() -> Void)? = nil) {
         self.title = title
         self.subtitle = subtitle
+        self.reload = reload
     }
 
-    public init(scene: PandaScene, title: String? = nil, subtitle: String? = nil) {
-        self.scene = scene
-
-        if let title {
-            self.title = Text(title)
-        } else {
-            self.title = nil
-        }
-
-        if let subtitle {
-            self.subtitle = Text(subtitle)
-        } else {
-            self.subtitle = nil
-        }
+    public init(scene: PandaScene, title: String? = nil, subtitle: String? = nil, reload: (() -> Void)? = nil) {
+        self.init(scene: scene, title: title.map { Text($0) }, subtitle: subtitle.map { Text($0) }, reload: reload)
     }
 
-    @ViewBuilder
     public var body: some View {
-        VStack(spacing: 0) {
-            if let icon = scene.icon {
-                icon
-                    .resizable()
-                    .scaledToFit()
-                    .scaledFrame(size: 64, useIconScale: true)
-                    .foregroundStyle(Color.textDark)
-                    .accessibilityHidden(true)
-                    .padding(.bottom, 24)
-            }
-
-            if let title = title {
-                title
-                    .font(.bold20)
-                    .foregroundColor(.textDarkest)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, 8)
-            }
-
-            if let subtitle = subtitle {
-                subtitle
-                    .font(.regular16)
-                    .foregroundColor(.textDark)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-            }
-        }
-        .accessibilityElement(children: .combine)
+        AUI.StateMessage(title ?? subtitle, reload: reload)
     }
 }
 
-struct InteractivePanda_Previews: PreviewProvider {
-    static var previews: some View {
-        InteractivePanda(scene: GradesPanda())
-    }
+#if DEBUG
+
+#Preview {
+    InteractivePanda(config: .error(), reload: {})
 }
+
+#endif

@@ -54,8 +54,6 @@ struct CourseSyncSelectorView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loading:
             VStack(spacing: 12) {
-                Image("LoadingPanda", bundle: .core)
-                    .accessibilityHidden(true)
                 HStack(spacing: 0) {
                     Text("Loading", bundle: .core)
                     Text(verbatim: "...")

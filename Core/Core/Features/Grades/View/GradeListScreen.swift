@@ -175,7 +175,7 @@ public struct GradeListScreen: View, ScreenViewTrackable {
     private var errorView: some View {
         InteractivePanda(
             scene: NoResultsPanda(),
-            title: String(localized: "Something Went Wrong", bundle: .core),
+            title: String(localized: "Could Not Load", bundle: .core),
             subtitle: String(localized: "Pull to refresh to try again.", bundle: .core)
         )
         .padding(.horizontal, 16)

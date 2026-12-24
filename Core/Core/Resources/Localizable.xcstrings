@@ -251039,7 +251039,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inga Att göra-objekt för tillfället!"
+            "value" : "Inget att göra"
           }
         },
         "sv-instk12" : {
@@ -438367,6 +438367,38 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Could Not Load" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could Not Load"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte laddas"
+          }
+        }
+      }
+    },
+    "Load Again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load Again"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ladda igen"
           }
         }
       }

@@ -16,77 +16,58 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import SwiftUI
-
-/// The plain icon above the text of an empty or a failed screen.
-///
-/// The upstream app shows its mascot here. The picture is not ours, so only the names of the types are left. They stay,
-/// because many screens use them, and an update from upstream must stay easy.
-public protocol PandaScene {
-    var icon: Image? { get }
-}
+/// The upstream app shows a scene with its mascot on an empty or a failed screen. This app shows one line of text, see
+/// `AUI.StateMessage`. The names stay, because many screens use them, and an update from upstream must stay easy.
+public protocol PandaScene {}
 
 public struct ConferencesPanda: PandaScene {
-    public var icon: Image? { .coursesLine }
     public init() {}
 }
 
 public struct DiscussionsPanda: PandaScene {
-    public var icon: Image? { .discussionLine }
     public init() {}
 }
 
 public struct FilesPanda: PandaScene {
-    public var icon: Image? { .folderLine }
     public init() {}
 }
 
 public struct GradesPanda: PandaScene {
-    public var icon: Image? { .gradebookLine }
-    public init() {}
-}
-
-public struct ModulesPanda: PandaScene {
-    public var icon: Image? { .moduleLine }
-    public init() {}
-}
-
-public struct NoResultsPanda: PandaScene {
-    public var icon: Image? { .warningLine }
-    public init() {}
-}
-
-public struct PagesPanda: PandaScene {
-    public var icon: Image? { .documentLine }
-    public init() {}
-}
-
-public struct PeoplePanda: PandaScene {
-    public var icon: Image? { .groupLine }
-    public init() {}
-}
-
-public struct QuizzesPanda: PandaScene {
-    public var icon: Image? { .quizLine }
-    public init() {}
-}
-
-public struct SpacePanda: PandaScene {
-    public var icon: Image? { .emptyLine }
-    public init() {}
-}
-
-public struct SuccessPanda: PandaScene {
-    public var icon: Image? { .completeLine }
-    public init() {}
-}
-
-public struct VacationPanda: PandaScene {
-    public var icon: Image? { .completeLine }
     public init() {}
 }
 
 public struct HorizonPanda: PandaScene {
-    public var icon: Image? { nil }
+    public init() {}
+}
+
+public struct ModulesPanda: PandaScene {
+    public init() {}
+}
+
+public struct NoResultsPanda: PandaScene {
+    public init() {}
+}
+
+public struct PagesPanda: PandaScene {
+    public init() {}
+}
+
+public struct PeoplePanda: PandaScene {
+    public init() {}
+}
+
+public struct QuizzesPanda: PandaScene {
+    public init() {}
+}
+
+public struct SpacePanda: PandaScene {
+    public init() {}
+}
+
+public struct SuccessPanda: PandaScene {
+    public init() {}
+}
+
+public struct VacationPanda: PandaScene {
     public init() {}
 }

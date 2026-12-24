@@ -34,7 +34,7 @@ public class ListErrorView: UIView {
 
     func commonInit() {
         loadFromXib()
-        retryButton.setTitle(String(localized: "Retry", bundle: .core), for: .normal)
+        retryButton.setTitle(String(localized: "Load Again", bundle: .core), for: .normal)
         retryButton.layer.borderColor = UIColor.borderDark.cgColor
     }
 }

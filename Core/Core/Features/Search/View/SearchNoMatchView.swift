@@ -22,19 +22,7 @@ struct SearchNoMatchView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack {
-            Image("no-match-panda", bundle: .core)
-                .foregroundStyle(Color.textDark)
-                .accessibilityHidden(true)
-                .padding(.bottom, 24)
-            Text("No Perfect Match", bundle: .core)
-                .textStyle(.heading)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text("We didn’t find exactly what you’re looking for. Maybe try searching for something else?", bundle: .core)
-                .font(.regular16, lineHeight: .normal)
-                .multilineTextAlignment(.center)
-        }
+        AUI.StateMessage(Text("No Perfect Match", bundle: .core))
         .padding(.horizontal, 20)
         .frame(maxWidth: 400)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)

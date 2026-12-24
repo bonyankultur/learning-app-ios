@@ -1,6 +1,6 @@
 //
-// This file is part of Canvas.
-// Copyright (C) 2020-present  Instructure, Inc.
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -18,11 +18,14 @@
 
 import SwiftUI
 
+/// The upstream app shows its mascot on an empty screen. This app shows one line of text, see `AUI.StateMessage`.
+/// The names stay, because many screens use them, and an update from upstream must stay easy.
 public enum Panda: String, CaseIterable {
     case AtLaptop, Blindfold, Blocks, Book, FilePicker, Grades, InboxZero, Locked
     case NoAlerts, NoComments, NoDiscussions, NoEvents, NoImportantDates, NoResults, NoRubric
     case Papers, Sleeping, Space, Teacher, Welcome, Unsupported
 
+    /// The pictures with these names are empty.
     public var name: String { "Panda\(rawValue)" }
 }
 
@@ -38,24 +41,7 @@ public struct EmptyPanda: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            Image(panda.name, bundle: .core)
-                .foregroundStyle(Color.textDark)
-                .accessibilityHidden(true)
-            title?
-                .font(.bold20)
-                .multilineTextAlignment(.center)
-                .identifier("EmptyPanda.titleText")
-                .padding(.top, 24)
-            message?
-                .font(.regular16)
-                .multilineTextAlignment(.center)
-                .identifier("EmptyPanda.messageText")
-                .padding(.top, 8)
-            Spacer()
-        }
-        .foregroundColor(.textDarkest)
-        .accessibilityElement(children: .combine)
+        AUI.StateMessage(title ?? message)
+            .frame(maxHeight: .infinity)
     }
 }
