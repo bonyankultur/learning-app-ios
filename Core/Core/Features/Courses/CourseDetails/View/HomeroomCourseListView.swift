@@ -33,9 +33,10 @@ struct HomeroomCourseListView: View {
                 .foregroundStyle(Color.textDark)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.vertical, 9)
                 .background(Color.backgroundLight)
                 .accessibilityAddTraits(.isHeader)
+            Divider()
             ForEach(courses, id: \.id) { course in
                 Button {
                     env.router.route(to: "/courses/\(course.id)?contextColor=\(course.color.hexString.dropFirst())", from: controller)
@@ -61,7 +62,7 @@ struct HomeroomCourseListView: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .accessibilityHidden(true)
             Text(course.shortName)
-                .font(.semibold16)
+                .font(.regular17)
                 .foregroundStyle(Color.textDarkest)
                 .frame(maxWidth: .infinity, alignment: .leading)
             AUI.DisclosureIndicator()

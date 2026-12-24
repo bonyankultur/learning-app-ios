@@ -67,6 +67,26 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(cellViewModels[1].label, "Student View")
     }
 
+    func test_homeroom_whenCourseIsClass_shouldHaveItsCoursesAndNoHomePage() {
+        api.mock(GetCourse(courseID: "1"), value: .make(course_code: "some code"))
+        api.mock(GetContextTabs(context: .course("1")), value: [.make()])
+        api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
+        api.mock(GetDashboardCards(), value: [
+            .make(assetString: "course_1", courseCode: "some code", id: "1", isHomeroom: true),
+            .make(assetString: "course_2", courseCode: "some code/some subject", id: "2"),
+            .make(assetString: "course_3", courseCode: "another code/some subject", id: "3")
+        ])
+        AppEnvironment.shared.app = .student
+        let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
+
+        testee.viewDidAppear()
+        drainMainQueue()
+
+        XCTAssertEqual(testee.isHomeroom, true)
+        XCTAssertEqual(testee.homeroomCourses.map(\.id), ["2"])
+        XCTAssertEqual(testee.showHome, false)
+    }
+
     func testTeacherProperties() {
         api.mock(GetCourse(courseID: "1"), value: .make(default_view: .syllabus))
         api.mock(GetContextTabs(context: .course("1")), value: [.make()])

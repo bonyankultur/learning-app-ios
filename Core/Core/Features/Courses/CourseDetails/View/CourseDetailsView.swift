@@ -59,6 +59,8 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .background(Color.backgroundLightest.edgesIgnoringSafeArea(.all))
                 .navigationTitle(viewModel.navigationBarTitle)
+                // The name of a class stands in its header. The title stays for the back button of the next page.
+                .toolbar(removing: viewModel.isHomeroom ? .title : nil)
                 .toolbar {
                     if viewModel.showSettings {
                         settingsButton
@@ -187,13 +189,13 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
         ScrollView {
             VStack(spacing: 0) {
                 imageHeader(geometry: geometry)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, viewModel.isHomeroom ? 0 : 16)
                 if viewModel.showHome {
                     homeView
                     Divider()
                 }
                 ForEach(tabViewModels, id: \.id) { tabViewModel in
-                    CourseDetailsCellView(viewModel: tabViewModel)
+                    CourseDetailsCellView(viewModel: tabViewModel, look: viewModel.isHomeroom ? .homeroom : .course)
                     Divider()
                 }
                 if !viewModel.homeroomCourses.isEmpty {
@@ -251,9 +253,14 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
     }
 
     @available(iOS, introduced: 26, message: "Legacy version exists")
+    @ViewBuilder
     private func imageHeader(geometry: GeometryProxy) -> some View {
-        CourseDetailsHeaderView(viewModel: headerViewModel, width: geometry.size.width - 32)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+        if viewModel.isHomeroom {
+            HomeroomHeaderView(viewModel: headerViewModel, width: geometry.size.width)
+        } else {
+            CourseDetailsHeaderView(viewModel: headerViewModel, width: geometry.size.width - 32)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
     }
 
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")

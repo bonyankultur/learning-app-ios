@@ -19,29 +19,43 @@
 import SwiftUI
 
 public struct CourseDetailsCellView: View {
+
+    /// The page of a class has quiet rows. Only its header and its pictures have colour.
+    enum Look {
+        case course
+        case homeroom
+    }
+
     @Environment(\.appEnvironment) private var env
     @Environment(\.viewController) private var controller
     @ScaledMetric private var uiScale: CGFloat = 1
 
     @ObservedObject private var viewModel: CourseDetailsCellViewModel
 
+    private let look: Look
+
     public init(viewModel: CourseDetailsCellViewModel) {
+        self.init(viewModel: viewModel, look: .course)
+    }
+
+    init(viewModel: CourseDetailsCellViewModel, look: Look) {
         self.viewModel = viewModel
+        self.look = look
     }
 
     public var body: some View {
         PrimaryButton(isAvailable: $viewModel.isAvailable) {
             viewModel.selected(environment: env, viewController: controller)
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: look == .homeroom ? 16 : 12) {
                 Image(uiImage: viewModel.iconImage)
                     .resizable()
-                    .frame(width: uiScale.iconScale * 20,
-                           height: uiScale.iconScale * 20)
-                    .foregroundColor(Color(viewModel.courseColor))
+                    .frame(width: uiScale.iconScale * iconSize,
+                           height: uiScale.iconScale * iconSize)
+                    .foregroundColor(look == .homeroom ? .textDark : Color(viewModel.courseColor))
                 VStack(alignment: .leading) {
                     Text(viewModel.label)
-                        .font(.semibold16)
+                        .font(look == .homeroom ? .regular17 : .semibold16)
                         .foregroundColor(.textDarkest)
                         .lineLimit(1)
 
@@ -60,7 +74,7 @@ public struct CourseDetailsCellView: View {
             .padding(.horizontal, 16)
             .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
-            .frame(minHeight: 54)
+            .frame(minHeight: look == .homeroom ? 50 : 54)
         }
         .buttonStyle(.contextButton(color: viewModel.courseColor, isHighlighted: viewModel.isHighlighted))
         .accessibility(identifier: viewModel.a11yIdentifier)
@@ -69,6 +83,8 @@ public struct CourseDetailsCellView: View {
             Alert(title: Text("Something went wrong", bundle: .core), message: Text("There was an error while communicating with the server", bundle: .core))
         }
     }
+
+    private var iconSize: CGFloat { look == .homeroom ? 22 : 20 }
 
     @ViewBuilder
     private var accessoryIcon: some View {

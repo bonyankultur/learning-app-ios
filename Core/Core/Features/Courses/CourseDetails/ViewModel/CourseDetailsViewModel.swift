@@ -35,6 +35,7 @@ public class CourseDetailsViewModel: ObservableObject {
     @Published public private(set) var homeSubLabel: String?
     @Published public private(set) var homeRoute: URL?
     @Published public private(set) var showHome: Bool
+    @Published private(set) var isHomeroom = false
     /// The courses of a class. Empty when this course is not a class.
     @Published private(set) var homeroomCourses: [DashboardCard] = []
 
@@ -189,6 +190,7 @@ public class CourseDetailsViewModel: ObservableObject {
     private func updateHomeroomCourses() {
         let cards = dashboardCards.all
         guard let homeroom = cards.homerooms.first(where: { $0.id == context.id }) else { return }
+        isHomeroom = true
         homeroomCourses = cards.courses(inHomeroom: homeroom)
         // A class has no lessons of its own, so it has no home page.
         showHome = false
