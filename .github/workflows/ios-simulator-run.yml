@@ -100,22 +100,6 @@ jobs:
           # The first start takes about 8 minutes, so it runs beside the next steps.
           xcrun simctl boot "$id"
 
-      # The built app is kept for as long as its own code does not change. Git's folder
-      # fingerprints are used, because hashFiles() is too slow for this many files.
-      - name: Fingerprint the app's code
-        id: code
-        run: |
-          key=$(git rev-parse HEAD:Core HEAD:Student HEAD:Teacher HEAD:Parent HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile HEAD:scripts/keep-swedish.sh \
-            | shasum -a 256 | cut -c1-24)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-
-      - name: Look for an app that is already built
-        id: built-app
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/app
-          key: student-app-xcode-26.4.1-${{ steps.code.outputs.key }}
-
       - name: Build the login test
         if: ${{ inputs.test == 'live login' }}
         run: |
@@ -130,13 +114,11 @@ jobs:
           test -f "$RUNNER_TEMP/test-data/Build/Products/Debug-iphonesimulator/LiveTests-Runner.app/PlugIns/LiveTests.xctest/LiveTests"
 
       - name: Generate the Xcode projects
-        if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
         run: |
           make provision-ci
           make sync-ci
 
       - name: Download the Swift packages
-        if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
         run: |
           xcodebuild -resolvePackageDependencies \
             -workspace Canvas.xcworkspace \
@@ -149,7 +131,6 @@ jobs:
       # locally without a certificate, which keeps the keychain and the app groups
       # working. CODE_SIGNING_ALLOWED=NO would remove both.
       - name: Build the app
-        if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
         env:
           # The crash test also needs the names and lines of the code.
           SYMBOLS: ${{ inputs.test == 'crash report' && 'dwarf-with-dsym' || 'dwarf' }}
@@ -175,13 +156,6 @@ jobs:
           cp -R "$RUNNER_TEMP/derived-data/Build/Products/Debug-iphonesimulator/Student.app" "$RUNNER_TEMP/app/"
           scripts/keep-swedish.sh "$RUNNER_TEMP/app/Student.app"
           codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$RUNNER_TEMP/app/Student.app"
-
-      - name: Keep the built app
-        if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/app
-          key: ${{ steps.built-app.outputs.cache-primary-key }}
 
       - name: Show what the build used
         if: always()
@@ -337,6 +311,15 @@ jobs:
         run: |
           find ~/Library/Logs/DiagnosticReports -name 'Student*' \
             -exec cp {} "$RUNNER_TEMP/output/" \; || true
+
+      # The app holds a closed package that may not be passed on, and everybody can download the result of a run.
+      - name: Refuse to pass on an app
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/output"
+          found=$(find . -name '*.app' -o -name '*.ipa' -o -name '*.framework' -o -name '*.xcframework')
+          for zip in $(find . -name '*.zip'); do found+=$(unzip -l "$zip" | grep -E '\.(app|framework)/|PSPDFKit' | grep -v dSYM || true); done
+          if [[ -n "$found" ]]; then rm -rf "$RUNNER_TEMP/output"; echo "::error::An app is in the result, so nothing is kept"; exit 1; fi
 
       - name: Keep the pictures, the video and the build log
         if: always()

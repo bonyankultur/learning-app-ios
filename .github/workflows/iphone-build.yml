@@ -1,9 +1,8 @@
-# Builds the Student app for a real iPhone, without a signature.
+# Proves that the Student app compiles for a real iPhone. It gives no app back.
 #
-# An iPhone refuses an unsigned app. The signature is added later, outside GitHub,
-# so that no signing key or profile ever reaches this public repository. The
-# result holds only this repository's code and its public packages.
-name: iPhone build, unsigned
+# The app holds a closed package that may not be passed on, and everybody can download what a public
+# repository stores. So the app, the packages and the compile results stay on the Mac of the run.
+name: iPhone build, compile check
 
 # Started by hand only, because a build takes a long time.
 on:
@@ -52,25 +51,6 @@ jobs:
             scripts/telemetry-check/main.swift -o "$RUNNER_TEMP/check"
           "$RUNNER_TEMP/check"
 
-      # Two things are kept from one build to the next: the packages, and the result of each compile step by the
-      # fingerprint of its input. A code change makes a new entry, and the newest older entry fills the gaps.
-      - name: Fingerprint the app's code
-        id: code
-        run: |
-          key=$(git rev-parse HEAD:Core HEAD:Student HEAD:Teacher HEAD:Parent HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile \
-            | shasum -a 256 | cut -c1-24)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
-
-      - name: Get the kept compile results
-        id: kept
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ runner.temp }}/compile-cache
-            ${{ runner.temp }}/packages
-          key: iphone-compile-xcode-26.4.1-${{ steps.code.outputs.key }}
-          restore-keys: iphone-compile-xcode-26.4.1-
-
       - name: Generate the Xcode projects
         run: |
           make provision-ci
@@ -82,7 +62,6 @@ jobs:
             -workspace Canvas.xcworkspace \
             -scheme Student \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" \
             -onlyUsePackageVersionsFromResolvedFile
 
       # "singlefile" compiles each file alone. With the usual whole-module way, one changed line compiles all of Core again.
@@ -94,55 +73,27 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/packages" \
             -onlyUsePackageVersionsFromResolvedFile \
             -showBuildTimingSummary \
             COMPILER_INDEX_STORE_ENABLE=NO \
             SWIFT_COMPILATION_MODE=singlefile \
-            COMPILATION_CACHE_ENABLE_CACHING=YES \
-            COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/compile-cache" \
             CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
-
-      - name: Keep the compile results
-        if: ${{ steps.kept.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ runner.temp }}/compile-cache
-            ${{ runner.temp }}/packages
-          key: ${{ steps.kept.outputs.cache-primary-key }}
 
       - name: Show what the build used
         if: always()
         run: |
           df -h /
           sysctl vm.swapusage
-          du -sh "$RUNNER_TEMP/compile-cache" "$RUNNER_TEMP/packages" || true
           sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" 2>/dev/null || true
 
-      # ditto keeps the links and file rights that the frameworks need.
-      - name: Pack the app
-        run: |
-          app="$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos/Student.app"
-          scripts/keep-swedish.sh "$app"
-          du -sh "$app"
-          lipo -archs "$app/Student"
-          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/output/Student-unsigned.zip"
-          # The names and lines of the code, so that a crash report can be read.
-          mkdir "$RUNNER_TEMP/symbols"
-          find "$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos" -maxdepth 1 \
-            \( -name 'Student.app.dSYM' -o -name 'Core.framework.dSYM' -o -name 'TeacherKit.framework.dSYM' -o -name 'ParentKit.framework.dSYM' \) \
-            -exec cp -R {} "$RUNNER_TEMP/symbols/" \;
-          du -sh "$RUNNER_TEMP/symbols"/*
-          ditto -c -k "$RUNNER_TEMP/symbols" "$RUNNER_TEMP/output/symbols.zip"
-
-      - name: Keep the app and the build log
+      # Only the log leaves this Mac. The app holds a closed package without a licence, so nobody may get it from here.
+      - name: Keep the build log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: iphone-build
-          path: ${{ runner.temp }}/output/
+          path: ${{ runner.temp }}/output/build.log
           retention-days: 1
           if-no-files-found: warn
