@@ -76,7 +76,9 @@ public class CacheManager {
         // The crash package keeps its waiting reports here. Each new version clears the caches at its first start,
         // and without this exception a crash of that first session is lost.
         clearDirectory(URL.Directories.caches(appGroup: nil), excludingPaths: ["io.sentry", "SentryCrash"])
-        clearDirectory(URL.Directories.caches(appGroup: Bundle.main.appGroupID()))
+        // Without an app group, the caches of the group are the same folder as above, and this would clear the reports too.
+        guard let group = Bundle.main.appGroupID(), URL.Directories.sharedContainer(appGroup: group) != nil else { return }
+        clearDirectory(URL.Directories.caches(appGroup: group))
     }
 
     public static func clearLibrary() {
