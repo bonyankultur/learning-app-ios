@@ -64,6 +64,10 @@ jobs:
       - name: The workflow files
         run: actionlint
 
+      # A step that needs a secret stands on the list in this file, with the reason.
+      - name: No secret for a step that does not need it
+        run: python3 -I scripts/check-workflows.py
+
       # An upstream sample that looks like a secret goes into .gitleaksignore.
       - name: No secret in a commit
         run: |
