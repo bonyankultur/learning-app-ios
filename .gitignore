@@ -28,6 +28,7 @@ Student/Student.xcodeproj/
 Horizon/Horizon.xcodeproj/
 Teacher/Teacher.xcodeproj/
 Parent/Parent.xcodeproj/
+LiveTests/LiveTests.xcodeproj/
 Brewfile.lock
 
 # AppCode

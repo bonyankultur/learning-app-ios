@@ -1,0 +1,28 @@
+---
+# UI tests against a temporary test server. This is a project of its own, not a part of Student: it opens an
+# app that is already installed, so a change to a test does not build the app again.
+name: LiveTests
+options:
+  bundleIdPrefix: com.instructure.icanvas
+  deploymentTarget:
+    iOS: 18.0
+targets:
+  LiveTests:
+    type: bundle.ui-testing
+    platform: iOS
+    settings:
+      GENERATE_INFOPLIST_FILE: true
+      SWIFT_VERSION: 5.0
+    sources:
+      - path: ./
+        includes:
+          - "*.swift"
+schemes:
+  LiveTests:
+    build:
+      targets:
+        LiveTests: [test]
+    test:
+      language: sv
+      region: SE
+      targets: [LiveTests]

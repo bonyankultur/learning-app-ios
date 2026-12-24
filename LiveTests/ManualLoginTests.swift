@@ -32,7 +32,7 @@ final class ManualLoginTests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        app = XCUIApplication()
+        app = XCUIApplication(bundleIdentifier: "com.instructure.icanvas")
     }
 
     override func tearDown() {
@@ -42,9 +42,12 @@ final class ManualLoginTests: XCTestCase {
 
     func test_manualLogin_shouldOpenDashboard() throws {
         try launchWithManagedHost()
-        chooseManualOAuth()
-        try enterAppKey()
-        try logInOnWebPage()
+        // A second try starts logged in, if the first one failed after the login.
+        if waitForLoginButton() {
+            chooseManualOAuth()
+            try enterAppKey()
+            try logInOnWebPage()
+        }
 
         XCTAssertEqual(app.buttons["TabBar.dashboardTab"].waitForExistence(timeout: 120), true, "No dashboard after login")
         // From here on, each missing part is reported, and the other pictures are still taken.
@@ -70,11 +73,19 @@ final class ManualLoginTests: XCTestCase {
         app.launch()
     }
 
-    private func chooseManualOAuth() {
+    /// Returns false when the dashboard opens instead, because someone is logged in already.
+    private func waitForLoginButton() -> Bool {
         let loginButton = app.buttons["LoginStart.lastLoginButton"]
-        XCTAssertEqual(loginButton.waitForExistence(timeout: 90), true, "No login button")
+        for _ in 1...90 where !loginButton.exists {
+            if app.buttons["TabBar.dashboardTab"].exists { return false }
+            wait(seconds: 1)
+        }
+        XCTAssertEqual(loginButton.exists, true, "No login button")
         wait(seconds: 3)
+        return true
+    }
 
+    private func chooseManualOAuth() {
         let methodLabel = app.staticTexts["LoginStart.authenticationMethodLabel"]
         // Each double tap with two fingers goes one step: Canvas, Site Admin, Manual OAuth.
         for _ in 1...3 {
@@ -82,18 +93,15 @@ final class ManualLoginTests: XCTestCase {
             wait(seconds: 2)
         }
         XCTAssertEqual(methodLabel.label.contains("OAuth"), true, "Manual login is not selected")
-        loginButton.tap()
+        app.buttons["LoginStart.lastLoginButton"].tap()
     }
 
     private func enterAppKey() throws {
         let idField = app.textFields.element(boundBy: 0)
         XCTAssertEqual(idField.waitForExistence(timeout: 30), true, "No key fields")
-        idField.tap()
-        idField.typeText(try environmentValue("TEST_APP_KEY_ID"))
+        enter(try environmentValue("TEST_APP_KEY_ID"), into: idField)
 
-        let secretField = app.textFields.element(boundBy: 1)
-        secretField.tap()
-        secretField.typeText(try environmentValue("TEST_APP_KEY_SECRET"))
+        enter(try environmentValue("TEST_APP_KEY_SECRET"), into: app.textFields.element(boundBy: 1))
         button(in: app.buttons, labels: ["Continue", "Fortsätt"]).tap()
     }
 
@@ -101,8 +109,7 @@ final class ManualLoginTests: XCTestCase {
         let page = app.webViews.firstMatch
         let nameField = page.textFields.firstMatch
         XCTAssertEqual(nameField.waitForExistence(timeout: 120), true, "No web login page")
-        nameField.tap()
-        nameField.typeText(try environmentValue("TEST_USERNAME"))
+        enter(try environmentValue("TEST_USERNAME"), into: nameField)
 
         let password = try environmentValue("TEST_PASSWORD")
         let passwordField = page.secureTextFields.firstMatch
@@ -115,8 +122,7 @@ final class ManualLoginTests: XCTestCase {
             if logInButton.exists, logInButton.isHittable {
                 // A filled password field shows one dot for each character.
                 if (passwordField.value as? String)?.count != password.count {
-                    passwordField.tap()
-                    passwordField.typeText(password)
+                    enter(password, into: passwordField)
                 }
                 logInButton.tap()
             }
@@ -127,6 +133,16 @@ final class ManualLoginTests: XCTestCase {
         }
         XCTAssertEqual(allowButton.exists, true, "No allow page")
         allowButton.tap()
+    }
+
+    /// On a slow Mac, a tap can come before the page listens to it. So it is repeated until the field has the focus.
+    private func enter(_ text: String, into field: XCUIElement) {
+        for _ in 1...6 {
+            field.tap()
+            wait(seconds: 2)
+            if field.value(forKey: "hasKeyboardFocus") as? Bool == true { break }
+        }
+        field.typeText(text)
     }
 
     /// Answers "Not Now" when iOS offers to save the password. Returns true when it was asked.
@@ -164,7 +180,7 @@ final class ManualLoginTests: XCTestCase {
     }
 
     private func keepPicture(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

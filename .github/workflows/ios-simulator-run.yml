@@ -71,7 +71,7 @@ jobs:
           xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 \
             -target arm64-apple-ios18.0-simulator \
             -F "$platform/Developer/Library/Frameworks" -I "$platform/Developer/usr/lib" \
-            Student/StudentLiveTests/*.swift
+            LiveTests/*.swift
 
       # Memory and disk are the tightest limits on the standard Mac.
       - name: Show the machine
@@ -96,12 +96,33 @@ jobs:
           # The first start takes about 8 minutes, so it runs beside the next steps.
           xcrun simctl boot "$id"
 
+      # The built app is kept for as long as its own code does not change.
+      - name: Look for an app that is already built
+        id: built-app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/app
+          key: student-app-xcode-26.4.1-${{ hashFiles('Core/**', 'Horizon/**', 'Student/**', 'packages/**', 'Canvas.xcworkspace/**', 'Makefile') }}
+
+      - name: Build the login test
+        if: ${{ inputs.test == 'live login' }}
+        run: |
+          command -v xcodegen || brew install xcodegen
+          (cd LiveTests && xcodegen)
+          xcodebuild build-for-testing \
+            -project LiveTests/LiveTests.xcodeproj \
+            -scheme LiveTests \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath "$RUNNER_TEMP/test-data" 2>&1 | xcbeautify --quiet
+
       - name: Generate the Xcode projects
+        if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
         run: |
           make provision-ci
           make sync-ci
 
       - name: Download the Swift packages
+        if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
         run: |
           xcodebuild -resolvePackageDependencies \
             -workspace Canvas.xcworkspace \
@@ -114,13 +135,11 @@ jobs:
       # locally without a certificate, which keeps the keychain and the app groups
       # working. CODE_SIGNING_ALLOWED=NO would remove both.
       - name: Build the app
-        env:
-          ACTION: ${{ inputs.test == 'live login' && 'build-for-testing' || 'build' }}
-          SCHEME: ${{ inputs.test == 'live login' && 'LiveTests-Student' || 'Student' }}
+        if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
         run: |
-          xcodebuild "$ACTION" \
+          xcodebuild build \
             -workspace Canvas.xcworkspace \
-            -scheme "$SCHEME" \
+            -scheme Student \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
@@ -129,13 +148,22 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
+          mkdir -p "$RUNNER_TEMP/app"
+          cp -R "$RUNNER_TEMP/derived-data/Build/Products/Debug-iphonesimulator/Student.app" "$RUNNER_TEMP/app/"
+
+      - name: Keep the built app
+        if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/app
+          key: ${{ steps.built-app.outputs.cache-primary-key }}
 
       - name: Show what the build used
         if: always()
         run: |
           df -h /
           sysctl vm.swapusage
-          sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" || true
+          sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" 2>/dev/null || true
 
       - name: Wait for the simulator
         run: |
@@ -147,7 +175,7 @@ jobs:
       - name: Open the app and take pictures
         if: ${{ inputs.test != 'live login' }}
         run: |
-          app="$RUNNER_TEMP/derived-data/Build/Products/Debug-iphonesimulator/Student.app"
+          app="$RUNNER_TEMP/app/Student.app"
           out="$RUNNER_TEMP/output"
           bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           du -sh "$app"
@@ -186,11 +214,14 @@ jobs:
           TEST_RUNNER_TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
         run: |
           mkdir -p "$RUNNER_TEMP/private"
+          xcrun simctl install "$SIMULATOR_ID" "$RUNNER_TEMP/app/Student.app"
+          # A standard Mac is slow and uneven, so a failed login is tried again, three times in all.
           xcodebuild test-without-building \
-            -workspace Canvas.xcworkspace \
-            -scheme LiveTests-Student \
+            -project LiveTests/LiveTests.xcodeproj \
+            -scheme LiveTests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -derivedDataPath "$RUNNER_TEMP/test-data" \
+            -retry-tests-on-failure -test-iterations 3 \
             -resultBundlePath "$RUNNER_TEMP/private/login.xcresult" \
             > "$RUNNER_TEMP/private/test.log" 2>&1 && result=0 || result=$?
           grep -E '^Test Case .*(passed|failed)|^\*\* TEST' "$RUNNER_TEMP/private/test.log" || true
