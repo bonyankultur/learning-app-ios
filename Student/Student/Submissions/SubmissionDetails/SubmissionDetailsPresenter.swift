@@ -224,12 +224,9 @@ class SubmissionDetailsPresenter {
         case .some(.online_upload):
             if let attachment = submission.attachments?.first(where: { $0.id == selectedFileID }),
                 let url = attachment.url {
-                if attachment.mimeClass == "audio" || attachment.mimeClass == "video" {
-                    let player = AVPlayer(url: url)
-                    let controller = AVPlayerViewController()
-                    controller.player = player
-                    controller.view.accessibilityIdentifier = "SubmissionDetails.mediaPlayer"
-                    return controller
+                if attachment.mimeClass == "audio" || attachment.mimeClass == "video", let fileID = attachment.id {
+                    // This loads the whole file first. A streaming player asks for parts of it, and our Canvas does not send parts.
+                    return FileDetailsViewController.create(context: nil, fileID: fileID, environment: env)
                 } else if attachment.contentType == "image/heic" {
                     let imageView = UIImageView()
                     imageView.contentMode = .scaleAspectFit

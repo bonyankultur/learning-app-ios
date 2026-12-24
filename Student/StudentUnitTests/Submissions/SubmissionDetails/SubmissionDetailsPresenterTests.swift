@@ -234,7 +234,7 @@ class SubmissionDetailsPresenterTests: StudentTestCase {
         ))
         presenter.viewIsReady()
 
-        XCTAssert(view.embedded is AVPlayerViewController)
+        XCTAssert(view.embedded is FileDetailsViewController)
     }
 
     func testEmbedUploadOther() {
