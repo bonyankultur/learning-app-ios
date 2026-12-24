@@ -112,31 +112,47 @@ public final class ParentHomeroomCardViewModel: ObservableObject {
     /// A parent writes only to the teachers of the child's group. A group without a teacher uses all teachers of the class.
     /// A failed request is not an empty group, so it never widens the choice.
     private func teachersOfStudent() -> AnyPublisher<[Teacher], Error> {
-        let courseContext = Context(.course, id: courseID)
-        return env.api
-            .makeRequest(GetEnrollmentsRequest(context: courseContext, userID: studentID))
+        Publishers.Zip(enrollments(userID: studentID), teachersOfClass())
             .receive(on: DispatchQueue.main)
-            .flatMap { [weak self] response -> AnyPublisher<[Teacher], Error> in
+            .flatMap { [weak self] enrollments, teachers -> AnyPublisher<[Teacher], Error> in
                 guard let self else { return Empty().eraseToAnyPublisher() }
-                let enrollment = response.body.first { $0.user_id.value == self.studentID && $0.type == "StudentEnrollment" }
+                let enrollment = enrollments.first { $0.type == "StudentEnrollment" }
                 self.studentName = enrollment?.user?.name
 
-                guard let groupID = enrollment?.course_section_id?.value else {
-                    return self.teachers(in: courseContext)
+                guard teachers.count > 1, let groupID = enrollment?.course_section_id?.value else {
+                    return Just(teachers).setFailureType(to: Error.self).eraseToAnyPublisher()
                 }
-                return self.teachers(in: Context(.section, id: groupID))
-                    .flatMap { teachers -> AnyPublisher<[Teacher], Error> in
-                        if teachers.isEmpty { return self.teachers(in: courseContext) }
-                        return Just(teachers).setFailureType(to: Error.self).eraseToAnyPublisher()
-                    }
-                    .eraseToAnyPublisher()
+                return self.teachers(teachers, inGroup: groupID)
             }
             .eraseToAnyPublisher()
     }
 
-    private func teachers(in context: Context) -> AnyPublisher<[Teacher], Error> {
+    /// Canvas gives a parent the teachers of the whole class, and an empty list for one group. But the parent may read the
+    /// enrollment of each teacher, and that one names the group.
+    private func teachers(_ teachers: [Teacher], inGroup groupID: String) -> AnyPublisher<[Teacher], Error> {
+        let requests = teachers.map { teacher in
+            enrollments(userID: teacher.id)
+                .map { enrollments in enrollments.contains { $0.course_section_id?.value == groupID } ? teacher.id : nil }
+        }
+        return Publishers.MergeMany(requests)
+            .compactMap { $0 }
+            .collect()
+            .map { idsInGroup in
+                idsInGroup.isEmpty ? teachers : teachers.filter { idsInGroup.contains($0.id) }
+            }
+            .eraseToAnyPublisher()
+    }
+
+    private func enrollments(userID: String) -> AnyPublisher<[APIEnrollment], Error> {
         env.api
-            .makeRequest(GetSearchRecipientsRequest(context: context, qualifier: .teachers))
+            .makeRequest(GetEnrollmentsRequest(context: Context(.course, id: courseID), userID: userID))
+            .map { response in response.body.filter { $0.user_id.value == userID } }
+            .eraseToAnyPublisher()
+    }
+
+    private func teachersOfClass() -> AnyPublisher<[Teacher], Error> {
+        env.api
+            .makeRequest(GetSearchRecipientsRequest(context: Context(.course, id: courseID), qualifier: .teachers))
             .map { response in
                 response.body.map { Teacher(id: $0.id.value, name: $0.full_name ?? $0.name, avatarURL: $0.avatar_url?.rawValue) }
             }

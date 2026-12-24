@@ -25,6 +25,7 @@ final class ParentHomeroomCardViewModelTests: CoreTestCase {
         courseID: "7",
         studentID: "42",
         groupID: "100",
+        otherGroupID: "101",
         studentName: "some student",
         teacherName1: "teacher 1",
         teacherName2: "teacher 2"
@@ -39,17 +40,11 @@ final class ParentHomeroomCardViewModelTests: CoreTestCase {
             GetAllAnnouncementsRequest(contextCodes: ["course_\(testData.courseID)"], activeOnly: true, latestOnly: true),
             value: [.make(id: "5", title: "some title")]
         )
-        api.mock(GetEnrollmentsRequest(context: .course(testData.courseID), userID: testData.studentID), value: [
-            .make(
-                id: "3",
-                course_id: testData.courseID,
-                course_section_id: testData.groupID,
-                type: "StudentEnrollment",
-                user_id: testData.studentID,
-                user: .make(id: ID(testData.studentID), name: testData.studentName)
-            )
+        mockEnrollment(userID: testData.studentID, type: "StudentEnrollment", groupID: testData.groupID, name: testData.studentName)
+        api.mock(teachersRequest, value: [
+            .make(id: "1", name: testData.teacherName1),
+            .make(id: "2", name: testData.teacherName2)
         ])
-        mockTeachersOfClass(value: [.make(id: "1", name: testData.teacherName1), .make(id: "2", name: testData.teacherName2)])
         let course = Course.save(
             .make(id: ID(testData.courseID), name: "some name", syllabus_body: "some body", public_description: "some time"),
             in: databaseClient
@@ -75,7 +70,8 @@ final class ParentHomeroomCardViewModelTests: CoreTestCase {
     // MARK: - Teachers
 
     func test_teachers_whenGroupHasTeacher_shouldBeOnlyThisTeacher() {
-        mockTeachersOfGroup(value: [.make(id: "2", name: testData.teacherName2)])
+        mockEnrollment(userID: "1", type: "TeacherEnrollment", groupID: testData.otherGroupID)
+        mockEnrollment(userID: "2", type: "TeacherEnrollment", groupID: testData.groupID)
 
         load()
 
@@ -84,16 +80,27 @@ final class ParentHomeroomCardViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.studentName, testData.studentName)
     }
 
-    func test_teachers_whenGroupHasNoTeacher_shouldBeAllTeachersOfClass() {
-        mockTeachersOfGroup(value: [])
+    func test_teachers_whenGroupHasTwoTeachers_shouldBeBothInOrder() {
+        mockEnrollment(userID: "1", type: "TeacherEnrollment", groupID: testData.groupID)
+        mockEnrollment(userID: "2", type: "TeacherEnrollment", groupID: testData.groupID)
 
         load()
 
         XCTAssertEqual(testee.recipients.map(\.ids), [["1"], ["2"]])
     }
 
-    func test_teachers_whenGroupRequestFails_shouldBeEmpty() {
-        api.mock(teachersRequest(.section, id: testData.groupID), error: NSError.instructureError("some error"))
+    func test_teachers_whenGroupHasNoTeacher_shouldBeAllTeachersOfClass() {
+        mockEnrollment(userID: "1", type: "TeacherEnrollment", groupID: testData.otherGroupID)
+        mockEnrollment(userID: "2", type: "TeacherEnrollment", groupID: testData.otherGroupID)
+
+        load()
+
+        XCTAssertEqual(testee.recipients.map(\.ids), [["1"], ["2"]])
+    }
+
+    func test_teachers_whenOneRequestFails_shouldBeEmpty() {
+        mockEnrollment(userID: "1", type: "TeacherEnrollment", groupID: testData.groupID)
+        api.mock(enrollmentRequest(userID: "2"), error: NSError.instructureError("some error"))
 
         load()
 
@@ -104,7 +111,8 @@ final class ParentHomeroomCardViewModelTests: CoreTestCase {
     // MARK: - Message
 
     func test_message_whenRequestFails_shouldLeaveTheRestInPlace() {
-        mockTeachersOfGroup(value: [.make(id: "2", name: testData.teacherName2)])
+        mockEnrollment(userID: "1", type: "TeacherEnrollment", groupID: testData.otherGroupID)
+        mockEnrollment(userID: "2", type: "TeacherEnrollment", groupID: testData.groupID)
         api.mock(
             GetAllAnnouncementsRequest(contextCodes: ["course_\(testData.courseID)"], activeOnly: true, latestOnly: true),
             error: NSError.instructureError("some error")
@@ -123,15 +131,24 @@ final class ParentHomeroomCardViewModelTests: CoreTestCase {
         drainMainQueue()
     }
 
-    private func teachersRequest(_ type: ContextType, id: String) -> GetSearchRecipientsRequest {
-        GetSearchRecipientsRequest(context: Context(type, id: id), qualifier: .teachers)
+    private var teachersRequest: GetSearchRecipientsRequest {
+        GetSearchRecipientsRequest(context: .course(testData.courseID), qualifier: .teachers)
     }
 
-    private func mockTeachersOfGroup(value: [APISearchRecipient]) {
-        api.mock(teachersRequest(.section, id: testData.groupID), value: value)
+    private func enrollmentRequest(userID: String) -> GetEnrollmentsRequest {
+        GetEnrollmentsRequest(context: .course(testData.courseID), userID: userID)
     }
 
-    private func mockTeachersOfClass(value: [APISearchRecipient]) {
-        api.mock(teachersRequest(.course, id: testData.courseID), value: value)
+    private func mockEnrollment(userID: String, type: String, groupID: String, name: String = "some name") {
+        api.mock(enrollmentRequest(userID: userID), value: [
+            .make(
+                id: userID,
+                course_id: testData.courseID,
+                course_section_id: groupID,
+                type: type,
+                user_id: userID,
+                user: .make(id: ID(userID), name: name)
+            )
+        ])
     }
 }
