@@ -318,7 +318,9 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/output"
           found=$(find . -name '*.app' -o -name '*.ipa' -o -name '*.framework' -o -name '*.xcframework')
-          for zip in $(find . -name '*.zip'); do found+=$(unzip -l "$zip" | grep -E '\.(app|framework)/|PSPDFKit' | grep -v dSYM || true); done
+          while IFS= read -r zip; do
+            found+=$(unzip -l "$zip" | grep -E '\.(app|framework)/|PSPDFKit' | grep -v dSYM || true)
+          done < <(find . -name '*.zip')
           if [[ -n "$found" ]]; then rm -rf "$RUNNER_TEMP/output"; echo "::error::An app is in the result, so nothing is kept"; exit 1; fi
 
       - name: Keep the pictures, the video and the build log
