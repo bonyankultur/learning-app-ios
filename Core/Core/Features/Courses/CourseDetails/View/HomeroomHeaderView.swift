@@ -41,6 +41,12 @@ struct HomeroomHeaderView: View {
                 Text(viewModel.termName)
                     .font(.regular14)
                     .foregroundStyle(Color.textDark)
+                if let studentCount = viewModel.studentCount {
+                    Text(studentCount)
+                        .font(.regular14)
+                        .foregroundStyle(Color.textDark)
+                        .identifier("HomeroomDetails.studentCount")
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 14)

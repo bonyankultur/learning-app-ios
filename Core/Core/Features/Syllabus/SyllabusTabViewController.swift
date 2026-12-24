@@ -26,6 +26,10 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
     public private(set) var env = AppEnvironment.shared
     private var context: Context?
 
+    /// The name of this page in a class. The server has one name for all, and a class has no syllabus.
+    static var homeroomTitle: String { String(localized: "Important Info", bundle: .core) }
+    private var isHomeroom: Bool { DashboardCard.isHomeroom(courseID: courseID, in: env.database.viewContext) }
+
     open lazy var screenViewTrackingParameters = ScreenViewTrackingParameters(
         eventName: "/courses/\(courseID)/assignments/syllabus"
     )
@@ -75,10 +79,11 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
     open override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
+        let title = isHomeroom ? Self.homeroomTitle : String(localized: "Course Syllabus", bundle: .core)
         if #available(iOS 26, *) {
-            navigationItem.title = String(localized: "Course Syllabus", bundle: .core)
+            navigationItem.title = title
         } else {
-            setupTitleViewInNavbar(title: String(localized: "Course Syllabus", bundle: .core))
+            setupTitleViewInNavbar(title: title)
         }
         view.backgroundColor = UIColor.backgroundLightest
         emptyPandaViewController.view.backgroundColor = .backgroundLightest
@@ -151,8 +156,9 @@ extension SyllabusTabViewController: HorizontalPagedMenuDelegate {
     }
 
     public func menuItemTitle(at: IndexPath) -> String {
-        return viewControllers.count > at.row && viewControllers[at.row] === syllabus
-            ? String(localized: "Syllabus", bundle: .core)
-            : String(localized: "Summary", bundle: .core)
+        guard viewControllers.count > at.row, viewControllers[at.row] === syllabus else {
+            return String(localized: "Summary", bundle: .core)
+        }
+        return isHomeroom ? Self.homeroomTitle : String(localized: "Syllabus", bundle: .core)
     }
 }

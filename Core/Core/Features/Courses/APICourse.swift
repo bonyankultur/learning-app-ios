@@ -40,7 +40,7 @@ public struct APICourse: Codable, Equatable {
     let locale: String?
     public var enrollments: [APIEnrollment]?
     var grading_periods: [APIGradingPeriod]?
-    // let total_students: Int? // include[]=total_students
+    let total_students: Int? // include[]=total_students
     // let calendar: ?
     let default_view: CourseDefaultView?
     let syllabus_body: String? // include[]=syllabus_body
@@ -161,6 +161,7 @@ extension APICourse {
         default_view: CourseDefaultView? = nil,
         syllabus_body: String? = nil,
         public_description: String? = nil,
+        total_students: Int? = nil,
         term: Term? = nil,
         permissions: Permissions? = nil,
         hide_final_grades: Bool? = false,
@@ -191,6 +192,7 @@ extension APICourse {
             locale: locale,
             enrollments: enrollments,
             grading_periods: grading_periods,
+            total_students: total_students,
             default_view: default_view,
             syllabus_body: syllabus_body,
             term: term,
@@ -343,6 +345,7 @@ public struct GetCourseRequest: APIRequestable {
         case tabs = "tabs"
         case settings
         case grading_scheme
+        case totalStudents = "total_students"
     }
 
     let courseID: String
@@ -359,7 +362,8 @@ public struct GetCourseRequest: APIRequestable {
         .totalScores,
         .observedUsers,
         .settings,
-        .grading_scheme
+        .grading_scheme,
+        .totalStudents
     ]
 
     var include: [Include] = defaultIncludes

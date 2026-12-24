@@ -20,13 +20,18 @@ import Foundation
 
 extension Tab {
 
-    func toCellViewModel(attendanceToolID: String?, course: Course, cellSelectionAction: @escaping () -> Void) -> CourseDetailsCellViewModel {
+    func toCellViewModel(
+        attendanceToolID: String?,
+        course: Course,
+        isHomeroom: Bool = false,
+        cellSelectionAction: @escaping () -> Void
+    ) -> CourseDetailsCellViewModel {
         if let attendanceToolID = attendanceToolID, id == "context_external_tool_" + attendanceToolID {
             return AttendanceCellViewModel(tab: self, course: course, attendanceToolID: attendanceToolID, selectedCallback: cellSelectionAction)
         } else if type == .external, let url = url {
             return LTICellViewModel(tab: self, course: course, url: url)
         } else if name == .syllabus {
-            return SyllabusCellViewModel(tab: self, course: course, selectedCallback: cellSelectionAction)
+            return SyllabusCellViewModel(tab: self, course: course, isHomeroom: isHomeroom, selectedCallback: cellSelectionAction)
         } else {
             return GenericCellViewModel(tab: self, course: course, selectedCallback: cellSelectionAction)
         }

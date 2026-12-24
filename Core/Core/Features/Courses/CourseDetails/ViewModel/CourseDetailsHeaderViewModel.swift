@@ -28,6 +28,8 @@ public class CourseDetailsHeaderViewModel: ObservableObject {
     @Published public private(set) var courseName = ""
     @Published public private(set) var courseColor: UIColor = .clear
     @Published public private(set) var termName = ""
+    /// Only for teachers.
+    @Published private(set) var studentCount: String?
     @Published public private(set) var imageURL: URL?
 
     private static let originalImageOpacity: CGFloat = 0.16
@@ -51,6 +53,9 @@ public class CourseDetailsHeaderViewModel: ObservableObject {
         courseName = course.name ?? ""
         imageURL = course.imageDownloadURL
         termName = course.termName ?? ""
+        studentCount = env.app == .teacher ? course.totalStudents.map {
+            String.localizedStringWithFormat(String(localized: "%d students", bundle: .core), $0)
+        } : nil
         courseColor = course.color
         imageOpacity = hideColorOverlay ? 1 : Self.originalImageOpacity
     }

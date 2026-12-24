@@ -87,6 +87,42 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.showHome, false)
     }
 
+    func test_state_whenCourseIsClass_shouldNameSyllabusAsImportantInfo() {
+        api.mock(GetCourse(courseID: "1"), value: .make(course_code: "some code"))
+        api.mock(GetContextTabs(context: .course("1")), value: [.make(id: "syllabus", label: "some label")])
+        api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
+        api.mock(GetDashboardCards(), value: [
+            .make(assetString: "course_1", courseCode: "some code", id: "1", isHomeroom: true)
+        ])
+        AppEnvironment.shared.app = .student
+        let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
+
+        testee.viewDidAppear()
+        drainMainQueue()
+
+        guard case .data(let cells) = testee.state else { return XCTFail("Unexpected state") }
+        XCTAssertEqual(cells.map(\.label), ["Important Info"])
+    }
+
+    func test_state_whenHomeIsModules_shouldHaveNoSecondModulesRow() {
+        api.mock(GetCourse(courseID: "1"), value: .make(default_view: .modules))
+        api.mock(GetContextTabs(context: .course("1")), value: [
+            .make(id: "home", label: "some home"),
+            .make(id: "modules", label: "some modules"),
+            .make(id: "people", label: "some people")
+        ])
+        api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
+        AppEnvironment.shared.app = .student
+        let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
+
+        testee.viewDidAppear()
+        drainMainQueue()
+
+        guard case .data(let cells) = testee.state else { return XCTFail("Unexpected state") }
+        XCTAssertEqual(testee.homeLabel, "some home")
+        XCTAssertEqual(cells.map(\.label), ["some people"])
+    }
+
     func testTeacherProperties() {
         api.mock(GetCourse(courseID: "1"), value: .make(default_view: .syllabus))
         api.mock(GetContextTabs(context: .course("1")), value: [.make()])

@@ -59,67 +59,67 @@ class TabFilterTests: CoreTestCase {
     func testTeacherMobileSupportedTabsFilter() {
         let assignmentsTab: Tab = databaseClient.insert()
         assignmentsTab.position = 0
-        assignmentsTab.hidden = true
+        assignmentsTab.hidden = false
         assignmentsTab.id = TabName.assignments.rawValue
 
         let quizzesTab: Tab = databaseClient.insert()
         quizzesTab.position = 1
-        quizzesTab.hidden = true
+        quizzesTab.hidden = false
         quizzesTab.id = TabName.quizzes.rawValue
 
         let discussionsTab: Tab = databaseClient.insert()
         discussionsTab.position = 2
-        discussionsTab.hidden = true
+        discussionsTab.hidden = false
         discussionsTab.id = TabName.discussions.rawValue
 
         let announcementsTab: Tab = databaseClient.insert()
         announcementsTab.position = 3
-        announcementsTab.hidden = true
+        announcementsTab.hidden = false
         announcementsTab.id = TabName.announcements.rawValue
 
         let peopleTab: Tab = databaseClient.insert()
         peopleTab.position = 4
-        peopleTab.hidden = true
+        peopleTab.hidden = false
         peopleTab.id = TabName.people.rawValue
 
         let pagesTab: Tab = databaseClient.insert()
         pagesTab.position = 5
-        pagesTab.hidden = true
+        pagesTab.hidden = false
         pagesTab.id = TabName.pages.rawValue
 
         let filesTab: Tab = databaseClient.insert()
         filesTab.position = 6
-        filesTab.hidden = true
+        filesTab.hidden = false
         filesTab.id = TabName.files.rawValue
 
         let modulesTab: Tab = databaseClient.insert()
         modulesTab.position = 8
-        modulesTab.hidden = true
+        modulesTab.hidden = false
         modulesTab.id = TabName.modules.rawValue
 
         let syllabusTab: Tab = databaseClient.insert()
         syllabusTab.position = 7
-        syllabusTab.hidden = true
+        syllabusTab.hidden = false
         syllabusTab.id = TabName.syllabus.rawValue
 
         let collaborationsTab: Tab = databaseClient.insert()
         collaborationsTab.position = 9
-        collaborationsTab.hidden = true
+        collaborationsTab.hidden = false
         collaborationsTab.id = TabName.collaborations.rawValue
 
         let conferencesTab: Tab = databaseClient.insert()
         conferencesTab.position = 10
-        conferencesTab.hidden = true
+        conferencesTab.hidden = false
         conferencesTab.id = TabName.conferences.rawValue
 
         let outcomesTab: Tab = databaseClient.insert()
         outcomesTab.position = 11
-        outcomesTab.hidden = true
+        outcomesTab.hidden = false
         outcomesTab.id = TabName.outcomes.rawValue
 
         let customTab: Tab = databaseClient.insert()
         customTab.position = 12
-        customTab.hidden = true
+        customTab.hidden = false
         customTab.id = TabName.custom.rawValue
 
         let allTabs: [Tab] = [
@@ -127,5 +127,22 @@ class TabFilterTests: CoreTestCase {
             collaborationsTab, conferencesTab, outcomesTab, customTab
         ]
         XCTAssertEqual(allTabs.filteredTabsForCourseHome(isStudent: false), [assignmentsTab, quizzesTab, discussionsTab, announcementsTab, peopleTab, pagesTab, filesTab, syllabusTab, modulesTab])
+    }
+    func test_filteredTabsForCourseHome_whenTabsAreHidden_shouldKeepOnlyFilesOfClassForTeacher() {
+        let peopleTab: Tab = databaseClient.insert()
+        peopleTab.position = 7
+        peopleTab.hidden = true
+        peopleTab.id = TabName.people.rawValue
+
+        let filesTab: Tab = databaseClient.insert()
+        filesTab.position = 42
+        filesTab.hidden = true
+        filesTab.id = TabName.files.rawValue
+
+        let tabs = [peopleTab, filesTab]
+
+        XCTAssertEqual(tabs.filteredTabsForCourseHome(isStudent: false, isHomeroom: true), [filesTab])
+        XCTAssertEqual(tabs.filteredTabsForCourseHome(isStudent: false, isHomeroom: false), [])
+        XCTAssertEqual(tabs.filteredTabsForCourseHome(isStudent: true, isHomeroom: true), [])
     }
 }

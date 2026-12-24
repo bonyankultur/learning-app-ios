@@ -199,7 +199,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                     Divider()
                 }
                 if !viewModel.homeroomCourses.isEmpty {
-                    HomeroomCourseListView(courses: viewModel.homeroomCourses)
+                    HomeroomCourseListView(courses: viewModel.homeroomCourses, isForSmallChildren: viewModel.isForSmallChildren)
                 }
             }
             .listRowInsets(EdgeInsets())
@@ -230,7 +230,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                         Divider()
                     }
                     if !viewModel.homeroomCourses.isEmpty {
-                        HomeroomCourseListView(courses: viewModel.homeroomCourses)
+                        HomeroomCourseListView(courses: viewModel.homeroomCourses, isForSmallChildren: viewModel.isForSmallChildren)
                     }
                 }
                 .listRowInsets(EdgeInsets())

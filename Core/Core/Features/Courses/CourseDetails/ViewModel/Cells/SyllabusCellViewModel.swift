@@ -21,12 +21,13 @@ import Foundation
 class SyllabusCellViewModel: CourseDetailsCellViewModel {
     private let route: URL?
 
-    public init(tab: Tab, course: Course, selectedCallback: @escaping () -> Void) {
+    public init(tab: Tab, course: Course, isHomeroom: Bool = false, selectedCallback: @escaping () -> Void) {
         self.route = URL(string: "/courses/\(course.id)/syllabus")
 
         super.init(courseColor: course.color,
                    iconImage: tab.icon,
-                   label: tab.label,
+                   // The server has one name for this tab, but a class has no syllabus. It has practical information.
+                   label: isHomeroom ? SyllabusTabViewController.homeroomTitle : tab.label,
                    subtitle: nil,
                    accessoryIconType: .disclosure,
                    tabID: tab.id,

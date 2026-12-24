@@ -348677,6 +348677,16 @@
         }
       }
     },
+    "Subjects" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ämnen"
+          }
+        }
+      }
+    },
     "Submission" : {
       "localizations" : {
         "ar" : {

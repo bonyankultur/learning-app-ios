@@ -22,13 +22,15 @@ import SwiftUI
 struct HomeroomCourseListView: View {
 
     let courses: [DashboardCard]
+    /// Small children have subjects, as in school. The others have courses.
+    var isForSmallChildren = false
 
     @Environment(\.appEnvironment) private var env
     @Environment(\.viewController) private var controller
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Courses", bundle: .core)
+            title
                 .font(.semibold14)
                 .foregroundStyle(Color.textDark)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -48,6 +50,10 @@ struct HomeroomCourseListView: View {
                 Divider()
             }
         }
+    }
+
+    private var title: Text {
+        isForSmallChildren ? Text("Subjects", bundle: .core) : Text("Courses", bundle: .core)
     }
 
     private func row(_ course: DashboardCard) -> some View {

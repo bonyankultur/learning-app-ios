@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import CoreData
 import Foundation
 
 /// Groups the courses of a class under the class itself, outside the elementary (K5) mode.
@@ -36,6 +37,28 @@ extension Array where Element == DashboardCard {
         return filter { card in
             card.isHomeroom || !homerooms.contains { card.belongs(to: $0) }
         }
+    }
+}
+
+extension DashboardCard {
+
+    /// Only the card of a course says whether it is a class, so pages that know just the course ask here.
+    static func isHomeroom(courseID: String, in context: NSManagedObjectContext) -> Bool {
+        let card: DashboardCard? = context.first(where: #keyPath(DashboardCard.id), equals: courseID)
+        return card?.isHomeroom == true
+    }
+}
+
+extension Course {
+
+    /// Canvas has no field for the ages of a class. The school ends the description with them: "4–7 år".
+    /// A description without ages, or with other words, gives false.
+    var isForSmallChildren: Bool {
+        guard
+            let ages = publicDescription?.firstMatch(of: #/(\d+)\s*[-–]\s*(\d+)\s*år\s*$/#),
+            let oldest = Int(ages.2)
+        else { return false }
+        return oldest <= 9
     }
 }
 

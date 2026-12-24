@@ -38,6 +38,7 @@ public class CourseDetailsViewModel: ObservableObject {
     @Published private(set) var isHomeroom = false
     /// The courses of a class. Empty when this course is not a class.
     @Published private(set) var homeroomCourses: [DashboardCard] = []
+    @Published private(set) var isForSmallChildren = false
 
     @available(iOS, deprecated: 26)
     public let legacyHeaderViewModel = LegacyCourseDetailsHeaderViewModel()
@@ -183,6 +184,7 @@ public class CourseDetailsViewModel: ObservableObject {
         headerViewModel.courseUpdated(course)
         legacyHeaderViewModel.courseUpdated(course)
         courseColor = course.color
+        isForSmallChildren = course.isForSmallChildren
         updateHomeroomCourses()
         setupHome(course: course)
     }
@@ -190,10 +192,14 @@ public class CourseDetailsViewModel: ObservableObject {
     private func updateHomeroomCourses() {
         let cards = dashboardCards.all
         guard let homeroom = cards.homerooms.first(where: { $0.id == context.id }) else { return }
-        isHomeroom = true
         homeroomCourses = cards.courses(inHomeroom: homeroom)
         // A class has no lessons of its own, so it has no home page.
         showHome = false
+        if !isHomeroom {
+            isHomeroom = true
+            // The cards can come after the tabs, and a class names and filters its rows in its own way.
+            updateTabs()
+        }
     }
 
     private func setupHome(course: Course) {
@@ -227,12 +233,16 @@ public class CourseDetailsViewModel: ObservableObject {
 
         var tabs = tabs
             .all
-            .filteredTabsForCourseHome(isStudent: !isTeacher)
+            .filteredTabsForCourseHome(isStudent: !isTeacher, isHomeroom: isHomeroom)
             .filter({ $0.name != .search }) // Remove Smart Search
 
         if let index = tabs.firstIndex(where: { $0.id == "home" }) {
             let homeTab = tabs.remove(at: index)
             homeLabel = homeTab.label
+        }
+        // The home row opens the modules already, so a second row for them says nothing new.
+        if showHome, course.defaultView == .modules {
+            tabs.removeAll { $0.name == .modules }
         }
 
         var cellViewModels: [CourseDetailsCellViewModel] = tabs.enumerated().map { index, tab in
@@ -241,7 +251,12 @@ public class CourseDetailsViewModel: ObservableObject {
                 // if home cell is shown we increase the cell index since the home cell is managed outside of this array
                 self.selectionViewModel.cellTapped(at: index + (self.showHome ? 1 : 0))
             }
-            return tab.toCellViewModel(attendanceToolID: attendanceToolID, course: course, cellSelectionAction: selectionCallback)
+            return tab.toCellViewModel(
+                attendanceToolID: attendanceToolID,
+                course: course,
+                isHomeroom: isHomeroom,
+                cellSelectionAction: selectionCallback
+            )
         }
 
         // Student View opens the upstream maker's other app. A school with its own app has only this one.

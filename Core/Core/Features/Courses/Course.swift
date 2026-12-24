@@ -51,6 +51,7 @@ final public class Course: NSManagedObject, WriteableModel {
     @NSManaged public var publicDescription: String?
     @NSManaged public var syllabusBody: String?
     @NSManaged public var termName: String?
+    @NSManaged var totalStudentsRaw: NSNumber?
     @NSManaged public var settings: CourseSettings?
     @NSManaged public var unreadAnnouncementCount: CDUnreadCourseAnnouncementCount?
     @NSManaged public var weeklySummaryEntries: Set<CDDashboardWeeklySummaryEntry>
@@ -59,6 +60,8 @@ final public class Course: NSManagedObject, WriteableModel {
 
     @NSManaged public var scalingFactor: Double
     @NSManaged public var pointsBasedGradingScheme: Bool
+
+    public var totalStudents: Int? { totalStudentsRaw?.intValue }
 
     public var gradingSchemeEntries: [GradingSchemeEntry] {
         guard let gradingSchemeRaw else { return [] }
@@ -109,6 +112,8 @@ final public class Course: NSManagedObject, WriteableModel {
         // Requests that do not ask for the description must not clear it.
         model.publicDescription = item.public_description ?? model.publicDescription
         model.defaultViewRaw = item.default_view?.rawValue
+        // Not every request asks for the number.
+        model.totalStudentsRaw = item.total_students.map { NSNumber(value: $0) } ?? model.totalStudentsRaw
 
         if var apiGradingPeriods = item.grading_periods {
 

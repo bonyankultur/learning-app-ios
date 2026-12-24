@@ -19,18 +19,17 @@
 extension Array where Element == Tab {
     private var mobileSupportedTabs: [TabName] { [.assignments, .quizzes, .discussions, .announcements, .people, .pages, .files, .modules, .syllabus] }
 
-    func filteredTabsForCourseHome(isStudent: Bool) -> [Tab] {
+    func filteredTabsForCourseHome(isStudent: Bool, isHomeroom: Bool = false) -> [Tab] {
         var tabs = self
 
         if isStudent {
             tabs = tabs.filter { $0.hidden != true }
         } else {
+            // A teacher sees the page as the students do. The files of a class are the exception: teachers keep their own there.
             tabs = tabs.filter {
-                if $0.id.contains("external_tool") {
-                    return $0.hidden != true
-                } else {
-                    return mobileSupportedTabs.contains($0.name)
-                }
+                let isSupported = $0.id.contains("external_tool") || mobileSupportedTabs.contains($0.name)
+                let isTeachersFiles = isHomeroom && $0.name == .files
+                return isSupported && ($0.hidden != true || isTeachersFiles)
             }
         }
         tabs.sort(by: { $0.position < $1.position })
