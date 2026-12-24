@@ -13,10 +13,7 @@ targets:
     settings:
       GENERATE_INFOPLIST_FILE: true
       SWIFT_VERSION: 5.0
-    sources:
-      - path: ./
-        includes:
-          - "*.swift"
+    sources: [Tests]
 schemes:
   LiveTests:
     build:

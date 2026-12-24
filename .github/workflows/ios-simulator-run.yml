@@ -71,7 +71,7 @@ jobs:
           xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 \
             -target arm64-apple-ios18.0-simulator \
             -F "$platform/Developer/Library/Frameworks" -I "$platform/Developer/usr/lib" \
-            LiveTests/*.swift
+            LiveTests/Tests/*.swift
 
       # Memory and disk are the tightest limits on the standard Mac.
       - name: Show the machine
@@ -122,6 +122,8 @@ jobs:
             -scheme LiveTests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/test-data" 2>&1 | xcbeautify --quiet
+          # Xcode also builds a test bundle without any code in it, and that fails only at the very end.
+          test -f "$RUNNER_TEMP/test-data/Build/Products/Debug-iphonesimulator/LiveTests-Runner.app/PlugIns/LiveTests.xctest/LiveTests"
 
       - name: Generate the Xcode projects
         if: ${{ steps.built-app.outputs.cache-hit != 'true' }}
