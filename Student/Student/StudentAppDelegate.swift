@@ -92,6 +92,11 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
             LoginSession.add(fakeStudent)
         }
 
+        return true
+    }
+
+    /// Fills the window when the system gives it a place on the screen, see StudentSceneDelegate.
+    func showFirstScreen() {
         SchoolLogin.current?.forgetOtherServers()
         if let session = LoginSession.mostRecent {
             window?.rootViewController = LoadingViewController.create()
@@ -102,8 +107,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
             window?.makeKeyAndVisible()
             RemoteLogger.shared.logBreadcrumb(route: "/login", viewController: window?.rootViewController)
         }
-
-        return true
     }
 
     func setup(session: LoginSession) {
