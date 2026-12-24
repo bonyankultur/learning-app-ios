@@ -1,4 +1,4 @@
-# Runs the unit tests of the shared Core code on a simulator.
+# Runs the unit tests of the shared Core code, or of the Student or Teacher app, on a simulator.
 #
 # It is apart from the other runs, because building all test code takes long. Run it before a release, not for
 # each small change.
@@ -7,6 +7,11 @@ name: Unit tests
 on:
   workflow_dispatch:
     inputs:
+      app:
+        description: The code to test
+        type: choice
+        options: [Core, Student, Teacher]
+        default: Core
       only:
         description: Test classes, separated by spaces. Empty runs all.
         required: false
@@ -16,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: unit-tests
+  group: unit-tests-${{ github.ref }}-${{ inputs.app }}
   cancel-in-progress: true
 
 defaults:
@@ -24,8 +29,8 @@ defaults:
     shell: bash
 
 jobs:
-  core:
-    name: Core
+  tests:
+    name: ${{ inputs.app }}
     # Standard Macs are free for public repositories only.
     if: ${{ !github.event.repository.private }}
     # Keep the plain label. The "-large" and "-xlarge" Macs always cost money.
@@ -34,6 +39,9 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: 1
+      APP: ${{ inputs.app }}
+      # The scheme of an app also holds the Core tests, and only Core has its own test plan.
+      TARGET: ${{ inputs.app == 'Core' && 'CoreTests' || format('{0}UnitTests', inputs.app) }}
 
     steps:
       - name: Check out the code
@@ -59,16 +67,17 @@ jobs:
         run: |
           xcodebuild -resolvePackageDependencies \
             -workspace Canvas.xcworkspace \
-            -scheme Core \
+            -scheme "$APP" \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
             -onlyUsePackageVersionsFromResolvedFile
 
       - name: Build the tests
         run: |
+          plan=(); if [[ "$APP" == Core ]]; then plan=(-testPlan CoreTests); fi
           xcodebuild build-for-testing \
             -workspace Canvas.xcworkspace \
-            -scheme Core \
-            -testPlan CoreTests \
+            -scheme "$APP" \
+            "${plan[@]}" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
             -onlyUsePackageVersionsFromResolvedFile \
@@ -80,15 +89,17 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
         run: |
+          plan=(); if [[ "$APP" == Core ]]; then plan=(-testPlan CoreTests); fi
           classes=()
-          for name in $ONLY; do classes+=("-only-testing:CoreTests/$name"); done
+          for name in $ONLY; do classes+=("-only-testing:$TARGET/$name"); done
+          if [[ -z "$ONLY" ]]; then classes=("-only-testing:$TARGET"); fi
           xcodebuild test-without-building \
             -workspace Canvas.xcworkspace \
-            -scheme Core \
-            -testPlan CoreTests \
+            -scheme "$APP" \
+            "${plan[@]}" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
-            -resultBundlePath "$RUNNER_TEMP/output/core.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/output/tests.xcresult" \
             "${classes[@]}" 2>&1 \
             | tee "$RUNNER_TEMP/output/test.log" \
             | grep -E "error:|Test Case .* failed|Executed .* tests|\*\* TEST" || true
@@ -98,7 +109,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unit-tests
+          name: unit-tests-${{ inputs.app }}
           path: ${{ runner.temp }}/output/*.log
           retention-days: 3
           if-no-files-found: warn
