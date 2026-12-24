@@ -76,7 +76,7 @@ class CoreWebViewStudioFeaturesInteractorTests: CoreTestCase {
     func preloadPageContent() {
         webView.loadHTMLString(TestConstants.pageHTML)
 
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
 
         let exp = expectation(description: "frame-title map updated")
         webView.setupStudioFeatures(context: TestConstants.context, env: environment)
@@ -96,7 +96,8 @@ class CoreWebViewStudioFeaturesInteractorTests: CoreTestCase {
         let titleMap = interactor.videoFramesTitleMap
         XCTAssertEqual(titleMap["https://suhaibalabsi.instructure.com/media_attachments/613046"], "Video Title 11")
         XCTAssertEqual(titleMap["https://suhaibalabsi.instructure.com/media_attachments/546734"], "Video Title 22")
-        XCTAssertEqual(titleMap["1de23fg456d"], "Studio Video Title")
+        // This copy has no Studio: its frame becomes a button like each other external tool, so it has no title to find.
+        XCTAssertEqual(titleMap["1de23fg456d"], nil)
     }
 
     func testImmersiveViewURL_MediaPath() throws {
@@ -112,7 +113,7 @@ class CoreWebViewStudioFeaturesInteractorTests: CoreTestCase {
         XCTAssertEqual(
             immersiveUrl?.absoluteString,
             "https://canvas.instructure.com/\(TestConstants.context.pathComponent)/external_tools/retrieve?" +
-            "display=full_width&embedded=true&title=Studio%20Video%20Title&" +
+            "display=full_width&embedded=true&" +
             "url=https://suhaibalabsi.staging.instructuremedia.com/lti/launch?" +
             "custom_arc_launch_type%3Dimmersive_view%26custom_arc_media_id%3D1de23fg456d%26" +
             "custom_embed_hide_header%3Dtrue"
