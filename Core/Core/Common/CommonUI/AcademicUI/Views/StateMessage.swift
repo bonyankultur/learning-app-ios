@@ -45,6 +45,9 @@ extension AUI {
                     Button(action: reload) {
                         Text("Load Again", bundle: .core)
                             .font(.semibold16)
+                            .multilineTextAlignment(.center)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .tint(.brandPrimary)
                     .identifier("StateMessage.reloadButton")

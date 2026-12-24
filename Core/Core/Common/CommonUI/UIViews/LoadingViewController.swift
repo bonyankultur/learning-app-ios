@@ -21,6 +21,7 @@ import UIKit
 /// The page between the login and the first page: the school's symbol, still. A school without a symbol gets a spinner.
 public class LoadingViewController: UIViewController {
     @IBOutlet weak var spinner: CircleProgressView?
+    private let symbolView = UIImageView()
 
     public static func create() -> UIViewController {
         let controller = loadFromStoryboard()
@@ -31,10 +32,6 @@ public class LoadingViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
 
-        let isDark = traitCollection.userInterfaceStyle == .dark
-        guard let symbol = SchoolLogin.picture(.symbol, isDark: isDark) else { return }
-        spinner?.isHidden = true
-        let symbolView = UIImageView(image: symbol)
         symbolView.contentMode = .scaleAspectFit
         view.addSubview(symbolView)
         symbolView.translatesAutoresizingMaskIntoConstraints = false
@@ -44,6 +41,21 @@ public class LoadingViewController: UIViewController {
             symbolView.widthAnchor.constraint(equalToConstant: 96),
             symbolView.heightAnchor.constraint(equalToConstant: 96)
         ])
+        showSymbol()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: LoadingViewController, _) in
+            controller.showSymbol()
+        }
+    }
+
+    /// The person can choose light or dark in the app, and the page knows that only when it is in its window.
+    public override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        showSymbol()
+    }
+
+    private func showSymbol() {
+        symbolView.image = SchoolLogin.picture(.symbol, isDark: traitCollection.userInterfaceStyle == .dark)
+        spinner?.isHidden = symbolView.image != nil
     }
 
     public override func viewWillAppear(_ animated: Bool) {

@@ -25,10 +25,24 @@ struct SchoolStartView: View {
     let logIn: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var color: Color { Color(school?.color ?? .textDarkest) }
     /// A dark school colour is made lighter in dark mode, so that the name stays readable.
     private var nameColor: Color { Color((school?.color ?? .textDarkest).ensureContrast(against: .backgroundLightest)) }
+
+    /// White on a light colour is not readable. A school without a colour has such a button in dark mode.
+    private var buttonTextColor: Color {
+        let background = school?.color ?? .textDarkest
+        return Color(UIColor.getColor(
+            dark: Self.textColor(on: background.variantForDarkMode),
+            light: Self.textColor(on: background.variantForLightMode)
+        ))
+    }
+
+    private static func textColor(on background: UIColor) -> UIColor {
+        background.contrast(against: .white) >= 3 ? .white : .black
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,7 +54,8 @@ struct SchoolStartView: View {
             Button(action: logIn) {
                 Text("Log In", bundle: .core)
                     .font(.semibold18)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(buttonTextColor)
+                    .padding(.vertical, 8)
                     .frame(maxWidth: 480, minHeight: 52)
                     .frame(maxWidth: .infinity)
                     .background(Capsule().fill(color))
@@ -68,6 +83,8 @@ struct SchoolStartView: View {
             Text(verbatim: school?.name ?? "")
                 .font(.bold34)
                 .foregroundStyle(nameColor)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5)
         }
     }
 }
