@@ -12625,6 +12625,46 @@
         }
       }
     },
+    "%d assignments missing" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d assignment missing"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d assignments missing"
+                }
+              }
+            }
+          }
+        },
+        "sv" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d uppgift saknas"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d uppgifter saknas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%d students" : {
       "localizations" : {
         "ar" : {
@@ -191104,6 +191144,16 @@
         }
       }
     },
+    "Homework due %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läxa till %@"
+          }
+        }
+      }
+    },
     "Honey" : {
       "comment" : "This is a name of a color.",
       "localizations" : {
@@ -247214,6 +247264,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有成績"
+          }
+        }
+      }
+    },
+    "No homework right now" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen läxa just nu"
           }
         }
       }

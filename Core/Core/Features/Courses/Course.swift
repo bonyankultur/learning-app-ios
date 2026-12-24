@@ -285,7 +285,7 @@ extension Course {
     }
 
     /// Never 100 for less than full points.
-    static func wholeScore(_ score: Double) -> Double {
+    public static func wholeScore(_ score: Double) -> Double {
         score < 100 ? min(score.rounded(), 99) : score.rounded()
     }
 

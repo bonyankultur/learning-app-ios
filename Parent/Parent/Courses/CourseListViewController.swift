@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import Core
 import SwiftUI
 import UIKit
@@ -39,6 +40,10 @@ class CourseListViewController: UIViewController {
     private var sections: [Section] { homeroomCards.isEmpty ? [.courses] : [.homerooms, .courses] }
     private var homeroomCards: [ParentHomeroomCardViewModel] = []
     private var courseRows: [Course] = []
+    /// By course, for the courses of a small child. Nil before the answer and after a failed request.
+    private var homework: [String: CourseHomework]?
+    private var homeworkCourseIDs: [String] = []
+    private var homeworkRequest: AnyCancellable?
 
     lazy var courses = env.subscribe(GetUserCourses(userID: studentID)) { [weak self] in
         self?.update()
@@ -74,6 +79,7 @@ class CourseListViewController: UIViewController {
         }
 
         courses.exhaust()
+        loadHomework()
     }
 
     func update() {
@@ -96,10 +102,34 @@ class CourseListViewController: UIViewController {
             return card
         }
         courseRows = allCourses.filter { course in !homerooms.contains { $0.id == course.id } }
+
+        let ids = courseRows.filter { $0.homeroom(in: allCourses)?.isForSmallChildren == true }.map(\.id)
+        if ids != homeworkCourseIDs {
+            homeworkCourseIDs = ids
+            loadHomework()
+        }
+    }
+
+    /// One request for all courses.
+    private func loadHomework() {
+        guard !homeworkCourseIDs.isEmpty else {
+            homeworkRequest = nil
+            homework = nil
+            return
+        }
+        homeworkRequest = CourseHomeworkInteractor(env: env)
+            .homework(ofStudent: studentID, inCourses: homeworkCourseIDs)
+            .map(Optional.some)
+            .replaceError(with: nil)
+            .sink { [weak self] homework in
+                self?.homework = homework
+                self?.tableView.reloadData()
+            }
     }
 
     @objc func refresh() {
         homeroomCards.forEach { $0.refresh() }
+        loadHomework()
         courses.exhaust(force: true) { [weak self] _ in
             if self?.courses.hasNextPage == false {
                 self?.refreshControl.endRefreshing()
@@ -130,7 +160,7 @@ extension CourseListViewController: UITableViewDataSource, UITableViewDelegate {
             return homeroomCell(for: homeroomCards[indexPath.row], at: indexPath)
         }
         let cell = tableView.dequeue(CourseListCell.self, for: indexPath)
-        cell.update(courseRows[safeIndex: indexPath.row], studentID: studentID, allCourses: courses.all)
+        cell.update(courseRows[safeIndex: indexPath.row], studentID: studentID, allCourses: courses.all, homework: homework)
         return cell
     }
 
@@ -188,7 +218,12 @@ class CourseListCell: UITableViewCell {
     @IBOutlet weak var codeLabel: UILabel!
     @IBOutlet weak var gradeLabel: UILabel!
 
-    func update(_ course: Course?, studentID: String, allCourses: [Course] = []) {
+    override func awakeFromNib() {
+        super.awakeFromNib()
+        setupInstDisclosureIndicator()
+    }
+
+    func update(_ course: Course?, studentID: String, allCourses: [Course] = [], homework: [String: CourseHomework]? = nil) {
         backgroundColor = .backgroundLightest
         let id = course?.id ?? ""
         accessibilityIdentifier = "course_cell_\(id)"
@@ -199,13 +234,22 @@ class CourseListCell: UITableViewCell {
 
         codeLabel.accessibilityIdentifier = "course_code_\(id)"
         // The code of a class and its courses is a grouping key, not a text for people.
-        let subtitle = course?.homeroom(in: allCourses)?.name ?? course?.publicDescription?.nilIfEmpty ?? course?.courseCode
+        let homeroom = course?.homeroom(in: allCourses)
+        let subtitle = homeroom?.name ?? course?.publicDescription?.nilIfEmpty ?? course?.courseCode
         codeLabel.setText(subtitle, style: .textCellSupportingTextBold)
 
         gradeLabel.accessibilityIdentifier = "course_grade_\(id)"
         // The results are in the courses of a class, never in the class itself.
         let isHomeroom = allCourses.contains { $0.homeroom(in: allCourses)?.id == id }
-        gradeLabel.setText(isHomeroom ? "" : displayGrade(course, studentID: studentID), style: .textCellBottomLabel)
+        let bottomText = if isHomeroom {
+            ""
+        } else if homeroom?.isForSmallChildren == true {
+            // Without an answer there is no line. "No homework" would be a guess.
+            homework?[id]?.text ?? ""
+        } else {
+            displayGrade(course, studentID: studentID)
+        }
+        gradeLabel.setText(bottomText, style: .textCellBottomLabel)
     }
 
     func displayGrade(_ course: Course?, studentID: String) -> String {
@@ -242,8 +286,8 @@ class CourseListCell: UITableViewCell {
             }
         }
 
-        guard let scoreNoNil = score,
-              let scoreString = course.gradingScheme.formattedScore(from: scoreNoNil) else {
+        let shownScore = course.pointsBasedGradingScheme ? score : score.map(Course.wholeScore)
+        guard let shownScore, let scoreString = course.gradingScheme.formattedScore(from: shownScore) else {
             return grade ?? String(localized: "No Grade", bundle: .parent)
         }
 
