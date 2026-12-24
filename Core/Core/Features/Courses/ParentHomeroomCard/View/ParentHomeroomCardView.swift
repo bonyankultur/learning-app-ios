@@ -145,8 +145,10 @@ public struct ParentHomeroomCardView: View {
                 }
                 .foregroundStyle(Color.textDarkest)
                 .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Capsule().fill(Color.backgroundLight))
+                .contentShape(Capsule())
             }
-            .buttonStyle(.pillDefaultOutlined)
+            .buttonStyle(.plain)
             .identifier("ParentHomeroomCard.writeButton")
         }
         .padding(.top, 10)
