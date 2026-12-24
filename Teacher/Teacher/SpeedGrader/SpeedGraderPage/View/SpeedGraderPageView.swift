@@ -244,7 +244,6 @@ struct SpeedGraderPageView: View {
             assignment: viewModel.assignment,
             submission: viewModel.selectedAttempt,
             fileID: viewModel.selectedFile?.id,
-            studentAnnotationViewModel: viewModel.studentAnnotationViewModel,
             handleRefresh: handleRefresh
         )
     }

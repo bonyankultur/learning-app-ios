@@ -365,7 +365,8 @@ extension Assignment {
     }
 
     public var canMakeSubmissions: Bool {
-        if submissionTypes == [.wiki_page] { return false }
+        // A worksheet is handed in with drawings on a PDF, and this app does not draw on PDFs.
+        if submissionTypes == [.wiki_page] || submissionTypes == [.student_annotation] { return false }
         return submissionTypes.count > 0 &&
             !submissionTypes.contains(.none) && !submissionTypes.contains(.on_paper)
     }

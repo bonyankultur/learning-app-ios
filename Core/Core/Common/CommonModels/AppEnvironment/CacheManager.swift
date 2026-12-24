@@ -46,10 +46,7 @@ public class CacheManager {
         LoginSession.clearAll()
 
         // Also clear documents, which we normally keep around
-        clearDirectory(
-            URL.Directories.documents,
-            excludingPaths: [URL.Paths.annotatedPDFs] // Keeping annotated PDFs
-        )
+        clearDirectory(URL.Directories.documents)
     }
 
     public static func clearIfNeeded() {

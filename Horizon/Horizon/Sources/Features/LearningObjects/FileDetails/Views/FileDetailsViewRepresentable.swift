@@ -19,6 +19,7 @@
 import SwiftUI
 import HorizonUI
 import Core
+import PDFKit
 
 struct FileDetailsViewRepresentable: UIViewControllerRepresentable {
     // MARK: - Dependencies
@@ -88,6 +89,9 @@ struct FileDetailsViewRepresentable: UIViewControllerRepresentable {
         // We need to traverse all the scrollViews because files like PDFs may contain more than one,
         // and we want to get the one with the maximum height.
         func traverse(_ view: UIView) {
+            // A PDFView needs to be the delegate of its own scroll view, or it stops to draw its pages.
+            if view is PDFView { return }
+
             if let scrollView = view as? UIScrollView {
                 let height = scrollView.contentSize.height
                 if height > maxHeight {

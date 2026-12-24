@@ -76,9 +76,6 @@ class SubmissionDetailsPresenter {
     var currentFileID: String?
     var currentSubmission: Submission?
     var currentDrawerTab: Drawer.Tab?
-    // Used for student_annotation type submissions to launch DocViewer
-    private var docViewerSessionURL: URL?
-    private var docViewerSessionRequest: APITask?
 
     init(env: AppEnvironment, view: SubmissionDetailsViewProtocol, context: Context, assignmentID: String, userID: String, selectedAttempt: Int? = nil) {
         self.context = context
@@ -131,11 +128,7 @@ class SubmissionDetailsPresenter {
             view?.embedInDrawer(viewControllerForDrawer())
         }
         if assignmentChanged || fileIDChanged || submissionChanged {
-            if let submission = submission, case submission.type = SubmissionType.student_annotation {
-                requestDocviewerSession(for: submission.id, attempt: submission.attempt)
-            } else {
-                view?.embed(viewControllerForContent())
-            }
+            view?.embed(viewControllerForContent())
         }
         view?.reload()
         view?.reloadNavBar()
@@ -149,18 +142,6 @@ class SubmissionDetailsPresenter {
             submissionButtonPresenter.arcID = .none
         }
         update()
-    }
-
-    private func requestDocviewerSession(for submissionId: String, attempt: Int) {
-        docViewerSessionRequest?.cancel()
-        docViewerSessionRequest = env.api.makeRequest(CanvaDocsSessionRequest(submissionId: submissionId, attempt: "\(attempt)")) { [weak self] response, _, _ in
-            self?.docViewerSessionRequest = nil
-            guard let docViewerSessionURL = response?.canvadocs_session_url else { return }
-            self?.docViewerSessionURL = docViewerSessionURL.rawValue
-            performUIUpdate {
-                self?.view?.embed(self?.viewControllerForContent())
-            }
-        }
     }
 
     @objc func quizRefresh(_ notification: Notification) {
@@ -234,20 +215,8 @@ class SubmissionDetailsPresenter {
                     let controller = UIViewController()
                     controller.view = imageView
                     return controller
-                } else if let previewURL = attachment.previewURL {
-                    return DocViewerViewController.create(
-                        env: env,
-                        filename: attachment.filename,
-                        previewURL: previewURL,
-                        fallbackURL: url,
-                        navigationItem: view?.navigationItem
-                    )
                 }
-                let controller = CoreWebViewController(features: [.invertColorsInDarkMode])
-                controller.webView.setupStudioFeatures(context: .course(assignment.courseID), env: env)
-                controller.webView.accessibilityIdentifier = "SubmissionDetails.webView"
-                controller.webView.load(URLRequest(url: url))
-                return controller
+                return attachment.id.map(fileViewController)
             }
         case .some(.discussion_topic):
             guard let previewUrl = submission.previewUrl else { break }
@@ -277,18 +246,16 @@ class SubmissionDetailsPresenter {
             )
             return LTIViewController.create(env: env, tools: tools)
         case .student_annotation:
-            guard let docViewerSessionURL = docViewerSessionURL else { return nil }
-            return DocViewerViewController.create(
-                env: env,
-                filename: "", // filename unknown because this isn't a file the user attached but one attached to the assignment
-                previewURL: docViewerSessionURL,
-                fallbackURL: docViewerSessionURL,
-                navigationItem: view?.navigationItem
-            )
+            // The worksheet of the teacher. The app does not show drawings that were made on it elsewhere.
+            return assignment.annotatableAttachmentID.map(fileViewController)
         default:
             return nil
         }
         return nil
+    }
+
+    private func fileViewController(fileID: String) -> UIViewController {
+        FileDetailsViewController.create(context: nil, fileID: fileID, canEdit: false, environment: env)
     }
 
     func viewControllerForDrawer() -> UIViewController? {

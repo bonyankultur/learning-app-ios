@@ -178,6 +178,11 @@ class SubmissionDetailsViewController: ScreenViewTrackableViewController, Submis
         guard let contentView = contentView, let controller = contentViewController else { return }
 
         embed(controller, in: contentView)
+
+        if controller is FileDetailsViewController {
+            // The share button of the file, because the bar of an embedded screen does not show.
+            navigationItem.rightBarButtonItems = controller.navigationItem.rightBarButtonItems
+        }
     }
 
     func embedInDrawer(_ controller: UIViewController?) {

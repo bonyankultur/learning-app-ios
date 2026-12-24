@@ -146,7 +146,7 @@ class SubmissionButtonPresenter: NSObject {
     func submitAssignment(_ assignment: Assignment, button: UIView) {
         guard assignment.canMakeSubmissions else { return }
         self.assignment = assignment
-        let types = assignment.submissionTypes
+        let types = assignment.submissionTypes.filter { $0 != .student_annotation }
         let arc = arcID != .pending && arcID != .none && assignment.submissionTypes.isStudioAccepted(allowedExtensions: assignment.allowedExtensions)
         if !arc && types.count == 1, let type = types.first {
             return submitType(type, for: assignment, button: button)
@@ -208,47 +208,8 @@ class SubmissionButtonPresenter: NSObject {
                 assignmentID: assignment.id,
                 userID: userID
             ), from: view, options: .modal(.formSheet, embedInNav: true))
-        case .student_annotation:
-            Analytics.shared.logSubmission(.phase(.selected, .annotation, attempt))
-            presentStudentAnnotation(assignment: assignment, view: view)
-        case .none, .not_graded, .on_paper, .wiki_page:
+        case .none, .not_graded, .on_paper, .wiki_page, .student_annotation:
             break
-        }
-    }
-
-    private func presentStudentAnnotation(assignment: Assignment, view: UIViewController) {
-        guard
-            let submissionId = assignment.submission?.id,
-            let userID = assignment.submission?.userID,
-            let course = GetCourse(courseID: assignment.courseID)
-                .modified(for: env)
-                .fetchFromDatabase(environment: env)
-                .first
-        else {
-            return
-        }
-
-        env.api.makeRequest(CanvaDocsSessionRequest(submissionId: submissionId), refreshToken: false) { [weak self] response, _, _ in
-            guard let self = self, let docViewerSessionURL = response?.canvadocs_session_url else {
-                return
-            }
-
-            let viewModel = StudentAnnotationSubmissionViewModel(documentURL: docViewerSessionURL.rawValue,
-                                                                 courseID: assignment.courseID,
-                                                                 assignmentID: assignment.id,
-                                                                 userID: userID,
-                                                                 annotatableAttachmentID: assignment.annotatableAttachmentID,
-                                                                 assignmentName: assignment.name,
-                                                                 courseColor: course.color,
-                                                                 environment: env)
-            let submissionView = StudentAnnotationSubmissionView(viewModel: viewModel)
-            let attempt = assignment.upcomingAttempt
-
-            performUIUpdate {
-                Analytics.shared.logSubmission(.phase(.presented, .annotation, attempt))
-                let hostingView = CoreHostingController(submissionView, env: self.env)
-                self.env.router.show(hostingView, from: view, options: .modal(.fullScreen, isDismissable: false, embedInNav: true, addDoneButton: false))
-            }
         }
     }
 

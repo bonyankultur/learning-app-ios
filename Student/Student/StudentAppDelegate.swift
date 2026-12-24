@@ -19,7 +19,6 @@
 import AVKit
 import Combine
 import Core
-import PSPDFKit
 import TeacherKit
 import UIKit
 import UserNotifications
@@ -79,7 +78,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         UITestHelpers.setup(self)
         #endif
 
-        DocViewerViewController.setup(.studentPSPDFKitLicense)
         setupDefaultErrorHandling()
         PushNotificationsInteractor.shared.notificationCenter.delegate = self
         PushPermission.shared.start { UIApplication.shared.registerForPushNotifications() }

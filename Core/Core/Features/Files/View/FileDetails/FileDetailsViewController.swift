@@ -19,8 +19,6 @@
 import AVKit
 import Combine
 import CombineSchedulers
-import PSPDFKit
-import PSPDFKitUI
 import QuickLook
 import QuickLookThumbnailing
 import UIKit
@@ -51,7 +49,6 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     var loadObservation: NSKeyValueObservation?
     var remoteURL: URL?
     var localURL: URL?
-    var pdfAnnotationsMutatedMoveToDocsDirectory = false
     var originURL: URLComponents?
     var canEdit: Bool = true
 
@@ -196,7 +193,6 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
 
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        saveAnnotations()
         downloadTask?.cancel()
     }
 
@@ -380,8 +376,6 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     @IBAction func share(_ sender: UIBarButtonItem) {
         guard offlineFileInteractor?.isOffline == false else { return UIAlertController.showItemNotAvailableInOfflineAlert() }
         guard let url = localURL else { return }
-        let pdf = children.first { $0 is PDFViewController } as? PDFViewController
-        try? pdf?.document?.save()
         let controller = CoreActivityViewController(activityItems: [url], applicationActivities: nil)
         controller.popoverPresentationController?.barButtonItem = sender
         env.router.show(controller, from: self, options: .modal())
@@ -431,7 +425,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
 
 // MARK: - URLSessionDownloadDelegate
 
-extension FileDetailsViewController: URLSessionDownloadDelegate, LocalFileURLCreator {
+extension FileDetailsViewController: URLSessionDownloadDelegate {
     func downloadFile(at url: URL?) {
         switch offlineFileSource {
         case .privateFile:
@@ -458,11 +452,7 @@ extension FileDetailsViewController: URLSessionDownloadDelegate, LocalFileURLCre
             }
         }
 
-        localURL = prepareLocalURL(
-            fileName: filePathComponent,
-            mimeClass: mimeClass,
-            location: URL.Directories.documents
-        )
+        localURL = fileURL
         title = localURL?.lastPathComponent
 
         if let path = localURL?.path, FileManager.default.fileExists(atPath: path) { return downloadComplete(mimeClass: mimeClass, contentType: nil) }
@@ -471,18 +461,14 @@ extension FileDetailsViewController: URLSessionDownloadDelegate, LocalFileURLCre
     private func loadCoreDataFile(url: URL) {
         guard
             let filePathComponent = filePathComponent,
-            let mimeClass = files.first?.mimeClass
+            files.first?.mimeClass != nil
         else {
             return
         }
 
         let location = offlineFileInteractor?.isOffline == true ? URL.Directories.documents : URL.Directories.temporary
 
-        localURL = prepareLocalURL(
-            fileName: filePathComponent,
-            mimeClass: mimeClass,
-            location: location
-        )
+        localURL = location.appendingPathComponent(filePathComponent)
 
         if let path = localURL?.path, FileManager.default.fileExists(atPath: path) { return downloadComplete() }
         downloadTask = API(urlSession: URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)).makeDownloadRequest(url)
@@ -562,10 +548,12 @@ extension FileDetailsViewController: URLSessionDownloadDelegate, LocalFileURLCre
             embedImageOrWebView(for: localURL)
         case (_, "model/vnd.usdz+zip"):
             embedQLThumbnail()
-        case ("pdf", _):
+        case ("pdf", _), (_, "application/pdf"):
             embedPDFView(for: localURL)
         case ("video", _):
             embedVideoView(for: localURL)
+        case _ where Self.officeExtensions.contains(localURL.pathExtension.lowercased()):
+            embedOfficeView()
         default:
             embedWebView(for: localURL)
         }
@@ -655,182 +643,26 @@ extension FileDetailsViewController: QLPreviewControllerDataSource, QLPreviewCon
     }
 }
 
-extension FileDetailsViewController: PDFViewControllerDelegate, FlexibleToolbarContainerDelegate {
-    func embedPDFView(for url: URL) {
-        guard DocViewerViewController.hasPSPDFKitLicense else {
+// MARK: - Documents
+
+extension FileDetailsViewController {
+    /// Word, PowerPoint, Excel and Apple's own three. Quick Look shows them with all their pages and pictures, and needs no network.
+    private static let officeExtensions: Set<String> = ["doc", "docx", "ppt", "pptx", "pps", "ppsx", "xls", "xlsx", "key", "pages", "numbers"]
+
+    private func embedPDFView(for url: URL) {
+        guard let viewer = PDFViewerViewController(url: url, env: env) else {
+            // Not a PDF inside. The web view shows what it can.
             return embedWebView(for: url)
         }
-        stylePSPDFKit()
-
-        let document = Document(url: url)
-        document.annotationSaveMode = .embedded
-        let controller = PDFViewController(document: document, configuration: PDFConfiguration { builder in
-            docViewerConfigurationBuilder(builder)
-            builder.editableAnnotationTypes = [ .link, .highlight, .underline, .strikeOut, .squiggly, .freeText, .ink, .square, .circle, .line, .polygon, .eraser ]
-            builder.propertiesForAnnotations[.square] = [["color"], ["lineWidth"]]
-            builder.propertiesForAnnotations[.circle] = [["color"], ["lineWidth"]]
-            builder.propertiesForAnnotations[.line] = [["color"], ["lineWidth"]]
-            builder.propertiesForAnnotations[.polygon] = [["color"], ["lineWidth"]]
-            builder.sharingConfigurations = [ DocumentSharingConfiguration { builder in
-                builder.annotationOptions = .flatten
-                builder.pageSelectionOptions = .all
-            } ]
-
-            // Override the override
-            builder.overrideClass(AnnotationToolbar.self, with: AnnotationToolbar.self)
-        })
-        controller.annotationToolbarController?.annotationToolbar.toolbarPosition = defaultToolbarPosition()
-        controller.annotationToolbarController?.delegate = self
-
-        controller.annotationToolbarController?.annotationToolbar.tintColor = buttonsTintColor
-        controller.delegate = self
-        embed(controller, in: contentView)
-        addPDFAnnotationChangeNotifications()
-
-        let annotate = controller.annotationButtonItem
-        annotate.image = .highlighterLine
-        annotate.accessibilityIdentifier = "FileDetails.annotateButton"
-        let search = controller.searchButtonItem
-        search.accessibilityIdentifier = "FileDetails.searchButton"
-        navigationItem.rightBarButtonItems = [
-            canEdit ? editButton : shareButton,
-            annotate,
-            search
-        ]
-
-        if #available(iOS 26, *) {
-            navigationItem.rightBarButtonItems?.forEach { $0.tintColor = buttonsTintColor }
-        }
-
-        NotificationCenter.default.post(name: .init("FileViewControllerBarButtonItemsDidChange"), object: nil)
-
+        embed(viewer, in: contentView)
         doneLoading()
     }
 
-    private var buttonsTintColor: UIColor {
-        if let context,
-           let contextColor: ContextColor = env
-                .database
-                .viewContext
-                .first(
-                    scope: .where(
-                        #keyPath(ContextColor.canvasContextID),
-                        equals: context.canvasContextID
-                    )
-                ) {
-            return contextColor.color
-        }
-
-        return Brand.shared.primary
-    }
-
-    private func defaultToolbarPosition() -> FlexibleToolbar.Position {
-        let isRegular = view.traitCollection.horizontalSizeClass == .regular
-        let isRightToLeft = view.traitCollection.layoutDirection == .rightToLeft
-        return !isRegular || isRightToLeft ? .left : .right
-    }
-
-    public func flexibleToolbarContainerContentRect(_ container: FlexibleToolbarContainer, for position: FlexibleToolbar.Position) -> CGRect {
-
-        let padding: CGFloat = container.isHorizontallyCompact ? 10 : 16
-        let safeInsets = container.safeAreaInsets
-        let contentFrame = contentView.convert(contentView.bounds, to: container)
-        let toolbarRect = CGRect(
-            x: safeInsets.left + padding,
-            y: contentFrame.origin.y,
-            width: container.bounds.width - safeInsets.left - safeInsets.right - 2 * padding,
-            height: contentFrame.height
-        )
-
-        return toolbarRect
-    }
-
-    public func flexibleToolbarContainerWillShow(_ container: FlexibleToolbarContainer) {
-        guard container.isHorizontallyCompact else { return }
-        tabBarController?.tabBar.isHidden = true
-    }
-
-    public func flexibleToolbarContainerWillHide(_ container: FlexibleToolbarContainer) {
-        guard container.isHorizontallyCompact else { return }
-        tabBarController?.tabBar.isHidden = false
-    }
-
-    func saveAnnotations() {
-        for child in children {
-            if let pdf = child as? PDFViewController {
-                _ = try? pdf.document?.save()
-                if let document = pdf.document {
-                    pdfViewController(pdf, didSave: document, error: nil)
-                }
-            }
-        }
-    }
-
-    public func pdfViewController(_ pdfController: PDFViewController, didSave document: Document, error: Error?) {
-        if pdfAnnotationsMutatedMoveToDocsDirectory, let filePathComponent = filePathComponent {
-            let to = URL.Directories.annotatedPDFs.appendingPathComponent(filePathComponent)
-            if !FileManager.default.fileExists(atPath: to.path), let from = document.fileURL {
-                do {
-                    try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    if FileManager.default.fileExists(atPath: to.path) {
-                        try FileManager.default.removeItem(at: to)
-                    }
-                    try FileManager.default.moveItem(at: from, to: to)
-                } catch {
-                    print("error moving file: \(error)")
-                }
-            }
-        }
-    }
-
-    /** Menu for tapping on an annotation. */
-    public func pdfViewController(_ sender: PDFViewController,
-                                  menuForAnnotations annotations: [Annotation],
-                                  onPageView pageView: PDFPageView,
-                                  appearance: EditMenuAppearance,
-                                  suggestedMenu: UIMenu)
-    -> UIMenu {
-        guard let annotation = annotations.first else {
-            return suggestedMenu.replacingChildren([])
-        }
-
-        let menuActions = suggestedMenu.allActions.compactMap {
-            // Rename Inspector menu to Style
-            if $0.identifier == .PSPDFKit.inspector {
-                return UIAction.style(annotation: annotation, pageView: pageView)
-            }
-            // Replace default red Trash icon menu with custom one
-            if $0.identifier == .PSPDFKit.delete, let document = sender.document {
-                return UIAction.deleteAnnotation(document: document, annotation: annotation)
-            }
-            // Remove Note menu
-            if $0.identifier == .PSPDFKit.comments {
-                return nil
-            }
-
-            return $0
-        }
-
-        return suggestedMenu.replacingChildren(menuActions)
-    }
-
-    public func pdfViewController(_ pdfController: PDFViewController, shouldShow controller: UIViewController, options: [String: Any]? = nil, animated: Bool) -> Bool {
-        if controller is StampViewController { return false }
-        if controller is UIActivityViewController {
-            _ = try? pdfController.document?.save()
-        }
-        return true
-    }
-
-    func addPDFAnnotationChangeNotifications() {
-        NotificationCenter.default.addObserver(self, selector: #selector(annotationChangedNotification(notification:)), name: .PSPDFAnnotationChanged, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(annotationChangedNotification(notification:)), name: .PSPDFAnnotationsRemoved, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(annotationChangedNotification(notification:)), name: .PSPDFAnnotationsAdded, object: nil)
-    }
-
-    @objc
-    func annotationChangedNotification(notification: Notification) {
-        pdfAnnotationsMutatedMoveToDocsDirectory = true
+    private func embedOfficeView() {
+        let controller = QLPreviewController()
+        controller.dataSource = self
+        embed(controller, in: contentView)
+        doneLoading()
     }
 
     // MARK: Attachment Download Delegate's Methods
@@ -858,6 +690,12 @@ extension FileDetailsViewController: PDFViewControllerDelegate, FlexibleToolbarC
 
             webView.loadHTMLString(videoHTML, baseURL: attachment.url)
 
+        } else if attachment.contentType?.lowercased() == "application/pdf" {
+            webView.removeFromSuperview()
+            embedPDFView(for: attachment.url)
+        } else if Self.officeExtensions.contains(attachment.url.pathExtension.lowercased()) {
+            webView.removeFromSuperview()
+            embedOfficeView()
         } else {
 
             webView.loadFileURL(attachment.url, allowingReadAccessTo: attachment.url)

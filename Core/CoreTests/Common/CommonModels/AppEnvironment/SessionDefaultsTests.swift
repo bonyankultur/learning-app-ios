@@ -38,11 +38,6 @@ class SessionDefaultsTests: XCTestCase {
         XCTAssertEqual(defaults.submitAssignmentID, "2")
     }
 
-    func testHasSetPSPDFKitLastUsedValues() {
-        defaults.hasSetPSPDFKitLastUsedValues = true
-        XCTAssertTrue(defaults.hasSetPSPDFKitLastUsedValues)
-    }
-
     func testElementaryViewEnabledDefaultValue() {
         defaults.reset()
         XCTAssertTrue(defaults.isElementaryViewEnabled)

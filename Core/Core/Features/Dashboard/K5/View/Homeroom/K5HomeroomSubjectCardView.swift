@@ -103,7 +103,7 @@ public struct K5HomeroomSubjectCardView: View {
                 (Text(model.text)
                 +
                 Text(model.highlightedText)
-                    .foregroundColor(Color(DocViewerAnnotationColor.red.color)))
+                    .foregroundColor(.textDanger))
                 .padding(.top, 1)
             }
         })

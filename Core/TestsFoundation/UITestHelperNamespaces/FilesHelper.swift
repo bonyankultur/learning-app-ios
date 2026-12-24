@@ -100,7 +100,7 @@ public class FilesHelper: BaseHelper {
     }
 
     public struct PDFViewer {
-        public static var PDFView: XCUIElement { app.find(id: "PDF View") }
+        public static var PDFView: XCUIElement { app.find(id: "PDFViewer.pdfView") }
 
         public static var testText1: XCUIElement { app.find(labelContaining: "Lorem ipsum dolor sit amet", type: .staticText) }
         public static var testText2: XCUIElement { app.find(labelContaining: "Aenean pulvinar euismod ligula at lacinia", type: .staticText) }

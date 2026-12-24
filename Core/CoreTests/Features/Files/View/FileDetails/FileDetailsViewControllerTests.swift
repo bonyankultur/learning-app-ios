@@ -18,8 +18,6 @@
 
 import AVKit
 import XCTest
-import PSPDFKit
-import PSPDFKitUI
 import QuickLook
 @testable import Core
 import TestsFoundation
@@ -31,8 +29,6 @@ class FileDetailsViewControllerTests: CoreTestCase {
     var context = Context(.course, id: "2")
     var controller: FileDetailsViewController!
     var navigation: UINavigationController!
-    var saveWasCalled = false
-    var didSaveExpectation: XCTestExpectation!
     var observer: NSObjectProtocol?
     private var studentAccessInteractor: StudentAccessInteractorMock!
     private var testScheduler: AnySchedulerOf<DispatchQueue>!
@@ -53,8 +49,6 @@ class FileDetailsViewControllerTests: CoreTestCase {
         navigation = UINavigationController(rootViewController: controller)
         api.mock(controller.files, value: file)
         api.mockDownload(file.url!.rawValue)
-        saveWasCalled = false
-        didSaveExpectation = XCTestExpectation(description: "did save")
     }
 
     override func tearDown() {
@@ -153,12 +147,11 @@ class FileDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual((router.presented as? UIAlertController)?.message, "boo")
     }
 
-    func mock(_ file: APIFile, isExistingPDFFileWithAnnotations: Bool = false) {
+    func mock(_ file: APIFile, contents: Data = Data()) {
         api.mock(controller.files, value: file)
-        let base = isExistingPDFFileWithAnnotations ? URL.Directories.annotatedPDFs : URL.Directories.temporary
-        let url = base.appendingPathComponent("\(currentSession.uniqueID)/1/\(file.filename)")
+        let url = URL.Directories.temporary.appendingPathComponent("\(currentSession.uniqueID)/1/\(file.filename)")
         XCTAssertNoThrow(try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true))
-        XCTAssertTrue(FileManager.default.createFile(atPath: url.path, contents: Data()))
+        XCTAssertTrue(FileManager.default.createFile(atPath: url.path, contents: contents))
     }
 
     func testAudio() {
@@ -198,88 +191,33 @@ class FileDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual(preview.dataSource?.previewController(preview, previewItemAt: 0) as? URL, controller.localURL)
     }
 
-    func testPDF() {
-        DocViewerViewController.hasPSPDFKitLicense = true
-        mock(APIFile.make(filename: "File.pdf", contentType: "application/pdf", mime_class: "pdf"))
-        controller.view.layoutIfNeeded()
-        XCTAssertTrue(controller.spinnerView.isHidden)
-        XCTAssertTrue(controller.progressView.isHidden)
-        let pdf = controller.children.first as! PDFViewController
-        XCTAssertTrue(controller.pdfViewController(pdf, shouldShow: CoreActivityViewController(activityItems: [""], applicationActivities: nil), animated: false))
-        XCTAssertFalse(controller.pdfViewController(pdf, shouldShow: StampViewController(), animated: false))
+    func test_pdf_shouldShowInPDFViewer() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "instructure", withExtension: "pdf"))
+        mock(APIFile.make(filename: "File.pdf", contentType: "application/pdf", mime_class: "pdf"), contents: try Data(contentsOf: url))
 
-        let items = UIMenu(children: [
-            UIAction(title: "", identifier: .PSPDFKit.comments) { _ in },
-            UIAction(title: "", identifier: .PSPDFKit.inspector) { _ in },
-            UIAction(title: "", identifier: .PSPDFKit.delete) { _ in }
-        ])
-        let results = controller.pdfViewController(pdf,
-                                                   menuForAnnotations: [Annotation()],
-                                                   onPageView: PDFPageView(frame: .zero),
-                                                   appearance: .contextMenu,
-                                                   suggestedMenu: items)
-            .children
-        // Comment/Notes menu is removed
-        XCTAssertEqual(results.count, 2)
-        // Inspector's title modified to Style
-        XCTAssertEqual(results[0].title, "Style")
-        // Delete got an icon
-        XCTAssertNotNil(results[1].image)
-        pdf.document?.delegate = self
-        _ = controller.shareButton.target?.perform(controller.shareButton.action, with: controller.shareButton)
-        XCTAssert(router.presented is UIActivityViewController)
-        XCTAssertTrue(saveWasCalled)
-        saveWasCalled = false
-        controller.viewWillDisappear(false)
-        XCTAssertTrue(saveWasCalled)
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+        XCTAssertEqual(controller.progressView.isHidden, true)
+        XCTAssertNotNil(controller.children.first as? PDFViewerViewController)
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem, controller.shareButton)
     }
 
-    func testPrepLocalURL() {
-        let fileName = "\(currentSession.uniqueID)/1/File.pdf"
-        let tempUrl = URL.Directories.temporary.appendingPathComponent(fileName)
+    func test_pdf_whenFileIsNotReadable_shouldShowInWebView() {
         mock(APIFile.make(filename: "File.pdf", contentType: "application/pdf", mime_class: "pdf"))
+
         controller.view.layoutIfNeeded()
-        let result = controller.prepareLocalURL(fileName: fileName, mimeClass: "pdf", location: URL.Directories.temporary)
-        XCTAssertEqual(result, tempUrl)
+
+        XCTAssertNotNil(controller.contentView.subviews.first as? CoreWebView)
     }
 
-    func testPrepLocalURLWithExistingPDFFile() {
-        let fileName = "\(currentSession.uniqueID)/1/File.pdf"
-        let docsUrl = URL.Directories.annotatedPDFs.appendingPathComponent(fileName)
-        mock(APIFile.make(filename: "File.pdf", contentType: "application/pdf", mime_class: "pdf"), isExistingPDFFileWithAnnotations: true)
-        controller.view.layoutIfNeeded()
-        let result = controller.prepareLocalURL(fileName: fileName, mimeClass: "pdf", location: URL.Directories.temporary)
-        XCTAssertEqual(result, docsUrl)
-    }
+    func test_officeFile_shouldShowInQuickLook() throws {
+        mock(APIFile.make(filename: "File.pptx", contentType: "some type", mime_class: "ppt"))
 
-    func testMutatedPdfFileSavesToDocumentsDirectory() {
-        let expectedURL = URL.Directories.annotatedPDFs.appendingPathComponent("\(currentSession.uniqueID)/1/File.pdf")
-        try? FileManager.default.removeItem(atPath: expectedURL.path)
-        XCTAssertFalse( FileManager.default.fileExists(atPath: expectedURL.path) )
-        DocViewerViewController.hasPSPDFKitLicense = true
-        mock(APIFile.make(filename: "File.pdf", contentType: "application/pdf", mime_class: "pdf"))
         controller.view.layoutIfNeeded()
-        let pdf = controller.children.first as! PDFViewController
-        controller.pdfAnnotationsMutatedMoveToDocsDirectory = true
-        guard let doc = pdf.document else { XCTFail("no pdf.document"); return }
-        controller.pdfViewController(pdf, didSave: doc, error: nil)
-        XCTAssertTrue( FileManager.default.fileExists(atPath: expectedURL.path) )
-    }
 
-    func testNonMutatedPdfFileStaysInTempDirectory() {
-        let expectedURL = URL.Directories.temporary.appendingPathComponent("\(currentSession.uniqueID)/1/File.pdf")
-        let docsURL = URL.Directories.documents.appendingPathComponent("\(currentSession.uniqueID)/1/File.pdf")
-        try? FileManager.default.removeItem(atPath: docsURL.path)
-        DocViewerViewController.hasPSPDFKitLicense = true
-        mock(APIFile.make(filename: "File.pdf", contentType: "application/pdf", mime_class: "pdf"))
-        XCTAssertFalse( FileManager.default.fileExists(atPath: docsURL.path) )
-        controller.view.layoutIfNeeded()
-        let pdf = controller.children.first as! PDFViewController
-        controller.pdfAnnotationsMutatedMoveToDocsDirectory = false
-        guard let doc = pdf.document else { XCTFail("no pdf.document"); return }
-        controller.pdfViewController(pdf, didSave: doc, error: nil)
-        XCTAssertTrue( FileManager.default.fileExists(atPath: expectedURL.path) )
-        XCTAssertFalse( FileManager.default.fileExists(atPath: docsURL.path) )
+        let preview = try XCTUnwrap(controller.children.first as? QLPreviewController)
+        XCTAssertEqual(preview.dataSource?.previewController(preview, previewItemAt: 0) as? URL, controller.localURL)
     }
 
     func testSVG() {
@@ -339,15 +277,5 @@ class FileDetailsViewControllerTests: CoreTestCase {
 
         _ = controller.toolbarShareButton.target?.perform(controller.toolbarShareButton.action, with: controller.toolbarShareButton)
         XCTAssert(router.presented is UIActivityViewController)
-    }
-}
-
-extension FileDetailsViewControllerTests: PSPDFKit.PDFDocumentDelegate {
-    func pdfDocumentDidSave(_ document: Document) {
-        saveWasCalled = true
-    }
-
-    func pdfDocument(_ document: Document, saveDidFailWithError error: Error) {
-        saveWasCalled = true // although it may have failed, it was called
     }
 }

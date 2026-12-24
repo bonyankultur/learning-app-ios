@@ -28,13 +28,11 @@ struct SubmissionViewer: View {
     @Environment(\.appEnvironment) var env
     @Environment(\.viewController) var controller
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    @ObservedObject private var studentAnnotationViewModel: StudentAnnotationSubmissionViewerViewModel
 
-    public init(assignment: Assignment, submission: Submission, fileID: String?, studentAnnotationViewModel: StudentAnnotationSubmissionViewerViewModel, handleRefresh: (() -> Void)?) {
+    public init(assignment: Assignment, submission: Submission, fileID: String?, handleRefresh: (() -> Void)?) {
         self.assignment = assignment
         self.submission = submission
         self.fileID = fileID
-        self.studentAnnotationViewModel = studentAnnotationViewModel
         self.handleRefresh = handleRefresh
     }
 
@@ -97,43 +95,15 @@ struct SubmissionViewer: View {
         case .online_upload:
             let file = submission.attachments?.first { fileID == $0.id } ??
                 submission.attachmentsSorted.first
-            if let file = file, let url = file.url, let previewURL = file.previewURL {
-                DocViewer(filename: file.filename, previewURL: previewURL, fallbackURL: url)
-            } else if let id = file?.id {
+            if let id = file?.id {
                 FileViewer(fileID: id)
             }
         case .online_url:
             URLSubmissionViewer(submission: submission)
         case .student_annotation:
-            switch studentAnnotationViewModel.session {
-            case .success(let session):
-                DocViewer(filename: "", previewURL: session, fallbackURL: session)
-            case .failure(let error):
-                VStack(alignment: .center, spacing: 0) {
-                    Spacer()
-                    Text("Failed to load submission data!", bundle: .teacher)
-                        .font(.regular16)
-                        .foregroundColor(.textDarkest)
-                    Text(error.localizedDescription)
-                        .font(.regular16)
-                        .foregroundColor(.textDarkest)
-                        .padding(.bottom, 10)
-                    Button(action: studentAnnotationViewModel.retry) {
-                        Text("Retry", bundle: .teacher)
-                            .foregroundColor(Color(Brand.shared.primary))
-                    }
-                    Spacer()
-                }
-                .paddingStyle(.standard)
-                .frame(maxWidth: .infinity)
-            case nil:
-                ProgressView()
-                    .progressViewStyle(.indeterminateCircle())
-                    .paddingStyle(.standard)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                    .onAppear {
-                        studentAnnotationViewModel.viewDidAppear()
-                    }
+            // The worksheet of the teacher. The app does not show drawings that were made on it elsewhere.
+            if let id = assignment.annotatableAttachmentID {
+                FileViewer(fileID: id)
             }
         default:
             VStack {
@@ -187,7 +157,6 @@ struct SubmissionViewer: View {
             in: environment.database.viewContext
         ),
         fileID: nil,
-        studentAnnotationViewModel: .init(submission: .save(.make(), in: environment.database.viewContext), env: environment),
         handleRefresh: { }
     )
 }

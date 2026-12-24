@@ -169,11 +169,6 @@ public struct SessionDefaults: Equatable {
         set { self["parentColorScheme"] = newValue }
     }
 
-    public var hasSetPSPDFKitLastUsedValues: Bool {
-        get { return self["hasSetPSPDFKitLastUsedValues"] as? Bool ?? false }
-        set { self["hasSetPSPDFKitLastUsedValues"] = newValue }
-    }
-
     public var collapsedModules: [String: [String]]? {
         get { self["collapsedModules"] as? [String: [String]] }
         set { self["collapsedModules"] = newValue }
@@ -310,13 +305,6 @@ public struct SessionDefaults: Equatable {
     public var assignmentSubmissionTextEntry: [String: String]? {
         get { self["assignmentSubmissionTextEntry"] as? [String: String] }
         set { self["assignmentSubmissionTextEntry"] = newValue }
-    }
-
-    // MARK: - SpeedGrader
-
-    public var isSpeedGraderAnnotationToolbarVisible: Bool? {
-        get { self["isSpeedGraderAnnotationToolbarVisible"] as? Bool }
-        set { self["isSpeedGraderAnnotationToolbarVisible"] = newValue }
     }
 
     // MARK: - Learner Dashboard

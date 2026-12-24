@@ -38,8 +38,3 @@ packages:
   # Local
   HorizonUI:
     path: ../packages/HorizonUI
-
-  # Remote
-  PSPDFKit:
-    url: https://github.com/PSPDFKit/PSPDFKit-SP
-    exactVersion: 26.6.0

@@ -23,7 +23,7 @@ import Core
 enum SubmissionButtonAlertView {
     static func chooseTypeAlert(_ presenter: SubmissionButtonPresenter, assignment: Assignment, arc: Bool, button: UIView) -> UIAlertController {
         let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-        for type in assignment.submissionTypes {
+        for type in assignment.submissionTypes where type != .student_annotation {
             let action = UIAlertAction(title: type.localizedString, style: .default) { [weak presenter] _ in
                 presenter?.submitType(type, for: assignment, button: button)
             }
