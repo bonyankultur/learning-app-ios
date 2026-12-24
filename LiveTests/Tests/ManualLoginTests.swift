@@ -98,6 +98,7 @@ final class ManualLoginTests: XCTestCase {
         let methodLabel = app.staticTexts["LoginStart.authenticationMethodLabel"]
         // Each double tap with two fingers goes one step: Canvas, Site Admin, Manual OAuth.
         for _ in 1...3 {
+            app.buttons["LoginStart.lastLoginButton"].waitForHittable()
             app.windows.firstMatch.tap(withNumberOfTaps: 2, numberOfTouches: 2)
             wait(seconds: 2)
         }
@@ -130,12 +131,17 @@ final class ManualLoginTests: XCTestCase {
         // A server that trusts the app, or that uses a shared login, shows no allow page.
         let dashboardTab = app.buttons["TabBar.dashboardTab"]
         for _ in 1...8 where !allowButton.exists && !dashboardTab.exists {
-            if logInButton.exists, logInButton.isHittable {
+            if passwordField.exists {
                 // A filled password field shows one dot for each character.
                 if (passwordField.value as? String)?.count != password.count {
                     enter(password, into: passwordField)
                 }
-                logInButton.tap()
+                // The keyboard can cover the button, so the keyboard's own key sends the form.
+                if hasFocus(passwordField) {
+                    passwordField.typeText("\n")
+                } else if logInButton.exists {
+                    logInButton.tap()
+                }
             }
             for _ in 1...10 where !allowButton.exists && !dashboardTab.exists && !dismissSystemPrompt() {
                 wait(seconds: 1)
@@ -155,9 +161,13 @@ final class ManualLoginTests: XCTestCase {
         for _ in 1...6 {
             field.tap()
             wait(seconds: 2)
-            if field.value(forKey: "hasKeyboardFocus") as? Bool == true { break }
+            if hasFocus(field) { break }
         }
         field.typeText(text)
+    }
+
+    private func hasFocus(_ field: XCUIElement) -> Bool {
+        field.value(forKey: "hasKeyboardFocus") as? Bool == true
     }
 
     /// Answers "Not Now" when iOS offers to save the password. Returns true when it was asked.
@@ -212,5 +222,14 @@ final class ManualLoginTests: XCTestCase {
     private func environmentValue(_ name: String) throws -> String {
         let value = ProcessInfo.processInfo.environment[name] ?? ""
         return try XCTUnwrap(value.isEmpty ? nil : value, "\(name) is missing")
+    }
+}
+
+private extension XCUIElement {
+
+    func waitForHittable(seconds: Int = 30) {
+        for _ in 1...seconds where !isHittable {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        }
     }
 }
