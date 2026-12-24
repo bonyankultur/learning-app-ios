@@ -29,7 +29,7 @@ class UploadMediaTests: CoreTestCase {
     override func setUp() {
         super.setUp()
         UUID.mock("zzxxzz")
-        upload.mediaAPI = API()
+        upload.mediaAPI = API(baseURL: api.baseURL)
         upload.callback = { [weak self] _, error in
             self?.error = error
             self?.called?.fulfill()

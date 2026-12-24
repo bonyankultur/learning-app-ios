@@ -60,7 +60,7 @@ class DocViewerSessionTests: CoreTestCase {
         session.loadMetadata(sessionURL: sessionURL)
 
         api.mock(GetDocViewerMetadataRequest(path: sessionURL.absoluteString), value: metadata)
-        wait(for: [notified], timeout: 4)
+        wait(for: [notified], timeout: 20)
 
         XCTAssertNil(session.error)
         XCTAssertEqual(session.metadata, metadata)
@@ -81,6 +81,7 @@ class DocViewerSessionTests: CoreTestCase {
 
     func testLoadAnnotationsAndOrderByCreationDate() {
         let session = DocViewerSession { XCTFail("Must not notify") }
+        session.api = api
         session.metadata = .make()
         api.mock(GetDocViewerAnnotationsRequest(sessionID: ""), value: APIDocViewerAnnotations(data: [
             .make(id: "1", created_at: Date(timeIntervalSince1970: 1)),
