@@ -1,0 +1,26 @@
+---
+# UI tests against a temporary test server. They link no app code, so that they build quickly.
+targets:
+  StudentLiveTests:
+    type: bundle.ui-testing
+    platform: iOS
+    settings:
+      GENERATE_INFOPLIST_FILE: true
+      PRODUCT_BUNDLE_IDENTIFIER: com.instructure.icanvas.StudentLiveTests
+      TEST_TARGET_NAME: Student
+    sources:
+      - path: ./
+        excludes:
+          - "*.yml"
+    dependencies:
+      - target: Student
+schemes:
+  LiveTests-Student:
+    build:
+      targets:
+        Student: all
+        StudentLiveTests: [test]
+    test:
+      language: sv
+      region: SE
+      targets: [StudentLiveTests]

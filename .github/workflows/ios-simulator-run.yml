@@ -1,13 +1,21 @@
 # Builds the Student app on a GitHub-hosted Mac, opens it in an iPhone simulator
 # and keeps pictures and a video of what it shows.
 #
-# Everything this workflow prints or uploads is public. It needs no secrets, so
-# none may be added to it.
+# Everything this workflow prints or uploads is public. "start screens" needs no
+# secrets. "live login" logs in to a temporary test server with an invented person.
+# Its address and login are secrets that exist only while the server is open, and
+# its result is encrypted before the upload, because it shows both.
 name: iOS simulator run
 
 # Started by hand only, because a build takes a long time.
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: What to do with the app
+        type: choice
+        options: [start screens, live login]
+        default: start screens
 
 permissions:
   contents: read
@@ -43,6 +51,28 @@ jobs:
         with:
           persist-credentials: false
 
+      # The secret holds the host name alone, because GitHub hides only the exact
+      # secret text: with a full URL, a bare host name in an error would show.
+      - name: Reach the test server
+        if: ${{ inputs.test == 'live login' }}
+        env:
+          TEST_SERVER_HOST: ${{ secrets.TEST_SERVER_HOST }}
+        run: |
+          [[ -n "$TEST_SERVER_HOST" ]] || { echo "::error::No test server is open"; exit 1; }
+          curl --silent --output /dev/null --max-time 60 --retry 3 --retry-all-errors --fail \
+            --write-out 'status %{http_code} in %{time_total} s\n' \
+            "https://$TEST_SERVER_HOST/login/canvas" || { echo "::error::The test server did not answer"; exit 1; }
+
+      # A mistake in the test code shows here in seconds, not after the long build.
+      - name: Check the test code
+        if: ${{ inputs.test == 'live login' }}
+        run: |
+          platform=$(xcrun --sdk iphonesimulator --show-sdk-platform-path)
+          xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 5 \
+            -target arm64-apple-ios18.0-simulator \
+            -F "$platform/Developer/Library/Frameworks" -I "$platform/Developer/usr/lib" \
+            Student/StudentLiveTests/*.swift
+
       # Memory and disk are the tightest limits on the standard Mac.
       - name: Show the machine
         run: |
@@ -63,6 +93,8 @@ jobs:
             exit 1
           fi
           echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
+          # The first start takes about 8 minutes, so it runs beside the next steps.
+          xcrun simctl boot "$id"
 
       - name: Generate the Xcode projects
         run: |
@@ -82,10 +114,13 @@ jobs:
       # locally without a certificate, which keeps the keychain and the app groups
       # working. CODE_SIGNING_ALLOWED=NO would remove both.
       - name: Build the app
+        env:
+          ACTION: ${{ inputs.test == 'live login' && 'build-for-testing' || 'build' }}
+          SCHEME: ${{ inputs.test == 'live login' && 'LiveTests-Student' || 'Student' }}
         run: |
-          xcodebuild build \
+          xcodebuild "$ACTION" \
             -workspace Canvas.xcworkspace \
-            -scheme Student \
+            -scheme "$SCHEME" \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
@@ -102,15 +137,15 @@ jobs:
           sysctl vm.swapusage
           sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" || true
 
-      - name: Start the simulator
+      - name: Wait for the simulator
         run: |
-          xcrun simctl boot "$SIMULATOR_ID"
           xcrun simctl bootstatus "$SIMULATOR_ID"
           xcrun simctl status_bar "$SIMULATOR_ID" override \
             --time 9:41 --batteryState charged --batteryLevel 100
 
       # The app has no server or account here, so it can show its start screen only.
       - name: Open the app and take pictures
+        if: ${{ inputs.test != 'live login' }}
         run: |
           app="$RUNNER_TEMP/derived-data/Build/Products/Debug-iphonesimulator/Student.app"
           out="$RUNNER_TEMP/output"
@@ -140,8 +175,41 @@ jobs:
           xcrun simctl ui "$SIMULATOR_ID" appearance dark
           show 3-start-swedish-dark -AppleLanguages '(sv)' -AppleLocale sv_SE
 
+      # The full log repeats all typed text, so only the test names are printed.
+      - name: Log in on the test server
+        if: ${{ inputs.test == 'live login' }}
+        env:
+          TEST_RUNNER_TEST_SERVER_HOST: ${{ secrets.TEST_SERVER_HOST }}
+          TEST_RUNNER_TEST_APP_KEY_ID: ${{ secrets.TEST_APP_KEY_ID }}
+          TEST_RUNNER_TEST_APP_KEY_SECRET: ${{ secrets.TEST_APP_KEY_SECRET }}
+          TEST_RUNNER_TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
+          TEST_RUNNER_TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/private"
+          xcodebuild test-without-building \
+            -workspace Canvas.xcworkspace \
+            -scheme LiveTests-Student \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath "$RUNNER_TEMP/derived-data" \
+            -resultBundlePath "$RUNNER_TEMP/private/login.xcresult" \
+            > "$RUNNER_TEMP/private/test.log" 2>&1 && result=0 || result=$?
+          grep -E '^Test Case .*(passed|failed)|^\*\* TEST' "$RUNNER_TEMP/private/test.log" || true
+          exit "$result"
+
+      - name: Encrypt the login test's result
+        if: ${{ always() && inputs.test == 'live login' }}
+        env:
+          RESULT_KEY: ${{ secrets.TEST_APP_KEY_SECRET }}
+        run: |
+          cd "$RUNNER_TEMP"
+          [[ -d private && -n "$RESULT_KEY" ]] || exit 0
+          xcrun xcresulttool export attachments --path private/login.xcresult --output-path private/pictures || true
+          tar -cz private | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt \
+            -pass env:RESULT_KEY -out output/login-result.enc
+          rm -rf private
+
       - name: Collect crash reports
-        if: failure()
+        if: ${{ failure() && inputs.test != 'live login' }}
         run: |
           find ~/Library/Logs/DiagnosticReports -name 'Student*' \
             -exec cp {} "$RUNNER_TEMP/output/" \; || true

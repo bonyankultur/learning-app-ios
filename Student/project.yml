@@ -30,6 +30,7 @@ include:
   - SubmitAssignment/student-submit-assignment.yml
   - Widgets/student-widgets.yml
   - StudentE2ETests/student-e2e-tests.yml
+  - StudentLiveTests/student-live-tests.yml
   - StudentUnitTests/student-unit-tests.yml
 projectReferences:
   Core:
