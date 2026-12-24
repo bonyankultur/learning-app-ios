@@ -16,8 +16,9 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import UIKit
 import Core
+import SwiftUI
+import UIKit
 
 class CourseListViewController: UIViewController {
     @IBOutlet weak var emptyMessageLabel: UILabel!
@@ -30,6 +31,14 @@ class CourseListViewController: UIViewController {
 
     let env = AppEnvironment.shared
     var studentID = ""
+
+    private enum Section {
+        case homerooms, courses
+    }
+    /// A small child's class is a card above the list. Without such a class, the list is Canvas's own.
+    private var sections: [Section] { homeroomCards.isEmpty ? [.courses] : [.homerooms, .courses] }
+    private var homeroomCards: [ParentHomeroomCardViewModel] = []
+    private var courseRows: [Course] = []
 
     lazy var courses = env.subscribe(GetUserCourses(userID: studentID)) { [weak self] in
         self?.update()
@@ -54,6 +63,7 @@ class CourseListViewController: UIViewController {
         tableView.backgroundColor = .backgroundLightest
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
         tableView.refreshControl = refreshControl
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: Self.homeroomCellID)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -70,10 +80,26 @@ class CourseListViewController: UIViewController {
         spinnerView.isHidden = !courses.pending || !courses.isEmpty || courses.error != nil || refreshControl.isRefreshing
         emptyView.isHidden = courses.pending || !courses.isEmpty || courses.error != nil
         errorView.isHidden = courses.error == nil
+        updateRows()
         tableView.reloadData()
     }
 
+    private func updateRows() {
+        let allCourses = courses.all
+        let homerooms = allCourses.filter { $0.isForSmallChildren && $0.homeroom(in: allCourses) == nil }
+        homeroomCards = homerooms.map { homeroom in
+            // The same card stays, so that it does not load its message and teachers again.
+            guard let card = homeroomCards.first(where: { $0.courseID == homeroom.id }) else {
+                return ParentHomeroomCardViewModel(course: homeroom, studentID: studentID, env: env)
+            }
+            card.update(course: homeroom)
+            return card
+        }
+        courseRows = allCourses.filter { course in !homerooms.contains { $0.id == course.id } }
+    }
+
     @objc func refresh() {
+        homeroomCards.forEach { $0.refresh() }
         courses.exhaust(force: true) { [weak self] _ in
             if self?.courses.hasNextPage == false {
                 self?.refreshControl.endRefreshing()
@@ -84,19 +110,76 @@ class CourseListViewController: UIViewController {
 }
 
 extension CourseListViewController: UITableViewDataSource, UITableViewDelegate {
+    public func numberOfSections(in tableView: UITableView) -> Int {
+        sections.count
+    }
+
     public func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return courses.count
+        switch sections[section] {
+        case .homerooms: homeroomCards.count
+        case .courses: courseRows.count
+        }
+    }
+
+    public func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
+        0
     }
 
     public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if sections[indexPath.section] == .homerooms {
+            return homeroomCell(for: homeroomCards[indexPath.row], at: indexPath)
+        }
         let cell = tableView.dequeue(CourseListCell.self, for: indexPath)
-        cell.update(courses[indexPath], studentID: studentID, allCourses: courses.all)
+        cell.update(courseRows[safeIndex: indexPath.row], studentID: studentID, allCourses: courses.all)
         return cell
     }
 
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        guard let course = courses[indexPath] else { return }
+        guard sections[indexPath.section] == .courses, let course = courseRows[safeIndex: indexPath.row] else { return }
         env.router.route(to: "/courses/\(course.id)/grades", from: self, options: .detail)
+    }
+}
+
+// MARK: - The card of a small child's class
+
+extension CourseListViewController {
+    private static let homeroomCellID = "HomeroomCell"
+
+    private func homeroomCell(for card: ParentHomeroomCardViewModel, at indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: Self.homeroomCellID, for: indexPath)
+        cell.selectionStyle = .none
+        cell.backgroundColor = .backgroundLightest
+        // The card has its own border.
+        cell.separatorInset.left = .greatestFiniteMagnitude
+        cell.contentConfiguration = UIHostingConfiguration {
+            ParentHomeroomCardView(
+                viewModel: card,
+                openMessage: { [weak self] in self?.open("/courses/\(card.courseID)/discussion_topics/\($0)") },
+                openImportantInfo: { [weak self] in self?.open("/courses/\(card.courseID)/grades") },
+                writeToTeachers: { [weak self] in self?.writeToTeachers(of: card) }
+            )
+        }
+        .margins(.all, 0)
+        return cell
+    }
+
+    private func open(_ route: String) {
+        env.router.route(to: route, from: self, options: .detail)
+    }
+
+    private func writeToTeachers(of card: ParentHomeroomCardViewModel) {
+        let options = ComposeMessageOptions(
+            disabledFields: .init(contextDisabled: true),
+            fieldsContents: .init(
+                selectedContext: .init(name: card.name, context: .course(card.courseID)),
+                selectedRecipients: card.recipients,
+                subjectText: card.studentName.map {
+                    String.localizedStringWithFormat(String(localized: "Regarding: %@, %@", bundle: .parent), $0, card.name)
+                } ?? ""
+            )
+        )
+        let controller = ComposeMessageAssembly.makeComposeMessageViewController(options: options, env: env)
+        env.router.show(controller, from: self, options: .modal(isDismissable: false, embedInNav: true), analyticsRoute: "/conversations/compose")
     }
 }
 

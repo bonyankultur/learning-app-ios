@@ -53,7 +53,7 @@ extension Course {
 
     /// Canvas has no field for the ages of a class. The school ends the description with them: "4–7 år".
     /// A description without ages, or with other words, gives false.
-    var isForSmallChildren: Bool {
+    public var isForSmallChildren: Bool {
         guard
             let ages = publicDescription?.firstMatch(of: #/(\d+)\s*[-–]\s*(\d+)\s*år\s*$/#),
             let oldest = Int(ages.2)

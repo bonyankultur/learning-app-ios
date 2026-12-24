@@ -427305,6 +427305,26 @@
         }
       }
     },
+    "Write to the Teacher" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv till läraren"
+          }
+        }
+      }
+    },
+    "Write to the Teachers" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv till lärarna"
+          }
+        }
+      }
+    },
     "Write your message here" : {
       "localizations" : {
         "ar" : {
