@@ -68,6 +68,9 @@ jobs:
       - name: No secret for a step that does not need it
         run: python3 -I scripts/check-workflows.py
 
+      - name: Our Swedish words
+        run: python3 scripts/check-words.py
+
       # An upstream sample that looks like a secret goes into .gitleaksignore.
       - name: No secret in a commit
         run: |
