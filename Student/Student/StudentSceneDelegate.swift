@@ -36,10 +36,15 @@ class StudentSceneDelegate: UIResponder, UIWindowSceneDelegate {
             window.makeKeyAndVisible()
         }
         open(connectionOptions.urlContexts)
+        connectionOptions.userActivities.forEach { self.scene(scene, continue: $0) }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         open(URLContexts)
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        _ = appDelegate?.application(.shared, continue: userActivity, restorationHandler: { _ in })
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
