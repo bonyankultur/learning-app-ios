@@ -116,6 +116,9 @@ final class ManualLoginTests: XCTestCase {
     }
 
     private func logInOnWebPage() throws {
+        for _ in 1...8 where !dismissSystemPrompt() {
+            wait(seconds: 1)
+        }
         let page = app.webViews.firstMatch
         let nameField = page.textFields.firstMatch
         XCTAssertEqual(nameField.waitForExistence(timeout: 120), true, "No web login page")
@@ -159,6 +162,8 @@ final class ManualLoginTests: XCTestCase {
     /// On a slow Mac, a tap can come before the page listens to it. So it is repeated until the field has the focus.
     private func enter(_ text: String, into field: XCUIElement) {
         for _ in 1...6 {
+            // iOS can lay its password question over the page at any time, also for the app key of the page before.
+            dismissSystemPrompt()
             field.tap()
             wait(seconds: 2)
             if hasFocus(field) { break }
@@ -171,6 +176,7 @@ final class ManualLoginTests: XCTestCase {
     }
 
     /// Answers "Not Now" when iOS offers to save the password. Returns true when it was asked.
+    @discardableResult
     private func dismissSystemPrompt() -> Bool {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for label in ["Inte nu", "Not Now"] {
