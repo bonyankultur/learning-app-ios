@@ -58,8 +58,14 @@ final class ManualLoginTests: XCTestCase {
         wait(seconds: 5)
         keepPicture("1-dashboard")
 
-        openCourse(named: "Klass 6", picture: "2-class")
-        openCourse(named: "Kurs 1", picture: "3-course")
+        open("Dashboard.HomeroomCard.homeroomButton", named: "Klass 6", picture: "2-class")
+        open("HomeroomDetails.courseButton", named: "Kurs 1", picture: "3-course")
+        app.buttons["TabBar.dashboardTab"].tap()
+        wait(seconds: 3)
+        if !app.buttons["Dashboard.HomeroomCard.homeroomButton"].firstMatch.exists {
+            app.buttons["TabBar.dashboardTab"].tap()
+        }
+        open("Dashboard.HomeroomCard.courseButton", named: "Kurs 2", picture: "4-course-from-card")
     }
 
     // MARK: - Private helpers
@@ -175,22 +181,17 @@ final class ManualLoginTests: XCTestCase {
         return true
     }
 
-    private func openCourse(named name: String, picture: String) {
-        let card = app.buttons.matching(identifier: "Dashboard.CourseCard.cardButton")
+    private func open(_ identifier: String, named name: String, picture: String) {
+        let target = app.buttons.matching(identifier: identifier)
             .matching(NSPredicate(format: "label CONTAINS %@", name))
             .firstMatch
-        guard card.waitForExistence(timeout: 30) else {
+        guard target.waitForExistence(timeout: 40) else {
             keepPicture(picture + "-missing")
-            return XCTFail("No course card")
+            return XCTFail("\(identifier) is missing")
         }
-        card.tap()
+        target.tap()
         wait(seconds: 12)
         keepPicture(picture)
-
-        app.buttons["TabBar.dashboardTab"].tap()
-        if !card.waitForExistence(timeout: 5) {
-            app.navigationBars.buttons.firstMatch.tap()
-        }
     }
 
     private func button(in query: XCUIElementQuery, labels: [String]) -> XCUIElement {
