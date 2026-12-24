@@ -261,10 +261,11 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
         case .data:
             let allCards = courseCardListViewModel.courseCardList
             let courseCardList = allCards.withoutHomeroomCourses
-            coursesHeader(width: size.width, hasHomerooms: !allCards.homerooms.isEmpty)
+            let hasHomerooms = !allCards.homerooms.isEmpty
+            coursesHeader(width: size.width, hasHomerooms: hasHomerooms)
 
             let hideColorOverlay = settings.first?.hideDashcardColorOverlays == true
-            let layoutInfo = layoutViewModel.layoutInfo(for: size.width, horizontalSizeClass: horizontalSizeClass)
+            let layoutInfo = layoutViewModel.layoutInfo(for: size.width, horizontalSizeClass: horizontalSizeClass, hasHomerooms: hasHomerooms)
             DashboardGrid(
                 itemIDs: courseCardList.map { $0.id },
                 itemWidth: layoutInfo.cardWidth,

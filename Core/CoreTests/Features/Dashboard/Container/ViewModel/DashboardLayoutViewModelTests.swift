@@ -67,4 +67,15 @@ class DashboardLayoutViewModelTests: CoreTestCase {
         layout = testee.layoutInfo(for: 0, horizontalSizeClass: .regular)
         XCTAssertTrue(layout.isWideLayout)
     }
+    func test_columns_whenThereAreHomerooms_shouldBeTwoOnWideScreens() {
+        let interactor = DashboardSettingsInteractorPreview()
+        let testee = DashboardLayoutViewModel(interactor: interactor)
+
+        interactor.layout.send(.grid)
+        XCTAssertEqual(testee.layoutInfo(for: 650, horizontalSizeClass: .regular, hasHomerooms: true).columns, 2)
+
+        interactor.layout.send(.list)
+        XCTAssertEqual(testee.layoutInfo(for: 650, horizontalSizeClass: .regular, hasHomerooms: true).columns, 2)
+        XCTAssertEqual(testee.layoutInfo(for: 600, horizontalSizeClass: .compact, hasHomerooms: true).columns, 1)
+    }
 }

@@ -37,8 +37,11 @@ class DashboardLayoutViewModel: ObservableObject {
         triggerUIRefreshOnLayoutChange()
     }
 
-    public func layoutInfo(for width: CGFloat, horizontalSizeClass: UserInterfaceSizeClass?) -> LayoutInfo {
+    public func layoutInfo(for width: CGFloat, horizontalSizeClass: UserInterfaceSizeClass?, hasHomerooms: Bool = false) -> LayoutInfo {
         let columns: CGFloat = {
+            // The card of a class holds a row of courses: too tight in four columns, and too stretched in one.
+            if hasHomerooms, width >= 635 { return 2 }
+
             if interactor.layout.value == .grid {
                 return width >= 635 ? 4 : 2
             } else {
