@@ -18,11 +18,13 @@
 
 import SwiftUI
 
-/// The first page: the school's name and one login button. There is no other way in.
+/// The first page: the school's logo and one login button. There is no other way in.
 struct SchoolStartView: View {
 
     let school: SchoolLogin?
     let logIn: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
 
     private var color: Color { Color(school?.color ?? .textDarkest) }
     /// A dark school colour is made lighter in dark mode, so that the name stays readable.
@@ -31,9 +33,7 @@ struct SchoolStartView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
-            Text(verbatim: school?.name ?? "")
-                .font(.bold34)
-                .foregroundStyle(nameColor)
+            logo
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Spacer()
@@ -53,5 +53,21 @@ struct SchoolStartView: View {
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.backgroundLightest.ignoresSafeArea())
+    }
+
+    /// A school without a logo file shows its name.
+    @ViewBuilder
+    private var logo: some View {
+        if let picture = SchoolLogin.picture(.logo, isDark: colorScheme == .dark) {
+            Image(uiImage: picture)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 200)
+                .accessibilityLabel(Text(verbatim: school?.name ?? ""))
+        } else {
+            Text(verbatim: school?.name ?? "")
+                .font(.bold34)
+                .foregroundStyle(nameColor)
+        }
     }
 }

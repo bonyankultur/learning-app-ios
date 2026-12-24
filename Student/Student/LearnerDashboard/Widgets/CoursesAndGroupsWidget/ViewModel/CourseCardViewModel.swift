@@ -82,7 +82,7 @@ struct CourseCardViewModel: Identifiable, Equatable {
         let viewModel = CustomizeCourseViewModel(
             courseId: id,
             courseImage: imageUrl,
-            courseColor: courseColor.uiColor,
+            courseColor: courseColor.asUIColor,
             courseName: title,
             hideColorOverlay: !showColorOverlay,
             didSaveChanges: didSaveChanges

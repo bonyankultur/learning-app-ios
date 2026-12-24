@@ -228,6 +228,21 @@ jobs:
           xcrun simctl ui "$SIMULATOR_ID" appearance dark
           show 3-start-swedish-dark -AppleLanguages '(sv)' -AppleLocale sv_SE
 
+      # The school's name, icon and pictures are hidden values in up to three parts, because one can hold only 48 kB.
+      - name: Put the school's pictures into the app
+        if: ${{ inputs.test == 'live login' }}
+        env:
+          PART_1: ${{ secrets.TEST_SCHOOL_1 }}
+          PART_2: ${{ secrets.TEST_SCHOOL_2 }}
+          PART_3: ${{ secrets.TEST_SCHOOL_3 }}
+        run: |
+          [[ -n "$PART_1" ]] || exit 0
+          app="$RUNNER_TEMP/app/Student.app"
+          mkdir -p "$RUNNER_TEMP/school"
+          printf %s "$PART_1$PART_2$PART_3" | base64 -d | tar xz -C "$RUNNER_TEMP/school"
+          python3 scripts/dress-app.py "$app" "$RUNNER_TEMP/school"
+          codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$app"
+
       # The full log repeats all typed text, so only the test names are printed.
       - name: Log in on the test server
         if: ${{ inputs.test == 'live login' }}

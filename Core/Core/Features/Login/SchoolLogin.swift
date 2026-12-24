@@ -66,6 +66,16 @@ public struct SchoolLogin {
         self.client = APIVerifyClient(authorized: true, base_url: URL(string: "https://\(host)"), client_id: id, client_secret: secret)
     }
 
+    enum Picture: String {
+        case logo = "SchoolLogo"
+        case symbol = "SchoolSymbol"
+    }
+
+    /// The school's own pictures. They are put into the app before it is signed, see scripts/dress-app.py.
+    static func picture(_ picture: Picture, isDark: Bool) -> UIImage? {
+        (isDark ? UIImage(named: picture.rawValue + "Dark") : nil) ?? UIImage(named: picture.rawValue)
+    }
+
     /// An account from another server, for example from an earlier version of the app, must not open again.
     public func forgetOtherServers() {
         LoginSession.sessions

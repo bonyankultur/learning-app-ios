@@ -18,7 +18,10 @@
 
 import UIKit
 
+/// The page between the login and the first page: the school's symbol, still. A school without a symbol gets a spinner.
 public class LoadingViewController: UIViewController {
+    @IBOutlet weak var spinner: CircleProgressView?
+
     public static func create() -> UIViewController {
         let controller = loadFromStoryboard()
         return controller
@@ -27,6 +30,20 @@ public class LoadingViewController: UIViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
+
+        let isDark = traitCollection.userInterfaceStyle == .dark
+        guard let symbol = SchoolLogin.picture(.symbol, isDark: isDark) else { return }
+        spinner?.isHidden = true
+        let symbolView = UIImageView(image: symbol)
+        symbolView.contentMode = .scaleAspectFit
+        view.addSubview(symbolView)
+        symbolView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            symbolView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            symbolView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            symbolView.widthAnchor.constraint(equalToConstant: 96),
+            symbolView.heightAnchor.constraint(equalToConstant: 96)
+        ])
     }
 
     public override func viewWillAppear(_ animated: Bool) {

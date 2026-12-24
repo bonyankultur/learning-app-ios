@@ -45,12 +45,22 @@ final class SharedLoginTests: XCTestCase {
         // A second try starts logged in, if the first one failed after the login.
         if waitForLoginButton() {
             keepPicture("0-start")
+            XCUIDevice.shared.appearance = .dark
+            wait(seconds: 3)
+            keepPicture("0-start-dark")
+            XCUIDevice.shared.appearance = .light
+            wait(seconds: 3)
             app.buttons["SchoolStart.logInButton"].tap()
             try logInOnWebPage()
         }
 
+        var hasLoadingPicture = false
         for _ in 1...120 where !isLoggedIn {
             wait(seconds: 1)
+            if !hasLoadingPicture, !app.webViews.firstMatch.exists {
+                keepPicture("0-loading")
+                hasLoadingPicture = true
+            }
         }
         XCTAssertEqual(isLoggedIn, true, "No first page after login")
         // From here on, each missing part is reported, and the other pictures are still taken.
@@ -67,6 +77,17 @@ final class SharedLoginTests: XCTestCase {
             open(app.buttons.matching(identifier: "Dashboard.HomeroomCard.homeroomButton"), named: "Senior 6", picture: "2-class")
             open(app.buttons.matching(identifier: "HomeroomDetails.courseButton"), named: "Quran", picture: "3-course")
         }
+        keepPicturesOfHomeScreen()
+    }
+
+    /// The icon can be on the first or the second page.
+    private func keepPicturesOfHomeScreen() {
+        XCUIDevice.shared.press(.home)
+        wait(seconds: 3)
+        keepPicture("9-home-1")
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").swipeLeft()
+        wait(seconds: 3)
+        keepPicture("9-home-2")
     }
 
     // MARK: - Private helpers
@@ -190,7 +211,7 @@ final class SharedLoginTests: XCTestCase {
     }
 
     private func keepPicture(_ name: String) {
-        let attachment = XCTAttachment(data: app.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
+        let attachment = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

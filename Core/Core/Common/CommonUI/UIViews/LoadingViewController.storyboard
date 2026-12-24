@@ -33,6 +33,9 @@
                     </view>
                     <nil key="simulatedTopBarMetrics"/>
                     <nil key="simulatedBottomBarMetrics"/>
+                    <connections>
+                        <outlet property="spinner" destination="2kC-5L-E1r" id="wYM-ek-WZz"/>
+                    </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="Z6x-BB-0Tg" userLabel="First Responder" sceneMemberID="firstResponder"/>
             </objects>
