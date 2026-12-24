@@ -111,9 +111,9 @@ class CourseDetailsViewModelTests: CoreTestCase {
     func test_state_whenHomeIsModules_shouldHaveNoSecondModulesRow() {
         api.mock(GetCourse(courseID: "1"), value: .make(default_view: .modules))
         api.mock(GetContextTabs(context: .course("1")), value: [
-            .make(id: "home", label: "some home"),
-            .make(id: "modules", label: "some modules"),
-            .make(id: "people", label: "some people")
+            .make(id: "home", html_url: URL(string: "/home")!, label: "some home"),
+            .make(id: "modules", html_url: URL(string: "/modules")!, label: "some modules"),
+            .make(id: "people", html_url: URL(string: "/people")!, label: "some people")
         ])
         api.mock(GetContextPermissions(context: .course("1"), permissions: [.useStudentView]), value: .make(use_student_view: false))
         // The answer must come after the request, as from a real server. Else the page waits for it forever.
