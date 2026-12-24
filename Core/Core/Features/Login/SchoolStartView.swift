@@ -25,13 +25,15 @@ struct SchoolStartView: View {
     let logIn: () -> Void
 
     private var color: Color { Color(school?.color ?? .textDarkest) }
+    /// A dark school colour is made lighter in dark mode, so that the name stays readable.
+    private var nameColor: Color { Color((school?.color ?? .textDarkest).ensureContrast(against: .backgroundLightest)) }
 
     var body: some View {
         VStack(spacing: 0) {
             Spacer()
             Text(verbatim: school?.name ?? "")
                 .font(.bold34)
-                .foregroundStyle(color)
+                .foregroundStyle(nameColor)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Spacer()
