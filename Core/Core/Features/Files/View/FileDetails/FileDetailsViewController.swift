@@ -293,7 +293,16 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
         let container = UIView()
         contentView.addSubview(container)
         container.pin(inside: contentView, leading: 16, trailing: 16, top: nil, bottom: nil)
-        container.centerYAnchor.constraint(equalTo: contentView.centerYAnchor).isActive = true
+        // In the upper half: on the page of a submission a drawer covers the lower half.
+        NSLayoutConstraint(
+            item: container,
+            attribute: .centerY,
+            relatedBy: .equal,
+            toItem: contentView,
+            attribute: .centerY,
+            multiplier: 0.5,
+            constant: 0
+        ).isActive = true
         embed(player, in: container)
         doneLoading()
     }

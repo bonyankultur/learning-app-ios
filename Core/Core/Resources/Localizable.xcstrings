@@ -296266,6 +296266,16 @@
         }
       }
     },
+    "Record Again" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spela in igen"
+          }
+        }
+      }
+    },
     "Record audio" : {
       "localizations" : {
         "ar" : {

@@ -22,7 +22,9 @@ public enum AudioRecordingSettings {
 
     public static let `default`: [String: Any] = [
         AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
-        AVSampleRateKey: 12000,
+        // With a lower rate the high tones are lost, and a teacher can not hear the difference between س, ص and ث.
+        AVSampleRateKey: 44100,
+        AVEncoderBitRateKey: 64000,
         AVNumberOfChannelsKey: 1,
         AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
     ]

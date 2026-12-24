@@ -56,7 +56,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
         super.viewDidLoad()
         borderView?.layer.borderColor = UIColor.borderMedium.cgColor
         cancelButton?.accessibilityLabel = String(localized: "Cancel", bundle: .core)
-        clearButton?.accessibilityLabel = String(localized: "Clear recording", bundle: .core)
+        clearButton?.setTitle(String(localized: "Record Again", bundle: .core), for: .normal)
         player.accessibilityPrefix = "AudioRecorder."
         if let view = playerView { embed(player, in: view) }
         recordButton?.accessibilityLabel = String(localized: "Start recording", bundle: .core)
