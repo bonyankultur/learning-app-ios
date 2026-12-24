@@ -47,6 +47,7 @@ public class AssignmentListScreenViewModel: ObservableObject {
     public var defaultGradingPeriodId: String?
     public let defaultSortingOption: GroupingOptions
     public var selectedGradingPeriodId: String?
+    var hasGradingPeriods: Bool { !gradingPeriods.isEmpty }
     public var selectedGradingPeriodTitle: String? { gradingPeriods.filter({ $0.id == selectedGradingPeriodId }).first?.title }
     public var wasCurrentPeriodPreselected: Bool = false
     public var selectedSortingOption: GroupingOptions

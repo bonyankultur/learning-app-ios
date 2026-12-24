@@ -57,8 +57,7 @@ struct TeacherAssignmentListSubItemCell: View {
 
     private func pointsPossibleLabel(_ pointsPossible: String) -> some View {
         Text(pointsPossible)
-            .font(.semibold16)
-            .applyTint()
+            .textStyle(.cellLabelSubtitle)
     }
 }
 

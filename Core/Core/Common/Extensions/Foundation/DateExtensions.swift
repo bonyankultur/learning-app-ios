@@ -242,6 +242,18 @@ public extension Date {
         return formatter
     }()
 
+    private static var shortDateTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("EEEdMMMjmm")
+        return formatter
+    }()
+
+    private static var shortDateTimeFormatterWithYear: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("EEEdMMMyjmm")
+        return formatter
+    }()
+
     private static var timeOnlyFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .none
@@ -358,6 +370,18 @@ public extension Date {
      */
     var shortDayMonth: String {
         Date.shortDayMonthFormatter.string(from: self)
+    }
+
+    /**
+     The date for lists. Yesterday, today and tomorrow have their names, and only another year has its number.
+     E.g.: Tomorrow at 10:00 AM; Sun, Sep 6 at 10:00 AM; Sun, Jan 10, 2027 at 10:00 AM
+     */
+    var shortDateTimeString: String {
+        let calendar = Cal.currentCalendar
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: Clock.now), to: calendar.startOfDay(for: self)).day ?? 0
+        if abs(days) <= 1 { return relativeDateTimeString }
+
+        return (isCurrentYear ? Date.shortDateTimeFormatter : Date.shortDateTimeFormatterWithYear).string(from: self)
     }
 
     var timeString: String {

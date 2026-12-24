@@ -162,6 +162,19 @@ class DateExtensionsTests: XCTestCase {
         XCTAssertEqual(date.shortDayMonth, "Aug 7")
     }
 
+    func test_shortDateTimeString_shouldHaveYearOnlyForAnotherYear() {
+        Clock.mockNow(Date.make(year: 2025, month: 9, day: 15))
+        defer { Clock.reset() }
+
+        let thisYear = Date.make(year: 2025, month: 12, day: 13, hour: 10).shortDateTimeString
+        XCTAssertContains(thisYear, "Sat")
+        XCTAssertContains(thisYear, "Dec 13")
+        XCTAssertEqual(thisYear.contains("2025"), false)
+
+        let nextYear = Date.make(year: 2026, month: 1, day: 10, hour: 10).shortDateTimeString
+        XCTAssertContains(nextYear, "2026")
+    }
+
     func testAddWeeks() {
         let a = Date(fromISOString: "2019-12-25T14:24:37Z")!
         let b = Date(fromISOString: "2020-01-01T14:24:37Z")!

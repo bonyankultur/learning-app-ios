@@ -40,6 +40,7 @@ struct TeacherAssignmentListItemCell: View {
             icon: {
                 model.icon
                     .scaledIcon()
+                    .foregroundStyle(Color.textDark)
                     .publishedStateOverlay(isPublished: model.isPublished)
             },
             labels: {
@@ -96,8 +97,7 @@ struct TeacherAssignmentListItemCell: View {
 
     private func pointsPossibleLabel(_ pointsPossible: String) -> some View {
         Text(pointsPossible)
-            .font(.semibold16)
-            .applyTint()
+            .textStyle(.cellLabelSubtitle)
     }
 }
 

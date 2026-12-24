@@ -49,7 +49,7 @@ struct StudentAssignmentListItem: Equatable, Identifiable {
     init(
         assignment: Assignment,
         userId: String?,
-        dateTextsProvider: AssignmentDateTextsProvider = .live
+        dateTextsProvider: AssignmentDateTextsProvider = .short
     ) {
         let submission: Submission?
         if let userId {
@@ -112,7 +112,7 @@ struct StudentAssignmentListItem: Equatable, Identifiable {
                     return SubItem(
                         tag: checkpoint.tag,
                         title: checkpoint.title,
-                        dueDate: DueDateFormatter.format(checkpoint.dueDate, lockDate: checkpoint.lockDate),
+                        dueDate: DueDateFormatter.formatShort(DueDateSummary(checkpoint.dueDate, lockDate: checkpoint.lockDate)),
                         submissionStatus: status.labelModel,
                         score: score,
                         scoreA11yLabel: scoreA11yLabel

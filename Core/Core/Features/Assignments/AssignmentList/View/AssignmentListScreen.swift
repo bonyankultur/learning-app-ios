@@ -41,12 +41,12 @@ public struct AssignmentListScreen: View, ScreenViewTrackable {
         VStack(spacing: 0) {
             switch viewModel.state {
             case .empty, .error:
-                gradingPeriodTitle
+                gradingPeriodHeader
                 emptyPanda
             case .loading:
                 loadingView
             case .data:
-                gradingPeriodTitle
+                gradingPeriodHeader
                 assignmentList
             }
         }
@@ -64,6 +64,14 @@ public struct AssignmentListScreen: View, ScreenViewTrackable {
                 viewModel.navigateToPreferences(viewController: controller)
             }
         )
+    }
+
+    /// Without periods there is nothing to choose, so the line would only say "All".
+    @ViewBuilder
+    private var gradingPeriodHeader: some View {
+        if viewModel.hasGradingPeriods {
+            gradingPeriodTitle
+        }
     }
 
     private var gradingPeriodTitle: some View {

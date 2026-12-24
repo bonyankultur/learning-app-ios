@@ -46,7 +46,7 @@ struct TeacherAssignmentListItem: Equatable, Identifiable {
 
     init(
         assignment: Assignment,
-        dateTextsProvider: AssignmentDateTextsProvider = .live
+        dateTextsProvider: AssignmentDateTextsProvider = .short
     ) {
         let hasSubAssignments = assignment.hasSubAssignments
 
@@ -68,11 +68,11 @@ struct TeacherAssignmentListItem: Equatable, Identifiable {
                     SubItem(
                         tag: checkpoint.tag,
                         title: checkpoint.title,
-                        dueDate: DueDateFormatter.format(
+                        dueDate: DueDateFormatter.formatShort(DueDateSummary(
                             checkpoint.dueDate,
                             lockDate: checkpoint.lockDate,
                             hasOverrides: checkpoint.overrides.isNotEmpty
-                        ),
+                        )),
                         pointsPossible: String.format(pointsOrNil: checkpoint.pointsPossible)
                     )
                 }

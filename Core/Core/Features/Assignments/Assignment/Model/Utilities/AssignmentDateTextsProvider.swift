@@ -37,11 +37,17 @@ public protocol AssignmentDateTextsProvider {
 
 extension AssignmentDateTextsProvider where Self == AssignmentDateTextsProviderLive {
     public static var live: AssignmentDateTextsProviderLive { .init() }
+    /// For lists, with short due dates.
+    public static var short: AssignmentDateTextsProviderLive { .init(isShort: true) }
 }
 
 public struct AssignmentDateTextsProviderLive: AssignmentDateTextsProvider {
 
-    public init() {}
+    private let isShort: Bool
+
+    public init(isShort: Bool = false) {
+        self.isShort = isShort
+    }
 
     public func summarizedDueDates(for assignment: Assignment) -> [String] {
         let isTeacher = AppEnvironment.shared.app == .teacher
@@ -56,14 +62,14 @@ public struct AssignmentDateTextsProviderLive: AssignmentDateTextsProvider {
                     )
                 }
                 .reduceIfNeeded()
-                .map(\.text)
+                .map(text)
         } else {
             return [
-                DueDateFormatter.format(
+                text(DueDateSummary(
                     assignment.dueAt,
                     lockDate: assignment.lockAt,
                     hasOverrides: isTeacher && assignment.hasOverrides
-                )
+                ))
             ]
         }
     }
@@ -84,6 +90,10 @@ public struct AssignmentDateTextsProviderLive: AssignmentDateTextsProvider {
             let date = DueDateFormatter.formatWithoutPrefix(assignment.dueAt)
             return [.init(title: title, date: date)]
         }
+    }
+
+    private func text(_ summary: DueDateSummary) -> String {
+        isShort ? DueDateFormatter.formatShort(summary) : summary.text
     }
 
     private func hasOverrides(assignment: Assignment) -> Bool {

@@ -186,7 +186,7 @@ final class TeacherAssignmentListItemTests: CoreTestCase {
             ]
         ))
 
-        XCTAssertEqual(testee.subItems?.first?.dueDate, DueDateFormatter.dateText(testData.dueDate2))
+        XCTAssertEqual(testee.subItems?.first?.dueDate, testData.dueDate2.shortDateTimeString)
     }
 
     func test_subItemDueDate_withNoDueDate() {
@@ -212,7 +212,7 @@ final class TeacherAssignmentListItemTests: CoreTestCase {
             ]
         ))
 
-        XCTAssertEqual(testee.subItems?.first?.dueDate, DueDateFormatter.dateText(testData.dueDate2))
+        XCTAssertEqual(testee.subItems?.first?.dueDate, testData.dueDate2.shortDateTimeString)
     }
 
     func test_subItemDueDate_whenAfterLockDate() {

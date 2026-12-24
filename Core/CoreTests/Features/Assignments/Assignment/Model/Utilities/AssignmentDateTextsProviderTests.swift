@@ -43,6 +43,18 @@ final class AssignmentDateTextsProviderTests: CoreTestCase {
         super.tearDown()
     }
 
+    // MARK: - Short due dates
+
+    func test_summarizedDueDates_whenShort_shouldHaveNoPrefix() {
+        testee = .init(isShort: true)
+
+        let dueDates = testee.summarizedDueDates(for: makeAssignment(.make(due_at: testData.dueDate1)))
+        XCTAssertEqual(dueDates, [testData.dueDate1.shortDateTimeString])
+
+        let noDueDates = testee.summarizedDueDates(for: makeAssignment(.make(due_at: nil)))
+        XCTAssertEqual(noDueDates, [DueDateFormatter.noDueDateText])
+    }
+
     // MARK: - Summarized Due Dates for not Teacher app
 
     func test_summarizedDueDates_withNoSubAssignments_shouldHaveSingleItem() {

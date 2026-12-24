@@ -28,6 +28,14 @@ public enum DueDateFormatter {
         format(DueDateSummary(dueDate, lockDate: lockDate, hasOverrides: hasOverrides), addDuePrefix: false)
     }
 
+    /// For lists: a short date without the word "Due".
+    public static func formatShort(_ dueDateSummary: DueDateSummary) -> String {
+        if case .dueDate(let date) = dueDateSummary {
+            return date.shortDateTimeString
+        }
+        return format(dueDateSummary)
+    }
+
     public static func format(_ dueDateSummary: DueDateSummary, addDuePrefix: Bool = true) -> String {
         switch dueDateSummary {
         case .noDueDate:

@@ -40,6 +40,7 @@ struct StudentAssignmentListItemCell: View {
             icon: {
                 model.icon
                     .scaledIcon()
+                    .foregroundStyle(Color.textDark)
             },
             labels: {
                 titleLabel
@@ -83,8 +84,7 @@ struct StudentAssignmentListItemCell: View {
 
     private func scoreLabel(_ score: String) -> some View {
         Text(score)
-            .font(.semibold16)
-            .applyTint()
+            .textStyle(.cellLabelSubtitle)
             .accessibilityLabel(model.scoreA11yLabel)
     }
 
