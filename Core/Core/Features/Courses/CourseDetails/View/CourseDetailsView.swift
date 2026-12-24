@@ -59,8 +59,8 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .background(Color.backgroundLightest.edgesIgnoringSafeArea(.all))
                 .navigationTitle(viewModel.navigationBarTitle)
-                // The name of a class stands in its header. The title stays for the back button of the next page.
-                .toolbar(removing: viewModel.isHomeroom ? .title : nil)
+                // The name stands in the header. The title stays for the back button of the next page.
+                .toolbar(removing: .title)
                 .toolbar {
                     if viewModel.showSettings {
                         settingsButton
@@ -132,18 +132,19 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
             HStack(spacing: 13) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(viewModel.homeLabel ?? "")
-                        .font(.semibold23)
+                        .font(.semibold22)
 
                     if let subTitle = viewModel.homeSubLabel {
                         Text(subTitle)
-                            .font(.semibold14)
+                            .font(.regular14)
+                            .foregroundColor(.textDark)
                     }
                 }
                 .foregroundColor(.textDarkest)
                 Spacer()
                 AUI.DisclosureIndicator()
             }
-            .frame(minHeight: 76)
+            .frame(minHeight: 72)
             .padding(.horizontal, 16)
             .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
@@ -189,13 +190,12 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
         ScrollView {
             VStack(spacing: 0) {
                 imageHeader(geometry: geometry)
-                    .padding(.bottom, viewModel.isHomeroom ? 0 : 16)
                 if viewModel.showHome {
                     homeView
                     Divider()
                 }
                 ForEach(tabViewModels, id: \.id) { tabViewModel in
-                    CourseDetailsCellView(viewModel: tabViewModel, look: viewModel.isHomeroom ? .homeroom : .course)
+                    CourseDetailsCellView(viewModel: tabViewModel, look: .quiet)
                     Divider()
                 }
                 if !viewModel.homeroomCourses.isEmpty {
@@ -253,14 +253,8 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
     }
 
     @available(iOS, introduced: 26, message: "Legacy version exists")
-    @ViewBuilder
     private func imageHeader(geometry: GeometryProxy) -> some View {
-        if viewModel.isHomeroom {
-            HomeroomHeaderView(viewModel: headerViewModel, width: geometry.size.width)
-        } else {
-            CourseDetailsHeaderView(viewModel: headerViewModel, width: geometry.size.width - 32)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-        }
+        CoursePageHeaderView(viewModel: headerViewModel, width: geometry.size.width)
     }
 
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")

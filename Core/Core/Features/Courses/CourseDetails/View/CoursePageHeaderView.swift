@@ -18,8 +18,8 @@
 
 import SwiftUI
 
-/// The top of the page of a class: its picture, a line in its colour, its name and its term.
-struct HomeroomHeaderView: View {
+/// The top of the page of a class or a course: its picture, a line in its colour, its name, and its class and term.
+struct CoursePageHeaderView: View {
 
     @ObservedObject var viewModel: CourseDetailsHeaderViewModel
     let width: CGFloat
@@ -37,15 +37,16 @@ struct HomeroomHeaderView: View {
                     .font(.bold24)
                     .foregroundStyle(Color.textDarkest)
                     .accessibilityAddTraits(.isHeader)
-                    .identifier("HomeroomDetails.title")
-                Text(viewModel.termName)
+                    .identifier("course-details.title-lbl")
+                Text(viewModel.classAndTerm)
                     .font(.regular14)
                     .foregroundStyle(Color.textDark)
+                    .identifier("course-details.subtitle-lbl")
                 if let studentCount = viewModel.studentCount {
                     Text(studentCount)
                         .font(.regular14)
                         .foregroundStyle(Color.textDark)
-                        .identifier("HomeroomDetails.studentCount")
+                        .identifier("course-details.student-count-lbl")
                 }
             }
             .padding(.horizontal, 16)
@@ -80,7 +81,7 @@ struct HomeroomHeaderView: View {
     )
     let viewModel = CourseDetailsHeaderViewModel()
     viewModel.courseUpdated(course)
-    return HomeroomHeaderView(viewModel: viewModel, width: 402)
+    return CoursePageHeaderView(viewModel: viewModel, width: 402)
 }
 
 #endif

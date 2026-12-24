@@ -73,8 +73,13 @@ public class CourseDetailsViewModel: ObservableObject {
     }
     private var isInHomeroom: Bool {
         let cards = dashboardCards.all
-        return cards.homerooms.contains { homeroom in
-            homeroom.id == context.id || cards.courses(inHomeroom: homeroom).contains { $0.id == context.id }
+        return cards.homerooms.contains { $0.id == context.id } || homeroomOfCourse != nil
+    }
+    /// The class that this course belongs to.
+    private var homeroomOfCourse: DashboardCard? {
+        let cards = dashboardCards.all
+        return cards.homerooms.first { homeroom in
+            cards.courses(inHomeroom: homeroom).contains { $0.id == context.id }
         }
     }
     private lazy var tabs = env.subscribe(GetContextTabs(context: context)) { [weak self] in
@@ -190,6 +195,7 @@ public class CourseDetailsViewModel: ObservableObject {
     }
 
     private func updateHomeroomCourses() {
+        headerViewModel.homeroomName = homeroomOfCourse?.shortName
         let cards = dashboardCards.all
         guard let homeroom = cards.homerooms.first(where: { $0.id == context.id }) else { return }
         homeroomCourses = cards.courses(inHomeroom: homeroom)

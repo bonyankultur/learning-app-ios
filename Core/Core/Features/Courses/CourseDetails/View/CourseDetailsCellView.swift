@@ -20,10 +20,10 @@ import SwiftUI
 
 public struct CourseDetailsCellView: View {
 
-    /// The page of a class has quiet rows. Only its header and its pictures have colour.
+    /// From iOS 26 the rows are quiet: only the header and the pictures of the page have colour.
     enum Look {
-        case course
-        case homeroom
+        case legacy
+        case quiet
     }
 
     @Environment(\.appEnvironment) private var env
@@ -35,7 +35,7 @@ public struct CourseDetailsCellView: View {
     private let look: Look
 
     public init(viewModel: CourseDetailsCellViewModel) {
-        self.init(viewModel: viewModel, look: .course)
+        self.init(viewModel: viewModel, look: .legacy)
     }
 
     init(viewModel: CourseDetailsCellViewModel, look: Look) {
@@ -47,15 +47,15 @@ public struct CourseDetailsCellView: View {
         PrimaryButton(isAvailable: $viewModel.isAvailable) {
             viewModel.selected(environment: env, viewController: controller)
         } label: {
-            HStack(spacing: look == .homeroom ? 16 : 12) {
+            HStack(spacing: look == .quiet ? 16 : 12) {
                 Image(uiImage: viewModel.iconImage)
                     .resizable()
                     .frame(width: uiScale.iconScale * iconSize,
                            height: uiScale.iconScale * iconSize)
-                    .foregroundColor(look == .homeroom ? .textDark : Color(viewModel.courseColor))
+                    .foregroundColor(look == .quiet ? .textDark : Color(viewModel.courseColor))
                 VStack(alignment: .leading) {
                     Text(viewModel.label)
-                        .font(look == .homeroom ? .regular17 : .semibold16)
+                        .font(look == .quiet ? .regular17 : .semibold16)
                         .foregroundColor(.textDarkest)
                         .lineLimit(1)
 
@@ -74,7 +74,7 @@ public struct CourseDetailsCellView: View {
             .padding(.horizontal, 16)
             .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
-            .frame(minHeight: look == .homeroom ? 50 : 54)
+            .frame(minHeight: look == .quiet ? 50 : 54)
         }
         .buttonStyle(.contextButton(color: viewModel.courseColor, isHighlighted: viewModel.isHighlighted))
         .accessibility(identifier: viewModel.a11yIdentifier)
@@ -84,7 +84,7 @@ public struct CourseDetailsCellView: View {
         }
     }
 
-    private var iconSize: CGFloat { look == .homeroom ? 22 : 20 }
+    private var iconSize: CGFloat { look == .quiet ? 22 : 20 }
 
     @ViewBuilder
     private var accessoryIcon: some View {

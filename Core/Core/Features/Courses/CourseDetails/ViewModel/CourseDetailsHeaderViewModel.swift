@@ -28,6 +28,8 @@ public class CourseDetailsHeaderViewModel: ObservableObject {
     @Published public private(set) var courseName = ""
     @Published public private(set) var courseColor: UIColor = .clear
     @Published public private(set) var termName = ""
+    /// The class that a course belongs to. Nil for a class itself.
+    @Published var homeroomName: String?
     /// Only for teachers.
     @Published private(set) var studentCount: String?
     @Published public private(set) var imageURL: URL?
@@ -43,6 +45,10 @@ public class CourseDetailsHeaderViewModel: ObservableObject {
     private let env = AppEnvironment.shared
     private lazy var settings: Store<GetUserSettings> = env.subscribe(GetUserSettings(userID: "self")) { [weak self] in
         self?.hideColorOverlay = self?.settings.first?.hideDashcardColorOverlays == true
+    }
+
+    var classAndTerm: String {
+        [homeroomName, termName].compactMap { $0?.nilIfEmpty }.joined(separator: " · ")
     }
 
     public func viewDidAppear() {
