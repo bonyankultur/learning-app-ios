@@ -58,6 +58,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
         cancelButton?.accessibilityLabel = String(localized: "Cancel", bundle: .core)
         clearButton?.setTitle(String(localized: "Record Again", bundle: .core), for: .normal)
         player.accessibilityPrefix = "AudioRecorder."
+        timeLabel?.numberOfLines = 0
         if let view = playerView { embed(player, in: view) }
         recordButton?.accessibilityLabel = String(localized: "Start recording", bundle: .core)
         sendButton?.setTitle(String(localized: "Send", bundle: .core), for: .normal)
@@ -87,7 +88,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
             try session.setActive(true)
             recorder = try AVAudioRecorder(url: url, settings: AudioRecordingSettings.default)
             recorder?.delegate = self
-            if recorder?.record() == true {
+            if recorder?.record(forDuration: RecordingLimit.duration) == true {
                 timer = CADisplayLink(target: self, selector: #selector(tick))
                 timer?.add(to: RunLoop.main, forMode: RunLoop.Mode.common)
                 clearButton?.isHidden = true
@@ -103,7 +104,11 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
 
     @objc func tick(_ timer: CADisplayLink) {
         guard let recorder = recorder, recorder.isRecording else { return }
-        timeLabel?.text = formatter.string(from: recorder.currentTime)
+        showTime(recorder.currentTime)
+    }
+
+    func showTime(_ time: TimeInterval) {
+        timeLabel?.text = RecordingLimit.timeLeftText(at: time) ?? formatter.string(from: time)
     }
 
     @IBAction func stop(_ sender: UIButton? = nil) {
@@ -152,8 +157,10 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
 }
 
 extension AudioRecorderViewController: AVAudioRecorderDelegate {
+    /// The stop button removes the delegate first, so this is only called when the recorder stops by itself at the limit.
     public func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool) {
         stop()
+        if flag { timeLabel?.text = RecordingLimit.reachedText }
     }
 
     public func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {

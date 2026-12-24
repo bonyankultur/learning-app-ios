@@ -31,6 +31,7 @@ class AudioPickerViewModel: NSObject, ObservableObject {
     @Published public var loadingAnimationRotation = 0.0
     @Published public private(set) var isPlaying: Bool = false
     @Published public private(set) var isReplay: Bool = false
+    @Published private(set) var isLimitReached: Bool = false
     @Published public private(set) var recordingLengthString: String = ""
     @Published public private(set) var audioPlayerPositionString: String = ""
     @Published public private(set) var audioPlayerPosition: TimeInterval = 0
@@ -138,8 +139,13 @@ class AudioPickerViewModel: NSObject, ObservableObject {
                 case .finished: break
                 }
             }, receiveValue: { [weak self] audioData in
-                    self?.audioChartDataSet.append(audioData)
-                    self?.recordingLengthString = self?.formatTimestamp(timestamp: audioData.timestamp) ?? ""
+                    guard let self else { return }
+                    audioChartDataSet.append(audioData)
+                    recordingLengthString = RecordingLimit.timeLeftText(at: audioData.timestamp) ?? formatTimestamp(timestamp: audioData.timestamp)
+                    if isRecording, RecordingLimit.isReached(at: audioData.timestamp) {
+                        isLimitReached = true
+                        stopRecordAudioButtonDidTap.accept(())
+                    }
             })
             .store(in: &subscriptions)
 
@@ -189,6 +195,7 @@ class AudioPickerViewModel: NSObject, ObservableObject {
             .sink { [weak self] _ in
                 self?.interactor.retakeAudio()
                 self?.isReplay = false
+                self?.isLimitReached = false
                 self?.audioChartDataSet = []
             }
             .store(in: &subscriptions)

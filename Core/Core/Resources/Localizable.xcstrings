@@ -5004,6 +5004,16 @@
         }
       }
     },
+    "%@ left" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kvar"
+          }
+        }
+      }
+    },
     "%@ missing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -368973,6 +368983,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後一個 %@"
+          }
+        }
+      }
+    },
+    "The recording stopped after %lld minutes." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen stannade efter %lld minuter."
           }
         }
       }

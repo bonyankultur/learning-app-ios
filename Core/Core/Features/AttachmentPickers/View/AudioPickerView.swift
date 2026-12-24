@@ -37,6 +37,12 @@ public struct AudioPickerView: View {
     public var body: some View {
         VStack(spacing: 0) {
             durationView
+            if viewModel.isLimitReached {
+                Text(RecordingLimit.reachedText)
+                    .foregroundStyle(textColor)
+                    .multilineTextAlignment(.center)
+                    .padding([.horizontal, .bottom], 12)
+            }
             contentView
             controlView
         }

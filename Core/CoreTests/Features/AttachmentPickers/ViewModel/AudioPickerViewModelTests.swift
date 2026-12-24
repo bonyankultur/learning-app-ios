@@ -83,6 +83,22 @@ class AudioPickerViewModelTests: CoreTestCase {
         XCTAssertFalse(testee.isReplay)
     }
 
+    func test_recording_whenLimitIsReached_shouldStopAndKeepTheRecording() {
+        testee.recordAudioButtonDidTap.accept(())
+
+        interactor.recorderTimer.send(AudioPlotData(timestamp: 552, value: -7))
+        XCTAssertEqual(testee.recordingLengthString, "0:48 left")
+        XCTAssertEqual(testee.isRecording, true)
+
+        interactor.recorderTimer.send(AudioPlotData(timestamp: 600, value: -7))
+        XCTAssertEqual(testee.isRecording, false)
+        XCTAssertEqual(testee.isReplay, true)
+        XCTAssertEqual(testee.isLimitReached, true)
+
+        testee.retakeButtonDidTap.accept(())
+        XCTAssertEqual(testee.isLimitReached, false)
+    }
+
     func testSeekinAudio() {
         testee.seekInAudio(-10)
         XCTAssertTrue(interactor.seekInAudioCalled)
