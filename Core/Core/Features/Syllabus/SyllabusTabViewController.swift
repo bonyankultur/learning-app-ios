@@ -110,6 +110,8 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
 
         if #available(iOS 26, *) {
             navigationItem.subtitle = course.name
+            // Without it the line under the chosen part is plain blue.
+            color = course.color
         } else {
             updateNavBar(subtitle: course.name, color: course.color)
         }

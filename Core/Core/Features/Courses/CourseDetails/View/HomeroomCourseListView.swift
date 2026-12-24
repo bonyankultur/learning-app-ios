@@ -27,6 +27,8 @@ struct HomeroomCourseListView: View {
 
     @Environment(\.appEnvironment) private var env
     @Environment(\.viewController) private var controller
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -28,6 +28,8 @@ struct HomeroomCardView: View {
     @Environment(\.appEnvironment) private var env
     @Environment(\.viewController) private var controller
     @Environment(\.displayScale) private var displayScale
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -124,7 +126,7 @@ private struct ResultMark: View {
     var body: some View {
         if let grade = card.course?.gradeOnCard, !card.isTeacherEnrollment {
             Text(verbatim: grade)
-                .font(.semibold12)
+                .font(.bold12)
                 .foregroundStyle(Color(card.color))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)

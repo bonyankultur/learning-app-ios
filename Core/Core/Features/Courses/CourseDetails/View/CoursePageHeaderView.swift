@@ -24,6 +24,9 @@ struct CoursePageHeaderView: View {
     @ObservedObject var viewModel: CourseDetailsHeaderViewModel
     let width: CGFloat
 
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private let pictureHeight: CGFloat = 128
 
     var body: some View {
