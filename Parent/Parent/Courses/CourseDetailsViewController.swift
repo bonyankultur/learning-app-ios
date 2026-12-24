@@ -231,7 +231,8 @@ class CourseDetailsViewController: HorizontalMenuViewController {
                 ),
                 extras: .init(
                     hiddenMessage: String.localizedStringWithFormat(template, name, associatedTabConversationLink()),
-                    autoTeacherSelect: true
+                    autoTeacherSelect: true,
+                    teachersOfStudentID: studentID.raw
                 )
             )
             let composeController = ComposeMessageAssembly.makeComposeMessageViewController(options: options, env: env)

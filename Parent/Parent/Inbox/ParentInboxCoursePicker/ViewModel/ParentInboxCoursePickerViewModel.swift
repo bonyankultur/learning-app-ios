@@ -89,7 +89,8 @@ public class ParentInboxCoursePickerViewModel: ObservableObject {
             messageType: .new,
             extras: ExtraMessageOptions(
                 hiddenMessage: hiddenMessage,
-                autoTeacherSelect: true
+                autoTeacherSelect: true,
+                teachersOfStudentID: selectedContext.studentId
             )
         )
     }

@@ -304,7 +304,8 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
             ),
             extras: .init(
                 hiddenMessage: hiddenMessage,
-                autoTeacherSelect: true
+                autoTeacherSelect: true,
+                teachersOfStudentID: studentID.raw
             )
         )
         let composeController = ComposeMessageAssembly.makeComposeMessageViewController(options: options, env: env)

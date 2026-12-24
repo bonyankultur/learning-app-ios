@@ -172,7 +172,7 @@ extension CourseListViewController {
             disabledFields: .init(contextDisabled: true),
             fieldsContents: .init(
                 selectedContext: .init(name: card.name, context: .course(card.courseID)),
-                selectedRecipients: card.recipients,
+                selectedRecipients: card.teachers,
                 subjectText: card.studentName.map {
                     String.localizedStringWithFormat(String(localized: "Regarding: %@, %@", bundle: .parent), $0, card.name)
                 } ?? ""

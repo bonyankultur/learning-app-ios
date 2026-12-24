@@ -700,6 +700,21 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.selectedRecipients.value.count, 0)
     }
 
+    func test_selectedRecipients_whenTeachersAreOfStudent_shouldNotTakeAllTeachersAfterFailure() {
+        api.mock(
+            GetSearchRecipientsRequest(context: .course("7"), qualifier: .teachers),
+            error: NSError.instructureError("some error")
+        )
+
+        testee = makeViewModel(options: .init(
+            fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("7"))),
+            extras: .init(autoTeacherSelect: true, teachersOfStudentID: "42")
+        ))
+        drainMainQueue()
+
+        XCTAssertEqual(testee.selectedRecipients.value, [])
+    }
+
     private func makeViewModel(options: ComposeMessageOptions) -> ComposeMessageViewModel {
         .init(
             options: options,

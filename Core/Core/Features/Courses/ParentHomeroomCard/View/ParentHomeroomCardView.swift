@@ -121,11 +121,11 @@ public struct ParentHomeroomCardView: View {
 
     private var teachers: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(viewModel.teachers) { teacher in
+            ForEach(viewModel.teachers, id: \.ids) { teacher in
                 HStack(spacing: 10) {
-                    Avatar(name: teacher.name, url: teacher.avatarURL, size: 32)
+                    Avatar(name: teacher.displayName, url: teacher.avatarURL, size: 32)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(teacher.name)
+                        Text(teacher.displayName)
                             .font(.regular16)
                             .foregroundStyle(Color.textDarkest)
                         Text("Teacher", bundle: .core)
@@ -166,7 +166,7 @@ public struct ParentHomeroomCardView: View {
     let context = AppEnvironment.shared.globalDatabase.viewContext
     let course = Course.save(.make(name: "Class 1", syllabus_body: "Info", public_description: "Saturdays 10:00"), in: context)
     let message = ParentHomeroomCardViewModel.Message(id: "1", title: "Bring your book to the lesson", date: Date.now.shortDateTimeString)
-    let teachers: [ParentHomeroomCardViewModel.Teacher] = [
+    let teachers: [Recipient] = [
         .init(id: "1", name: "Teacher One", avatarURL: nil),
         .init(id: "2", name: "Teacher Two", avatarURL: nil)
     ]

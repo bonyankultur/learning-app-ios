@@ -104,6 +104,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private var allRecipients = CurrentValueSubject<[Recipient], Never>([])
     private var hiddenMessage: String = ""
     private var autoTeacherSelect: Bool = false
+    private var teachersOfStudentID: String?
     private var autoSelectAllRecipients: Bool = false
     private var teacherOnly: Bool = false
     private var sendIndividualToggleLastValue: Bool = false
@@ -156,7 +157,15 @@ final class ComposeMessageViewModel: ObservableObject {
             }
             .store(in: &subscriptions)
 
-        if autoTeacherSelect {
+        if autoTeacherSelect, let studentID = teachersOfStudentID, let context = selectedContext?.context {
+            StudentTeachersInteractor(env: env)
+                .teachers(ofStudent: studentID, inCourse: context.id)
+                // After a failed request the parent chooses the teacher. All teachers would be a wrong guess.
+                .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] result in
+                    self?.selectedRecipients.send(result.teachers)
+                })
+                .store(in: &subscriptions)
+        } else if autoTeacherSelect {
             recipientInteractor
                 .getRecipients(by: selectedContext?.context, qualifier: .teachers, env: env)
                 .sink { [weak self] result in
@@ -389,6 +398,7 @@ final class ComposeMessageViewModel: ObservableObject {
         let extras = options.extras
         self.hiddenMessage = extras.hiddenMessage
         self.autoTeacherSelect = extras.autoTeacherSelect
+        self.teachersOfStudentID = extras.teachersOfStudentID
         self.alwaysShowRecipients = extras.alwaysShowRecipients
         self.teacherOnly = extras.teacherOnly
         self.autoSelectAllRecipients = extras.selectAllRecipientsInitially

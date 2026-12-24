@@ -53,6 +53,8 @@ public struct DisabledMessageFieldOptions {
 public struct ExtraMessageOptions {
     var hiddenMessage: String
     var autoTeacherSelect: Bool
+    /// With this student, `autoTeacherSelect` takes only the teachers of the student's own group in the course.
+    var teachersOfStudentID: String?
     var alwaysShowRecipients: Bool
     var teacherOnly: Bool
     var selectAllRecipientsInitially: Bool = false
@@ -60,12 +62,14 @@ public struct ExtraMessageOptions {
     public init(
         hiddenMessage: String = "",
         autoTeacherSelect: Bool = false,
+        teachersOfStudentID: String? = nil,
         alwaysShowRecipients: Bool = false,
         teacherOnly: Bool = false,
         selectAllRecipientsInitially: Bool = false
     ) {
         self.hiddenMessage = hiddenMessage
         self.autoTeacherSelect = autoTeacherSelect
+        self.teachersOfStudentID = teachersOfStudentID
         self.alwaysShowRecipients = alwaysShowRecipients
         self.teacherOnly = teacherOnly
         self.selectAllRecipientsInitially = selectAllRecipientsInitially

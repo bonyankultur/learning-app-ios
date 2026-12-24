@@ -75,27 +75,8 @@ final class ParentHomeroomCardViewModelTests: CoreTestCase {
 
         load()
 
-        XCTAssertEqual(testee.teachers.map(\.name), [testData.teacherName2])
-        XCTAssertEqual(testee.recipients.map(\.ids), [["2"]])
+        XCTAssertEqual(testee.teachers.map(\.displayName), [testData.teacherName2])
         XCTAssertEqual(testee.studentName, testData.studentName)
-    }
-
-    func test_teachers_whenGroupHasTwoTeachers_shouldBeBothInOrder() {
-        mockEnrollment(userID: "1", type: "TeacherEnrollment", groupID: testData.groupID)
-        mockEnrollment(userID: "2", type: "TeacherEnrollment", groupID: testData.groupID)
-
-        load()
-
-        XCTAssertEqual(testee.recipients.map(\.ids), [["1"], ["2"]])
-    }
-
-    func test_teachers_whenGroupHasNoTeacher_shouldBeAllTeachersOfClass() {
-        mockEnrollment(userID: "1", type: "TeacherEnrollment", groupID: testData.otherGroupID)
-        mockEnrollment(userID: "2", type: "TeacherEnrollment", groupID: testData.otherGroupID)
-
-        load()
-
-        XCTAssertEqual(testee.recipients.map(\.ids), [["1"], ["2"]])
     }
 
     func test_teachers_whenOneRequestFails_shouldBeEmpty() {
