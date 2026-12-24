@@ -146,17 +146,12 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
         attemptNumber: Int?,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
-        UploadMediaComment(
-            env: env,
-            courseID: courseId,
-            assignmentID: assignmentId,
-            userID: submissionUserId,
-            isGroup: isGroupAssignment,
-            type: type,
-            url: url,
-            attempt: attemptNumber
-        ).fetch { comment, error in
-            completion(.init(comment: comment, error: error))
+        // Our Canvas has no media service, so a recorded comment is sent as an attached file.
+        do {
+            let batchId = try env.uploadManager.addRecordedComment(type: type, url: url)
+            createFileComment(batchId: batchId, attemptNumber: attemptNumber, completion: completion)
+        } catch {
+            completion(.failure(error))
         }
     }
 

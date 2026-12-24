@@ -244,6 +244,25 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(filePicker?.sources, [.files, .library, .camera, .documentScan])
     }
 
+    func test_pickFiles_whenOnlySoundIsAllowed_shouldStartWithTheRecorder() {
+        let a = Assignment.make(from: .make(allowed_extensions: [ "m4a", "mp3", "aac", "wav" ], name: "some name", submission_types: [ .online_upload ]))
+        presenter.pickFiles(for: a, selectedSubmissionTypes: [ .online_upload ])
+        let filePicker = (router.presented as? UINavigationController)?.viewControllers.first as? FilePickerViewController
+        XCTAssertEqual(filePicker?.sources, [.files, .audio])
+        XCTAssertEqual(filePicker?.startsWithRecorder, true)
+        XCTAssertEqual(filePicker?.maxFileCount, 1)
+        XCTAssertEqual(filePicker?.recordingName, "some name")
+    }
+
+    func test_pickFiles_whenSoundIsOneOfTheAllowedTypes_shouldOfferTheRecorder() {
+        let a = Assignment.make(from: .make(allowed_extensions: [ "txt", "m4a" ], submission_types: [ .online_upload ]))
+        presenter.pickFiles(for: a, selectedSubmissionTypes: [ .online_upload ])
+        let filePicker = (router.presented as? UINavigationController)?.viewControllers.first as? FilePickerViewController
+        XCTAssertEqual(filePicker?.sources, [.files, .audio])
+        XCTAssertEqual(filePicker?.startsWithRecorder, false)
+        XCTAssertEqual(filePicker?.maxFileCount, .max)
+    }
+
     func testPickMediaRecordings() {
         let a = Assignment.make(from: .make(allowed_extensions: [], submission_types: [ .online_upload, .media_recording ]))
         presenter.pickFiles(for: a, selectedSubmissionTypes: [ .media_recording ])

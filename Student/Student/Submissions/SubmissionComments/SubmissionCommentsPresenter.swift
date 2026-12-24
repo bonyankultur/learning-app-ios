@@ -105,19 +105,11 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
     }
 
     func addMediaComment(type: MediaCommentType, url: URL) {
-        UploadMediaComment(
-            env: env,
-            courseID: context.id,
-            assignmentID: assignmentID,
-            userID: userID,
-            isGroup: assignment.first?.gradedIndividually == false,
-            type: type,
-            url: url,
-            attempt: attempt
-        ).fetch { [weak self] comment, error in
-            if error != nil || comment == nil {
-                self?.view?.showError(error ?? NSError.instructureError(String(localized: "Could not save the comment", bundle: .student)))
-            }
+        // Our Canvas has no media service, so a recorded comment is sent as an attached file.
+        do {
+            addFileComment(batchID: try env.uploadManager.addRecordedComment(type: type, url: url))
+        } catch {
+            view?.showError(error)
         }
     }
 

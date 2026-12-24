@@ -284,11 +284,17 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
             filePicker.sources.append(.documentScan)
         }
 
-        if isMediaRecording { filePicker.sources.append(.audio) }
+        // Our Canvas has no media service, so a recording is handed in as a normal file.
+        let takesSound = allowedUTIs.contains { $0.isAudio }
+        let takesOnlySound = !isMediaRecording && takesSound && allowedUTIs.allSatisfy { $0.isAudio }
+        if isMediaRecording || takesSound { filePicker.sources.append(.audio) }
+        filePicker.recordingName = assignment.name
+        filePicker.startsWithRecorder = takesOnlySound
         filePicker.utis = allowedUTIs
         filePicker.mediaTypes = mediaTypes
         filePicker.delegate = self
-        filePicker.maxFileCount = isMediaRecording ? 1 : Int.max
+        // With one file the picker hands in at once, so "Send" in the recorder is the only step.
+        filePicker.maxFileCount = isMediaRecording || takesOnlySound ? 1 : Int.max
         let nav = UINavigationController(rootViewController: filePicker)
         nav.modalPresentationStyle = .formSheet
         show(nav)

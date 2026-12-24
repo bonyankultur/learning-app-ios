@@ -62,6 +62,22 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
         recordButton?.accessibilityLabel = String(localized: "Start recording", bundle: .core)
         sendButton?.setTitle(String(localized: "Send", bundle: .core), for: .normal)
         stopButton?.accessibilityLabel = String(localized: "Stop recording", bundle: .core)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(audioSessionInterrupted(_:)),
+            name: AVAudioSession.interruptionNotification,
+            object: nil
+        )
+    }
+
+    /// A phone call ends the recording. Keep what is recorded, so that the person can listen, send it or start again.
+    @objc func audioSessionInterrupted(_ notification: Notification) {
+        let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+        guard type == AVAudioSession.InterruptionType.began.rawValue else { return }
+        performUIUpdate { [weak self] in
+            guard let self, recorder != nil else { return }
+            stop()
+        }
     }
 
     @IBAction func record(_ sender: UIButton) {

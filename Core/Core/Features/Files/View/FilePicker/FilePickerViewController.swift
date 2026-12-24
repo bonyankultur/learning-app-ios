@@ -84,6 +84,10 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     public var mediaTypes: [String] = [UTType.movie.identifier, UTType.image.identifier]
     public var batchID = ""
     public var maxFileCount = Int.max
+    /// The name that a recording gets as a file.
+    public var recordingName: String?
+    /// Opens the recorder at once, for an assignment that only takes sound.
+    public var startsWithRecorder = false
 
     private var isUploadInProgress = false
 
@@ -151,6 +155,14 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     open override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.navigationBar.useModalStyle()
+    }
+
+    open override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Only once: this screen appears again after the recorder. It then shows the progress, or the retry button after a failed upload.
+        guard startsWithRecorder else { return }
+        startsWithRecorder = false
+        if files.isEmpty { select(source: .audio) }
     }
 
     func update() {
@@ -290,7 +302,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
                 audioRecorder.delegate = self
                 audioRecorder.view.backgroundColor = .backgroundLightest
                 audioRecorder.modalPresentationStyle = .formSheet
-                self.env.router.show(audioRecorder, from: self, options: .modal())
+                // A swipe down must not throw the recording away.
+                self.env.router.show(audioRecorder, from: self, options: .modal(isDismissable: false))
             }
         case .documentScan:
             #if !targetEnvironment(simulator)
@@ -310,7 +323,11 @@ extension FilePickerViewController: AudioRecorderDelegate {
     }
 
     public func send(_ controller: AudioRecorderViewController, url: URL) {
-        controller.dismiss(animated: true, completion: { [weak self] in self?.add(url, source: .audio) })
+        controller.dismiss(animated: true, completion: { [weak self] in
+            guard let self else { return }
+            let file = recordingName.map { RecordingFile.rename(url, to: $0) } ?? url
+            add(file, source: .audio)
+        })
     }
 }
 

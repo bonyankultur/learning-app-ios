@@ -151,6 +151,18 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertNil(router.presented)
     }
 
+    func test_viewDidAppear_whenStartsWithRecorder_shouldShowTheRecorderOnlyOnce() {
+        controller.startsWithRecorder = true
+        controller.view.layoutIfNeeded()
+
+        controller.viewDidAppear(false)
+        XCTAssertEqual(router.presented is AudioRecorderViewController, true)
+        XCTAssertEqual(router.calls.count, 1)
+
+        controller.viewDidAppear(false)
+        XCTAssertEqual(router.calls.count, 1)
+    }
+
     func testRemoveFile() {
         let url = URL.Directories.temporary.appendingPathComponent("FilePickerViewControllerTests-document.txt")
         controller.view.layoutIfNeeded()
