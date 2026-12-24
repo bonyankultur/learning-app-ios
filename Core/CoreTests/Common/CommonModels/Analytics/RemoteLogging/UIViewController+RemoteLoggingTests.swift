@@ -22,15 +22,15 @@ import XCTest
 class UIViewControllerLoggingTests: CoreTestCase {
 
     func testAnalyticsClassName() {
-        let courseListView = CoreHostingController(PandaGallery())
+        let courseListView = CoreHostingController(SearchNoMatchView())
 
         XCTAssertEqual((nil as UIViewController?).loggableName, "unknown")
         XCTAssertEqual(ProfileSettingsViewController().loggableName, "ProfileSettingsViewController")
-        XCTAssertEqual(courseListView.loggableName, "PandaGallery")
-        XCTAssertEqual(UINavigationController(rootViewController: courseListView).loggableName, "PandaGallery")
+        XCTAssertEqual(courseListView.loggableName, "SearchNoMatchView")
+        XCTAssertEqual(UINavigationController(rootViewController: courseListView).loggableName, "SearchNoMatchView")
 
         let splitView = UISplitViewController()
         splitView.viewControllers = [UINavigationController(rootViewController: courseListView)]
-        XCTAssertEqual(splitView.loggableName, "PandaGallery")
+        XCTAssertEqual(splitView.loggableName, "SearchNoMatchView")
     }
 }

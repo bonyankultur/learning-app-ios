@@ -19,22 +19,11 @@
 import UIKit
 
 public class EmptyViewController: UIViewController {
-    let logoImageView = UIImageView(image: .instructureLine)
     public var navBarStyle: UINavigationBar.Style = .global
 
     public override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
-
-        view.addSubview(logoImageView)
-        logoImageView.tintColor = .textDark
-        logoImageView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            logoImageView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
-            logoImageView.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
-            logoImageView.widthAnchor.constraint(equalTo: view.safeAreaLayoutGuide.widthAnchor, multiplier: 0.2),
-            logoImageView.heightAnchor.constraint(equalTo: logoImageView.widthAnchor)
-        ])
     }
 
     public override func viewWillAppear(_ animated: Bool) {

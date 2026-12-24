@@ -22,11 +22,9 @@ public struct GetUserSettings: APIUseCase {
     public typealias Model = UserSettings
 
     private let userID: String
-    private let shouldSaveAnalyticsApiKey: Bool
 
-    public init(userID: String = "self", shouldSaveAnalyticsApiKey: Bool = false) {
+    public init(userID: String = "self") {
         self.userID = userID
-        self.shouldSaveAnalyticsApiKey = shouldSaveAnalyticsApiKey
     }
 
     public var cacheKey: String? {
@@ -45,21 +43,5 @@ public struct GetUserSettings: APIUseCase {
         guard let response else { return }
 
         UserSettings.save(response, in: client)
-
-        if shouldSaveAnalyticsApiKey, let pendoApiKey = response.pendoApiKey?.nilIfEmpty {
-            Analytics.shared.handler?.storePendoApiKey(pendoApiKey)
-        }
-    }
-}
-
-private extension APIUserSettings {
-    var pendoApiKey: String? {
-        guard let app = AppEnvironment.shared.app else { return nil }
-
-        return switch app {
-        case .student, .horizon: pendo_mobile_student_api_key
-        case .teacher: pendo_mobile_teacher_api_key
-        case .parent: pendo_mobile_parent_api_key
-        }
     }
 }

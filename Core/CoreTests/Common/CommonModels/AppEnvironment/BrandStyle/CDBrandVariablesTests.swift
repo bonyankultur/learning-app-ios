@@ -41,15 +41,14 @@ class CDBrandVariablesTests: CoreTestCase {
             headerImageData: UIImage.addImageLine.pngData(),
             in: databaseClient
         )
-        let defaultImage = UIImage(named: "defaultHeaderImage", in: .core, compatibleWith: nil)
         XCTAssertEqual(Brand.shared.primary.hexString, UIColor.textInfo.hexString)
-        XCTAssertEqual(Brand.shared.headerUIImage, defaultImage)
+        XCTAssertEqual(Brand.shared.headerUIImage, nil)
 
         // WHEN
         testee.applyBrandTheme()
 
         // THEN
         XCTAssertEqual(Brand.shared.primary.hexString, "#ff0000")
-        XCTAssertNotEqual(Brand.shared.headerUIImage, defaultImage)
+        XCTAssertNotEqual(Brand.shared.headerUIImage, nil)
     }
 }

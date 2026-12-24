@@ -19,7 +19,6 @@
 import AVKit
 import Combine
 import Core
-import Firebase
 import SafariServices
 import UIKit
 import UserNotifications
@@ -42,7 +41,6 @@ class ParentAppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         LoginSession.migrateSessionsToBeAccessibleWhenDeviceIsLocked()
-        setupFirebase()
         Analytics.shared.handler = analyticsHandler
         CacheManager.resetAppIfNecessary()
         #if DEBUG
@@ -72,10 +70,6 @@ class ParentAppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        if analyticsHandler.handlePendoPairingModeUrl(url: url) {
-            return true
-        }
-
         if url.scheme == "canvas-parent" {
             environment.router.route(to: url, from: topMostViewController()!, options: .modal(.fullScreen, embedInNav: true, addDoneButton: true))
         }
@@ -183,26 +177,6 @@ class ParentAppDelegate: UIResponder, UIApplicationDelegate {
             .eraseToAnyPublisher()
 
     }
-
-    // similar methods exist in all other app delegates
-    // please be sure to update there as well
-    // We can't move this to Core as it would require setting up
-    // Cocoapods for Core to pull in Firebase
-    func configureRemoteConfig() {
-        let remoteConfig = RemoteConfig.remoteConfig()
-        remoteConfig.fetch(withExpirationDuration: 0) { _, _ in
-            remoteConfig.activate { _, _ in
-                let keys = remoteConfig.allKeys(from: .remote)
-                for key in keys {
-                    guard let feature = ExperimentalFeature(rawValue: key) else { continue }
-                    let value = remoteConfig.configValue(forKey: key).boolValue
-                    feature.isEnabled = value
-                    Firebase.Crashlytics.crashlytics().setCustomValue(value, forKey: feature.userDefaultsKey)
-//                    Analytics.setUserProperty(value ? "YES" : "NO", forName: feature.rawValue)
-                }
-            }
-        }
-    }
 }
 
 extension ParentAppDelegate: LoginDelegate {
@@ -306,35 +280,9 @@ extension ParentAppDelegate {
             let error = error as NSError
             error.showAlert(from: controller)
             if error.shouldRecordInCrashlytics {
-                Firebase.Crashlytics.crashlytics().record(error: error)
+                RemoteLogger.shared.logError(name: "\(error.domain) \(error.code)", reason: error.localizedDescription)
             }
         } }
-    }
-}
-
-// MARK: Crashlytics
-
-extension ParentAppDelegate {
-
-    @objc func setupFirebase() {
-        guard !testing else { return }
-        if FirebaseOptions.defaultOptions()?.apiKey != nil {
-            FirebaseApp.configure()
-            configureRemoteConfig()
-            RemoteLogger.shared.handler = self
-        }
-    }
-}
-
-extension ParentAppDelegate: RemoteLogHandler {
-
-    func handleBreadcrumb(_ name: String) {
-        Firebase.Crashlytics.crashlytics().log(name)
-    }
-
-    func handleError(_ name: String, reason: String) {
-        let model = ExceptionModel(name: name, reason: reason)
-        Firebase.Crashlytics.crashlytics().record(exceptionModel: model)
     }
 }
 

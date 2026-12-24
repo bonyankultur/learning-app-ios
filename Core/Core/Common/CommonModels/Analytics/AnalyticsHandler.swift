@@ -36,12 +36,7 @@ public protocol AnalyticsHandler: AnyObject {
 
     func handleEvent(_ name: String, parameters: [String: Any]?)
 
-    func storePendoApiKey(_ apiKey: String)
-
-    /// Checks `url` for Pendo Pairing Mode scheme.
-    /// If that applies, enters the app into Pendo Pairing Mode, and returns true.
-    /// Otherwise does nothing and returns false.
-    func handlePendoPairingModeUrl(url: URL) -> Bool
+    func handleScreenView(_ name: String, attributes: [String: String], duration: TimeInterval)
 }
 
 extension AnalyticsHandler {
@@ -57,7 +52,7 @@ extension AnalyticsHandler {
 extension AnalyticsHandler where Self == AnalyticsHandlerLive {
     public static func live(environment: AppEnvironment) -> AnalyticsHandlerLive {
         .init(
-            analyticsTracker: .init(pendoApiKey: environment.pendoApiKey),
+            analyticsTracker: Analytics.tracker,
             consentInteractorProvider: { .live(environment: $0) }
         )
     }
@@ -65,12 +60,10 @@ extension AnalyticsHandler where Self == AnalyticsHandlerLive {
 
 public final class AnalyticsHandlerLive: @MainActor AnalyticsHandler {
 
-    // This is always created at user login even if tracking is disabled.
-    // (The actual tracking is of course disabled in that case.)
-    // Pendo setup can only be called once during the application lifecycle,
-    // and the related flag is stored in `analyticsTracker.isSetupCalled`.
-    // That's why this is not an optional and cleared out when not needed for the given user.
-    private let analyticsTracker: PendoAnalyticsTracker
+    private let analyticsTracker: AnalyticsTracker?
+
+    // Checked here and not in the tracker, so that no receiver can forget the user's choice.
+    private var isSessionInProgress = false
 
     // The interactor is created only when it's actually needed, so it uses
     // the environment after it's already set up for the logged in user.
@@ -80,7 +73,7 @@ public final class AnalyticsHandlerLive: @MainActor AnalyticsHandler {
     private var consentInteractor: AnalyticsConsentInteractor?
 
     public init(
-        analyticsTracker: PendoAnalyticsTracker,
+        analyticsTracker: AnalyticsTracker?,
         consentInteractorProvider: @escaping (AppEnvironment) -> AnalyticsConsentInteractor
     ) {
         self.analyticsTracker = analyticsTracker
@@ -92,31 +85,19 @@ public final class AnalyticsHandlerLive: @MainActor AnalyticsHandler {
         environment: AppEnvironment,
         sessionStartCompletion: @escaping () -> Void
     ) -> AnyPublisher<Void, Error> {
+        // Without a receiver there is nothing to ask the user about.
+        guard analyticsTracker != nil else {
+            return Publishers.typedJust(()).receive(on: DispatchQueue.main).eraseToAnyPublisher()
+        }
+
         consentInteractor = consentInteractorProvider(environment)
 
-        // Ensure pageview tracking is disabled (clears any leftover from previous user)
-        PageViewEventController.instance.endTracking()
-
-        return getUserSettings(environment: environment)
-            .flatMap { [weak self] in
-                self?.isTrackingEnabled() ?? Publishers.noInstanceFailure()
-            }
+        return isTrackingEnabled()
             .receive(on: DispatchQueue.main)
             .map { [weak self] isEnabled in
                 self?.handleConsentChange(to: isEnabled, sessionStartCompletion: sessionStartCompletion)
             }
             .eraseToAnyPublisher()
-    }
-
-    /// This populates `analyticsTracker.pendoApiKey` directly.
-    private func getUserSettings(environment: AppEnvironment) -> AnyPublisher<Void, Error> {
-        ReactiveStore(
-            useCase: GetUserSettings(shouldSaveAnalyticsApiKey: true),
-            backgroundEnv: environment
-        )
-        .getEntities(ignoreCache: true)
-        .mapToVoid()
-        .eraseToAnyPublisher()
     }
 
     private func isTrackingEnabled() -> AnyPublisher<Bool, Error> {
@@ -128,7 +109,7 @@ public final class AnalyticsHandlerLive: @MainActor AnalyticsHandler {
             return Publishers.typedJust(false)
         }
 
-        return consentInteractor.getTrackingPolicy(ignoreCache: false)
+        return consentInteractor.getTrackingPolicy(ignoreCache: true)
             .receive(on: DispatchQueue.main)
             .flatMap { [weak self] trackingPolicy -> AnyPublisher<Bool, Error> in
                 guard let self else { return Publishers.noInstanceFailure() }
@@ -160,48 +141,27 @@ public final class AnalyticsHandlerLive: @MainActor AnalyticsHandler {
 
     @MainActor
     public func endTracking() {
-        analyticsTracker.endSession()
-        PageViewEventController.instance.flushEventsAndEndTracking()
+        isSessionInProgress = false
+        analyticsTracker?.endSession()
     }
 
     @MainActor
     public func handleConsentChange(to isAnalyticsEnabled: Bool, sessionStartCompletion: @escaping () -> Void) {
+        isSessionInProgress = isAnalyticsEnabled
         if isAnalyticsEnabled {
-            analyticsTracker.startSession(completion: sessionStartCompletion)
+            analyticsTracker?.startSession(completion: sessionStartCompletion)
         } else {
-            analyticsTracker.endSession()
+            analyticsTracker?.endSession()
         }
-
-        // This is internal-only tracking, it is always enabled
-        PageViewEventController.instance.startTracking()
     }
 
     public func handleEvent(_ name: String, parameters: [String: Any]?) {
-        analyticsTracker.track(name, properties: parameters)
+        guard isSessionInProgress else { return }
+        analyticsTracker?.track(name, parameters: parameters)
     }
 
-    public func storePendoApiKey(_ apiKey: String) {
-        analyticsTracker.storeApiKey(apiKey)
-    }
-
-    public func handlePendoPairingModeUrl(url: URL) -> Bool {
-        if url.scheme?.range(of: "pendo") != nil {
-            analyticsTracker.initManager(with: url)
-            return true
-        }
-
-        return false
-    }
-}
-
-private extension AppEnvironment {
-    var pendoApiKey: String? {
-        guard let app else { return nil }
-
-        return switch app {
-        case .student, .horizon: Secret.studentPendoApiKey.string
-        case .teacher: Secret.teacherPendoApiKey.string
-        case .parent: Secret.parentPendoApiKey.string
-        }
+    public func handleScreenView(_ name: String, attributes: [String: String], duration: TimeInterval) {
+        guard isSessionInProgress else { return }
+        analyticsTracker?.trackScreen(name, attributes: attributes, duration: duration)
     }
 }

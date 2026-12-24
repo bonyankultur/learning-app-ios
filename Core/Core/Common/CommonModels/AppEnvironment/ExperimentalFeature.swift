@@ -38,7 +38,7 @@ public enum ExperimentalFeature: String, CaseIterable, Codable {
 
     public var isEnabled: Bool {
         get {
-            // If there are no saved values for K5 mode we return true by default. Debug builds without Firebase feature flag fetch will have this enabled.
+            // If there are no saved values for K5 mode we return true by default. No service changes these values from outside.
             if self == .K5Dashboard, Self.sharedUserDefaults.object(forKey: userDefaultsKey) == nil {
                 return true
             }

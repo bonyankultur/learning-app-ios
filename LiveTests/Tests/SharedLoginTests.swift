@@ -62,10 +62,10 @@ final class SharedLoginTests: XCTestCase {
         keepPicture("1-first-page")
 
         if parentCoursesTab.exists {
-            open(app.staticTexts, named: "Kurs 1", picture: "2-course")
+            open(app.staticTexts, named: "Quran", picture: "2-course")
         } else {
-            open(app.buttons.matching(identifier: "Dashboard.HomeroomCard.homeroomButton"), named: "Klass 6", picture: "2-class")
-            open(app.buttons.matching(identifier: "HomeroomDetails.courseButton"), named: "Kurs 1", picture: "3-course")
+            open(app.buttons.matching(identifier: "Dashboard.HomeroomCard.homeroomButton"), named: "Senior 6", picture: "2-class")
+            open(app.buttons.matching(identifier: "HomeroomDetails.courseButton"), named: "Quran", picture: "3-course")
         }
     }
 

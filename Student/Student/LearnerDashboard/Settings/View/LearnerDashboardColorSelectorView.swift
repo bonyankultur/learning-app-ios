@@ -17,7 +17,6 @@
 //
 
 import SwiftUI
-import HorizonUI
 import Core
 
 struct LearnerDashboardColorSelectorView: View {

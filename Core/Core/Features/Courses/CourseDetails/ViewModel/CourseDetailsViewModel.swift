@@ -242,7 +242,8 @@ public class CourseDetailsViewModel: ObservableObject {
             return tab.toCellViewModel(attendanceToolID: attendanceToolID, course: course, cellSelectionAction: selectionCallback)
         }
 
-        if permissions.first?.useStudentView == true {
+        // Student View opens the upstream maker's other app. A school with its own app has only this one.
+        if permissions.first?.useStudentView == true, SchoolLogin.current == nil {
             let studentViewCellModel = StudentViewCellViewModel(course: course)
             cellViewModels.append(studentViewCellModel)
         }
@@ -265,11 +266,8 @@ public class CourseDetailsViewModel: ObservableObject {
     private func handleAttendanceToolResponse(_ tools: [CourseNavigationTool]) {
         attendanceToolRequest = nil
         let attendanceTool = tools.first {
-            let attendancePatterns = ["rollcall.instructure.com", "rollcall.beta.instructure.com"]
-            if let urlString = $0.url?.absoluteString {
-                return attendancePatterns.contains(where: urlString.contains)
-            }
-            return false
+            guard let host = SchoolLogin.current?.attendanceURL?.host() else { return false }
+            return $0.url?.absoluteString.contains(host) == true
         }
         attendanceToolID =  attendanceTool?.id
         performUIUpdate {

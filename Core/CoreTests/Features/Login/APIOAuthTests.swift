@@ -21,12 +21,6 @@ import TestsFoundation
 @testable import Core
 
 class APIOAuthTests: CoreTestCase {
-    func testGetMobileVerifyRequest() {
-        XCTAssertEqual(GetMobileVerifyRequest(domain: "cgnu").path, "https://sso.canvaslms.com/api/v1/mobile_verify.json")
-        XCTAssertEqual(GetMobileVerifyRequest(domain: "cgnu").queryItems, [
-            URLQueryItem(name: "domain", value: "cgnu")
-        ])
-    }
 
     func testPostLoginOAuthRequestCode() {
         let client = APIVerifyClient(authorized: true, base_url: URL(string: "https://cgnuonline-eniversity.edu"), client_id: "cgnu", client_secret: "dna evidence")

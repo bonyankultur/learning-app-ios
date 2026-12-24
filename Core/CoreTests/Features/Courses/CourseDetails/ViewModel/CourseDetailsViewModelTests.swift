@@ -47,7 +47,7 @@ class CourseDetailsViewModelTests: CoreTestCase {
                                               context_id: "course_1",
                                               course_navigation: nil,
                                               name: "attendance",
-                                              url: URL(string: "rollcall.instructure.com")!)
+                                              url: URL(string: "rollcall.some.domain.com")!)
                                     ])
         toolsRequest.suspend()
 

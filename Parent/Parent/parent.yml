@@ -19,12 +19,6 @@ targets:
     dependencies:
       - package: InstUI
       - package: PSPDFKit
-      - package: Pendo
-      - package: Firebase
-        products: 
-        - FirebaseCore
-        - FirebaseCrashlytics
-        - FirebaseRemoteConfig
       - target: Core/Core
     preBuildScripts:
       - path: ../../scripts/xcode-build-phases/swiftLint.sh
@@ -32,16 +26,6 @@ targets:
         basedOnDependencyAnalysis: false
         inputFiles:
           - $(SRCROOT)/.swiftlint.yml
-    postBuildScripts:
-      - path: ../../scripts/xcode-build-phases/uploadDSYMs.sh
-        name: Upload dSYMs to Firebase
-        basedOnDependencyAnalysis: false
-        inputFiles:
-          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}
-          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}
-          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist
-          - $(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)
   ParentKit:
     # The same screens as a building block for the Student app, without this app's own start code.
     type: framework
@@ -67,12 +51,6 @@ targets:
     dependencies:
       - package: InstUI
       - package: PSPDFKit
-      - package: Pendo
-      - package: Firebase
-        products:
-        - FirebaseCore
-        - FirebaseCrashlytics
-        - FirebaseRemoteConfig
       - target: Core/Core
 schemes:
   Parent:

@@ -57,7 +57,7 @@ struct GlobalAnnouncementCardView: View {
         ZStack {
             Brand.shared.headerImageBackground.asColor
 
-            Brand.shared.headerImage
+            (Brand.shared.headerImage ?? .announcementLine)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .accessibilityHidden(true)

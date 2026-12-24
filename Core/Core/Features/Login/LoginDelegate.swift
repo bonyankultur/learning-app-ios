@@ -20,7 +20,6 @@ import UIKit
 
 public protocol LoginDelegate: AnyObject {
     var supportsCanvasNetwork: Bool { get }
-    var helpURL: URL? { get }
     var whatsNewURL: URL? { get }
     var findSchoolButtonTitle: String { get }
 
@@ -36,7 +35,6 @@ public protocol LoginDelegate: AnyObject {
 
 public extension LoginDelegate {
     var supportsCanvasNetwork: Bool { true }
-    var helpURL: URL? { URL(string: "https://community.instructure.com/en/kb/articles/662717-where-do-i-find-my-institutions-url-to-access-canvas") }
     var whatsNewURL: URL? { nil }
     var findSchoolButtonTitle: String { String(localized: "Find my school", bundle: .core) }
 

@@ -27,16 +27,12 @@ public class GetGlobalNavExternalToolsPlacements: CollectionUseCase {
     public let scope: Scope
 
     public init(enrollment: HelpLinkEnrollment) {
-        scope = Scope(predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
-            NSPredicate(
-                format: "%K == %@",
-                #keyPath(ExternalToolLaunchPlacement.locationRaw),
-                ExternalToolLaunchPlacementLocation.global_navigation.rawValue
-            ),
-            NSCompoundPredicate(
-                orPredicateWithSubpredicates: enrollment.allowedGlobalLTIDomains.map { $0.matchPredicate }
-            )
-        ]), orderBy: #keyPath(ExternalToolLaunchPlacement.title), naturally: true)
+        // The upstream app shows only its maker's own tools here. This app shows the tools that the school installs.
+        scope = Scope(predicate: NSPredicate(
+            format: "%K == %@",
+            #keyPath(ExternalToolLaunchPlacement.locationRaw),
+            ExternalToolLaunchPlacementLocation.global_navigation.rawValue
+        ), orderBy: #keyPath(ExternalToolLaunchPlacement.title), naturally: true)
     }
 
     public func write(response: [APIExternalToolLaunch]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
@@ -59,37 +55,5 @@ public class GetGlobalNavExternalToolsPlacements: CollectionUseCase {
                 model.url = placement.url
             }
         }
-    }
-}
-
-public extension HelpLinkEnrollment {
-
-    var allowedGlobalLTIDomains: [LTIDomain] {
-        switch self {
-        case .observer:
-            return [.masteryConnect]
-        case .teacher, .student, .admin:
-            return [.studio, .gauge, .masteryConnect, .eportfolio]
-        default:
-            return [.studio, .gauge]
-        }
-    }
-}
-
-private extension LTIDomain {
-
-    var matchPredicate: NSPredicate {
-        let format: String
-        switch self {
-        case .eportfolio:
-            // This is to include sub-domains that has region-specific prefix.
-            // Like `iad.` in this domain `iad.portfolio.instructure.com` which
-            // represents `US-East` region.
-            format = "%K CONTAINS[c] %@"
-        case .studio, .gauge, .masteryConnect:
-            format = "%K == %@"
-        }
-
-        return NSPredicate(format: format, #keyPath(ExternalToolLaunchPlacement.domain), rawValue)
     }
 }

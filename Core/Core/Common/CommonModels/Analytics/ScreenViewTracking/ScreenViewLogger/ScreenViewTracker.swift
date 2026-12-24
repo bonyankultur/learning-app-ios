@@ -42,7 +42,7 @@ class ScreenViewTrackerLive: ScreenViewTracker {
             return
         }
         let duration = Clock.now.timeIntervalSince(startDate)
-        PageViewEventController.instance.logPageView(parameters.eventName, attributes: parameters.attributes, eventDurationInSeconds: duration)
+        Analytics.shared.logScreenView(parameters.eventName, attributes: parameters.attributes, duration: duration)
     }
 
 }

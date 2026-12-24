@@ -48,17 +48,17 @@ class AboutInfoEntryTests: XCTestCase {
 
     func testAppEntryWithParentApp() {
         let testee = AboutInfoEntry.app(.parent)
-        XCTAssertEqual(testee.label, "Canvas Parent")
+        XCTAssertEqual(testee.label, Bundle.main.displayName)
     }
 
     func testAppEntryWithStudentApp() {
         let testee = AboutInfoEntry.app(.student)
-        XCTAssertEqual(testee.label, "Canvas")
+        XCTAssertEqual(testee.label, Bundle.main.displayName)
     }
 
     func testAppEntryWithTeacherApp() {
         let testee = AboutInfoEntry.app(.teacher)
-        XCTAssertEqual(testee.label, "Canvas Teacher")
+        XCTAssertEqual(testee.label, Bundle.main.displayName)
     }
 
     // MARK: - Domain

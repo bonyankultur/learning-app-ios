@@ -109,9 +109,6 @@ public struct DeveloperMenuView: View {
             DeveloperMenuItem("Website Preview") {
                 router.route(to: "/dev-menu/website-preview", from: controller, options: .modal(.fullScreen, embedInNav: true, addDoneButton: true))
             },
-            DeveloperMenuItem("Panda Gallery") {
-                router.route(to: "/dev-menu/pandas", from: controller)
-            },
             DeveloperMenuItem("SnackBar Test") {
                 router.route(to: "/dev-menu/snackbar", from: controller, options: .modal(.fullScreen, embedInNav: true, addDoneButton: true))
             },
@@ -125,10 +122,6 @@ public struct DeveloperMenuView: View {
             },
             DeveloperMenuItem("View Logs") {
                 router.route(to: "/logs", from: controller)
-            },
-            DeveloperMenuItem("PendoID\n\(env.pendoID ?? "N/A")", icon: .toClipboard) {
-                UIPasteboard.general.string = env.pendoID
-                snackBarViewModel.showSnack("PendoID copied to clipboard.")
             },
             DeveloperMenuItem("App Directory\n\(appDir)", icon: .toClipboard) {
                 UIPasteboard.general.string = appDir

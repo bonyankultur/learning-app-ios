@@ -24,6 +24,7 @@ public protocol RemoteLogHandler: AnyObject {
 }
 
 /// This entity encapsulates methods that log debug data for developers to make crash / error debugging easier.
+/// This copy sets no `handler`, so nothing leaves the phone. A crash service of our own can be connected there.
 public struct RemoteLogger {
     public static var shared: RemoteLogger = RemoteLogger()
 
@@ -53,10 +54,10 @@ public struct RemoteLogger {
         handler?.handleBreadcrumb(message)
     }
 
-    /// Use this method to report errors to Crashlytics.
+    /// Use this method to report errors to the connected crash service.
     ///
     /// - parameters:
-    ///    - name: The name of the error type. Errors with the same name will be grouped on Crashlytics to a single error entry.
+    ///    - name: The name of the error type. Errors with the same name should be grouped to a single error entry.
     ///    - reason: The arbitrary error reason.
     public func logError(name: String, reason: String? = nil) {
         let reason = reason ?? "Unknown reason."

@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Canvas</string>
+	<string>Learning App</string>
 	<key>CFBundleExecutable</key>
 	<string>${EXECUTABLE_NAME}</string>
 	<key>CFBundleIdentifier</key>
@@ -25,7 +25,7 @@
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleSpokenName</key>
-	<string>Canvas</string>
+	<string>Learning App</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -34,14 +34,6 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>canvas-courses</string>
-			</array>
-		</dict>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>db-awibvnhurx8gsox</string>
 			</array>
 		</dict>
 		<dict>
@@ -56,63 +48,21 @@
 				<string>canvas-student</string>
 			</array>
 		</dict>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLName</key>
-			<string>pendo-pairing-student</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>pendo-889d43f7</string>
-			</array>
-		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
-	<key>FirebaseAutomaticScreenReportingEnabled</key>
-	<false/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<true/>
 	<key>ITSEncryptionExportComplianceCode</key>
 	<string>7bb091ae-4a93-44ec-bb77-ff69e62c1f50</string>
 	<key>LSApplicationCategoryType</key>
 	<string></string>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>dbapi-1</string>
-		<string>dbapi-3</string>
-	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSExceptionDomains</key>
-		<dict>
-			<key>canvas-web.inseng.test</key>
-			<dict>
-				<key>NSExceptionAllowsInsecureHTTPLoads</key>
-				<true/>
-			</dict>
-			<key>docker</key>
-			<dict>
-				<key>NSExceptionAllowsInsecureHTTPLoads</key>
-				<true/>
-				<key>NSIncludesSubdomains</key>
-				<true/>
-			</dict>
-			<key>localhost</key>
-			<dict>
-				<key>NSExceptionAllowsInsecureHTTPLoads</key>
-				<true/>
-			</dict>
-		</dict>
-	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Attach photos and videos to messages and discussion posts or turn them in as assignment submissions.</string>
 	<key>NSCrossWebsiteTrackingUsageDescription</key>
-	<string>Canvas uses cookies to load media embedded in rich content.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Help us find schools near you.</string>
+	<string>The app uses cookies to load media embedded in rich content.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Attach audio recordings to messages and discussion posts or turn them in as assignment submissions.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
@@ -166,7 +116,5 @@
 	<true/>
 	<key>PRNumber</key>
 	<string></string>
-	<key>VersionName</key>
-	<string>Innovative Panda</string>
 </dict>
 </plist>

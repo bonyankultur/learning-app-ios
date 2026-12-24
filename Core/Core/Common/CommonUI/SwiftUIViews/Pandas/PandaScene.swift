@@ -1,6 +1,6 @@
 //
-// This file is part of Canvas.
-// Copyright (C) 2022-present  Instructure, Inc.
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -18,26 +18,75 @@
 
 import SwiftUI
 
+/// The plain icon above the text of an empty or a failed screen.
+///
+/// The upstream app shows its mascot here. The picture is not ours, so only the names of the types are left. They stay,
+/// because many screens use them, and an update from upstream must stay easy.
 public protocol PandaScene {
-    /** The name of the scene is used to look up default background and foreground images. */
-    var name: String { get }
-    /** The offset of the background and foreground views from the center of the view. */
-    var offset: (background: CGSize, foreground: CGSize) { get }
-    /**
-     The total height of the scene. This value must be set in a way that if you add a background color to the panda view
-     then both the panda and the panda background should be inside the colored background and
-     there should be some spacing below the scene so the title text doesn't get too close to it.
-     */
-    var height: CGFloat { get }
-    var background: AnyView { get }
-    var foreground: AnyView { get }
-    var isParallaxDisabled: Bool { get }
+    var icon: Image? { get }
 }
 
-public extension PandaScene {
-    var backgroundFileName: String { "panda-\(name)-background" }
-    var foregroundFileName: String { "panda-\(name)-foreground" }
-    var foreground: AnyView { AnyView(BouncyImage(imageFileName: foregroundFileName)) }
-    var background: AnyView { AnyView(ImageBackground(scene: self)) }
-    var isParallaxDisabled: Bool { false }
+public struct ConferencesPanda: PandaScene {
+    public var icon: Image? { .coursesLine }
+    public init() {}
+}
+
+public struct DiscussionsPanda: PandaScene {
+    public var icon: Image? { .discussionLine }
+    public init() {}
+}
+
+public struct FilesPanda: PandaScene {
+    public var icon: Image? { .folderLine }
+    public init() {}
+}
+
+public struct GradesPanda: PandaScene {
+    public var icon: Image? { .gradebookLine }
+    public init() {}
+}
+
+public struct ModulesPanda: PandaScene {
+    public var icon: Image? { .moduleLine }
+    public init() {}
+}
+
+public struct NoResultsPanda: PandaScene {
+    public var icon: Image? { .warningLine }
+    public init() {}
+}
+
+public struct PagesPanda: PandaScene {
+    public var icon: Image? { .documentLine }
+    public init() {}
+}
+
+public struct PeoplePanda: PandaScene {
+    public var icon: Image? { .groupLine }
+    public init() {}
+}
+
+public struct QuizzesPanda: PandaScene {
+    public var icon: Image? { .quizLine }
+    public init() {}
+}
+
+public struct SpacePanda: PandaScene {
+    public var icon: Image? { .emptyLine }
+    public init() {}
+}
+
+public struct SuccessPanda: PandaScene {
+    public var icon: Image? { .completeLine }
+    public init() {}
+}
+
+public struct VacationPanda: PandaScene {
+    public var icon: Image? { .completeLine }
+    public init() {}
+}
+
+public struct HorizonPanda: PandaScene {
+    public var icon: Image? { nil }
+    public init() {}
 }

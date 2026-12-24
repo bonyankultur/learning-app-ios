@@ -408,10 +408,6 @@ let router = Router(routes: [
         ExperimentalFeaturesViewController()
     },
 
-    RouteHandler("/dev-menu/pandas") { _, _, _ in
-        CoreHostingController(PandaGallery())
-    },
-
     RouteHandler("/dev-menu/website-preview") { _, _, _ in
         CoreHostingController(WebSitePreviewView())
     },

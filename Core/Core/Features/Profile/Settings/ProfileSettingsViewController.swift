@@ -459,12 +459,14 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
             )
         }
 
-        section.rows.append(
-            Row(String(localized: "Privacy Policy", bundle: .core), isSupportedOffline: false, accessibilityTraits: .link) { [weak self] in
-                guard let self = self else { return }
-                env.router.route(to: "https://www.instructure.com/canvas/privacy/", from: self)
-            }
-        )
+        if let privacyURL = SchoolLogin.current?.privacyURL {
+            section.rows.append(
+                Row(String(localized: "Privacy Policy", bundle: .core), isSupportedOffline: false, accessibilityTraits: .link) { [weak self] in
+                    guard let self = self else { return }
+                    env.router.route(to: privacyURL, from: self)
+                }
+            )
+        }
 
         section.rows.append(
             Row(String(localized: "Terms of Use", bundle: .core), isSupportedOffline: false) { [weak self] in

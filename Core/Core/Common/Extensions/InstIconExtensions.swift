@@ -124,8 +124,6 @@ public extension UIImage {
     static var imageSolid: UIImage { UIImage(named: "imageSolid", in: .core, compatibleWith: nil)! }
     static var infoLine: UIImage { UIImage(named: "infoLine", in: .core, compatibleWith: nil)! }
     static var infoSolid: UIImage { UIImage(named: "infoSolid", in: .core, compatibleWith: nil)! }
-    static var instructureLine: UIImage { UIImage(named: "instructureLine", in: .core, compatibleWith: nil)! }
-    static var instructureSolid: UIImage { UIImage(named: "instructureSolid", in: .core, compatibleWith: nil)! }
     static var invitationLine: UIImage { UIImage(named: "invitationLine", in: .core, compatibleWith: nil)! }
     static var invitationSolid: UIImage { UIImage(named: "invitationSolid", in: .core, compatibleWith: nil)! }
     static var italicLine: UIImage { UIImage(named: "italicLine", in: .core, compatibleWith: nil)! }
@@ -398,8 +396,6 @@ public extension Image {
     static var imageSolid: Image { Image("imageSolid", bundle: .core) }
     static var infoLine: Image { Image("infoLine", bundle: .core) }
     static var infoSolid: Image { Image("infoSolid", bundle: .core) }
-    static var instructureLine: Image { Image("instructureLine", bundle: .core) }
-    static var instructureSolid: Image { Image("instructureSolid", bundle: .core) }
     static var invitationLine: Image { Image("invitationLine", bundle: .core) }
     static var invitationSolid: Image { Image("invitationSolid", bundle: .core) }
     static var italicLine: Image { Image("italicLine", bundle: .core) }

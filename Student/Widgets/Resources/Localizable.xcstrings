@@ -2846,7 +2846,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Canvas-widget för enskilt omdöme"
+            "value" : "Widget för ett omdöme"
           }
         },
         "sv-instk12" : {
@@ -3108,7 +3108,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Canvas att göra-widget"
+            "value" : "Widget för att göra"
           }
         },
         "sv-instk12" : {

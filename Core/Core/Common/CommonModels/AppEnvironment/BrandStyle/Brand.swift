@@ -22,7 +22,7 @@ import SwiftUI
 public struct Brand: Equatable {
 
     public var headerUIImage: UIImage?
-    public var headerImage: Image
+    public var headerImage: Image? { headerUIImage?.asImage }
     public var institutionLogo: URL?
 
     public var buttonPrimaryBackground: UIColor {
@@ -125,8 +125,7 @@ public struct Brand: Equatable {
         primary: UIColor?,
         institutionLogo: URL?
     ) {
-        self.headerUIImage = headerImage ?? UIImage(named: "defaultHeaderImage", in: .core, compatibleWith: nil)
-        self.headerImage = headerImage?.asImage ?? Image("defaultHeaderImage", bundle: .core)
+        self.headerUIImage = headerImage
         self.institutionLogo = institutionLogo
         self.buttonPrimaryBackgroundLight = buttonPrimaryBackground ?? .backgroundInfo
         self.buttonPrimaryTextLight = buttonPrimaryText != nil ? buttonPrimaryText!.ensureContrast(against: self.buttonPrimaryBackgroundLight) : .textLightest.variantForLightMode
@@ -244,11 +243,27 @@ public struct Brand: Equatable {
         }
     }
 
-    public func headerImageView() -> UIImageView {
-        let logoView = UIImageView(frame: CGRect(x: 0, y: 0, width: 44, height: 44))
+    /// As high as the bar allows, and as wide as the school's picture needs. The upstream app uses a square, which makes
+    /// a logo with a word too small to read.
+    public var headerImageSize: CGSize {
+        guard let size = headerUIImage?.size, size.height > 0 else { return CGSize(width: 44, height: 44) }
+        return CGSize(width: min(max(44, 44 * size.width / size.height), 160), height: 44)
+    }
+
+    /// The school's logo for a top bar. A school without a logo gets its name as text.
+    public func headerImageView() -> UIView {
+        guard let headerUIImage else {
+            let label = UILabel()
+            label.text = SchoolLogin.current?.name
+            label.font = .scaledNamedFont(.semibold16)
+            label.textColor = navTextColor
+            return label
+        }
+
+        let logoView = UIImageView(frame: CGRect(origin: .zero, size: headerImageSize))
         logoView.contentMode = .scaleAspectFit
-        logoView.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        logoView.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        logoView.heightAnchor.constraint(equalToConstant: headerImageSize.height).isActive = true
+        logoView.widthAnchor.constraint(equalToConstant: headerImageSize.width).isActive = true
         logoView.image = headerUIImage
         logoView.backgroundColor = headerImageBackground
         logoView.accessibilityElementsHidden = true
@@ -256,7 +271,6 @@ public struct Brand: Equatable {
         if #available(iOS 26, *) {
             logoView.layer.cornerRadius = 8
             logoView.clipsToBounds = true
-
         }
 
         return logoView

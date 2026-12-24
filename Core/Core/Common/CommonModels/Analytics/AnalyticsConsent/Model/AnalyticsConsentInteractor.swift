@@ -119,7 +119,7 @@ public class AnalyticsConsentInteractorLive: AnalyticsConsentInteractor {
     }
 
     private func getPreConsentTrackingPolicy(ignoreCache: Bool) -> AnyPublisher<TrackingPolicy, Error> {
-        if isMasqueareding {
+        if isMasqueareding || Analytics.tracker == nil {
             return Publishers.typedJust(.trackingDisabled)
         }
 

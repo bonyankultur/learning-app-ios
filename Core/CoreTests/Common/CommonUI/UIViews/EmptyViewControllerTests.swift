@@ -38,7 +38,6 @@ class EmptyViewControllerTests: CoreTestCase {
             XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, Brand.shared.navBackground.hexString)
         }
 
-        XCTAssertEqual(controller.view.subviews.count, 1)
-        XCTAssert(controller.view.subviews.first is UIImageView)
+        XCTAssertEqual(controller.view.subviews.count, 0)
     }
 }

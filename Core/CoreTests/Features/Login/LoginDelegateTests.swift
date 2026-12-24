@@ -32,7 +32,6 @@ class LoginDelegateTests: XCTestCase {
     func testDefaults() {
         let login = MockLogin()
         XCTAssertTrue(login.supportsCanvasNetwork)
-        XCTAssertNotNil(login.helpURL)
         XCTAssertNil(login.whatsNewURL)
         XCTAssertNoThrow(login.changeUser())
     }

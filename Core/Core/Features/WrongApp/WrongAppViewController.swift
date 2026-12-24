@@ -16,74 +16,48 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import UIKit
+import SwiftUI
 
-public class WrongAppViewController: UIViewController {
-    weak var delegate: LoginDelegate?
+/// Shown to a person who has no class or child here. The upstream app sends them to its other apps in the App Store.
+/// This app is the only one of the school, so the person can only log in as somebody else.
+public final class WrongAppViewController: UIViewController {
 
-    @IBOutlet var messageTitle: UILabel?
-    @IBOutlet var messageDescription: UILabel?
-    @IBOutlet var parentButton: WrongAppLinkView?
-    @IBOutlet var studentButton: WrongAppLinkView?
-    @IBOutlet var teacherButton: WrongAppLinkView?
-    @IBOutlet var loginButton: UIButton?
-    @IBOutlet var canvasGuidesButton: UIButton?
+    private weak var delegate: LoginDelegate?
 
     public static func create(delegate: LoginDelegate?) -> WrongAppViewController {
-        let controller = loadFromStoryboard()
+        let controller = WrongAppViewController()
         controller.delegate = delegate
         return controller
     }
 
     public override func viewDidLoad() {
-        view.backgroundColor = .backgroundLightest
+        super.viewDidLoad()
         navigationController?.setNavigationBarHidden(true, animated: false)
-        messageTitle?.text = String(localized: "Whoops!", bundle: .core)
-        messageDescription?.text = String.localizedStringWithFormat(
-            String(localized: "It looks like you aren’t enrolled in any courses as %@. One of our other apps might be a better fit. Tap one to visit the App Store.", bundle: .core), (
-            Bundle.main.isParentApp ? String(localized: "a parent", bundle: .core, comment: "Embedded in 'enrolled in any courses as %@'") :
-            Bundle.main.isTeacherApp ? String(localized: "a teacher", bundle: .core, comment: "Embedded in 'enrolled in any courses as %@'") :
-            String(localized: "a student", bundle: .core, comment: "Embedded in 'enrolled in any courses as %@'")
-        ))
-
-        loginButton?.setTitle(String(localized: "Log In Again", bundle: .core).localizedUppercase, for: .normal)
-        canvasGuidesButton?.setTitle(String(localized: "Canvas Guides", bundle: .core).localizedUppercase, for: .normal)
-        canvasGuidesButton?.isHidden = !Bundle.main.isParentApp
-
-        parentButton?.isHidden = Bundle.main.isParentApp
-        parentButton?.accessibilityLabel = String(localized: "Canvas Parent", bundle: .core)
-
-        studentButton?.isHidden = Bundle.main.isStudentApp
-        studentButton?.accessibilityLabel = String(localized: "Canvas", bundle: .core)
-
-        teacherButton?.isHidden = Bundle.main.isTeacherApp
-        teacherButton?.accessibilityLabel = String(localized: "Canvas Teacher", bundle: .core)
-    }
-
-    @IBAction func loginAgainButtonPressed(_ sender: UIButton) {
-        guard let entry = AppEnvironment.shared.currentSession else { return }
-        delegate?.userDidLogout(session: entry)
-    }
-
-    @IBAction func canvasGuidesButtonPressed(_ sender: UIButton) {
-        guard let url = URL(string: "https://community.instructure.com/en/all-guides") else {
-            return
+        let content = WrongAppView { [weak self] in
+            guard let session = AppEnvironment.shared.currentSession else { return }
+            self?.delegate?.userDidLogout(session: session)
         }
-        delegate?.openExternalURL(url)
+        embed(CoreHostingController(content), in: view)
     }
+}
 
-    @IBAction func parentPressed() {
-        guard let url = URL(string: "https://itunes.apple.com/us/app/canvas-parent/id1097996698?ls=1&mt=8") else { return }
-        delegate?.openExternalURL(url)
-    }
+private struct WrongAppView: View {
+    let logInAgain: () -> Void
 
-    @IBAction func studentPressed() {
-        guard let url = URL(string: "https://itunes.apple.com/us/app/canvas-student/id480883488?ls=1&mt=8") else { return }
-        delegate?.openExternalURL(url)
-    }
-
-    @IBAction func teacherPressed() {
-        guard let url = URL(string: "https://itunes.apple.com/us/app/canvas-teacher/id1257834464?ls=1&mt=8") else { return }
-        delegate?.openExternalURL(url)
+    var body: some View {
+        VStack(spacing: 24) {
+            InteractivePanda(
+                scene: ConferencesPanda(),
+                title: Text("No Courses", bundle: .core),
+                subtitle: Text("It looks like you aren't enrolled in any courses.", bundle: .core)
+            )
+            Button(action: logInAgain) {
+                Text("Log In Again", bundle: .core)
+                    .font(.semibold16)
+            }
+            .identifier("WrongApp.loginButton")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.backgroundLightest)
     }
 }

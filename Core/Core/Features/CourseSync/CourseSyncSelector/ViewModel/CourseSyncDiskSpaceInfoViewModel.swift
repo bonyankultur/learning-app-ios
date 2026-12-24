@@ -39,7 +39,7 @@ class CourseSyncDiskSpaceInfoViewModel: ObservableObject {
                      free: 1 - (otherDiskSpace + appDiskSpace))
         self.chart = chart
 
-        let appName = "Canvas \(app.rawValue.capitalized)"
+        let appName = Bundle.main.displayName
         self.appName = appName
 
         a11yLabel = [

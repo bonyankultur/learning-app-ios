@@ -20,16 +20,9 @@ targets:
       - package: BusinessLogic
       - package: InstUI
       - package: PSPDFKit
-      - package: Pendo
-      - package: Firebase
-        products: 
-        - FirebaseCore
-        - FirebaseCrashlytics
-        - FirebaseRemoteConfig
       - target: Core/Core
       - target: SubmitAssignment
       - target: Widgets
-      - target: Horizon/Horizon
       - target: Teacher/TeacherKit
       - target: Parent/ParentKit
     preBuildScripts:
@@ -38,16 +31,6 @@ targets:
         basedOnDependencyAnalysis: false
         inputFiles:
           - $(SRCROOT)/.swiftlint.yml
-    postBuildScripts:
-      - path: ../../scripts/xcode-build-phases/uploadDSYMs.sh
-        name: Upload dSYMs to Firebase
-        basedOnDependencyAnalysis: false
-        inputFiles:
-          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}
-          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}
-          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist
-          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist
-          - $(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)
 schemes:
   Student:
     build:
@@ -62,4 +45,4 @@ schemes:
         - name: Core/CoreTester
           skipped: true
       gatherCoverageData: true
-      coverageTargets: [Core/Core, Horizon/Horizon, Student]
+      coverageTargets: [Core/Core, Student]

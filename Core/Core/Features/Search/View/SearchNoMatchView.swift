@@ -24,6 +24,9 @@ struct SearchNoMatchView: View {
     var body: some View {
         VStack {
             Image("no-match-panda", bundle: .core)
+                .foregroundStyle(Color.textDark)
+                .accessibilityHidden(true)
+                .padding(.bottom, 24)
             Text("No Perfect Match", bundle: .core)
                 .textStyle(.heading)
                 .multilineTextAlignment(.center)

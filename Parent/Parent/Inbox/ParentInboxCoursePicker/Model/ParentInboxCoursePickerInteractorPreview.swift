@@ -28,7 +28,7 @@ class ParentInboxCoursePickerInteractorPreview: ParentInboxCoursePickerInteracto
     func refresh() {}
 
     func getCourseURL(courseId: String) -> String {
-        return "https://instructure.com/courses/\(courseId)"
+        return "https://school.invalid/courses/\(courseId)"
     }
 
     init(env: AppEnvironment) {

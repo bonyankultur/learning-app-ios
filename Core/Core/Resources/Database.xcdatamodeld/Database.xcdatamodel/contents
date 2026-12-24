@@ -725,6 +725,7 @@
         <attribute name="name" optional="YES" attributeType="String"/>
         <attribute name="originalName" optional="YES" attributeType="String"/>
         <attribute name="pointsBasedGradingScheme" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="publicDescription" optional="YES" attributeType="String"/>
         <attribute name="roles" optional="YES" attributeType="String"/>
         <attribute name="scalingFactor" attributeType="Double" defaultValueString="1" usesScalarValueType="YES"/>
         <attribute name="syllabusBody" optional="YES" attributeType="String"/>

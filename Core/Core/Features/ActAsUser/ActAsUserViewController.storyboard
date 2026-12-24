@@ -26,9 +26,6 @@
                                             <constraint firstAttribute="height" constant="102" id="rZ8-rG-a4e"/>
                                         </constraints>
                                     </imageView>
-                                    <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="RedPanda" translatesAutoresizingMaskIntoConstraints="NO" id="guS-ZP-xtv">
-                                        <rect key="frame" x="112.5" y="18" width="150" height="206"/>
-                                    </imageView>
                                     <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="7VT-dD-ZDS" customClass="DynamicLabel" customModule="Core" customModuleProvider="target">
                                         <rect key="frame" x="16" y="162" width="343" height="142.5"/>
                                         <string key="text">"Act as" is essentially logging in as this user without a password. You will be able to take any actions as if you were this user, and from other users' points of view, as if this user performed them. However, audit logs record that you were the one who performed the actions on behalf of this user.</string>
@@ -93,8 +90,6 @@
                                     <constraint firstItem="7VT-dD-ZDS" firstAttribute="leading" secondItem="b09-HQ-Fj9" secondAttribute="leading" constant="16" id="AHy-Cd-Qh3"/>
                                     <constraint firstItem="LKN-2A-NNy" firstAttribute="centerX" secondItem="b09-HQ-Fj9" secondAttribute="centerX" id="Bgi-S7-ADZ"/>
                                     <constraint firstItem="eC8-Jz-lGK" firstAttribute="leading" secondItem="b09-HQ-Fj9" secondAttribute="leading" constant="16" id="CLM-05-ll9"/>
-                                    <constraint firstItem="guS-ZP-xtv" firstAttribute="top" secondItem="LKN-2A-NNy" secondAttribute="top" constant="-2" id="Ec3-ft-4yt"/>
-                                    <constraint firstItem="LKN-2A-NNy" firstAttribute="centerX" secondItem="guS-ZP-xtv" secondAttribute="centerX" id="Ex8-mn-dhS"/>
                                     <constraint firstItem="q3d-B6-ITy" firstAttribute="leading" secondItem="b09-HQ-Fj9" secondAttribute="leading" constant="16" id="F1Y-BS-D57"/>
                                     <constraint firstItem="eC8-Jz-lGK" firstAttribute="top" secondItem="q3d-B6-ITy" secondAttribute="bottom" constant="12" id="Ipk-we-XWa"/>
                                     <constraint firstItem="b09-HQ-Fj9" firstAttribute="trailing" secondItem="7VT-dD-ZDS" secondAttribute="trailing" constant="16" id="WCZ-se-XoB"/>
@@ -126,7 +121,6 @@
                         <outlet property="actAsUserDescription" destination="7VT-dD-ZDS" id="Pso-Sc-G3s"/>
                         <outlet property="domainTextField" destination="eC8-Jz-lGK" id="vHz-Fi-3Ii"/>
                         <outlet property="keyboardSpace" destination="Gq3-O3-5Pl" id="gpZ-cY-Qtk"/>
-                        <outlet property="redPanda" destination="guS-ZP-xtv" id="ov8-No-qtq"/>
                         <outlet property="scrollView" destination="TcG-Wl-rFx" id="mwu-gm-I26"/>
                         <outlet property="userIDTextField" destination="q3d-B6-ITy" id="roV-47-1h5"/>
                     </connections>
@@ -137,7 +131,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="RedPanda" width="75" height="103"/>
         <image name="WhitePanda" width="84" height="103"/>
     </resources>
 </document>

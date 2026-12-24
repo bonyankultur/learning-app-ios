@@ -19,9 +19,6 @@
 import AVKit
 import Combine
 import Core
-import Firebase
-import Horizon
-import HorizonUI
 import PSPDFKit
 import TeacherKit
 import UIKit
@@ -62,14 +59,13 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     private lazy var appExperienceInteractor = ExperienceSummaryInteractorLive(environment: environment)
 
     func application(_: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        HorizonUI.registerCustomFonts()
         LoginSession.migrateSessionsToBeAccessibleWhenDeviceIsLocked()
         BackgroundProcessingAssembly.register(scheduler: CoreTaskSchedulerLive(taskScheduler: .shared))
         BackgroundProcessingAssembly.register(taskID: OfflineSyncBackgroundTaskRequest.ID) {
             CourseSyncBackgroundUpdatesAssembly.makeOfflineSyncBackgroundTask()
         }
         BackgroundProcessingAssembly.resolveInteractor().register(taskID: OfflineSyncBackgroundTaskRequest.ID)
-        setupFirebase()
+        if testing { setupDebugCrashLogging() }
         Analytics.shared.handler = analyticsHandler
         CacheManager.resetAppIfNecessary()
 
@@ -79,7 +75,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
 
         DocViewerViewController.setup(.studentPSPDFKitLicense)
         setupDefaultErrorHandling()
-        setupPageViewLogging()
         PushNotificationsInteractor.shared.notificationCenter.delegate = self
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         UITableView.setupDefaultSectionHeaderTopPadding()
@@ -172,10 +167,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     }
 
     func application(_: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        if analyticsHandler.handlePendoPairingModeUrl(url: url) {
-            return true
-        }
-
         if options[.sourceApplication] as? String == Bundle.teacherBundleID,
            let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
            components.path.contains("student_view"),
@@ -238,25 +229,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
             }
         }
         backgroundFileSubmissionAssembly = backgroundAssembly
-    }
-
-    // similar methods exist in all other app delegates
-    // please be sure to update there as well
-    // We can't move this to Core as it would require setting up
-    // Cocoapods for Core to pull in Firebase
-    func configureRemoteConfig() {
-        let remoteConfig = RemoteConfig.remoteConfig()
-        remoteConfig.fetch(withExpirationDuration: 0) { _, _ in
-            remoteConfig.activate { _, _ in
-                let keys = remoteConfig.allKeys(from: .remote)
-                for key in keys {
-                    guard let feature = ExperimentalFeature(rawValue: key) else { continue }
-                    let value = remoteConfig.configValue(forKey: key).boolValue
-                    feature.isEnabled = value
-                    Firebase.Crashlytics.crashlytics().setCustomValue(value, forKey: feature.userDefaultsKey)
-                }
-            }
-        }
     }
 
     func checkForWidgetsPresence() {
@@ -461,47 +433,27 @@ extension StudentAppDelegate {
     }
 
     private func setTabBarControllerFor(experience: Experience, isStartup: Bool, session: LoginSession?) {
-        switch experience {
-        case .academic:
-            AppEnvironment.shared.app = .student
-            AppEnvironment.shared.router = academicRouter
-            guard let window else { return }
-            let userInterfaceStyle = AppEnvironment.shared.userDefaults?.academicInterfaceStyle ?? AppEnvironment.shared.userDefaults?.interfaceStyle
-            window.updateInterfaceStyleWithoutTransition(userInterfaceStyle)
-            let appearance = UINavigationBar.appearance(whenContainedInInstancesOf: [CoreNavigationController.self])
-            appearance.barTintColor = nil
-            appearance.tintColor = nil
-            appearance.titleTextAttributes = nil
+        // The upstream app has a second set of screens for its maker's own career product. This app is built without it.
+        AppEnvironment.shared.app = .student
+        AppEnvironment.shared.router = academicRouter
+        guard let window else { return }
+        let userInterfaceStyle = AppEnvironment.shared.userDefaults?.academicInterfaceStyle ?? AppEnvironment.shared.userDefaults?.interfaceStyle
+        window.updateInterfaceStyleWithoutTransition(userInterfaceStyle)
+        let appearance = UINavigationBar.appearance(whenContainedInInstancesOf: [CoreNavigationController.self])
+        appearance.barTintColor = nil
+        appearance.tintColor = nil
+        appearance.titleTextAttributes = nil
 
-            let controller = StudentTabBarController(isLearnerDashboardEnabledOnInstance: isLearnerDashboardEnabledOnInstance)
-            controller.view.layoutIfNeeded()
-            UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
-                window.rootViewController = controller
-            }, completion: { [weak self] _ in
-                if isStartup {
-                    self?.environment.startupDidComplete()
-                    UIApplication.shared.registerForPushNotifications()
-                }
-            })
-        case .careerLearner, .careerLearningProvider:
-            AppEnvironment.shared.app = .horizon
-            AppEnvironment.shared.router = Router(routes: HorizonRoutes.routeHandlers())
-            HorizonUI.setInstitutionColor(Brand.shared.primary)
-            guard let window = window else { return }
-            window.updateInterfaceStyleWithoutTransition(.light)
-            let controller = HorizonTabBarController()
-            controller.view.layoutIfNeeded()
-            UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
-                window.rootViewController = controller
-            }, completion: { [weak self] _ in
-                if isStartup {
-                    self?.environment.startupDidComplete()
-                    UIApplication.shared.registerForPushNotifications()
-                }
-            })
-//        case .careerLearningProvider:
-//            showIncorrectAppExperienceAlert(session: session)
-        }
+        let controller = StudentTabBarController(isLearnerDashboardEnabledOnInstance: isLearnerDashboardEnabledOnInstance)
+        controller.view.layoutIfNeeded()
+        UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
+            window.rootViewController = controller
+        }, completion: { [weak self] _ in
+            if isStartup {
+                self?.environment.startupDidComplete()
+                UIApplication.shared.registerForPushNotifications()
+            }
+        })
     }
 }
 
@@ -559,29 +511,16 @@ extension StudentAppDelegate {
                 let error = error as NSError
                 error.showAlert(from: controller)
                 if error.shouldRecordInCrashlytics {
-                    Firebase.Crashlytics.crashlytics().record(error: error)
+                    RemoteLogger.shared.logError(name: "\(error.domain) \(error.code)", reason: error.localizedDescription)
                 }
             }
         }
     }
 }
 
-// MARK: - Crashlytics
+// MARK: - Crashes in tests
 
 extension StudentAppDelegate {
-    @objc func setupFirebase() {
-        guard !testing else {
-            setupDebugCrashLogging()
-            return
-        }
-
-        if FirebaseOptions.defaultOptions()?.apiKey != nil {
-            FirebaseApp.configure()
-            configureRemoteConfig()
-            RemoteLogger.shared.handler = self
-        }
-    }
-
     func setupDebugCrashLogging() {
         NSSetUncaughtExceptionHandler { exception in
             print("CRASH: \(exception)")
@@ -590,51 +529,6 @@ extension StudentAppDelegate {
                 print("  \(symbol)")
             }
         }
-    }
-}
-
-extension StudentAppDelegate: RemoteLogHandler {
-    func handleBreadcrumb(_ name: String) {
-        Firebase.Crashlytics.crashlytics().log(name)
-    }
-
-    func handleError(_ name: String, reason: String) {
-        let model = ExceptionModel(name: name, reason: reason)
-        Firebase.Crashlytics.crashlytics().record(exceptionModel: model)
-    }
-}
-
-// MARK: - PageView Logging
-
-extension StudentAppDelegate {
-    func setupPageViewLogging() {
-        class BackgroundAppHelper: AppBackgroundHelperProtocol {
-            let queue = DispatchQueue(label: "com.instructure.icanvas.app-background-helper", attributes: .concurrent)
-            var tasks: [String: UIBackgroundTaskIdentifier] = [:]
-
-            func startBackgroundTask(taskName: String) {
-                queue.async(flags: .barrier) { [weak self] in
-                    self?.tasks[taskName] = UIApplication.shared.beginBackgroundTask(
-                        withName: taskName,
-                        expirationHandler: { [weak self] in
-                            self?.endBackgroundTask(taskName: taskName)
-                        }
-                    )
-                }
-            }
-
-            func endBackgroundTask(taskName: String) {
-                queue.async(flags: .barrier) { [weak self] in
-                    if let task = self?.tasks[taskName] {
-                        self?.tasks[taskName] = .invalid
-                        UIApplication.shared.endBackgroundTask(task)
-                    }
-                }
-            }
-        }
-
-        let helper = BackgroundAppHelper()
-        PageViewEventController.instance.configure(backgroundAppHelper: helper)
     }
 }
 

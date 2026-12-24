@@ -18,73 +18,21 @@
 
 import Foundation
 
+/// The address to which the server sends the person back after the login.
+///
+/// The upstream app uses a server of its own maker for this. This app uses an address on the school's own server. The
+/// app takes the code out of the address before it opens, so the page does not have to exist. The same address must be
+/// in the settings of the app's key on that server.
 enum MobileVerify {
-    static var strategy: MobileVerifyStrategy = DefaultMobileVerifyStrategy()
-}
 
-protocol MobileVerifyStrategy {
-    var urlString: String { get }
-    var redirectUri: String { get }
+    static let path = "/canvas/login"
 
-    func getAuthenticationCode(client: APIVerifyClient, url: URL) -> String?
-}
+    static var redirectUri: String {
+        (SchoolLogin.current?.baseURL ?? API.noServer).appending(path: path).absoluteString
+    }
 
-private struct DefaultMobileVerifyStrategy: MobileVerifyStrategy {
-    let urlString =  API.loginURLString(path: "/api/v1/mobile_verify.json")
-    let redirectUri = API.loginURLString(path: "/canvas/login")
-
-    func getAuthenticationCode(client: APIVerifyClient, url: URL) -> String? {
-        if url.host == API.loginEndpointsDomain, url.path == "/canvas/login" {
-            return url.queryValue(for: "code")
-        }
-        return nil
+    static func getAuthenticationCode(client: APIVerifyClient, url: URL) -> String? {
+        guard let host = client.base_url?.host(), url.host() == host, url.path == path else { return nil }
+        return url.queryValue(for: "code")
     }
 }
-
-/// Though not in-use, having this defined here for later reference.
-/// Using this strategy will show a intermediary screen with (Authorize, Cancel)
-/// buttons. `getAuthenticationCode` returns `code` value only when tapping
-/// "Authorize" button.
-private struct UrnIetfMobileVerifyStrategy: MobileVerifyStrategy {
-    let urlString = API.loginURLString(path: "/api/v1/mobile_verify.json")
-    let redirectUri = "urn:ietf:wg:oauth:2.0:oob"
-
-    func getAuthenticationCode(client: APIVerifyClient, url: URL) -> String? {
-        if let baseURL = client.base_url,
-           baseURL.host() == url.host,
-           url.path.hasSuffix("/login/oauth2/auth") {
-            return url.queryValue(for: "code")
-        }
-        return nil
-    }
-}
-
-// MARK: - Helpers
-
-extension API {
-    static let loginEndpointsDomain = "sso.canvaslms.com"
-
-    static func loginURLString(path: String) -> String {
-        let delimiter = path.hasPrefix("/") ? "" : "/"
-        return "https://\(API.loginEndpointsDomain)" + delimiter + path
-    }
-}
-
-extension URL {
-
-    init?(loginApiPath path: String) {
-        if let url = URL(string: API.loginURLString(path: path)) {
-            self = url
-        }
-        return nil
-    }
-}
-
-// MARK: - Testing
-
-#if DEBUG
-extension MobileVerify {
-    static var defaultStrategy: MobileVerifyStrategy { DefaultMobileVerifyStrategy() }
-    static var urnIetfStrategy: MobileVerifyStrategy { UrnIetfMobileVerifyStrategy() }
-}
-#endif

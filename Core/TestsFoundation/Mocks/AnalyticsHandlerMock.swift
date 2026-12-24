@@ -54,17 +54,13 @@ public final class AnalyticsHandlerMock: AnalyticsHandler {
         handleEventCallCount += 1
     }
 
-    // MARK: - storePendoApiKey
+    // MARK: - handleScreenView
 
-    public var storePendoApiKeyInput: String?
-    public var storePendoApiKeyCallCount = 0
+    public var handleScreenViewInput: (name: String, attributes: [String: String], duration: TimeInterval)?
+    public var handleScreenViewCallCount = 0
 
-    public func storePendoApiKey(_ apiKey: String) {
-        storePendoApiKeyInput = apiKey
-        storePendoApiKeyCallCount += 1
+    public func handleScreenView(_ name: String, attributes: [String: String], duration: TimeInterval) {
+        handleScreenViewInput = (name, attributes, duration)
+        handleScreenViewCallCount += 1
     }
-
-    // MARK: - handlePendoPairingModeUrl
-
-    public func handlePendoPairingModeUrl(url: URL) -> Bool { false }
 }

@@ -36,17 +36,8 @@ public struct AboutInfoEntry: Identifiable, Equatable {
 
 public extension AboutInfoEntry {
     static func app(_ app: AppEnvironment.App? = AppEnvironment.shared.app) -> Self {
-        var appName = UnknownLabel
-
-        if let app {
-            switch app {
-            case .student: appName = "Canvas"
-            default: appName = "Canvas \(app.rawValue.capitalized)"
-            }
-        }
-
-        return Self(title: String(localized: "App", bundle: .core),
-                    label: appName)
+        Self(title: String(localized: "App", bundle: .core),
+             label: app == nil ? UnknownLabel : Bundle.main.displayName)
     }
 }
 

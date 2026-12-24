@@ -26,20 +26,33 @@ final class AnalyticsConsentInteractorLiveTests: CoreTestCase {
     private static let featureFlagRequest = GetEnvironmentFeatureFlagsRequest(context: .currentUser)
     private static let userSettingsRequest = GetUserSettingsRequest(userID: "self")
 
+    private let tracker = AnalyticsTrackerMock()
     private var testee: AnalyticsConsentInteractorLive!
 
     override func setUp() {
         super.setUp()
         environment.app = .student
+        Analytics.tracker = tracker
         testee = .init(environment: environment)
     }
 
     override func tearDown() {
         testee = nil
+        Analytics.tracker = nil
         super.tearDown()
     }
 
     // MARK: - getTrackingPolicy
+
+    func test_getTrackingPolicy_whenNoTrackerIsConnected_shouldReturnTrackingDisabled() {
+        Analytics.tracker = nil
+        mockUserSettings(usageMetrics: "track_usage")
+
+        XCTAssertSingleOutputEqualsAndFinish(
+            testee.getTrackingPolicy(ignoreCache: false),
+            .trackingDisabled
+        )
+    }
 
     func test_getTrackingPolicy_whenUserSettingsHasTrackingEnabled_shouldReturnTrackingEnabled() {
         mockUserSettings(usageMetrics: "track_usage")

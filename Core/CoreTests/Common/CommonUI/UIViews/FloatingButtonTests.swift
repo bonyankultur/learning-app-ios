@@ -32,8 +32,8 @@ class FloatingButtonTests: XCTestCase {
         let view = FloatingButton()
         view.iconName = "not an icon name"
         XCTAssertNil(view.image(for: .normal))
-        view.iconName = "instructureSolid"
-        XCTAssertEqual(view.image(for: .normal), .instructureSolid)
+        view.iconName = "addSolid"
+        XCTAssertEqual(view.image(for: .normal), .addSolid)
     }
 
     func testIconColorName() {

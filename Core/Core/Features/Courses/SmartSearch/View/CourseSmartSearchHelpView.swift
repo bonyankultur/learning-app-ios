@@ -60,20 +60,6 @@ public struct CourseSmartSearchHelpView: View {
                         bundle: .core
                     )
                 }
-                ParagraphView(title: Text("Learn more", bundle: .core)) {
-                    VStack(alignment: .leading) {
-                        Link(destination: URL(
-                            string: "https://community.instructure.com/en/kb/articles/662774-what-is-igniteai-search-for-courses")!
-                        ) {
-                            Text("IgniteAI Search Guide", bundle: .core)
-                        }
-                        Link(destination: URL(
-                            string: "https://community.instructure.com/en/discussion/608254/igniteai-nutrition-facts-search"
-                        )!) {
-                            Text("AI Nutrition Facts", bundle: .core)
-                        }
-                    }
-                }
             }
             .padding()
             .padding(.bottom, spacing)

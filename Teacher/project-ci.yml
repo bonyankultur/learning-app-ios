@@ -33,12 +33,6 @@ projectReferences:
 packages:
   InstUI:
     path: ../packages/InstUI
-  Pendo:
-    url: https://github.com/pendo-io/pendo-mobile-sdk
-    exactVersion: 3.12.0
   PSPDFKit:
     url: https://github.com/PSPDFKit/PSPDFKit-SP
     exactVersion: 26.6.0
-  Firebase:
-    url: https://github.com/firebase/firebase-ios-sdk.git
-    exactVersion: 12.11.0

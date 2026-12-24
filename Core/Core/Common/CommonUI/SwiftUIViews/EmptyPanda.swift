@@ -40,12 +40,14 @@ public struct EmptyPanda: View {
     public var body: some View {
         VStack(spacing: 0) {
             Spacer()
-            Image(panda.name, bundle: .core).accessibilityHidden(true)
+            Image(panda.name, bundle: .core)
+                .foregroundStyle(Color.textDark)
+                .accessibilityHidden(true)
             title?
                 .font(.bold20)
                 .multilineTextAlignment(.center)
                 .identifier("EmptyPanda.titleText")
-                .padding(.top, 64)
+                .padding(.top, 24)
             message?
                 .font(.regular16)
                 .multilineTextAlignment(.center)

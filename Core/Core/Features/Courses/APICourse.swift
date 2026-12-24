@@ -53,7 +53,7 @@ public struct APICourse: Codable, Equatable {
     // let is_public_to_auth_users: Bool?
     // let public_syllabus: Bool?
     // let public_syllabus_to_auth: Bool?
-    // let public_description: String?
+    let public_description: String? // include[]=public_description
     // let storage_quota_mb: Double?
     // let storage_quota_used_mb: Double? // include[]=storage_quota_used_mb
     let hide_final_grades: Bool?
@@ -160,6 +160,7 @@ extension APICourse {
         grading_periods: [APIGradingPeriod]? = [],
         default_view: CourseDefaultView? = nil,
         syllabus_body: String? = nil,
+        public_description: String? = nil,
         term: Term? = nil,
         permissions: Permissions? = nil,
         hide_final_grades: Bool? = false,
@@ -195,6 +196,7 @@ extension APICourse {
             term: term,
             apply_assignment_group_weights: apply_assignment_group_weights,
             permissions: permissions,
+            public_description: public_description,
             hide_final_grades: hide_final_grades,
             homeroom_course: homeroom_course,
             access_restricted_by_date: access_restricted_by_date,
@@ -268,6 +270,7 @@ public struct GetCoursesRequest: APIRequestable {
         case grading_periods
         case needs_grading_count
         case observed_users
+        case public_description
         case sections
         case syllabus_body
         case tabs
@@ -331,6 +334,7 @@ public struct GetCourseRequest: APIRequestable {
         case currentGradingPeriodScores = "current_grading_period_scores"
         case favorites
         case permissions
+        case publicDescription = "public_description"
         case sections
         case syllabusBody = "syllabus_body"
         case term
@@ -348,6 +352,7 @@ public struct GetCourseRequest: APIRequestable {
         .currentGradingPeriodScores,
         .favorites,
         .permissions,
+        .publicDescription,
         .sections,
         .syllabusBody,
         .term,

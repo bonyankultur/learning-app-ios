@@ -123,7 +123,7 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
 
         // PHPickerResult has no public initializer, so we test through add(_:source:)
         // which is the same path handlePickedImage ultimately calls
-        let url = try! UIImage.instructureLine.normalize().write()
+        let url = try! UIImage.addLine.normalize().write()
         controller.add(url, source: .library)
 
         let index = IndexPath(row: 0, section: 0)

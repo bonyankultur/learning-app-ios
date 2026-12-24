@@ -61,16 +61,7 @@ struct DashboardNavigationBar: ViewModifier {
     @available(iOS, introduced: 26, message: "Legacy version exists")
     private var navBarLogo: some View {
         if !isElevatedTabBar {
-            ZStack {
-                Brand.shared.headerImageBackground.asColor
-
-                Brand.shared.headerImage
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .accessibilityHidden(true)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .frame(width: 44, height: 44)
+            logo.clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
 
@@ -78,15 +69,25 @@ struct DashboardNavigationBar: ViewModifier {
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")
     private var legacyNavBarLogo: some View {
         if !isElevatedTabBar {
-            ZStack {
-                Brand.shared.headerImageBackground.asColor
+            logo
+        }
+    }
 
-                Brand.shared.headerImage
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-            }
-            .frame(width: 44, height: 44)
-            .accessibilityHidden(true)
+    /// The same rule as `Brand.headerImageView()`, for a SwiftUI bar.
+    @ViewBuilder
+    private var logo: some View {
+        let brand = Brand.shared
+        if let image = brand.headerImage {
+            image
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: brand.headerImageSize.width, height: brand.headerImageSize.height)
+                .background(brand.headerImageBackground.asColor)
+                .accessibilityHidden(true)
+        } else {
+            Text(verbatim: SchoolLogin.current?.name ?? "")
+                .font(.semibold16)
+                .foregroundStyle(brand.navTextColor.asColor)
         }
     }
 }

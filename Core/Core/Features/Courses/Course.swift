@@ -48,6 +48,7 @@ final public class Course: NSManagedObject, WriteableModel {
     /** If `name` property contains the user given nickname, then this field contains the original teacher associated name. Nil otherwise. */
     @NSManaged public var originalName: String?
     @NSManaged public var sections: Set<CourseSection>
+    @NSManaged public var publicDescription: String?
     @NSManaged public var syllabusBody: String?
     @NSManaged public var termName: String?
     @NSManaged public var settings: CourseSettings?
@@ -105,6 +106,8 @@ final public class Course: NSManagedObject, WriteableModel {
         model.bannerImageDownloadURL = URL(string: item.banner_image_download_url ?? "")
         model.imageDownloadURL = URL(string: item.image_download_url ?? "")
         model.syllabusBody = item.syllabus_body
+        // Requests that do not ask for the description must not clear it.
+        model.publicDescription = item.public_description ?? model.publicDescription
         model.defaultViewRaw = item.default_view?.rawValue
 
         if var apiGradingPeriods = item.grading_periods {

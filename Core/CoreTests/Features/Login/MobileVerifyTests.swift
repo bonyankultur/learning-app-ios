@@ -19,9 +19,8 @@
 import XCTest
 @testable import Core
 
-final class DefaultMobileVerifyStrategyTests: XCTestCase {
+final class MobileVerifyTests: XCTestCase {
 
-    private let testee = MobileVerify.defaultStrategy
     private let client = APIVerifyClient(
         authorized: true,
         base_url: URL(string: "https://some.domain.com"),
@@ -29,88 +28,48 @@ final class DefaultMobileVerifyStrategyTests: XCTestCase {
         client_secret: "some-secret"
     )
 
-    // MARK: - urlString
-
-    func test_urlString() {
-        XCTAssertEqual(testee.urlString, "https://sso.canvaslms.com/api/v1/mobile_verify.json")
+    override func setUp() {
+        super.setUp()
+        UserDefaults.standard.set(
+            ["host": "some.domain.com", "clientID": "some-id", "clientSecret": "some-secret"],
+            forKey: SchoolLogin.key
+        )
     }
 
-    // MARK: - redirectUri
-
-    func test_redirectUri() {
-        XCTAssertEqual(testee.redirectUri, "https://sso.canvaslms.com/canvas/login")
+    override func tearDown() {
+        UserDefaults.standard.removeObject(forKey: SchoolLogin.key)
+        super.tearDown()
     }
 
-    // MARK: - getAuthenticationCode
+    func test_redirectUri_shouldBeOnTheServerOfTheSchool() {
+        XCTAssertEqual(MobileVerify.redirectUri, "https://some.domain.com/canvas/login")
+    }
 
     func test_getAuthenticationCode_whenUrlMatchesRedirectUri_shouldReturnCode() {
-        let url = URL(string: "https://sso.canvaslms.com/canvas/login?code=some-code")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: client, url: url), "some-code")
-    }
-
-    func test_getAuthenticationCode_whenHostDiffers_shouldReturnNil() {
         let url = URL(string: "https://some.domain.com/canvas/login?code=some-code")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: client, url: url), nil)
+        XCTAssertEqual(MobileVerify.getAuthenticationCode(client: client, url: url), "some-code")
     }
 
-    func test_getAuthenticationCode_whenPathDiffers_shouldReturnNil() {
-        let url = URL(string: "https://sso.canvaslms.com/other/path?code=some-code")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: client, url: url), nil)
+    func test_getAuthenticationCode_whenUrlDiffers_shouldReturnNil() {
+        // WHEN another host
+        var url = URL(string: "https://other.domain.com/canvas/login?code=some-code")!
+        // THEN
+        XCTAssertEqual(MobileVerify.getAuthenticationCode(client: client, url: url), nil)
+
+        // WHEN another path
+        url = URL(string: "https://some.domain.com/other/path?code=some-code")!
+        // THEN
+        XCTAssertEqual(MobileVerify.getAuthenticationCode(client: client, url: url), nil)
+
+        // WHEN no code
+        url = URL(string: "https://some.domain.com/canvas/login?error=access_denied")!
+        // THEN
+        XCTAssertEqual(MobileVerify.getAuthenticationCode(client: client, url: url), nil)
     }
 
-    func test_getAuthenticationCode_whenCodeParamMissing_shouldReturnNil() {
-        let url = URL(string: "https://sso.canvaslms.com/canvas/login?error=access_denied")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: client, url: url), nil)
-    }
-}
-
-final class UrnIetfMobileVerifyStrategyTests: XCTestCase {
-
-    private let testee = MobileVerify.urnIetfStrategy
-    private let client = APIVerifyClient(
-        authorized: true,
-        base_url: URL(string: "https://some.domain.com"),
-        client_id: "some-id",
-        client_secret: "some-secret"
-    )
-
-    // MARK: - urlString
-
-    func test_urlString() {
-        XCTAssertEqual(testee.urlString, "https://sso.canvaslms.com/api/v1/mobile_verify.json")
-    }
-
-    // MARK: - redirectUri
-
-    func test_redirectUri() {
-        XCTAssertEqual(testee.redirectUri, "urn:ietf:wg:oauth:2.0:oob")
-    }
-
-    // MARK: - getAuthenticationCode
-
-    func test_getAuthenticationCode_whenHostMatchesAndPathSuffix_shouldReturnCode() {
-        let url = URL(string: "https://some.domain.com/login/oauth2/auth?code=some-code")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: client, url: url), "some-code")
-    }
-
-    func test_getAuthenticationCode_whenHostDiffers_shouldReturnNil() {
-        let url = URL(string: "https://other.domain.com/login/oauth2/auth?code=some-code")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: client, url: url), nil)
-    }
-
-    func test_getAuthenticationCode_whenPathDoesNotMatchSuffix_shouldReturnNil() {
-        let url = URL(string: "https://some.domain.com/other/path?code=some-code")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: client, url: url), nil)
-    }
-
-    func test_getAuthenticationCode_whenCodeParamMissing_shouldReturnNil() {
-        let url = URL(string: "https://some.domain.com/login/oauth2/auth?error=access_denied")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: client, url: url), nil)
-    }
-
-    func test_getAuthenticationCode_whenClientBaseUrlIsNil_shouldReturnNil() {
-        let nilUrlClient = APIVerifyClient(authorized: true, base_url: nil, client_id: "some-id", client_secret: "some-secret")
-        let url = URL(string: "https://some.domain.com/login/oauth2/auth?code=some-code")!
-        XCTAssertEqual(testee.getAuthenticationCode(client: nilUrlClient, url: url), nil)
+    func test_getAuthenticationCode_whenClientHasNoServer_shouldReturnNil() {
+        let client = APIVerifyClient(authorized: true, base_url: nil, client_id: "some-id", client_secret: "some-secret")
+        let url = URL(string: "https://some.domain.com/canvas/login?code=some-code")!
+        XCTAssertEqual(MobileVerify.getAuthenticationCode(client: client, url: url), nil)
     }
 }

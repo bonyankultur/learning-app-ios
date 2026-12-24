@@ -16,17 +16,13 @@
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="2kC-5L-E1r" customClass="IconView" customModule="Core" customModuleProvider="target">
-                                <rect key="frame" x="149.5" y="295.5" width="76" height="76"/>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="2kC-5L-E1r" customClass="CircleProgressView" customModule="Core" customModuleProvider="target">
+                                <rect key="frame" x="167.5" y="313.5" width="40" height="40"/>
                                 <constraints>
-                                    <constraint firstAttribute="height" constant="76" id="T8N-TL-zlx"/>
-                                    <constraint firstAttribute="width" constant="76" id="ovu-6c-VDD"/>
+                                    <constraint firstAttribute="height" constant="40" id="T8N-TL-zlx"/>
+                                    <constraint firstAttribute="width" constant="40" id="ovu-6c-VDD"/>
                                 </constraints>
-                                <userDefinedRuntimeAttributes>
-                                    <userDefinedRuntimeAttribute type="string" keyPath="iconColorName" value="textDanger"/>
-                                    <userDefinedRuntimeAttribute type="string" keyPath="iconName" value="instructureSolid"/>
-                                </userDefinedRuntimeAttributes>
-                            </imageView>
+                            </view>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="0yS-kr-8xy"/>
                         <color key="backgroundColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
@@ -37,9 +33,6 @@
                     </view>
                     <nil key="simulatedTopBarMetrics"/>
                     <nil key="simulatedBottomBarMetrics"/>
-                    <connections>
-                        <outlet property="logoView" destination="2kC-5L-E1r" id="wYM-ek-WZz"/>
-                    </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="Z6x-BB-0Tg" userLabel="First Responder" sceneMemberID="firstResponder"/>
             </objects>

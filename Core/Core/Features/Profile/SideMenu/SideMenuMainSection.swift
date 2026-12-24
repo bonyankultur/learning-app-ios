@@ -83,7 +83,7 @@ struct SideMenuMainSection: View {
                     launchLTI(url: tool.url)
                 } label: {
                     SideMenuItem(id: "lti.\(tool.domain ?? "").\(tool.definitionID)",
-                                 image: imageForDomain(tool.domain),
+                                 image: .ltiLine,
                                  title: Text("\(tool.title)", bundle: .core))
                 }
                 .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
@@ -103,14 +103,6 @@ struct SideMenuMainSection: View {
         .onAppear {
             tools.refresh()
         }
-    }
-
-    func imageForDomain(_ domain: String?) -> Image {
-        guard let ltiDomain = LTIDomain(rawValue: domain ?? "") else {
-            return LTIDomain.defaultIcon
-        }
-
-        return ltiDomain.icon
     }
 
     func route(to: String, options: RouteOptions = .push) {

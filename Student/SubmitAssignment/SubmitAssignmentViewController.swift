@@ -17,7 +17,6 @@
 //
 
 import Core
-import Firebase
 import UIKit
 import Social
 
@@ -31,7 +30,6 @@ class SubmitAssignmentViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        setupFirebaseServices()
         isModalInPresentation = true
 
         let lastApplicationSession = LoginSession.mostRecent
@@ -70,23 +68,5 @@ class SubmitAssignmentViewController: UIViewController {
             shareCompleted: shareCompleted
         )
         embed(CoreHostingController(SubmitAssignmentExtensionView(viewModel: viewModel)), in: view)
-    }
-
-    private func setupFirebaseServices() {
-        guard FirebaseOptions.defaultOptions()?.apiKey != nil else { return }
-        FirebaseApp.configure()
-        RemoteLogger.shared.handler = self
-    }
-}
-
-extension SubmitAssignmentViewController: RemoteLogHandler {
-
-    func handleBreadcrumb(_ name: String) {
-        Firebase.Crashlytics.crashlytics().log(name)
-    }
-
-    func handleError(_ name: String, reason: String) {
-        let model = ExceptionModel(name: name, reason: reason)
-        Firebase.Crashlytics.crashlytics().record(exceptionModel: model)
     }
 }

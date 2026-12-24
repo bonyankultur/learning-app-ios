@@ -89,11 +89,6 @@ extension CoreWebView {
             // Replace all iframes with a button to launch in SFSafariViewController
             document.querySelectorAll('iframe').forEach(iframe => {
 
-                const allowedStudioDomains = ['instructuremedia.com', 'arc.inseng.net', 'arc.docker'];
-                if (allowedStudioDomains.some(domain => iframe.src.includes(domain))) {
-                    return;
-                }
-
                 const replace = iframe => {
                     const a = document.createElement('a')
                     a.textContent = \(CoreWebView.jsString(buttonText))
@@ -138,7 +133,6 @@ extension CoreWebView {
         // and id="cnvs_content"
         // and the src is a canvas file
         // reload the webview with an authenticated version of the iframe's src
-        // https://community.canvaslms.com/thread/31562-canvas-ios-app-not-loading-iframe-content
         const iframes = document.querySelectorAll('iframe');
         if (iframes.length == 1 && /\\/courses\\/\\d+\\/files\\/\\d+\\/download/.test(iframes[0].src) && iframes[0].id === "cnvs_content") {
             window.webkit.messageHandlers.loadFrameSource.postMessage(iframes[0].src)

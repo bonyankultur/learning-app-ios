@@ -16,21 +16,8 @@
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <subviews>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="parent-logomark" translatesAutoresizingMaskIntoConstraints="NO" id="ySS-bA-2T6">
-                                <rect key="frame" x="155.5" y="301.5" width="64" height="64"/>
-                                <constraints>
-                                    <constraint firstAttribute="width" constant="64" id="WuM-7t-PX3"/>
-                                    <constraint firstAttribute="height" constant="64" id="ie7-bm-9Hg"/>
-                                </constraints>
-                            </imageView>
-                        </subviews>
                         <viewLayoutGuide key="safeArea" id="6Tk-OE-BBY"/>
                         <color key="backgroundColor" name="launchScreenBackground"/>
-                        <constraints>
-                            <constraint firstItem="ySS-bA-2T6" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="99L-Ut-Gn4"/>
-                            <constraint firstItem="ySS-bA-2T6" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="ddY-yL-CLm"/>
-                        </constraints>
                     </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
@@ -39,7 +26,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="parent-logomark" width="64" height="64"/>
         <namedColor name="launchScreenBackground">
             <color red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>

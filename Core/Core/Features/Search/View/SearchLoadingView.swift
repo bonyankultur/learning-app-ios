@@ -17,15 +17,15 @@
 //
 
 import SwiftUI
-import Lottie
 
 struct SearchLoadingView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack {
-            LottieView(name: "panda_searching", loopMode: .loop)
-                .frame(width: 120, height: 170)
+            ProgressView()
+                .progressViewStyle(.indeterminateCircle())
+                .padding(.bottom, 24)
             Text("Hang Tight, We're Fetching Your Results!", bundle: .core)
                 .textStyle(.heading)
                 .multilineTextAlignment(.center)

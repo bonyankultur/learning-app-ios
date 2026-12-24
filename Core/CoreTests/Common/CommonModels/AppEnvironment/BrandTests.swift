@@ -47,7 +47,30 @@ class BrandTests: XCTestCase {
         view.layoutIfNeeded()
         XCTAssertEqual(view.backgroundColor!.hexString, Brand.shared.headerImageBackground.hexString)
         XCTAssertEqual(view.frame, CGRect(x: 0, y: 0, width: 44, height: 44))
-        XCTAssertEqual(view.image, headerImage)
+        XCTAssertEqual((view as? UIImageView)?.image, headerImage)
         XCTAssertTrue(view.accessibilityElementsHidden)
+    }
+
+    func test_headerImageSize_shouldFollowTheShapeOfTheImage() {
+        // WHEN the image is a word
+        Brand.shared.headerUIImage = makeImage(width: 300, height: 100)
+        // THEN
+        XCTAssertEqual(Brand.shared.headerImageSize, CGSize(width: 132, height: 44))
+
+        // WHEN the image is too wide for the bar
+        Brand.shared.headerUIImage = makeImage(width: 1000, height: 100)
+        // THEN
+        XCTAssertEqual(Brand.shared.headerImageSize, CGSize(width: 160, height: 44))
+    }
+
+    func test_headerImageView_whenSchoolHasNoImage_shouldBeText() {
+        Brand.shared.headerUIImage = nil
+        XCTAssert(Brand.shared.headerImageView() is UILabel)
+    }
+
+    // MARK: - Private helpers
+
+    private func makeImage(width: CGFloat, height: CGFloat) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: width, height: height)).image { _ in }
     }
 }

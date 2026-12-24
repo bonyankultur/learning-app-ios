@@ -25,10 +25,12 @@ public class API {
 
     internal lazy var refreshTokenInteractor = TokenRefreshInteractor(api: self)
 
+    static let noServer = URL(string: "https://school.invalid/")!
+
     public init(_ loginSession: LoginSession? = nil, baseURL: URL? = nil, urlSession: URLSession = .ephemeral) {
         self.loginSession = loginSession
         // Without a login, the only other server is the school's own. The last one leads nowhere on purpose.
-        self.baseURL = baseURL ?? loginSession?.baseURL ?? SchoolLogin.current?.baseURL ?? URL(string: "https://school.invalid/")!
+        self.baseURL = baseURL ?? loginSession?.baseURL ?? SchoolLogin.current?.baseURL ?? Self.noServer
         self.urlSession = urlSession
     }
 

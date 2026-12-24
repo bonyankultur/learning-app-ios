@@ -19,8 +19,6 @@
 import UIKit
 
 public class LoadingViewController: UIViewController {
-    @IBOutlet weak var logoView: IconView?
-
     public static func create() -> UIViewController {
         let controller = loadFromStoryboard()
         return controller
@@ -29,17 +27,6 @@ public class LoadingViewController: UIViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
-        logoView?.tintColor = .currentLogoColor()
-    }
-
-    public override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        let animation = CABasicAnimation(keyPath: "transform.rotation.z")
-        animation.fromValue = 0
-        animation.toValue = 2 * Float.pi
-        animation.repeatCount = Float.infinity
-        animation.duration = 10.0
-        logoView?.layer.add(animation, forKey: "spin")
     }
 
     public override func viewWillAppear(_ animated: Bool) {

@@ -25,7 +25,8 @@ public struct APIExternalTool: Codable, Equatable {
     public let url: URL?
 
     public var arc: Bool {
-        return domain?.contains(LTIDomain.studio.rawValue) == true
+        // The video tool. It has this name on every server that offers it.
+        return domain?.hasPrefix("arc.") == true
     }
 }
 

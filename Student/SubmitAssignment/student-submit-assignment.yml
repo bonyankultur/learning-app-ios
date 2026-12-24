@@ -18,11 +18,6 @@ targets:
           - ".swiftlint.yml"
     dependencies:      
       - target: Core/Core
-      - package: Firebase
-        products: 
-        - FirebaseCore
-        - FirebaseCrashlytics
-        - FirebaseRemoteConfig
 schemes:
   SubmitAssignment:
     build:

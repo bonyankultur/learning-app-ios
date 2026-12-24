@@ -19,9 +19,6 @@
 import AVKit
 import Combine
 import Core
-import Firebase
-import FirebaseCrashlytics
-import FirebaseRemoteConfig
 import PSPDFKit
 import SafariServices
 import UIKit
@@ -47,7 +44,6 @@ class TeacherAppDelegate: UIResponder, UIApplicationDelegate, UNUserNotification
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         if NSClassFromString("XCTestCase") != nil { return true }
         LoginSession.migrateSessionsToBeAccessibleWhenDeviceIsLocked()
-        setupFirebase()
         Analytics.shared.handler = analyticsHandler
         CacheManager.resetAppIfNecessary()
         #if DEBUG
@@ -55,7 +51,6 @@ class TeacherAppDelegate: UIResponder, UIApplicationDelegate, UNUserNotification
         #endif
         setupDefaultErrorHandling()
         DocViewerViewController.setup(.teacherPSPDFKitLicense)
-        setupPageViewLogging()
         PushNotificationsInteractor.shared.notificationCenter.delegate = self
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         UITableView.setupDefaultSectionHeaderTopPadding()
@@ -165,30 +160,7 @@ class TeacherAppDelegate: UIResponder, UIApplicationDelegate, UNUserNotification
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        if analyticsHandler.handlePendoPairingModeUrl(url: url) {
-            return true
-        }
-
         return openURL(url)
-    }
-
-    // similar methods exist in all other app delegates
-    // please be sure to update there as well
-    // We can't move this to Core as it would require setting up
-    // Cocoapods for Core to pull in Firebase
-    func configureRemoteConfig() {
-        let remoteConfig = RemoteConfig.remoteConfig()
-        remoteConfig.fetch(withExpirationDuration: 0) { _, _ in
-            remoteConfig.activate { _, _ in
-                let keys = remoteConfig.allKeys(from: .remote)
-                for key in keys {
-                    guard let feature = ExperimentalFeature(rawValue: key) else { continue }
-                    let value = remoteConfig.configValue(forKey: key).boolValue
-                    feature.isEnabled = value
-                    Firebase.Crashlytics.crashlytics().setCustomValue(value, forKey: feature.userDefaultsKey)
-                }
-            }
-        }
     }
 }
 
@@ -252,40 +224,6 @@ extension TeacherAppDelegate {
                 self?.setup(session: session)
             }
         )
-    }
-}
-
-// MARK: PageView Logging
-
-extension TeacherAppDelegate {
-    func setupPageViewLogging() {
-        class BackgroundAppHelper: AppBackgroundHelperProtocol {
-
-            let queue = DispatchQueue(label: "com.instructure.icanvas.app-background-helper", attributes: .concurrent)
-            var tasks: [String: UIBackgroundTaskIdentifier] = [:]
-
-            func startBackgroundTask(taskName: String) {
-                queue.async(flags: .barrier) { [weak self] in
-                    self?.tasks[taskName] = UIApplication.shared.beginBackgroundTask(
-                        withName: taskName,
-                        expirationHandler: { [weak self] in
-                            self?.endBackgroundTask(taskName: taskName)
-                    })
-                }
-            }
-
-            func endBackgroundTask(taskName: String) {
-                queue.async(flags: .barrier) { [weak self] in
-                    if let task = self?.tasks[taskName] {
-                        self?.tasks[taskName] = .invalid
-                        UIApplication.shared.endBackgroundTask(task)
-                    }
-                }
-            }
-        }
-
-        let helper = BackgroundAppHelper()
-        PageViewEventController.instance.configure(backgroundAppHelper: helper)
     }
 }
 
@@ -405,35 +343,9 @@ extension TeacherAppDelegate {
             let error = error as NSError
             error.showAlert(from: controller)
             if error.shouldRecordInCrashlytics {
-                Firebase.Crashlytics.crashlytics().record(error: error)
+                RemoteLogger.shared.logError(name: "\(error.domain) \(error.code)", reason: error.localizedDescription)
             }
         } }
-    }
-}
-
-// MARK: Crashlytics
-
-extension TeacherAppDelegate {
-    @objc func setupFirebase() {
-        guard !testing else { return }
-
-        if FirebaseOptions.defaultOptions()?.apiKey != nil {
-            FirebaseApp.configure()
-            configureRemoteConfig()
-            RemoteLogger.shared.handler = self
-        }
-    }
-}
-
-extension TeacherAppDelegate: RemoteLogHandler {
-
-    func handleBreadcrumb(_ name: String) {
-        Firebase.Crashlytics.crashlytics().log(name)
-    }
-
-    func handleError(_ name: String, reason: String) {
-        let model = ExceptionModel(name: name, reason: reason)
-        Firebase.Crashlytics.crashlytics().record(exceptionModel: model)
     }
 }
 

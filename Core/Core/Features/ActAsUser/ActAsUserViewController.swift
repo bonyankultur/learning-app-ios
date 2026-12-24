@@ -23,7 +23,6 @@ public class ActAsUserViewController: UIViewController {
     @IBOutlet weak var actAsUserDescription: UILabel!
     @IBOutlet weak var domainTextField: UITextField!
     @IBOutlet weak var keyboardSpace: NSLayoutConstraint!
-    @IBOutlet weak var redPanda: UIImageView!
     @IBOutlet weak var scrollView: UIScrollView!
     @IBOutlet weak var userIDTextField: UITextField!
 
@@ -67,20 +66,6 @@ public class ActAsUserViewController: UIViewController {
         super.viewWillAppear(animated)
         keyboard = KeyboardTransitioning(view: view, space: keyboardSpace)
         navigationController?.navigationBar.useModalStyle()
-        animatePanda()
-    }
-
-    func animatePanda() {
-        let animation = CAKeyframeAnimation(keyPath: "transform")
-        let easeInEaseOut = CAMediaTimingFunction(name: .easeInEaseOut)
-        let cover = CATransform3DIdentity
-        let aside = CATransform3DMakeAffineTransform(redPanda.transform.translatedBy(x: -82, y: 30).rotated(by: .pi / -6))
-        animation.timingFunctions = [ easeInEaseOut, easeInEaseOut, easeInEaseOut, easeInEaseOut ]
-        animation.duration = 10
-        animation.keyTimes = [ 0, 0.2, 0.35, 0.85, 1 ]
-        animation.values = [ aside, aside, cover, cover, aside ]
-        animation.repeatCount = .infinity
-        redPanda.layer.add(animation, forKey: "masquerade")
     }
 
     @objc func keyboardWillChangeFrame(_ notification: Notification) {
@@ -110,9 +95,6 @@ public class ActAsUserViewController: UIViewController {
             var host = domainTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines), !host.isEmpty,
             let userID = userIDTextField.text?.trimmingCharacters(in: .whitespacesAndNewlines), !userID.isEmpty
         else { return }
-        if !host.contains(".") {
-            host = "\(host).instructure.com"
-        }
         if URLComponents.parse(host).scheme == nil {
             host = "https://\(host)"
         }

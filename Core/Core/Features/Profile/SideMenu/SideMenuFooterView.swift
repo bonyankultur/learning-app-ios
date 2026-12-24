@@ -20,12 +20,7 @@ import SwiftUI
 
 struct SideMenuFooterView: View {
     @State private var versionLabel: String? = {
-        let appName: String = {
-            switch AppEnvironment.shared.app {
-            case .student: "Canvas"
-            default: "Canvas \(AppEnvironment.shared.app?.rawValue.capitalized ?? "")"
-            }
-        }()
+        let appName = Bundle.main.displayName
         if let pr = Bundle.main.object(forInfoDictionaryKey: "PRNumber") as? String, !pr.isEmpty,
            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
             return "\(appName) PR #\(pr) (build \(build))"

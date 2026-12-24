@@ -226,10 +226,11 @@ extension ProfileSettingsViewModel {
         let itemViewModel = SettingsGroupItemViewModel(
             title: String(localized: "Privacy Policy", bundle: .core),
             valueLabel: nil,
+            isHidden: SchoolLogin.current?.privacyURL == nil,
             isLink: true
         ) { [weak self] controller in
-            guard let self = self else { return }
-            self.environment.router.route(to: "https://www.instructure.com/canvas/privacy/", from: controller)
+            guard let self = self, let privacyURL = SchoolLogin.current?.privacyURL else { return }
+            self.environment.router.route(to: privacyURL, from: controller)
         }
 
         return SettingsGroupItemView(viewModel: itemViewModel)

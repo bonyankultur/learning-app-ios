@@ -48,12 +48,17 @@ struct HomeroomCardView: View {
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 CardImage(card: homeroom, width: width, height: 92)
+                    .overlay(alignment: .topLeading) {
+                        // The courses show their own results. A class without courses shows its own.
+                        if courses.isEmpty { ResultMark(card: homeroom).padding(4) }
+                    }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(homeroom.shortName)
                         .font(.semibold18)
                         .foregroundStyle(Color.textDarkest)
-                    if let term = homeroom.term {
-                        Text(term)
+                    // The school writes the day and the time in the course's own description.
+                    if let description = homeroom.course?.publicDescription?.nilIfEmpty ?? homeroom.term {
+                        Text(description)
                             .font(.regular14)
                             .foregroundStyle(Color.textDark)
                     }
@@ -100,7 +105,7 @@ private struct CourseTile: View {
         VStack(alignment: .leading, spacing: 4) {
             CardImage(card: card, width: 108, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay(alignment: .topLeading) { result }
+                .overlay(alignment: .topLeading) { ResultMark(card: card) }
             Text(card.shortName)
                 .font(.regular14)
                 .foregroundStyle(Color.textDarkest)
@@ -109,17 +114,24 @@ private struct CourseTile: View {
         .frame(width: 108, alignment: .leading)
         .contentShape(Rectangle())
     }
+}
 
-    @ViewBuilder
-    private var result: some View {
+/// The student's result on a picture. A teacher has no result of their own.
+private struct ResultMark: View {
+
+    @ObservedObject var card: DashboardCard
+
+    var body: some View {
         if let course = card.course, !card.isTeacherEnrollment {
-            Text(course.displayGrade)
+            let hasResult = !course.displayGrade.isLocalizedNA
+            Text(verbatim: hasResult ? course.displayGrade : "–")
                 .font(.semibold12)
                 .foregroundStyle(Color(card.color))
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(Capsule().fill(Color.backgroundLightest))
                 .padding(6)
+                .accessibilityLabel(hasResult ? Text(course.displayGrade) : Text("Not Graded", bundle: .core))
         }
     }
 }

@@ -23,24 +23,23 @@ import TestsFoundation
 
 final class AnalyticsHandlerLiveTests: CoreTestCase {
 
-    private var pendoManager: PendoManagerMock!
+    private var tracker: AnalyticsTrackerMock!
     private var consentInteractor: AnalyticsConsentInteractorMock!
     private var testee: AnalyticsHandlerLive!
 
     override func setUp() {
         super.setUp()
-        pendoManager = .init()
+        tracker = .init()
         consentInteractor = .init()
-        api.mock(GetUserSettingsRequest(userID: "self"), value: .make())
         MainActor.assumeIsolated {
-            testee = makeHandler()
+            testee = makeHandler(tracker: tracker)
         }
     }
 
     override func tearDown() {
         testee = nil
         consentInteractor = nil
-        pendoManager = nil
+        tracker = nil
         super.tearDown()
     }
 
@@ -56,8 +55,8 @@ final class AnalyticsHandlerLiveTests: CoreTestCase {
         })
 
         wait(for: [sessionStarted], timeout: 2)
-        XCTAssertEqual(pendoManager.startSessionCallsCount, 1)
-        XCTAssertEqual(pendoManager.endSessionCallsCount, 0)
+        XCTAssertEqual(tracker.startSessionCallsCount, 1)
+        XCTAssertEqual(tracker.endSessionCallsCount, 0)
     }
 
     @MainActor
@@ -66,8 +65,8 @@ final class AnalyticsHandlerLiveTests: CoreTestCase {
 
         XCTAssertFinish(testee.initializeTracking(environment: environment))
 
-        XCTAssertEqual(pendoManager.endSessionCallsCount, 1)
-        XCTAssertEqual(pendoManager.startSessionCallsCount, 0)
+        XCTAssertEqual(tracker.endSessionCallsCount, 1)
+        XCTAssertEqual(tracker.startSessionCallsCount, 0)
     }
 
     @MainActor
@@ -76,48 +75,16 @@ final class AnalyticsHandlerLiveTests: CoreTestCase {
 
         XCTAssertNoOutput(testee.initializeTracking(environment: environment))
 
-        XCTAssertEqual(pendoManager.endSessionCallsCount, 0)
-        XCTAssertEqual(pendoManager.startSessionCallsCount, 0)
+        XCTAssertEqual(tracker.endSessionCallsCount, 0)
+        XCTAssertEqual(tracker.startSessionCallsCount, 0)
     }
 
     @MainActor
-    func test_initializeTracking_shouldSetupPendoManagerExactlyOnce() {
-        consentInteractor.getTrackingPolicyResult = .trackingEnabled
-
-        let sessionStarted = expectation(description: "first session start")
-        XCTAssertFinish(testee.initializeTracking(environment: environment) { sessionStarted.fulfill() })
-        wait(for: [sessionStarted], timeout: 2)
-
-        let sessionStarted2 = expectation(description: "second session start")
-        XCTAssertFinish(testee.initializeTracking(environment: environment) { sessionStarted2.fulfill() })
-        wait(for: [sessionStarted2], timeout: 2)
-
-        XCTAssertEqual(pendoManager.setupCallsCount, 1)
-    }
-
-    @MainActor
-    func test_initializeTracking_shouldFetchUserSettings() {
-        consentInteractor.getTrackingPolicyResult = .trackingDisabled
-        let userSettingsFetched = expectation(description: "GetUserSettings API called")
-        api.mock(GetUserSettingsRequest(userID: "self"), expectation: userSettingsFetched, value: .make())
+    func test_initializeTracking_whenNoTrackerIsConnected_shouldFinishWithoutAskingForConsent() {
+        consentInteractor.getTrackingPolicyResult = .askForConsent
+        testee = makeHandler(tracker: nil)
 
         XCTAssertFinish(testee.initializeTracking(environment: environment))
-
-        wait(for: [userSettingsFetched], timeout: 2)
-    }
-
-    // MARK: - storePendoApiKey
-
-    @MainActor
-    func test_storePendoApiKey_shouldUseStoredKeyToSetupPendo() {
-        testee.storePendoApiKey("some remote key")
-        consentInteractor.getTrackingPolicyResult = .trackingEnabled
-
-        let sessionStarted = expectation(description: "session start")
-        XCTAssertFinish(testee.initializeTracking(environment: environment) { sessionStarted.fulfill() })
-        wait(for: [sessionStarted], timeout: 2)
-
-        XCTAssertEqual(pendoManager.setupInput, "some remote key")
     }
 
     // MARK: - handleConsentChange
@@ -129,16 +96,16 @@ final class AnalyticsHandlerLiveTests: CoreTestCase {
         testee.handleConsentChange(to: true) { sessionStarted.fulfill() }
 
         wait(for: [sessionStarted], timeout: 2)
-        XCTAssertEqual(pendoManager.startSessionCallsCount, 1)
-        XCTAssertEqual(pendoManager.endSessionCallsCount, 0)
+        XCTAssertEqual(tracker.startSessionCallsCount, 1)
+        XCTAssertEqual(tracker.endSessionCallsCount, 0)
     }
 
     @MainActor
     func test_handleConsentChange_whenDisabled_shouldEndSession() {
         testee.handleConsentChange(to: false, sessionStartCompletion: { })
 
-        XCTAssertEqual(pendoManager.endSessionCallsCount, 1)
-        XCTAssertEqual(pendoManager.startSessionCallsCount, 0)
+        XCTAssertEqual(tracker.endSessionCallsCount, 1)
+        XCTAssertEqual(tracker.startSessionCallsCount, 0)
     }
 
     // MARK: - endTracking
@@ -147,7 +114,7 @@ final class AnalyticsHandlerLiveTests: CoreTestCase {
     func test_endTracking_shouldCallEndSessionOnTracker() {
         testee.endTracking()
 
-        XCTAssertEqual(pendoManager.endSessionCallsCount, 1)
+        XCTAssertEqual(tracker.endSessionCallsCount, 1)
     }
 
     // MARK: - handleEvent
@@ -158,55 +125,40 @@ final class AnalyticsHandlerLiveTests: CoreTestCase {
 
         testee.handleEvent("some event", parameters: ["key": "value"])
 
-        XCTAssertEqual(pendoManager.trackCallsCount, 1)
-        XCTAssertEqual(pendoManager.trackInput?.event, "some event")
-        XCTAssertEqual(pendoManager.trackInput?.properties?["key"] as? String, "value")
+        XCTAssertEqual(tracker.trackCallsCount, 1)
+        XCTAssertEqual(tracker.trackInput?.name, "some event")
+        XCTAssertEqual(tracker.trackInput?.parameters?["key"] as? String, "value")
     }
 
     @MainActor
     func test_handleEvent_whenNoSessionIsInProgress_shouldNotTrackEvent() {
         testee.handleEvent("some event", parameters: nil)
 
-        XCTAssertEqual(pendoManager.trackCallsCount, 0)
+        XCTAssertEqual(tracker.trackCallsCount, 0)
     }
 
-    // MARK: - handlePendoPairingModeUrl
+    // MARK: - handleScreenView
 
     @MainActor
-    func test_handlePendoPairingModeUrl_whenURLHasPendoScheme_shouldReturnTrueAndInitManager() {
-        let url = URL(string: "pendo://some/path")!
+    func test_handleScreenView_shouldTrackOnlyDuringSession() {
+        // WHEN no session is in progress
+        testee.handleScreenView("some screen", attributes: [:], duration: 42)
+        // THEN
+        XCTAssertEqual(tracker.trackScreenInput?.name, nil)
 
-        XCTAssertEqual(testee.handlePendoPairingModeUrl(url: url), true)
-        XCTAssertEqual(pendoManager.initWithUrlCallsCount, 1)
-        XCTAssertEqual(pendoManager.initWithUrlInput, url)
-    }
-
-    @MainActor
-    func test_handlePendoPairingModeUrl_whenURLDoesNotHavePendoScheme_shouldReturnFalseAndNotInitManager() {
-        let url = URL(string: "https://canvas.instructure.com")!
-
-        XCTAssertEqual(testee.handlePendoPairingModeUrl(url: url), false)
-        XCTAssertEqual(pendoManager.initWithUrlCallsCount, 0)
-    }
-
-    @MainActor
-    func test_handlePendoPairingModeUrl_whenURLHasUnrelatedScheme_shouldReturnFalse() {
-        let url = URL(string: "canvas://some/path")!
-
-        XCTAssertEqual(testee.handlePendoPairingModeUrl(url: url), false)
-        XCTAssertEqual(pendoManager.initWithUrlCallsCount, 0)
+        // WHEN a session is in progress
+        startTrackerSession()
+        testee.handleScreenView("some screen", attributes: [:], duration: 42)
+        // THEN
+        XCTAssertEqual(tracker.trackScreenInput?.name, "some screen")
+        XCTAssertEqual(tracker.trackScreenInput?.duration, 42)
     }
 
     // MARK: - Private helpers
 
     @MainActor
-    private func makeHandler() -> AnalyticsHandlerLive {
-        let tracker = PendoAnalyticsTracker(
-            interactor: AnalyticsMetadataInteractorMock(),
-            pendoManager: pendoManager,
-            pendoApiKey: "some-pendo-key"
-        )
-        return AnalyticsHandlerLive(
+    private func makeHandler(tracker: AnalyticsTracker?) -> AnalyticsHandlerLive {
+        AnalyticsHandlerLive(
             analyticsTracker: tracker,
             consentInteractorProvider: { [consentInteractor] _ in consentInteractor }
         )

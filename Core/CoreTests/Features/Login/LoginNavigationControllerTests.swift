@@ -30,7 +30,6 @@ class LoginNavigationControllerTests: CoreTestCase {
 }
 
 extension LoginNavigationControllerTests: LoginDelegate {
-    var helpURL: URL? { return nil }
     func openExternalURL(_ url: URL) {}
     func userDidLogin(session: LoginSession) {}
     func userDidLogout(session: LoginSession) {}

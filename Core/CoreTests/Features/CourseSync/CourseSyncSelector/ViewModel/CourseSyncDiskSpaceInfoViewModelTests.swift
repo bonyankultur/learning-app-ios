@@ -32,7 +32,7 @@ class CourseSyncDiskSpaceInfoViewModelTests: XCTestCase {
         XCTAssertEqual(testee.chart.other, 0.125)
         XCTAssertEqual(testee.chart.app, 0.25)
         XCTAssertEqual(testee.chart.free, 0.625)
-        XCTAssertEqual(testee.appName, "Canvas Parent")
+        XCTAssertEqual(testee.appName, Bundle.main.displayName)
     }
 
     func testReserves1PercentChartForAppData() {
@@ -54,7 +54,7 @@ class CourseSyncDiskSpaceInfoViewModelTests: XCTestCase {
                                   otherApps: 128)
         let testee = CourseSyncDiskSpaceInfoViewModel(interactor: MockDiskSpaceInteractor(diskSpace: diskSpace),
                                                       app: .parent)
-        XCTAssertEqual(testee.a11yLabel, "Storage Info,384 bytes of 1 KB Used,Other Apps 12.5%,Canvas Parent 25.0%,Remaining 62.5%")
+        XCTAssertEqual(testee.a11yLabel, "Storage Info,384 bytes of 1 KB Used,Other Apps 12.5%,\(Bundle.main.displayName) 25.0%,Remaining 62.5%")
     }
 }
 

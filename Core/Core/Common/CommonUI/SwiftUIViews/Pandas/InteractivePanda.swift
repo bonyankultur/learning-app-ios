@@ -64,32 +64,15 @@ public struct InteractivePanda: View {
     @ViewBuilder
     public var body: some View {
         VStack(spacing: 0) {
-
-            SwiftUI.Group {
-
-                if ProcessInfo.processInfo.isiOSAppOnMac {
-                    ZStack {
-                        scene.background.offset(scene.offset.background)
-                        scene.foreground.offset(scene.offset.foreground)
-                    }
-                } else {
-                    MotionScene { detector in
-                        let noMovement = scene.isParallaxDisabled
-                        let offset = scene.offset
-                        let horizontalMultiplier = noMovement ? 0.0 : 40
-                        let verticalMultiplier = noMovement ? 0.0 : 10
-                        scene.background
-                            .motion(detector, horizontalMultiplier: -horizontalMultiplier, verticalMultiplier: -verticalMultiplier)
-                            .offset(offset.background)
-                        scene.foreground
-                            .motion(detector, horizontalMultiplier: horizontalMultiplier, verticalMultiplier: verticalMultiplier)
-                            .offset(offset.foreground)
-                    }
-                }
+            if let icon = scene.icon {
+                icon
+                    .resizable()
+                    .scaledToFit()
+                    .scaledFrame(size: 64, useIconScale: true)
+                    .foregroundStyle(Color.textDark)
+                    .accessibilityHidden(true)
+                    .padding(.bottom, 24)
             }
-            .frame(height: scene.height)
-            .padding(.bottom, 25)
-            .zIndex(1)
 
             if let title = title {
                 title

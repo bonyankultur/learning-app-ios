@@ -251,7 +251,7 @@ extension LoginWebViewController: WKNavigationDelegate {
         // Wait for authentication code
         if let mobileVerify = mobileVerifyModel,
            let baseURL = mobileVerify.base_url,
-           let code = MobileVerify.strategy.getAuthenticationCode(client: mobileVerify, url: url) {
+           let code = MobileVerify.getAuthenticationCode(client: mobileVerify, url: url) {
 
             task?.cancel()
             task = API().makeRequest(PostLoginOAuthRequest(client: mobileVerify, code: code)) { [weak self] (response, _, error) in performUIUpdate {

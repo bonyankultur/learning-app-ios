@@ -105,7 +105,7 @@ jobs:
       - name: Fingerprint the app's code
         id: code
         run: |
-          key=$(git rev-parse HEAD:Core HEAD:Horizon HEAD:Student HEAD:Teacher HEAD:Parent HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile HEAD:scripts/keep-swedish.sh \
+          key=$(git rev-parse HEAD:Core HEAD:Student HEAD:Teacher HEAD:Parent HEAD:packages HEAD:Canvas.xcworkspace HEAD:Makefile HEAD:scripts/keep-swedish.sh \
             | shasum -a 256 | cut -c1-24)
           echo "key=$key" >> "$GITHUB_OUTPUT"
 
@@ -195,7 +195,7 @@ jobs:
         run: |
           app="$RUNNER_TEMP/app/Student.app"
           # A copy that is signed for an own team has another identity, no extensions and
-          # none of Instructure's shared groups. This shows that the app starts like that too.
+          # none of the upstream app's shared groups. This shows that the app starts like that too.
           if [[ "$OTHER_IDENTITY" == true ]]; then
             rm -rf "$app/PlugIns"
             /usr/libexec/PlistBuddy -c 'Set CFBundleIdentifier org.example.learning' "$app/Info.plist"
@@ -239,6 +239,12 @@ jobs:
           TEST_RUNNER_TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
         run: |
           mkdir -p "$RUNNER_TEMP/private"
+          # Shows which servers the app talks to: every name that is looked up, and the start of every encrypted
+          # connection, with the program that made it. The record goes into the encrypted result.
+          # shellcheck disable=SC2024
+          sudo tcpdump -i pktap,all -k NP -nn -s 2000 -A -l \
+            'udp port 53 or udp port 443 or (tcp port 443 and tcp[((tcp[12] & 0xf0) >> 2)] = 0x16)' \
+            > "$RUNNER_TEMP/private/servers.txt" 2> "$RUNNER_TEMP/private/servers.log" &
           result=0
           # Each person starts with a new app and an empty keychain, so nobody inherits a login.
           for person in $TEST_PEOPLE; do
@@ -256,6 +262,7 @@ jobs:
               > "$RUNNER_TEMP/private/$person.log" 2>&1 || result=1
             grep -E '^Test Case .*(passed|failed)|^\*\* TEST' "$RUNNER_TEMP/private/$person.log" || true
           done
+          sudo pkill tcpdump || true
           exit "$result"
 
       - name: Encrypt the login test's result

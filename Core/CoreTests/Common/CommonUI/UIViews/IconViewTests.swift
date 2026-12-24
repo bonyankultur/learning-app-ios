@@ -24,8 +24,8 @@ class IconViewTests: XCTestCase {
         let view = IconView()
         view.iconName = "not an icon name"
         XCTAssertNil(view.image)
-        view.iconName = "instructureSolid"
-        XCTAssertEqual(view.image, .instructureSolid)
+        view.iconName = "addSolid"
+        XCTAssertEqual(view.image, .addSolid)
     }
 
     func testIconColorName() {

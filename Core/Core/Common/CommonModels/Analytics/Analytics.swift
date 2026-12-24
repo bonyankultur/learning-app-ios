@@ -25,6 +25,9 @@ import Foundation
 public class Analytics: NSObject {
     public static var shared: Analytics = Analytics()
 
+    /// The receiver of the statistics. Nobody is connected.
+    public static var tracker: AnalyticsTracker?
+
     public weak var handler: AnalyticsHandler?
 
     /**
@@ -33,6 +36,10 @@ public class Analytics: NSObject {
     @objc
     public func logEvent(_ name: String, parameters: [String: Any]? = nil) {
         handler?.handleEvent(name, parameters: parameters)
+    }
+
+    public func logScreenView(_ name: String, attributes: [String: String], duration: TimeInterval) {
+        handler?.handleScreenView(name, attributes: attributes, duration: duration)
     }
 
     public func logSession(_ session: LoginSession) {

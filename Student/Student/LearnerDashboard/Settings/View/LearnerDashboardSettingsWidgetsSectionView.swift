@@ -18,7 +18,6 @@
 
 import SwiftUI
 import Core
-import HorizonUI
 
 struct LearnerDashboardSettingsWidgetsSectionView: View {
     @State var viewModel: LearnerDashboardSettingsWidgetsSectionViewModel

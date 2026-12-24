@@ -63,7 +63,7 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         return encoder
     }()
 
-    var baseURL = URL(string: "https://rollcall.instructure.com")!
+    var baseURL = SchoolLogin.current?.attendanceURL ?? URL(string: "https://school.invalid")!
     let context: Context
     weak var delegate: RollCallSessionDelegate?
     let env = AppEnvironment.shared
