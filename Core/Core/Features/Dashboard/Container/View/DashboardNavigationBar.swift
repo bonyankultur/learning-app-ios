@@ -24,6 +24,7 @@ import SwiftUI
 /// an extra line in the nav bar below the elevated tab bar just to display the logo.
 struct DashboardNavigationBar: ViewModifier {
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @State private var isElevatedTabBar = false
 
     func body(content: Content) -> some View {
@@ -77,12 +78,12 @@ struct DashboardNavigationBar: ViewModifier {
     @ViewBuilder
     private var logo: some View {
         let brand = Brand.shared
-        if let image = brand.headerImage {
+        if let image = brand.headerImage(for: colorScheme) {
             image
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: brand.headerImageSize.width, height: brand.headerImageSize.height)
-                .background(brand.headerImageBackground.asColor)
+                .background(brand.headerImageGround.asColor)
                 .accessibilityHidden(true)
         } else {
             Text(verbatim: SchoolLogin.current?.name ?? "")

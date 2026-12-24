@@ -24,6 +24,7 @@ public class GetBrandVariables: APIUseCase {
     public struct Response: Codable {
         var brandVars: APIBrandVariables
         var headerImage: Data?
+        var darkHeaderImage: Data?
     }
 
     public let request = GetBrandVariablesRequest()
@@ -42,7 +43,8 @@ public class GetBrandVariables: APIUseCase {
             }
 
             let remoteImageData = brandVars.header_image.flatMap { try? Data(contentsOf: $0) }
-            let response = Response(brandVars: brandVars, headerImage: remoteImageData)
+            let darkImageData = CDBrandVariables.getInstitutionLogoURL(brandVars.institutionLogo).flatMap { try? Data(contentsOf: $0) }
+            let response = Response(brandVars: brandVars, headerImage: remoteImageData, darkHeaderImage: darkImageData)
             completionHandler(response, urlResponse, nil)
         }
     }
@@ -55,6 +57,6 @@ public class GetBrandVariables: APIUseCase {
         guard let brandVars = response?.brandVars else {
             return
         }
-        CDBrandVariables.save(brandVars, headerImageData: response?.headerImage, in: client)
+        CDBrandVariables.save(brandVars, headerImageData: response?.headerImage, darkHeaderImageData: response?.darkHeaderImage, in: client)
     }
 }

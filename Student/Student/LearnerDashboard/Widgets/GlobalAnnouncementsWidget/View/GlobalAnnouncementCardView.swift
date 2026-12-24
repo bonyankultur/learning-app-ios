@@ -21,6 +21,7 @@ import SwiftUI
 
 struct GlobalAnnouncementCardView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.viewController) private var controller
 
     @State var viewModel: GlobalAnnouncementCardViewModel
@@ -55,9 +56,9 @@ struct GlobalAnnouncementCardView: View {
 
     private var icon: some View {
         ZStack {
-            Brand.shared.headerImageBackground.asColor
+            Brand.shared.headerImageGround.asColor
 
-            (Brand.shared.headerImage ?? .announcementLine)
+            (Brand.shared.headerImage(for: colorScheme) ?? .announcementLine)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .accessibilityHidden(true)

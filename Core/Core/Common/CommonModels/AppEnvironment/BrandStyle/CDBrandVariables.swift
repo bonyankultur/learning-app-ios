@@ -23,6 +23,8 @@ public final class CDBrandVariables: NSManagedObject {
     /// An `APIBrandVariables` object encoded as JSON.
     @NSManaged public var apiBrandVariablesRaw: String
     @NSManaged public var headerImageRaw: Data?
+    /// The logo for dark mode. Canvas has no place for it, so the school puts it in the place of the logo for mobile pages.
+    @NSManaged public var darkHeaderImageRaw: Data?
     @NSManaged public var institutionLogo: URL?
 
     public var brandVariables: APIBrandVariables? {
@@ -38,10 +40,16 @@ public final class CDBrandVariables: NSManagedObject {
         return UIImage(data: headerImageRaw)
     }
 
+    /// Canvas's own picture in this place is an SVG file, which gives nil here. So it never shows as the school's logo.
+    public var darkHeaderImage: UIImage? {
+        darkHeaderImageRaw.flatMap { UIImage(data: $0) }
+    }
+
     @discardableResult
     public static func save(
         _ item: APIBrandVariables,
         headerImageData: Data?,
+        darkHeaderImageData: Data? = nil,
         in context: NSManagedObjectContext
     ) -> CDBrandVariables {
         let json: String = {
@@ -56,6 +64,7 @@ public final class CDBrandVariables: NSManagedObject {
         let dbEntity: CDBrandVariables = context.first(scope: .all) ?? context.insert()
         dbEntity.apiBrandVariablesRaw = json
         dbEntity.headerImageRaw = headerImageData
+        dbEntity.darkHeaderImageRaw = darkHeaderImageData
         dbEntity.institutionLogo = getInstitutionLogoURL(item.institutionLogo)
         return dbEntity
     }
@@ -63,14 +72,16 @@ public final class CDBrandVariables: NSManagedObject {
     public func applyBrandTheme() {
         guard let brandVariables else { return }
 
-        Brand.shared = Brand(
+        var brand = Brand(
             response: brandVariables,
             headerImage: headerImage,
             institutionLogo: Self.getInstitutionLogoURL(brandVariables.institutionLogo)
         )
+        brand.darkHeaderUIImage = darkHeaderImage
+        Brand.shared = brand
     }
 
-    private static func getInstitutionLogoURL(_ url: URL?) -> URL? {
+    static func getInstitutionLogoURL(_ url: URL?) -> URL? {
         guard let url else { return nil }
 
         // If the URL is already absolute (has a scheme), return it as-is

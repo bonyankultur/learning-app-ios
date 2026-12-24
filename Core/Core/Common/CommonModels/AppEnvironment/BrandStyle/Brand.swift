@@ -22,7 +22,27 @@ import SwiftUI
 public struct Brand: Equatable {
 
     public var headerUIImage: UIImage?
-    public var headerImage: Image? { headerUIImage?.asImage }
+    /// The logo for dark mode. With it, both logos have a clear background of their own.
+    public var darkHeaderUIImage: UIImage?
+    private var hasLogoForEachMode: Bool { headerUIImage != nil && darkHeaderUIImage != nil }
+
+    public func headerImage(for colorScheme: ColorScheme) -> Image? {
+        (colorScheme == .dark && hasLogoForEachMode ? darkHeaderUIImage : headerUIImage)?.asImage
+    }
+
+    /// The colour behind the logo. One logo for both modes needs it, because it can be too dark for a dark bar.
+    public var headerImageGround: UIColor {
+        hasLogoForEachMode ? .clear : headerImageBackground
+    }
+
+    /// One image that holds both logos. A UIKit view then changes the logo by itself between light and dark.
+    private var headerImageForEachMode: UIImage? {
+        guard let headerUIImage, let darkHeaderUIImage else { return headerUIImage }
+        let asset = UIImageAsset()
+        asset.register(headerUIImage, with: UITraitCollection(userInterfaceStyle: .light))
+        asset.register(darkHeaderUIImage, with: UITraitCollection(userInterfaceStyle: .dark))
+        return asset.image(with: .current)
+    }
     public var institutionLogo: URL?
 
     public var buttonPrimaryBackground: UIColor {
@@ -252,7 +272,7 @@ public struct Brand: Equatable {
 
     /// The school's logo for a top bar. A school without a logo gets its name as text.
     public func headerImageView() -> UIView {
-        guard let headerUIImage else {
+        guard let image = headerImageForEachMode else {
             let label = UILabel()
             label.text = SchoolLogin.current?.name
             label.font = .scaledNamedFont(.semibold16)
@@ -264,8 +284,8 @@ public struct Brand: Equatable {
         logoView.contentMode = .scaleAspectFit
         logoView.heightAnchor.constraint(equalToConstant: headerImageSize.height).isActive = true
         logoView.widthAnchor.constraint(equalToConstant: headerImageSize.width).isActive = true
-        logoView.image = headerUIImage
-        logoView.backgroundColor = headerImageBackground
+        logoView.image = image
+        logoView.backgroundColor = headerImageGround
         logoView.accessibilityElementsHidden = true
 
         if #available(iOS 26, *) {

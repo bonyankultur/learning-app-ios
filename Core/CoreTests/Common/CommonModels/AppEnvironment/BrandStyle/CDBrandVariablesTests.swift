@@ -51,4 +51,15 @@ class CDBrandVariablesTests: CoreTestCase {
         XCTAssertEqual(Brand.shared.primary.hexString, "#ff0000")
         XCTAssertNotEqual(Brand.shared.headerUIImage, nil)
     }
+    func test_applyBrandTheme_shouldSetDarkHeaderImageOnlyWhenItIsAnImage() {
+        let imageData = UIImage.addImageLine.pngData()
+        var testee = CDBrandVariables.save(.make(), headerImageData: imageData, darkHeaderImageData: imageData, in: databaseClient)
+        testee.applyBrandTheme()
+        XCTAssertNotNil(Brand.shared.darkHeaderUIImage)
+
+        testee = CDBrandVariables.save(.make(), headerImageData: imageData, darkHeaderImageData: Data("<svg/>".utf8), in: databaseClient)
+        testee.applyBrandTheme()
+        XCTAssertNil(Brand.shared.darkHeaderUIImage)
+        XCTAssertNotNil(Brand.shared.headerUIImage)
+    }
 }

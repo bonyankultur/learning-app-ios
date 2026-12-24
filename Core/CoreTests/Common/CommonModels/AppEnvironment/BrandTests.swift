@@ -51,6 +51,29 @@ class BrandTests: XCTestCase {
         XCTAssertTrue(view.accessibilityElementsHidden)
     }
 
+    func test_headerImage_whenThereIsNoDarkImage_shouldKeepImageAndItsGround() {
+        Brand.shared.headerUIImage = makeImage(width: 100, height: 100)
+        Brand.shared.darkHeaderUIImage = nil
+
+        XCTAssertEqual(Brand.shared.headerImageGround.hexString, Brand.shared.headerImageBackground.hexString)
+        XCTAssertEqual((Brand.shared.headerImageView() as? UIImageView)?.image, Brand.shared.headerUIImage)
+    }
+
+    func test_headerImage_whenThereIsDarkImage_shouldFollowTheModeWithClearGround() {
+        let lightImage = makeImage(width: 100, height: 100)
+        let darkImage = makeImage(width: 200, height: 100)
+        Brand.shared.headerUIImage = lightImage
+        Brand.shared.darkHeaderUIImage = darkImage
+        defer { Brand.shared.darkHeaderUIImage = nil }
+
+        XCTAssertEqual(Brand.shared.headerImageGround, .clear)
+        XCTAssertEqual(Brand.shared.headerImage(for: .light), lightImage.asImage)
+        XCTAssertEqual(Brand.shared.headerImage(for: .dark), darkImage.asImage)
+        let asset = (Brand.shared.headerImageView() as? UIImageView)?.image?.imageAsset
+        XCTAssertEqual(asset?.image(with: UITraitCollection(userInterfaceStyle: .light)).size, lightImage.size)
+        XCTAssertEqual(asset?.image(with: UITraitCollection(userInterfaceStyle: .dark)).size, darkImage.size)
+    }
+
     func test_headerImageSize_shouldFollowTheShapeOfTheImage() {
         // WHEN the image is a word
         Brand.shared.headerUIImage = makeImage(width: 300, height: 100)

@@ -196,6 +196,7 @@
     </entity>
     <entity name="CDBrandVariables" representedClassName="Core.CDBrandVariables" syncable="YES">
         <attribute name="apiBrandVariablesRaw" attributeType="String"/>
+        <attribute name="darkHeaderImageRaw" optional="YES" attributeType="Binary" allowsExternalBinaryDataStorage="YES"/>
         <attribute name="headerImageRaw" optional="YES" attributeType="Binary" allowsExternalBinaryDataStorage="YES"/>
         <attribute name="institutionLogo" optional="YES" attributeType="URI"/>
     </entity>
