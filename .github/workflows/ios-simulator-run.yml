@@ -12,10 +12,10 @@ on:
 permissions:
   contents: read
 
-# One run at a time. A second run waits instead of cancelling the first.
+# One run at a time. A newer run replaces an older one.
 concurrency:
   group: ios-simulator-run
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 defaults:
   run:
@@ -51,6 +51,19 @@ jobs:
           df -h /
           xcodebuild -version
 
+      # The quick checks come first, so that a small fault stops the run before the
+      # long download and build.
+      - name: Choose the simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r \
+            --arg runtime "$SIMULATOR_RUNTIME" --arg name "$SIMULATOR_NAME" \
+            '[.devices[$runtime][]? | select(.name == $name) | .udid][0] // empty')
+          if [[ -z "$id" ]]; then
+            echo "::error::$SIMULATOR_NAME is not available for $SIMULATOR_RUNTIME"
+            exit 1
+          fi
+          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
+
       - name: Generate the Xcode projects
         run: |
           make provision-ci
@@ -64,17 +77,6 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
             -onlyUsePackageVersionsFromResolvedFile
           df -h /
-
-      - name: Choose the simulator
-        run: |
-          id=$(xcrun simctl list devices available -j | jq -r \
-            --arg runtime "$SIMULATOR_RUNTIME" --arg name "$SIMULATOR_NAME" \
-            '[.devices[$runtime][]? | select(.name == $name) | .udid][0] // empty')
-          if [[ -z "$id" ]]; then
-            echo "::error::$SIMULATOR_NAME is not available for $SIMULATOR_RUNTIME"
-            exit 1
-          fi
-          echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
 
       # Signing stays at the project default. For a simulator, Xcode then signs
       # locally without a certificate, which keeps the keychain and the app groups
