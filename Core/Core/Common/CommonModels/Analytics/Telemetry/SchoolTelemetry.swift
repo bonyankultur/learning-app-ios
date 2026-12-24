@@ -99,7 +99,7 @@ public enum SchoolTelemetry {
         event.request = nil
         event.serverName = nil
         event.extra = nil
-        event.user = event.user?.userId.map { User(userId: $0) }
+        event.user = event.user?.userId.map { Sentry.User(userId: $0) }
         if let message = event.message {
             let text: String? = message.formatted
             event.message = SentryMessage(formatted: TelemetryScrubber.text(text ?? ""))

@@ -272,6 +272,18 @@ extension Course {
         return [score, grade].joined(separator: " - ").nilIfEmpty ?? noGradesString
     }
 
+    /// The result on a picture of the course: a whole number, because the exact one is inside the course.
+    /// Nil when there is no result yet.
+    public var gradeOnCard: String? {
+        guard let (grade, score) = displayGradeAndScore(roundingScore: true) else { return nil }
+        return [score, grade].joined(separator: " - ").nilIfEmpty
+    }
+
+    /// Never 100 for less than full points.
+    static func wholeScore(_ score: Double) -> Double {
+        score < 100 ? min(score.rounded(), 99) : score.rounded()
+    }
+
     public var gradeForWidget: String {
         let noGradesString = String(localized: "No Grades", bundle: .core)
 
@@ -283,6 +295,10 @@ extension Course {
     }
 
     private var displayGradeAndScore: (grade: String?, score: String?)? {
+        displayGradeAndScore(roundingScore: false)
+    }
+
+    private func displayGradeAndScore(roundingScore: Bool) -> (grade: String?, score: String?)? {
         guard let enrollment = enrollmentForGradeDisplay else { return nil }
 
         let grade: String?
@@ -307,7 +323,8 @@ extension Course {
             return (grade: grade ?? enrollment.computedCurrentLetterGrade, score: nil)
         }
 
-        return (grade: grade, score: score.flatMap(gradingScheme.formattedScore))
+        let shownScore = roundingScore && !pointsBasedGradingScheme ? score.map(Self.wholeScore) : score
+        return (grade: grade, score: shownScore.flatMap(gradingScheme.formattedScore))
     }
 
     /// We want to use the special enrollment that was downloaded along the course because that contains the

@@ -33,8 +33,8 @@ struct DashboardCourseCardView: View {
     @Environment(\.viewController) var controller
 
     var a11yGrade: String {
-        guard let course = courseCard.course, showGrade, !course.displayGrade.isLocalizedNA else { return "" }
-        return course.displayGrade
+        guard showGrade else { return "" }
+        return courseCard.course?.gradeOnCard ?? ""
     }
 
     var body: some View {
@@ -172,12 +172,12 @@ struct DashboardCourseCardView: View {
 
     @ViewBuilder
     private var gradePill: some View {
-        if showGrade, let course = courseCard.course, !course.displayGrade.isLocalizedNA {
+        if showGrade, let course = courseCard.course, let grade = course.gradeOnCard {
             HStack {
                 if course.hideTotalGrade(userID: env.currentSession?.userID) {
                     Image.lockSolid.size(14)
                 } else {
-                    Text(course.displayGrade).font(.semibold14)
+                    Text(grade).font(.semibold14)
                 }
             }
             .foregroundColor(Color(courseCard.color))

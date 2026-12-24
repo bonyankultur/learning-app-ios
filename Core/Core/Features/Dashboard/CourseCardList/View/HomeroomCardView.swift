@@ -122,8 +122,8 @@ private struct ResultMark: View {
     @ObservedObject var card: DashboardCard
 
     var body: some View {
-        if let course = card.course, !card.isTeacherEnrollment, !course.displayGrade.isLocalizedNA {
-            Text(verbatim: course.displayGrade)
+        if let grade = card.course?.gradeOnCard, !card.isTeacherEnrollment {
+            Text(verbatim: grade)
                 .font(.semibold12)
                 .foregroundStyle(Color(card.color))
                 .padding(.horizontal, 6)
