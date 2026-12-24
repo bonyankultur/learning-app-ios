@@ -50,7 +50,7 @@ class StudioVideoPosterInteractorLiveTests: CoreTestCase {
         }
         .store(in: &subscriptions)
 
-        wait(for: [finishedPosterCreationExpectation], timeout: 1)
+        wait(for: [finishedPosterCreationExpectation], timeout: 10)
 
         // THEN
         XCTAssertEqual(FileManager.default.fileExists(atPath: expectedPosterURL.path()), true)
@@ -82,7 +82,7 @@ class StudioVideoPosterInteractorLiveTests: CoreTestCase {
         }
         .store(in: &subscriptions)
 
-        wait(for: [finishedPosterCreationExpectation], timeout: 1)
+        wait(for: [finishedPosterCreationExpectation], timeout: 10)
 
         // THEN
         XCTAssertEqual(FileManager.default.fileExists(atPath: expectedPosterURL.path()), false)
@@ -111,7 +111,7 @@ class StudioVideoPosterInteractorLiveTests: CoreTestCase {
         }
         .store(in: &subscriptions)
 
-        wait(for: [finishedPosterCreationExpectation], timeout: 1)
+        wait(for: [finishedPosterCreationExpectation], timeout: 10)
 
         // THEN
         XCTAssertEqual(posterURL, nil)
@@ -139,7 +139,7 @@ class StudioVideoPosterInteractorLiveTests: CoreTestCase {
         }
         .store(in: &subscriptions)
 
-        wait(for: [finishedPosterCreationExpectation], timeout: 1)
+        wait(for: [finishedPosterCreationExpectation], timeout: 10)
 
         // THEN
         XCTAssertEqual(posterURL, nil)

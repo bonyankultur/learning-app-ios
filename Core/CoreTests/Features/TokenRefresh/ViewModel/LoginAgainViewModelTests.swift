@@ -97,14 +97,11 @@ class LoginAgainViewModelTests: CoreTestCase {
         let alert = try XCTUnwrap(router.presented as? UIAlertController)
         XCTAssertEqual(router.viewControllerCalls.last?.0, alert)
         XCTAssertEqual(router.viewControllerCalls.last?.1, rootViewController)
-        XCTAssertEqual(
-            alert.message,
-            "You'll need to log in again due to your institute's security policy.\nOnce logged in, you can continue working seamlessly."
-        )
+        XCTAssertEqual(alert.message, "You need to log in again.")
         XCTAssertEqual(alert.title, nil)
         XCTAssertEqual(alert.actions.count, 1)
         let okAction = try XCTUnwrap(alert.actions.first as? AlertAction)
-        XCTAssertEqual(okAction.title, "OK")
+        XCTAssertEqual(okAction.title, "Log In")
         XCTAssertEqual(okAction.style, .default)
 
         // WHEN - User taps on OK button
