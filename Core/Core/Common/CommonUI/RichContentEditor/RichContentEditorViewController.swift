@@ -328,7 +328,8 @@ extension RichContentEditorViewController: UIImagePickerControllerDelegate, UINa
         picker.delegate = self
         picker.imageExportPreset = .compatible
         picker.sourceType = UIImagePickerController.isSourceTypeAvailable(sourceType) ? sourceType : .photoLibrary
-        picker.mediaTypes = [ UTType.image.identifier, UTType.movie.identifier ]
+        // No video: it needs a media service, which our Canvas does not have.
+        picker.mediaTypes = [ UTType.image.identifier ]
         env.router.show(picker, from: self, options: .modal())
     }
 
