@@ -46,7 +46,6 @@ class SpeedGraderPageViewModel: ObservableObject {
     let submission: Submission
 
     // sub-viewmodels
-    private(set) var studentAnnotationViewModel: StudentAnnotationSubmissionViewerViewModel
     let commentListViewModel: SubmissionCommentListViewModel
     let gradeStatusViewModel: GradeStatusViewModel
     let submissionWordCountViewModel: SubmissionWordCountViewModel
@@ -66,34 +65,29 @@ class SpeedGraderPageViewModel: ObservableObject {
 
     // MARK: - Private properties
 
-    private let env: AppEnvironment
     private var subscriptions = Set<AnyCancellable>()
 
     init(
         assignment: Assignment,
         latestSubmission: Submission,
         contextColor: AnyPublisher<Color, Never>,
-        studentAnnotationViewModel: StudentAnnotationSubmissionViewerViewModel,
         gradeViewModel: SpeedGraderSubmissionGradesViewModel,
         gradeStatusViewModel: GradeStatusViewModel,
         commentListViewModel: SubmissionCommentListViewModel,
         rubricsViewModel: RubricsViewModel,
         submissionWordCountViewModel: SubmissionWordCountViewModel,
-        studentNotesViewModel: StudentNotesViewModel,
-        env: AppEnvironment
+        studentNotesViewModel: StudentNotesViewModel
     ) {
         self.assignment = assignment
         self.submission = latestSubmission
         self.selectedAttempt = latestSubmission
 
-        self.studentAnnotationViewModel = studentAnnotationViewModel
         self.gradeViewModel = gradeViewModel
         self.gradeStatusViewModel = gradeStatusViewModel
         self.commentListViewModel = commentListViewModel
         self.rubricsViewModel = rubricsViewModel
         self.submissionWordCountViewModel = submissionWordCountViewModel
         self.studentNotesViewModel = studentNotesViewModel
-        self.env = env
 
         contextColor.assign(to: &$contextColor)
 
@@ -139,7 +133,6 @@ class SpeedGraderPageViewModel: ObservableObject {
             didSelectFile(nil)
         }
 
-        studentAnnotationViewModel = StudentAnnotationSubmissionViewerViewModel(submission: selectedAttempt, env: env)
         gradeStatusViewModel.didChangeAttempt.send(attemptNumber)
         submissionWordCountViewModel.didChangeAttempt.send(attemptNumber)
     }

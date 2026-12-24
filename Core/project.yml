@@ -29,9 +29,6 @@ packages:
   Lottie:
     url: https://github.com/airbnb/lottie-ios.git
     exactVersion: 4.6.0
-  PSPDFKit:
-    url: https://github.com/PSPDFKit/PSPDFKit-SP
-    exactVersion: 26.6.0
   SentryCocoa:
     url: https://github.com/getsentry/sentry-cocoa
     exactVersion: 9.37.0
@@ -48,7 +45,6 @@ targets:
       - package: CombineSchedulers
       - package: CombineExt
       - package: Lottie
-      - package: PSPDFKit
       - package: SDWebImageSwiftUI
       - package: SentryCocoa
         product: Sentry

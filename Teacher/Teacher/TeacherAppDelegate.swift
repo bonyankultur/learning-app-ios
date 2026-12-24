@@ -19,7 +19,6 @@
 import AVKit
 import Combine
 import Core
-import PSPDFKit
 import SafariServices
 import UIKit
 import UserNotifications
@@ -50,7 +49,6 @@ class TeacherAppDelegate: UIResponder, UIApplicationDelegate, UNUserNotification
             UITestHelpers.setup(self)
         #endif
         setupDefaultErrorHandling()
-        DocViewerViewController.setup(.teacherPSPDFKitLicense)
         PushNotificationsInteractor.shared.notificationCenter.delegate = self
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         UITableView.setupDefaultSectionHeaderTopPadding()

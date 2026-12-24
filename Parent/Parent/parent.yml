@@ -18,7 +18,6 @@ targets:
       - path: ../Settings.bundle
     dependencies:
       - package: InstUI
-      - package: PSPDFKit
       - target: Core/Core
     preBuildScripts:
       - path: ../../scripts/xcode-build-phases/swiftLint.sh
@@ -50,7 +49,6 @@ targets:
           - "ParentAppDelegate.swift"
     dependencies:
       - package: InstUI
-      - package: PSPDFKit
       - target: Core/Core
 schemes:
   Parent:

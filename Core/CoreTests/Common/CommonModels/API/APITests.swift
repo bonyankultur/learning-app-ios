@@ -191,21 +191,6 @@ class APITests: XCTestCase {
         XCTAssertEqual(value, "/file.png")
     }
 
-    func testNoFollowRedirect() {
-        let expectation = XCTestExpectation(description: "handler called")
-        let url = URL.make()
-        NoFollowRedirect().urlSession(
-            URLSession.noFollowRedirect,
-            task: URLSession.noFollowRedirect.dataTask(with: accountResultsUrl),
-            willPerformHTTPRedirection: HTTPURLResponse(url: url, mimeType: nil, expectedContentLength: 0, textEncodingName: nil),
-            newRequest: URLRequest(url: url)
-        ) { request in
-            XCTAssertNil(request)
-            expectation.fulfill()
-        }
-        wait(for: [expectation], timeout: 1.0)
-    }
-
     func testRefreshToken() {
         API.resetMocks()
         Clock.mockNow(Date())

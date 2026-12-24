@@ -43,7 +43,7 @@ public protocol CourseSyncFilesInteractor {
     ) -> AnyPublisher<Void, Error>
 }
 
-public final class CourseSyncFilesInteractorLive: CourseSyncFilesInteractor, LocalFileURLCreator {
+public final class CourseSyncFilesInteractorLive: CourseSyncFilesInteractor {
     private let fileManager: FileManager
     private let offlineFileInteractor: OfflineFileInteractor
 
@@ -182,15 +182,13 @@ public final class CourseSyncFilesInteractorLive: CourseSyncFilesInteractor, Loc
             .eraseToAnyPublisher()
         }
 
-        let localURL = prepareLocalURL(
-            fileName: offlineFileInteractor.filePath(
+        let localURL = URL.Directories.documents.appendingPathComponent(
+            offlineFileInteractor.filePath(
                 sessionID: sessionID,
                 courseId: courseId,
                 fileID: fileID,
                 fileName: fileName
-            ),
-            mimeClass: mimeClass,
-            location: URL.Directories.documents
+            )
         )
 
         if fileManager.fileExists(atPath: localURL.path), // File exists on the disk

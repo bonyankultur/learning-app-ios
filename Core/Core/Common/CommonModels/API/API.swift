@@ -237,19 +237,6 @@ public extension URLSession {
         configuration.urlCache = nil
         return URLSession(configuration: configuration, delegate: FollowRedirect(), delegateQueue: nil)
     }()
-    static var noFollowRedirect = URLSession(configuration: .ephemeral, delegate: NoFollowRedirect(), delegateQueue: nil)
-}
-
-public class NoFollowRedirect: NSObject, URLSessionTaskDelegate {
-    public func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        completionHandler(nil)
-    }
 }
 
 public class FollowRedirect: NSObject, URLSessionTaskDelegate {

@@ -24,7 +24,7 @@ Depends on node
  brew install node
 
 Run this script from the repo root directory
- yarn build-secrets studentPSPDFKitLicense=<value> etc
+ yarn build-secrets testSecret=<value> etc
 */
 
 const fs = require('fs')

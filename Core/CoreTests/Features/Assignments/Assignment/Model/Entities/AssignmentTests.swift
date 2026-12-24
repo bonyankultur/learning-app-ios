@@ -244,6 +244,7 @@ class AssignmentTests: CoreTestCase {
         XCTAssertFalse(Assignment.make(from: .make(submission_types: [.on_paper])).canMakeSubmissions)
         XCTAssertFalse(Assignment.make(from: .make(submission_types: [])).canMakeSubmissions)
         XCTAssertFalse(Assignment.make(from: .make(submission_types: [.wiki_page])).canMakeSubmissions)
+        XCTAssertFalse(Assignment.make(from: .make(submission_types: [.student_annotation])).canMakeSubmissions)
     }
 
     func testIsLTIAssignment() {

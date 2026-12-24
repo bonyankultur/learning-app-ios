@@ -23,7 +23,6 @@ public struct CreateSubmissionRequest: APIRequestable, Equatable {
     public typealias Response = APISubmission
     public struct Body: Codable, Equatable {
         public struct Submission: Codable, Equatable {
-            let annotatable_attachment_id: String? // Required if submission_type is student_annotation
             fileprivate(set) var comment: String?
             let group_comment: Bool?
             let submission_type: SubmissionType
@@ -34,7 +33,6 @@ public struct CreateSubmissionRequest: APIRequestable, Equatable {
             let media_comment_type: MediaCommentType? // Requires submission_type of media_recording
 
             public init(
-                annotatable_attachment_id: String? = nil,
                 text_comment: String? = nil,
                 group_comment: Bool?,
                 submission_type: SubmissionType,
@@ -44,7 +42,6 @@ public struct CreateSubmissionRequest: APIRequestable, Equatable {
                 media_comment_id: String? = nil,
                 media_comment_type: MediaCommentType? = nil
             ) {
-                self.annotatable_attachment_id = annotatable_attachment_id
                 self.comment = text_comment
                 self.group_comment = group_comment ?? false
                 self.submission_type = submission_type

@@ -195,7 +195,7 @@ class SubmissionDetailsPresenterTests: StudentTestCase {
         ))
         presenter.viewIsReady()
 
-        XCTAssert(view.embedded is DocViewerViewController)
+        XCTAssert(view.embedded is FileDetailsViewController)
     }
 
     func testEmbedQuiz() throws {
@@ -223,7 +223,7 @@ class SubmissionDetailsPresenterTests: StudentTestCase {
         ))
         presenter.viewIsReady()
 
-        XCTAssert(view.embedded is DocViewerViewController)
+        XCTAssert(view.embedded is FileDetailsViewController)
     }
 
     func testEmbedUploadVideo() {
@@ -245,7 +245,7 @@ class SubmissionDetailsPresenterTests: StudentTestCase {
         ))
         presenter.viewIsReady()
 
-        XCTAssert(view.embedded is CoreWebViewController)
+        XCTAssert(view.embedded is FileDetailsViewController)
     }
 
     func testEmbedUploadHeic() {
@@ -297,22 +297,13 @@ class SubmissionDetailsPresenterTests: StudentTestCase {
         XCTAssertEqual(ltiController.tools.url, submission.externalToolURL!)
     }
 
-    func testEmbedStudentAnnotation() {
-        Assignment.make()
-        Submission.make(from: .make(attempt: 1, submission_type: .student_annotation))
-
-        let request = CanvaDocsSessionRequest(submissionId: "1", attempt: "1")
-        let response = CanvaDocsSessionRequest.Response(annotation_context_launch_id: nil, canvadocs_session_url: APIURL(rawValue: URL(string: "https://instructure.com")!))
-        api.mock(request, value: response)
+    func test_embed_whenSubmissionIsWorksheet_shouldShowOriginalFile() {
+        Assignment.make(from: .make(annotatable_attachment_id: "some fileID"))
+        Submission.make(from: .make(attempt: 7, submission_type: .student_annotation))
 
         presenter.viewIsReady()
 
-        XCTAssert(view.embedded is DocViewerViewController)
-
-        guard let docViewer = view.embedded as? DocViewerViewController else { return }
-        XCTAssertEqual(docViewer.filename, "")
-        XCTAssertEqual(docViewer.previewURL, URL(string: "https://instructure.com")!)
-        XCTAssertEqual(docViewer.fallbackURL, URL(string: "https://instructure.com")!)
+        XCTAssertEqual((view.embedded as? FileDetailsViewController)?.fileID, "some fileID")
     }
 
     func testEmbedNothing() {

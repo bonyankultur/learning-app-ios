@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check-independence.py <app folder, .ipa or .zip> [--before-dressing] : finds every link to Instructure or to a tracking service in a built app.
+"""check-independence.py <app folder, .ipa or .zip> [--before-dressing] : finds each link to Instructure, each tracking service and each closed package in a built app.
 
 The upstream app belongs to Instructure and talks to its services. This copy must not. Run this on each build, so that
 an update from upstream cannot bring a link back. dress-app.py removes the app links and puts our own Swedish
@@ -30,9 +30,10 @@ OWNERS = [b"instructure.com", b"instructure.design", b"instructure.io", b"insclo
           b"canvas.net", b"instructuremedia.com", b"masteryconnect.com", b"pendo.io", b"crashlytics.com", b"firebase.com", b"firebaseio.com",
           b"googleapis.com", b"app-measurement.com", b"google-analytics.com", b"newrelic.com", b"nr-data.net", b"sentry.io",
           b"itunes.apple.com", b"apps.apple.com"]
-SERVICES = [b"pendo.io", b"pendomanager", b"firebase", b"crashlytics", b"newrelic", b"sentrysdk", b"pandata"]
+# The last two are the names of a closed PDF package that we have no licence for. PDFs are shown with Apple's PDFKit.
+SERVICES = [b"pendo.io", b"pendomanager", b"firebase", b"crashlytics", b"newrelic", b"sentrysdk", b"pandata", b"pspdf", b"nutrient"]
 NOT_A_SERVICE = {b"pandata": b"spandata"}  # "span data" is a word of the crash package
-FRAMEWORK = re.compile(r"(Pendo|Firebase|FBL|GoogleDataTransport|GoogleUtilities|GUL|nanopb|Promises|NewRelic|Sentry)[^/]*\.(framework|bundle)")
+FRAMEWORK = re.compile(r"(Pendo|Firebase|FBL|GoogleDataTransport|GoogleUtilities|GUL|nanopb|Promises|NewRelic|Sentry|PSPDF|Nutrient)[^/]*\.(framework|bundle)")
 LOOK = re.compile(rb"[\w-]*(?:panda|canvas[-_ ]?logo|instructure|logomark|wordmark)[\w-]*", re.I)
 # Words that the school does not use. Our own words are in texts/sv.json.
 OLD_WORDS = re.compile(r"lärosät|student|omdöm|modul|anslag|inkorg|kursöversikt|betyg(?!sätt)", re.I)  # "betygsätt" is about the App Store
@@ -105,12 +106,12 @@ for address, places in sorted(found.items()):
     reason = next((why for allowed, why in ALLOWED.items() if allowed in address), None)
     bad += reason is None
     print(f"  {'stays: ' + reason if reason else 'FOUND'} | {address} | {', '.join(sorted(places)[:3])}")
-print("NAMES OF TRACKING SERVICES IN THE PROGRAMS")
+print("NAMES OF TRACKING SERVICES AND CLOSED PACKAGES IN THE PROGRAMS")
 for service, places in sorted(services.items()):
     reason = ALLOWED_SERVICES.get(service)
     bad += reason is None
     print(f"  {'stays: ' + reason if reason else 'FOUND'} | {service}: {sum(places.values())} times in {', '.join(sorted(places)[:3])}")
-print("TRACKING PACKAGES:", ", ".join(sorted(frameworks)) or "none")
+print("TRACKING AND CLOSED PACKAGES:", ", ".join(sorted(frameworks)) or "none")
 print("APP LINKS:", ", ".join(sorted(schemes)) or "none")
 print("OLD SWEDISH WORDS")
 for text in old_words:

@@ -41,6 +41,3 @@ packages:
     path: ../packages/BusinessLogic
   InstUI:
     path: ../packages/InstUI
-  PSPDFKit:
-    url: https://github.com/PSPDFKit/PSPDFKit-SP
-    exactVersion: 26.6.0

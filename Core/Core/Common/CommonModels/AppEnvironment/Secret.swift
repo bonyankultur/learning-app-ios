@@ -25,9 +25,6 @@ import UIKit
 /// show the secrets in plain text. It must be possible to discover the secrets, or the app couldn't
 /// use them, but it should be non-trivial.
 public enum Secret {
-    /// The value passed to `PSPDFKit.setLicenseKey`
-    case studentPSPDFKitLicense, teacherPSPDFKitLicense
-
     /// Users for UI tests
     case testReadAdmin1, testReadStudent1, testReadStudent2, testReadStudentK5, testReadTeacher1, testReadParent1
     case testLDAPUser, testNotEnrolled, testSAMLUser, testVanityDomainUser

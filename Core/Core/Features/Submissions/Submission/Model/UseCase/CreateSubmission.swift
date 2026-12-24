@@ -51,7 +51,6 @@ public class CreateSubmission: APIUseCase {
         mediaCommentID: String? = nil,
         mediaCommentType: MediaCommentType? = nil,
         mediaCommentSource: FilePickerSource? = nil,
-        annotatableAttachmentID: String? = nil,
         moduleID: String? = nil,
         moduleItemID: String? = nil
     ) {
@@ -65,7 +64,6 @@ public class CreateSubmission: APIUseCase {
         self.mediaCommentSource = mediaCommentSource
 
         let submission = CreateSubmissionRequest.Body.Submission(
-            annotatable_attachment_id: annotatableAttachmentID,
             text_comment: textComment,
             group_comment: isGroupComment,
             submission_type: submissionType,

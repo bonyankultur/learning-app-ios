@@ -94,7 +94,6 @@ open class AppEnvironment {
         OfflineModeAssembly.make()
         api = API(session)
         currentSession = session
-        currentSession?.migrateSavedAnnotatedPDFs()
         userDefaults = SessionDefaults(sessionID: session.uniqueID)
         router.courseTabUrlInteractor?.clearEnabledTabs()
         router.courseTabUrlInteractor?.setupTabSubscription()
