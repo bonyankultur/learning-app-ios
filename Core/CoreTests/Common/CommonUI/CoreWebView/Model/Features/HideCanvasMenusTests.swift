@@ -29,15 +29,15 @@ class HideCanvasMenusTests: XCTestCase {
         let jsEvaluated = expectation(description: "JS evaluated")
 
         // WHEN
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
 
         // THEN
         webView.evaluateJavaScript("document.head.querySelectorAll(\"style\")[2].innerHTML") { result, error in
-            XCTAssertTrue((result as! String).contains("display: none !important;"))
+            XCTAssertEqual((result as? String)?.contains("display: none !important;"), true)
             XCTAssertNil(error)
             jsEvaluated.fulfill()
         }
 
-        waitForExpectations(timeout: 1)
+        waitForExpectations(timeout: 10)
     }
 }

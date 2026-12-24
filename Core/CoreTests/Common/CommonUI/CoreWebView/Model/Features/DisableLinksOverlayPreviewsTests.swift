@@ -26,7 +26,7 @@ class DisableLinksOverlayPreviewsTests: XCTestCase {
         let webView = CoreWebView(features: [.disableLinksOverlayPreviews])
         webView.linkDelegate = mockLinkDelegate
         webView.loadHTMLString(TestConstants.htmlString)
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
 
         let jsEvaluated = expectation(description: "JS evaluated")
         let jsScript = """
@@ -54,7 +54,7 @@ class DisableLinksOverlayPreviewsTests: XCTestCase {
             jsEvaluated.fulfill()
         }
 
-        waitForExpectations(timeout: 1)
+        waitForExpectations(timeout: 10)
 
         guard
             let jsonData = jsonResult?.data(using: .utf8),

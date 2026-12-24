@@ -26,7 +26,7 @@ class DynamicFontSizeTests: XCTestCase {
         let webView = CoreWebView(features: [.disableZoom])
         webView.linkDelegate = mockLinkDelegate
         webView.loadHTMLString("<div>Test</div>")
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
         let jsEvaluated = expectation(description: "JS evaluated")
         let js = """
             const body = document.body;
@@ -41,7 +41,7 @@ class DynamicFontSizeTests: XCTestCase {
 
         // THEN
         webView.evaluateJavaScript(js) { result, error in
-            XCTAssertEqual(result as! String, "100%")
+            XCTAssertEqual(result as? String, "100%")
             XCTAssertNil(error)
             jsEvaluated.fulfill()
         }

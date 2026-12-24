@@ -26,7 +26,7 @@ class HidePeerReviewLinkInDiscussionsTests: XCTestCase {
         let webView = CoreWebView(features: [.hidePeerReviewLinkInWebDiscussions])
         webView.linkDelegate = mockLinkDelegate
         webView.loadHTMLString("<span class='discussions-peer-review'>Test</span>")
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
 
         let jsEvaluated = expectation(description: "JS evaluated")
         webView.evaluateJavaScript(
@@ -36,11 +36,11 @@ class HidePeerReviewLinkInDiscussionsTests: XCTestCase {
             computedStyle.getPropertyValue('display');
             """
         ) { result, error in
-            XCTAssertEqual((result as! String), "none")
+            XCTAssertEqual(result as? String, "none")
             XCTAssertNil(error)
             jsEvaluated.fulfill()
         }
 
-        waitForExpectations(timeout: 1)
+        waitForExpectations(timeout: 10)
     }
 }

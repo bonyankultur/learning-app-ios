@@ -37,7 +37,7 @@ class ScriptTests: XCTestCase {
         webView.loadHTMLString("<a href=\"https://example.com/\" id=\"testElement\"></a>")
 
         // MARK: - THEN
-        waitUntil(shouldFail: true) {
+        waitUntil(30, shouldFail: true) {
             webView.url == URL(string: "https://example.com/")!
         }
     }

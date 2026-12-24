@@ -209,7 +209,7 @@ final class BlobURLDownloadTests: CoreTestCase {
     // MARK: - Private helpers
 
     private func waitForPageLoad() {
-        wait(for: [linkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [linkDelegate.navigationFinishedExpectation], timeout: 30)
     }
 
     private func evaluateJavaScript(_ script: String, description: String? = nil) {

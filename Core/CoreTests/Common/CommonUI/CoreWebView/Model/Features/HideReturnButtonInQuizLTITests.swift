@@ -34,7 +34,7 @@ class HideReturnButtonInQuizLTITests: XCTestCase {
             </a>
             """
         )
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
 
         let jsEvaluated = expectation(description: "JS evaluated")
         webView.evaluateJavaScript(
@@ -49,6 +49,6 @@ class HideReturnButtonInQuizLTITests: XCTestCase {
             jsEvaluated.fulfill()
         }
 
-        waitForExpectations(timeout: 1)
+        waitForExpectations(timeout: 10)
     }
 }

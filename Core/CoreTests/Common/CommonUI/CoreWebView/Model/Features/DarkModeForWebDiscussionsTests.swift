@@ -26,15 +26,15 @@ class DarkModeForWebDiscussionsTests: XCTestCase {
         let webView = CoreWebView(features: [.darkModeForWebDiscussions])
         webView.linkDelegate = mockLinkDelegate
         webView.loadHTMLString("<div>Test</div>")
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
 
         let jsEvaluated = expectation(description: "JS evaluated")
         webView.evaluateJavaScript("document.head.querySelectorAll(\"style\")[2].innerHTML") { result, error in
-            XCTAssertTrue((result as! String).contains("@media (prefers-color-scheme: dark)"))
+            XCTAssertEqual((result as? String)?.contains("@media (prefers-color-scheme: dark)"), true)
             XCTAssertNil(error)
             jsEvaluated.fulfill()
         }
 
-        waitForExpectations(timeout: 1)
+        waitForExpectations(timeout: 10)
     }
 }

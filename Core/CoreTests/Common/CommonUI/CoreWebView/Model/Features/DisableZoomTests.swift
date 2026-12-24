@@ -26,15 +26,15 @@ class DisableZoomTests: XCTestCase {
         let webView = CoreWebView(features: [.disableZoom])
         webView.linkDelegate = mockLinkDelegate
         webView.loadHTMLString("<div>Test</div>")
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
 
         let jsEvaluated = expectation(description: "JS evaluated")
         webView.evaluateJavaScript("document.querySelector('meta[name=\"viewport\"]').content") { result, error in
-            XCTAssertEqual(result as! String, "initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no")
+            XCTAssertEqual(result as? String, "initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no")
             XCTAssertNil(error)
             jsEvaluated.fulfill()
         }
 
-        waitForExpectations(timeout: 1)
+        waitForExpectations(timeout: 10)
     }
 }

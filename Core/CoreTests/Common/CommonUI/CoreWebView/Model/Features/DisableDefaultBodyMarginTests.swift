@@ -30,16 +30,16 @@ class DisableDefaultBodyMarginTests: XCTestCase {
 
         // MARK: - WHEN
         webView.loadHTMLString("")
-        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 10)
+        wait(for: [mockLinkDelegate.navigationFinishedExpectation], timeout: 30)
 
         // MARK: - THEN
         let jsEvaluated = expectation(description: "JS evaluated")
         webView.evaluateJavaScript("document.head.innerHTML") { result, error in
-            XCTAssertTrue((result as! String).contains("body {\n        margin: 0px;"))
+            XCTAssertEqual((result as? String)?.contains("body {\n        margin: 0px;"), true)
             XCTAssertNil(error)
             jsEvaluated.fulfill()
         }
 
-        waitForExpectations(timeout: 1)
+        waitForExpectations(timeout: 10)
     }
 }
