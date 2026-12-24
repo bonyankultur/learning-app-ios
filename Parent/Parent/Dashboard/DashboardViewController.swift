@@ -173,9 +173,11 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
     }
 
     func updateStudentList() {
+        let allStudents = students.all
+        headerViewModel.didUpdateStudents.send(allStudents)
         studentListStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (index, student) in students.enumerated() {
-            let button = StudentButton(student: student)
+            let button = StudentButton(student: student, name: student.childName(among: allStudents))
             button.tag = index
             button.addTarget(self, action: #selector(didSelectStudent(sender:)), for: .primaryActionTriggered)
             studentListStack.addArrangedSubview(button)
@@ -307,7 +309,7 @@ extension DashboardViewController: UITabBarControllerDelegate {
 class StudentButton: UIButton {
     let avatarView = AvatarView(frame: CGRect(x: 0, y: 0, width: 48, height: 48))
 
-    convenience init(student: Core.User) {
+    convenience init(student: Core.User, name: String) {
         self.init(type: .system)
         accessibilityIdentifier = "StudentButton.\(student.id)"
 
@@ -321,7 +323,8 @@ class StudentButton: UIButton {
         }
         configuration = config
 
-        setTitle(Core.User.displayName(student.shortName, pronouns: student.pronouns), for: .normal)
+        setTitle(name, for: .normal)
+        accessibilityLabel = Core.User.displayName(student.shortName, pronouns: student.pronouns)
         setTitleColor(.textDarkest, for: .normal)
         titleLabel?.numberOfLines = 1
 

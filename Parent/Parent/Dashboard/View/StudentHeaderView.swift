@@ -123,8 +123,8 @@ struct StudentHeaderView: View {
             switch viewModel.state {
             case .addStudent:
                 addStudentLabel
-            case .student(let name, _):
-                studentNameWithDropDown(name: name)
+            case .student:
+                studentNameWithDropDown(name: viewModel.childName)
             }
         }
         .padding(.vertical, 8)

@@ -29,6 +29,8 @@ class StudentHeaderViewModel: ObservableObject {
 
     // MARK: - Outputs
     @Published private(set) var state: IconState = .addStudent
+    /// The first name, for the pill. The state keeps the whole name for the initials and for VoiceOver.
+    @Published private(set) var childName = ""
     @Published private(set) var backgroundColor: Color = ColorScheme.observeeBlue.color.asColor
     @Published private(set) var badgeCount: Int = 0
     @Published private(set) var menuAccessibilityHint = ""
@@ -41,6 +43,7 @@ class StudentHeaderViewModel: ObservableObject {
     let didTapStudentView = PassthroughSubject<Void, Never>()
     let didTapMenuButton = PassthroughSubject<UIViewController, Never>()
     let didSelectStudent = PassthroughSubject<User?, Never>()
+    let didUpdateStudents = CurrentValueSubject<[User], Never>([])
     let didUpdateBadgeCount = PassthroughSubject<Int, Never>()
     let focusStudentPicker = PassthroughSubject<Void, Never>()
 
@@ -58,6 +61,7 @@ class StudentHeaderViewModel: ObservableObject {
 
         toggleDropdownStateOnTap()
         updateStudentPropertiesOnStudentSelection()
+        updateChildName()
         showAddStudentStateWhenStudentIsCleared()
         routeToMenuWhenMenuTapped()
         updateBadgeProperties()
@@ -95,6 +99,12 @@ class StudentHeaderViewModel: ObservableObject {
                 accessibilityHint = String(localized: "Double tap to switch students", bundle: .parent)
             }
             .store(in: &subscriptions)
+    }
+
+    private func updateChildName() {
+        Publishers.CombineLatest(didSelectStudent.compactMap { $0 }, didUpdateStudents)
+            .map { student, students in student.childName(among: students) }
+            .assign(to: &$childName)
     }
 
     private func showAddStudentStateWhenStudentIsCleared() {

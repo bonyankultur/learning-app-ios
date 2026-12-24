@@ -34,6 +34,8 @@ enum ColorScheme: String, CaseIterable {
         }
     }
 
+    /// Calm tones, dark enough for white text in light mode and light enough for dark text in dark mode.
+    /// Red, orange and green say a status in this app, so a child gets a slate blue instead of them.
     var color: UIColor {
         // These colours are in the parent building block, not in the app that holds it.
         UIColor(named: rawValue, in: .parent, compatibleWith: nil) ?? .textInfo
