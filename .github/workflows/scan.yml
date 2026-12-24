@@ -1,0 +1,85 @@
+# The fast scan of each push: about a minute on Linux, no Mac and no secret.
+#
+# It finds what is cheap to find before a Mac builds for 10 to 20 minutes: a fault
+# in a workflow, a secret in a commit, Swift that does not parse, a broken style
+# rule. It does not compile the app.
+#
+# The rule on main asks for the job `Scan` by its name, so do not rename it. Push to
+# next, wait until the scan is green, then push the same commit to main.
+#
+# This log is public. The secret scan names the rule and the file, never the text.
+name: Scan
+
+on:
+  push:
+    branches: [main, next, 'ci/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scan-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The import of the upstream app. Only what we changed after it is checked. Each
+  # update from upstream must move this to the new import commit, or their code is
+  # checked as ours.
+  IMPORT: 79509943e8f54bfafd7990c6ddb848e3b098f143
+
+jobs:
+  scan:
+    name: Scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Get the tools
+        run: |
+          mkdir "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          get() { # name, address, checksum
+            curl -fsSL --retry 3 -o "$1" "$2"
+            echo "$3  $1" | sha256sum -c -
+          }
+          get actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          get gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          get swiftlint.zip https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip \
+            caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+          tar -xzf actionlint.tar.gz actionlint
+          tar -xzf gitleaks.tar.gz gitleaks
+          unzip -q swiftlint.zip swiftlint-static
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: The workflow files
+        run: actionlint
+
+      # An upstream sample that looks like a secret goes into .gitleaksignore.
+      - name: No secret in a commit
+        run: |
+          report="$RUNNER_TEMP/secrets.json"
+          status=0
+          gitleaks git --log-opts="$IMPORT..HEAD" --redact --no-banner --log-level error \
+            --report-format json --report-path "$report" . || status=$?
+          if [ "$status" -ne 0 ]; then
+            jq -r '.[] | "::error::Possible secret (\(.RuleID)) in \(.File). Replace it at its source first: it is public now."' "$report" || true
+            exit "$status"
+          fi
+
+      - name: The Swift files that we changed
+        run: |
+          list="$RUNNER_TEMP/swift-files"
+          git diff -z --name-only --no-renames --diff-filter=d "$IMPORT" HEAD -- '*.swift' > "$list"
+          echo "$(tr -cd '\0' < "$list" | wc -c) files"
+          xargs -0 -r -n 40 swiftc -frontend -parse < "$list"
+          xargs -0 -r swiftlint-static lint --quiet --force-exclude --reporter github-actions-logging < "$list"
