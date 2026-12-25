@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import CoreData
 import Foundation
 
 public class CacheManager {
@@ -54,7 +55,7 @@ public class CacheManager {
         clear()
         LoginSession.clearAll()
         // Without the logins, nobody can send it any more.
-        try? FileManager.default.removeItem(at: UnsentWorkFolder.shared.root)
+        UnsentWorkFolder.shared.removeAll(in: .shared)
         testerFolders.forEach { try? FileManager.default.removeItem(at: URL.Directories.library.appendingPathComponent($0)) }
 
         // Also clear documents, which we normally keep around
@@ -67,13 +68,11 @@ public class CacheManager {
         }
     }
 
-    public static func clear() {
-        clear(unsentWork: .shared)
-    }
-
-    static func clear(unsentWork: UnsentWorkFolder) {
-        // First the move: older versions had the database of the unsent work in the caches, and the lines below empty those.
-        _ = unsentWork.prepareDatabase()
+    /// - parameters:
+    ///   - moveDatabase: Older versions had the database of the unsent work in the caches, and this empties those. The app moves the
+    ///     database when it opens it, and never after that: an open database loses its files with a move.
+    public static func clear(moveDatabase: () -> Void = { _ = NSPersistentContainer.shared }) {
+        moveDatabase()
         URLCache.shared.removeAllCachedResponses()
         clearAppGroup("group.com.instructure.Contexts") // LocalStoreAppGroupName
         clearCaches()
