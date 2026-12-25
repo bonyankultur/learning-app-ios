@@ -34,6 +34,16 @@ final class LoginSessionChildViewTests: XCTestCase {
         XCTAssertEqual(testee.original(in: [testee]), nil)
     }
 
+    func test_leaveChildViewTitle_shouldHaveNoSecondSAfterTheSoundOfS() {
+        let title = { LoginSession.make(userName: $0).leaveChildViewTitle }
+
+        XCTAssertEqual(title("firsta last"), "Leave firsta’s view?")
+        XCTAssertEqual(title("firsta"), "Leave firsta’s view?")
+        XCTAssertEqual(title("firsts last"), "Leave firsts’ view?")
+        XCTAssertEqual(title("FIRSTX last"), "Leave FIRSTX’ view?")
+        XCTAssertEqual(title("firstz last"), "Leave firstz’ view?")
+    }
+
     func test_original_whenServerHasPort_shouldFindTheParent() throws {
         let baseURL = try XCTUnwrap(URL(string: "https://school.example.com:8443"))
         let parent = LoginSession.make(baseURL: baseURL, userID: "7")

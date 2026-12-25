@@ -38,6 +38,18 @@ extension LoginSession {
         return !["compose", "new_message", "settings"].contains(places[1])
     }
 
+    /// The first name of the person, for a short sentence.
+    public var firstName: String { userName.split(separator: " ").first.map(String.init) ?? userName }
+
+    /// Swedish puts an s after the name, but not after a name that ends with that sound: "Aminas", "Idris".
+    var leaveChildViewTitle: String {
+        let endsWithS = ["s", "x", "z"].contains { firstName.lowercased().hasSuffix($0) }
+        let template = endsWithS
+            ? String(localized: "Leave %@’ view?", bundle: .core)
+            : String(localized: "Leave %@’s view?", bundle: .core)
+        return String.localizedStringWithFormat(template, firstName)
+    }
+
     /// The parent's own login on this phone.
     public func original(in sessions: Set<LoginSession> = LoginSession.sessions) -> LoginSession? {
         guard let originalBaseURL, let originalUserID else { return nil }

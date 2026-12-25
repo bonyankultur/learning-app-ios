@@ -798,13 +798,12 @@ extension StudentAppDelegate: LoginDelegate {
 
     func childViewDidEnd(_ session: LoginSession, isRefused: Bool) {
         if isRefused, let parent = session.original() {
-            openAfterLogin = (parent, { [weak self] in self?.tellThatChildViewEnded(childName: session.userName) })
+            openAfterLogin = (parent, { [weak self] in self?.tellThatChildViewEnded(firstName: session.firstName) })
         }
         stopActing(as: session)
     }
 
-    private func tellThatChildViewEnded(childName: String) {
-        let firstName = childName.split(separator: " ").first.map(String.init) ?? childName
+    private func tellThatChildViewEnded(firstName: String) {
         let alert = UIAlertController(
             title: String(localized: "You are back in your account", bundle: .core),
             message: String.localizedStringWithFormat(String(localized: "You can no longer open the app as %@.", bundle: .core), firstName),

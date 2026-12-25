@@ -212408,6 +212408,26 @@
         }
       }
     },
+    "Leave %@’ view?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lämna %@ vy?"
+          }
+        }
+      }
+    },
+    "Leave %@’s view?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lämna %@s vy?"
+          }
+        }
+      }
+    },
     "Leave Student View" : {
       "localizations" : {
         "ar" : {
@@ -433768,6 +433788,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您必須輸入存取密碼"
+          }
+        }
+      }
+    },
+    "You will return to your own account." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kommer tillbaka till ditt eget konto."
           }
         }
       }

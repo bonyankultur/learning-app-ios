@@ -263,26 +263,28 @@ class ActAsUserOverlay: UIView {
 
     @objc func stopActing() {
         guard let viewController = window?.rootViewController?.topMostViewController() else { return }
-        let session = AppEnvironment.shared.sessionOnScreen
-        var message: String? = String(localized: "You will stop acting as this user and return to your account.", bundle: .core)
-        if let name = session?.userName, session?.isFakeStudent != true {
-            let template = String(localized: "You will stop acting as %@ and return to your account.", bundle: .core)
-            message = String.localizedStringWithFormat(template, name)
-        }
-        var title = String(localized: "Stop acting as...", bundle: .core)
-        if session?.isFakeStudent == true {
+        guard let session = AppEnvironment.shared.sessionOnScreen else { return }
+        let title: String
+        let message: String
+        let leaveTitle: String
+        if session.isFakeStudent {
             title = String(localized: "Leave Student View", bundle: .core)
             message = String(localized: "Are you sure you want to exit Student View?", bundle: .core)
+            leaveTitle = String(localized: "OK", bundle: .core)
+        } else {
+            title = session.leaveChildViewTitle
+            message = String(localized: "You will return to your own account.", bundle: .core)
+            leaveTitle = String(localized: "Leave", bundle: .core)
         }
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        let ok = UIAlertAction(title: String(localized: "OK", bundle: .core), style: .default) { _ in
+        let leave = UIAlertAction(title: leaveTitle, style: .default) { _ in
             if let loginDelegate = self.loginDelegate, let session = AppEnvironment.shared.sessionOnScreen {
                 loginDelegate.stopActing(as: session)
             }
         }
         let cancelTitle = String(localized: "Cancel", bundle: .core)
         let cancel = UIAlertAction(title: cancelTitle, style: .cancel, handler: nil)
-        alert.addAction(ok)
+        alert.addAction(leave)
         alert.addAction(cancel)
         viewController.present(alert, animated: true)
     }
