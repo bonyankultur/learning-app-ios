@@ -41,11 +41,11 @@ public class API {
         callback: @escaping (Request.Response?, URLResponse?, Error?) -> Void
     ) -> APITask? {
         do {
-            if refreshTokenInteractor.isTokenRefreshInProgress(), !(requestable is PostLoginOAuthRequest) {
-                refreshTokenInteractor.addRequestWaitingForToken { [weak self] in
+            if !(requestable is PostLoginOAuthRequest) {
+                let isWaiting = refreshTokenInteractor.waitForRunningRefresh { [weak self] in
                     self?.makeRequest(requestable, callback: callback)
                 }
-                return nil
+                if isWaiting { return nil }
             }
 
             let sentToken = loginSession?.accessToken
@@ -61,18 +61,21 @@ public class API {
                 FaultLog.shared.add(request, ownServer: ownServer, sentAt: sentAt, response: response, error: error)
                 #endif
                 if response?.isUnauthorized == true, refreshToken {
-                    if let self {
+                    // Without a login there is nothing to renew, and the caller gets the refusal.
+                    if let self, loginSession != nil {
                         // Another request got a new token while this one was on its way. The server ends a token as soon as there is a
                         // newer one, so one more renewal would refuse the requests that already use the new token.
                         if sentToken != loginSession?.accessToken {
                             makeRequest(requestable, callback: callback)
                             return
                         }
-                        if refreshTokenInteractor.isTokenRefreshInProgress() == false {
-                            refreshTokenInteractor.refreshToken()
-                        }
-                        refreshTokenInteractor.addRequestWaitingForToken { [weak self] in
+                        refreshTokenInteractor.refreshToken()
+                        let isWaiting = refreshTokenInteractor.waitForRunningRefresh { [weak self] in
                             self?.makeRequest(requestable, refreshToken: false, callback: callback)
+                        }
+                        if !isWaiting {
+                            // The renewal has ended already.
+                            makeRequest(requestable, refreshToken: false, callback: callback)
                         }
                         return
                     }

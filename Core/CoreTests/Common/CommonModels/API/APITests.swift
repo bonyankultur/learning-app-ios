@@ -318,6 +318,20 @@ class APITests: XCTestCase {
         XCTAssertEqual(api.loginSession?.accessToken, "new-token")
     }
 
+    func test_makeRequest_whenRefusedAndNobodyIsLoggedIn_shouldTellTheCaller() {
+        API.resetMocks()
+        api.loginSession = nil
+        let url = URL(string: "https://canvas.instructure.com/api/v1/courses")!
+        api.mock(url: url, response: HTTPURLResponse(url: url, statusCode: 401, httpVersion: nil, headerFields: nil))
+
+        var statusCode: Int?
+        api.makeRequest(url) { _, response, _ in
+            statusCode = (response as? HTTPURLResponse)?.statusCode
+        }
+
+        XCTAssertEqual(statusCode, 401)
+    }
+
     func testRefreshTokenNotCurrentSession() {
         API.resetMocks()
         AppEnvironment.shared.currentSession = LoginSession.make(

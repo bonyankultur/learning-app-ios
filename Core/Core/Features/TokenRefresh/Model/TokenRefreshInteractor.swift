@@ -56,12 +56,27 @@ class TokenRefreshInteractor {
         waitingRequestsQueue.addOperation(request)
     }
 
+    /// Asks and adds in one step. In two steps the renewal could end between them, and the request would wait until the next one.
+    /// - returns: False if no renewal is running. Then nothing waits, and the request can be sent now.
+    func waitForRunningRefresh(_ request: @escaping () -> Void) -> Bool {
+        synchronizer.sync {
+            guard refreshingToken else { return false }
+            addRequestWaitingForToken(request)
+            return true
+        }
+    }
+
+    /// Does nothing if a renewal is already running, or if nobody is logged in.
     func refreshToken() {
         guard let oldLoginSession = api.loginSession else {
             return
         }
 
-        synchronizer.sync { refreshingToken = true }
+        let isAlreadyRunning = synchronizer.sync { () -> Bool in
+            defer { refreshingToken = true }
+            return refreshingToken
+        }
+        guard !isAlreadyRunning else { return }
         unowned let uself = self
 
         Just(())

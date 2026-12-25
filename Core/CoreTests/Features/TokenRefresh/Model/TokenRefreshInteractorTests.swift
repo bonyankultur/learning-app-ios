@@ -99,6 +99,35 @@ class TokenRefreshInteractorTests: CoreTestCase {
         waitForExpectations(timeout: 1)
     }
 
+    func test_refreshToken_whenItIsAlreadyRunning_shouldNotStartAgain() {
+        testee.refreshToken()
+        testee.refreshToken()
+
+        XCTAssertEqual(mockAccessTokenRefreshInteractor.refreshCount, 1)
+    }
+
+    func test_waitForRunningRefresh() {
+        // WHEN no renewal is running
+        var isWaiting = testee.waitForRunningRefresh { XCTFail("Nothing should wait") }
+        // THEN
+        XCTAssertEqual(isWaiting, false)
+
+        // WHEN one is running
+        let queuedRequest = expectation(description: "Request should be sent")
+        testee.refreshToken()
+        isWaiting = testee.waitForRunningRefresh { queuedRequest.fulfill() }
+        // THEN
+        XCTAssertEqual(isWaiting, true)
+        mockAccessTokenRefreshInteractor.mockResultPublisher.send(refreshedSession)
+        waitForExpectations(timeout: 10)
+
+        // WHEN it has ended
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() }
+        isWaiting = testee.waitForRunningRefresh { XCTFail("Nothing should wait") }
+        // THEN
+        XCTAssertEqual(isWaiting, false)
+    }
+
     // MARK: - Failure Scenarios
 
     func test_logout_whenUserCancelsReLogin() {
@@ -156,8 +185,11 @@ class TokenRefreshInteractorTests: CoreTestCase {
 class MockAccessTokenRefreshInteractor: AccessTokenRefreshInteractor {
     var mockResultPublisher = PassthroughSubject<LoginSession, TokenError>()
 
+    private(set) var refreshCount = 0
+
     override func refreshAccessToken(api: API) -> AnyPublisher<LoginSession, TokenError> {
-        mockResultPublisher
+        refreshCount += 1
+        return mockResultPublisher
             .first()
             .eraseToAnyPublisher()
     }
