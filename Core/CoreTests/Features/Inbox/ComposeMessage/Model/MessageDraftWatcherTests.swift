@@ -27,15 +27,18 @@ final class MessageDraftWatcherTests: CoreTestCase {
     private var store: MessageDraftStore!
     private var outcomes: [SendAttempt.Outcome] = []
     private var askedOwners: [String] = []
+    private var askedTexts: [[String]] = []
     private var root: URL { workingDirectory.appendingPathComponent("MessageDraftWatcherTests", isDirectory: true) }
 
     override func setUp() {
         super.setUp()
         outcomes = [.notSent]
         askedOwners = []
+        askedTexts = []
         store = .init(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
-        testee = .init(store: store) { [weak self] _, owner, _ in
+        testee = .init(store: store) { [weak self] _, owner, attempts in
             self?.askedOwners.append(owner.userID)
+            self?.askedTexts.append(attempts.map(\.parameters.body))
             return Just(self?.outcomes ?? []).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
     }
@@ -112,6 +115,36 @@ final class MessageDraftWatcherTests: CoreTestCase {
         store.setOpen(false, "1")
 
         XCTAssertEqual(store.drafts(of: currentSession).count, 1)
+    }
+
+    func test_look_whenThePersonHasSentTwoTexts_shouldAskOnlyForTheLastOne() throws {
+        var draft = makeDraft(id: "1", secondsAgo: 90)
+        let olderAttempt = SendAttempt(
+            parameters: .init(subject: "", body: "older text", recipientIDs: ["1"], bulkMessage: false),
+            isAnswer: false,
+            startedAt: Date().addingTimeInterval(-200)
+        )
+        draft.attempts.insert(olderAttempt, at: 0)
+        try store.save(draft, of: currentSession)
+
+        testee.start(env: environment)
+
+        XCTAssertEqual(askedTexts, [[draft.content.text]])
+    }
+
+    func test_look_whenThePersonHasChangedItInTheMeantime_shouldNotTakeItAway() throws {
+        var draft = makeDraft(id: "1", secondsAgo: 9000)
+        try store.save(draft, of: currentSession)
+        let answer = PassthroughSubject<[SendAttempt.Outcome], Error>()
+        testee = .init(store: store) { _, _, _ in answer.eraseToAnyPublisher() }
+        testee.start(env: environment)
+
+        draft.content.text = "other text"
+        try store.save(draft, of: currentSession)
+        answer.send([.sent])
+        drainMainQueue()
+
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.content.text), ["other text"])
     }
 
     func test_watcher_shouldLookAgainAtTheNextMoment() throws {

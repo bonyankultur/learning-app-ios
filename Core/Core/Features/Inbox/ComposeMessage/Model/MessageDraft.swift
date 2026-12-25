@@ -89,6 +89,7 @@ struct MessageDraft: Codable {
     var signature: String
     var isIndividual: Bool
     var attachments: [Attachment]
+    /// Those without an answer. The last one belongs to `sentContent`, and the others can have an older text.
     var attempts: [SendAttempt]
     var lastSentAt: Date?
     /// What the last send without an answer had in it.
@@ -110,11 +111,11 @@ struct MessageDraft: Codable {
         return (0..<Self.waitingTime).contains(Clock.now.timeIntervalSince(lastSentAt)) ? .waiting : .notSent
     }
 
-    /// The person has changed nothing since the send. If the server has that message, this draft has nothing more to say.
+    /// The person has changed nothing since the last send. If the server has that message, this draft has nothing more to say.
     var isAsSent: Bool {
-        content == sentContent
-            && attachments.allSatisfy { $0.id != nil }
-            && attempts.contains { Set($0.parameters.attachmentIDs) == Set(attachments.compactMap(\.id)) }
+        guard content == sentContent, let lastAttempt = attempts.last else { return false }
+        return attachments.allSatisfy { $0.id != nil }
+            && Set(lastAttempt.parameters.attachmentIDs) == Set(attachments.compactMap(\.id))
     }
 
     /// Without the signature, for a row in a list.

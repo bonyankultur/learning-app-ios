@@ -70,19 +70,23 @@ public final class MessageDraftWatcher {
         guard let env, let session = env.currentSession, session == env.sessionOnScreen else { return }
 
         for draft in store.drafts(of: session) where draft.isAsSent && asked[draft.id] == nil {
-            asked[draft.id] = ask(env, session, draft.attempts)
+            // Only the last send has the text of the draft. If an older text has arrived, the new one must stay.
+            asked[draft.id] = ask(env, session, draft.attempts.suffix(1))
                 .receive(on: DispatchQueue.main)
                 .sink(
                     receiveCompletion: { [weak self] _ in self?.asked[draft.id] = nil },
                     receiveValue: { [weak self] outcomes in
-                        if outcomes.contains(.sent) { self?.didFind(draft, of: session) }
+                        if outcomes == [.sent] { self?.didFind(draft, of: session) }
                     }
                 )
         }
     }
 
+    /// What the draft knew before a send. It is right again if the server refuses that one.
+    typealias Earlier = (attempts: [SendAttempt], sentContent: MessageDraft.Content?)
+
     /// The page of this message has closed before the server answered.
-    func follow(_ answer: Future<URLResponse?, Error>, of draft: MessageDraft, earlierAttempts: [SendAttempt], owner: LoginSession) {
+    func follow(_ answer: Future<URLResponse?, Error>, of draft: MessageDraft, earlier: Earlier, owner: LoginSession) {
         let start = draft.lastSentAt ?? Clock.now
         answer
             .receive(on: DispatchQueue.main)
@@ -94,7 +98,7 @@ public final class MessageDraftWatcher {
                     else { return }
                     // The server has said no, so there is nothing to wait for.
                     var refused = draft
-                    refused.attempts = earlierAttempts
+                    (refused.attempts, refused.sentContent) = earlier
                     try? store.save(refused, of: owner)
                 },
                 receiveValue: { [weak self] _ in self?.didFind(draft, of: owner) }
@@ -109,9 +113,15 @@ public final class MessageDraftWatcher {
         env.topViewController?.snackBarOnScreen().showSnack(String(localized: "Message sent", bundle: .core))
     }
 
-    /// In the meantime the person can have opened it, sent it again or logged out.
+    /// In the meantime the person can have opened it, changed it, sent it again or logged out.
     private func isAsItWas(_ draft: MessageDraft, of session: LoginSession) -> Bool {
-        store.drafts(of: session).contains { $0.id == draft.id && $0.lastSentAt == draft.lastSentAt }
+        store.drafts(of: session).contains {
+            $0.id == draft.id
+                && $0.lastSentAt == draft.lastSentAt
+                && $0.content == draft.content
+                && $0.attachments == draft.attachments
+                && $0.attempts.count == draft.attempts.count
+        }
     }
 
     private func planNextLook() {

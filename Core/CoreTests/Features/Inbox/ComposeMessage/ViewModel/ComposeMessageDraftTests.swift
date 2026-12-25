@@ -307,6 +307,41 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.state, .notSent)
     }
 
+    func test_attempts_shouldEndWithTheOneOfTheLastSend() {
+        // WHEN two texts have no answer
+        write()
+        sendWithoutAnswer()
+        testee.bodyText = "other text"
+        sendWithoutAnswer()
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.attempts.map(\.parameters.body), [testData.text, "other text"])
+        XCTAssertEqual(waitingDrafts.first?.isAsSent, true)
+
+        // WHEN the person goes back to the first one
+        testee.bodyText = testData.text
+        sendWithoutAnswer()
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.attempts.map(\.parameters.body), ["other text", testData.text])
+
+        // WHEN the server refuses a third one: only the older texts can be there
+        testee.bodyText = "third text"
+        interactor.outcomes = [.notSent, .notSent]
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.attempts.count, 2)
+        XCTAssertEqual(waitingDrafts.first?.isAsSent, false)
+        XCTAssertEqual(waitingDrafts.first?.state, .notSent)
+    }
+
+    private func sendWithoutAnswer() {
+        interactor.outcomes = waitingDrafts.first?.attempts.map { _ in .notSent } ?? []
+        testee.isShowingNoAnswerAlert = false
+        testee.didTapSend.accept(WeakViewController())
+        if testee.isShowingNoAnswerAlert { testee.sendAnywayButtonDidTap() }
+        interactor.answer(URLError(.timedOut))
+    }
+
     // MARK: - Close
 
     func test_cancel_shouldAskAndDoWhatThePersonChooses() {
