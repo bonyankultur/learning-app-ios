@@ -431664,6 +431664,16 @@
         }
       }
     },
+    "You logged in as %1$@. Log in as %2$@ to continue." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du loggade in som %1$@. Logga in som %2$@ för att fortsätta."
+          }
+        }
+      }
+    },
     "You logged out before your work was handed in. Hand it in again." : {
       "localizations" : {
         "sv" : {

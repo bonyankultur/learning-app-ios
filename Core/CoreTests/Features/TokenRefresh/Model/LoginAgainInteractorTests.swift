@@ -135,49 +135,41 @@ class LoginAgainInteractorTests: CoreTestCase {
         }
     }
 
-    func test_throwsError_whenLoggedInWithDifferentUser() throws {
-        // baseURL, userID and masquerader are compared if the session belongs to the same user
-        let differentUserSession = LoginSession.mock(
-            baseURL: AppEnvironment.shared.currentSession!.baseURL,
-            masquerader: AppEnvironment.shared.currentSession!.masquerader,
-            userID: UUID.string
-        )
-        let streamFailed = expectation(description: "Stream failed")
+    func test_login_whenWrongPersonLogsIn_shouldAskAgainForTheOwner() throws {
+        // The API belongs to another account than the one on the screen.
+        let personOnScreen = try XCTUnwrap(AppEnvironment.shared.currentSession)
+        let owner = LoginSession.mock(baseURL: personOnScreen.baseURL, userID: "some other id", userName: "some owner")
+        api.loginSession = owner
+        LoginSession.add(owner)
+        var result: Result<LoginSession, LoginAgainInteractor.LoginError>?
 
+        // WHEN
         try testee.loginAgainOnExpiredRefreshToken(
             tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
             api: api
         )
         .sink(
             receiveCompletion: { completion in
-                if case .failure(let failure) = completion {
-                    XCTAssertEqual(failure, .loggedInWithDifferentUser)
-                    streamFailed.fulfill()
-                }
+                if case .failure(let error) = completion { result = .failure(error) }
             },
-            receiveValue: { _ in
-                XCTFail("There should be no new session")
-            }
+            receiveValue: { result = .success($0) }
         )
         .store(in: &subscriptions)
-
-        mockLoginAgainViewModel.mockResultPublisher.send(differentUserSession)
-
-        wait(for: [streamFailed], timeout: 1)
-    }
-
-    func test_login_whenApiBelongsToAnotherAccountThanTheScreen_shouldAcceptOnlyItsOwner() throws {
-        let personOnScreen = try XCTUnwrap(AppEnvironment.shared.currentSession)
-        let owner = LoginSession.mock(baseURL: personOnScreen.baseURL, userID: "some other id", userName: "some owner")
-        api.loginSession = owner
-        LoginSession.add(owner)
+        // THEN
+        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, "some owner")
+        XCTAssertEqual(mockLoginAgainViewModel.receivedWrongPerson, nil)
 
         // WHEN the person on the screen logs in
-        XCTAssertEqual(try resultOfLogin(with: personOnScreen), .failure(.loggedInWithDifferentUser))
+        mockLoginAgainViewModel.mockResultPublisher.send(personOnScreen)
+        // THEN
+        XCTAssertEqual(result, nil)
+        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, "some owner")
+        XCTAssertEqual(mockLoginAgainViewModel.receivedWrongPerson, personOnScreen.userName)
 
         // WHEN the owner logs in
-        XCTAssertEqual(try resultOfLogin(with: owner), .success(owner))
-        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, "some owner")
+        mockLoginAgainViewModel.mockResultPublisher.send(owner)
+        // THEN
+        XCTAssertEqual(result, .success(owner))
     }
 
     func test_login_whenApiBelongsToChildView_shouldEndTheViewWithoutAsking() throws {
@@ -200,23 +192,6 @@ class LoginAgainInteractorTests: CoreTestCase {
 
         XCTAssertEqual(failure, .loggedInWithDifferentUser)
         XCTAssertNil(mockLoginAgainViewModel.receivedRootViewController)
-    }
-
-    private func resultOfLogin(with newSession: LoginSession) throws -> Result<LoginSession, LoginAgainInteractor.LoginError>? {
-        var result: Result<LoginSession, LoginAgainInteractor.LoginError>?
-        try testee.loginAgainOnExpiredRefreshToken(
-            tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
-            api: api
-        )
-        .sink(
-            receiveCompletion: { completion in
-                if case .failure(let error) = completion { result = .failure(error) }
-            },
-            receiveValue: { result = .success($0) }
-        )
-        .store(in: &subscriptions)
-        mockLoginAgainViewModel.mockResultPublisher.send(newSession)
-        return result
     }
 
     func test_reThrowsCancelError_whenUserCancelsLogin() throws {
@@ -249,15 +224,18 @@ class LoginAgainViewModelMock: LoginAgainViewModel {
     var mockResultPublisher = PassthroughSubject<LoginSession, LoginAgainInteractor.LoginError>()
     var receivedRootViewController: UIViewController?
     var receivedOwner: String?
+    var receivedWrongPerson: String?
 
     override func askUserToLogin(
         host: String,
         owner: String,
+        wrongPerson: String?,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
         receivedRootViewController = rootViewController
         receivedOwner = owner
+        receivedWrongPerson = wrongPerson
         return mockResultPublisher.first().eraseToAnyPublisher()
     }
 }

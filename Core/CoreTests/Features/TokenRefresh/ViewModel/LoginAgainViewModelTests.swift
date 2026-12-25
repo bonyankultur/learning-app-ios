@@ -36,6 +36,7 @@ class LoginAgainViewModelTests: CoreTestCase {
             .askUserToLogin(
                 host: "https://instructure.com",
                 owner: "some name",
+                wrongPerson: nil,
                 rootViewController: rootViewController,
                 router: router
             )
@@ -81,6 +82,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         LoginAgainViewModel
             .showSessionExpiredDialog(
                 owner: "",
+                wrongPerson: nil,
                 rootViewController: rootViewController,
                 router: router
             )
@@ -113,6 +115,34 @@ class LoginAgainViewModelTests: CoreTestCase {
 
         // THEN - Stream finishes
         wait(for: [streamPublishes, streamCompleted], timeout: 5)
+    }
+
+    func test_dialog_whenWrongPersonLoggedIn_shouldSayItAndOfferLogout() throws {
+        var failure: LoginAgainInteractor.LoginError?
+        LoginAgainViewModel
+            .showSessionExpiredDialog(
+                owner: "name 1",
+                wrongPerson: "name 2",
+                rootViewController: rootViewController,
+                router: router
+            )
+            .sink(
+                receiveCompletion: { completion in
+                    if case .failure(let error) = completion { failure = error }
+                },
+                receiveValue: { _ in }
+            )
+            .store(in: &subscriptions)
+
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.message, "You logged in as name 2. Log in as name 1 to continue.")
+        XCTAssertEqual(alert.actions.map(\.title), ["Log In", "Log Out"])
+
+        // WHEN
+        let logoutAction = try XCTUnwrap(alert.actions.last as? AlertAction)
+        logoutAction.handler?(logoutAction)
+        // THEN
+        XCTAssertEqual(failure, .canceledByUser)
     }
 
     func test_webViewLogin_successful() throws {

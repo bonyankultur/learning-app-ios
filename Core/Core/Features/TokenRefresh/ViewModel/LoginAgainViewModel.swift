@@ -24,12 +24,20 @@ class LoginAgainViewModel {
     func askUserToLogin(
         host: String,
         owner: String,
+        wrongPerson: String?,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
         Just(())
             .receive(on: DispatchQueue.main)
-            .flatMap { Self.showSessionExpiredDialog(owner: owner, rootViewController: rootViewController, router: router) }
+            .flatMap {
+                Self.showSessionExpiredDialog(
+                    owner: owner,
+                    wrongPerson: wrongPerson,
+                    rootViewController: rootViewController,
+                    router: router
+                )
+            }
             .flatMap { Self.showLoginWebViewController(host: host, rootViewController: rootViewController, router: router) }
             .eraseToAnyPublisher()
     }
@@ -38,27 +46,42 @@ class LoginAgainViewModel {
 
     /// - parameters:
     ///   - owner: The name of the person who must log in. Several people can have an account on the same phone.
+    ///   - wrongPerson: The name of the person who has logged in instead, or nil at the first question.
     internal static func showSessionExpiredDialog(
         owner: String,
+        wrongPerson: String?,
         rootViewController: UIViewController,
         router: Router
-    ) -> AnyPublisher<Void, Never> {
+    ) -> AnyPublisher<Void, LoginAgainInteractor.LoginError> {
         Future { promise in
             let alert = UIAlertController(
                 title: owner.isEmpty ? nil : String(localized: "Log In Again", bundle: .core),
-                message: message(owner: owner),
+                message: message(owner: owner, wrongPerson: wrongPerson),
                 preferredStyle: .alert
             )
             alert.addAction(AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
                 promise(.success)
             })
+            if wrongPerson != nil {
+                // Without the right login, the account of the owner leaves the phone.
+                alert.addAction(AlertAction(String(localized: "Log Out", bundle: .core), style: .destructive) { _ in
+                    promise(.failure(.canceledByUser))
+                })
+            }
             router.show(alert, from: rootViewController)
         }
         .eraseToAnyPublisher()
     }
 
-    private static func message(owner: String) -> String {
+    private static func message(owner: String, wrongPerson: String?) -> String {
         guard !owner.isEmpty else { return String(localized: "You need to log in again.", bundle: .core) }
+        if let wrongPerson, !wrongPerson.isEmpty {
+            return String.localizedStringWithFormat(
+                String(localized: "You logged in as %1$@. Log in as %2$@ to continue.", bundle: .core),
+                wrongPerson,
+                owner
+            )
+        }
         return String.localizedStringWithFormat(String(localized: "Log in as %@ to continue.", bundle: .core), owner)
     }
 

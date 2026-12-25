@@ -17,6 +17,7 @@
 //
 
 import Combine
+import UIKit
 
 class LoginAgainInteractor {
     enum LoginError: Error {
@@ -56,20 +57,32 @@ class LoginAgainInteractor {
             .eraseToAnyPublisher()
         }
 
-        return loginAgainViewModel.askUserToLogin(
+        return askToLogin(as: oldSession, afterLoginOf: nil, host: host, rootViewController: rootViewController)
+    }
+
+    /// Asks until the right person has logged in, or until the person cancels.
+    private func askToLogin(
+        as oldSession: LoginSession,
+        afterLoginOf wrongPerson: String?,
+        host: String,
+        rootViewController: UIViewController
+    ) -> AnyPublisher<LoginSession, LoginError> {
+        loginAgainViewModel.askUserToLogin(
             host: host,
             owner: oldSession.userName,
+            wrongPerson: wrongPerson,
             rootViewController: rootViewController,
             router: AppEnvironment.shared.router
         )
         .flatMap { newSession in
             // The API can belong to another saved account than the one on the screen. Its requests must never go out as someone else.
             guard newSession == oldSession else {
-                return Fail(
-                    outputType: LoginSession.self,
-                    failure: LoginError.loggedInWithDifferentUser
+                return self.askToLogin(
+                    as: oldSession,
+                    afterLoginOf: newSession.userName,
+                    host: host,
+                    rootViewController: rootViewController
                 )
-                .eraseToAnyPublisher()
             }
             return Just(newSession)
                 .setFailureType(to: LoginError.self)

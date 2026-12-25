@@ -184,6 +184,51 @@ class TokenRefreshInteractorTests: CoreTestCase {
         XCTAssertEqual(AppEnvironment.shared.currentSession?.accessToken, newLogin.accessToken)
     }
 
+    // MARK: - Another person logs in
+
+    func test_wrongLogin_shouldSendNothingAndLeaveTheSavedAccountOfThatPersonAsItWas() {
+        let loginAgainViewModel = LoginAgainViewModelMock()
+        testee = TokenRefreshInteractor(
+            api: api,
+            accessTokenRefreshInteractor: mockAccessTokenRefreshInteractor,
+            loginAgainInteractor: LoginAgainInteractor(loginAgainViewModel: loginAgainViewModel),
+            mainThread: DispatchQueue.immediate.eraseToAnyScheduler()
+        )
+        let personOnScreen = LoginSession.mock(accessToken: "token 1", refreshToken: "refresh token 1", userID: "id 1")
+        LoginSession.clearAll()
+        LoginSession.add(personOnScreen)
+        LoginSession.add(expiredSession)
+        AppEnvironment.shared.currentSession = personOnScreen
+        var sentTokens: [String?] = []
+        XCTAssertEqual(
+            testee.refreshToken(replacing: expiredSession.accessToken) { [api] in sentTokens.append(api.loginSession?.accessToken) },
+            .waiting
+        )
+        mockAccessTokenRefreshInteractor.mockResultPublisher.send(completion: .failure(.expiredRefreshToken))
+
+        // WHEN the person on the screen logs in, but not the owner of the request
+        loginAgainViewModel.mockResultPublisher.send(.mock(accessToken: "token 2", refreshToken: "refresh token 2", userID: "id 1"))
+        RunLoop.current.run(until: Date() + 0.3)
+        // THEN
+        XCTAssertEqual(testee.isTokenRefreshInProgress(), true)
+        XCTAssertEqual(sentTokens, [])
+        XCTAssertEqual(api.loginSession?.accessToken, expiredSession.accessToken)
+        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "oldAccessToken oldRefreshToken"])
+        XCTAssertEqual(AppEnvironment.shared.currentSession?.accessToken, "token 1")
+
+        // WHEN the owner logs in
+        loginAgainViewModel.mockResultPublisher.send(refreshedSession)
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() && !sentTokens.isEmpty }
+        // THEN
+        XCTAssertEqual(sentTokens, ["newAccessToken"])
+        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "newAccessToken newRefreshToken"])
+        XCTAssertEqual(AppEnvironment.shared.currentSession?.accessToken, "token 1")
+    }
+
+    private var savedTokens: Set<String> {
+        Set(LoginSession.sessions.map { "\($0.accessToken ?? "") \($0.refreshToken ?? "")" })
+    }
+
     // MARK: - Failure Scenarios
 
     func test_logout_whenUserCancelsReLogin() {
