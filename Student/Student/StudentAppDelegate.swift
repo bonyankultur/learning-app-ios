@@ -366,7 +366,8 @@ extension StudentAppDelegate {
                     self?.userDidLogout(session: session)
                 },
                 retryAction: { [weak self] in
-                    self?.setup(session: session)
+                    // The token can be a newer one since, for example after the renewal that this try has started.
+                    self?.setup(session: LoginSession.sessions.first { $0 == session } ?? session)
                 }
             )
         }
