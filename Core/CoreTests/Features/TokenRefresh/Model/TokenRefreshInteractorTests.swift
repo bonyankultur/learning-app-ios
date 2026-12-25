@@ -184,9 +184,49 @@ class TokenRefreshInteractorTests: CoreTestCase {
         XCTAssertEqual(AppEnvironment.shared.currentSession?.accessToken, newLogin.accessToken)
     }
 
-    // MARK: - Another person logs in
+    // MARK: - Several accounts on the phone
 
     func test_wrongLogin_shouldSendNothingAndLeaveTheSavedAccountOfThatPersonAsItWas() {
+        let loginAgainViewModel = askWithRealQuestion()
+        AppEnvironment.shared.currentSession = expiredSession
+        let sentTokens = failRefresh()
+
+        // WHEN another person logs in than the owner of the request
+        loginAgainViewModel.mockResultPublisher.send(.mock(accessToken: "token 2", refreshToken: "refresh token 2", userID: "id 1"))
+        RunLoop.current.run(until: Date() + 0.3)
+        // THEN
+        XCTAssertEqual(testee.isTokenRefreshInProgress(), true)
+        XCTAssertEqual(sentTokens(), [])
+        XCTAssertEqual(api.loginSession?.accessToken, expiredSession.accessToken)
+        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "oldAccessToken oldRefreshToken"])
+
+        // WHEN the owner logs in
+        loginAgainViewModel.mockResultPublisher.send(refreshedSession)
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() && !sentTokens().isEmpty }
+        // THEN
+        XCTAssertEqual(sentTokens(), ["newAccessToken"])
+        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "newAccessToken newRefreshToken"])
+    }
+
+    func test_refusedLogin_whenAnotherPersonIsOnTheScreen_shouldChangeNothing() {
+        let loginAgainViewModel = askWithRealQuestion()
+        AppEnvironment.shared.currentSession = otherAccount
+        login.session = otherAccount
+
+        let sentTokens = failRefresh()
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() && !sentTokens().isEmpty }
+
+        // The request goes out once more with the old token, so that its caller gets the refusal.
+        XCTAssertEqual(sentTokens(), ["oldAccessToken"])
+        XCTAssertNil(loginAgainViewModel.receivedRootViewController)
+        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "oldAccessToken oldRefreshToken"])
+        XCTAssertEqual(AppEnvironment.shared.currentSession, otherAccount)
+        XCTAssertEqual(login.session, otherAccount)
+    }
+
+    private let otherAccount = LoginSession.mock(accessToken: "token 1", refreshToken: "refresh token 1", userID: "id 1")
+
+    private func askWithRealQuestion() -> LoginAgainViewModelMock {
         let loginAgainViewModel = LoginAgainViewModelMock()
         testee = TokenRefreshInteractor(
             api: api,
@@ -194,35 +234,24 @@ class TokenRefreshInteractorTests: CoreTestCase {
             loginAgainInteractor: LoginAgainInteractor(loginAgainViewModel: loginAgainViewModel),
             mainThread: DispatchQueue.immediate.eraseToAnyScheduler()
         )
-        let personOnScreen = LoginSession.mock(accessToken: "token 1", refreshToken: "refresh token 1", userID: "id 1")
         LoginSession.clearAll()
-        LoginSession.add(personOnScreen)
+        LoginSession.add(otherAccount)
         LoginSession.add(expiredSession)
-        AppEnvironment.shared.currentSession = personOnScreen
-        var sentTokens: [String?] = []
+        return loginAgainViewModel
+    }
+
+    /// - returns: The tokens that the waiting request was sent with.
+    private func failRefresh() -> () -> [String?] {
+        let lock = NSLock()
+        var tokens: [String?] = []
         XCTAssertEqual(
-            testee.refreshToken(replacing: expiredSession.accessToken) { [api] in sentTokens.append(api.loginSession?.accessToken) },
+            testee.refreshToken(replacing: expiredSession.accessToken) { [api] in
+                lock.withLock { tokens.append(api.loginSession?.accessToken) }
+            },
             .waiting
         )
         mockAccessTokenRefreshInteractor.mockResultPublisher.send(completion: .failure(.expiredRefreshToken))
-
-        // WHEN the person on the screen logs in, but not the owner of the request
-        loginAgainViewModel.mockResultPublisher.send(.mock(accessToken: "token 2", refreshToken: "refresh token 2", userID: "id 1"))
-        RunLoop.current.run(until: Date() + 0.3)
-        // THEN
-        XCTAssertEqual(testee.isTokenRefreshInProgress(), true)
-        XCTAssertEqual(sentTokens, [])
-        XCTAssertEqual(api.loginSession?.accessToken, expiredSession.accessToken)
-        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "oldAccessToken oldRefreshToken"])
-        XCTAssertEqual(AppEnvironment.shared.currentSession?.accessToken, "token 1")
-
-        // WHEN the owner logs in
-        loginAgainViewModel.mockResultPublisher.send(refreshedSession)
-        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() && !sentTokens.isEmpty }
-        // THEN
-        XCTAssertEqual(sentTokens, ["newAccessToken"])
-        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "newAccessToken newRefreshToken"])
-        XCTAssertEqual(AppEnvironment.shared.currentSession?.accessToken, "token 1")
+        return { lock.withLock { tokens } }
     }
 
     private var savedTokens: Set<String> {

@@ -54,6 +54,8 @@ open class AppEnvironment {
             #endif
         }
     }
+    /// True while an account works in the background, for example for the nightly download. It is the current one then, but nobody sees it.
+    public private(set) var isLoggedInSilently = false
     /// Open connections that a screen can use again, by a name that the screen chooses. They belong to the person who is logged in,
     /// so they go when that person changes or leaves, and they are never written to the phone.
     public var keptForPerson: [String: Any] = [:]
@@ -105,6 +107,7 @@ open class AppEnvironment {
         OfflineModeAssembly.make()
         api = API(session)
         currentSession = session
+        isLoggedInSilently = isSilent
         userDefaults = SessionDefaults(sessionID: session.uniqueID)
         router.courseTabUrlInteractor?.clearEnabledTabs()
         router.courseTabUrlInteractor?.setupTabSubscription()

@@ -43,17 +43,17 @@ class LoginAgainInteractor {
             let rootViewController = AppEnvironment.shared.topViewController,
             tokenRefreshError.isExpiredRefreshTokenError,
             // A person who has logged out must not be asked, and the next person must not see the question.
-            LoginSession.sessions.contains(oldSession)
+            LoginSession.sessions.contains(oldSession),
+            // Only the person on the screen is asked. The account of another person stays on the phone with its unsent work, and the
+            // question comes when somebody opens it.
+            oldSession == AppEnvironment.shared.currentSession, !AppEnvironment.shared.isLoggedInSilently
         else {
             throw tokenRefreshError
         }
 
         // A child's view has no login of its own, so no login could be the right one. It ends, and the parent's own page asks the parent.
         guard oldSession.masquerader == nil else {
-            // Without this, the end of a view that nobody sees would change the account on the screen.
-            guard oldSession == AppEnvironment.shared.currentSession, !ChildAccessCheck.hasPageOnTop(env: .shared) else {
-                throw tokenRefreshError
-            }
+            guard !ChildAccessCheck.hasPageOnTop(env: .shared) else { throw tokenRefreshError }
             return Fail(
                 outputType: LoginSession.self,
                 failure: LoginError.loggedInWithDifferentUser
@@ -79,7 +79,7 @@ class LoginAgainInteractor {
             router: AppEnvironment.shared.router
         )
         .flatMap { newSession in
-            // The API can belong to another saved account than the one on the screen. Its requests must never go out as someone else.
+            // The requests that wait must never go out as someone else.
             guard newSession == oldSession else {
                 return self.askToLogin(
                     as: oldSession,

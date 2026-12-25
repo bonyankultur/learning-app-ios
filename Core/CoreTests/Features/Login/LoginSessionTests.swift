@@ -109,4 +109,32 @@ class LoginSessionTests: CoreTestCase {
         XCTAssertEqual(testee.isEnded(by: NSError.instructureError("", code: HttpError.unexpected)), false)
         XCTAssertEqual(testee.isEnded(by: URLError(.notConnectedToInternet)), false)
     }
+
+    // MARK: - Another login of the same account
+
+    func test_loggedInAgain_shouldTakeOnlyTheLoginFromTheNewOne() {
+        let date1 = Date.make(year: 2025, month: 9, day: 15)
+        let date2 = Date.make(year: 2025, month: 9, day: 25)
+        let picture = URL(string: "https://instructure.com/picture")
+        let testee = LoginSession.make(accessToken: "token 1", lastUsedAt: date1, refreshToken: "refresh token 1", userAvatarURL: picture)
+        let newLogin = LoginSession.make(
+            accessToken: "token 2",
+            expiresAt: date2,
+            lastUsedAt: date2,
+            refreshToken: "refresh token 2",
+            userAvatarURL: nil,
+            clientID: "client id 2",
+            clientSecret: "client secret 2"
+        )
+
+        let result = testee.loggedInAgain(with: newLogin)
+
+        XCTAssertEqual(result.accessToken, "token 2")
+        XCTAssertEqual(result.refreshToken, "refresh token 2")
+        XCTAssertEqual(result.expiresAt, date2)
+        XCTAssertEqual(result.clientID, "client id 2")
+        XCTAssertEqual(result.clientSecret, "client secret 2")
+        XCTAssertEqual(result.lastUsedAt, date1)
+        XCTAssertEqual(result.userAvatarURL, picture)
+    }
 }
