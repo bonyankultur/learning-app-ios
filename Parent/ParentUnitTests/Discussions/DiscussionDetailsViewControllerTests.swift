@@ -53,6 +53,9 @@ class DiscussionDetailsViewControllerTests: ParentTestCase {
             XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, ColorScheme.observee("1").color.darkenToEnsureContrast(against: .textLightest.variantForLightMode).hexString)
         }
         XCTAssertEqual(controller.title, "Course One")
+        XCTAssertEqual(controller.navigationItem.titleView, controller.titleSubtitleView)
+        XCTAssertEqual(controller.titleSubtitleView.title, "Course One")
+        XCTAssertEqual(controller.titleSubtitleView.keepsEndOfTitle, true)
         XCTAssertEqual(controller.titleLabel.text, "Pandemic")
 
         api.mock(controller.topic, value: .make(

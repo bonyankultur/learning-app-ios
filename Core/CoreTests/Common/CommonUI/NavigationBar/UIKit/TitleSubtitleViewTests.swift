@@ -51,6 +51,19 @@ class TitleSubtitleViewTests: XCTestCase {
         XCTAssertEqual(view.subtitleLabel?.text, "subtitle")
     }
 
+    func test_keepsEndOfTitle_shouldShrinkAndThenCutTheMiddle() {
+        let view = TitleSubtitleView.create()
+        XCTAssertEqual(view.titleLabel.lineBreakMode, .byTruncatingTail)
+        XCTAssertEqual(view.titleLabel.adjustsFontSizeToFitWidth, false)
+
+        view.keepsEndOfTitle = true
+
+        XCTAssertEqual(view.titleLabel.lineBreakMode, .byTruncatingMiddle)
+        XCTAssertEqual(view.titleLabel.adjustsFontSizeToFitWidth, true)
+        XCTAssertEqual(view.titleLabel.minimumScaleFactor, 0.8)
+        XCTAssertEqual(view.recreate().keepsEndOfTitle, true)
+    }
+
     func testTintColorDidChange() {
         let view = TitleSubtitleView.create()
         view.tintColor = .red

@@ -54,6 +54,9 @@ class ParentAssignmentDetailsViewControllerTests: ParentTestCase {
             XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, ColorScheme.observee("1").color.hexString)
         }
         XCTAssertEqual(controller.title, "Course One")
+        XCTAssertEqual(controller.navigationItem.titleView, controller.titleSubtitleView)
+        XCTAssertEqual(controller.titleSubtitleView.title, "Course One")
+        XCTAssertEqual(controller.titleSubtitleView.keepsEndOfTitle, true)
         XCTAssertEqual(controller.titleLabel.text, "some assignment")
         XCTAssertEqual(controller.dateLabel.text, dueAt.dateTimeString)
         XCTAssertEqual(controller.reminderHeadingLabel.text, "Remind Me")

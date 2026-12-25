@@ -23,6 +23,11 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
     @IBOutlet weak var scrollView: UIScrollView!
     @IBOutlet weak var titleLabel: UILabel!
     @IBOutlet weak var webViewContainer: UIView!
+    private(set) lazy var titleSubtitleView: TitleSubtitleView = {
+        let titleView = TitleSubtitleView.create()
+        titleView.keepsEndOfTitle = true
+        return titleView
+    }()
     let webView = CoreWebView(features: [])
     let refreshControl = UIRefreshControl()
 
@@ -50,6 +55,7 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
+        navigationItem.titleView = titleSubtitleView
         webViewContainer.addSubview(webView)
         webView.pinWithThemeSwitchButton(inside: webViewContainer)
         webView.autoresizesHeight = true
@@ -94,6 +100,7 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
 
     func updateNavBar() {
         title = course.first?.nameWithClass
+        titleSubtitleView.title = title
     }
 
     func update() {

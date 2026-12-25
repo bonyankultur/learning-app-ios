@@ -51,6 +51,18 @@ public class TitleSubtitleView: UIView {
         set { _ = newValue }
     }
 
+    /// For "Quran · Senior 6": the class at the end tells two courses with the same name apart, so it must never be cut off.
+    /// A long title first gets smaller, and then loses letters in the middle, which is in the name of the course.
+    /// Text above the largest normal size would leave no room for the class. The person can hold the title to see it large.
+    public var keepsEndOfTitle = false {
+        didSet {
+            titleLabel.adjustsFontSizeToFitWidth = keepsEndOfTitle
+            titleLabel.minimumScaleFactor = keepsEndOfTitle ? 0.8 : 0
+            titleLabel.lineBreakMode = keepsEndOfTitle ? .byTruncatingMiddle : .byTruncatingTail
+            maximumContentSizeCategory = keepsEndOfTitle ? .extraExtraExtraLarge : nil
+        }
+    }
+
     public static func create() -> Self {
         let view = loadFromXib()
 
@@ -78,6 +90,7 @@ public class TitleSubtitleView: UIView {
         }
         copy.title = title
         copy.subtitle = subtitle
+        copy.keepsEndOfTitle = keepsEndOfTitle
         return copy
     }
 

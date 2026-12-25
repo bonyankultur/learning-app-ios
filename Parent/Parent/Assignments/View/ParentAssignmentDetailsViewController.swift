@@ -39,6 +39,11 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
     @IBOutlet weak var titleLabel: UILabel!
     @IBOutlet weak var webViewContainer: UIView!
     @IBOutlet weak var submissionAndFeedbackButton: UIButton!
+    private(set) lazy var titleSubtitleView: TitleSubtitleView = {
+        let titleView = TitleSubtitleView.create()
+        titleView.keepsEndOfTitle = true
+        return titleView
+    }()
     let webView = CoreWebView(features: [])
     let refreshControl = UIRefreshControl()
     var selectedDate: Date?
@@ -89,6 +94,8 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
         title = String(localized: "Assignment Details", bundle: .parent)
+        titleSubtitleView.title = title
+        navigationItem.titleView = titleSubtitleView
         webViewContainer.addSubview(webView)
         webView.pinWithThemeSwitchButton(inside: webViewContainer)
         webView.autoresizesHeight = true
@@ -209,10 +216,8 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         let submission = submissions.first(where: { $0.userID == globalUserID })
         let status = submission?.status ?? .notSubmitted
         title = course.first?.nameWithClass ?? String(localized: "Assignment Details", bundle: .parent)
-
-        if #available(iOS 26, *) {
-            navigationItem.subtitle = student.first?.displayName
-        }
+        titleSubtitleView.title = title
+        titleSubtitleView.subtitle = student.first?.displayName
 
         titleLabel.text = assignment.name
         pointsLabel.text = {
