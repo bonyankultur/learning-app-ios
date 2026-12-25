@@ -88,7 +88,7 @@ struct UnsentWorkFolder {
     }
 
     private static let asidePrefix = "Database.aside-"
-    private static let tryingMark = "trying"
+    private static let tryingMarks = ["trying", "trying again"]
     private static let logoutPrefix = "logout-"
 
     /// If the app ended before an upload had started, or while the server got the hand-in, nothing tells the person. With an error, the page
@@ -156,12 +156,12 @@ struct UnsentWorkFolder {
             // Without an account, nobody could get the work now.
             guard !accounts.isEmpty else { continue }
 
-            // A broken database can also end the app. The mark stays then, and the next start leaves this database alone. Else the app
-            // would never open again.
-            let mark = folder.appendingPathComponent(Self.tryingMark, isDirectory: false)
-            guard !exists(mark), (try? Data().write(to: mark)) != nil else { continue }
+            // A broken database can also end the app, and then the mark stays. After two such tries the app leaves this database alone. Else
+            // it would never open again. One is not enough, because the system or the person can also end the app at this moment.
+            let marks = Self.tryingMarks.map { folder.appendingPathComponent($0, isDirectory: false) }
+            guard let mark = marks.first(where: { !exists($0) }), (try? Data().write(to: mark)) != nil else { continue }
             let isDone = takeBackWork(of: accounts, fromDatabaseIn: folder, to: context)
-            try? FileManager.default.removeItem(at: isDone ? folder : mark)
+            (isDone ? [folder] : marks).forEach { try? FileManager.default.removeItem(at: $0) }
         }
     }
 
