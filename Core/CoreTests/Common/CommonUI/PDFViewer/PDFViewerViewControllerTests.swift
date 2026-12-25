@@ -65,6 +65,18 @@ final class PDFViewerViewControllerTests: CoreTestCase {
         XCTAssertEqual(router.lastRoutedTo(link), true)
     }
 
+    func test_searchBarGround_shouldBeDarkOnlyInDarkMode() throws {
+        let testee = try makeViewer(pageCount: 1)
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        let colour = try XCTUnwrap(testee.searchBarGround.backgroundColor)
+
+        XCTAssertEqual(colour.hexString(for: .dark), UIColor.backgroundLightest.hexString(for: .dark))
+        XCTAssertEqual(colour.resolvedColor(with: light).cgColor.alpha, 0)
+        // Without a keyboard it covers nothing.
+        XCTAssertEqual(testee.searchBarGround.frame.height, 0, accuracy: 0.5)
+        XCTAssertEqual(testee.searchBarGround.isUserInteractionEnabled, false)
+    }
+
     // MARK: - Private helpers
 
     private func makeViewer(pageCount: Int, pageSize: CGSize = CGSize(width: 300, height: 400)) throws -> PDFViewerViewController {

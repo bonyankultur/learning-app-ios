@@ -28,6 +28,7 @@ final class PDFViewerViewController: UIViewController {
     let pdfView: PDFView = WidthFittingPDFView()
     let pageLabel = UILabel()
     let searchButton = UIButton(type: .system)
+    let searchBarGround = UIView()
 
     private let document: PDFDocument
     private let env: AppEnvironment
@@ -58,6 +59,8 @@ final class PDFViewerViewController: UIViewController {
             stack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
+
+        addSearchBarGround()
 
         // The pages stay white, as on paper. Only the area around them follows light and dark mode.
         pdfView.backgroundColor = .backgroundMedium
@@ -101,6 +104,23 @@ final class PDFViewerViewController: UIViewController {
             searchButton.heightAnchor.constraint(equalToConstant: 44)
         ])
         return bar
+    }
+
+    /// The search bar of the system is glass, and it lies over the pages. In dark mode its text is white, and over a white page the glass
+    /// is light grey, so nobody can read it. So it gets the dark ground of the screen, as the other glass buttons have. The guide of the
+    /// keyboard goes up to the top of the search bar. Without a keyboard nothing is to be seen.
+    private func addSearchBarGround() {
+        searchBarGround.backgroundColor = .getColor(dark: .backgroundLightest, light: .clear)
+        searchBarGround.isUserInteractionEnabled = false
+        searchBarGround.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(searchBarGround)
+        view.keyboardLayoutGuide.usesBottomSafeArea = false
+        NSLayoutConstraint.activate([
+            searchBarGround.topAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            searchBarGround.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            searchBarGround.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            searchBarGround.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
     }
 
     private func search() {
