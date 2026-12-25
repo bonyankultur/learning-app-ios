@@ -290,6 +290,41 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete"])
     }
 
+    func test_missingFiles_whenNextAttemptIsFree_shouldOfferToSendAllAgain() throws {
+        try showFailedFile(error: MissingFiles(arrived: 1, sent: 2, name: nil).uploadError)
+
+        XCTAssertEqual(cell?.subtitleLabel.text, "1 of 2 files arrived. All are still here.")
+        try tap(toolbarItem: 2, title: "Submit all again")
+        XCTAssertEqual(retried, true)
+    }
+
+    func test_missingFiles_whenNextAttemptCounts_shouldAskFirst() throws {
+        controller.nextAttempt = { .counts }
+        try showFailedFile(error: MissingFiles(arrived: 1, sent: 2, name: nil).uploadError)
+
+        // WHEN
+        try tap(toolbarItem: 2, title: "Submit all again")
+        // THEN
+        XCTAssertEqual(retried, false)
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.message, "It counts as a new attempt.")
+        XCTAssertEqual(alert.actions.map(\.title), ["Cancel", "Submit all again"])
+
+        // WHEN
+        let action = try XCTUnwrap(alert.actions.last as? AlertAction)
+        action.handler?(action)
+        // THEN
+        XCTAssertEqual(retried, true)
+    }
+
+    func test_missingFiles_whenThereIsNoNextAttempt_shouldLeadToTheTeacher() throws {
+        controller.nextAttempt = { .notPossible }
+        try showFailedFile(error: MissingFiles(arrived: 1, sent: 2, name: nil).uploadError)
+
+        XCTAssertEqual(cell?.subtitleLabel.text, "1 of 2 files arrived. All are still here. Write to your teacher.")
+        XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete"])
+    }
+
     func test_failedFile_whenPersonTapsIt_shouldOpenAtOnce() throws {
         let file = try showFailedFile(error: "some text of the server")
 

@@ -92,6 +92,10 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     /// Opens the recorder at once, for an assignment that only takes sound.
     public var startsWithRecorder = false
 
+    /// Asked again each time, as the assignment can change while the page is open.
+    public var nextAttempt: () -> NextAttempt = { .free }
+    private var hasMissingFiles: Bool { files.contains { $0.missingFiles != nil } }
+
     private enum Progress {
         case uploading
         /// The server has all files and gets the hand-in now. It arrives, so there is nothing to cancel any more.
@@ -238,7 +242,9 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             var toolbarItems = [deleteButton, UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)]
 
             let reason = files.compactMap { KeptReason(uploadError: $0.uploadError) }.first
-            if reason != .closedAssignment {
+            if hasMissingFiles {
+                if nextAttempt() != .notPossible { toolbarItems.append(makeRetryItem(title: submitAllAgainTitle)) }
+            } else if reason != .closedAssignment {
                 let title = reason == .newerSubmission
                     ? String(localized: "Submit anyway", bundle: .core)
                     : String(localized: "Retry", bundle: .core)
@@ -317,7 +323,9 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     func deleteClicked() {
         let alert = UIAlertController(
             title: nil,
-            message: String(localized: "Do you want to delete what is not handed in?", bundle: .core),
+            message: hasMissingFiles
+                ? String(localized: "The files are deleted here. What is handed in stays.", bundle: .core)
+                : String(localized: "Do you want to delete what is not handed in?", bundle: .core),
             preferredStyle: .alert
         )
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
@@ -336,6 +344,20 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
     @objc
     func retry() {
+        guard hasMissingFiles, nextAttempt() == .counts else { return sendAgain() }
+        let alert = UIAlertController(
+            title: nil,
+            message: String(localized: "It counts as a new attempt.", bundle: .core),
+            preferredStyle: .alert
+        )
+        alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
+        alert.addAction(AlertAction(submitAllAgainTitle, style: .default) { [weak self] _ in self?.sendAgain() })
+        env.router.show(alert, from: self, options: .modal())
+    }
+
+    private var submitAllAgainTitle: String { String(localized: "Submit all again", bundle: .core) }
+
+    private func sendAgain() {
         delegate?.retry(self)
     }
 
@@ -541,6 +563,9 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
         let cell: FilePickerCell = tableView.dequeue(for: indexPath)
         cell.backgroundColor = .backgroundLightest
         cell.file = files[indexPath.row]
+        if hasMissingFiles, nextAttempt() == .notPossible {
+            cell.subtitleLabel.text = [cell.subtitleLabel.text, MissingFiles.writeToTeacher].compactMap { $0 }.joined(separator: " ")
+        }
         // The button below deletes the only file of a failed work.
         if files.count == 1, files.containsError { cell.removeButton.isHidden = true }
         cell.accessibilityIdentifier = "FilePickerListItem.\(indexPath.row)"

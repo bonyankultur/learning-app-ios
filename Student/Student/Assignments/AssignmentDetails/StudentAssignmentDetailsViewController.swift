@@ -426,6 +426,18 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
 
     func updateSubmissionLabels(state: OnlineUploadState) {
         switch state {
+        case .missingFiles:
+            submittedLabel?.text = String(localized: "Submitted", bundle: .student)
+            submittedLabel?.textColor = .textDarkest
+            submittedDetailsLabel?.isHidden = true
+            let isLastAttempt = presenter?.assignment.map { NextAttempt(for: $0) } == .notPossible
+            let sentences = [
+                presenter?.onlineUpload.lazy.compactMap { $0.missingFiles?.text }.first,
+                isLastAttempt ? MissingFiles.writeToTeacher : nil
+            ]
+            fileSubmissionButton?.setTitle(sentences.compactMap { $0 }.joined(separator: " "), for: .normal)
+            changeSubmittedIconVisibility(to: true)
+            return
         case .reSubmissionFailed, .failed:
             submittedLabel?.text = String(localized: "The submission did not arrive", bundle: .student)
             submittedLabel?.textColor = UIColor.textDanger.ensureContrast(against: .textLightest.variantForLightMode)

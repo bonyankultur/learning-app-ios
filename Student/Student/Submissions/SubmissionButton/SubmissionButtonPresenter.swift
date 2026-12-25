@@ -259,6 +259,7 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         filePicker.utis = allowedUTIs
         filePicker.mediaTypes = mediaTypes
         filePicker.delegate = self
+        filePicker.nextAttempt = { NextAttempt(for: assignment) }
         // With one file the picker hands in at once, so "Send" in the recorder is the only step.
         filePicker.maxFileCount = isMediaRecording || takesOnlySound ? 1 : Int.max
         let nav = UINavigationController(rootViewController: filePicker)

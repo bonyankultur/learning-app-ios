@@ -24397,6 +24397,26 @@
         }
       }
     },
+    "%@ did not arrive." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kom inte fram."
+          }
+        }
+      }
+    },
+    "%1$lld of %2$lld files arrived. All are still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld av %2$lld filer kom fram. Alla finns kvar här."
+          }
+        }
+      }
+    },
     "A comment with a file was not sent." : {
       "localizations" : {
         "sv" : {
@@ -203229,6 +203249,16 @@
         }
       }
     },
+    "It counts as a new attempt." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det räknas som ett nytt försök."
+          }
+        }
+      }
+    },
     "It is a fair use or similar exception" : {
       "localizations" : {
         "ar" : {
@@ -251765,16 +251795,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無"
-          }
-        }
-      }
-    },
-    "Not all files arrived. They are still here." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alla filer kom inte fram. De finns kvar här."
           }
         }
       }
@@ -354102,6 +354122,16 @@
         }
       }
     },
+    "Submit all again" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lämna in alla igen"
+          }
+        }
+      }
+    },
     "Submit anyway" : {
       "localizations" : {
         "sv" : {
@@ -368869,6 +368899,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filen skickades inte"
+          }
+        }
+      }
+    },
+    "The files are deleted here. What is handed in stays." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filerna tas bort härifrån. Det som är inlämnat finns kvar."
           }
         }
       }
@@ -428316,6 +428356,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skriv till lärarna"
+          }
+        }
+      }
+    },
+    "Write to your teacher." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv till din lärare."
           }
         }
       }

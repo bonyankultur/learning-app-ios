@@ -29,6 +29,8 @@ struct SubmissionAction: Equatable {
 
 enum OnlineUploadState {
     case staged, uploading, failed, completed, reSubmissionFailed
+    /// The work is handed in, but the server has not taken all files.
+    case missingFiles
 }
 
 protocol StudentAssignmentDetailsViewProtocol: SubmissionButtonViewProtocol {
@@ -131,6 +133,8 @@ class StudentAssignmentDetailsPresenter {
             if onlineUploadState != oldValue {
                 update()
                 didChangeOnlineUploadState?(onlineUploadState)
+                // There is a new attempt on the server.
+                if onlineUploadState == .missingFiles, oldValue != nil { assignments.refresh(force: true) }
             }
         }
     }
@@ -227,6 +231,8 @@ class StudentAssignmentDetailsPresenter {
     func updateOnlineUpload() {
         if onlineUpload.isEmpty {
             onlineUploadState = nil
+        } else if onlineUpload.contains(where: { $0.missingFiles != nil }) {
+            onlineUploadState = .missingFiles
         } else if onlineUpload.first(where: { $0.uploadError != nil }) != nil {
             if let submission = assignment?.submission, submission.status.isSubmitted {
                 onlineUploadState = .reSubmissionFailed
