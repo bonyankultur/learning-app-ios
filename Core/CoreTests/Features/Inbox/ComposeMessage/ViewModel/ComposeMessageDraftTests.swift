@@ -790,7 +790,8 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.isShowingFileNotAddedAlert, true)
 
         // WHEN there is room, and the person adds another file, and then the same one again
-        interactor.addedFile = databaseClient.insert()
+        let addedFile: File = databaseClient.insert()
+        interactor.addedFile = addedFile
         testee.addFile(url: root.appendingPathComponent("other name.txt"))
         XCTAssertEqual(interactor.removedFiles, [])
         testee.addFile(url: root.appendingPathComponent("some name.txt"))

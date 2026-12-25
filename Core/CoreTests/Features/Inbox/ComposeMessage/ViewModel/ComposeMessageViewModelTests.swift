@@ -169,55 +169,68 @@ class ComposeMessageViewModelTests: CoreTestCase {
     }
 
     func test_body_whenMessageIsForwarded() {
-        setupForForward()
-        testee.selectedContext = RecipientContext(course: Course.make())
+        // Each message has a page of its own, as a page that has sent one asks the server first
+        let openPage = {
+            self.setupForForward()
+            self.testee.selectedContext = RecipientContext(course: Course.make())
+        }
 
         // WHEN there is no text
+        openPage()
         testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertEqual(mockInteractor.parameters?.body, "[Forwarded message]")
 
         // WHEN there is only a file
+        openPage()
         mockInteractor.attachments.send([makeFile(isUploaded: true)])
         testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertEqual(mockInteractor.parameters?.body, "[Forwarded message]")
         XCTAssertEqual(mockInteractor.parameters?.attachmentIDs, ["42"])
 
-        // WHEN the app adds the signature
-        inboxSettingsInteractor.signature.send((true, "some signature"))
-        waitUntil(5) { !testee.bodyText.isEmpty }
-        testee.didTapSend.accept(WeakViewController())
-        // THEN
-        XCTAssertEqual(mockInteractor.parameters?.body, "[Forwarded message]\n\n---\nsome signature")
-
         // WHEN there is a text
+        openPage()
         testee.bodyText = "some text"
         testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertEqual(mockInteractor.parameters?.body, "some text")
+
+        // WHEN the app adds the signature
+        inboxSettingsInteractor.signature.send((true, "some signature"))
+        openPage()
+        waitUntil(5) { !testee.bodyText.isEmpty }
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Forwarded message]\n\n---\nsome signature")
     }
 
     func test_body_whenThereIsOnlyAFile_shouldNameTheFile() {
-        testee.selectedContext = RecipientContext(course: Course.make())
+        let openPage = {
+            self.testee = self.makeViewModel(options: .init(fromType: .new))
+            self.testee.selectedContext = RecipientContext(course: Course.make())
+        }
         mockInteractor.attachments.send([makeFile(isUploaded: true)])
 
         // WHEN there is no text
+        openPage()
         testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]")
         XCTAssertEqual(mockInteractor.parameters?.attachmentIDs, ["42"])
 
         // WHEN there are only spaces
+        openPage()
         testee.bodyText = " \n "
         testee.didTapSend.accept(WeakViewController())
         // THEN
+        XCTAssertEqual(mockInteractor.sendCount, 2)
         XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]")
         XCTAssertEqual(testee.bodyText, " \n ")
 
         // WHEN the app adds the signature
-        testee.bodyText = ""
         inboxSettingsInteractor.signature.send((true, "some signature"))
+        openPage()
         waitUntil(5) { !testee.bodyText.isEmpty }
         testee.didTapSend.accept(WeakViewController())
         // THEN
