@@ -298,6 +298,42 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(UnsentWork.exists(of: currentSession, env: env), false)
     }
 
+    func test_retry_whenAllFilesAreOnTheServer_shouldAskBeforeItSendsAgain() throws {
+        let url = URL.Directories.temporary.appendingPathComponent("SubmissionButtonPresenterTests-retry.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        let file = try uploadManager.add(url: url, batchID: presenter.batchID)
+        file.context = .submission(courseID: "1", assignmentID: "1", comment: nil, attempt: 1)
+        file.id = "7"
+        file.uploadError = "some error"
+        try databaseClient.save()
+        filePicker.files.refresh()
+        let request = GetAssignmentRequest(courseID: "1", assignmentID: "1", include: [.submission])
+
+        // WHEN nobody knows if the server has it
+        api.mock(request, error: NSError.internalError())
+        presenter.retry(filePicker)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+        XCTAssertEqual(filePicker.files.count, 1)
+
+        // WHEN the server has another one
+        api.mock(request, value: .make(submission: .make(attachments: [.make(id: "8")])))
+        presenter.retry(filePicker)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploadManager.uploadWasCalled, true)
+
+        // WHEN the server has it
+        uploadManager.uploadWasCalled = false
+        api.mock(request, value: .make(submission: .make(attachments: [.make(id: "7")])))
+        presenter.retry(filePicker)
+        waitUntil(5, shouldFail: true) { filePicker.files.isEmpty }
+        // THEN
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+        XCTAssertEqual(router.dismissed, filePicker)
+    }
+
     func testRetryFileUpload() {
         XCTAssertNoThrow(presenter.retry(filePicker))
     }

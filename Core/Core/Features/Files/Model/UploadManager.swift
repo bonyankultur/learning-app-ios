@@ -576,7 +576,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     }
 
     /// The pages belong to the person on the screen, so they hear only about this person's own work.
-    private func tellOpenPages(about submission: APISubmission, assignmentID: String, of user: File.User) {
+    func tellOpenPages(about submission: APISubmission, assignmentID: String, of user: File.User) {
         guard let session = environment.currentSession, user == session else { return }
         NotificationCenter.default.post(
             name: UploadManager.AssignmentSubmittedNotification,
@@ -624,7 +624,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             ?? LoginSession(baseURL: user.baseURL, masquerader: user.masquerader, userID: user.id, userName: "")
     }
 
-    private func removeNoticeIfAllHasArrived(of user: File.User) {
+    func removeNoticeIfAllHasArrived(of user: File.User) {
         let owner = account(of: user)
         let hasFailedHandIn = context.performAndWait {
             let files: [File] = context.fetch(NSPredicate(

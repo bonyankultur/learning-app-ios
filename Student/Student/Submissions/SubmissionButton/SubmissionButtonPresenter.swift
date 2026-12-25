@@ -285,7 +285,7 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         }
     }
 
-    /// The nightly download works for another account at the moment.
+    /// The nightly download works for another account at the moment, or the server does not answer.
     private func sayNotPossibleNow(on page: UIViewController) {
         page.snackBarOnScreen().showSnack(
             String(localized: "This is not possible right now. Try again in a while.", bundle: .student),
@@ -318,7 +318,15 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     }
 
     func retry(_ controller: FilePickerViewController) {
-        submit(controller)
+        guard let file = controller.files.first, uploadManager.isOfOpenAccount(file) else { return submit(controller) }
+        uploadManager.askServer(aboutHandInOf: file) { [weak self, weak controller] answer in
+            guard let self, let controller else { return }
+            switch answer {
+            case .hasArrived: env.router.dismiss(controller)
+            case .isMissing: submit(controller)
+            case .noAnswer: sayNotPossibleNow(on: controller)
+            }
+        }
     }
 
     func canSubmit(_ controller: FilePickerViewController) -> Bool {
