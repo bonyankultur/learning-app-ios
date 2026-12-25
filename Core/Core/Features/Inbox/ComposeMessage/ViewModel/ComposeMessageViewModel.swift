@@ -162,6 +162,8 @@ final class ComposeMessageViewModel: ObservableObject {
                 .teachers(ofStudent: studentID, inCourse: context.id)
                 // After a failed request the parent chooses the teacher. All teachers would be a wrong guess.
                 .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] result in
+                    // The parent did not choose these teachers, so they are no unsaved change.
+                    self?.initialMessageProperties.recipients = result.teachers
                     self?.selectedRecipients.send(result.teachers)
                 })
                 .store(in: &subscriptions)
