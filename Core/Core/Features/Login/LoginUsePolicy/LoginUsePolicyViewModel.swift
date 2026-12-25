@@ -34,6 +34,7 @@ public class LoginUsePolicyViewModel: ObservableObject {
         LoginUsePolicy.acceptUsePolicy { result in
             switch result {
             case let .failure(error):
+                SchoolTelemetry.seen(.alert, error: error)
                 self.errorText = error.localizedDescription
                 self.showError = true
             case .success:

@@ -317,6 +317,7 @@ extension SubmissionButtonPresenter {
     func submitMediaType(_ type: MediaCommentType, source: FilePickerSource?, url: URL, callback: @escaping (Error?) -> Void = { _ in }) {
         guard let assignment = assignment, let userID = assignment.submission?.userID else { return }
         let env = self.env
+        SchoolTelemetry.handInStarted(.recording)
         let mediaUploader = UploadMedia(type: type, url: url)
         let uploading = SubmissionButtonAlertView.uploadingAlert(mediaUploader)
         let reportError = { [weak self] (error: Error) in
@@ -342,7 +343,10 @@ extension SubmissionButtonPresenter {
             } }
         }
         let createSubmission = { [weak self] (media: MediaEntry?, error: Error?) in
-            guard error == nil else { return doneUploading(error) }
+            if let error {
+                SchoolTelemetry.handInFailed(.recording, step: .mediaService, error: error)
+                return doneUploading(error)
+            }
             CreateSubmission(
                 context: .course(assignment.courseID),
                 assignmentID: assignment.id,

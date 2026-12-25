@@ -1,5 +1,7 @@
 // Checks the privacy filter of the crash reports. Each build runs it first, and a fault stops the build:
 //   swiftc Core/Core/Common/CommonModels/Analytics/Telemetry/TelemetryScrubber.swift scripts/telemetry-check/main.swift -o check && ./check
+import Foundation
+
 var faults = 0
 
 func expect(_ result: String?, _ expected: String?, line: Int = #line) {
@@ -49,5 +51,90 @@ expect(S.crashReason("-[Student.CourseCell setTitle:]: unrecognized selector sen
 expect(S.crashReason("Attempted to dereference garbage pointer at 0x10. Anna"), "Attempted to dereference garbage pointer")
 expect(S.crashReason("App hanging for at least 2000 ms."), "App hanging for at least ")
 
-if faults > 0 { fatalError("\(faults) texts were not cleaned") }
+// The one list. A name that is not on it is dropped, and so is each field and each value.
+func allowed(_ name: String, _ fields: [String: String], as signal: S.Signal) -> String? {
+    S.allowed(name, fields, as: signal)?.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
+}
+let secret = [
+    "name": "Anna Exempel", "kind": "Anna", "reason": "anna@example.com", "request": "/courses/4711/files/homework.pdf",
+    "screen": "/courses/4711", "source": "Anna", "size": "4711", "status": "Anna", "code": "Anna 4711", "step": "homework.pdf",
+    "seconds": "4711", "role": "Anna", "version": "Anna", "method": "Anna", "user.id": "anna", "user.name": "Anna", "user.email": "anna@example.com"
+]
+let names = [
+    "app.start", "login.done", "login.failed", "screen.open", "screen.failed", "alert.shown", "snack.shown", "http.failed", "http.duration",
+    "handin.started", "handin.done", "handin.duration", "handin.failed", "upload.failed", "recording.stopped", "recording.seconds",
+    "memory.footprint", "push.registered", "push.opened"
+]
+for name in names {
+    let results = S.Signal.allCases.compactMap { allowed(name, secret, as: $0) }
+    expect(results.isEmpty ? "not on the list" : results.joined(), "")
+}
+for signal in S.Signal.allCases {
+    expect(allowed("Anna opened homework.pdf", [:], as: signal), nil)
+    expect(allowed("handin.failed ", [:], as: signal), nil)
+    // The same name has the same fields everywhere.
+    let fields = [
+        "kind": "recording", "size": "1 to 10 MB", "step": "media service", "code": "HTTP 404", "reason": "not found", "role": "student",
+        "name": "Anna", "request": "/api/v1/services/kaltura_session", "status": "404", "method": "POST"
+    ]
+    expect(
+        allowed("handin.failed", fields, as: signal),
+        "code=HTTP 404 kind=recording method=POST reason=not found request=/api/v1/services/kaltura_session role=student size=1 to 10 MB status=404 step=media service"
+    )
+}
+expect(allowed("login.done", [:], as: .error), nil)
+expect(allowed("handin.started", ["kind": "text"], as: .metric), nil)
+expect(allowed("memory.footprint", ["screen": "/courses/{id}"], as: .log), nil)
+expect(allowed("app.start", ["version": "0.12.1 (47)", "role": "parent"], as: .log), "role=parent version=0.12.1 (47)")
+expect(allowed("app.start", ["version": "0.12 (47)\n"], as: .log), "")
+expect(allowed("push.opened", ["kind": "message"], as: .log), "kind=message")
+expect(allowed("push.opened", ["kind": "photo"], as: .log), "")
+expect(allowed("http.failed", ["status": "no answer", "method": "GET", "request": "/courses/{id}/pages/{id}"], as: .metric), "method=GET request=/courses/{id}/pages/{id} status=no answer")
+expect(allowed("http.failed", ["request": "/courses/{id}?user=anna"], as: .log), "")
+expect(allowed("http.failed", ["request": "https://anna.test/courses"], as: .log), "")
+
+// The package's own fields: the kind of phone and a random number, but never a person.
+expect(allowed("login.done", ["user.id": "6F9619FF-8B86-D011-B42D-00CF4FC964FF", "device.model": "iPhone17,3"], as: .log), "device.model=iPhone17,3 user.id=6F9619FF-8B86-D011-B42D-00CF4FC964FF")
+expect(allowed("alert.shown", ["user.id": "6F9619FF-8B86-D011-B42D-00CF4FC964FF"], as: .error), "")
+expect(allowed("login.done", ["sentry.message.template": "Anna"], as: .log), "")
+
+// Codes: a status or a known system domain with its number.
+expect(S.code(domain: "com.instructure", code: 1002), "HTTP 404")
+expect(S.code(domain: "com.instructure", code: 4711), "message of the app")
+expect(S.code(domain: "NSURLErrorDomain", code: -1001), "NSURLErrorDomain -1001")
+expect(S.code(domain: "Anna", code: 1), "other error")
+expect(S.code(domain: "NSCocoaErrorDomain", code: 47_114_711), "other error")
+expect(S.isFault(code: "NSURLErrorDomain -1009") ? "fault" : "no fault", "no fault")
+expect(S.isFault(code: "NSURLErrorDomain -999") ? "fault" : "no fault", "no fault")
+expect(S.isFault(code: "NSURLErrorDomain -1001") ? "fault" : "no fault", "fault")
+expect(S.reason(code: "HTTP 503").rawValue, "server")
+expect(S.reason(code: "NSURLErrorDomain -1009").rawValue, "offline")
+
+// What Sentry shows and how it groups.
+let failed = ["kind": "recording", "step": "media service", "code": "HTTP 404", "status": "404", "screen": "/courses/{id}"]
+expect(S.title("handin.failed", failed), "handin.failed recording, media service: HTTP 404")
+expect(S.title("screen.failed", ["screen": "/courses/{id}"]), "screen.failed /courses/{id}: no code")
+expect(S.fingerprint("handin.failed", failed).joined(separator: "|"), "handin.failed|recording|media service|HTTP 404")
+expect(S.source("CoreHostingController<PageEditorView>"), "PageEditorView")
+expect(S.source("Core/PageEditorView.swift"), "PageEditorView")
+expect(S.source("Core/AnnasDiary.swift"), nil)
+expect(S.pushKind(route: "/courses/4711/assignments/12/submissions/3"), "submission")
+expect(S.pushKind(route: "/anna"), "other")
+expect(S.length(seconds: 29).name + " " + S.size(bytes: 47_114_711), "5 to 30 10 to 100 MB")
+
+// No picture and no recording of the screen in any environment: these four lines have no condition, and nothing else sets them.
+let settings = (try? String(contentsOfFile: "Core/Core/Common/CommonModels/Analytics/Telemetry/SchoolTelemetry.swift", encoding: .utf8)) ?? ""
+for (word, line) in [
+    ("sessionReplay.sessionSampleRate =", "        options.sessionReplay.sessionSampleRate = 0"),
+    ("sessionReplay.onErrorSampleRate =", "        options.sessionReplay.onErrorSampleRate = 0"),
+    ("attachScreenshot =", "        options.attachScreenshot = false"),
+    ("attachViewHierarchy =", "        options.attachViewHierarchy = false")
+] {
+    expect(settings.split(separator: "\n").filter { $0.contains(word) }.joined(separator: "|"), line)
+}
+
+if faults > 0 {
+    print("\(faults) checks of the privacy filter failed")
+    exit(1)
+}
 print("The privacy filter is right.")

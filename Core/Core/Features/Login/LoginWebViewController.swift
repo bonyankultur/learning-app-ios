@@ -179,6 +179,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
 
     private func loadLoginWebRequest() {
         guard let verify = mobileVerifyModel, let url = verify.base_url, let clientID = verify.client_id else {
+            SchoolTelemetry.loginFailed(.loginPage)
             showFailedPanda(reason: .invalidDomain)
             return
         }
@@ -259,9 +260,11 @@ extension LoginWebViewController: WKNavigationDelegate {
             task = API().makeRequest(PostLoginOAuthRequest(client: mobileVerify, code: code)) { [weak self] (response, _, error) in performUIUpdate {
                 guard let self = self else { return }
                 guard let token = response, error == nil else {
+                    SchoolTelemetry.loginFailed(.token, error: error)
                     self.showError(error ?? NSError.internalError())
                     return
                 }
+                SchoolTelemetry.loginDone()
                 let session = LoginSession(
                     accessToken: token.access_token,
                     baseURL: baseURL,
@@ -286,8 +289,8 @@ extension LoginWebViewController: WKNavigationDelegate {
         } else if components.queryItems?.first(where: { $0.name == "error" })?.value == "access_denied" {
             // access_denied is the only currently implemented error code
             // https://canvas.instructure.com/doc/api/file.oauth.html#oauth2-flow-2
-            let error = NSError.instructureError(String(localized: "Authentication failed. Most likely the user denied the request for access.", bundle: .core))
-            self.showError(error)
+            SchoolTelemetry.loginFailed(.loginPage, reason: .refused)
+            self.showAlert(title: nil, message: String(localized: "Authentication failed. Most likely the user denied the request for access.", bundle: .core))
             return decisionHandler(.cancel)
         }
         decisionHandler(.allow)
@@ -305,6 +308,7 @@ extension LoginWebViewController: WKNavigationDelegate {
             return
         }
 
+        SchoolTelemetry.loginFailed(.loginPage, error: error)
         let nsError = error as NSError
         let reason: FailureReason = nsError.code == NSURLErrorTimedOut ? .timeout : .invalidDomain
         showFailedPanda(reason: reason)

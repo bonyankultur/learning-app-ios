@@ -474,7 +474,8 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
 
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         if let error = files[indexPath.row]?.uploadError {
-            showError(message: error)
+            // The upload reported this error when it happened.
+            showAlert(title: nil, message: error)
         }
         tableView.deselectRow(at: indexPath, animated: true)
     }

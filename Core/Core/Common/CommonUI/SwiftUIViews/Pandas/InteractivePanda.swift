@@ -20,6 +20,7 @@ import SwiftUI
 
 /// One line of text for an empty or a failed screen, see `PandaScene`.
 public struct InteractivePanda: View {
+    private let isError: Bool
     private let title: Text?
     private let subtitle: Text?
     private let reload: (() -> Void)?
@@ -34,6 +35,8 @@ public struct InteractivePanda: View {
     }
 
     public init(scene: PandaScene, title: Text? = nil, subtitle: Text? = nil, reload: (() -> Void)? = nil) {
+        // The upstream app has this scene for errors only, and a button to load again is only useful after an error.
+        self.isError = scene is NoResultsPanda || reload != nil
         self.title = title
         self.subtitle = subtitle
         self.reload = reload
@@ -45,6 +48,7 @@ public struct InteractivePanda: View {
 
     public var body: some View {
         AUI.StateMessage(title ?? subtitle, reload: reload)
+            .onAppear { if isError { SchoolTelemetry.seen(.screen) } }
     }
 }
 

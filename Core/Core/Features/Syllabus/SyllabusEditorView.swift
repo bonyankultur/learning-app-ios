@@ -65,6 +65,7 @@ public struct SyllabusEditorView: View {
             .alert(isPresented: $showError) {
                 Alert(title: Text(error!.localizedDescription))
             }
+            .reportsError(isPresented: showError, error: error)
 
             .onAppear(perform: load)
     }

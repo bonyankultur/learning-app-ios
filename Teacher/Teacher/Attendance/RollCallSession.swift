@@ -65,6 +65,9 @@ final class RollCallSession {
     private let personID: String?
     private let launchTimeLimit: TimeInterval = 30
     private var launchTimer: Timer?
+    private var openingStep = TelemetryScrubber.Step.attendanceLaunch
+    /// The step at which the last opening stopped, or nil if the session opened.
+    private(set) var failedOpening: TelemetryScrubber.Step?
     private var waitingForLaunch: [(Result<API, RollCallError>) -> Void] = []
 
     init(context: Context, toolID: String, env: AppEnvironment = .shared) {
@@ -202,6 +205,7 @@ final class RollCallSession {
         // The API of the environment belongs to the person who is logged in now.
         guard env.currentSession?.uniqueID == personID else { return finishOpening(.failure(.failed)) }
 
+        openingStep = .attendanceLaunch
         let browser = API(urlSession: URLSession(configuration: .ephemeral))
         state = .opening(browser)
         launchTimer = Timer.scheduledTimer(withTimeInterval: launchTimeLimit, repeats: false) { [weak self] _ in
@@ -215,7 +219,10 @@ final class RollCallSession {
             env.api.makeRequest(request) { [self] tools, _, _ in performUIUpdate { [self] in
                 guard isOpening(browser) else { return }
                 baseURL = tools?.first { $0.id == toolID }?.url.flatMap(Self.serverAddress)
-                guard baseURL != nil else { return finishOpening(.failure(.failed)) }
+                guard baseURL != nil else {
+                    openingStep = .attendanceAddress
+                    return finishOpening(.failure(.failed))
+                }
                 if let launchURL { launch(url: launchURL, in: browser) }
             } }
         }
@@ -243,10 +250,12 @@ final class RollCallSession {
 
     /// The page of Canvas is one form, and it loads megabytes of programs only to send it. So the app reads the form and sends it itself.
     private func launch(url: URL, in browser: API) {
+        openingStep = .attendancePage
         load(URLRequest(url: url), in: browser) { [self] page, _ in
             guard let host = baseURL?.host(), let form = page.launchForm(toHost: host) else {
                 return finishOpening(.failure(.failed))
             }
+            openingStep = .attendanceLogin
             load(form, in: browser) { [self] page, url in
                 guard url?.host() == host, let code = page.securityCode else {
                     return finishOpening(.failure(.failed))
@@ -278,14 +287,28 @@ final class RollCallSession {
         launchTimer = nil
         if case .success(let api) = result {
             state = .active(api)
+            failedOpening = nil
         } else {
             state = .closed
+            failedOpening = openingStep
             // The tool can have a new address, so the next try asks Canvas for it.
             baseURL = nil
         }
         let actions = waitingForLaunch
         waitingForLaunch = []
         actions.forEach { $0(result) }
+    }
+
+    // MARK: - Errors that the teacher sees
+
+    /// If the session did not open, the step of the opening says more than the thing that the teacher wanted. Then the
+    /// report has no request, because that is on the way into the tool.
+    func report(_ step: TelemetryScrubber.Step, file: StaticString = #fileID) {
+        if let failedOpening {
+            SchoolTelemetry.seen(.screen, step: failedOpening, withRequest: false, file: file)
+        } else {
+            SchoolTelemetry.seen(.screen, step: step, file: file)
+        }
     }
 }
 

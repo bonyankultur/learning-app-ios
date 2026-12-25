@@ -39,6 +39,7 @@ public extension View {
     func errorAlert(
         isPresented: Binding<Bool>,
         presenting viewModel: ErrorAlertViewModel,
+        file: StaticString = #fileID,
         buttonAction: @escaping () -> Void = {}
     ) -> some View {
         alert(
@@ -51,6 +52,14 @@ public extension View {
                 Text(viewModel.message)
             }
         )
+        .reportsError(isPresented: isPresented.wrappedValue, file: file)
+    }
+
+    /// For an alert about an error that is not an `errorAlert`: tells the school when a person sees it.
+    func reportsError(isPresented: Bool, error: Error? = nil, file: StaticString = #fileID) -> some View {
+        onChange(of: isPresented) { _, isPresented in
+            if isPresented { SchoolTelemetry.seen(.alert, error: error, file: file) }
+        }
     }
 }
 

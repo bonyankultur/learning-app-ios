@@ -144,6 +144,7 @@ struct SpeedGraderSubmissionGradesView: View {
         } message: {
             Text("There was an error while saving your grade modification. You can retry, or try again later.", bundle: .teacher)
         }
+        .reportsError(isPresented: gradeViewModel.isShowingGradeSavingErrorAlert)
 
     }
 

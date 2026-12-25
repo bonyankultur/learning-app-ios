@@ -48,6 +48,8 @@ public struct InboxSettingsView: View {
             Button(String(localized: "OK", bundle: .core), role: .cancel) { }
             Button(String(localized: "Retry", bundle: .core)) { viewModel.didTapSave.accept(controller) }
         }
+        .reportsError(isPresented: viewModel.showFailedToLoadDialog)
+        .reportsError(isPresented: viewModel.showFailedToSaveDialog)
     }
 
     private var separator: some View {

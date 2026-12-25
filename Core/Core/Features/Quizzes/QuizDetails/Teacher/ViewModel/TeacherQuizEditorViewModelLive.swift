@@ -202,6 +202,7 @@ public class TeacherQuizEditorViewModelLive: TeacherQuizEditorViewModel {
                 if error != nil {
                     self.state = .ready
                     let errorMessage = error?.localizedDescription ?? String(localized: "Something went wrong", bundle: .core)
+                    SchoolTelemetry.seen(.alert, error: error)
                     self.showError(title: errorMessage)
                     return
                 } else {

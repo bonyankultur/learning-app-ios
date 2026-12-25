@@ -53,6 +53,7 @@ public struct TeacherQuizEditorView<ViewModel: TeacherQuizEditorViewModel>: View
                     return AssignmentOverridesEditor.alert(toRemove: override, from: $viewModel.assignmentOverrides)
                 }
             }
+            .reportsError(isPresented: alert?.error != nil, error: alert?.error)
             .onReceive(viewModel.showErrorPopup) {
                 router.show($0, from: controller, options: .modal())
             }
@@ -61,6 +62,10 @@ public struct TeacherQuizEditorView<ViewModel: TeacherQuizEditorViewModel>: View
     enum AlertItem: Identifiable {
         case error(Error)
         case removeOverride(AssignmentOverridesEditor.Override)
+
+        var error: Error? {
+            if case .error(let error) = self { error } else { nil }
+        }
 
         var id: String {
             switch self {

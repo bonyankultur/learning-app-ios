@@ -22,6 +22,7 @@ extension NSError {
 
     public func showAlert(from: UIViewController?) {
         guard let from = from else { return }
+        SchoolTelemetry.seen(.alert, error: self, on: from)
         let dismiss = AlertAction(String(localized: "Dismiss", bundle: .core, comment: "Dismiss button for error messages"), style: .default)
 
         let report = AlertAction(String(localized: "Report", bundle: .core, comment: "Button to report an error"), style: .default) { _ in

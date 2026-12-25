@@ -73,6 +73,7 @@ class RubricsViewModel: ObservableObject {
     // MARK: - Private Methods
 
     private func showError(_ error: Error) {
+        SchoolTelemetry.seen(.alert, error: error)
         let alert = UIAlertController(title: nil, message: error.localizedDescription, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default))
         router.show(alert, from: controller, options: .modal())

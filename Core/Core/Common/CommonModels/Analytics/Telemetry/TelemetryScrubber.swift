@@ -57,8 +57,9 @@ public enum TelemetryScrubber {
         course_nicknames assignment_groups missing_submissions custom_gradebook_columns media_objects canvadoc_session \
         module_item_sequence web session logout canvas new edit filter frequency custom compose addressbook roles \
         homeroom subject schedule resources important-dates support problem external_url to-do notifications help grades \
-        attendance developer_menu template tabs_menu inbox home list details summary webview context_modules smartsearch \
-        usage_rights licenses date_details checkpoint_submissions error_reports manageable_courses effective_due_dates
+        attendance statuses mark_rest developer_menu template tabs_menu inbox home list details summary webview context_modules smartsearch \
+        usage_rights licenses date_details checkpoint_submissions error_reports manageable_courses effective_due_dates \
+        services kaltura kaltura_session
         """.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init))
 
     // MARK: - Errors that the app reports itself
@@ -154,5 +155,311 @@ public enum TelemetryScrubber {
             result = result.replacingOccurrences(of: expression, with: replacement, options: .regularExpression)
         }
         return result
+    }
+}
+
+// MARK: - The one list of names and fields
+
+/// All errors that a person sees, all lines of the log and all numbers are on this list, and nothing else is sent. A name
+/// that is an error, a line and a number at once has one entry, so its fields and its codes can not differ.
+extension TelemetryScrubber {
+
+    /// How a name is sent.
+    public enum Signal: CaseIterable {
+        /// A report about an error that a person saw. The app never sends the words that the person read.
+        case error
+        case log
+        case metric
+    }
+
+    /// Where a person saw an error.
+    public enum Place: String, CaseIterable {
+        case handIn = "handin.failed"
+        case upload = "upload.failed"
+        case login = "login.failed"
+        /// A screen that could not load.
+        case screen = "screen.failed"
+        case alert = "alert.shown"
+        /// A short line at the bottom of the screen.
+        case snack = "snack.shown"
+    }
+
+    /// What was handed in. Any file with sound or video is a recording.
+    public enum HandInKind: String, CaseIterable {
+        case text, recording, photo, file
+        /// A link, or work from another tool.
+        case other
+
+        public init(fileExtension: String) {
+            switch fileExtension.lowercased() {
+            case "m4a", "mp3", "wav", "aac", "caf", "aiff", "ogg", "mp4", "m4v", "mov", "webm": self = .recording
+            case "jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tiff": self = .photo
+            default: self = .file
+            }
+        }
+    }
+
+    /// The part of the work that failed.
+    public enum Step: String, CaseIterable {
+        case mediaService = "media service"
+        case uploadAddress = "upload address"
+        case fileUpload = "file upload"
+        case submission
+        /// The files arrived, but the server did not say that the work is handed in.
+        case confirmation
+        case loginPage = "login page"
+        case token
+        case setup
+        case attendanceList = "attendance list"
+        /// The teacher may not mark this group.
+        case attendanceRight = "attendance right"
+        case attendanceMark = "attendance mark"
+        case attendanceRest = "attendance rest"
+        /// The way into the attendance tool: Canvas gives the address of the server and a link, its page has a form, and the
+        /// tool takes the form.
+        case attendanceAddress = "attendance address"
+        case attendanceLaunch = "attendance launch"
+        case attendancePage = "attendance page"
+        case attendanceLogin = "attendance login"
+    }
+
+    /// Why it failed.
+    public enum Reason: String, CaseIterable {
+        case offline, cancelled, timeout, refused, server, file, other
+        case notFound = "not found"
+        case badRequest = "bad request"
+        /// The server does not know the login any more, so the person must log in again.
+        case sessionEnded = "session ended"
+    }
+
+    private struct Entry {
+        let signals: Set<Signal>
+        let fields: [String: Rule]
+    }
+
+    private static let list: [String: Entry] = [
+        "app.start": Entry(signals: [.log], fields: ["version": .version]),
+        "login.done": Entry(signals: [.log], fields: [:]),
+        "login.failed": Entry(signals: [.error, .log], fields: failure),
+        "screen.open": Entry(signals: [.log, .metric], fields: ["screen": .route]),
+        "screen.failed": Entry(signals: [.error], fields: failure),
+        "alert.shown": Entry(signals: [.error], fields: failure),
+        "snack.shown": Entry(signals: [.error], fields: failure),
+        "http.failed": Entry(signals: [.log, .metric], fields: request),
+        "http.duration": Entry(signals: [.metric], fields: request),
+        "handin.started": Entry(signals: [.log], fields: handIn),
+        "handin.done": Entry(signals: [.log], fields: handIn),
+        "handin.duration": Entry(signals: [.metric], fields: handIn),
+        "handin.failed": Entry(signals: [.error, .log, .metric], fields: failure.merging(handIn) { rule, _ in rule }),
+        "upload.failed": Entry(signals: [.error], fields: failure),
+        "recording.stopped": Entry(signals: [.log], fields: ["seconds": .oneOf(Set(lengths.map(\.name)))]),
+        "recording.seconds": Entry(signals: [.metric], fields: [:]),
+        "memory.footprint": Entry(signals: [.metric], fields: ["screen": .route]),
+        "push.registered": Entry(signals: [.log], fields: [:]),
+        "push.opened": Entry(signals: [.log], fields: ["kind": .oneOf(Set(pushKinds.map(\.kind) + ["other"]))])
+    ]
+
+    private static let request: [String: Rule] = ["method": .method, "request": .route, "status": .status]
+
+    private static let handIn: [String: Rule] = [
+        "kind": .oneOf(Set(HandInKind.allCases.map(\.rawValue))),
+        "size": .oneOf(Set(sizes.map(\.name)))
+    ]
+
+    private static let failure: [String: Rule] = request.merging([
+        "code": .code,
+        "reason": .oneOf(Set(Reason.allCases.map(\.rawValue))),
+        "step": .oneOf(Set(Step.allCases.map(\.rawValue))),
+        "source": .oneOf(knownSources),
+        "screen": .route
+    ]) { rule, _ in rule }
+
+    /// Each name may also say whose view of the app it was.
+    private static let role = Rule.oneOf(["student", "teacher", "parent"])
+
+    /// What the crash package adds to each line and number itself: the build, the kind of phone, and the random number of
+    /// the installation.
+    private static let packageRules: [String: Rule] = [
+        "sentry.sdk.name": .packageText, "sentry.sdk.version": .packageText, "sentry.environment": .packageText,
+        "sentry.release": .packageText, "os.name": .packageText, "os.version": .packageText, "device.brand": .packageText,
+        "device.model": .packageText, "device.family": .packageText, "user.id": .randomNumber
+    ]
+
+    /// The fields that may be sent, or nil if the name is not on the list for this signal.
+    public static func allowed(_ name: String, _ fields: [String: String], as signal: Signal) -> [String: String]? {
+        guard let entry = list[name], entry.signals.contains(signal) else { return nil }
+        return fields.filter { key, value in
+            let rule = key == "role" ? role : entry.fields[key] ?? (signal == .error ? nil : packageRules[key])
+            return rule?.allows(value) == true
+        }
+    }
+
+    /// `handin.failed recording, media service: HTTP 404`
+    public static func title(_ name: String, _ fields: [String: String]) -> String {
+        ([name] + [whereItWas(fields).joined(separator: ", ")].filter { !$0.isEmpty }).joined(separator: " ")
+            + ": " + (fields["code"] ?? noCode)
+    }
+
+    /// The same place with the same code is one fault, no matter how often a person tries again.
+    public static func fingerprint(_ name: String, _ fields: [String: String]) -> [String] {
+        [name] + whereItWas(fields) + [fields["code"] ?? noCode]
+    }
+
+    private static func whereItWas(_ fields: [String: String]) -> [String] {
+        let parts = [fields["kind"], fields["step"], fields["source"]].compactMap { $0 }
+        return parts.isEmpty ? [fields["screen"]].compactMap { $0 } : parts
+    }
+
+    /// `Core/PageEditorView.swift` and `CoreHostingController<PageEditorView>` become `PageEditorView`.
+    public static func source(_ name: String) -> String? {
+        let file = name.split(separator: "/").last?.split(separator: ".").first.map(String.init) ?? ""
+        let inner = file.split(separator: "<").last.map { String($0.prefix { $0 != ">" && $0 != "," }) } ?? ""
+        return knownSources.contains(inner) ? inner : nil
+    }
+
+    /// The files and screens in the code that show errors.
+    private static let knownSources: Set<String> = Set("""
+        AddStudentController AnnouncementListViewController ArcSubmissionViewController AssignmentEditorView \
+        AssignmentRemindersViewModel AttendanceRowViewModel AttendanceViewModel AudioPickerViewModel \
+        AudioPlayerViewController AudioRecorderViewController CalendarEventDetailsScreen CalendarToDoDetailsScreen ComposeMessageViewModel \
+        ConferenceListViewController CoreWebViewContentErrorView CourseInvitationCardView CourseListViewController \
+        CourseNavigationViewController CustomizeCourseView DashboardViewController DiscussionDetailsViewController \
+        DiscussionListViewController DiscussionReplyViewController EditCalendarEventScreen EditCalendarToDoScreen \
+        FileDetailsViewController FileEditorView FileListViewController FilePickerViewController \
+        FileViewerWebViewController GradeStatusView GroupNavigationViewController HideGradesViewController \
+        InboxSettingsView LTITools LTIViewController LoginUsePolicy LoginUsePolicyViewModel LoginWebViewController \
+        ModuleFilePermissionEditorView ModuleItemDetailsViewController ModuleListViewController \
+        NotificationCategoriesViewController ObserverAlertListViewController PDFViewerViewController \
+        PageDetailsViewController PageEditorView PageListViewController PairWithObserverViewController \
+        ParentSubmissionViewController ParentSubmissionViewModel PeopleListViewController PlannerListViewController \
+        PostGradesViewController PrivacySettingsViewModel QuizListViewController RubricViewController RubricsViewModel \
+        SideMenuHeaderView SpeedGraderSubmissionGradesView StudentAssignmentDetailsViewController \
+        StudentDetailsViewController StudentListViewController SubmissionCommentListView \
+        SubmissionCommentsViewController SubmissionDetailsViewController SyllabusEditorView \
+        TeacherQuizEditorView TeacherQuizEditorViewModelLive TextSubmissionViewController ToDoWidgetListViewModel \
+        TodoListViewController TodoListViewModel UrlSubmissionViewController
+        """.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init))
+}
+
+// MARK: - Codes of errors
+
+extension TelemetryScrubber {
+
+    static let noCode = "no code"
+
+    /// The code of an error: a status of the server, or a system domain with its number. The words of an error are never used.
+    public static func code(domain: String, code: Int) -> String {
+        switch (domain, code) {
+        // Canvas turns a status into its own numbers, see HttpError.
+        case ("com.instructure", 1000), ("Core.APIError", 0): "HTTP 401"
+        case ("com.instructure", 1001): "HTTP 403"
+        case ("com.instructure", 1002): "HTTP 404"
+        case ("com.instructure", 1003): "HTTP 400"
+        case ("com.instructure", 2000): "HTTP error"
+        case ("com.instructure", _): "message of the app"
+        default: knownDomains.contains(domain) && abs(code) < 1_000_000 ? "\(domain) \(code)" : "other error"
+        }
+    }
+
+    private static let knownDomains: Set<String> = [
+        "NSURLErrorDomain", "NSCocoaErrorDomain", "NSPOSIXErrorDomain", "NSOSStatusErrorDomain", "AVFoundationErrorDomain",
+        "WKErrorDomain", "WebKitErrorDomain", "PHPhotosErrorDomain", "NSItemProviderErrorDomain", "kCFErrorDomainCFNetwork",
+        "com.instructure.canvas", "Core.APIError", "Core.APIAsyncError", "Core.FileUploaderError"
+    ]
+
+    static func isCode(_ text: String) -> Bool {
+        if [noCode, "HTTP error", "message of the app", "other error"].contains(text) { return true }
+        if text.range(of: #"^HTTP [1-5][0-9]{2}\z"#, options: .regularExpression) != nil { return true }
+        let parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        return parts.count == 2 && knownDomains.contains(parts[0])
+            && parts[1].range(of: #"^-?[0-9]{1,6}\z"#, options: .regularExpression) != nil
+    }
+
+    /// No fault of the app or the server: the phone is offline or full, or the person stopped it.
+    /// A server that does not answer in time is a fault, because we want to know when our server is slow.
+    public static func isFault(code: String) -> Bool {
+        !offlineCodes.contains(code) && !cancelledCodes.contains(code) && code != "NSCocoaErrorDomain 13"
+    }
+
+    private static let offlineCodes: Set<String> = [
+        "NSURLErrorDomain -1009", "NSURLErrorDomain -1005", "NSURLErrorDomain -1018", "NSURLErrorDomain -1020"
+    ]
+    private static let cancelledCodes: Set<String> = [
+        "NSURLErrorDomain -999", "NSCocoaErrorDomain 3072", "WebKitErrorDomain 102"
+    ]
+
+    public static func reason(code: String) -> Reason {
+        switch code {
+        case _ where offlineCodes.contains(code): .offline
+        case _ where cancelledCodes.contains(code): .cancelled
+        case "NSURLErrorDomain -1001": .timeout
+        case "HTTP 401", "HTTP 403": .refused
+        case "HTTP 404": .notFound
+        case "HTTP 400", "HTTP 422": .badRequest
+        case _ where code.hasPrefix("HTTP"), _ where code.hasPrefix("NSURLErrorDomain"): .server
+        case _ where code.hasPrefix("NSCocoaErrorDomain"): .file
+        default: .other
+        }
+    }
+}
+
+// MARK: - Sizes and kinds in a few fixed steps
+
+extension TelemetryScrubber {
+
+    private static let sizes: [(from: Int, name: String)] = [
+        (0, "under 1 MB"), (1_000_000, "1 to 10 MB"), (10_000_000, "10 to 100 MB"), (100_000_000, "over 100 MB")
+    ]
+
+    public static func size(bytes: Int) -> String {
+        (sizes.last { $0.from <= bytes } ?? sizes[0]).name
+    }
+
+    private static let lengths: [(from: Double, name: String)] = [
+        (0, "under 5"), (5, "5 to 30"), (30, "30 to 120"), (120, "120 to 600"), (600, "600 or more")
+    ]
+
+    /// The exact length could tell which recording it is, so the line and the number both have steps.
+    public static func length(seconds: Double) -> (from: Double, name: String) {
+        lengths.last { $0.from <= seconds } ?? lengths[0]
+    }
+
+    /// The first word that is in the address decides, so a submission is found before its assignment.
+    private static let pushKinds: [(word: String, kind: String)] = [
+        ("conversations", "message"), ("announcements", "announcement"), ("discussion_topics", "discussion"),
+        ("submissions", "submission"), ("quizzes", "quiz"), ("assignments", "assignment"), ("calendar_events", "calendar"),
+        ("calendar", "calendar"), ("grades", "grades"), ("pages", "page"), ("files", "file"), ("courses", "course")
+    ]
+
+    public static func pushKind(route: String) -> String {
+        let words = pattern(route: route).split(separator: "/").map(String.init)
+        return pushKinds.first { words.contains($0.word) }?.kind ?? "other"
+    }
+}
+
+// MARK: - What a value may be
+
+private enum Rule {
+    case oneOf(Set<String>)
+    /// An address in which each unknown part is already "{id}".
+    case route
+    case method, status, code, version, packageText, randomNumber
+
+    func allows(_ value: String) -> Bool {
+        switch self {
+        case .oneOf(let values): values.contains(value)
+        case .route: value.count <= 200 && TelemetryScrubber.pattern(route: value) == value
+        case .method: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].contains(value)
+        case .status: value == "no answer" || matches(value, #"[1-5][0-9]{2}"#)
+        case .code: TelemetryScrubber.isCode(value)
+        case .version: matches(value, #"[0-9]{1,4}(\.[0-9]{1,4}){0,3} \([0-9.]{1,12}\)"#)
+        case .packageText: matches(value, #"[A-Za-z0-9.,@+_() -]{1,100}"#)
+        case .randomNumber: matches(value, #"[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"#)
+        }
+    }
+
+    /// The whole value must match. "$" alone would also accept a line break at the end.
+    private func matches(_ value: String, _ expression: String) -> Bool {
+        value.range(of: "^(?:" + expression + ")\\z", options: .regularExpression) != nil
     }
 }

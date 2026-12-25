@@ -22,6 +22,14 @@ public class ListErrorView: UIView {
     @IBOutlet public weak var messageLabel: UILabel!
     @IBOutlet public weak var retryButton: UIButton!
 
+    public override var isHidden: Bool {
+        didSet {
+            guard oldValue, !isHidden else { return }
+            let screen = sequence(first: self as UIResponder, next: \.next).first { $0 is UIViewController }
+            SchoolTelemetry.seen(.screen, on: screen)
+        }
+    }
+
     public override init(frame: CGRect) {
         super.init(frame: frame)
         commonInit()

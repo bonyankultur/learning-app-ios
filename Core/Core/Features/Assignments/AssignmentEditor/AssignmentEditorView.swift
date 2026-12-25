@@ -78,6 +78,7 @@ public struct AssignmentEditorView: View, ScreenViewTrackable {
                     return AssignmentOverridesEditor.alert(toRemove: override, from: $overrides)
                 }
             }
+            .reportsError(isPresented: alert?.error != nil, error: alert?.error)
 
             .onAppear(perform: load)
     }
@@ -85,6 +86,10 @@ public struct AssignmentEditorView: View, ScreenViewTrackable {
     enum AlertItem: Identifiable {
         case error(Error)
         case removeOverride(AssignmentOverridesEditor.Override)
+
+        var error: Error? {
+            if case .error(let error) = self { error } else { nil }
+        }
 
         var id: String {
             switch self {

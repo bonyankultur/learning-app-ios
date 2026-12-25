@@ -162,6 +162,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
                     }
                 },
                 receiveValue: { experience, role in
+                    SchoolTelemetry.appStarted(role: role)
                     unownedSelf.refreshNotificationTab()
                     Analytics.shared.logSession(session)
                     switch role {
@@ -349,8 +350,10 @@ extension StudentAppDelegate {
 
     private func showErrorAlert(error: Error, session: LoginSession) {
         if case LoginError.childViewRefused = error {
+            SchoolTelemetry.loginFailed(.setup, reason: .refused)
             ChildAccessCheck.shared.verify(session, mustLeave: true)
         } else if error is LoginError {
+            SchoolTelemetry.loginFailed(.setup, reason: .sessionEnded)
             environment.router.setRootViewController(
                 isLoginTransition: false,
                 viewController: LoginNavigationController.create(
@@ -359,6 +362,7 @@ extension StudentAppDelegate {
                 )
             )
         } else {
+            SchoolTelemetry.loginFailed(.setup, error: error)
             UIAlertController.showLoginErrorAlert(
                 cancelAction: { [weak self] in
                     self?.userDidLogout(session: session)
@@ -513,6 +517,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        SchoolTelemetry.pushOpened(response.notification.request.routeURL)
         if let url = response.notification.request.routeURL {
             let userInfo: [String: Any] = [
                 "forceRefresh": true,
@@ -634,11 +639,7 @@ extension StudentAppDelegate {
             }
 
             performUIUpdate {
-                let error = error as NSError
-                error.showAlert(from: controller)
-                if error.shouldRecordInCrashlytics {
-                    RemoteLogger.shared.logError(name: "\(error.domain) \(error.code)", reason: error.localizedDescription)
-                }
+                (error as NSError).showAlert(from: controller)
             }
         }
     }

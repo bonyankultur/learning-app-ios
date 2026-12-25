@@ -89,6 +89,7 @@ class ParentSubmissionViewModel {
 
     private func showAlert(viewController: UIViewController?) {
         guard let viewController else { return }
+        SchoolTelemetry.seen(.alert)
 
         let alert = UIAlertController(
             title: String(localized: "Something went wrong", bundle: .core),
@@ -114,7 +115,7 @@ class ParentSubmissionViewModel {
         case .completed(let url):
             fileDownloadViewAction.send(.showShareSheet(url: url))
         case .failed(let error):
-            RemoteLogger.shared.logError(name: "[ParentSubmissionViewModel] File download failed", reason: error.localizedDescription)
+            SchoolTelemetry.seen(.alert, error: error)
             fileDownloadViewAction.send(.showErrorAlert)
         }
     }

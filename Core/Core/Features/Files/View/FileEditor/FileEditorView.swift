@@ -24,6 +24,10 @@ public struct FileEditorView: View {
         case deleteConfirmation
         case itemDoesNotExist
 
+        var error: Error? {
+            if case .error(let error) = self { error } else { nil }
+        }
+
         var id: String {
             switch self {
             case .error(let error): return error.localizedDescription
@@ -90,6 +94,7 @@ public struct FileEditorView: View {
             )
             .navigationTitle(isFile ? String(localized: "Edit File", bundle: .core) : String(localized: "Edit Folder", bundle: .core), style: .modal)
 
+            .reportsError(isPresented: alertItem?.error != nil, error: alertItem?.error)
             .alert(item: $alertItem) {
                 switch $0 {
                 case .error(let error):

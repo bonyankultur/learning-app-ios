@@ -211,8 +211,8 @@ jobs:
           xcrun simctl ui "$SIMULATOR_ID" appearance dark
           show 3-start-swedish-dark -AppleLanguages '(sv)' -AppleLocale sv_SE
 
-      # The app makes one handled error and one crash with invented private texts in them. A receiver on this Mac keeps
-      # what the app sends, so everybody can see that the private texts are not in it.
+      # The app makes errors, log lines, numbers and one crash with invented private texts in them. A receiver on this Mac
+      # keeps what the app sends, so everybody can see that the private texts are not in it.
       - name: Make a crash and keep what the app sends
         if: ${{ inputs.test == 'crash report' }}
         run: |
@@ -233,12 +233,7 @@ jobs:
           # A crash is sent at the next start.
           xcrun simctl launch "$SIMULATOR_ID" "$bundle_id"
           sleep 40
-          ls -la "$RUNNER_TEMP/output/reports"
-          grep -l 'Telemetry test' "$RUNNER_TEMP"/output/reports/*
-          grep -l '"handled":false' "$RUNNER_TEMP"/output/reports/* || { echo "::error::The crash did not arrive"; exit 1; }
-          if grep -ilE 'anna|homework|diary|example\.com|courses?.4711|abcdefgh1234' "$RUNNER_TEMP"/output/reports/*; then
-            echo "::error::A private text is in a report"; exit 1
-          fi
+          python3 scripts/telemetry-check/receiver.py --check "$RUNNER_TEMP/output/reports"
 
       # The school's name, icon and pictures are hidden values in up to three parts, because one can hold only 48 kB.
       - name: Put the school's pictures into the app

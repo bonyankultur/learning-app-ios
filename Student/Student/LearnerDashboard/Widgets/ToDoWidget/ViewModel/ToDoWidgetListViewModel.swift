@@ -266,11 +266,11 @@ private extension ToDoWidgetListViewModel {
     }
 
     func showSnackForFailedDone() {
-        snackBar.showSnack(String(localized: "Failed to mark item as done", bundle: .core))
+        snackBar.showErrorSnack(String(localized: "Failed to mark item as done", bundle: .core))
     }
 
     func showSnackForFailedUndone() {
-        snackBar.showSnack(String(localized: "Failed to mark item as not done", bundle: .core))
+        snackBar.showErrorSnack(String(localized: "Failed to mark item as not done", bundle: .core))
     }
 
     func showSnackForNoDetailsTap() {

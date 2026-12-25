@@ -38,6 +38,7 @@ struct CoreWebViewContentErrorView: View {
             }
             .frame(maxWidth: .infinity)
         }
+        .onAppear { SchoolTelemetry.seen(.screen) }
     }
 
     @ViewBuilder

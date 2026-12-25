@@ -33,10 +33,14 @@ final class AttendanceViewModelTests: TeacherTestCase {
 
     private var testee: AttendanceViewModel!
     private var session: RollCallSession!
+    private var receiver: TelemetryReceiverMock!
 
     override func setUp() {
         super.setUp()
         Clock.mockNow(testData.today)
+        receiver = .init()
+        SchoolTelemetry.receiver = receiver
+        SchoolTelemetry.forgetWhatHappened()
         session = .init(context: .course("42"), toolID: "7", env: environment)
         session.baseURL = .make("https://some.domain.com")
         session.finishOpening(.success(API()))
@@ -55,6 +59,9 @@ final class AttendanceViewModelTests: TeacherTestCase {
     override func tearDown() {
         testee = nil
         session = nil
+        SchoolTelemetry.forgetWhatHappened()
+        SchoolTelemetry.receiver = nil
+        receiver = nil
         Clock.reset()
         super.tearDown()
     }
@@ -311,7 +318,62 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.problem, .restNotSaved)
     }
 
+    // MARK: - Errors that the teacher sees
+
+    func test_telemetry_whenTheListDoesNotCome() {
+        // WHEN the server has a fault
+        mock("/courses/42/sections", data: nil, code: 500)
+        appear()
+        // THEN
+        XCTAssertEqual(receiver.errors.map(\.name), ["screen.failed"])
+        assertLastError(step: "attendance list", code: "HTTP 500", source: "AttendanceViewModel")
+
+        // WHEN the teacher has no right
+        mock("/courses/42/sections", data: Data("{}".utf8), code: 403)
+        testee.retry()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(receiver.errors.count, 2)
+        assertLastError(step: "attendance right", code: "HTTP 403", source: "AttendanceViewModel")
+    }
+
+    func test_telemetry_whenAMarkIsNotSaved_shouldReportItOnce() {
+        appear()
+        mock("/statuses/91", method: "PUT", data: nil, code: 500)
+
+        testee.rows[0].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+
+        XCTAssertEqual(receiver.errors.count, 1)
+        assertLastError(step: "attendance mark", code: "HTTP 500", source: "AttendanceRowViewModel")
+    }
+
+    func test_telemetry_whenTheRestIsNotSaved_shouldReportItOnce() {
+        appear()
+        mock("/statuses/mark_rest", method: "POST", data: nil, code: 500)
+
+        testee.markRestAsPresent()
+        drainMainQueue()
+
+        XCTAssertEqual(receiver.errors.count, 1)
+        assertLastError(step: "attendance rest", code: "HTTP 500", source: "AttendanceViewModel")
+    }
+
     // MARK: - Private helpers
+
+    /// The report has the place and the code, and nothing about a student, a mark or the server.
+    private func assertLastError(step: String, code: String, source: String, file: StaticString = #filePath, line: UInt = #line) {
+        let fields = receiver.errors.last?.fields ?? [:]
+        XCTAssertEqual(fields["step"], step, file: file, line: line)
+        XCTAssertEqual(fields["code"], code, file: file, line: line)
+        XCTAssertEqual(fields["source"], source, file: file, line: line)
+        let known: Set = ["step", "code", "source", "reason", "method", "request", "status", "screen", "role"]
+        XCTAssertEqual(Set(fields.keys).subtracting(known), [], file: file, line: line)
+        for secret in ["name 1", "name 2", "absent", "some.domain.com", "91", "2026"] {
+            XCTAssertEqual(fields.values.contains { $0.contains(secret) }, false, secret, file: file, line: line)
+        }
+    }
 
     private func appear() {
         testee.viewDidAppear()
@@ -343,4 +405,16 @@ final class AttendanceViewModelTests: TeacherTestCase {
     private func encoded<T: Encodable>(_ value: T) -> Data? {
         try? session.encoder.encode(value)
     }
+}
+
+private final class TelemetryReceiverMock: TelemetryReceiver {
+    var errors: [(name: String, fields: [String: String])] = []
+
+    func seen(_ place: String, _ fields: [String: String]) {
+        errors.append((place, fields))
+    }
+
+    func log(_ name: String, _ fields: [String: String]) {}
+
+    func metric(_ name: String, number: Double?, _ fields: [String: String]) {}
 }

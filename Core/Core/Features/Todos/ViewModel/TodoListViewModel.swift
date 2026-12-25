@@ -258,10 +258,10 @@ class TodoListViewModel: ObservableObject {
 
         interactor.markItemAsDone(item, done: !isCurrentlyDone)
             .receive(on: scheduler)
-            .sinkFailureOrValue { [weak self, weak item] _ in
+            .sinkFailureOrValue { [weak self, weak item] error in
                 guard let item else { return }
                 item.markAsDoneState = isCurrentlyDone ? .done : .notDone
-                self?.snackBar.showSnack(String(localized: "Failed to update item", bundle: .core))
+                self?.snackBar.showErrorSnack(String(localized: "Failed to update item", bundle: .core), error: error)
             } receiveValue: { [weak item] overrideId in
                 guard let item else { return }
                 item.overrideId = overrideId
@@ -293,11 +293,11 @@ class TodoListViewModel: ObservableObject {
 
         interactor.markItemAsDone(item, done: true)
             .receive(on: scheduler)
-            .sinkFailureOrValue { [weak self] _ in
+            .sinkFailureOrValue { [weak self] error in
                 guard let self else { return }
                 self.restoreItem(withId: itemId)
                 self.optimisticallyRemovedIds.remove(itemId)
-                self.snackBar.showSnack(String(localized: "Failed to mark item as done", bundle: .core))
+                self.snackBar.showErrorSnack(String(localized: "Failed to mark item as done", bundle: .core), error: error)
             } receiveValue: { [weak self, weak item] overrideId in
                 guard let self, let item else { return }
                 item.overrideId = overrideId
@@ -437,12 +437,12 @@ class TodoListViewModel: ObservableObject {
 
     private func handleMarkAsDoneError(_ item: TodoItemViewModel, _ error: Error) {
         item.markAsDoneState = .notDone
-        snackBar.showSnack(String(localized: "Failed to mark item as done", bundle: .core))
+        snackBar.showErrorSnack(String(localized: "Failed to mark item as done", bundle: .core), error: error)
     }
 
     private func handleMarkAsUndoneError(_ item: TodoItemViewModel, _ error: Error) {
         item.markAsDoneState = .done
-        snackBar.showSnack(String(localized: "Failed to mark item as not done", bundle: .core))
+        snackBar.showErrorSnack(String(localized: "Failed to mark item as not done", bundle: .core), error: error)
     }
 
     // MARK: Filter Updates

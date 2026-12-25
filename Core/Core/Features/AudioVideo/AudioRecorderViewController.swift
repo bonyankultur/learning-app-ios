@@ -44,6 +44,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
     }()
     let player = AudioPlayerViewController.create()
     var recorder: AVAudioRecorder?
+    private var recordingStart: Date?
     var timer: CADisplayLink?
     public lazy var url = URL.Directories.temporary.appendingPathComponent("\(UUID.string).m4a")
 
@@ -89,6 +90,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
             recorder = try AVAudioRecorder(url: url, settings: AudioRecordingSettings.default)
             recorder?.delegate = self
             if recorder?.record(forDuration: RecordingLimit.duration) == true {
+                recordingStart = Clock.now
                 timer = CADisplayLink(target: self, selector: #selector(tick))
                 timer?.add(to: RunLoop.main, forMode: RunLoop.Mode.common)
                 clearButton?.isHidden = true
@@ -114,6 +116,10 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
     @IBAction func stop(_ sender: UIButton? = nil) {
         timer?.invalidate()
         timer = nil
+        if let recordingStart {
+            SchoolTelemetry.recordingStopped(seconds: Clock.now.timeIntervalSince(recordingStart))
+            self.recordingStart = nil
+        }
         recorder?.delegate = nil
         recorder?.stop()
         recorder = nil

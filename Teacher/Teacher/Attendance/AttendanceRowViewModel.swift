@@ -97,6 +97,7 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
                 timer = nil
                 waiting = nil
                 hasFailed = true
+                session.report(.attendanceMark)
             }
             didFinishSaving(self)
         }

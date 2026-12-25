@@ -177,12 +177,16 @@ public class PushNotificationsInteractor {
                     return
                 } else {
                     // The person can do nothing about this, so it is not shown. The app tries again when it comes to the front.
+                    if (error as NSError?)?.shouldRecordInCrashlytics != false {
+                        RemoteLogger.shared.logError(name: "Push registration failed", reason: error?.localizedDescription)
+                    }
                     return self.logger.error(error?.localizedDescription ?? "No push channel")
                 }
             }
             if let session = api.loginSession {
                 PushNoticeOwner.remember(channel: channelID, of: session)
             }
+            SchoolTelemetry.pushRegistered()
             api.makeRequest(GetNotificationDefaultsFlagRequest()) { data, _, error in
                 guard data == nil || error != nil else { // already set up defaults
                     return self.registrationDidSucceed(deviceToken: deviceToken, api: api)

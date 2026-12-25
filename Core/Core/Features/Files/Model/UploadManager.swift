@@ -123,6 +123,9 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     open func upload(batch batchID: String, to uploadContext: FileUploadContext, callback: (() -> Void)? = nil) {
         context.performAndWait {
             let files: [File] = context.fetch(filesPredicate(batchID: batchID))
+            if case .submission = uploadContext, let file = files.first {
+                SchoolTelemetry.handInStarted(file.handInKind, bytes: files.totalBytes)
+            }
             for file in files {
                 upload(file: file, to: uploadContext, callback: callback)
             }
@@ -203,7 +206,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     return self.localNotifications.sendFailedNotification()
                 }
                 guard let target = response, error == nil else {
-                    return self.complete(file: file, error: error)
+                    return self.complete(file: file, error: error, step: .uploadAddress)
                 }
                 do {
                     file.size = url.lookupFileSize()
@@ -238,6 +241,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         Logger.shared.log()
         self.context.performAndWait {
             guard let file = self.file(taskID: task.taskID) else { return }
+            if let error { SchoolTelemetry.requestFailed(task, error: error) }
             if error == nil, case let .submission(courseID, assignmentID, comment, attempt)? = file.context {
                 self.submit(file: file, courseID: courseID, assignmentID: assignmentID, comment: comment, attempt: attempt)
                 return
@@ -255,6 +259,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                 File.save(response, to: file, in: self.context)
                 try self.context.save()
             } catch {
+                SchoolTelemetry.requestFailed(dataTask, error: error)
                 self.complete(file: file, error: error)
             }
         }
@@ -321,6 +326,9 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             viewContext.delete(successfullyUploadedFiles)
         } else {
             viewContext.performAndWait {
+                if let file = successfullyUploadedFiles.first {
+                    SchoolTelemetry.handInFailed(file.handInKind, step: .confirmation, error: nil, bytes: successfullyUploadedFiles.totalBytes)
+                }
                 for file in successfullyUploadedFiles {
                     file.id = nil
                     file.taskID = nil
@@ -352,6 +360,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             }
 
             let fileIDs = files.compactMap { $0.id }
+            let kind = file.handInKind
+            let bytes = files.totalBytes
             let submission = CreateSubmissionRequest.Body.Submission(text_comment: comment, group_comment: nil, submission_type: .online_upload, file_ids: fileIDs)
             let requestable = CreateSubmissionRequest(context: .course(courseID), assignmentID: assignmentID, body: .init(submission: submission))
             var task: APITask?
@@ -396,12 +406,12 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                         additionalParams: self.submissionRetrialState.params()
                                             .merging([.error: error?.localizedDescription ?? "unknown"], uniquingKeysWith: { $1 })
                                     )
-                                    RemoteLogger.shared.logError(name: "File upload failed during submission", reason: error?.localizedDescription)
-                                    self.complete(file: file, error: error)
+                                    self.complete(file: file, error: error, step: .submission)
                                     self.submissionRetrialState.report(.failed)
                                     return
                                 }
                                 self.didUploadFile.send(.success)
+                                SchoolTelemetry.handInDone(kind, bytes: bytes)
                                 self.tellOpenPages(about: submission, assignmentID: assignmentID, of: user)
                                 if let userID = file.userID, let batchID = file.batchID {
                                     self.delete(userID: userID, batchID: batchID, in: self.context)
@@ -498,16 +508,22 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         }
     }
 
-    public func complete(file: File, error: Error?) {
+    public func complete(file: File, error: Error?, step: TelemetryScrubber.Step = .fileUpload) {
         Logger.shared.log()
         if let error = error {
             Logger.shared.error(error)
             Analytics.shared.logEvent("fileupload_failed", parameters: [
                 "error": error.localizedDescription
             ])
-            RemoteLogger.shared.logError(name: "File upload failed", reason: error.localizedDescription)
         }
         context.performAndWait {
+            if let error {
+                if case .submission? = file.context {
+                    SchoolTelemetry.handInFailed(file.handInKind, step: step, error: error, bytes: file.size)
+                } else {
+                    SchoolTelemetry.uploadFailed(step: step, error: error)
+                }
+            }
             file.uploadError = error?.localizedDescription
             file.taskID = nil
             if error == nil, let url = file.localFileURL, (try? FileManager.default.removeItem(at: url)) == nil {
@@ -550,5 +566,19 @@ extension [File] {
             message += String(format: format, failedFilesCount)
         }
         return message
+    }
+}
+
+private extension File {
+
+    var handInKind: TelemetryScrubber.HandInKind {
+        .init(fileExtension: localFileURL?.pathExtension ?? "")
+    }
+}
+
+private extension [File] {
+
+    var totalBytes: Int {
+        reduce(0) { $0 + $1.size }
     }
 }

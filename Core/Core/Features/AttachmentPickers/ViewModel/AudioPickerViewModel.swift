@@ -81,6 +81,7 @@ class AudioPickerViewModel: NSObject, ObservableObject {
     }
 
     private func showAudioErrorDialog() {
+        SchoolTelemetry.seen(.alert)
         let actionTitle = String(localized: "OK", bundle: .core)
         let alert = UIAlertController(title: audioRecorderErrorTitle, message: audioRecorderErrorMessage, preferredStyle: .alert)
 
@@ -213,6 +214,7 @@ class AudioPickerViewModel: NSObject, ObservableObject {
             .sink { [weak self] _ in
                 self?.interactor.stopRecording()
                 self?.isRecording = false
+                SchoolTelemetry.recordingStopped(seconds: self?.audioChartDataSet.last?.timestamp ?? 0)
                 self?.isReplay = true
                 self?.audioPlayerDurationString = self?.formatTimestamp(timestamp: self?.interactor.audioPlayer?.duration) ?? ""
             }

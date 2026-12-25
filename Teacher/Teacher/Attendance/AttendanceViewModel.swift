@@ -143,15 +143,15 @@ final class AttendanceViewModel: ObservableObject {
             guard let self else { return }
             switch result {
             case .success(let groups): show(groups)
-            case .failure(.refused): state = .refused
-            case .failure: if groups.isEmpty { state = .failed }
+            case .failure(.refused): showFailure(.refused)
+            case .failure(let error): if groups.isEmpty { showFailure(error) }
             }
         }
     }
 
     private func show(_ groups: [AttendanceGroup]) {
         self.groups = groups
-        if groups.isEmpty { state = .refused }
+        if groups.isEmpty, state != .refused { showFailure(.refused) }
         if let group { self.group = groups.first { $0.id == group.id } }
         update()
     }
@@ -195,12 +195,17 @@ final class AttendanceViewModel: ObservableObject {
     private func apply(_ result: Result<[Status], RollCallError>?) {
         switch result {
         case .success(let statuses): apply(statuses)
-        case .failure(.refused): state = .refused
-        case .failure:
+        case .failure(.refused): showFailure(.refused)
+        case .failure(let error):
             // A list that is there already stays. It has only marks that the server had.
-            if rows.isEmpty { state = .failed }
+            if rows.isEmpty { showFailure(error) }
         case nil: break
         }
+    }
+
+    private func showFailure(_ error: RollCallError) {
+        state = error == .refused ? .refused : .failed
+        session.report(error == .refused ? .attendanceRight : .attendanceList)
     }
 
     /// Keeps the order of the server, and the rows that have a mark on its way.
@@ -265,6 +270,7 @@ final class AttendanceViewModel: ObservableObject {
             isMarkingRest = false
             guard case .success(let statuses) = result else {
                 problem = .restNotSaved
+                session.report(.attendanceRest)
                 return fetchTrueMarks()
             }
             apply(statuses)

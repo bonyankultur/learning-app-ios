@@ -96,6 +96,7 @@ public class FileViewerWebViewController: UIViewController {
 
     private func showError(_ error: Error) {
         hideProgressIndicator()
+        SchoolTelemetry.seen(.alert, error: error)
 
         let alert = UIAlertController(
             title: String(localized: "Failed to load file", bundle: .core),

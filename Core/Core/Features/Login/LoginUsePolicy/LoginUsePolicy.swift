@@ -28,6 +28,7 @@ public class LoginUsePolicy {
         env.api.makeRequest(request) { data, _, error in performUIUpdate {
 
             if let error = error {
+                if controller is ErrorViewController { SchoolTelemetry.seen(.alert, error: error) }
                 (controller as? ErrorViewController)?.showAlert(title: nil, message: error.localizedDescription)
                 return
             }

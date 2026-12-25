@@ -100,6 +100,8 @@ public class CreateSubmission: APIUseCase {
 
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping (APISubmission?, URLResponse?, Error?) -> Void) {
         retrialState?.validate(for: request)
+        // A recording for the media service started before this, with its upload.
+        if submissionType != .media_recording { SchoolTelemetry.handInStarted(handInKind) }
 
         environment.api.makeRequest(request) { [weak self, weak environment] response, urlResponse, error in
             guard let self = self else { return }
@@ -121,6 +123,12 @@ public class CreateSubmission: APIUseCase {
             }
 
             let isSuccessful = response != nil && error == nil
+
+            if isSuccessful {
+                SchoolTelemetry.handInDone(handInKind)
+            } else {
+                SchoolTelemetry.handInFailed(handInKind, step: .submission, error: error)
+            }
 
             // Analytics
             logAnalyticsEvent(
@@ -147,6 +155,15 @@ public class CreateSubmission: APIUseCase {
             NotificationCenter.default.post(name: .celebrateSubmission, object: nil, userInfo: [
                 "assignmentID": assignmentID
             ])
+        }
+    }
+
+    private var handInKind: TelemetryScrubber.HandInKind {
+        switch submissionType {
+        case .online_text_entry: .text
+        case .media_recording: .recording
+        case .online_upload: .file
+        default: .other
         }
     }
 

@@ -171,7 +171,7 @@ public class LTITools: NSObject {
 
                 view
                     .findSnackBarViewModel()?
-                    .showSnack(
+                    .showErrorSnack(
                         String(localized: "This tool is not accessible!", bundle: .core),
                         swallowDuplicatedSnacks: true
                     )

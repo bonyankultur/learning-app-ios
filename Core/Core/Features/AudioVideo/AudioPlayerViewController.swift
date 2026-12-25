@@ -124,6 +124,8 @@ public class AudioPlayerViewController: UIViewController {
 
     func showError(_ error: Error) {
         // TODO: propagate to embedder?
+        // The person sees a player that does not start.
+        SchoolTelemetry.seen(.screen, error: error, on: self)
         print(error.localizedDescription)
     }
 

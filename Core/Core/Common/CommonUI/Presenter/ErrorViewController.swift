@@ -34,10 +34,14 @@ extension ErrorViewController where Self: UIViewController {
 
 extension ErrorViewController {
     public func showError(_ error: Error) {
-        showError(message: error.localizedDescription)
+        SchoolTelemetry.seen(.alert, error: error, on: self)
+        performUIUpdate {
+            self.showAlert(title: nil, message: error.localizedDescription)
+        }
     }
 
     public func showError(message: String) {
+        SchoolTelemetry.seen(.alert, on: self)
         performUIUpdate {
             self.showAlert(title: nil, message: message)
         }

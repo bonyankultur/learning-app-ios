@@ -41,6 +41,7 @@ struct ModuleFilePermissionEditorView: View {
                     subtitle: Text("There was an unexpected error. Please try again.", bundle: .core)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .onAppear { SchoolTelemetry.seen(.screen) }
             case .data:
                 form
             }
@@ -90,6 +91,7 @@ struct ModuleFilePermissionEditorView: View {
                 message: Text("There was an unexpected error. Please try again.", bundle: .core)
             )
         }
+        .reportsError(isPresented: viewModel.showError)
     }
 
     @ViewBuilder

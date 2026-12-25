@@ -114,6 +114,7 @@ struct SideMenuHeaderView: View {
     }
 
     public func showError(_ error: Error) {
+        SchoolTelemetry.seen(.alert, error: error)
         let alert = UIAlertController(title: nil, message: error.localizedDescription, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "Dismiss", bundle: .core), style: .default))
         env.router.show(alert, from: controller.value, options: .modal())

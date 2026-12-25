@@ -586,6 +586,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func didFailSendingMessage() {
         Logger.shared.error("ComposeMessageView message failure")
+        SchoolTelemetry.seen(.alert)
         didTapRetry.accept(viewController)
     }
 

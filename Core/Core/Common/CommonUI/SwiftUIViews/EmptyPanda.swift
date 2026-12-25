@@ -43,5 +43,7 @@ public struct EmptyPanda: View {
     public var body: some View {
         AUI.StateMessage(title ?? message)
             .frame(maxHeight: .infinity)
+            // The upstream app has this picture for errors only.
+            .onAppear { if panda == .Unsupported { SchoolTelemetry.seen(.screen) } }
     }
 }

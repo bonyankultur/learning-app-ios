@@ -121,6 +121,7 @@ public class AssignmentRemindersViewModel: ObservableObject {
                     case .duplicate:
                         message = String(localized: "You have already set a reminder for this time.", bundle: .student)
                     case .application, .scheduleFailed, .noPermission:
+                        SchoolTelemetry.seen(.alert, error: $0)
                         message = String(localized: "An unknown error occurred.", bundle: .student)
                     }
 

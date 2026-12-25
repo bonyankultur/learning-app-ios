@@ -57,6 +57,17 @@ public class SnackBarViewModel: ObservableObject {
         showNextSnack()
     }
 
+    /// Shows a line about an error, and tells the school that a person saw it.
+    public func showErrorSnack(
+        _ snack: String,
+        error: Error? = nil,
+        swallowDuplicatedSnacks: Bool = false,
+        file: StaticString = #fileID
+    ) {
+        SchoolTelemetry.seen(.snack, error: error, file: file)
+        showSnack(snack, swallowDuplicatedSnacks: swallowDuplicatedSnacks)
+    }
+
     /**
      This method is called by the UI when the snack has disappeared from the screen
      after we set `visibleSnack` to `nil` because the on screen time has been reached.

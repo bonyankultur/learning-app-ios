@@ -79,7 +79,7 @@ public final class PrivacySettingsViewModel {
             withAnimation {
                 isAnalyticsEnabled.toggle()
             }
-            snackBar.showSnack(String(localized: "Failed to save setting", bundle: .core))
+            snackBar.showErrorSnack(String(localized: "Failed to save setting", bundle: .core), error: error)
         }
     }
 }
