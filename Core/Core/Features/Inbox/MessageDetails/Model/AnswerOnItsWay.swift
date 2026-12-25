@@ -1,0 +1,56 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Foundation
+
+/// An answer of the person that nobody has confirmed yet. Its conversation shows it, or the person would write it once more.
+struct AnswerOnItsWay: Identifiable, Equatable {
+    /// The one of the draft.
+    let id: String
+    let state: InboxMessageListItemViewModel.DraftState
+    let text: String
+    let recipients: [Recipient]
+    private let sentAt: Date?
+
+    /// The page of the draft has the way to go on. While the message can still arrive, there is nothing to do.
+    var canOpen: Bool { state != .waiting }
+
+    /// - returns: Nil for a draft that the person has not sent, and for anything but an answer in this conversation.
+    init?(draft: MessageDraft, conversationID: String) {
+        // A forwarded message knows its old conversation too, but it goes to another one.
+        guard draft.conversationID == conversationID, [.reply, .replyAll].contains(draft.kind), draft.hasOnlyLeftOutFiles != true,
+              let state = InboxMessageListItemViewModel(draft: draft).draftState, [.waiting, .maybeSent, .notSent].contains(state)
+        else { return nil }
+        id = draft.id
+        self.state = state
+        recipients = draft.content.recipients
+        let attempt = draft.isAsSent ? draft.attempts.last : nil
+        // The text as it went out also says that there was only a file.
+        text = attempt?.parameters.body ?? draft.ownText.nilIfEmpty ?? String(localized: "[Attached file]", bundle: .core)
+        sentAt = attempt?.startedAt
+    }
+
+    /// The conversation can have the message before the app has asked for it. Then both would stand there.
+    func hasArrived(in messages: [ConversationMessage], myID: String) -> Bool {
+        guard let sentAt else { return false }
+        return messages.contains { message in
+            // The clock of the phone can be some seconds before the one of the server.
+            message.authorID == myID && message.body.trimmed() == text.trimmed() && message.createdAt.map { $0 > sentAt.addingTimeInterval(-60) } == true
+        }
+    }
+}

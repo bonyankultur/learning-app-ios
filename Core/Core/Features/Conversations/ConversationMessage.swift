@@ -77,14 +77,25 @@ extension ConversationMessage {
         if audience.count == 1 {
             user =  containsMe ? String(localized: "me", bundle: .core) : userMap[ audience[0] ]?.displayName
         } else if audience.count > 1 {
-            let cnt = containsMe ? audience.count - 1 : audience.count
-            let pluralFormat = String(localized: "conversation_recipients_to", bundle: .core)
-            let othersText = String.localizedStringWithFormat(pluralFormat, cnt)
+            let othersText = Self.textOfOthers(containsMe ? audience.count - 1 : audience.count)
             user = containsMe ? String.localizedStringWithFormat( String(localized: "me & %@", bundle: .core), othersText) : othersText
         }
 
-        let template = String(localized: "to %@", bundle: .core)
-        return String.localizedStringWithFormat(template, user ?? "")
+        return Self.textOfAudience(user ?? "")
+    }
+
+    /// The same words for a message that the server does not have yet.
+    static func textOfAudience(_ recipients: [Recipient]) -> String {
+        let count = Set(recipients.flatMap(\.ids)).count
+        return textOfAudience(count == 1 ? recipients[0].displayName : textOfOthers(count))
+    }
+
+    private static func textOfAudience(_ user: String) -> String {
+        String.localizedStringWithFormat(String(localized: "to %@", bundle: .core), user)
+    }
+
+    private static func textOfOthers(_ count: Int) -> String {
+        String.localizedStringWithFormat(String(localized: "conversation_recipients_to", bundle: .core), count)
     }
 }
 
