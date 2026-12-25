@@ -63,6 +63,7 @@ public class CDCalendarFilterEntry: NSManagedObject {
     }
 
     public var color: Color {
+        if AppEnvironment.shared.app == .parent { return .brandPrimary }
         let defaultColor = Color.textDark
         let colorScope: Scope = .where(
             #keyPath(ContextColor.canvasContextID),

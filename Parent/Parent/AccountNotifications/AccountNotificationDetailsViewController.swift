@@ -61,8 +61,7 @@ class AccountNotificationDetailsViewController: UIViewController, CoreWebViewLin
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        let color = (studentID.map { ColorScheme.observee($0) } ?? ColorScheme.observer).color
-        navigationController?.navigationBar.useContextColor(color)
+        navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
         navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 

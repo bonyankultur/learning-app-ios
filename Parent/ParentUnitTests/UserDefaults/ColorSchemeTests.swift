@@ -31,7 +31,6 @@ class ColorSchemeTests: ParentTestCase {
         for scheme in ColorScheme.allCases {
             XCTAssertEqual(scheme.color, UIColor(named: scheme.rawValue, in: .parent, compatibleWith: nil))
         }
-        XCTAssertEqual(ColorScheme.observer.color, UIColor(named: "observeeBlue", in: .parent, compatibleWith: nil))
     }
 
     func testObservee() {

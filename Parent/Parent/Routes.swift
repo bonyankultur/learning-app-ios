@@ -34,7 +34,7 @@ let router = Router(routes: [
             return CalendarEventDetailsViewController.create(studentID: studentID, eventID: eventID)
         }
         let controller = PlannerViewController.create(studentID: studentID)
-        controller.view.tintColor = ColorScheme.observee(studentID).color
+        controller.view.tintColor = SchoolColor.tappable
         return controller
     },
 

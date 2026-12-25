@@ -114,7 +114,8 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         )
 
         composeButton.accessibilityLabel = String(localized: "Compose message to teachers", bundle: .parent)
-        composeButton.backgroundColor = ColorScheme.observee(studentID).color.darkenToEnsureContrast(against: .textLightest.variantForLightMode)
+        composeButton.backgroundColor = SchoolColor.tappable
+        composeButton.tintColor = SchoolColor.onTappable
         composeButton.isHidden = true
 
         dateHeadingLabel.text = String(localized: "Due", bundle: .parent)
@@ -128,7 +129,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         reminderMessageLabel.text = String(localized: "Set a date and time to be notified of this event.", bundle: .parent)
         reminderSwitch.accessibilityLabel = String(localized: "Remind Me", bundle: .parent)
         reminderSwitch.isEnabled = false
-        reminderSwitch.tintColor = ColorScheme.observee(studentID).color
+        reminderSwitch.tintColor = SchoolColor.tappable
         reminderDateButton.isEnabled = false
         reminderDateButton.isHidden = true
         reminderDateButton.setTitleColor(
@@ -144,7 +145,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
             config.background.strokeWidth = 1 / UIScreen.main.scale
             config.background.strokeColor = .textDark
             config.background.backgroundColor = .backgroundLightest
-            config.baseForegroundColor = ColorScheme.observee(studentID).color.ensureContrast(against: .backgroundLightest)
+            config.baseForegroundColor = SchoolColor.tappable.ensureContrast(against: .backgroundLightest)
             config.image = .arrowOpenRightLine
                 .scaleTo(CGSize(width: 15, height: 15))
                 .withRenderingMode(.alwaysTemplate)
@@ -187,8 +188,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        let color = ColorScheme.observee(studentID).color
-        navigationController?.navigationBar.useContextColor(color)
+        navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
         navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 

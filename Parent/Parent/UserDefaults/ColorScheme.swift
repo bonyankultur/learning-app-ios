@@ -19,20 +19,30 @@
 import UIKit
 import Core
 
+/// The one colour of all that a parent can tap or has chosen: the school's own, from the server's theme.
+enum SchoolColor {
+
+    static var tappable: UIColor { Brand.shared.primary }
+
+    /// A picture or a number on `tappable`. In dark mode the school's colour is lighter, and the theme's own text colour can be too
+    /// weak on it.
+    static var onTappable: UIColor {
+        let readable: (UIColor, UIColor) -> UIColor = { text, ground in
+            if text.contrast(against: ground) >= 4.5 { return text }
+            return UIColor.white.contrast(against: ground) > UIColor.black.contrast(against: ground) ? .white : .black
+        }
+        let text = Brand.shared.buttonPrimaryText
+        return UIColor.getColor(
+            dark: readable(text.variantForDarkMode, tappable.variantForDarkMode),
+            light: readable(text.variantForLightMode, tappable.variantForLightMode)
+        )
+    }
+}
+
+/// The colour of one child. It stands in one place only: the button with the child's name on the first page. Anywhere else it
+/// would look like a thing that one can tap, see `SchoolColor`.
 enum ColorScheme: String, CaseIterable {
     case observeeGreen, observeeBlue, observeePurple, observeePink, observeeRed, observeeOrange
-
-    private static var lastScheme: ColorScheme?
-
-    static var observer: ColorScheme {
-        if let id = currentStudentID {
-            return observee(id)
-        } else if let id = AppEnvironment.shared.userDefaults?.parentCurrentStudentID {
-            return observee(id)
-        } else {
-            return lastScheme ?? ColorScheme.observeeBlue
-        }
-    }
 
     /// Calm tones, dark enough for white text in light mode and light enough for dark text in dark mode.
     /// Red, orange and green say a status in this app, so a child gets a slate blue instead of them.
@@ -58,20 +68,14 @@ enum ColorScheme: String, CaseIterable {
         AppEnvironment.shared.userDefaults?.parentColorScheme = nil
     }
 
-    static func observee(_ studentID: StudentID) -> ColorScheme {
-        observee(studentID.raw)
-    }
-
     static func observee(_ studentID: String) -> ColorScheme {
         if let scheme = dictionary?[studentID].flatMap({ allCases[$0 % allCases.count] }) {
-            lastScheme = scheme
             return scheme
         }
         var mapping = dictionary ?? [:]
         currentIndex = (currentIndex + 1) % allCases.count
         mapping[studentID] = currentIndex
         dictionary = mapping
-        lastScheme = allCases[currentIndex]
         return allCases[currentIndex]
     }
 }

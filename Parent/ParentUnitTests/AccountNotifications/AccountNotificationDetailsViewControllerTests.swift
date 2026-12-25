@@ -38,7 +38,7 @@ class AccountNotificationDetailsViewControllerTests: ParentTestCase {
         controller.viewWillAppear(false)
 
         if #unavailable(iOS 26) {
-            XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, ColorScheme.observee("1").color.hexString)
+            XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, SchoolColor.tappable.hexString)
         }
         XCTAssertEqual(controller.title, "Announcement")
         XCTAssertEqual(controller.titleLabel.text, "Pandemic")

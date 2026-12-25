@@ -50,7 +50,7 @@ class StudentDetailsViewControllerTests: ParentTestCase {
         controller.view.layoutIfNeeded()
         controller.viewWillAppear(false)
         if #unavailable(iOS 26) {
-            XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, ColorScheme.observee("1").color.darkenToEnsureContrast(against: .textLightest.variantForLightMode).hexString)
+            XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, SchoolColor.tappable.hexString)
         }
         XCTAssertEqual(controller.nameLabel.text, "Legion (They/Them)")
 

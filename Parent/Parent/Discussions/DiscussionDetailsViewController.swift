@@ -86,8 +86,7 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        let color = ColorScheme.observee(studentID).color
-        navigationController?.navigationBar.useContextColor(color)
+        navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
         navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 

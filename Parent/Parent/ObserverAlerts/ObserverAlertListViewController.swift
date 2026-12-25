@@ -66,8 +66,7 @@ class ObserverAlertListViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        let scheme = ColorScheme.observee(studentID)
-        navigationController?.navigationBar.useContextColor(scheme.color)
+        navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
         if let selected = tableView.indexPathForSelectedRow {
             tableView.deselectRow(at: selected, animated: true)
         }
@@ -219,6 +218,7 @@ class ObserverAlertListCell: UITableViewCell {
 
     func update(alert: ObserverAlert?, threshold: UInt?) {
         backgroundColor = .backgroundLightest
+        unreadView.tintColor = SchoolColor.tappable
         unreadView.isHidden = alert?.workflowState != .unread
         unreadView.accessibilityLabel = String(localized: "Unread", bundle: .parent)
         typeLabel.text = alert?.alertType.title(for: threshold)
@@ -226,8 +226,8 @@ class ObserverAlertListCell: UITableViewCell {
         dateLabel.text = alert?.actionDate?.dateTimeString
         switch alert?.alertType {
         case .assignmentGradeHigh, .courseGradeHigh:
-            typeLabel.textColor = .textInfo
-            iconView.tintColor = .textInfo
+            typeLabel.textColor = SchoolColor.tappable
+            iconView.tintColor = SchoolColor.tappable
             iconView.image = .infoLine
         case .assignmentGradeLow, .assignmentMissing, .courseGradeLow:
             typeLabel.textColor = .textDanger

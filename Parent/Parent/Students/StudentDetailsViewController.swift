@@ -90,7 +90,7 @@ class StudentDetailsViewController: ScreenViewTrackableViewController, ErrorView
             let type = AlertThresholdType.allCases[toggle.tag]
             toggle.accessibilityIdentifier = "AlertThreshold.\(type.rawValue)"
             toggle.accessibilityLabel = type.name
-            toggle.tintColor = ColorScheme.observee(studentID).color
+            toggle.tintColor = SchoolColor.tappable
         }
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
@@ -103,9 +103,8 @@ class StudentDetailsViewController: ScreenViewTrackableViewController, ErrorView
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         keyboard = KeyboardTransitioning(view: view, space: keyboardSpace)
-        let color = ColorScheme.observee(studentID).color
-        view.tintColor = color
-        navigationController?.navigationBar.useContextColor(color)
+        view.tintColor = SchoolColor.tappable
+        navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
     }
 
     @objc func refresh() {

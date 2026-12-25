@@ -50,8 +50,11 @@ class DashboardViewControllerTests: ParentTestCase {
         XCTAssertEqual(vc.studentListStack.arrangedSubviews.count, students.count + 1) // + add button
         XCTAssertEqual(
             vc.headerViewModel.backgroundColor.hexString,
-            vc.currentColor.hexString
+            ColorScheme.observee("1").color.hexString
         )
+        // The child's colour is only on the button with the name.
+        XCTAssertEqual(vc.view.tintColor.hexString, SchoolColor.tappable.hexString)
+        XCTAssertEqual(vc.tabsController.viewControllers?[2].tabBarItem.badgeColor?.hexString, SchoolColor.tappable.hexString)
 
         XCTAssert(vc.tabsController.viewControllers?[0] is Parent.CourseListViewController)
         XCTAssert(vc.tabsController.viewControllers?[1] is PlannerViewController)

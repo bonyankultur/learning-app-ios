@@ -30,7 +30,6 @@ class CourseDetailsViewController: HorizontalMenuViewController {
     var readyToLayoutTabs: Bool = false
     var didLayoutTabs: Bool = false
     private(set) var env = AppEnvironment.shared
-    var colorScheme: ColorScheme?
     private(set) lazy var titleSubtitleView: TitleSubtitleView = {
         let titleView = TitleSubtitleView.create()
         titleView.keepsEndOfTitle = true
@@ -85,10 +84,9 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
         navigationItem.titleView = titleSubtitleView
-        colorScheme = ColorScheme.observee(studentID)
         navigationController?.setNavigationBarHidden(false, animated: true)
         if #unavailable(iOS 26) {
-            navigationController?.navigationBar.useContextColor(colorScheme?.color)
+            navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
             self.navigationItem.backBarButtonItem = UIBarButtonItem(title: String(localized: "Back", bundle: .parent), style: .plain, target: nil, action: nil)
         }
 
@@ -174,8 +172,8 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         replyButton?.accessibilityTraits.insert(.header)
         replyButton?.setImage(UIImage.emailSolid, for: .normal)
         replyButton?.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
-        replyButton?.tintColor = .textLightest.variantForLightMode
-        replyButton?.backgroundColor = colorScheme?.color.darkenToEnsureContrast(against: .textLightest.variantForLightMode)
+        replyButton?.tintColor = SchoolColor.onTappable
+        replyButton?.backgroundColor = SchoolColor.tappable
         if let replyButton = replyButton { view.addSubview(replyButton) }
 
         let metrics: [String: CGFloat] = ["buttonSize": buttonSize, "margin": margin, "bottomMargin": bottomMargin]
@@ -301,7 +299,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
 
 extension CourseDetailsViewController: ColorDelegate {
     var iconColor: UIColor? {
-        return colorScheme?.color
+        return SchoolColor.tappable
     }
 }
 
@@ -319,7 +317,7 @@ extension CourseDetailsViewController: HorizontalPagedMenuDelegate {
     }
 
     var menuItemSelectedColor: UIColor? {
-        return colorScheme?.color
+        return SchoolColor.tappable
     }
 
     func menuItemTitle(at: IndexPath) -> String {

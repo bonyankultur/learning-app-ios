@@ -32,11 +32,6 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
     var badgeCount: UInt = 0 {
         didSet { headerViewModel.didUpdateBadgeCount.send(Int(badgeCount)) }
     }
-    var currentColor: UIColor {
-        currentStudentID.flatMap {
-            ColorScheme.observee($0).color
-        } ?? ColorScheme.observeeBlue.color
-    }
     var currentStudent: Core.User? {
         didSet { updateCurrentStudent(oldValue) }
     }
@@ -116,7 +111,7 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
         if #available(iOS 26, *) {
             headerViewController?.view.alpha = 1
         }
-        navigationController?.navigationBar.useContextColor(currentColor)
+        navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
         navigationController?.setNavigationBarHidden(true, animated: true)
         updateBadge()
         checkForPolicyChanges()
@@ -184,7 +179,7 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
         currentStudentID = currentStudent?.id
         env.userDefaults?.parentCurrentStudentID = currentStudentID
 
-        view.tintColor = currentColor
+        view.tintColor = SchoolColor.tappable
         headerViewModel.didSelectStudent.send(currentStudent)
         updateTabs()
     }
@@ -254,8 +249,8 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
         alerts.tabBarItem.image = .alertsTab
         alerts.tabBarItem.selectedImage = .alertsTabActive
         alerts.tabBarItem.accessibilityIdentifier = "TabBar.alertsTab"
-        alerts.tabBarItem.badgeColor = currentColor
-        alerts.tabBarItem.setBadgeTextAttributes([ .foregroundColor: UIColor.textLightest.variantForLightMode ], for: .normal)
+        alerts.tabBarItem.badgeColor = SchoolColor.tappable
+        alerts.tabBarItem.setBadgeTextAttributes([ .foregroundColor: SchoolColor.onTappable ], for: .normal)
         alerts.loadViewIfNeeded() // Make sure it starts loading data for badge
 
         tabsController.viewControllers = [ courses, calendar, alerts ]

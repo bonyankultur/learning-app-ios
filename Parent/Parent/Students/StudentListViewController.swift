@@ -75,7 +75,7 @@ class StudentListViewController: ScreenViewTrackableViewController {
             tableView.deselectRow(at: selected, animated: true)
         }
         navigationController?.isNavigationBarHidden = false
-        navigationController?.navigationBar.useContextColor(ColorScheme.observeeBlue.color)
+        navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
     }
 
     func update() {

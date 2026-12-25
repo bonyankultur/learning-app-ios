@@ -58,7 +58,7 @@ class CalendarEventDetailsViewControllerTests: ParentTestCase {
         if #available(iOS 26, *) {
             XCTAssertEqual(controller.navigationItem.title, "Course One")
         } else {
-            XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, ColorScheme.observee("1").color.hexString)
+            XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, SchoolColor.tappable.hexString)
             XCTAssertEqual(controller.titleSubtitleView.title, "Course One")
         }
 

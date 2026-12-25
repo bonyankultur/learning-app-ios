@@ -77,7 +77,7 @@ class CalendarEventDetailsViewController: UIViewController, ColoredNavViewProtoc
             setupTitleViewInNavbar(title: String(localized: "Event Details", bundle: .parent))
         }
 
-        updateNavBar(subtitle: nil, color: ColorScheme.observee(studentID).color)
+        updateNavBar(subtitle: nil, color: SchoolColor.tappable)
         webViewContainer.addSubview(webView)
         webView.pinWithThemeSwitchButton(inside: webViewContainer)
         webView.autoresizesHeight = true
@@ -98,7 +98,7 @@ class CalendarEventDetailsViewController: UIViewController, ColoredNavViewProtoc
         reminderMessageLabel.text = String(localized: "Set a date and time to be notified of this event.", bundle: .parent)
         reminderSwitch.accessibilityLabel = String(localized: "Remind Me", bundle: .parent)
         reminderSwitch.isEnabled = false
-        reminderSwitch.tintColor = ColorScheme.observee(studentID).color
+        reminderSwitch.tintColor = SchoolColor.tappable
         reminderDateButton.isEnabled = false
         reminderDateButton.isHidden = true
         reminderDateButton.setTitleColor(Brand.shared.primary, for: .normal)
@@ -122,8 +122,7 @@ class CalendarEventDetailsViewController: UIViewController, ColoredNavViewProtoc
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        let color = ColorScheme.observee(studentID).color
-        navigationController?.navigationBar.useContextColor(color)
+        navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
         navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 

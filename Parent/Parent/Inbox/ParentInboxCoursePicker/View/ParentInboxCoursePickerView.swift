@@ -96,7 +96,7 @@ public struct ParentInboxCoursePickerView: View {
                 viewModel.didTapRefresh.accept(())
             } label: {
                 Text("Retry", bundle: .core)
-                    .foregroundColor(.textInfo)
+                    .foregroundColor(SchoolColor.tappable.asColor)
             }
             Spacer()
         }.frame(maxWidth: .infinity)
@@ -110,7 +110,7 @@ public struct ParentInboxCoursePickerView: View {
                 viewModel.didTapRefresh.accept(())
             } label: {
                 Text("Retry", bundle: .core)
-                    .foregroundColor(.textInfo)
+                    .foregroundColor(SchoolColor.tappable.asColor)
             }
             Spacer()
         }.frame(maxWidth: .infinity)

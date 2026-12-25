@@ -38,7 +38,7 @@ class StudentListViewControllerTests: ParentTestCase {
         controller.viewWillAppear(false)
 
         if #unavailable(iOS 26) {
-            XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, ColorScheme.observeeBlue.color.hexString)
+            XCTAssertEqual(nav.navigationBar.barTintColor?.hexString, SchoolColor.tappable.hexString)
         }
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.action, #selector(controller.addStudentController.addStudent))
 
