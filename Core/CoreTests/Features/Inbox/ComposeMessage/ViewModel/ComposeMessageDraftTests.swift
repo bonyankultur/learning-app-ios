@@ -181,6 +181,22 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.isReleased, false)
     }
 
+    func test_didRemoveRecipient_whileTheMessageGoesOut_shouldDoNothing() {
+        write()
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        testee.didRemoveRecipient.accept(testData.recipient)
+        // THEN
+        XCTAssertEqual(testee.recipients, [testData.recipient])
+
+        // WHEN it did not go out
+        interactor.answer(URLError(.cannotFindHost))
+        testee.didRemoveRecipient.accept(testData.recipient)
+        // THEN
+        XCTAssertEqual(testee.recipients, [])
+    }
+
     func test_barTitle_shouldSayWhenItTakesLong() {
         XCTAssertEqual(testee.barTitle, nil)
         open(.init(fromType: .new), timeUntilSlow: 0)

@@ -528,6 +528,9 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         .accessibilityLabel(courseSelectorAccessibilityLabel)
     }
 
+    /// Nobody can press them while the message goes out. If the receivers are always fixed, the whole row is dim already.
+    private var areReceiverButtonsDimmed: Bool { model.isReadOnly && !model.isRecipientsDisabled }
+
     private var toView: some View {
         HStack(alignment: .top) {
             toRecipientText
@@ -557,6 +560,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
 
             if model.isCourseVisible {
                 addRecipientButton
+                    .opacity(areReceiverButtonsDimmed ? RecipientPillView.dimmedOpacity : 1)
                     .frame(maxHeight: .infinity, alignment: .top)
             }
         }
@@ -588,6 +592,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 recipient: recipient,
                 text: model.families.pillText(for: recipient),
                 didTap: model.families.family(of: recipient).map { family in { model.families.openedFamily = family } },
+                isRemovalDimmed: areReceiverButtonsDimmed,
                 removeDidTap: model.isCourseVisible ? { recipient in
                     model.didRemoveRecipient.accept(recipient)
                 } : nil
