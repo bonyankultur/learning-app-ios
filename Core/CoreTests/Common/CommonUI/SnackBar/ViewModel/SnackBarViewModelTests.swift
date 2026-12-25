@@ -55,6 +55,21 @@ class SnackBarViewModelTests: XCTestCase {
         XCTAssertEqual(testee.visibleSnack, nil)
     }
 
+    func test_showSnack_whenItNeedsMoreTime_shouldStayLongerButNotTheNextOne() {
+        testee.showSnack("test1", seconds: 5)
+        testee.showSnack("test2")
+
+        testScheduler.advance(by: .seconds(4.9))
+        XCTAssertEqual(testee.visibleSnack, "test1")
+        testScheduler.advance(by: .seconds(0.1 + testee.animationTime))
+        XCTAssertEqual(testee.visibleSnack, nil)
+        testee.snackDidDisappear()
+
+        XCTAssertEqual(testee.visibleSnack, "test2")
+        testScheduler.advance(by: .seconds(testee.onScreenTime + testee.animationTime))
+        XCTAssertEqual(testee.visibleSnack, nil)
+    }
+
     func testEquals() {
         // MARK: GIVEN
         let testee1 = SnackBarViewModel()

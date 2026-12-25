@@ -102,6 +102,44 @@ final class LeftOutFilesTests: CoreTestCase {
         XCTAssertEqual(draft?.attachments.map(\.needsCopy), [true, true])
     }
 
+    func test_keep_whenTheAnswerDoesNotNameTheReceivers_shouldUseThoseOfTheSend() throws {
+        // The person 4 is in the conversation, and did not get the message
+        try makeTestee().keep(after: makeAnswer(fileIDs: ["41"], hasReceivers: false), to: makeParameters())
+
+        XCTAssertEqual(draft?.content.recipients.flatMap(\.ids), ["2", "3"])
+    }
+
+    // MARK: - Line after the send
+
+    func test_leftOutCount() throws {
+        let count = { self.store.leftOutCount(ofDraft: $0, of: self.currentSession) }
+        XCTAssertEqual(count(testData.draftID), 0)
+
+        // WHEN one file is missing, also in the conversation of a second family
+        try makeTestee().keep(after: makeAnswer(fileIDs: ["41"]), to: makeParameters())
+        try makeTestee().keep(after: makeAnswer(fileIDs: ["41"]), to: makeParameters())
+        // THEN
+        XCTAssertEqual(count(testData.draftID), 1)
+        XCTAssertEqual(count("other draft"), 0)
+
+        // WHEN two are
+        try makeTestee().keep(after: makeAnswer(fileIDs: []), to: makeParameters())
+        // THEN
+        XCTAssertEqual(count(testData.draftID), 2)
+    }
+
+    func test_showSent_shouldSayThatFilesAreMissing() {
+        for (count, text) in [
+            (0, "some text"),
+            (1, "The message was sent, but one file is missing"),
+            (2, "The message was sent, but 2 files are missing")
+        ] {
+            let snackBar = SnackBarViewModel()
+            snackBar.showSent("some text", leftOutCount: count)
+            XCTAssertEqual(snackBar.visibleSnack, text)
+        }
+    }
+
     // MARK: - Private helpers
 
     private func makeTestee(hasCopies: Bool = true) throws -> LeftOutFiles {
@@ -123,7 +161,7 @@ final class LeftOutFilesTests: CoreTestCase {
         .init(subject: testData.subject, body: "some text", recipientIDs: ["2", "3"], attachmentIDs: ["41", "42"], bulkMessage: false)
     }
 
-    private func makeAnswer(fileIDs: [String]?) -> APIConversation {
+    private func makeAnswer(fileIDs: [String]?, hasReceivers: Bool = true) -> APIConversation {
         let me = currentSession.userID
         return .make(
             id: "7",
@@ -133,7 +171,7 @@ final class LeftOutFilesTests: CoreTestCase {
                 id: "8",
                 author_id: me,
                 attachments: fileIDs?.map { .make(id: ID($0)) },
-                participating_user_ids: [ID(me), "2", "3"]
+                participating_user_ids: hasReceivers ? [ID(me), "2", "3"] : nil
             )]
         )
     }

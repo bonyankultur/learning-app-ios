@@ -33,7 +33,8 @@ public class SnackBarViewModel: ObservableObject {
     // MARK: - Private State
     /** Even when `visibleSnack` is nil the UI still needs some time to finish the disappear animation. This variable tracks if the animation has finished or not. */
     private var isSnackOnScreen = false
-    private var stack: [String] = []
+    private var stack: [(text: String, seconds: CGFloat)] = []
+    private var secondsOfSnack: CGFloat = 0
     private let scheduler: AnySchedulerOf<DispatchQueue>
     private var scheduledDisappearance: Cancellable?
 
@@ -45,10 +46,12 @@ public class SnackBarViewModel: ObservableObject {
 
     /**
      - parameters:
+        - seconds: For a line that needs more time to read than others. Nil means `onScreenTime`.
         - swallowDuplicatedSnacks: If this parameter is `true` and the currently visible snack equals to the one received by this function then this fcuntion will do nothing. Default value is `false`.
      */
     public func showSnack(
         _ snack: String,
+        seconds: CGFloat? = nil,
         swallowDuplicatedSnacks: Bool = false
     ) {
         if swallowDuplicatedSnacks, visibleSnack == snack {
@@ -56,7 +59,7 @@ public class SnackBarViewModel: ObservableObject {
             scheduleDisappearance()
             return
         }
-        stack.append(snack)
+        stack.append((snack, seconds ?? onScreenTime))
         showNextSnack()
     }
 
@@ -89,7 +92,8 @@ public class SnackBarViewModel: ObservableObject {
         }
 
         willShowSnack?()
-        let snack = stack.remove(at: 0)
+        let (snack, seconds) = stack.remove(at: 0)
+        secondsOfSnack = seconds
         visibleSnack = snack
         isSnackOnScreen = true
 
@@ -99,7 +103,7 @@ public class SnackBarViewModel: ObservableObject {
 
     private func scheduleDisappearance() {
         scheduledDisappearance = scheduler.schedule(
-            after: scheduler.now.advanced(by: .init(floatLiteral: onScreenTime + animationTime)),
+            after: scheduler.now.advanced(by: .init(floatLiteral: secondsOfSnack + animationTime)),
             interval: .zero
         ) { [weak self] in
             self?.visibleSnack = nil

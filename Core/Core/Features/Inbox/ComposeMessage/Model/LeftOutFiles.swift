@@ -46,7 +46,7 @@ struct LeftOutFiles {
 
         let id = UUID.string
         // On a full phone this fails. The message has arrived all the same.
-        try? store.save(draft(id, of: missing.map { waiting($0, in: id) }, for: message, in: conversation, subject: parameters.subject), of: owner)
+        try? store.save(draft(id, of: missing.map { waiting($0, in: id) }, for: message, in: conversation, parameters), of: owner)
     }
 
     /// With its copy the file goes out as a new one. Without a copy, the app takes the file from Canvas once more.
@@ -68,16 +68,17 @@ struct LeftOutFiles {
         of files: [MessageDraft.Attachment],
         for message: APIConversationMessage,
         in conversation: APIConversation,
-        subject: String
+        _ parameters: MessageParameters
     ) -> MessageDraft {
-        let receiverIDs = Set((message.participating_user_ids ?? conversation.audience ?? []).map(\.value)).subtracting([owner.userID])
+        // Never all people of the conversation: the person can have left one out, and this goes out without a question.
+        let receiverIDs = Set(message.participating_user_ids?.map(\.value) ?? parameters.recipientIDs).subtracting([owner.userID])
         let content = MessageDraft.Content(
             context: conversation.context_code.flatMap { Context(canvasContextID: $0) },
             contextName: conversation.context_name,
             recipients: conversation.participants
                 .filter { receiverIDs.contains($0.id.value) }
                 .map { Recipient(id: $0.id.value, name: $0.displayName, avatarURL: $0.avatar_url?.rawValue) },
-            subject: subject
+            subject: parameters.subject
         )
         return MessageDraft(
             id: id,
@@ -103,7 +104,31 @@ struct LeftOutFiles {
             isIndividual: false,
             attachments: files,
             attempts: [],
-            hasOnlyLeftOutFiles: true
+            hasOnlyLeftOutFiles: true,
+            sentDraftID: draftID
         )
+    }
+}
+
+extension MessageDraftStore {
+
+    /// How many files a message has lost on its way.
+    func leftOutCount(ofDraft id: String, of session: LoginSession) -> Int {
+        // Each family has a conversation of its own, and there the same files are missing.
+        drafts(of: session).filter { $0.sentDraftID == id }.map(\.attachments.count).max() ?? 0
+    }
+}
+
+extension SnackBarViewModel {
+
+    /// Most people do not open a message again after they have sent it. So the line says at once that a file is missing.
+    /// - parameters:
+    ///   - text: The line if all files are there.
+    func showSent(_ text: String, leftOutCount: Int) {
+        switch leftOutCount {
+        case 0: showSnack(text)
+        case 1: showSnack(String(localized: "The message was sent, but one file is missing", bundle: .core), seconds: 5)
+        default: showSnack(String(localized: "The message was sent, but \(leftOutCount) files are missing", bundle: .core), seconds: 5)
+        }
     }
 }

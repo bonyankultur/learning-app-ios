@@ -1182,10 +1182,11 @@ final class ComposeMessageViewModel: ObservableObject {
         state = .data
         draftRecorder?.remove()
         draftRecorder?.end()
+        let leftOutCount = draftRecorder.flatMap { draftStore?.leftOutCount(ofDraft: $0.id, of: $0.session) } ?? 0
         // This page closes, and the line belongs on the page that comes back.
         let page = viewController.value.presentingViewController ?? viewController.value.parent
         env.router.dismiss(viewController) { [playSuccess] in
-            page?.snackBarOnScreen().showSnack(text)
+            page?.snackBarOnScreen().showSent(text, leftOutCount: leftOutCount)
             playSuccess()
         }
     }
@@ -1326,7 +1327,8 @@ final class ComposeMessageViewModel: ObservableObject {
             lastSentAt: lastSentAt,
             sentContent: sentContent,
             isKnownMissing: isKnownMissing,
-            hasOnlyLeftOutFiles: opened?.hasOnlyLeftOutFiles
+            hasOnlyLeftOutFiles: opened?.hasOnlyLeftOutFiles,
+            sentDraftID: opened?.sentDraftID
         ))
         // The text is safe now. The person must still hear that a file is not.
         if !files.isComplete { throw MessageDraftRecorder.FileNotSaved() }

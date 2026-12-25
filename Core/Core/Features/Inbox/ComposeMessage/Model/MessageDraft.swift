@@ -103,6 +103,8 @@ struct MessageDraft: Codable {
     var isKnownMissing: Bool?
     /// The message `messageID` has arrived without these files. They wait there, and not in the list of the drafts.
     var hasOnlyLeftOutFiles: Bool?
+    /// The draft of the message that has arrived without these files.
+    var sentDraftID: String?
 
     enum State {
         case draft
