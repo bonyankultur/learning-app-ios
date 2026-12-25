@@ -303,11 +303,8 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     func cancel(_ controller: FilePickerViewController) {
         let file = controller.files.first
         env.router.dismiss(controller) {
-            if let file {
-                self.uploadManager.cancel(workOf: file)
-            } else {
-                self.uploadManager.cancel(batchID: controller.batchID)
-            }
+            // Without a file on the page, there is nothing to delete. The open account can be another one, with files for the same task.
+            if let file { self.uploadManager.cancel(workOf: file) }
         }
     }
 
