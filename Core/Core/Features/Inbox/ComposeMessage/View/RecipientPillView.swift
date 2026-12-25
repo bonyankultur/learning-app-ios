@@ -20,20 +20,32 @@ import SwiftUI
 
 public struct RecipientPillView: View {
 
+    /// Clearly less than the names beside it.
+    static let dimmedOpacity = 0.3
+
     private let recipient: Recipient
     private let text: String
     private let didTap: (() -> Void)?
     private let removeDidTap: ((Recipient) -> Void)?
+    private let isRemovalDimmed: Bool
 
     /// - parameters:
     ///   - text: Nil for the name of the receiver.
     ///   - didTap: Nil if there is nothing more to see.
     ///   - removeDidTap: Nil if the person can only read who gets the message.
-    public init(recipient: Recipient, text: String? = nil, didTap: (() -> Void)? = nil, removeDidTap: ((Recipient) -> Void)?) {
+    ///   - isRemovalDimmed: The page turns the button off for some time, for example while the message goes out.
+    public init(
+        recipient: Recipient,
+        text: String? = nil,
+        didTap: (() -> Void)? = nil,
+        isRemovalDimmed: Bool = false,
+        removeDidTap: ((Recipient) -> Void)?
+    ) {
         self.recipient = recipient
         self.text = text ?? recipient.displayName
         self.didTap = didTap
         self.removeDidTap = removeDidTap
+        self.isRemovalDimmed = isRemovalDimmed
     }
 
     public var body: some View {
@@ -79,6 +91,7 @@ public struct RecipientPillView: View {
                 .accessibilityIdentifier("ComposeMessage.recipientPill.\(recipient.ids.first ?? "all\(recipient.displayName)")")
             if let removeDidTap {
                 removeButton(removeDidTap)
+                    .opacity(isRemovalDimmed ? Self.dimmedOpacity : 1)
                     .padding(.trailing, 10)
             }
         }

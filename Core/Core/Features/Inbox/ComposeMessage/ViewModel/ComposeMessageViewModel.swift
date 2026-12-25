@@ -581,8 +581,10 @@ final class ComposeMessageViewModel: ObservableObject {
 
         didRemoveRecipient
             .sink { [weak self] recipient in
-                self?.allRecipients.value.append(recipient)
-                self?.selectedRecipients.value.removeAll { $0 == recipient }
+                // VoiceOver has its own action for this, which also works on a button that is off.
+                guard let self, !isReadOnly else { return }
+                allRecipients.value.append(recipient)
+                selectedRecipients.value.removeAll { $0 == recipient }
                 UIAccessibility.announce(String(localized: "Removed successfully", bundle: .core))
             }
             .store(in: &subscriptions)
