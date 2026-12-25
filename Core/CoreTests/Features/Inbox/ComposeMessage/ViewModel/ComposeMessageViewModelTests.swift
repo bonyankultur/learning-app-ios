@@ -85,6 +85,65 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(mockInteractor.parameters?.body, String(localized: "[No message]"))
     }
 
+    func test_sendButtonActive_whenNothingIsWritten_shouldBeFalse() {
+        testee.didSelectRecipient.accept(Recipient(searchRecipient: .make()))
+
+        // WHEN there is no text
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN there are only spaces and line breaks
+        testee.bodyText = " \n\t "
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN there is a file that is not uploaded yet
+        mockInteractor.attachments.send([makeFile(isUploaded: false)])
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN the file is uploaded
+        mockInteractor.attachments.send([makeFile(isUploaded: true)])
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, true)
+    }
+
+    func test_sendButtonActive_whenTextIsOnlyTheSignature_shouldBeFalse() {
+        testee.didSelectRecipient.accept(Recipient(searchRecipient: .make()))
+        inboxSettingsInteractor.signature.send((true, "some signature"))
+        waitUntil(5) { !testee.bodyText.isEmpty }
+        XCTAssertEqual(testee.bodyText, "\n\n---\nsome signature")
+
+        // WHEN the person has written nothing
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN the person writes above the signature
+        testee.bodyText = "some text" + testee.bodyText
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, true)
+    }
+
+    func test_body_whenTextIsBlank_shouldSayThatThereIsNoMessage() {
+        testee.selectedContext = RecipientContext(course: Course.make())
+
+        // WHEN there are only spaces
+        testee.bodyText = " \n "
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "[No message]")
+        XCTAssertEqual(testee.bodyText, " \n ")
+
+        // WHEN the app adds a hidden message
+        testee = makeViewModel(options: .init(
+            fieldsContents: .init(selectedContext: RecipientContext(course: Course.make())),
+            extras: .init(hiddenMessage: "some link")
+        ))
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "[No message]\nsome link")
+    }
+
     func testValidationForRecipients() {
         XCTAssertEqual(testee.sendButtonActive, false)
         testee.selectedContext = RecipientContext(course: Course.make())
@@ -713,6 +772,12 @@ class ComposeMessageViewModelTests: CoreTestCase {
         drainMainQueue()
 
         XCTAssertEqual(testee.selectedRecipients.value, [])
+    }
+
+    private func makeFile(isUploaded: Bool) -> File {
+        let file = File(context: databaseClient)
+        file.id = isUploaded ? "42" : nil
+        return file
     }
 
     private func makeViewModel(options: ComposeMessageOptions) -> ComposeMessageViewModel {

@@ -45,8 +45,13 @@ final class ComposeMessageViewModel: ObservableObject {
     public let title = String(localized: "[No Subject]", bundle: .core)
     public var sendButtonActive: Bool {
         !recipients.isEmpty
-        && (attachments.isEmpty || attachments.allSatisfy({ $0.isUploaded }))
-
+        && (hasText || !attachments.isEmpty)
+        && attachments.allSatisfy { $0.isUploaded }
+    }
+    /// The app puts the signature into the text by itself. So a text with only the signature is not written yet.
+    private var hasText: Bool {
+        let text = bodyText.trimmed()
+        return !text.isEmpty && text != insertedSignature
     }
 
     private(set) var alwaysShowRecipients: Bool = false
@@ -109,6 +114,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private var teacherOnly: Bool = false
     private var sendIndividualToggleLastValue: Bool = false
     private let maxRecipientCount = 100
+    private var insertedSignature = ""
 
     // MARK: Public interface
     public init(
@@ -377,7 +383,9 @@ final class ComposeMessageViewModel: ObservableObject {
             .timeout(.seconds(3), scheduler: DispatchQueue.main)
             .sink { [weak self] (useSignature, signature) in
                 if useSignature, let signature, signature.isNotEmpty {
-                    self?.bodyText.append("\n\n---\n\(signature)")
+                    let text = "\n\n---\n\(signature)"
+                    self?.insertedSignature = text.trimmed()
+                    self?.bodyText.append(text)
                 }
             }
             .store(in: &subscriptions)
@@ -455,9 +463,10 @@ final class ComposeMessageViewModel: ObservableObject {
         guard let context = selectedContext else { return nil }
         let recipientIDs = Array(Set(recipients.flatMap { $0.ids }))
 
-        var body = bodyText.nilIfEmpty ?? String(localized: "[No message]", bundle: .core)
+        // Canvas refuses a message without a text, also if it has a file, and spaces are no text for it.
+        var body = bodyText.trimmed().isEmpty ? String(localized: "[No message]", bundle: .core) : bodyText
         if !hiddenMessage.isEmpty {
-            body = "\(bodyText)\n\(hiddenMessage)"
+            body += "\n\(hiddenMessage)"
         }
 
         if subject.isEmpty {
