@@ -88,6 +88,10 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
 
         listenForExperienceChanges()
 
+        #if TEST_MENU
+        TestMenu.start(env: environment)
+        #endif
+
         if launchOptions?[.sourceApplication] as? String == Bundle.teacherBundleID,
            let url = launchOptions?[.url] as? URL,
            let components = URLComponents(url: url, resolvingAgainstBaseURL: true),

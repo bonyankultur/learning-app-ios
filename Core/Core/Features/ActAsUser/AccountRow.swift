@@ -19,12 +19,17 @@
 import SwiftUI
 
 /// One person in a list of accounts: the picture and the name. "Change user" and the start page show the same row.
-struct AccountRow<Trailing: View>: View {
+public struct AccountRow<Trailing: View>: View {
 
     let session: LoginSession
-    @ViewBuilder let trailing: () -> Trailing
+    let trailing: () -> Trailing
 
-    var body: some View {
+    public init(session: LoginSession, @ViewBuilder trailing: @escaping () -> Trailing) {
+        self.session = session
+        self.trailing = trailing
+    }
+
+    public var body: some View {
         HStack(spacing: 12) {
             Avatar(name: session.userName, url: session.userAvatarURL, size: 40)
             Text(session.userName)
@@ -41,11 +46,15 @@ struct AccountRow<Trailing: View>: View {
 }
 
 /// The rounded box around such rows.
-struct AccountGroup<Content: View>: View {
+public struct AccountGroup<Content: View>: View {
 
-    @ViewBuilder let content: () -> Content
+    let content: () -> Content
 
-    var body: some View {
+    public init(@ViewBuilder content: @escaping () -> Content) {
+        self.content = content
+    }
+
+    public var body: some View {
         VStack(spacing: 0, content: content)
             .background(Color.backgroundGroupedCell)
             .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -53,9 +62,11 @@ struct AccountGroup<Content: View>: View {
 }
 
 /// The line between two rows. It starts where the names start.
-struct AccountDivider: View {
+public struct AccountDivider: View {
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         Divider().padding(.leading, 68)
     }
 }

@@ -119,6 +119,15 @@ struct SideMenuBottomSection: View {
                 }
                 .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
             }
+
+            #if TEST_MENU
+            Button {
+                env.router.dismiss(controller) { ActAsUserWindow.openTestMenu?() }
+            } label: {
+                SideMenuItem(id: "testMenu", image: .settingsLine, title: Text(verbatim: "Testmeny"))
+            }
+            .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
+            #endif
         }
         .onAppear {
             helpLinks.refresh()

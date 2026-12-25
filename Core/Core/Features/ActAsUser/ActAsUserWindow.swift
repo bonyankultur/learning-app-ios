@@ -29,6 +29,16 @@ public class ActAsUserWindow: UIWindow {
     lazy var overlay = ActAsUserOverlay(frame: bounds, loginDelegate: loginDelegate)
     public var uiTestHelper: UIButton?
 
+    #if TEST_MENU
+    /// Only in the owner's test versions, see TestMenu.swift.
+    public static var openTestMenu: (() -> Void)?
+
+    override public func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+        guard motion == .motionShake else { return super.motionEnded(motion, with: event) }
+        Self.openTestMenu?()
+    }
+    #endif
+
     override public func layoutSubviews() {
         isActing = (
             !(rootViewController is LoadingViewController) &&

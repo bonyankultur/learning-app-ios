@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""check-independence.py <app folder, .ipa or .zip> [--before-dressing] : finds each link to Instructure, each tracking service, each
-foreign server for scripts and each closed package in a built app.
+"""check-independence.py <app folder, .ipa or .zip> [--before-dressing] [--owner-test] : finds each link to Instructure, each tracking
+service, each foreign server for scripts and each closed package in a built app.
 
 The upstream app belongs to Instructure and talks to its services. This copy must not. Run this on each build, so that
 an update from upstream cannot bring a link back. dress-app.py removes the app links and puts our own Swedish
 words in, so --before-dressing does not check those two. An address that may stay is listed below with its reason.
+
+The test menu (Student/Student/TestMenu) lets everybody with the phone change the person. It may be only in the owner's own test
+versions, and only for them --owner-test lets it pass.
 """
 import json
 import os
@@ -38,6 +41,9 @@ FRAMEWORK = re.compile(r"(Pendo|Firebase|FBL|GoogleDataTransport|GoogleUtilities
 LOOK = re.compile(rb"[\w-]*(?:panda|canvas[-_ ]?logo|instructure|logomark|wordmark)[\w-]*", re.I)
 # Words that the school does not use. Our own words are in texts/sv.json.
 OLD_WORDS = re.compile(r"lärosät|student|omdöm|modul|anslag|inkorg|kursöversikt|betyg(?!sätt)", re.I)  # "betygsätt" is about the App Store
+# The sign in TestMenu.swift, its words on the screen, and the names of its types. With capital letters, because "DefaultLogger" is no
+# "FaultLog".
+TEST_MENU = [b"TestMenu", b"Testmeny", b"FaultReport", b"FaultLog"]
 PRINTABLE = re.compile(rb"[\x21-\x7e]{4,}")
 # The school's own crash service. Its address is put into the signed app, and it may stand only in the app's own list.
 # The address holds a key, so this check never prints it.
@@ -72,7 +78,7 @@ def words_with(data, low, part):
         at = low.find(part, max(at + len(part), word.end()))
 
 
-found, services, frameworks, look, schemes, old_words = {}, {}, set(), set(), set(), []
+found, services, frameworks, look, schemes, old_words, test_menu = {}, {}, set(), set(), set(), [], set()
 for name, data in files(sys.argv[1]):
     short = re.sub(r"^(Payload/)?[^/]+\.app/", "", name)
     low = data.lower()
@@ -87,6 +93,7 @@ for name, data in files(sys.argv[1]):
     for service in SERVICES:
         if count := low.count(service) - (low.count(NOT_A_SERVICE[service]) if service in NOT_A_SERVICE else 0):
             services.setdefault(service.decode(), {})[short] = count
+    test_menu.update(f"{part.decode()} in {short}" for part in TEST_MENU if part in data)
     if m := FRAMEWORK.search(name):
         frameworks.add(m.group(0))
     look.update(m.decode() for m in LOOK.findall(name.encode()))
@@ -124,4 +131,7 @@ for pattern, reason in ALLOWED_LOOK.items():
     if known:
         print(f"  stays: {reason} | {len(known)}")
 print("  FOUND |", ", ".join(sorted(look)) or "nothing else")
-sys.exit(1 if bad or frameworks or schemes or look or old_words else 0)
+print("TEST MENU")
+is_owner_test = "--owner-test" in sys.argv
+print(f"  {'stays: a test version of the owner' if is_owner_test else 'FOUND'} | {', '.join(sorted(test_menu))}" if test_menu else "  none")
+sys.exit(1 if bad or frameworks or schemes or look or old_words or (test_menu and not is_owner_test) else 0)

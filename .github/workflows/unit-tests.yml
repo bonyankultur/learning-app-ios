@@ -71,6 +71,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
             -onlyUsePackageVersionsFromResolvedFile
 
+      # The test menu has tests of its own. No app comes out of this run, so nobody gets the menu.
       - name: Build the tests
         run: |
           plan=(); if [[ "$APP" == Core ]]; then plan=(-testPlan CoreTests); fi
@@ -81,6 +82,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
             -onlyUsePackageVersionsFromResolvedFile \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) TEST_MENU' \
             COMPILER_INDEX_STORE_ENABLE=NO 2>&1 \
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
