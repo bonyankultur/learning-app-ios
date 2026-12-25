@@ -369,6 +369,25 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.map(\.isUploading), [false, false])
     }
 
+    // MARK: - Question before another try
+
+    func test_askServer_whenServerRefusesTheQuestion_shouldLetThePersonTry() throws {
+        try addUploadedFile(of: currentSession, taskID: nil, uploadError: "some error")
+        let file = try XCTUnwrap(files.first)
+        let request = GetAssignmentRequest(courseID: "1", assignmentID: "2", include: [.submission])
+        var answers: [HandInAnswer] = []
+
+        for status in [403, 404, 500] {
+            let response = HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil)
+            api.mock(request, response: response, error: NSError.internalError())
+            uploadManager.askServer(aboutHandInOf: file) { answers.append($0) }
+        }
+        drainMainQueue()
+
+        XCTAssertEqual(answers, [.isMissing, .isMissing, .noAnswer])
+        XCTAssertEqual(files.count, 1)
+    }
+
     // MARK: - Private helpers
 
     private let handInContext = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 1)
