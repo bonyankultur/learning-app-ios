@@ -522,8 +522,8 @@ extension FileListViewController: UITableViewDataSource, UITableViewDelegate {
             if indexPath.section == 1 {
                 let file = self.results[indexPath.row]
                 self.delete(fileID: file.id.value, fileName: file.display_name)
-            } else if let file = self.items?[indexPath.row]?.file, let fileID = file.id, let fileName = file.displayName {
-                self.delete(fileID: fileID, fileName: fileName)
+            } else if let file = self.items?[indexPath.row]?.file, let fileID = file.id {
+                self.delete(fileID: fileID, fileName: file.shownName)
             } else if let folder = self.items?[indexPath.row]?.folder {
                 self.delete(folder: folder)
             }
@@ -558,7 +558,7 @@ class FileListUploadCell: UITableViewCell {
     func update(_ file: File?) {
         backgroundColor = .backgroundLightest
         iconView.isHidden = file?.uploadError == nil
-        nameLabel.setText(file?.filename, style: .textCellTitle)
+        nameLabel.setText(file?.shownName, style: .textCellTitle)
         progressView.color = nil
         progressView.progress = file.map { CGFloat($0.bytesSent) / CGFloat($0.size) }
         progressView.isHidden = file?.uploadError != nil

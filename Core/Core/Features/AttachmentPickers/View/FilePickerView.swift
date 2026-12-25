@@ -166,7 +166,7 @@ public struct FilePickerView: View {
                     .padding(.all, 12)
 
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(file.filename)
+                    Text(file.shownName)
                         .font(.bold16).foregroundStyle(Color.textDarkest)
                         .truncationMode(.middle)
                         .lineLimit(1)

@@ -252,7 +252,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
         RemoteLogger.shared.logBreadcrumb(route: fileRoute)
 
         updateSubtitle()
-        title = file.displayName
+        title = file.shownName
         lockLabel.text = file.lockExplanation
         lockView.isHidden = !file.lockedForUser
         // TODO: viewModulesButton.isHidden = file.lockInfo.contextModule != nil
@@ -469,7 +469,7 @@ extension FileDetailsViewController: URLSessionDownloadDelegate {
         }
 
         localURL = fileURL
-        title = localURL?.lastPathComponent
+        title = files.first?.shownName ?? localURL?.lastPathComponent
 
         if let path = localURL?.path, FileManager.default.fileExists(atPath: path) { return downloadComplete(mimeClass: mimeClass, contentType: nil) }
     }
@@ -593,7 +593,7 @@ extension FileDetailsViewController: UIScrollViewDelegate {
     private func embedImageView(for url: URL) {
         let image = UIImageView(image: UIImage(contentsOfFile: url.path))
         image.accessibilityIdentifier = "FileDetails.imageView"
-        image.accessibilityLabel = files.first?.displayName ?? String(localized: "File", bundle: .core)
+        image.accessibilityLabel = files.first?.shownName ?? String(localized: "File", bundle: .core)
         image.isAccessibilityElement = true
         let imageSize = image.frame.size
         let scroll = UIScrollView(frame: contentView.bounds)

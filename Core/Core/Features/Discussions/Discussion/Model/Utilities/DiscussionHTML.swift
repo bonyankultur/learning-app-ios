@@ -214,7 +214,7 @@ public enum DiscussionHTML {
 
     static func js(file: File?) -> String {
         guard let file = file else { return "null" }
-        return "{displayName:\(s(file.displayName)),url:\(s(file.url?.absoluteString))}"
+        return "{displayName:\(s(file.shownName)),url:\(s(file.url?.absoluteString))}"
     }
 
     static func js(array: [String]?) -> String {

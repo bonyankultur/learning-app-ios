@@ -38,7 +38,7 @@ class SubmissionCommentFileView: UIControl {
     // This method (and the whole class) is used only for files in attempts, not for files in simple comments
     func update(comment: SubmissionComment, file: File, submission: Submission) {
         iconView?.image = file.icon
-        nameLabel?.text = file.displayName
+        nameLabel?.text = file.shownName
         sizeLabel?.text = file.size.humanReadableFileSize
 
         accessibilityIdentifier = "SubmissionComments.fileView.\(file.id ?? "")"

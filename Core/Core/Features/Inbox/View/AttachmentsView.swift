@@ -74,7 +74,7 @@ public struct AttachmentsView: View {
             .frame(width: 104, height: 104)
             .background(Color.backgroundLight)
             .border(Color.backgroundLight)
-            .accessibilityLabel(Text(file.filename))
+            .accessibilityLabel(Text(file.shownName))
         }
         .cornerRadius(5)
     }
@@ -83,7 +83,7 @@ public struct AttachmentsView: View {
         return VStack(spacing: 0) {
             Image(uiImage: file.icon)
                 .padding(.bottom, 8)
-            Text(file.filename)
+            Text(file.shownName)
                 .font(.regular14)
                 .truncationMode(.middle)
                 .lineLimit(2)

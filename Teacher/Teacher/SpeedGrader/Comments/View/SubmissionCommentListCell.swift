@@ -193,7 +193,7 @@ private struct AttachmentButton: View {
                 iconBackgroundColor: .backgroundLight,
                 cornerRadius: Size.File.thumbnailCorner
             ),
-            title: file.displayName ?? file.filename,
+            title: file.shownName,
             subtitle: file.size.humanReadableFileSize,
             hasSubtitleLineLimit: false,
             action: action

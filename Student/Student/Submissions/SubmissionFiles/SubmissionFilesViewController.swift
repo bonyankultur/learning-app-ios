@@ -53,7 +53,7 @@ extension SubmissionFilesViewController: UITableViewDataSource, UITableViewDeleg
         let file = files[indexPath.row]
         let cell = tableView.dequeue(SubmissionFilesCell.self, for: indexPath)
         cell.backgroundColor = .backgroundLightest
-        cell.titleLabel?.text = file.displayName
+        cell.titleLabel?.text = file.shownName
         if let url = file.thumbnailURL {
             cell.iconView?.load(url: url)
         } else {

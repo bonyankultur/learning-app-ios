@@ -31,6 +31,21 @@ class FileTests: CoreTestCase {
         XCTAssertEqual(files.first?.usageRights?.useJustification, .fair_use)
     }
 
+    func test_shownName() {
+        // WHEN the person gave the file a name
+        let testee = File.make(from: .make(display_name: "some name.pdf", filename: "some_name.pdf"))
+        // THEN
+        XCTAssertEqual(testee.shownName, "some name.pdf")
+
+        // WHEN Canvas has no such name
+        testee.displayName = ""
+        // THEN
+        XCTAssertEqual(testee.shownName, "some_name.pdf")
+
+        testee.displayName = nil
+        XCTAssertEqual(testee.shownName, "some_name.pdf")
+    }
+
     func testIcon() {
         XCTAssertEqual(File.make(from: .make(contentType: "audio/x-m4a", mime_class: "audio")).icon, UIImage.audioLine)
         XCTAssertEqual(File.make(from: .make(contentType: "audio/x-m4a", mime_class: "file")).icon, UIImage.audioLine)

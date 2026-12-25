@@ -62,7 +62,7 @@ extension SubmissionComment {
     public func accessibilityLabelForCommentAttachment(_ file: File) -> String {
         [
             String(localized: "Attached file", bundle: .core, comment: "Describes an attached file, not the act of attaching."),
-            file.displayName,
+            file.shownName,
             file.size.humanReadableFileSize
         ].joined(separator: ", ")
     }
@@ -71,7 +71,7 @@ extension SubmissionComment {
         [
             String.format(attemptNumber: submission.attempt),
             submission.attemptAccessibilityDescription,
-            file.displayName,
+            file.shownName,
             file.size.humanReadableFileSize
         ].joined(separator: ", ")
     }

@@ -145,6 +145,11 @@ final public class File: NSManagedObject {
         return id != nil
     }
 
+    /// The name that the person gave the file. `filename` is for saved files and uploads: Canvas puts "_" for the spaces there.
+    public var shownName: String {
+        displayName?.nilIfEmpty ?? filename
+    }
+
     /// Prepares file for submission, creating reference to assignment via `assignmentID`.
     public func prepareForSubmission(courseID: String, assignmentID: String) {
         self.courseID = courseID

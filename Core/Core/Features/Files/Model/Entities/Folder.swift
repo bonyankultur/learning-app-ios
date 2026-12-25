@@ -101,7 +101,7 @@ public final class FolderItem: NSManagedObject {
         let id = "file-\(file.id ?? "")"
         let model: FolderItem = client.first(where: #keyPath(FolderItem.id), equals: id) ?? client.insert()
         model.id = id
-        model.name = file.displayName ?? file.filename
+        model.name = file.shownName
         model.parentFolderID = file.folderID
         model.file = file
         return model

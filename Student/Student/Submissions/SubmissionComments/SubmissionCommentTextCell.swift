@@ -64,7 +64,7 @@ class SubmissionCommentTextCell: UITableViewCell {
             button.setImage(UIImage.paperclipLine.withRenderingMode(.alwaysTemplate), for: .normal)
             button.tintColor = color
             button.imageView?.contentMode = .scaleAspectFit
-            button.setTitle(attachment.displayName, for: .normal)
+            button.setTitle(attachment.shownName, for: .normal)
             button.setTitleColor(color, for: .normal)
             button.accessibilityLabel = comment.accessibilityLabelForCommentAttachment(attachment)
             button.accessibilityHint = String(localized: "Double tap to view file", bundle: .core)

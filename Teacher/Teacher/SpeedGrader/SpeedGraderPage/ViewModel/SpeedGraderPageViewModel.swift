@@ -124,7 +124,7 @@ class SpeedGraderPageViewModel: ObservableObject {
                 guard let fileId = file.id else { return nil }
                 return OptionItem(
                     id: fileId,
-                    title: file.displayName ?? file.filename
+                    title: file.shownName
                 )
             }
             didSelectFile(files.first)
@@ -144,7 +144,7 @@ class SpeedGraderPageViewModel: ObservableObject {
 
     private func didSelectFile(_ file: File?) {
         self.selectedFile = file
-        selectedFileName = file?.displayName ?? file?.filename ?? ""
+        selectedFileName = file?.shownName ?? ""
 
         if let fileIndex = filePickerOptions.firstIndex(where: { $0.id == file?.id }) {
             selectedFileNumber = fileIndex + 1
