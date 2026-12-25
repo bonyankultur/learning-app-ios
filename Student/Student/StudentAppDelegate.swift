@@ -141,7 +141,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         // If a debugger is attached to the app, the upload will fail with a `Could not communicate with background transfer service` error.
         if !testing {
             setupFileSubmissionAssemblyForBackgroundUploads(completion: nil)
-            environment.uploadManager.findStoppedHandIns()
+            environment.uploadManager.findStoppedUploads()
         }
 
         unowned let unownedSelf = self
