@@ -18,7 +18,7 @@
 
 import Foundation
 
-public struct MessageParameters: Codable {
+public struct MessageParameters: Codable, Equatable {
 
     public let subject: String
     public let body: String

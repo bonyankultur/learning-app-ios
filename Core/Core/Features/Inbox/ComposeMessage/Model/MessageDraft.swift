@@ -93,6 +93,8 @@ struct MessageDraft: Codable {
     var attachments: [Attachment]
     /// Those without an answer. The last one belongs to `sentContent`, and the others can have an older text.
     var attempts: [SendAttempt]
+    /// Set if the message goes to several families, as soon as the first one is on its way.
+    var deliveries: [MessageDelivery]?
     var lastSentAt: Date?
     /// What the last send without an answer had in it.
     var sentContent: Content?
@@ -113,6 +115,9 @@ struct MessageDraft: Codable {
 
     var state: State {
         guard isSendFailed else { return .draft }
+        if let missing = deliveries?.filter({ $0.state != .sent }) {
+            return !missing.isEmpty && missing.allSatisfy(\.canStillArrive) ? .waiting : .notSent
+        }
         guard isAsSent, let lastSentAt else { return .notSent }
         if (0..<Self.waitingTime).contains(Clock.now.timeIntervalSince(lastSentAt)) { return .waiting }
         return isKnownMissing == true ? .notSent : .maybeSent
@@ -123,6 +128,11 @@ struct MessageDraft: Codable {
         guard content == sentContent, let lastAttempt = attempts.last else { return false }
         return attachments.allSatisfy { $0.id != nil }
             && Set(lastAttempt.parameters.attachmentIDs) == Set(attachments.compactMap(\.id))
+    }
+
+    /// The server can have it, or a part of the receivers. Then its files must stay there.
+    var canBeOnServer: Bool {
+        !attempts.isEmpty || deliveries?.contains(where: \.canBeOnServer) == true
     }
 
     /// Without the signature, for a row in a list.

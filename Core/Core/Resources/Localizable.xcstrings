@@ -329113,6 +329113,16 @@
         }
       }
     },
+    "Sending %lld of %lld…" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickar %1$lld av %2$lld …"
+          }
+        }
+      }
+    },
     "Sending…" : {
       "localizations" : {
         "sv" : {
@@ -329381,6 +329391,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已發送"
+          }
+        }
+      }
+    },
+    "Sent to %lld of %lld" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickat till %1$lld av %2$lld"
           }
         }
       }
@@ -369758,6 +369778,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meddelandet skickades inte till alla"
+          }
+        }
+      }
+    },
+    "The message was sent to %lld students and their guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet har skickats till %lld elever och deras vårdnadshavare"
           }
         }
       }

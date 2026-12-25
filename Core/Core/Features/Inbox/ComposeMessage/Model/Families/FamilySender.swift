@@ -1,0 +1,152 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Combine
+import CombineSchedulers
+import Foundation
+
+/// Sends one message to several families, one after the other. After a send without an answer it asks the server, and it never sends the
+/// same message two times by itself.
+final class FamilySender {
+
+    enum Outcome: Equatable {
+        case all
+        /// These have not got it, or nobody knows. The person can try again.
+        case notAll(names: [String])
+        /// All others have it. These can still arrive, or nobody knows whether they are there.
+        case onlyOpenOnes
+    }
+
+    private(set) var deliveries: [MessageDelivery] {
+        didSet { if deliveries != oldValue { didChange(deliveries) } }
+    }
+    private let parameters: MessageParameters
+    private let send: (MessageParameters) -> Future<URLResponse?, Error>
+    private let ask: ([SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>
+    private let didChange: ([MessageDelivery]) -> Void
+    private let didEnd: (Outcome) -> Void
+    private let scheduler: AnySchedulerOf<DispatchQueue>
+    /// Those that the server has refused in this run. The others go on without them.
+    private var refused = Set<Int>()
+    private var subscriptions = Set<AnyCancellable>()
+
+    /// - parameters:
+    ///   - parameters: The message. Each delivery puts its own receivers in.
+    ///   - didChange: Called before each send too. If the app ends then, the draft must know of it.
+    init(
+        deliveries: [MessageDelivery],
+        parameters: MessageParameters,
+        scheduler: AnySchedulerOf<DispatchQueue>,
+        send: @escaping (MessageParameters) -> Future<URLResponse?, Error>,
+        ask: @escaping ([SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>,
+        didChange: @escaping ([MessageDelivery]) -> Void,
+        didEnd: @escaping (Outcome) -> Void
+    ) {
+        self.deliveries = deliveries
+        self.parameters = parameters
+        self.scheduler = scheduler
+        self.send = send
+        self.ask = ask
+        self.didChange = didChange
+        self.didEnd = didEnd
+    }
+
+    /// - parameters:
+    ///   - isAnyway: The person has read that some can come two times.
+    func start(isAnyway: Bool = false) {
+        askForOpenOnes(isAnyway: isAnyway) { sender, hasAnswer in
+            // Without an answer to a question there is none for a message either.
+            if hasAnswer || isAnyway { sender.sendNext() } else { sender.end() }
+        }
+    }
+
+    // MARK: - Private
+
+    private func sendNext() {
+        guard let index = deliveries.indices.first(where: { deliveries[$0].state == .waiting && !refused.contains($0) }) else {
+            return end()
+        }
+        let earlier = deliveries[index]
+        let parameters = parameters.to(earlier.target.receiverIDs)
+        deliveries[index].startSend(parameters)
+        let startedAt = Clock.now
+
+        send(parameters)
+            .receive(on: scheduler)
+            .sink(
+                receiveCompletion: { [weak self] completion in
+                    guard let self, case .failure(let error) = completion else { return }
+                    let seconds = Clock.now.timeIntervalSince(startedAt)
+
+                    if SendAttempt.canHaveArrived(after: error, seconds: seconds) {
+                        askForOpenOnes(isAnyway: false) { sender, _ in
+                            // The connection is bad, so the next one would only wait for a minute too.
+                            if sender.deliveries[index].state == .sent { sender.sendNext() } else { sender.end() }
+                        }
+                    } else {
+                        deliveries[index].wasRefused(before: earlier)
+                        refused.insert(index)
+                        if SendAttempt.neverLeft(error, seconds: seconds) { end() } else { sendNext() }
+                    }
+                },
+                receiveValue: { [weak self] _ in
+                    self?.deliveries[index].didArrive()
+                    self?.sendNext()
+                }
+            )
+            .store(in: &subscriptions)
+    }
+
+    private func askForOpenOnes(isAnyway: Bool, then next: @escaping (FamilySender, _ hasAnswer: Bool) -> Void) {
+        let open = deliveries.indices.filter { deliveries[$0].state != .sent && deliveries[$0].canBeOnServer }
+        let attempts = open.compactMap { deliveries[$0].attempt }
+        guard !open.isEmpty else { return next(self, true) }
+
+        ask(attempts)
+            .map(Optional.some)
+            .replaceError(with: nil)
+            .receive(on: scheduler)
+            .sink { [weak self] outcomes in
+                guard let self else { return }
+                let isComplete = outcomes?.count == open.count
+                var deliveries = deliveries
+                for (position, index) in open.enumerated() {
+                    let outcome = isComplete ? outcomes?[position] : nil
+                    if outcome == .sent {
+                        deliveries[index].didArrive()
+                    } else {
+                        deliveries[index].didNotFind(canGoOutAgain: isAnyway || outcome == .notSent && !deliveries[index].canStillArrive)
+                    }
+                }
+                self.deliveries = deliveries
+                next(self, isComplete)
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func end() {
+        let missing = deliveries.filter { $0.state != .sent }
+        if missing.isEmpty {
+            didEnd(.all)
+        } else if missing.allSatisfy({ $0.state == .open }) {
+            didEnd(.onlyOpenOnes)
+        } else {
+            didEnd(.notAll(names: missing.map(\.target.name)))
+        }
+    }
+}

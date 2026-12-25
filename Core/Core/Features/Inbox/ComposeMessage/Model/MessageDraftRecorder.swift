@@ -129,6 +129,7 @@ final class MessageDraftRecorder {
             && draft.attachments == saved.attachments
             && draft.attempts.count == saved.attempts.count
             && draft.lastSentAt == saved.lastSentAt
+            && draft.deliveries == saved.deliveries
             && draft.sentContent == saved.sentContent
             && draft.isKnownMissing == saved.isKnownMissing
     }

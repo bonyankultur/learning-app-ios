@@ -50,14 +50,21 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The page of such a message has its own button, beside the reason.
     var isSendButtonVisible: Bool { !isMaybeSent || isSending }
     @Published var isShowingDeleteDialog = false
-    var isReadOnly: Bool { isSending || isWaitingForAnswer || isMaybeSent }
+    var isReadOnly: Bool { isSending || isWaitingForAnswer || isMaybeSent || isPartlySent }
+    /// Set as soon as the message goes to several families.
+    @Published private(set) var deliveries: [MessageDelivery]?
+    /// Some families have the message, so the others must get the same one.
+    private var isPartlySent: Bool { deliveries?.contains(where: \.canBeOnServer) == true }
+    @Published var isShowingNotAllAlert = false
+    private(set) var notAllText = ""
     @Published private(set) var searchedRecipients: [Recipient] = []
     @Published public private(set) var expandedIncludedMessageIds = [String]()
 
     public let title = String(localized: "[No Subject]", bundle: .core)
     public var sendButtonActive: Bool {
         !recipients.isEmpty
-        && families.isReadyToSend
+        // After the first send the receivers are fixed.
+        && (deliveries != nil || families.isReadyToSend)
         // The files of an opened draft are not all in the list yet, and the message must not go out without them.
         && missingFileCount == 0
         && (hasText || !attachments.isEmpty || isForward)
@@ -175,6 +182,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private var slowTimer: AnyCancellable?
     private var runningSend: (answer: Future<URLResponse?, Error>, earlier: MessageDraftWatcher.Earlier)?
     private let timeUntilSlow: TimeInterval
+    private var familySender: FamilySender?
     private let draftWatcher: MessageDraftWatcher
     private var sentContent: MessageDraft.Content?
     private var isKnownMissing: Bool?
@@ -720,10 +728,78 @@ final class ComposeMessageViewModel: ObservableObject {
         let parameters = messageParameters()
         self.viewController = viewController
         startSending()
-        if openAttempts.isEmpty {
+        if deliveries != nil || families.targets.count > 1 {
+            sendToFamilies(parameters)
+        } else if openAttempts.isEmpty {
             send(parameters)
         } else {
             look(for: parameters)
+        }
+    }
+
+    // MARK: Several families
+
+    /// For the title: which one goes out now, and of how many.
+    var sendProgress: (number: Int, count: Int)? {
+        guard familySender != nil, let deliveries, deliveries.count > 1 else { return nil }
+        return (min(deliveries.filter { $0.state == .sent }.count + 1, deliveries.count), deliveries.count)
+    }
+
+    /// For the page of a draft that has gone out to a part of the families.
+    var partlySentText: String? {
+        guard !isSending, isPartlySent, let deliveries else { return nil }
+        let count = deliveries.filter { $0.state == .sent }.count
+        return String(localized: "Sent to \(count) of \(deliveries.count)", bundle: .core, comment: "How many of the receivers have got a message")
+    }
+
+    private func sendToFamilies(_ parameters: MessageParameters, isAnyway: Bool = false) {
+        guard isSenderLoggedIn else { return didFailSendingMessage() }
+        isSendFailed = true
+        sentContent = content
+        let deliveries = deliveries ?? families.targets.map { MessageDelivery(target: $0) }
+        let familySender = FamilySender(
+            deliveries: deliveries,
+            parameters: parameters,
+            scheduler: scheduler,
+            send: { [interactor] in interactor.createConversation(parameters: $0) },
+            ask: { [interactor] in interactor.outcomes(of: $0) },
+            didChange: { [weak self] deliveries in
+                self?.deliveries = deliveries
+                // On a full phone this fails, and the message must go out all the same.
+                try? self?.saveDraft()
+            },
+            didEnd: { [weak self] outcome in self?.didSendToFamilies(outcome) }
+        )
+        self.familySender = familySender
+        self.deliveries = deliveries
+        familySender.start(isAnyway: isAnyway)
+    }
+
+    private func didSendToFamilies(_ outcome: FamilySender.Outcome) {
+        familySender = nil
+        if case .all = outcome {
+            let count = deliveries?.filter { $0.target.isFamily }.count ?? 0
+            guard count > 0 else { return didSendMessage(viewController: viewController) }
+            return didSendMessage(
+                viewController: viewController,
+                text: String(localized: "The message was sent to \(count) students and their guardians", bundle: .core)
+            )
+        }
+        // Nobody has got it, so the teacher can still change everything.
+        if !isPartlySent { deliveries = nil }
+        try? saveDraft()
+        state = .data
+
+        switch outcome {
+        case .onlyOpenOnes:
+            isShowingNoAnswerAlert = false
+            scheduler.schedule { [weak self] in self?.isShowingNoAnswerAlert = true }
+        case .notAll(let names):
+            SchoolTelemetry.seen(.alert)
+            notAllText = String(localized: "It was not possible to send it to \(PeopleNames.text(names)).", bundle: .core)
+            isShowingNotAllAlert = true
+        case .all:
+            break
         }
     }
 
@@ -734,7 +810,8 @@ final class ComposeMessageViewModel: ObservableObject {
         slowTimer = Just(())
             .delay(for: .seconds(timeUntilSlow), scheduler: DispatchQueue.main)
             .sink { [weak self] in
-                guard let self, isSending else { return }
+                // With many families the title counts, and that says more.
+                guard let self, isSending, familySender == nil else { return }
                 isSendSlow = true
             }
     }
@@ -830,6 +907,10 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     func sendAnywayButtonDidTap() {
+        if deliveries != nil {
+            startSending()
+            return sendToFamilies(messageParameters(), isAnyway: true)
+        }
         guard let waitingMessage else { return }
         startSending()
         send(waitingMessage.parameters, isRest: waitingMessage.isRest)
@@ -953,14 +1034,17 @@ final class ComposeMessageViewModel: ObservableObject {
         close(viewController)
     }
 
-    private func didSendMessage(viewController: WeakViewController) {
+    private func didSendMessage(
+        viewController: WeakViewController,
+        text: String = String(localized: "Message sent", bundle: .core)
+    ) {
         state = .data
         draftRecorder?.remove()
         draftRecorder?.end()
         // This page closes, and the line belongs on the page that comes back.
         let page = viewController.value.presentingViewController ?? viewController.value.parent
         env.router.dismiss(viewController) { [playSuccess] in
-            page?.snackBarOnScreen().showSnack(String(localized: "Message sent", bundle: .core))
+            page?.snackBarOnScreen().showSnack(text)
             playSuccess()
         }
     }
@@ -1004,6 +1088,7 @@ final class ComposeMessageViewModel: ObservableObject {
         insertedSignature = draft.signature
         isSendFailed = draft.isSendFailed
         openAttempts = draft.attempts
+        deliveries = draft.deliveries
         lastSentAt = draft.lastSentAt
         sentContent = draft.sentContent
         isKnownMissing = draft.isKnownMissing
@@ -1085,6 +1170,7 @@ final class ComposeMessageViewModel: ObservableObject {
             removedGuardianIDs: families.removedGuardianIDs,
             attachments: files.attachments,
             attempts: openAttempts,
+            deliveries: deliveries,
             lastSentAt: lastSentAt,
             sentContent: sentContent,
             isKnownMissing: isKnownMissing
@@ -1151,7 +1237,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     func deleteDraftButtonDidTap(_ viewController: WeakViewController) {
         draftRecorder?.remove()
-        guard openAttempts.isEmpty else {
+        guard openAttempts.isEmpty, !isPartlySent else {
             // If the message has arrived all the same, its files must stay on the server.
             return close(viewController)
         }

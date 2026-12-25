@@ -1,0 +1,214 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Combine
+import CombineSchedulers
+@testable import Core
+import TestsFoundation
+import XCTest
+
+final class FamilySenderTests: CoreTestCase {
+
+    private static let refusal = NSError.instructureError("some error", code: HttpError.badRequest)
+
+    /// What the server does with the message to each receiver. The default is that it takes it.
+    private var errors: [String: Error] = [:]
+    /// What it says when the app asks. The default is that the message is not there.
+    private var outcomes: [String: SendAttempt.Outcome] = [:]
+    private var isServerAway = false
+    private var sent: [String] = []
+    private var saved: [[MessageDelivery]] = []
+    private var outcome: FamilySender.Outcome?
+
+    override func setUp() {
+        super.setUp()
+        errors = [:]
+        outcomes = [:]
+        isServerAway = false
+        sent = []
+        saved = []
+        outcome = nil
+    }
+
+    override func tearDown() {
+        Clock.reset()
+        super.tearDown()
+    }
+
+    func test_send_shouldGiveEachFamilyAMessageOfItsOwn() {
+        run(makeDeliveries("1", "2", "3"))
+
+        XCTAssertEqual(sent, ["1", "2", "3"])
+        XCTAssertEqual(outcome, .all)
+        XCTAssertEqual(saved.last?.map(\.state), [.sent, .sent, .sent])
+        // The draft knows of each send before it goes out
+        XCTAssertEqual(saved.first?.map(\.state), [.open, .waiting, .waiting])
+    }
+
+    func test_refusal_shouldNotStopTheOthers() {
+        errors = ["2": Self.refusal]
+
+        // WHEN
+        let deliveries = run(makeDeliveries("1", "2", "3"))
+        // THEN
+        XCTAssertEqual(sent, ["1", "2", "3"])
+        XCTAssertEqual(outcome, .notAll(names: ["name 2"]))
+        XCTAssertEqual(deliveries.map(\.state), [.sent, .waiting, .sent])
+
+        // WHEN the person tries again
+        errors = [:]
+        run(deliveries)
+        // THEN only the missing one goes out
+        XCTAssertEqual(sent, ["1", "2", "3", "2"])
+        XCTAssertEqual(outcome, .all)
+    }
+
+    func test_noAnswer_whenTheServerHasIt_shouldGoOn() {
+        errors = ["2": URLError(.timedOut)]
+        outcomes = ["2": .sent]
+
+        run(makeDeliveries("1", "2", "3"))
+
+        XCTAssertEqual(sent, ["1", "2", "3"])
+        XCTAssertEqual(outcome, .all)
+    }
+
+    func test_noAnswer_whenTheServerDoesNotHaveIt_shouldStopAndNotSendItTwoTimes() {
+        errors = ["2": URLError(.timedOut)]
+
+        // WHEN
+        var deliveries = run(makeDeliveries("1", "2", "3"))
+        // THEN
+        XCTAssertEqual(sent, ["1", "2"])
+        XCTAssertEqual(outcome, .notAll(names: ["name 2", "name 3"]))
+
+        // WHEN the person tries again at once: the second one can still arrive
+        errors = [:]
+        deliveries = run(deliveries)
+        // THEN
+        XCTAssertEqual(sent, ["1", "2", "3"])
+        XCTAssertEqual(outcome, .onlyOpenOnes)
+
+        // WHEN the person does not want to wait
+        deliveries = run(deliveries, isAnyway: true)
+        // THEN
+        XCTAssertEqual(sent, ["1", "2", "3", "2"])
+        XCTAssertEqual(outcome, .all)
+        XCTAssertEqual(deliveries[1].attempt?.sendCount, 2)
+    }
+
+    func test_noAnswer_whenItCanNotArriveAnyMore_shouldSendItAgain() {
+        errors = ["1": URLError(.timedOut)]
+        let deliveries = run(makeDeliveries("1", "2"))
+        errors = [:]
+        Clock.mockNow(Date().addingTimeInterval(MessageDraft.waitingTime + 1))
+
+        run(deliveries)
+
+        XCTAssertEqual(sent, ["1", "1", "2"])
+        XCTAssertEqual(outcome, .all)
+    }
+
+    func test_noAnswer_whenItIsNotClear_shouldNeverSendItByItself() {
+        errors = ["1": URLError(.timedOut)]
+        outcomes = ["1": .unclear]
+        let deliveries = run(makeDeliveries("1"))
+        Clock.mockNow(Date().addingTimeInterval(MessageDraft.waitingTime + 1))
+
+        run(deliveries)
+
+        XCTAssertEqual(sent, ["1"])
+        XCTAssertEqual(outcome, .onlyOpenOnes)
+    }
+
+    func test_noNetwork_shouldStopAndLoseNothing() {
+        errors = ["2": URLError(.cannotFindHost)]
+
+        let deliveries = run(makeDeliveries("1", "2", "3"))
+
+        XCTAssertEqual(sent, ["1", "2"])
+        XCTAssertEqual(outcome, .notAll(names: ["name 2", "name 3"]))
+        // The second one never left the phone
+        XCTAssertEqual(deliveries.map(\.canBeOnServer), [true, false, false])
+    }
+
+    func test_sendAnyway_withoutANetwork_shouldStillAskTheNextTime() {
+        errors = ["1": URLError(.timedOut)]
+        var deliveries = run(makeDeliveries("1"))
+
+        // WHEN the person sends it anyway, and there is no network
+        isServerAway = true
+        errors = ["1": URLError(.cannotFindHost)]
+        deliveries = run(deliveries, isAnyway: true)
+        // THEN
+        XCTAssertEqual(outcome, .notAll(names: ["name 1"]))
+
+        // WHEN the first one has arrived in the meantime
+        isServerAway = false
+        errors = [:]
+        outcomes = ["1": .sent]
+        sent = []
+        run(deliveries)
+        // THEN
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(outcome, .all)
+    }
+
+    func test_start_whenTheServerDoesNotAnswerTheQuestion_shouldSendNothing() {
+        errors = ["1": URLError(.timedOut)]
+        let deliveries = run(makeDeliveries("1", "2"))
+        isServerAway = true
+        sent = []
+
+        run(deliveries)
+
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(outcome, .notAll(names: ["name 1", "name 2"]))
+    }
+
+    // MARK: - Private helpers
+
+    @discardableResult
+    private func run(_ deliveries: [MessageDelivery], isAnyway: Bool = false) -> [MessageDelivery] {
+        let testee = FamilySender(
+            deliveries: deliveries,
+            parameters: .init(subject: "some subject", body: "some text", recipientIDs: [], bulkMessage: false),
+            scheduler: .immediate,
+            send: { [weak self] parameters in
+                let id = parameters.recipientIDs[0]
+                self?.sent.append(id)
+                let error = self?.errors[id]
+                return Future { $0(error.map { .failure($0) } ?? .success(nil)) }
+            },
+            ask: { [weak self] attempts in
+                guard let self, !isServerAway else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
+                return Just(attempts.map { self.outcomes[$0.parameters.recipientIDs[0]] ?? .notSent })
+                    .setFailureType(to: Error.self)
+                    .eraseToAnyPublisher()
+            },
+            didChange: { [weak self] in self?.saved.append($0) },
+            didEnd: { [weak self] in self?.outcome = $0 }
+        )
+        testee.start(isAnyway: isAnyway)
+        return testee.deliveries
+    }
+
+    private func makeDeliveries(_ ids: String...) -> [MessageDelivery] {
+        ids.map { MessageDelivery(target: MessageTarget(name: "name \($0)", receiverIDs: [$0], isFamily: true)) }
+    }
+}
