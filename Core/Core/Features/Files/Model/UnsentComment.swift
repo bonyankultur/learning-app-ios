@@ -38,7 +38,7 @@ public struct UnsentComment: Equatable {
     /// The comment has arrived, but the server has left these files out. Empty if the comment itself is missing.
     public let missingFileNames: [String]
     public let fileCount: Int
-    /// The server does not take a file of this size, so there is no button to try again.
+    /// The row says it. The button to try again stays all the same: the phone can have the only copy, and the other files wait too.
     let isTooLarge: Bool
 
     public init(batchID: String, attempt: Int?, missingFileNames: [String] = [], fileCount: Int = 1, isTooLarge: Bool = false) {
@@ -48,8 +48,6 @@ public struct UnsentComment: Equatable {
         self.fileCount = fileCount
         self.isTooLarge = isTooLarge
     }
-
-    var canBeSentAgain: Bool { !isTooLarge }
 
     public var text: String {
         isTooLarge ? "\(whatFailed) \(KeptReason.tooLarge.text)" : whatFailed

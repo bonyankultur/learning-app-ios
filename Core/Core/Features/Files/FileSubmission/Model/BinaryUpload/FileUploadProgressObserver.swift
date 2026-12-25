@@ -30,6 +30,8 @@ public class FileUploadProgressObserver: NSObject {
     private let context: NSManagedObjectContext
     private let decoder: JSONDecoder
     private let completionSubject = PassthroughSubject<Void, FileSubmissionErrors.UploadProgress>()
+    /// It can come in several pieces, and a piece alone cannot be read.
+    private var answer = Data()
     private var receivedFileID: String?
 
     public init(context: NSManagedObjectContext, fileUploadItemID: NSManagedObjectID) {
@@ -79,7 +81,8 @@ extension FileUploadProgressObserver: URLSessionTaskDelegate {
 extension FileUploadProgressObserver: URLSessionDataDelegate {
 
     public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard let response = try? decoder.decode(APIFile.self, from: data) else { return }
+        answer.append(data)
+        guard let response = try? decoder.decode(APIFile.self, from: answer) else { return }
         receivedFileID = response.id.value
     }
 }
