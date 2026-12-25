@@ -212,6 +212,28 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(asideFolders().count, 1)
     }
 
+    func test_takeBackWork_whenPersonHasLoggedOutAndInAgain_shouldNotBringTheWorkBack() throws {
+        let handIn = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 3)
+        let otherAccount = LoginSession.make(userID: "some other id")
+        LoginSession.add(currentSession)
+        LoginSession.add(otherAccount)
+        try makeDatabase(files: [
+            ("id 1", handIn, currentSession),
+            ("id 2", handIn, currentSession.childView(of: .make(id: "7"))),
+            ("id 3", handIn, otherAccount)
+        ])
+        for id in 1...3 {
+            try write("some text", to: testee.oldUploads.appendingPathComponent("id \(id)/name.txt"))
+        }
+        XCTAssertEqual(testee.setAsideDatabase(at: testee.database), true)
+
+        testee.rememberLogout(of: currentSession)
+        testee.takeBackWork(in: databaseClient)
+
+        XCTAssertEqual((databaseClient.fetch() as [File]).map(\.userID), [otherAccount.userID])
+        XCTAssertEqual(asideFolders(), [])
+    }
+
     func test_takeBackWork_whenRecordIsThereAlready_shouldNotMakeItTwice() throws {
         let handIn = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 3)
         LoginSession.add(currentSession)

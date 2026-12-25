@@ -89,6 +89,7 @@ struct UnsentWorkFolder {
 
     private static let asidePrefix = "Database.aside-"
     private static let tryingMark = "trying"
+    private static let logoutPrefix = "logout-"
 
     /// If the app ended before an upload had started, or while the server got the hand-in, nothing tells the person. With an error, the page
     /// of the task shows the work and the button to try again. If the server has the work, the page of the task finds that out.
@@ -170,7 +171,26 @@ struct UnsentWorkFolder {
             let coordinator = container.persistentStoreCoordinator
             coordinator.persistentStores.forEach { try? coordinator.remove($0) }
         }
-        return takeBackWork(of: accounts, from: container.newBackgroundContext(), to: context)
+        let loggedOut = loggedOutUsers(in: folder)
+        let isWanted = { (user: File.User) -> Bool in
+            accounts.contains { user.belongs(to: $0) } && !loggedOut.contains { user.belongs(to: $0) }
+        }
+        return takeBackWork(where: isWanted, from: container.newBackgroundContext(), to: context)
+    }
+
+    /// A database that does not open keeps the work of an account that logs out. With this, the work does not come back at a new login.
+    func rememberLogout(of session: LoginSession) {
+        for folder in asideFolders() {
+            let url = folder.appendingPathComponent(Self.logoutPrefix + UUID.string, isDirectory: false)
+            try? File.User(session: session).savedForm?.write(to: url, options: .atomic)
+        }
+    }
+
+    private func loggedOutUsers(in folder: URL) -> [File.User] {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return urls
+            .filter { $0.lastPathComponent.hasPrefix(Self.logoutPrefix) }
+            .compactMap { try? JSONDecoder().decode(File.User.self, from: Data(contentsOf: $0)) }
     }
 
     private func openDatabase(in folder: URL) -> NSPersistentContainer? {
@@ -185,10 +205,10 @@ struct UnsentWorkFolder {
     }
 
     /// - parameters:
-    ///   - accounts: A logout deletes the unsent work of an account, so the work of all others does not come back.
+    ///   - isWanted: False for a person who has logged out since. A logout deletes the unsent work, so it must not come back.
     /// - returns: False if one of the two databases did not answer, or if a file could not move. The old database must stay then.
     private func takeBackWork(
-        of accounts: Set<LoginSession>,
+        where isWanted: (File.User) -> Bool,
         from oldContext: NSManagedObjectContext,
         to context: NSManagedObjectContext
     ) -> Bool {
@@ -198,7 +218,7 @@ struct UnsentWorkFolder {
         let waiting = oldContext.performAndWait { () -> [(record: UnsentFileRecord, url: URL)]? in
             guard let files = try? oldContext.fetch(request) else { return nil }
             return files.compactMap { file -> (record: UnsentFileRecord, url: URL)? in
-                guard let user = file.user, accounts.contains(where: { user.belongs(to: $0) }),
+                guard let user = file.user, isWanted(user),
                       let url = file.localFileURL,
                       let record = UnsentFileRecord(file: file, path: url.lastPathComponent)
                 else { return nil }
