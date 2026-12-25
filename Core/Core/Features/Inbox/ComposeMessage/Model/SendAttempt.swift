@@ -50,7 +50,8 @@ struct SendAttempt: Codable, Equatable {
             && Set(parameters.attachmentIDs) == Set(other.attachmentIDs)
             && parameters.context == other.context
             && parameters.conversationID == other.conversationID
-            && parameters.includedMessages == other.includedMessages
+            // An answer leaves some of the older messages out, and an earlier version of the app did not.
+            && (isAnswer || parameters.includedMessages == other.includedMessages)
             && parameters.bulkMessage == other.bulkMessage
     }
 

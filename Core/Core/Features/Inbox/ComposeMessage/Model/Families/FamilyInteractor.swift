@@ -24,6 +24,8 @@ import Foundation
 protocol FamilyInteractor {
     /// - returns: An error if one part of the answer is missing. Then nobody may take the others for "all".
     func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error>
+
+    func guardianIDs(ofPupil pupilID: String, in course: Context) -> AnyPublisher<Set<String>, Error>
 }
 
 struct FamilyInteractorLive: FamilyInteractor {
@@ -41,6 +43,14 @@ struct FamilyInteractorLive: FamilyInteractor {
                 }
                 return receivers(for: recipients, inCourse: course)
             }
+            .receive(on: DispatchQueue.main)
+            .eraseToAnyPublisher()
+    }
+
+    func guardianIDs(ofPupil pupilID: String, in course: Context) -> AnyPublisher<Set<String>, Error> {
+        env.api
+            .exhaust(GetGuardiansRequest(userID: env.currentSession?.userID ?? "", course: course, pupilIDs: [pupilID]))
+            .map { guardians, _ in Set(guardians.filter { $0.pupilIDs.contains(pupilID) }.map(\.id.value)) }
             .receive(on: DispatchQueue.main)
             .eraseToAnyPublisher()
     }

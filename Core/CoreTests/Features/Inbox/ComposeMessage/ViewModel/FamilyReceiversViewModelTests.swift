@@ -221,7 +221,7 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         ]))
         recipients.send([testData.pupil1, testData.pupil2])
         // THEN
-        XCTAssertEqual(testee.unreachableText, "There is no guardian for pupil 1. Nobody can read the message.")
+        XCTAssertEqual(testee.unreachableText, "There is no guardian for pupil 1. The message is not sent to the student.")
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["2"]])
 
         // WHEN it is so for all
@@ -231,7 +231,7 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         ]))
         testee.retry()
         // THEN
-        XCTAssertEqual(testee.unreachableText, "There are no guardians for pupil 1 and pupil 2. Nobody can read the message to them.")
+        XCTAssertEqual(testee.unreachableText, "There are no guardians for pupil 1 and pupil 2. The message is not sent to them.")
         XCTAssertEqual(testee.isReadyToSend, false)
     }
 
@@ -275,5 +275,9 @@ private final class FamilyInteractorMock: FamilyInteractor {
     func receivers(for recipients: [Recipient], in course: Context) -> AnyPublisher<FamilyReceivers, Error> {
         askCount += 1
         return result?.publisher.eraseToAnyPublisher() ?? Empty(completeImmediately: false).eraseToAnyPublisher()
+    }
+
+    func guardianIDs(ofPupil pupilID: String, in course: Context) -> AnyPublisher<Set<String>, Error> {
+        Empty().eraseToAnyPublisher()
     }
 }

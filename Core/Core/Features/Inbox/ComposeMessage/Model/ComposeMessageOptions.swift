@@ -78,6 +78,8 @@ public class ComposeMessageOptions {
     var fieldContents: DefaultMessageFieldContents
     var messageType: MessageType
     var extras: ExtraMessageOptions
+    /// Set for "Reply" in a talk about one pupil.
+    private(set) var familyAnswer: FamilyAnswer?
     /// Set if the page goes on with a message that waits on the phone.
     private(set) var draft: MessageDraft?
 
@@ -263,8 +265,9 @@ extension ComposeMessageOptions {
         let message = message ?? conversation.messages.first
 
         var recipients = [Recipient]()
-        if let family = FamilyAnswer.receivers(of: message, in: conversation, reader: reader) {
-            recipients = family.map { Recipient(conversationParticipant: $0) }
+        familyAnswer = FamilyAnswer(to: message, in: conversation, reader: reader)
+        if let familyAnswer {
+            recipients = familyAnswer.receivers.map { Recipient(conversationParticipant: $0) }
         } else if let author = message?.authorID, let participantIDs = message?.participantIDs {
             recipients = conversation.audience.filter { $0.id == author }.map { Recipient(conversationParticipant: $0) }
 

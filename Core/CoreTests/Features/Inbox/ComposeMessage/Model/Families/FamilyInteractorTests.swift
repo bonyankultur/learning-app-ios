@@ -217,6 +217,17 @@ final class FamilyInteractorTests: CoreTestCase {
         XCTAssertFailure(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient("1")], in: testData.course))
     }
 
+    func test_live_guardianIDs_shouldBeOnlyThoseOfThePupil() {
+        api.mock(
+            GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["1"]),
+            value: makeResponse([makeGuardian("4", of: ["1", "2"]), makeGuardian("5", of: ["2"])])
+        )
+
+        XCTAssertFirstValue(FamilyInteractorLive(env: environment).guardianIDs(ofPupil: "1", in: testData.course)) { ids in
+            XCTAssertEqual(ids, ["4"])
+        }
+    }
+
     func test_live_whenNobodyIsAPupil_shouldNotAskTheServer() {
         SearchRecipient.save(.make(id: "4", common_courses: ["42": ["ObserverEnrollment"]]), filter: "", in: databaseClient)
         api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), error: URLError(.timedOut))

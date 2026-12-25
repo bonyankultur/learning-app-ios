@@ -20,7 +20,13 @@ import Foundation
 
 /// The owner's decision: "Reply" in a talk about one pupil goes to the pupil, the guardians and the teachers. In all other conversations it
 /// goes to the writer of the message.
-enum FamilyAnswer {
+struct FamilyAnswer {
+    let receivers: [ConversationParticipant]
+    /// These did not get the message, and the role does not say whose guardians they are. An older conversation can have one of another family.
+    /// So each of them gets the answer only if Canvas names them for this pupil.
+    let guardiansToCheck: [ConversationParticipant]
+    let pupilID: String?
+    let course: Context
 
     /// Canvas tells a guardian nothing about other families, and nothing about the other guardian either. A talk with more people without a
     /// role than this is hardly about one pupil.
@@ -46,8 +52,8 @@ enum FamilyAnswer {
         }
     }
 
-    /// - returns: Nil if the answer goes to the writer, as always.
-    static func receivers(of message: ConversationMessage?, in conversation: Conversation, reader: AppEnvironment.App?) -> [ConversationParticipant]? {
+    /// Nil if the answer goes to the writer, as always.
+    init?(to message: ConversationMessage?, in conversation: Conversation, reader: AppEnvironment.App?) {
         guard let message, let course = conversation.contextCode.flatMap({ Context(canvasContextID: $0) }), course.contextType == .course else {
             return nil
         }
@@ -62,7 +68,7 @@ enum FamilyAnswer {
         case .teacher: count(.pupil) == 1 && count(.guardian) > 0 && count(.unknown) == 0
         // A pupil sees the role of the own guardians only.
         case .student: count(.pupil) == 0 && count(.guardian) > 0 && count(.teacher) > 0 && count(.unknown) == 0
-        case .parent: count(.pupil) == 1 && count(.teacher) > 0 && count(.guardian) + count(.unknown) <= maxUnknownCount
+        case .parent: count(.pupil) == 1 && count(.teacher) > 0 && count(.guardian) + count(.unknown) <= Self.maxUnknownCount
         case .horizon, nil: false
         }
         guard isOneFamily else { return nil }
@@ -73,14 +79,23 @@ enum FamilyAnswer {
         guard reader == .student || hasGotIt(.pupil), reader == .teacher || hasGotIt(.teacher) else { return nil }
 
         let writer = people.first { $0.person.id == message.authorID }
-        return people
+        var guardiansToCheck: [ConversationParticipant] = []
+        receivers = people
             .filter { person, part in
                 if person.id == message.authorID { return true }
                 // The other guardian misses this answer. That is better than a person of another family who gets it.
                 if reader == .parent, part == .unknown || part == .guardian { return false }
+                if gotIt.contains(person.id) { return true }
                 // The app of a guardian leaves the other one out, so this one comes back here. All others see whom they leave out.
-                return gotIt.contains(person.id) || writer?.part == .guardian
+                guard writer?.part == .guardian else { return false }
+                // A pupil sees the role of the own guardians only.
+                guard reader == .teacher, part == .guardian else { return true }
+                guardiansToCheck.append(person)
+                return false
             }
             .map(\.person)
+        self.guardiansToCheck = guardiansToCheck
+        self.course = course
+        pupilID = people.first { $0.part == .pupil }?.person.id
     }
 }
