@@ -1310,8 +1310,12 @@ final class ComposeMessageViewModel: ObservableObject {
         )
     }
 
+    /// Before the message goes out, the app can still read something. If the page closes then, nothing goes out any more, and a normal draft
+    /// would not say that.
+    private var isNotSentYet: Bool { isSendFailed || isSending }
+
     private func didApplyChanges() -> Bool {
-        content != untouched || !attachments.isEmpty || missingFileCount > 0 || isSendFailed
+        content != untouched || !attachments.isEmpty || missingFileCount > 0 || isNotSentYet
     }
 
     /// The person has only looked at a draft. It stays as it is, so there is nothing to ask.
@@ -1412,7 +1416,7 @@ final class ComposeMessageViewModel: ObservableObject {
             alwaysShowRecipients: alwaysShowRecipients,
             teacherOnly: teacherOnly,
             changedAt: Clock.now,
-            isSendFailed: isSendFailed,
+            isSendFailed: isNotSentYet,
             content: content,
             untouched: untouched,
             signature: insertedSignature,
