@@ -168,6 +168,7 @@ class UploadFileCommentTests: CoreTestCase {
         )
 
         // WHEN the same batch goes out again
+        api.mock(getSubmission, value: .make(submission_comments: []))
         api.mock(request, value: APISubmission.make(submission_comments: [ APISubmissionComment.make() ]))
         let sent = expectation(description: "success callback was called")
         UploadFileComment(env: environment, courseID: "1", assignmentID: "2", userID: "3", isGroup: false, batchID: "5", attempt: nil).fetch { comment, error in
@@ -179,6 +180,44 @@ class UploadFileCommentTests: CoreTestCase {
         // THEN
         XCTAssertEqual((databaseClient.fetch() as [SubmissionComment]).count, 1)
         XCTAssertEqual(environment.uploadManager.unsentComments(courseID: "1", assignmentID: "2", userID: "3"), [])
+    }
+
+    func test_retry_whenServerHasTheComment_shouldNotSendItAgain() throws {
+        let context = UploadManager.shared.viewContext
+        let file = File.make(batchID: "5", session: currentSession, in: context)
+        file.id = "7"
+        file.context = upload.uploadContext
+        file.uploadError = "some error"
+        try context.save()
+        var isSent = false
+        api.mock(PutSubmissionGradeRequest(
+            courseID: "1",
+            assignmentID: "2",
+            userID: "3",
+            body: .init(comment: .init(fileIDs: ["7"], forGroup: false, attempt: nil), submission: nil)
+        )) { _ in
+            isSent = true
+            return (.make(), nil, nil)
+        }
+
+        // WHEN there is no answer
+        api.mock(getSubmission, error: NSError.instructureError("some other error"))
+        upload.fetch(upload.callback)
+        // THEN
+        XCTAssertEqual(error?.localizedDescription, "some other error")
+        XCTAssertEqual(unsentComments.count, 1)
+
+        // WHEN the server has it
+        api.mock(getSubmission, value: .make(submission_comments: [.make(id: "42", attachments: [.make(id: "7")])]))
+        upload.fetch(upload.callback)
+        // THEN
+        XCTAssertEqual(comment?.id, "42")
+        XCTAssertEqual(unsentComments, [])
+        XCTAssertEqual(isSent, false)
+    }
+
+    private var getSubmission: GetSubmissionRequest {
+        GetSubmissionRequest(context: .course("1"), assignmentID: "2", userID: "3")
     }
 
     func testSuccessWithAttemptField() throws {

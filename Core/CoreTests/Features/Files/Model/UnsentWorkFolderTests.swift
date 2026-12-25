@@ -417,6 +417,11 @@ final class UnsentWorkFolderTests: CoreTestCase {
             $0.context = comment
             $0.id = "some id"
         }
+        let uploadedWithoutAnswer = try makeWaitingFile(id: "id 8") {
+            $0.context = comment
+            $0.id = "some id"
+        }
+        testee.saveRecord(of: uploadedWithoutAnswer)
         let failed = try makeWaitingFile(id: "id 4") {
             $0.context = comment
             $0.uploadError = "some error"
@@ -442,6 +447,8 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(handInWithoutAnswer.id, "some id")
         XCTAssertEqual(running.uploadError, nil)
         XCTAssertEqual(uploaded.uploadError, nil)
+        XCTAssertEqual(uploadedWithoutAnswer.uploadError, "There was an unexpected error. Please try again.")
+        XCTAssertEqual(uploadedWithoutAnswer.id, "some id")
         XCTAssertEqual(failed.uploadError, "some error")
         XCTAssertEqual(onlyChosen.uploadError, nil)
     }

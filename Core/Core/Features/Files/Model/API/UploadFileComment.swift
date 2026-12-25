@@ -120,9 +120,26 @@ public class UploadFileComment {
         // The server keeps the files that it got, and their copies on the phone are gone. Only the others go out again.
         if let files, !files.isEmpty, files.allSatisfy({ $0.isUploaded }) {
             self.files = nil
-            putComment(files: files)
+            putCommentIfMissing(fileIDs: files.compactMap { $0.id })
         } else {
             env.uploadManager.retry(batchID: batchID)
+        }
+    }
+
+    /// The server can have the comment, and only its answer did not come. Then it must not get it a second time.
+    private func putCommentIfMissing(fileIDs: [String]) {
+        guard let api = sender.map({ env.uploadManager.api(of: $0) }) ?? env.api else { return fail(nil) }
+        let request = GetSubmissionRequest(context: .course(courseID), assignmentID: assignmentID, userID: userID)
+        task = api.makeRequest(request) { submission, response, error in
+            self.task = nil
+            guard error == nil, let submission else {
+                return self.fail(error, isStoppedByLogin: api.refreshTokenInteractor.isStoppedByLogin(response))
+            }
+            let comment = submission.submission_comments?.first { comment in
+                Set(comment.attachments?.map(\.id.value) ?? []) == Set(fileIDs)
+            }
+            guard let comment else { return self.putComment(fileIDs: fileIDs) }
+            self.finish(with: comment, for: submission)
         }
     }
 
@@ -141,16 +158,20 @@ public class UploadFileComment {
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
                 return self.fail(error, isStoppedByLogin: api.refreshTokenInteractor.isStoppedByLogin(response))
             }
-            self.env.uploadManager.removeSentComment(batchID: self.batchID)
-            self.context.performAndWait {
-                let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: self.context)
-                var e: Error?
-                defer { self.callback(comment, e) }
-                do {
-                    try self.context.save()
-                } catch {
-                    e = error
-                }
+            self.finish(with: comment, for: submission)
+        }
+    }
+
+    private func finish(with comment: APISubmissionComment, for submission: APISubmission) {
+        env.uploadManager.removeSentComment(batchID: batchID)
+        context.performAndWait {
+            let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: self.context)
+            var e: Error?
+            defer { self.callback(comment, e) }
+            do {
+                try self.context.save()
+            } catch {
+                e = error
             }
         }
     }
