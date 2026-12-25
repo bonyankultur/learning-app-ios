@@ -57,6 +57,16 @@ public enum PickedMedia {
         }
     }
 
+    /// Whether the app can have given this name by itself, with or without a number. Then two files with it can be different things.
+    static func canBeGiven(_ fileName: String) -> Bool {
+        let name = (fileName as NSString).deletingPathExtension
+        return [photoName, filmName, MediaCommentType.audio.fileName].contains { given in
+            if name == given { return true }
+            guard name.hasPrefix(given + " ") else { return false }
+            return Int(name.dropFirst(given.count + 1)) != nil
+        }
+    }
+
     private static func makeFolder() -> URL {
         URL.Directories.temporary
             .appendingPathComponent(UUID.string, isDirectory: true)
