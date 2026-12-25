@@ -71,10 +71,6 @@ private class ParentInboxCoursePickerInteractorMock: ParentInboxCoursePickerInte
     var studentContextItems = CurrentValueSubject<[StudentContextItem], Never>([])
     private(set) var isRefreshCalled = false
 
-    func getCourseURL(courseId: String) -> String {
-        return "https://instructure.com/courses/\(courseId)"
-    }
-
     func refresh() {
         isRefreshCalled = true
     }

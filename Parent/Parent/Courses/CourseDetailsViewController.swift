@@ -242,7 +242,6 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         if !pending && replyStarted {
             let name = student.first?.fullName ?? ""
             let subject = MessageSubject.text(child: name, course: course)
-            let template = String(localized: "Regarding: %@, %@", bundle: .parent, comment: "Regarding <John Doe>, [link to grades or syllabus]")
             let options = ComposeMessageOptions(
                 disabledFields: .init(
                     contextDisabled: true
@@ -252,7 +251,6 @@ class CourseDetailsViewController: HorizontalMenuViewController {
                     subjectText: subject
                 ),
                 extras: .init(
-                    hiddenMessage: String.localizedStringWithFormat(template, name, associatedTabConversationLink()),
                     autoTeacherSelect: true,
                     teachersOfStudentID: studentID.raw
                 )
@@ -266,32 +264,6 @@ class CourseDetailsViewController: HorizontalMenuViewController {
 
     private var syllabusTitle: String {
         isHomeroom ? SyllabusTabViewController.homeroomTitle : String(localized: "Syllabus", bundle: .parent)
-    }
-
-    private func associatedTabConversationLink() -> String {
-        let na = String(localized: "n/a", bundle: .parent)
-        guard let menuItem = menuItems[safeIndex: selectedIndexPath.row] else { return na }
-        guard let baseURL = env.currentSession?.baseURL, var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: true) else { return na }
-        switch menuItem {
-        case .grades:
-            components.path = "/courses/\(courseID)/grades/\(studentID)"
-            return components.url?.absoluteString ?? na
-        case .frontPage:
-            if let page = frontPages.first, !page.body.isEmpty,
-                let htmlURL = page.htmlURL {
-                components.path = htmlURL.path
-                return components.url?.absoluteString ?? na
-            }
-            return na
-        case .syllabus, .summary:
-            if let syllabusTab = tabs.first(where: { $0.id == "syllabus" }),
-                courses.first?.syllabusBody?.isEmpty == false,
-                let htmlURL = syllabusTab.htmlURL {
-                components.path = htmlURL.path
-                return components.url?.absoluteString ?? na
-            }
-            return na
-        }
     }
 
     @IBAction func actionReplyButtonClicked(_ sender: UIButton) {

@@ -314,12 +314,6 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         else { return }
 
         let subject = MessageSubject.text(child: name, course: course, task: assignment.name)
-        let hiddenMessage = String.localizedStringWithFormat(
-            String(localized: "Regarding: %@, %@", bundle: .parent, comment: "Regarding <Name>, <URL>"),
-            name,
-            assignment.htmlURL?.absoluteString ?? ""
-        )
-
         let options = ComposeMessageOptions(
             disabledFields: .init(
                 contextDisabled: true
@@ -329,7 +323,6 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
                 subjectText: subject
             ),
             extras: .init(
-                hiddenMessage: hiddenMessage,
                 autoTeacherSelect: true,
                 teachersOfStudentID: studentID.raw
             )

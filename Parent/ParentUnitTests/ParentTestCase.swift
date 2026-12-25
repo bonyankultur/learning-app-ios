@@ -50,4 +50,22 @@ class ParentTestCase: XCTestCase {
         Parent.currentStudentID = "1"
         UIView.setAnimationsEnabled(false)
     }
+
+    /// What the server would get. The person has written "some text".
+    func bodyOfMessage(from page: UIViewController?) throws -> String? {
+        let page = try XCTUnwrap(page as? CoreHostingController<ComposeMessageView>)
+        var sent: URLRequest?
+        api.mock(PostConversationRequest(body: nil)) {
+            sent = $0
+            return ([], nil, nil)
+        }
+        let model = page.rootView.content.model
+        model.bodyText = "some text"
+
+        model.didTapSend.accept(WeakViewController())
+        waitUntil(5) { sent != nil }
+
+        let json = try JSONSerialization.jsonObject(with: XCTUnwrap(sent?.httpBody)) as? [String: Any]
+        return json?["body"] as? String
+    }
 }

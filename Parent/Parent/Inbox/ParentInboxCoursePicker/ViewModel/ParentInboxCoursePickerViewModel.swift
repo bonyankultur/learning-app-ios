@@ -77,7 +77,6 @@ public class ParentInboxCoursePickerViewModel: ObservableObject {
     }
 
     func routeToCompose(_ controller: WeakViewController, _ selectedContext: StudentContextItem) -> ComposeMessageOptions {
-        let hiddenMessage = String(localized: "Regarding: \(selectedContext.studentDisplayName), \(interactor.getCourseURL(courseId: selectedContext.course.id))", bundle: .parent)
         return ComposeMessageOptions(
             disabledFields: DisabledMessageFieldOptions(
                 contextDisabled: true
@@ -89,7 +88,6 @@ public class ParentInboxCoursePickerViewModel: ObservableObject {
             ),
             messageType: .new,
             extras: ExtraMessageOptions(
-                hiddenMessage: hiddenMessage,
                 autoTeacherSelect: true,
                 teachersOfStudentID: selectedContext.studentId
             )

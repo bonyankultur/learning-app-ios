@@ -31,11 +31,8 @@ class ParentInboxCoursePickerInteractorLive: ParentInboxCoursePickerInteractor {
     private var enrollments = CurrentValueSubject<[CDInboxEnrollment], Error>([])
     private var enrollmentsStore: ReactiveStore<GetObservedEnrollments>
     private var coursesStore: ReactiveStore<GetCourses>
-    private let environment: AppEnvironment
 
     init(env: AppEnvironment) {
-        environment = env
-
         enrollmentsStore = ReactiveStore(
             useCase: GetObservedEnrollments(observerID: env.currentSession?.userID ?? ""),
             environment: env
@@ -121,12 +118,5 @@ class ParentInboxCoursePickerInteractorLive: ParentInboxCoursePickerInteractor {
                 }
             )
             .store(in: &subscriptions)
-    }
-
-    func getCourseURL(courseId: String) -> String {
-        guard let baseUrl = environment.currentSession?.baseURL else {
-            return "/courses/\(courseId)"
-        }
-        return baseUrl.appending(path: "courses/\(courseId)").absoluteString
     }
 }

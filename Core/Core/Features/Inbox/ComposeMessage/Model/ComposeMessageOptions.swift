@@ -51,7 +51,6 @@ public struct DisabledMessageFieldOptions {
 }
 
 public struct ExtraMessageOptions {
-    var hiddenMessage: String
     var autoTeacherSelect: Bool
     /// With this student, `autoTeacherSelect` takes only the teachers of the student's own group in the course.
     var teachersOfStudentID: String?
@@ -60,14 +59,12 @@ public struct ExtraMessageOptions {
     var selectAllRecipientsInitially: Bool = false
 
     public init(
-        hiddenMessage: String = "",
         autoTeacherSelect: Bool = false,
         teachersOfStudentID: String? = nil,
         alwaysShowRecipients: Bool = false,
         teacherOnly: Bool = false,
         selectAllRecipientsInitially: Bool = false
     ) {
-        self.hiddenMessage = hiddenMessage
         self.autoTeacherSelect = autoTeacherSelect
         self.teachersOfStudentID = teachersOfStudentID
         self.alwaysShowRecipients = alwaysShowRecipients
@@ -135,8 +132,6 @@ public class ComposeMessageOptions {
                 fieldContents.bodyText = queryItem.value?.removingPercentEncoding ?? ""
             case .individualSendText:
                 fieldContents.individualSend = queryItem.value?.boolValue ?? false
-            case .hiddenMessage:
-                extras.hiddenMessage = queryItem.value?.removingPercentEncoding ?? ""
             case .autoTeacherSelect:
                 extras.autoTeacherSelect = queryItem.value?.boolValue ?? false
             case .alwaysShowRecipients:
@@ -334,7 +329,6 @@ extension ComposeMessageOptions {
         case individualSendText
 
         // MARK: Extras
-        case hiddenMessage
         case autoTeacherSelect
         case alwaysShowRecipients
         case teacherOnly
@@ -370,7 +364,6 @@ extension ComposeMessageOptions {
         queryItems.append(.init(key: .individualDisabled, value: String(fieldContents.individualSend).urlSafePercentEncoded))
 
         // MARK: Extras
-        queryItems.append(.init(key: .hiddenMessage, value: extras.hiddenMessage.urlSafePercentEncoded))
         queryItems.append(.init(key: .autoTeacherSelect, value: String(extras.autoTeacherSelect)))
         queryItems.append(.init(key: .alwaysShowRecipients, value: String(extras.alwaysShowRecipients)))
         queryItems.append(.init(key: .teacherOnly, value: String(extras.teacherOnly)))

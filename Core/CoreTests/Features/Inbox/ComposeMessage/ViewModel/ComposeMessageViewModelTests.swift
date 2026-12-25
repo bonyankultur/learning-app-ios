@@ -212,21 +212,13 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]")
         XCTAssertEqual(testee.bodyText, " \n ")
 
-        // WHEN the app adds a hidden message
-        testee = makeViewModel(options: .init(
-            fieldsContents: .init(selectedContext: RecipientContext(course: Course.make())),
-            extras: .init(hiddenMessage: "some link")
-        ))
-        testee.didTapSend.accept(WeakViewController())
-        // THEN
-        XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]\nsome link")
-
-        // WHEN the app adds the signature too
+        // WHEN the app adds the signature
+        testee.bodyText = ""
         inboxSettingsInteractor.signature.send((true, "some signature"))
         waitUntil(5) { !testee.bodyText.isEmpty }
         testee.didTapSend.accept(WeakViewController())
         // THEN
-        XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]\n\n---\nsome signature\nsome link")
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]\n\n---\nsome signature")
     }
 
     // MARK: - Conversation without a course

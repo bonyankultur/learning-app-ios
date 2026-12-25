@@ -120,6 +120,16 @@ class CourseDetailsViewControllerTests: ParentTestCase {
         XCTAssertEqual(page.rootView.content.model.subject, "Regarding: some child, some course")
     }
 
+    func test_message_shouldHaveOnlyTheTextOfThePerson() throws {
+        api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID)))
+        api.mock(GetSearchRecipients(context: .course(courseID), userID: studentID), value: [.make(name: "some child")])
+        render()
+
+        vc.replyButton?.sendActions(for: .primaryActionTriggered)
+
+        XCTAssertEqual(try bodyOfMessage(from: router.presented), "some text")
+    }
+
     func testHomeIsFrontPage() {
         api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID), default_view: .wiki))
         render()

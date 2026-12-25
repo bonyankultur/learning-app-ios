@@ -158,8 +158,7 @@
     "You cannot set a high threshold that is lower or equal to a previously set low threshold.": "Det höga värdet måste vara högre än det låga.",
     "You cannot set a low threshold that is higher or equal to a previously set high threshold.": "Det låga värdet måste vara lägre än det höga.",
     "Your child’s courses might not be published yet.": "Kurserna är kanske inte publicerade än.",
-    "You’re all caught up": "Du har läst allt",
-    "n/a": "–"
+    "You’re all caught up": "Du har läst allt"
   },
   "Teacher": {
     "\"%@\" is not a valid grade.": "%@ är inte ett giltigt resultat.",

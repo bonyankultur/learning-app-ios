@@ -74,6 +74,14 @@ class ParentAssignmentDetailsViewControllerTests: ParentTestCase {
         XCTAssert(router.presented is CoreHostingController<ComposeMessageView>)
     }
 
+    func test_message_shouldHaveOnlyTheTextOfThePerson() throws {
+        controller.view.layoutIfNeeded()
+
+        controller.composeButton.sendActions(for: .primaryActionTriggered)
+
+        XCTAssertEqual(try bodyOfMessage(from: router.presented), "some text")
+    }
+
     func test_page_shouldEndAboveTheMessageButton() {
         controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
         controller.view.layoutIfNeeded()

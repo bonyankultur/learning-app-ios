@@ -116,7 +116,6 @@ final class ComposeMessageViewModel: ObservableObject {
     private let scheduler: AnySchedulerOf<DispatchQueue>
     private var messageType: ComposeMessageOptions.MessageType
     private var allRecipients = CurrentValueSubject<[Recipient], Never>([])
-    private var hiddenMessage: String = ""
     private var autoTeacherSelect: Bool = false
     private var teachersOfStudentID: String?
     private var autoSelectAllRecipients: Bool = false
@@ -418,7 +417,6 @@ final class ComposeMessageViewModel: ObservableObject {
         self.subject = fieldContents.subjectText
         self.bodyText = fieldContents.bodyText
         let extras = options.extras
-        self.hiddenMessage = extras.hiddenMessage
         self.autoTeacherSelect = extras.autoTeacherSelect
         self.teachersOfStudentID = extras.teachersOfStudentID
         self.alwaysShowRecipients = extras.alwaysShowRecipients
@@ -484,9 +482,6 @@ final class ComposeMessageViewModel: ObservableObject {
                 : String(localized: "[Attached file]", bundle: .core)
             let signature = bodyText.trimmed().nilIfEmpty
             body = [content, signature].compactMap { $0 }.joined(separator: "\n\n")
-        }
-        if !hiddenMessage.isEmpty {
-            body += "\n\(hiddenMessage)"
         }
 
         if subject.isEmpty {
