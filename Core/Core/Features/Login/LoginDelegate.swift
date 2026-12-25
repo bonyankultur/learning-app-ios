@@ -31,6 +31,9 @@ public protocol LoginDelegate: AnyObject {
     func userDidLogout(session: LoginSession)
     func changeUser()
     func actAsStudentViewStudent(studentViewStudent: APIUser)
+    /// - parameters:
+    ///   - isRefused: The server has ended the parent's right to open the app as this child.
+    func childViewDidEnd(_ session: LoginSession, isRefused: Bool)
 }
 
 public extension LoginDelegate {
@@ -66,4 +69,8 @@ public extension LoginDelegate {
     }
 
     func actAsStudentViewStudent(studentViewStudent: APIUser) {}
+
+    func childViewDidEnd(_ session: LoginSession, isRefused: Bool) {
+        stopActing(as: session)
+    }
 }

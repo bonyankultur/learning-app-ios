@@ -220877,6 +220877,16 @@
         }
       }
     },
+    "Log in with another account" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga in med ett annat konto"
+          }
+        }
+      }
+    },
     "Log Out" : {
       "localizations" : {
         "ar" : {
@@ -429690,6 +429700,16 @@
         }
       }
     },
+    "You are back in your account" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du är tillbaka på ditt konto"
+          }
+        }
+      }
+    },
     "You are not authorized to perform this action" : {
       "comment" : "User is missing a necessary permission",
       "localizations" : {
@@ -429949,6 +429969,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您沒有權限進行此操作"
+          }
+        }
+      }
+    },
+    "You can no longer open the app as %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan inte längre öppna appen som %@."
           }
         }
       }

@@ -80,6 +80,21 @@ class PushNotificationsInteractorTests: CoreTestCase {
         )
     }
 
+    func test_userDidLogin_whenParentOpensViewOfChild_shouldNotSubscribe() {
+        let childAPI = API(loginSession.childView(of: .make(id: "42")))
+        let noRequest = expectation(description: "no request")
+        noRequest.isInverted = true
+        childAPI.mock(PostCommunicationChannelRequest(pushToken: deviceToken)) { _ in
+            noRequest.fulfill()
+            return (nil, nil, nil)
+        }
+
+        pushNotificationsInteractor.userDidLogin(api: childAPI)
+        pushNotificationsInteractor.applicationDidRegisterForPushNotifications(deviceToken: deviceToken)
+
+        wait(for: [noRequest], timeout: 0.5)
+    }
+
     func testNotSubscribesAgainIfDeviceTokenAndLoginSessionNotChanged() {
         // GIVEN
         let postsPushNotificationRequest = expectation(description: "postsPushNotificationRequest")

@@ -89,9 +89,10 @@ struct SideMenuBottomSection: View {
 
             if env.currentSession?.isFakeStudent != true {
                 Button {
-                    guard let delegate = self.env.loginDelegate else { return }
+                    let dashboard = dashboard
                     env.router.dismiss(controller) {
-                        delegate.changeUser()
+                        let view = ChangeUserView(viewModel: ChangeUserViewModel(env: env))
+                        env.router.show(CoreHostingController(view, env: env), from: dashboard, options: .modal(embedInNav: true))
                     }
                 } label: {
                     SideMenuItem(id: "changeUser", image: .userLine, title: Text("Change User", bundle: .core))

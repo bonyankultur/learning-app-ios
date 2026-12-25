@@ -68,7 +68,9 @@ public class PushNotificationsInteractor {
     ) {
         guard
             let loginSession = api.loginSession,
-            !loginSession.isFakeStudent
+            !loginSession.isFakeStudent,
+            // The parent's phone gets no notices of the child whose view is open.
+            !loginSession.isChildView
         else {
             return
         }

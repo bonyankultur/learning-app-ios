@@ -29,6 +29,8 @@ import WidgetKit
 enum LoginError: Error {
     case loggedOut
     case unauthorized
+    /// The server did not let the parent in as the child.
+    case childViewRefused
 }
 
 @UIApplicationMain
@@ -324,6 +326,11 @@ extension StudentAppDelegate {
 
     private func mapSetupError(error: Error, session: LoginSession) -> Error {
         let err = error as NSError
+        if session.isChildView {
+            if case .unauthorized? = error as? APIError { return LoginError.childViewRefused }
+            if err.domain == NSError.Constants.domain, err.code == HttpError.unauthorized { return LoginError.childViewRefused }
+            return error
+        }
         if err.domain == NSError.Constants.domain,
            err.code == HttpError.unauthorized, !session.isFakeStudent {
             userDidLogout(session: session)
@@ -337,7 +344,9 @@ extension StudentAppDelegate {
     }
 
     private func showErrorAlert(error: Error, session: LoginSession) {
-        if error is LoginError {
+        if case LoginError.childViewRefused = error {
+            ChildAccessCheck.shared.verify(session, mustLeave: true)
+        } else if error is LoginError {
             environment.router.setRootViewController(
                 isLoginTransition: false,
                 viewController: LoginNavigationController.create(
@@ -556,9 +565,13 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
     private func changeAccount(to session: LoginSession, then open: @escaping () -> Void) {
         let change = { [weak self] in
             guard let self, let window else { return }
+            openAfterLogin = (session, open)
+            if let shown = environment.currentSession, shown.isChildView, shown.original() == session {
+                // A notice of the parent opens as the parent, and the child's view is closed for good.
+                return stopActing(as: shown)
+            }
             analyticsHandler.endTracking()
             prepareForNextPerson()
-            openAfterLogin = (session, open)
             window.rootViewController?.dismiss(animated: false)
             window.rootViewController = LoadingViewController.create()
             userDidLogin(session: session.bumpLastUsedAt())
@@ -709,11 +722,47 @@ extension StudentAppDelegate: LoginDelegate {
         setup(session: session)
     }
 
+    func userDidStartActing(as session: LoginSession) {
+        analyticsHandler.endTracking()
+        showLoadingPage()
+        prepareForNextPerson()
+        userDidLogin(session: session)
+    }
+
+    func childViewDidEnd(_ session: LoginSession, isRefused: Bool) {
+        if isRefused, let parent = session.original() {
+            openAfterLogin = (parent, { [weak self] in self?.tellThatChildViewEnded(childName: session.userName) })
+        }
+        stopActing(as: session)
+    }
+
+    private func tellThatChildViewEnded(childName: String) {
+        let firstName = childName.split(separator: " ").first.map(String.init) ?? childName
+        let alert = UIAlertController(
+            title: String(localized: "You are back in your account", bundle: .core),
+            message: String.localizedStringWithFormat(String(localized: "You can no longer open the app as %@.", bundle: .core), firstName),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: String(localized: "OK", bundle: .core), style: .default))
+        environment.topViewController?.present(alert, animated: true)
+    }
+
+    private func showLoadingPage() {
+        window?.rootViewController?.dismiss(animated: false)
+        window?.rootViewController = LoadingViewController.create()
+    }
+
     func userDidStopActing(as session: LoginSession) {
         analyticsHandler.endTracking()
         LoginSession.remove(session)
         guard environment.currentSession == session else { return }
-        PushNotificationsInteractor.shared.unsubscribeFromCanvasPushNotifications()
+        if session.isChildView {
+            // The parent comes next, and the push registration on this phone is the parent's own.
+            showLoadingPage()
+            prepareForNextPerson()
+        } else {
+            PushNotificationsInteractor.shared.unsubscribeFromCanvasPushNotifications()
+        }
         UNUserNotificationCenter.current().setBadgeCount(0)
         environment.userDidLogout(session: session)
         CoreWebView.stopCookieKeepAlive()
@@ -721,9 +770,15 @@ extension StudentAppDelegate: LoginDelegate {
     }
 
     func userDidLogout(session: LoginSession) {
+        // The child's view uses the parent's key. A logout would delete it on the server, and the parent with it.
+        if session.isChildView, session.original() != nil {
+            return stopActing(as: session)
+        }
         analyticsHandler.endTracking()
         shouldSetK5StudentView = false
         let wasCurrent = environment.currentSession == session
+        // A child's view that is still saved here has the same key, and it ends with it.
+        LoginSession.sessions.filter { $0.original(in: [session]) != nil }.forEach { LoginSession.remove($0) }
         API(session).makeRequest(DeleteLoginOAuthRequest(), refreshToken: false) { _, _, _ in }
         userDidStopActing(as: session)
         if wasCurrent { changeUser() }

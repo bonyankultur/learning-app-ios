@@ -64,6 +64,10 @@ public class API {
                     }
                 }
 
+                if response?.isUnauthorized == true, let session = self?.loginSession, session.isChildView {
+                    ChildAccessCheck.shared.verify(session)
+                }
+
                 // If the request is rejected due to the rate limit being exhausted we retry and hope that the quota is restored in the meantime
                 if let retrialTime = response?.retrialTimeOnRateLimitExceeded(responseData: data) {
                     DispatchQueue.main.asyncAfter(deadline: retrialTime) { [weak self] in
