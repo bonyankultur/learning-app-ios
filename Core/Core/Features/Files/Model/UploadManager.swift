@@ -302,6 +302,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             context.delete(files)
             try? context.save()
         }
+        removeNoticeIfAllHasArrived(of: File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader))
     }
 
     /**
@@ -418,6 +419,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                 if let userID = file.userID, let batchID = file.batchID {
                                     self.delete(userID: userID, batchID: batchID, in: self.context)
                                 }
+                                self.removeNoticeIfAllHasArrived(of: user)
 
                                 Analytics.shared.logSubmission(
                                     .phase(.succeeded, .fileUpload, attempt),
@@ -428,7 +430,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                 self.localNotifications.sendCompletedNotification(
                                     courseID: courseID,
                                     assignmentID: assignmentID,
-                                    assignmentName: self.assignmentName(id: assignmentID)
+                                    assignmentName: self.assignmentName(id: assignmentID),
+                                    of: self.account(of: user)
                                 )
                             }
                         }
@@ -466,6 +469,31 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         }
         // This saves the other files too, and sends one notice for all of them.
         complete(file: submittedFile, error: error, step: .submission)
+    }
+
+    // MARK: - Notice of a failed hand-in
+
+    /// The name is only known if the account is still on the phone.
+    private func account(of user: File.User) -> LoginSession {
+        LoginSession.sessions.first { user == $0 }
+            ?? environment.currentSession.flatMap { user == $0 ? $0 : nil }
+            ?? LoginSession(baseURL: user.baseURL, masquerader: user.masquerader, userID: user.id, userName: "")
+    }
+
+    private func removeNoticeIfAllHasArrived(of user: File.User) {
+        let owner = account(of: user)
+        let hasFailedHandIn = context.performAndWait {
+            let files: [File] = context.fetch(NSPredicate(
+                format: "%K == %@ AND %K != nil",
+                #keyPath(File.userID), user.id,
+                #keyPath(File.uploadError)
+            ))
+            return files.contains { file in
+                guard let fileUser = file.user, case .submission? = file.context else { return false }
+                return fileUser == owner
+            }
+        }
+        if !hasFailedHandIn { localNotifications.removeFailedNotification(of: owner) }
     }
 
     private func announceFileUploadStatus(
@@ -538,7 +566,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     localNotifications.sendFailedNotification(
                         courseID: courseID,
                         assignmentID: assignmentID,
-                        assignmentName: assignmentName(id: assignmentID)
+                        of: file.user.map(account)
                     )
                 } else {
                     localNotifications.sendFailedNotification()

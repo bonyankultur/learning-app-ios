@@ -39,7 +39,7 @@ enum PushNotice: String, CaseIterable {
 
 /// Whose notice it is. One phone can hold the accounts of a whole family, and a page must not open for the wrong person.
 ///
-/// A push holds no number of a person. It has the number of the account's push channel, which the server gave when the phone registered.
+/// A notice of the phone itself names the account. A push holds no number of a person. It has the number of the account's push channel, which the server gave when the phone registered.
 public enum PushNoticeOwner: Equatable {
     case shownPerson
     case otherAccount(LoginSession)
@@ -47,6 +47,7 @@ public enum PushNoticeOwner: Equatable {
     case notOnThisPhone
 
     static let channelsKey = "PushNoticeOwner.channels"
+    static let accountKey = "PushNoticeOwner.account"
 
     /// - parameters:
     ///   - shown: The account on the screen, or nil on the login page.
@@ -56,12 +57,14 @@ public enum PushNoticeOwner: Equatable {
         sessions: Set<LoginSession> = LoginSession.sessions,
         defaults: UserDefaults = .standard
     ) {
-        // The phone's own reminders name no channel. They open as before.
-        guard let channel = userInfo["channel"] as? String else {
+        let account = userInfo[Self.accountKey] as? String
+        let channel = userInfo["channel"] as? String
+        // The phone's own reminders name neither. They open as before.
+        guard account != nil || channel != nil else {
             self = .shownPerson
             return
         }
-        let owner = defaults.dictionary(forKey: Self.channelsKey)?[channel] as? String
+        let owner = account ?? channel.flatMap { defaults.dictionary(forKey: Self.channelsKey)?[$0] as? String }
         if let shown, shown.uniqueID == owner {
             self = .shownPerson
         } else {
