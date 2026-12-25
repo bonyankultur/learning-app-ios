@@ -26,7 +26,7 @@ final class PDFFindSessionTests: CoreTestCase {
 
     func test_ranges_withArabic_shouldFindWordsAsTyped() {
         // WHEN the text has vowel signs and shadda
-        XCTAssertEqual(matches(of: "كتاب", in: "قَرَأَ الكِتَابَ"), ["كِتَاب"])
+        XCTAssertEqual(matches(of: "كتاب", in: "قَرَأَ الكِتَابَ"), ["كِتَابَ"])
         XCTAssertEqual(matches(of: "معلم", in: "المُعَلِّم"), ["مُعَلِّم"])
 
         // WHEN the query has vowel signs and the text has none
@@ -43,11 +43,17 @@ final class PDFFindSessionTests: CoreTestCase {
         XCTAssertEqual(matches(of: "احمد", in: "أحمد"), ["أحمد"])
         XCTAssertEqual(matches(of: "أيمان", in: "إيمان"), ["إيمان"])
         XCTAssertEqual(matches(of: "القران", in: "ٱلقرآن"), ["ٱلقرآن"])
+
+        // WHEN the last ya has no dots
+        XCTAssertEqual(matches(of: "في", in: "فى"), ["فى"])
     }
 
     func test_ranges_withSwedish_shouldKeepLettersApart() {
         XCTAssertEqual(matches(of: "för", in: "for för FÖR"), ["för", "FÖR"])
         XCTAssertEqual(matches(of: "a", in: "å ä"), [])
+
+        // WHEN the file stores the letter and its dots as two signs
+        XCTAssertEqual(matches(of: "för", in: "fo\u{0308}r"), ["fo\u{0308}r"])
     }
 
     func test_ranges_whenWordsAreOnTwoLines_shouldFindThem() {
@@ -64,7 +70,12 @@ final class PDFFindSessionTests: CoreTestCase {
         let pdfView = PDFView(frame: CGRect(x: 0, y: 0, width: 300, height: 400))
         pdfView.document = try makeDocument(pages: ["some word", "other", "word and word"])
         let updated = expectation(description: "updated")
-        let testee = PDFFindSession(pdfView: pdfView) { updated.fulfill() }
+        updated.assertForOverFulfill = false
+        var updateCount = 0
+        let testee = PDFFindSession(pdfView: pdfView) {
+            updateCount += 1
+            updated.fulfill()
+        }
 
         testee.performSearch(query: "word", options: nil)
         wait(for: [updated], timeout: 5)
@@ -75,6 +86,9 @@ final class PDFFindSessionTests: CoreTestCase {
 
         testee.highlightNextResult(in: .backward)
         XCTAssertEqual(testee.highlightedResultIndex, 2)
+        XCTAssertEqual(updateCount, 2)
+        XCTAssertEqual(pdfView.highlightedSelections?.last?.color, .systemOrange)
+        XCTAssertEqual(pdfView.highlightedSelections?.first?.color, .systemYellow)
 
         testee.highlightNextResult(in: .forward)
         XCTAssertEqual(testee.highlightedResultIndex, 0)
