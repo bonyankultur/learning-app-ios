@@ -108,6 +108,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         XCTAssertEqual(alert.actions.count, 1)
         let okAction = try XCTUnwrap(alert.actions.first as? AlertAction)
         XCTAssertEqual(okAction.title, "Log In")
+        XCTAssertEqual(alert.preferredAction, okAction)
         XCTAssertEqual(okAction.style, .default)
 
         // WHEN - User taps on OK button
