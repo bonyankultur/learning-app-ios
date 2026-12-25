@@ -275,14 +275,26 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         if isMediaRecording {
             submitMediaRecording(controller)
         } else {
-            let context = FileUploadContext
-                .submission(
-                    courseID: assignment.courseID,
-                    assignmentID: assignment.id,
-                    comment: nil,
-                    attempt: assignment.upcomingAttempt
-                )
-            uploadManager.upload(batch: self.batchID, to: context)
+            uploadManager.upload(batch: batchID, to: uploadContext(for: assignment))
+        }
+    }
+
+    private func uploadContext(for assignment: Assignment) -> FileUploadContext {
+        .submission(
+            courseID: assignment.courseID,
+            assignmentID: assignment.id,
+            comment: nil,
+            attempt: assignment.upcomingAttempt
+        )
+    }
+
+    /// Uploads the files only if the server does not have them any more.
+    private func submitAgain(_ controller: FilePickerViewController, file: File) {
+        guard let assignment, !isMediaRecording else { return submit(controller) }
+        uploadManager.hasServerAllFiles(ofWorkOf: file) { [weak self, weak controller] hasAllFiles in
+            guard let self, let controller else { return }
+            guard hasAllFiles else { return submit(controller) }
+            uploadManager.retry(batchID: batchID, to: uploadContext(for: assignment))
         }
     }
 
@@ -324,7 +336,7 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
             guard let self, let controller else { return }
             switch answer {
             case .hasArrived: env.router.dismiss(controller)
-            case .isMissing: submit(controller)
+            case .isMissing: submitAgain(controller, file: file)
             case .noAnswer: sayNotPossibleNow(on: controller)
             }
         }

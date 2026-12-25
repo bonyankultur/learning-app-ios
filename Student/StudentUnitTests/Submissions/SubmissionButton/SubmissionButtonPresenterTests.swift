@@ -322,12 +322,12 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(uploadManager.uploadWasCalled, false)
         XCTAssertEqual(filePicker.files.count, 1)
 
-        // WHEN the server has another one
+        // WHEN the server has another one, and the file is gone there
         api.mock(request, value: .make(submission: .make(attachments: [.make(id: "8")])))
+        api.mock(GetFileRequest(context: nil, fileID: "7", include: []), error: NSError.internalError())
         presenter.retry(filePicker)
-        drainMainQueue()
         // THEN
-        XCTAssertEqual(uploadManager.uploadWasCalled, true)
+        waitUntil(5, shouldFail: true) { uploadManager.uploadWasCalled }
 
         // WHEN the server has it
         uploadManager.uploadWasCalled = false
@@ -337,6 +337,35 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         // THEN
         XCTAssertEqual(uploadManager.uploadWasCalled, false)
         XCTAssertEqual(router.dismissed, filePicker)
+    }
+
+    func test_retry_whenServerStillHasTheFile_shouldHandItInWithoutAnotherUpload() throws {
+        let url = URL.Directories.temporary.appendingPathComponent("SubmissionButtonPresenterTests-refused.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        let file = try uploadManager.add(url: url, batchID: presenter.batchID)
+        file.context = .submission(courseID: "1", assignmentID: "1", comment: nil, attempt: 1)
+        file.id = "7"
+        file.uploadError = "some error"
+        try databaseClient.save()
+        filePicker.files.refresh()
+        api.mock(GetAssignmentRequest(courseID: "1", assignmentID: "1", include: [.submission]), value: .make(submission: nil))
+        api.mock(GetFileRequest(context: nil, fileID: "7", include: []), value: .make(id: "7"))
+        var isHandedIn = false
+        let submission = CreateSubmissionRequest.Body.Submission(
+            text_comment: nil,
+            group_comment: nil,
+            submission_type: .online_upload,
+            file_ids: ["7"]
+        )
+        api.mock(CreateSubmissionRequest(context: .course("1"), assignmentID: "1", body: .init(submission: submission))) { _ in
+            isHandedIn = true
+            return (.make(), nil, nil)
+        }
+
+        presenter.retry(filePicker)
+
+        waitUntil(10, shouldFail: true) { isHandedIn }
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
     }
 
     func testRetryFileUpload() {

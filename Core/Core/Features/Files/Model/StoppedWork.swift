@@ -250,6 +250,30 @@ extension UploadManager {
     }
 }
 
+extension UploadManager {
+
+    /// After a refused hand-in, the server can still have the files. A second upload would give them another name there. But a hand-in
+    /// without one of them would not be complete, so each file must be there.
+    public func hasServerAllFiles(ofWorkOf file: File, completion: @escaping (Bool) -> Void) {
+        guard let batchID = file.batchID, let user = file.user else { return completion(false) }
+        let files: [File] = viewContext.fetch(predicate(user: user, batchID: batchID))
+        guard !files.isEmpty, files.isAllUploaded else { return completion(false) }
+
+        let group = DispatchGroup()
+        var isComplete = true
+        for fileID in files.compactMap({ $0.id }) {
+            group.enter()
+            environment.api.makeRequest(GetFileRequest(context: nil, fileID: fileID, include: [])) { answer, _, error in
+                performUIUpdate {
+                    if answer == nil || error != nil { isComplete = false }
+                    group.leave()
+                }
+            }
+        }
+        group.notify(queue: .main) { completion(isComplete) }
+    }
+}
+
 /// Sends the work that stopped because the login had ended, when the person has logged in again.
 public final class StoppedWorkSender {
     private let env: AppEnvironment
