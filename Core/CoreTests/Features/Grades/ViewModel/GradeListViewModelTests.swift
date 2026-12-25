@@ -227,6 +227,29 @@ class GradeListViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.state, .data(gradeListData))
     }
 
+    func test_retry_whenServerAnswersAgain_shouldShowThatItLoadsAndThenTheGrades() {
+        let interactor = GradeListInteractorErrorMock()
+        let testee = makeViewModel(interactor: interactor)
+        XCTAssertEqual(testee.state, .error)
+        interactor.answer = gradeListData
+        var states: [GradeListViewModel.ViewState] = []
+        let subscription = testee.$state.dropFirst().sink { states.append($0) }
+
+        testee.retry()
+
+        XCTAssertEqual(states.first, .initialLoading)
+        XCTAssertEqual(states.last, .data(gradeListData))
+        subscription.cancel()
+    }
+
+    func test_retry_whenThereIsStillNoAnswer_shouldShowTheErrorAgain() {
+        let testee = makeViewModel(interactor: GradeListInteractorErrorMock())
+
+        testee.retry()
+
+        XCTAssertEqual(testee.state, .error)
+    }
+
     private func makeViewModel(interactor: GradeListInteractor) -> GradeListViewModel {
         GradeListViewModel(
             interactor: interactor,
@@ -239,8 +262,21 @@ class GradeListViewModelTests: CoreTestCase {
 
 private extension GradeListViewModelTests {
     class GradeListInteractorErrorMock: GradeListInteractor {
+        /// Nil as long as the server does not answer.
+        var answer: GradeListData?
+
         func loadBaseData(ignoreCache: Bool) -> AnyPublisher<GradeListGradingPeriodData, any Error> {
-            Fail(error: NSError.instructureError("")).eraseToAnyPublisher()
+            guard answer != nil else {
+                return Fail(error: NSError.instructureError("")).eraseToAnyPublisher()
+            }
+            let result = GradeListGradingPeriodData(
+                course: .save(.make(), in: singleSharedTestDatabase.viewContext),
+                currentlyActiveGradingPeriodID: nil,
+                gradingPeriods: []
+            )
+            return Just(result)
+                .setFailureType(to: Error.self)
+                .eraseToAnyPublisher()
         }
 
         var courseID: String { "" }
@@ -250,7 +286,12 @@ private extension GradeListViewModelTests {
             gradingPeriodID: String?,
             ignoreCache: Bool
         ) -> AnyPublisher<Core.GradeListData, Error> {
-            Fail(error: NSError.instructureError("")).eraseToAnyPublisher()
+            guard let answer else {
+                return Fail(error: NSError.instructureError("")).eraseToAnyPublisher()
+            }
+            return Just(answer)
+                .setFailureType(to: Error.self)
+                .eraseToAnyPublisher()
         }
 
         func updateGradingPeriod(id _: String?) {}

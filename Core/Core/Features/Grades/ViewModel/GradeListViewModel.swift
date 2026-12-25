@@ -172,6 +172,12 @@ public final class GradeListViewModel: ObservableObject {
         isOnScreen = false
     }
 
+    /// For the button of the error. The page shows that it loads.
+    func retry() {
+        state = .initialLoading
+        loadBaseDataAndGrades(ignoreCache: true, isInitialLoad: true)
+    }
+
     private func refreshIfOld() {
         guard !isLoading else { return }
         if let lastAnswer, lastAnswer.addingTimeInterval(60) >= Clock.now { return }
