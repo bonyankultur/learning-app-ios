@@ -127669,6 +127669,16 @@
         }
       }
     },
+    "Do you want to delete what is not handed in?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du ta bort det som inte är inlämnat?"
+          }
+        }
+      }
+    },
     "Does Not Repeat" : {
       "localizations" : {
         "ar" : {
@@ -353848,6 +353858,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提交"
+          }
+        }
+      }
+    },
+    "Submit anyway" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lämna in ändå"
           }
         }
       }

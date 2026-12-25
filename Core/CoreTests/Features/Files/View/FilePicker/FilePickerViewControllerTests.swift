@@ -21,6 +21,7 @@ import TestsFoundation
 import VisionKit
 import XCTest
 import PhotosUI
+import QuickLook
 
 class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate {
     var cancelled = false
@@ -179,6 +180,72 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         (alert?.actions[1] as? AlertAction)?.handler?(AlertAction())
 
         XCTAssertEqual((UploadManager.shared as? MockUploadManager)?.cancelWasCalled, true)
+    }
+
+    // MARK: - Work that did not go out
+
+    func test_failedFiles_shouldBeDeletedOnlyAfterQuestion() throws {
+        try showFailedFile(error: "some error")
+
+        // WHEN
+        try tap(toolbarItem: 0, title: "Delete")
+        // THEN
+        XCTAssertEqual(cancelled, false)
+
+        // WHEN
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.actions.map(\.title), ["Cancel", "Delete"])
+        let action = try XCTUnwrap(alert.actions.last as? AlertAction)
+        action.handler?(action)
+        // THEN
+        XCTAssertEqual(cancelled, true)
+    }
+
+    func test_keptHandIn_whenThereIsNewerOne_shouldOfferToSendItAnyway() throws {
+        try showFailedFile(error: KeptReason.newerSubmission.text)
+
+        XCTAssertEqual(cell?.subtitleLabel.text, "There is a newer submission for this assignment.")
+        try tap(toolbarItem: 2, title: "Submit anyway")
+        XCTAssertEqual(retried, true)
+    }
+
+    func test_keptHandIn_whenAssignmentIsClosed_shouldNotOfferToSendIt() throws {
+        try showFailedFile(error: KeptReason.closedAssignment.text)
+
+        XCTAssertEqual(cell?.subtitleLabel.text, "This assignment takes no more submissions.")
+        XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete"])
+    }
+
+    func test_keptHandIn_whenPersonTapsTheFile_shouldOpenIt() throws {
+        let file = try showFailedFile(error: KeptReason.closedAssignment.text)
+
+        controller.tableView(controller.tableView, didSelectRowAt: IndexPath(row: 0, section: 0))
+
+        let preview = try XCTUnwrap(router.presented as? QLPreviewController)
+        XCTAssertEqual(controller.numberOfPreviewItems(in: preview), 1)
+        XCTAssertEqual(controller.previewController(preview, previewItemAt: 0) as? URL, file.localFileURL)
+    }
+
+    private var cell: FilePickerCell? {
+        controller.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? FilePickerCell
+    }
+
+    private func tap(toolbarItem index: Int, title: String) throws {
+        let item = try XCTUnwrap(controller.toolbarItems?[index])
+        XCTAssertEqual(item.title, title)
+        _ = item.target?.perform(item.action)
+    }
+
+    @discardableResult
+    private func showFailedFile(error: String) throws -> File {
+        let url = URL.Directories.temporary.appendingPathComponent("FilePickerViewControllerTests-failed.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        let file = try UploadManager.shared.add(url: url, batchID: batchID)
+        file.uploadError = error
+        try UploadManager.shared.viewContext.save()
+        controller.delegate = self
+        controller.view.layoutIfNeeded()
+        return file
     }
 
     // MARK: - Fault of a hand-in
