@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import UIKit
 
 public class AnnouncementListViewController: ScreenViewTrackableViewController, ColoredNavViewProtocol, ErrorViewController {
@@ -35,6 +36,8 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
     public lazy var screenViewTrackingParameters = ScreenViewTrackingParameters(eventName: "\(context.pathComponent)/announcements")
 
     var selectedFirstTopic: Bool = false
+    private var shownIDs: [String] = []
+    private var subscriptions = Set<AnyCancellable>()
 
     lazy var colors = env.subscribe(GetCustomColors()) { [weak self] in
         self?.updateNavBar()
@@ -91,12 +94,26 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
         if context.contextType != .group {
             featureFlags.refresh()
         }
+
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard self?.viewIfLoaded?.window != nil else { return }
+                self?.refreshIfOld()
+            }
+            .store(in: &subscriptions)
     }
 
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         tableView.selectRow(at: nil, animated: false, scrollPosition: .none)
         navigationController?.navigationBar.useContextColor(color)
+        refreshIfOld()
+    }
+
+    private func refreshIfOld() {
+        guard !topics.pending, topics.isOlderThanAMinute else { return }
+        topics.exhaust()
     }
 
     @objc func refresh() {
@@ -132,8 +149,13 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
     func update() {
         loadingView.isHidden = topics.state != .loading || refreshControl.isRefreshing
         emptyView.isHidden = topics.state != .empty
-        errorView.isHidden = topics.state != .error
-        tableView.reloadData()
+        // Saved announcements are better than an error.
+        errorView.isHidden = !topics.hasOnlyError
+        tableView.reloadData(
+            rowID: { shownIDs[safeIndex: $0.row] },
+            update: { shownIDs = topics.all.map { $0.id } },
+            newPath: { id in shownIDs.firstIndex(of: id).map { IndexPath(row: $0, section: 0) } }
+        )
 
         if !selectedFirstTopic, topics.state != .loading, let id = topics.first?.id {
             let url = "/\(context.pathComponent)/announcements/\(id)"

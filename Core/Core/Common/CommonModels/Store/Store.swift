@@ -70,11 +70,8 @@ public class Store<U: UseCase>: NSObject, NSFetchedResultsControllerDelegate, Ob
 
     /// The last answer of the server came more than a minute ago, or never. A page that stays open asks again then.
     public var isOlderThanAMinute: Bool {
-        guard let cacheKey = useCase.cacheKey else { return true }
-        let predicate = NSPredicate(format: "%K == %@", #keyPath(TTL.key), cacheKey)
-        let cache: TTL? = frc.managedObjectContext.fetch(predicate).first
-        guard let lastRefresh = cache?.lastRefresh else { return true }
-        return lastRefresh.addingTimeInterval(60) < Clock.now
+        guard let lastAnswer = useCase.lastAnswer(in: frc.managedObjectContext) else { return true }
+        return lastAnswer.addingTimeInterval(60) < Clock.now
     }
 
     public private(set) var pending: Bool = false

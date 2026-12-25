@@ -52,4 +52,43 @@ extension UITableView {
             register(type, forHeaderFooterViewReuseIdentifier: String(describing: T.self))
         }
     }
+
+    /// Reloads the table for a new answer, which can have more or fewer rows. The rows on the screen keep their place, and the marked row stays marked.
+    /// - parameters:
+    ///   - rowID: The id of a row that the table has now.
+    ///   - update: Changes the ids to those of the new rows.
+    ///   - newPath: The place of a row after the update. Nil if it is gone.
+    func reloadData<RowID>(rowID: (IndexPath) -> RowID?, update: () -> Void, newPath: (RowID) -> IndexPath?) {
+        let selectedRow = indexPathForSelectedRow.flatMap(rowID)
+        var visibleRows: [(id: RowID, distance: CGFloat)] = []
+        // At the top of the list, new rows can come into view.
+        if contentOffset.y > -adjustedContentInset.top {
+            for indexPath in indexPathsForVisibleRows ?? [] {
+                guard let id = rowID(indexPath) else { continue }
+                visibleRows.append((id: id, distance: rectForRow(at: indexPath).minY - contentOffset.y))
+            }
+        }
+
+        update()
+        reloadData()
+
+        if let selectedRow, let selectedPath = newPath(selectedRow) {
+            selectRow(at: selectedPath, animated: false, scrollPosition: .none)
+        }
+        for row in visibleRows {
+            guard let path = newPath(row.id) else { continue }
+            keepRow(at: path, distance: row.distance)
+            break
+        }
+    }
+
+    private func keepRow(at indexPath: IndexPath, distance: CGFloat) {
+        layoutIfNeeded()
+        let top = -adjustedContentInset.top
+        let bottom = max(top, contentSize.height + adjustedContentInset.bottom - bounds.height)
+        let offset = min(max(rectForRow(at: indexPath).minY - distance, top), bottom)
+        if abs(offset - contentOffset.y) > 1 {
+            contentOffset.y = offset
+        }
+    }
 }

@@ -218,46 +218,17 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
         refresh()
     }
 
-    /// A new answer can have more or fewer rows. The rows on the screen keep their place, and the row that is open beside the list stays marked.
     private func reloadTable() {
-        let selectedRow = tableView.indexPathForSelectedRow.flatMap { shownRow(at: $0) }
-        let visibleRows = visibleRowsIfScrolled()
-
-        shownRows = isPageDisabled ? [] : modules.all.map { module in
-            let itemIDs: [String?] = module.items.isEmpty ? [nil] : module.items.map { $0.id }
-            return itemIDs.map { RowID(moduleID: module.id, itemID: $0) }
-        }
-        tableView.reloadData()
-
-        if let selectedRow, let selectedPath = indexPath(of: selectedRow) {
-            tableView.selectRow(at: selectedPath, animated: false, scrollPosition: .none)
-        }
-        for row in visibleRows {
-            guard let newPath = indexPath(of: row.id) else { continue }
-            keepRow(at: newPath, distance: row.distance)
-            break
-        }
-    }
-
-    /// The rows on the screen, each with its distance from the top. Empty at the top of the list, where new rows can come into view.
-    private func visibleRowsIfScrolled() -> [(id: RowID, distance: CGFloat)] {
-        guard tableView.contentOffset.y > -tableView.adjustedContentInset.top else { return [] }
-        var rows: [(id: RowID, distance: CGFloat)] = []
-        for indexPath in tableView.indexPathsForVisibleRows ?? [] {
-            guard let id = shownRow(at: indexPath) else { continue }
-            rows.append((id: id, distance: tableView.rectForRow(at: indexPath).minY - tableView.contentOffset.y))
-        }
-        return rows
-    }
-
-    private func keepRow(at indexPath: IndexPath, distance: CGFloat) {
-        tableView.layoutIfNeeded()
-        let top = -tableView.adjustedContentInset.top
-        let bottom = max(top, tableView.contentSize.height + tableView.adjustedContentInset.bottom - tableView.bounds.height)
-        let offset = min(max(tableView.rectForRow(at: indexPath).minY - distance, top), bottom)
-        if abs(offset - tableView.contentOffset.y) > 1 {
-            tableView.contentOffset.y = offset
-        }
+        tableView.reloadData(
+            rowID: { shownRow(at: $0) },
+            update: {
+                shownRows = isPageDisabled ? [] : modules.all.map { module in
+                    let itemIDs: [String?] = module.items.isEmpty ? [nil] : module.items.map { $0.id }
+                    return itemIDs.map { RowID(moduleID: module.id, itemID: $0) }
+                }
+            },
+            newPath: { indexPath(of: $0) }
+        )
     }
 
     private func shownRow(at indexPath: IndexPath) -> RowID? {

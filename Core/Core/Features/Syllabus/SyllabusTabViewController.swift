@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import UIKit
 import SwiftUI
 
@@ -25,6 +26,9 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
     public var color: UIColor?
     public private(set) var env = AppEnvironment.shared
     private var context: Context?
+    private var subscriptions = Set<AnyCancellable>()
+    /// What the menu shows now, so that an answer without a change does not disturb a person who reads.
+    private var shownPages: (viewControllers: [UIViewController], color: String?)?
 
     /// The name of this page in a class. The server has one name for all, and a class has no syllabus.
     public static var homeroomTitle: String { String(localized: "Important Info", bundle: .core) }
@@ -88,28 +92,42 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         view.backgroundColor = UIColor.backgroundLightest
         emptyPandaViewController.view.backgroundColor = .backgroundLightest
         load()
+
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard self?.viewIfLoaded?.window != nil else { return }
+                self?.refreshIfOld()
+            }
+            .store(in: &subscriptions)
     }
 
+    /// A teacher can change the syllabus at any time. So the page asks the server each time it opens, and shows the saved text until the answer comes.
     private func load() {
-        settings.refresh()
+        settings.refresh(force: true)
         colors.refresh()
-        course.refresh()
+        course.refresh(force: true)
         permissions.refresh()
+    }
+
+    private func refreshIfOld() {
+        guard !course.pending, !settings.pending, course.isOlderThanAMinute else { return }
+        load()
     }
 
     open override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        refreshIfOld()
         if #unavailable(iOS 26) {
             navigationController?.navigationBar.useContextColor(color)
         }
     }
 
     func update() {
-        guard !colors.pending,
-              !course.pending,
-              !permissions.pending,
-              !settings.pending
-        else { return }
+        // A saved course can be without its text, as the list of courses does not have it. So only a saved text does not wait for the answer.
+        let hasSavedText = course.first?.syllabusBody?.isEmpty == false && settings.first != nil
+        let isPending = colors.pending || course.pending || permissions.pending || settings.pending
+        guard !isPending || hasSavedText else { return }
 
         // Only the settings tell if there is a summary. Without them, a course without a syllabus text looks empty.
         let isSummaryUnknown = settings.hasOnlyError && course.first?.syllabusBody?.isEmpty != false
@@ -130,14 +148,20 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
             navigationItem.rightBarButtonItem = editButton
         }
 
-        layoutViewControllers()
-        viewControllers = []
+        var newPages: [UIViewController] = []
         if course.syllabusBody?.isEmpty == false {
-            viewControllers.append(syllabus)
+            newPages.append(syllabus)
         }
         if settings.first?.syllabusCourseSummary == true {
-            viewControllers.append(summary)
+            newPages.append(summary)
         }
+        if let shownPages, shownPages.color == color?.hexString, shownPages.viewControllers.elementsEqual(newPages, by: ===) {
+            return
+        }
+        shownPages = (newPages, color?.hexString)
+
+        layoutViewControllers()
+        viewControllers = newPages
         if viewControllers.isEmpty {
             addChild(emptyPandaViewController)
             emptyPandaViewController.didMove(toParent: self)

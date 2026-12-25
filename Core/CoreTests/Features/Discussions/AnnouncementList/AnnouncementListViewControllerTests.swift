@@ -195,13 +195,87 @@ class AnnouncementListViewControllerTests: CoreTestCase {
         XCTAssertEqual(cell?.titleLabel.text, "Study group tomorrow")
         XCTAssertEqual(cell?.dateLabel.text, TestConstants.date20201103.dateTimeString)
 
+        // A failed refresh keeps the saved rows
         api.mock(controller.topics, error: NSError.internalError())
         controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
+
+        api.mock(controller.topics, value: [])
+        controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.emptyView.isHidden, false)
+    }
+
+    func test_error_whenNothingIsSaved_shouldShowErrorViewUntilNextAnswer() {
+        api.mock(controller.topics, error: NSError.internalError())
+        controller.view.layoutIfNeeded()
         XCTAssertEqual(controller.errorView.isHidden, false)
 
         api.mock(controller.topics, value: [])
         controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(controller.errorView.isHidden, true)
         XCTAssertEqual(controller.emptyView.isHidden, false)
+    }
+
+    // MARK: - Saved list
+
+    func test_viewDidLoad_whenListIsSaved_shouldShowItUntilNewAnswerComes() {
+        openPageWithSavedList()
+        let request = api.mock(controller.topics, value: [makeTopic(id: "2"), makeTopic(id: "1")])
+        request.suspend()
+
+        // WHEN the page opens again
+        controller = AnnouncementListViewController.create(context: .course("1"), env: environment)
+        controller.view.layoutIfNeeded()
+        // THEN it asks the server and shows the saved list
+        XCTAssertEqual(request.queue.count, 1)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
+        XCTAssertEqual(controller.loadingView.isHidden, true)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+
+        // WHEN a row is marked and the answer has a new row above it
+        controller.tableView.selectRow(at: IndexPath(row: 0, section: 0), animated: false, scrollPosition: .none)
+        request.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 2)
+        XCTAssertEqual(controller.tableView.indexPathForSelectedRow, IndexPath(row: 1, section: 0))
+    }
+
+    func test_viewWillAppear_shouldAskAgainWhenListIsOlderThanAMinute() {
+        openPageWithSavedList()
+        let request = api.mock(controller.topics, value: [])
+        request.suspend()
+
+        // WHEN the list is new
+        controller.viewWillAppear(false)
+        // THEN
+        XCTAssertEqual(request.queue.count, 0)
+
+        // WHEN it is old, and the page appears two times before the answer
+        Clock.mockNow(TestConstants.date20220101.addingTimeInterval(90))
+        controller.viewWillAppear(false)
+        controller.viewWillAppear(false)
+        // THEN
+        XCTAssertEqual(request.queue.count, 1)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
+    }
+
+    // MARK: - Private helpers
+
+    private func makeTopic(id: String) -> APIDiscussionTopic {
+        .make(
+            html_url: URL(string: "/courses/1/announcements/" + id),
+            id: ID(id),
+            subscription_hold: "topic_is_announcement",
+            title: "title " + id
+        )
+    }
+
+    private func openPageWithSavedList() {
+        api.mock(controller.topics, value: [makeTopic(id: "1")])
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
     }
 }

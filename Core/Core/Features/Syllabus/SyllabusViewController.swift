@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import UIKit
 import SwiftUI
 
@@ -25,6 +26,9 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     public private(set) var env = AppEnvironment.shared
     public let refreshControl = UIRefreshControl()
     public var webView = CoreWebView(features: [])
+    /// The text on the screen. The same text again would only move a person who reads back to the top.
+    private var shownHTML: String?
+    private var subscriptions = Set<AnyCancellable>()
 
     public lazy var courses = env.subscribe(GetCourse(courseID: courseID)) { [weak self] in
         self?.update()
@@ -53,21 +57,41 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
         webView.resetEnvironment(env) { [weak self] in
             self?.refreshAfterViewIsReady()
         }
+
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard self?.viewIfLoaded?.window != nil else { return }
+                self?.refreshIfOld()
+            }
+            .store(in: &subscriptions)
+    }
+
+    open override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        refreshIfOld()
     }
 
     private func refreshAfterViewIsReady() {
-        courses.refresh()
+        courses.refresh(force: true)
+    }
+
+    private func refreshIfOld() {
+        guard courses.requested, !courses.pending, courses.isOlderThanAMinute else { return }
+        courses.refresh(force: true)
     }
 
     func update() {
         LoadErrorView.update(in: view, isShown: courses.hasOnlyError) { [weak self] in self?.refresh() }
-        if let html = courses.first?.syllabusBody, !html.isEmpty {
+        if let html = courses.first?.syllabusBody, !html.isEmpty, html != shownHTML {
+            shownHTML = html
             webView.loadHTMLString(html)
             webView.accessibilityIdentifier = "syllabusBody"
         }
     }
 
     @objc func refresh() {
+        shownHTML = nil
         courses.refresh(force: true) { [weak self] _ in
             self?.refreshControl.endRefreshing()
         }

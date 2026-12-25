@@ -42,6 +42,31 @@ class SyllabusSummaryViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
     }
 
+    func test_viewDidLoad_whenSummaryIsSaved_shouldShowItUntilNewAnswerComes() {
+        let event = APICalendarEvent.make(id: "1", type: .event, context_code: "course_\(courseID)")
+        api.mock(controller.course, value: .make(id: ID(courseID)))
+        api.mock(controller.summary.useCase.assignmentsRequest, value: [])
+        api.mock(controller.summary.useCase.subAssignmentsRequest, value: [])
+        api.mock(controller.summary.useCase.eventsRequest, value: [event])
+        api.mock(controller.summary.useCase.ungradedItemsRequest, value: [])
+        controller.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { controller.tableView.numberOfRows(inSection: 0) == 1 }
+        let request = api.mock(controller.summary.useCase.eventsRequest, value: [])
+        request.suspend()
+
+        // WHEN the page opens again
+        controller = SyllabusSummaryViewController.create(courseID: courseID, env: environment)
+        controller.view.layoutIfNeeded()
+        // THEN it asks the server and shows the saved summary
+        waitUntil(5, shouldFail: true) { request.queue.count == 1 }
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
+
+        // WHEN the answer comes
+        request.resume()
+        // THEN
+        waitUntil(5, shouldFail: true) { controller.tableView.numberOfRows(inSection: 0) == 0 }
+    }
+
     func testLayout() {
         let date = Date.make(year: 2020, month: 2, day: 12)
         let assignment = APICalendarEvent.make(

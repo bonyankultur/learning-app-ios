@@ -117,6 +117,43 @@ class SyllabusTabViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.menu?.numberOfItems(inSection: 0), 2)
     }
 
+    func test_viewDidLoad_whenSyllabusIsSaved_shouldShowItUntilNewAnswerComes() {
+        api.mock(controller.course, value: .make(syllabus_body: "text 1"))
+        api.mock(controller.settings, value: .make(syllabus_course_summary: false))
+        controller.view.layoutIfNeeded()
+        let request = api.mock(controller.course, value: .make(syllabus_body: "text 2"))
+        request.suspend()
+
+        // WHEN the page opens again
+        controller = SyllabusTabViewController.create(context: .course("1"), courseID: "1", env: environment)
+        controller.view.layoutIfNeeded()
+        // THEN it asks the server and shows the saved syllabus
+        XCTAssertGreaterThan(request.queue.count, 0)
+        XCTAssertEqual(controller.menu?.numberOfItems(inSection: 0), 1)
+        XCTAssertEqual(controller.viewControllers, [controller.syllabus])
+
+        // WHEN the answer comes
+        request.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(controller.course.first?.syllabusBody, "text 2")
+        XCTAssertEqual(controller.viewControllers, [controller.syllabus])
+    }
+
+    func test_viewDidLoad_whenCourseIsSavedWithoutText_shouldWaitForAnswer() {
+        Course.make(from: .make(syllabus_body: nil))
+        let request = api.mock(controller.course, value: .make(syllabus_body: "text 1"))
+        request.suspend()
+        api.mock(controller.settings, value: .make(syllabus_course_summary: false))
+
+        controller.view.layoutIfNeeded()
+        XCTAssertNil(controller.menu)
+
+        request.resume()
+        drainMainQueue()
+        XCTAssertEqual(controller.viewControllers, [controller.syllabus])
+    }
+
     func testEditNotAvailableWithoutPermission() {
         api.mock(controller.permissions, value: .make(manage_content: false, manage_course_content_edit: false))
         controller.view.layoutIfNeeded()

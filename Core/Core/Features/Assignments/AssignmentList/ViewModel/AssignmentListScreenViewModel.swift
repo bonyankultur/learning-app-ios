@@ -96,7 +96,10 @@ public class AssignmentListScreenViewModel: ObservableObject {
     }
 
     private var assignmentGroups: Store<GetAssignmentsByGroup>?
-    private var wasAssignmentGroupsUpdated: Bool = false
+    /// The grading period of the assignments in `assignmentGroups`.
+    private var loadedGradingPeriodId: String?
+    private var isOnScreen = false
+    private var hasSavedAssignments: Bool { isSaved(env.subscribe(GetAssignmentsByGroup(courseID: courseID))) }
 
     /** This is required for the router to help decide if the hybrid discussion details or the native one should be launched. */
     private lazy var featureFlags = env.subscribe(GetEnabledFeatureFlags(context: .course(courseID)))
@@ -131,16 +134,44 @@ public class AssignmentListScreenViewModel: ObservableObject {
                 env.router.route(to: url, from: controller, options: .detail)
             }
             .store(in: &subscriptions)
+
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard let self, self.isOnScreen else { return }
+                self.refreshIfOld()
+            }
+            .store(in: &subscriptions)
     }
 
     // MARK: - Functions
 
     func viewDidAppear() {
         isFilterIconSolid = isFilteringCustom || selectedGradingPeriodId != defaultGradingPeriodId
+        isOnScreen = true
+        refreshIfOld()
+    }
+
+    func viewDidDisappear() {
+        isOnScreen = false
+    }
+
+    /// Other pages save single assignments. Only an answer for this page is a list that can be on the screen while the next one loads.
+    private func isSaved(_ assignments: Store<GetAssignmentsByGroup>) -> Bool {
+        !assignments.isEmpty && assignments.useCase.lastAnswer(in: env.database.viewContext) != nil
+    }
+
+    private func refreshIfOld() {
+        guard let assignmentGroups, !assignmentGroups.pending, assignmentGroups.isOlderThanAMinute else { return }
+        assignmentGroups.refresh(force: true)
     }
 
     private func gradingPeriodsDidUpdate() {
-        if !gradingPeriods.requested || gradingPeriods.pending { return }
+        guard gradingPeriods.requested else { return }
+        if gradingPeriods.pending {
+            // Saved assignments do not wait for the grading periods, because those are saved with them.
+            guard assignmentGroups == nil, hasSavedAssignments else { return }
+        }
 
         let currentGradingPeriod = gradingPeriods.filter {
             let rightNow = Clock.now
@@ -187,22 +218,24 @@ public class AssignmentListScreenViewModel: ObservableObject {
             isFilterIconSolid = selectedGradingPeriodId != defaultGradingPeriodId || (isFilteringCustom && selectedFilterOptionsStudent != initialFilterOptionsStudent)
         }
 
+        if assignmentGroups != nil, loadedGradingPeriodId == selectedGradingPeriodId {
+            assignmentGroupsDidUpdate()
+            return
+        }
+
+        // A teacher can add an assignment at any time. So the page asks the server each time it opens, and shows the saved list until the answer comes.
+        // The answer has the assignments of all periods, so another period needs no new one.
+        let isOpening = assignmentGroups == nil
+        loadedGradingPeriodId = selectedGradingPeriodId
         assignmentGroups = env.subscribe(GetAssignmentsByGroup(courseID: courseID, gradingPeriodID: selectedGradingPeriodId)) { [weak self] in
             self?.assignmentGroupsDidUpdate()
         }
-
-        assignmentGroups?.refresh()
+        assignmentGroups?.refresh(force: isOpening)
     }
 
     private func assignmentGroupsDidUpdate() {
-        guard let assignmentGroups else { return }
-        if !assignmentGroups.requested || assignmentGroups.pending || !gradingPeriods.requested || gradingPeriods.pending { return }
-
-        if !wasAssignmentGroupsUpdated, assignmentGroups.isEmpty {
-            wasAssignmentGroupsUpdated = true
-            assignmentGroups.refresh(force: true)
-            return
-        }
+        guard let assignmentGroups, assignmentGroups.requested, gradingPeriods.requested else { return }
+        if assignmentGroups.pending || gradingPeriods.pending, !isSaved(assignmentGroups) { return }
 
         var sections: [AssignmentListSection] = []
         let allAssignments: [Assignment] = assignmentGroups

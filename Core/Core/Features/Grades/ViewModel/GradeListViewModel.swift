@@ -77,6 +77,10 @@ public final class GradeListViewModel: ObservableObject {
     private let scheduler: AnySchedulerOf<DispatchQueue>
     private let triggerGradeRefresh = PassthroughRelay<(IgnoreCache, RefreshCompletion?)>()
     private var selectedGradingPeriod: String?
+    private var didChooseGradingPeriod = false
+    private var isOnScreen = false
+    private var isLoading = false
+    private var lastAnswer: Date?
 
     // MARK: - Init
 
@@ -101,6 +105,7 @@ public final class GradeListViewModel: ObservableObject {
 
         didSelectGradingPeriod
             .sink { [weak self] newGradingPeriod in
+                self?.didChooseGradingPeriod = true
                 self?.selectedGradingPeriod = newGradingPeriod
                 self?.triggerGradeRefresh.accept((true, nil))
             }
@@ -143,16 +148,67 @@ public final class GradeListViewModel: ObservableObject {
             }
             .store(in: &subscriptions)
 
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard let self, self.isOnScreen else { return }
+                self.refreshIfOld()
+            }
+            .store(in: &subscriptions)
+
         loadSortPreferences()
-        loadBaseDataAndGrades(ignoreCache: false, isInitialLoad: true)
+        showSavedGrades()
+        // A teacher can give a grade at any time. So the page asks the server each time it opens.
+        // The empty block keeps the saved grades on the screen. Without a block the page shows that it loads.
+        loadBaseDataAndGrades(ignoreCache: true, isInitialLoad: true, completionBlock: {})
+    }
+
+    func viewDidAppear() {
+        isOnScreen = true
+        refreshIfOld()
+    }
+
+    func viewDidDisappear() {
+        isOnScreen = false
+    }
+
+    private func refreshIfOld() {
+        guard !isLoading else { return }
+        if let lastAnswer, lastAnswer.addingTimeInterval(60) >= Clock.now { return }
+        loadBaseDataAndGrades(ignoreCache: true, completionBlock: {})
+    }
+
+    private func showSavedGrades() {
+        guard let savedGrades = interactor.savedGrades(
+            arrangeBy: selectedGroupByOption.value,
+            baseOnGradedAssignment: baseOnGradedAssignment
+        ) else { return }
+        selectedGradingPeriod = savedGrades.currentGradingPeriodID
+        state = show(savedGrades)
+    }
+
+    private func show(_ listData: GradeListData) -> ViewState {
+        courseName = listData.courseName
+        courseColor = listData.courseColor
+        totalGradeText = listData.totalGradeText
+        return listData.assignmentSections.isEmpty ? .empty(listData) : .data(listData)
+    }
+
+    /// Grades that are on the screen are better than an error.
+    private func showError() {
+        switch state {
+        case .data, .empty: break
+        case .initialLoading, .error: state = .error
+        }
     }
 
     private func loadBaseDataAndGrades(ignoreCache: Bool, isInitialLoad: Bool = false, completionBlock: (() -> Void)? = nil) {
+        isLoading = true
         interactor
             .loadBaseData(ignoreCache: ignoreCache)
             .map { [weak self] gradingPeriodData in
                 // Initial loading selects the currently active grading period
-                if isInitialLoad {
+                if isInitialLoad, self?.didChooseGradingPeriod == false {
                     self?.selectedGradingPeriod = gradingPeriodData.currentlyActiveGradingPeriodID
                 }
             }
@@ -160,7 +216,8 @@ public final class GradeListViewModel: ObservableObject {
             .receive(on: scheduler)
             .sink { [weak self] completion in
                 if case .failure = completion {
-                    self?.state = .error
+                    self?.isLoading = false
+                    self?.showError()
                     completionBlock?()
                 }
             } receiveValue: { [triggerGradeRefresh] in
@@ -181,20 +238,22 @@ public final class GradeListViewModel: ObservableObject {
             guard let self else {
                 return Empty(completeImmediately: true).eraseToAnyPublisher()
             }
-            courseName = listData.courseName
-            courseColor = listData.courseColor
-            totalGradeText = listData.totalGradeText
-
-            if listData.assignmentSections.count == 0 {
-                return Just(ViewState.empty(listData)).eraseToAnyPublisher()
-            } else {
-                return Just(ViewState.data(listData)).eraseToAnyPublisher()
-            }
+            return Just(show(listData)).eraseToAnyPublisher()
         }
         .replaceError(with: .error)
         .receive(on: scheduler)
-        .map { [weak self] in
-            self?.state = $0
+        .map { [weak self] newState in
+            if ignoreCache {
+                self?.isLoading = false
+            }
+            if newState == .error {
+                self?.showError()
+            } else {
+                if ignoreCache {
+                    self?.lastAnswer = Clock.now
+                }
+                self?.state = newState
+            }
             return ()
         }
         .eraseToAnyPublisher()

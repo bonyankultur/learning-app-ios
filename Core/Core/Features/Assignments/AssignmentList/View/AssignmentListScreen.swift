@@ -53,6 +53,7 @@ public struct AssignmentListScreen: View, ScreenViewTrackable {
         .background(Color.backgroundLightest.edgesIgnoringSafeArea(.all))
         .tint(viewModel.courseColor?.asColor)
         .onAppear(perform: viewModel.viewDidAppear)
+        .onDisappear(perform: viewModel.viewDidDisappear)
         .onReceive(viewModel.$defaultDetailViewRoute, perform: setupDefaultSplitDetailView)
         .navigationTitles(
             title: .init(localized: "Assignments", bundle: .core),

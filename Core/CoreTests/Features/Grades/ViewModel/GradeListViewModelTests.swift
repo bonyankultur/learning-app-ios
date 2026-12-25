@@ -176,6 +176,65 @@ class GradeListViewModelTests: CoreTestCase {
         // Then
         XCTAssertTrue(router.presented is CoreHostingController<GradeFilterScreen>)
     }
+
+    // MARK: - Saved grades
+
+    func test_init_whenGradesAreSaved_shouldShowThemUntilNewAnswerComes() {
+        let interactor = GradeListInteractorSavedMock()
+        let testee = makeViewModel(interactor: interactor)
+
+        // THEN it asks the server and shows the saved grades
+        XCTAssertEqual(interactor.ignoreCacheOfCalls, [true])
+        XCTAssertEqual(testee.state, .data(gradeListData))
+
+        // WHEN the answer comes
+        interactor.answer.send(emptySections)
+        // THEN
+        XCTAssertEqual(testee.state, .empty(emptySections))
+    }
+
+    func test_init_whenGradesAreSavedAndRequestFails_shouldKeepThem() {
+        let interactor = GradeListInteractorSavedMock()
+        let testee = makeViewModel(interactor: interactor)
+
+        interactor.answer.send(completion: .failure(NSError.internalError()))
+
+        XCTAssertEqual(testee.state, .data(gradeListData))
+    }
+
+    func test_appReturnsToFront_shouldAskAgainWhenGradesAreOlderThanAMinute() {
+        let now = Date.make(year: 2025, month: 9, day: 15)
+        Clock.mockNow(now)
+        defer { Clock.reset() }
+        let interactor = GradeListInteractorSavedMock()
+        let testee = makeViewModel(interactor: interactor)
+        testee.viewDidAppear()
+        interactor.answer.send(gradeListData)
+        XCTAssertEqual(interactor.ignoreCacheOfCalls.count, 1)
+
+        // WHEN the grades are new
+        Clock.mockNow(now.addingTimeInterval(30))
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(interactor.ignoreCacheOfCalls.count, 1)
+
+        // WHEN they are old, and the app returns two times before the answer
+        Clock.mockNow(now.addingTimeInterval(90))
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(interactor.ignoreCacheOfCalls, [true, true])
+        XCTAssertEqual(testee.state, .data(gradeListData))
+    }
+
+    private func makeViewModel(interactor: GradeListInteractor) -> GradeListViewModel {
+        GradeListViewModel(
+            interactor: interactor,
+            gradeFilterInteractor: GradeFilterInteractorMock(),
+            env: PreviewEnvironment.shared,
+            scheduler: .immediate
+        )
+    }
 }
 
 private extension GradeListViewModelTests {
@@ -223,6 +282,37 @@ private extension GradeListViewModelTests {
         }
 
         func updateGradingPeriod(id _: String?) {}
+        func isWhatIfScoreFlagEnabled() -> Bool { false }
+    }
+
+    class GradeListInteractorSavedMock: GradeListInteractor {
+        let answer = PassthroughSubject<GradeListData, Error>()
+        private(set) var ignoreCacheOfCalls: [Bool] = []
+        var courseID: String { "" }
+
+        func savedGrades(arrangeBy: GradeArrangementOptions, baseOnGradedAssignment: Bool) -> GradeListData? { gradeListData }
+
+        func loadBaseData(ignoreCache: Bool) -> AnyPublisher<GradeListGradingPeriodData, any Error> {
+            let result = GradeListGradingPeriodData(
+                course: .save(.make(), in: singleSharedTestDatabase.viewContext),
+                currentlyActiveGradingPeriodID: nil,
+                gradingPeriods: []
+            )
+            return Just(result)
+                .setFailureType(to: Error.self)
+                .eraseToAnyPublisher()
+        }
+
+        func getGrades(
+            arrangeBy: GradeArrangementOptions,
+            baseOnGradedAssignment: Bool,
+            gradingPeriodID: String?,
+            ignoreCache: Bool
+        ) -> AnyPublisher<Core.GradeListData, Error> {
+            ignoreCacheOfCalls.append(ignoreCache)
+            return answer.first().eraseToAnyPublisher()
+        }
+
         func isWhatIfScoreFlagEnabled() -> Bool { false }
     }
 

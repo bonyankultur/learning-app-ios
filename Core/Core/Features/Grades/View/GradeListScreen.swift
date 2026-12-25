@@ -75,6 +75,8 @@ public struct GradeListScreen: View, ScreenViewTrackable {
             whatIfScoreEditorView
         }
         .tint(viewModel.courseColor?.asColor)
+        .onAppear(perform: viewModel.viewDidAppear)
+        .onDisappear(perform: viewModel.viewDidDisappear)
         .animation(.smooth, value: isScoreEditorPresented)
         .safeAreaInset(edge: .top, spacing: 0) {
             switch viewModel.state {

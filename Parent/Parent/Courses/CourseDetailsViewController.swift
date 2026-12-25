@@ -103,7 +103,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         tabs.refresh(force: true)
         student.refresh()
         teachers.refresh()
-        settings.refresh()
+        settings.refresh(force: true)
     }
 
     override func viewDidAppear(_ animated: Bool) {

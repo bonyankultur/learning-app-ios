@@ -41,7 +41,17 @@ public protocol GradeListInteractor {
         ignoreCache: Bool
     ) -> AnyPublisher<GradeListGradingPeriodData, Error>
 
+    /// The saved grades of the current grading period, to show until the server answers. Nil if there was no answer before.
+    func savedGrades(
+        arrangeBy: GradeArrangementOptions,
+        baseOnGradedAssignment: Bool
+    ) -> GradeListData?
+
     func isWhatIfScoreFlagEnabled() -> Bool
+}
+
+extension GradeListInteractor {
+    public func savedGrades(arrangeBy _: GradeArrangementOptions, baseOnGradedAssignment _: Bool) -> GradeListData? { nil }
 }
 
 public final class GradeListInteractorLive: GradeListInteractor {
@@ -131,25 +141,8 @@ public final class GradeListInteractorLive: GradeListInteractor {
         gradingPeriodID: String?,
         ignoreCache: Bool
     ) -> AnyPublisher<GradeListData, Error> {
-        let enrollmentListStore = ReactiveStore(
-            useCase: GetEnrollments(
-                context: .course(courseID),
-                userID: userID,
-                gradingPeriodID: gradingPeriodID,
-                types: ["StudentEnrollment", "StudentViewEnrollment"],
-                states: [.active, .completed]
-            ),
-            environment: env
-        )
-        let assignmentListStore = ReactiveStore(
-            useCase: GetAssignmentsByGroup(
-                courseID: courseID,
-                gradingPeriodID: gradingPeriodID,
-                gradedOnly: true,
-                userID: filterAssignmentsToUserID ? userID : nil
-            ),
-            environment: env
-        )
+        let enrollmentListStore = makeEnrollmentListStore(gradingPeriodID: gradingPeriodID)
+        let assignmentListStore = makeAssignmentListStore(gradingPeriodID: gradingPeriodID)
 
         return Publishers.Zip3(
             loadCachedCoursesAndGradingPeriods(),
@@ -162,55 +155,43 @@ public final class GradeListInteractorLive: GradeListInteractor {
                 loadAllPages: true
             )
         )
-        .flatMap { [weak self] (courseAndGradingPeriods, assignments, enrollments) -> AnyPublisher<GradeListData, Error> in
-            guard let self else {
-                return Empty(completeImmediately: true)
-                    .setFailureType(to: Error.self)
-                    .eraseToAnyPublisher()
-            }
-            let course = courseAndGradingPeriods.0
-            let gradingPeriods = courseAndGradingPeriods.1
-            let courseEnrollment = course.enrollmentForGrades(userId: userID, includingCompleted: true)
-            let isGradingPeriodHidden = courseEnrollment?.multipleGradingPeriodsEnabled == false
-
-            let assignmentSections: [AssignmentListSection]
-            switch arrangeBy {
-            case .dueDate:
-                assignmentSections = groupAssignmentsByDueDate(assignments)
-            case .groupName:
-                assignmentSections = groupAssignmentsByAssignmentGroups(assignments)
-            }
-
-            return calculateTotalGrade(
-                course: course,
+        .compactMap { [weak self] (courseAndGradingPeriods, assignments, enrollments) -> GradeListData? in
+            self?.makeListData(
+                course: courseAndGradingPeriods.0,
+                gradingPeriods: courseAndGradingPeriods.1,
+                assignments: assignments,
                 enrollments: enrollments,
-                gradingPeriodID: gradingPeriodID,
-                baseOnGradedAssignments: baseOnGradedAssignment
+                arrangeBy: arrangeBy,
+                baseOnGradedAssignment: baseOnGradedAssignment,
+                gradingPeriodID: gradingPeriodID
             )
-            .flatMap { [weak self] totalGradeText -> AnyPublisher<GradeListData, Error> in
-                guard let self = self else {
-                    return Empty(completeImmediately: true)
-                        .setFailureType(to: Error.self)
-                        .eraseToAnyPublisher()
-                }
-                return Just(GradeListData(
-                    id: UUID.string,
-                    userID: userID ?? "",
-                    courseName: course.nameWithClass,
-                    courseColor: course.color,
-                    assignmentSections: assignmentSections,
-                    isGradingPeriodHidden: isGradingPeriodHidden,
-                    gradingPeriods: gradingPeriods,
-                    currentGradingPeriod: getGradingPeriod(id: gradingPeriodID, gradingPeriods: gradingPeriods),
-                    totalGradeText: totalGradeText,
-                    currentGradingPeriodID: courseEnrollment?.currentGradingPeriodID
-                ))
-                .setFailureType(to: Error.self)
-                .eraseToAnyPublisher()
-            }
-            .eraseToAnyPublisher()
         }
         .eraseToAnyPublisher()
+    }
+
+    public func savedGrades(
+        arrangeBy: GradeArrangementOptions,
+        baseOnGradedAssignment: Bool
+    ) -> GradeListData? {
+        guard let course = courseStore.useCase.fetchFromDatabase(environment: env).first else { return nil }
+
+        let gradingPeriodID = course.enrollmentForGrades(userId: userID, includingCompleted: true)?.currentGradingPeriodID
+        let assignments = makeAssignmentListStore(gradingPeriodID: gradingPeriodID).useCase
+        let enrollments = makeEnrollmentListStore(gradingPeriodID: gradingPeriodID).useCase
+
+        // Other pages save some of the same data, but without the answers for this page it is not complete and the total can be wrong.
+        let context = env.database.viewContext
+        guard assignments.lastAnswer(in: context) != nil, enrollments.lastAnswer(in: context) != nil else { return nil }
+
+        return makeListData(
+            course: course,
+            gradingPeriods: gradingPeriodListStore.useCase.fetchFromDatabase(environment: env),
+            assignments: assignments.fetchFromDatabase(environment: env),
+            enrollments: enrollments.fetchFromDatabase(environment: env),
+            arrangeBy: arrangeBy,
+            baseOnGradedAssignment: baseOnGradedAssignment,
+            gradingPeriodID: gradingPeriodID
+        )
     }
 
     public func isWhatIfScoreFlagEnabled() -> Bool {
@@ -218,6 +199,69 @@ public final class GradeListInteractorLive: GradeListInteractor {
     }
 
     // MARK: - Private Methods
+
+    private func makeEnrollmentListStore(gradingPeriodID: String?) -> ReactiveStore<GetEnrollments> {
+        ReactiveStore(
+            useCase: GetEnrollments(
+                context: .course(courseID),
+                userID: userID,
+                gradingPeriodID: gradingPeriodID,
+                types: ["StudentEnrollment", "StudentViewEnrollment"],
+                states: [.active, .completed]
+            ),
+            environment: env
+        )
+    }
+
+    private func makeAssignmentListStore(gradingPeriodID: String?) -> ReactiveStore<GetAssignmentsByGroup> {
+        ReactiveStore(
+            useCase: GetAssignmentsByGroup(
+                courseID: courseID,
+                gradingPeriodID: gradingPeriodID,
+                gradedOnly: true,
+                userID: filterAssignmentsToUserID ? userID : nil
+            ),
+            environment: env
+        )
+    }
+
+    private func makeListData(
+        course: Course,
+        gradingPeriods: [GradingPeriod],
+        assignments: [Assignment],
+        enrollments: [Enrollment],
+        arrangeBy: GradeArrangementOptions,
+        baseOnGradedAssignment: Bool,
+        gradingPeriodID: String?
+    ) -> GradeListData {
+        let courseEnrollment = course.enrollmentForGrades(userId: userID, includingCompleted: true)
+
+        let assignmentSections: [AssignmentListSection]
+        switch arrangeBy {
+        case .dueDate:
+            assignmentSections = groupAssignmentsByDueDate(assignments)
+        case .groupName:
+            assignmentSections = groupAssignmentsByAssignmentGroups(assignments)
+        }
+
+        return GradeListData(
+            id: UUID.string,
+            userID: userID ?? "",
+            courseName: course.nameWithClass,
+            courseColor: course.color,
+            assignmentSections: assignmentSections,
+            isGradingPeriodHidden: courseEnrollment?.multipleGradingPeriodsEnabled == false,
+            gradingPeriods: gradingPeriods,
+            currentGradingPeriod: getGradingPeriod(id: gradingPeriodID, gradingPeriods: gradingPeriods),
+            totalGradeText: calculateTotalGrade(
+                course: course,
+                enrollments: enrollments,
+                gradingPeriodID: gradingPeriodID,
+                baseOnGradedAssignments: baseOnGradedAssignment
+            ),
+            currentGradingPeriodID: courseEnrollment?.currentGradingPeriodID
+        )
+    }
 
     private func loadCachedCoursesAndGradingPeriods() -> AnyPublisher<(Course, [GradingPeriod]), Error> {
         Publishers.Zip(
@@ -336,7 +380,7 @@ public final class GradeListInteractorLive: GradeListInteractor {
         enrollments: [Enrollment],
         gradingPeriodID: String?,
         baseOnGradedAssignments: Bool
-    ) -> AnyPublisher<String?, Never> {
+    ) -> String? {
         let courseEnrollment = course.enrollmentForGrades(userId: userID, includingCompleted: true)
         let gradeEnrollment = gradeEnrollment(from: enrollments)
         let hideQuantitativeData = course.hideQuantitativeData == true
@@ -345,25 +389,23 @@ public final class GradeListInteractorLive: GradeListInteractor {
         if (courseEnrollment?.multipleGradingPeriodsEnabled == true &&
             courseEnrollment?.totalsForAllGradingPeriodsOption == false &&
             gradingPeriodID == nil) || course.hideFinalGrades {
-            return Just(nil).eraseToAnyPublisher()
+            return nil
         } else if hideQuantitativeData {
-            return Just(getGradeForHideQuantitativeData(
+            return getGradeForHideQuantitativeData(
                 baseOnGradedAssignments: baseOnGradedAssignments,
                 courseEnrollment: courseEnrollment,
                 gradeEnrollment: gradeEnrollment,
                 gradingPeriodID: gradingPeriodID,
                 course: course
-            ))
-            .eraseToAnyPublisher()
+            )
         } else {
-            return Just(getGradeForShowQuantitativeData(
+            return getGradeForShowQuantitativeData(
                 baseOnGradedAssignments: baseOnGradedAssignments,
                 courseEnrollment: courseEnrollment,
                 gradeEnrollment: gradeEnrollment,
                 gradingPeriodID: gradingPeriodID,
                 gradingScheme: course.gradingScheme
-            ))
-            .eraseToAnyPublisher()
+            )
         }
     }
 

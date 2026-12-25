@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import UIKit
 import SwiftUI
 
@@ -29,6 +30,8 @@ public class SyllabusSummaryViewController: UITableViewController {
     var context: Context { Context(.course, id: courseID) }
     public weak var colorDelegate: ColorDelegate?
     public var titleSubtitleView: TitleSubtitleView = TitleSubtitleView.create()
+    private var shownIDs: [String] = []
+    private var subscriptions = Set<AnyCancellable>()
 
     public lazy var summary = env.subscribe(GetSyllabusSummary(context: context)) { [weak self] in
         self?.update()
@@ -78,15 +81,35 @@ public class SyllabusSummaryViewController: UITableViewController {
         course.refresh()
         color.refresh()
 
-        summary.exhaust(force: false)
+        summary.exhaust(force: true)
+
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard self?.viewIfLoaded?.window != nil else { return }
+                self?.refreshIfOld()
+            }
+            .store(in: &subscriptions)
+    }
+
+    override public func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        refreshIfOld()
+    }
+
+    private func refreshIfOld() {
+        guard !summary.pending, summary.isOlderThanAMinute else { return }
+        summary.exhaust(force: true)
     }
 
     func update() {
-        guard !summary.pending, !course.pending else {
+        let isPending = summary.pending || course.pending
+        // Saved rows do not wait for the answer.
+        guard !isPending || !summary.isEmpty else {
             return
         }
 
-        if tableView.refreshControl?.isRefreshing == true {
+        if !isPending, tableView.refreshControl?.isRefreshing == true {
             tableView.refreshControl?.endRefreshing()
         }
 
@@ -108,7 +131,11 @@ public class SyllabusSummaryViewController: UITableViewController {
             emptyPandaViewController.removeFromParent()
             emptyPandaViewController.view.removeFromSuperview()
         }
-        tableView.reloadData()
+        tableView.reloadData(
+            rowID: { shownIDs[safeIndex: $0.row] },
+            update: { shownIDs = summary.all.map { $0.id } },
+            newPath: { id in shownIDs.firstIndex(of: id).map { IndexPath(row: $0, section: 0) } }
+        )
     }
 
     @objc func refresh(_ sender: UIRefreshControl) {

@@ -74,6 +74,14 @@ public extension UseCase {
         return expired
     }
 
+    /// When the server gave the saved data. Nil if it never answered.
+    func lastAnswer(in client: NSManagedObjectContext) -> Date? {
+        guard let cacheKey else { return nil }
+        let predicate = NSPredicate(format: "%K == %@", #keyPath(TTL.key), cacheKey)
+        let cache: TTL? = client.fetch(predicate).first
+        return cache?.lastRefresh
+    }
+
     /// Private helper method, used by both closure based and reactive `fetch()` methods.
     func updateTTL(in client: NSManagedObjectContext) {
         guard let cacheKey = cacheKey else { return }

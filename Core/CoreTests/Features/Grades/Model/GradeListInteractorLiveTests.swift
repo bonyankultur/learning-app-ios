@@ -172,6 +172,34 @@ class GradeListInteractorLiveTests: CoreTestCase {
         mockGrades(gradingPeriodID: "3", score: 25)
     }
 
+    // MARK: - Saved grades
+
+    func test_savedGrades_whenServerNeverAnswered_shouldBeNil() {
+        Course.make()
+        let testee = GradeListInteractorLive(env: environment, courseID: "1", userID: currentSession.userID)
+
+        XCTAssertNil(testee.savedGrades(arrangeBy: .dueDate, baseOnGradedAssignment: true))
+    }
+
+    func test_savedGrades_whenGradesWereLoaded_shouldBeTheSame() {
+        let testee = GradeListInteractorLive(env: environment, courseID: "1", userID: currentSession.userID)
+        var loaded: GradeListData?
+        let subscription = testee.loadBaseData(ignoreCache: true)
+            .flatMap { _ in
+                testee.getGrades(arrangeBy: .groupName, baseOnGradedAssignment: true, gradingPeriodID: "1", ignoreCache: true)
+            }
+            .sink(receiveCompletion: { _ in }, receiveValue: { loaded = $0 })
+        waitUntil(5, shouldFail: true) { loaded != nil }
+
+        let saved = testee.savedGrades(arrangeBy: .groupName, baseOnGradedAssignment: true)
+
+        XCTAssertNotNil(saved)
+        XCTAssertEqual(saved?.totalGradeText, loaded?.totalGradeText)
+        XCTAssertEqual(saved?.currentGradingPeriodID, "1")
+        XCTAssertEqual(saved?.assignmentSections.map(\.title), loaded?.assignmentSections.map(\.title))
+        subscription.cancel()
+    }
+
     func testDueDateArrangement() {
         let now = DateComponents(calendar: .current, year: 2024, month: 1, day: 1).date!
         Clock.mockNow(now)

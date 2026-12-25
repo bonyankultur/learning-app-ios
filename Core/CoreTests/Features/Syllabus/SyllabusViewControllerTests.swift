@@ -18,6 +18,7 @@
 
 import XCTest
 @testable import Core
+import TestsFoundation
 import WebKit
 
 class SyllabusViewControllerTests: CoreTestCase {
@@ -43,5 +44,25 @@ class SyllabusViewControllerTests: CoreTestCase {
         api.mock(controller.courses, value: .make(syllabus_body: "syllabus"))
         controller.webView.scrollView.refreshControl?.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(webView.html, "syllabus")
+    }
+
+    func test_viewDidLoad_whenSyllabusIsSaved_shouldAskAgainAndNotReloadTheSameText() {
+        Course.make(from: .make(syllabus_body: "text 1"))
+        let request = api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
+        request.suspend()
+        let webView = MockWebView(features: [])
+        controller.webView = webView
+
+        controller.view.layoutIfNeeded()
+        drainMainQueue()
+        XCTAssertEqual(request.queue.count, 1)
+        XCTAssertEqual(webView.html, "text 1")
+
+        // WHEN the answer has the same text
+        webView.html = "not loaded again"
+        request.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(webView.html, "not loaded again")
     }
 }

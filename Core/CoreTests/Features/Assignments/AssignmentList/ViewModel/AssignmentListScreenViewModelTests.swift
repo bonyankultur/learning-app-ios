@@ -344,6 +344,100 @@ class AssignmentListScreenViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.selectedGradingPeriodTitle, "GP1")
         XCTAssertTrue(testee.isFilterIconSolid)
     }
+
+    // MARK: - Saved list
+
+    func test_init_whenListIsSaved_shouldShowItUntilNewAnswerComes() {
+        openPageWithSavedList()
+        let request = mockAssignments(ids: ["1", "2"])
+        request.suspend()
+
+        // WHEN the page opens again
+        let testee = AssignmentListScreenViewModel(env: environment, context: .course("1"))
+        testee.viewDidAppear()
+        // THEN it asks the server and shows the saved list
+        XCTAssertEqual(request.queue.count, 1)
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
+
+        // WHEN the answer comes
+        request.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.sections.flatMap(\.rows).count, 2)
+    }
+
+    func test_init_whenListIsSavedAndGradingPeriodsAreLate_shouldShowIt() {
+        let now = Date.make(year: 2025, month: 9, day: 15)
+        Clock.mockNow(now)
+        defer { Clock.reset() }
+        openPageWithSavedList()
+        Clock.mockNow(now.addDays(1))
+        let request = api.mock(GetGradingPeriods(courseID: "1"), value: [])
+        request.suspend()
+
+        let testee = AssignmentListScreenViewModel(env: environment, context: .course("1"))
+
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
+    }
+
+    func test_init_whenListIsSavedAndRequestFails_shouldKeepList() {
+        openPageWithSavedList()
+        api.mock(assignmentGroupsRequest, error: NSError.internalError())
+
+        let testee = AssignmentListScreenViewModel(env: environment, context: .course("1"))
+        drainMainQueue()
+
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
+    }
+
+    func test_appReturnsToFront_shouldAskAgainWhenListIsOlderThanAMinute() {
+        let now = Date.make(year: 2025, month: 9, day: 15)
+        Clock.mockNow(now)
+        defer { Clock.reset() }
+        let testee = openPageWithSavedList()
+        testee.viewDidAppear()
+        let request = mockAssignments(ids: ["1"])
+        request.suspend()
+
+        // WHEN the list is new
+        Clock.mockNow(now.addingTimeInterval(30))
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(request.queue.count, 0)
+
+        // WHEN it is old, and the app returns two times before the answer
+        Clock.mockNow(now.addingTimeInterval(90))
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(request.queue.count, 1)
+        XCTAssertEqual(testee.state, .data)
+    }
+
+    // MARK: - Private helpers
+
+    private let assignmentGroupsRequest = GetAssignmentGroupsRequest(courseID: "1", gradingPeriodID: nil, perPage: 100)
+
+    @discardableResult
+    private func mockAssignments(ids: [String]) -> APIMock {
+        api.mock(assignmentGroupsRequest, value: [
+            .make(id: "1", name: "group 1", position: 1, assignments: ids.map {
+                .make(assignment_group_id: "1", id: ID($0), name: "name " + $0)
+            })
+        ])
+    }
+
+    @discardableResult
+    private func openPageWithSavedList() -> AssignmentListScreenViewModel {
+        api.mock(GetGradingPeriods(courseID: "1"), value: [])
+        mockAssignments(ids: ["1"])
+        let testee = AssignmentListScreenViewModel(env: environment, context: .course("1"))
+        XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
+        return testee
+    }
 }
 
 private extension AssignmentListSection.Row {
