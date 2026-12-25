@@ -44,6 +44,8 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
     private let syncInteractorFactory: SyncInteractorFactory
     // MARK: - Internal State
     private let lastLoggedInUser: LoginSession?
+    /// False if a person has the app open with their account.
+    private let wasUnseen: Bool
     private var isCancelled = false
     private var subscriptions = Set<AnyCancellable>()
     private var syncingInteractor: CourseSyncInteractor?
@@ -60,6 +62,7 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
         self.sessionsToSync = syncableAccounts.calculate(Array(sessions),
                                                         date: Clock.now)
         self.lastLoggedInUser = LoginSession.mostRecent
+        self.wasUnseen = AppEnvironment.shared.currentSession == nil || AppEnvironment.shared.isLoggedInSilently
         self.syncScheduler = syncScheduler
         self.networkAvailabilityService = networkAvailabilityService
         self.selectedItemsInteractorFactory = selectedItemsInteractorFactory
@@ -181,7 +184,8 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
     private func restoreLastLoggedInUser() {
         if let lastLoggedInUser {
             Logger.shared.log("Offline: Restoring last logged in user \(lastLoggedInUser.uniqueID).")
-            AppEnvironment.shared.userDidLogin(session: lastLoggedInUser)
+            // If the system has started the app only for this work, nobody sees the last account either. It logs in when a person opens the app.
+            AppEnvironment.shared.userDidLogin(session: lastLoggedInUser, isSilent: wasUnseen)
         }
     }
 }
