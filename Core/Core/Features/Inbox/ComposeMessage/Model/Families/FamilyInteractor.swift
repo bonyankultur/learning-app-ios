@@ -17,28 +17,57 @@
 //
 
 import Combine
+import CoreData
 import Foundation
 
 /// Finds the guardians of the pupils to whom a teacher writes.
 protocol FamilyInteractor {
     /// - returns: An error if one part of the answer is missing. Then nobody may take the others for "all".
-    func receivers(for recipients: [Recipient], in course: Context) -> AnyPublisher<FamilyReceivers, Error>
+    func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error>
 }
 
 struct FamilyInteractorLive: FamilyInteractor {
     let env: AppEnvironment
 
-    func receivers(for recipients: [Recipient], in course: Context) -> AnyPublisher<FamilyReceivers, Error> {
+    func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error> {
+        course(of: context)
+            .flatMap { course -> AnyPublisher<FamilyReceivers, Error> in
+                guard let course else {
+                    return Just(FamilyReceivers(families: [], teachers: [], others: recipients))
+                        .setFailureType(to: Error.self)
+                        .eraseToAnyPublisher()
+                }
+                return receivers(for: recipients, inCourse: course)
+            }
+            .receive(on: DispatchQueue.main)
+            .eraseToAnyPublisher()
+    }
+
+    /// Canvas knows the guardians only in a course. A group has one, or it belongs to the whole school.
+    private func course(of context: Context) -> AnyPublisher<Context?, Error> {
+        guard context.contextType == .group else { return Just(context).setFailureType(to: Error.self).eraseToAnyPublisher() }
+        return env.api
+            .makeRequest(GetGroupRequest(id: context.id))
+            .map { group, _ in group.course_id.map { Context.course($0.value) } }
+            .eraseToAnyPublisher()
+    }
+
+    private func receivers(for recipients: [Recipient], inCourse course: Context) -> AnyPublisher<FamilyReceivers, Error> {
         let api = env.api
         let userID = env.currentSession?.userID ?? ""
         // One of the receivers can be all pupils, or all people of the course.
         let chosenIDs = Set(recipients.flatMap(\.ids))
+        if areKnownAsNoPupils(chosenIDs, in: course) {
+            return Just(FamilyReceivers(families: [], teachers: [], others: recipients)).setFailureType(to: Error.self).eraseToAnyPublisher()
+        }
 
         return api.exhaust(GetCoursePeopleRequest(course: course, role: .pupils))
-            .zip(api.exhaust(GetCoursePeopleRequest(course: course, role: .teachers)))
-            .flatMap { pupils, teachers -> AnyPublisher<FamilyReceivers, Error> in
+            .zip(
+                api.exhaust(GetCoursePeopleRequest(course: course, role: .teachers)),
+                api.makeRequest(GetLoginRightsRequest(course: course))
+            )
+            .flatMap { pupils, teachers, rights -> AnyPublisher<FamilyReceivers, Error> in
                 let teacherIDs = Set(teachers.body.map(\.id.value))
-                let areLoginsKnown = (pupils.body + teachers.body).showLogins
                 let pupils = pupils.body.filter { chosenIDs.contains($0.id.value) }
                 guard !pupils.isEmpty else {
                     return Just(Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false))
@@ -47,19 +76,31 @@ struct FamilyInteractorLive: FamilyInteractor {
                 }
                 return api
                     .exhaust(GetGuardiansRequest(userID: userID, course: course, pupilIDs: pupils.map(\.id.value)))
-                    .map { guardians, _ in
-                        Self.receivers(
+                    .tryMap { guardians, _ in
+                        let pupilIDs = Set(pupils.map(\.id.value))
+                        // The question was about these pupils. An answer about somebody else has lost a part.
+                        guard guardians.allSatisfy({ !pupilIDs.isDisjoint(with: $0.pupilIDs) }) else { throw NSError.internalError() }
+                        var receivers = Self.receivers(
                             for: recipients,
                             pupils: pupils,
                             guardians: guardians,
                             teacherIDs: teacherIDs,
-                            areLoginsKnown: areLoginsKnown
+                            areLoginsKnown: rights.body.areComplete
                         )
+                        receivers.course = course
+                        return receivers
                     }
                     .eraseToAnyPublisher()
             }
-            .receive(on: DispatchQueue.main)
             .eraseToAnyPublisher()
+    }
+
+    /// The address book has the roles already. So a message to teachers or guardians does not wait for lists that it does not need.
+    private func areKnownAsNoPupils(_ ids: Set<String>, in course: Context) -> Bool {
+        let predicate = NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids)
+        let people: [SearchRecipient] = env.database.viewContext.fetch(predicate)
+        let known = people.filter { person in person.commonCourses.contains { $0.courseID == course.id } }
+        return Set(known.map(\.id)) == ids && !known.contains { $0.hasRole(.student, in: course) }
     }
 
     static func receivers(

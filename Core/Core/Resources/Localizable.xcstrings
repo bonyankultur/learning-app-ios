@@ -371486,6 +371486,16 @@
         }
       }
     },
+    "There are no guardians for %@. They may have no login of their own." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen vårdnadshavare finns för %@. De kan sakna egen inloggning."
+          }
+        }
+      }
+    },
     "There are no modules to display yet." : {
       "localizations" : {
         "ar" : {
@@ -372046,6 +372056,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingen vårdnadshavare finns för %@. Eleven får inte meddelandet."
+          }
+        }
+      }
+    },
+    "There is no guardian for %@. The student may have no login of their own." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen vårdnadshavare finns för %@. Eleven kan sakna egen inloggning."
           }
         }
       }

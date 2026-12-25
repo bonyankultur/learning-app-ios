@@ -562,6 +562,53 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.count, 0)
     }
 
+    func test_severalFamilies_shouldNeverBeSplit() {
+        openPageOfTeacherWithTwoFamilies()
+        // For example from the list of hand-ins
+        testee.sendIndividual = true
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["1", "4"])
+        XCTAssertEqual(interactor.parameters?.bulkMessage, false)
+    }
+
+    func test_severalFamilies_whenOneCanHaveItAlready_shouldAskFirst() {
+        openPageOfTeacherWithTwoFamilies()
+        let both = familyInteractor.receivers
+        familyInteractor.receivers = both.map { FamilyReceivers(families: Array($0.families.prefix(1)), teachers: [], others: []) }
+        testee.families.retry()
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        XCTAssertEqual(interactor.sendCount, 1)
+
+        // WHEN the teacher adds a pupil
+        familyInteractor.receivers = both
+        testee.families.retry()
+        interactor.outcomes = [.sent]
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.isShowingSendAgainDialog, true)
+        XCTAssertEqual(interactor.sendCount, 1)
+
+        // WHEN the teacher wants it
+        testee.sendAgainAlert.notifyCompletion(isConfirmed: true)
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 2)
+        XCTAssertEqual(testee.deliveries?.count, 2)
+    }
+
+    func test_send_whenTheGuardiansAreMissing_shouldNotGoOutThroughAnOlderQuestion() {
+        openPageOfTeacherWithTwoFamilies()
+        familyInteractor.receivers = nil
+        testee.families.retry()
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+    }
+
     func test_severalFamilies_whenNobodyHasGotIt_shouldLetTheTeacherChangeTheMessage() {
         openPageOfTeacherWithTwoFamilies()
 

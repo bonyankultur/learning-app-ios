@@ -22,12 +22,13 @@ import XCTest
 final class GetCoursePeopleRequestTests: XCTestCase {
 
     func test_request() {
+        let states = APIQueryItem.array("enrollment_state", ["active", "invited", "inactive", "completed"])
         var testee = GetCoursePeopleRequest(course: .course("42"), role: .pupils)
         XCTAssertEqual(testee.path, "courses/42/users")
-        XCTAssertEqual(testee.query, [.array("enrollment_type", ["student"]), .perPage(100)])
+        XCTAssertEqual(testee.query, [.array("enrollment_type", ["student"]), states, .perPage(100)])
 
         testee = GetCoursePeopleRequest(course: .course("42"), role: .teachers)
-        XCTAssertEqual(testee.query, [.array("enrollment_type", ["teacher", "ta"]), .perPage(100)])
+        XCTAssertEqual(testee.query, [.array("enrollment_type", ["teacher", "ta"]), states, .perPage(100)])
     }
 
     func test_login() throws {
@@ -42,7 +43,16 @@ final class GetCoursePeopleRequestTests: XCTestCase {
 
         XCTAssertEqual(pupils.map(\.login_id), ["some login", nil, "some login", nil])
         XCTAssertEqual(pupils.map(\.isMarkedWithoutLogin), [false, false, true, false])
-        XCTAssertEqual(pupils.showLogins, true)
-        XCTAssertEqual([pupils[1], pupils[3]].showLogins, false)
+    }
+
+    func test_loginRights_shouldNeedBoth() throws {
+        let testee = GetLoginRightsRequest(course: .course("42"))
+        XCTAssertEqual(testee.path, "courses/42/permissions")
+        XCTAssertEqual(testee.query, [.array("permissions", ["view_user_logins", "read_sis"])])
+
+        XCTAssertEqual(APILoginRights(view_user_logins: true, read_sis: true).areComplete, true)
+        // An assistant sees a login, but not the mark of the school
+        XCTAssertEqual(APILoginRights(view_user_logins: true, read_sis: false).areComplete, false)
+        XCTAssertEqual(APILoginRights(view_user_logins: nil, read_sis: true).areComplete, false)
     }
 }

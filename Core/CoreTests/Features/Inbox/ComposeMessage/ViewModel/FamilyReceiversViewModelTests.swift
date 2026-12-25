@@ -137,7 +137,37 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"]])
     }
 
+    func test_remove_whenTheGuardianIsChosenToo_shouldNotBePossible() {
+        // Also not by an older draft
+        testee = makeViewModel(removedGuardianIDs: ["1": ["4"]])
+        interactor.result = .success(makeReceivers([makeFamily(guardians: [testData.guardian4, testData.guardian5])]))
+        recipients.send([testData.pupil1, testData.guardian4])
+        testee.openedFamily = testee.receivers?.families.first
+
+        testee.removeButtonDidTap(testData.guardian4)
+        testee.removeButtonDidTap(testData.guardian5)
+
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"]])
+    }
+
     // MARK: - Texts
+
+    func test_maybeUnreadText_shouldBeOnlyForGuardiansThatWereNotFound() {
+        // WHEN the teacher takes the guardian away: the question came already
+        open(makeFamily(guardians: [testData.guardian4], hasLogin: nil))
+        testee.remove(testData.guardian4)
+        // THEN
+        XCTAssertNil(testee.maybeUnreadText)
+        XCTAssertEqual(testee.hasStatus, false)
+
+        // WHEN Canvas knows none
+        open(makeFamily(guardians: [], hasLogin: nil))
+        testee.retry()
+        // THEN
+        XCTAssertEqual(testee.maybeUnreadText, "There is no guardian for pupil 1. The student may have no login of their own.")
+        XCTAssertEqual(testee.isReadyToSend, true)
+        XCTAssertEqual(testee.hasStatus, true)
+    }
 
     func test_pillText() {
         interactor.result = .success(makeReceivers([

@@ -43,6 +43,8 @@ final class FamilyReceiversViewModel: ObservableObject {
     private(set) var removedGuardianIDs: [String: [String]]
 
     private var found: FamilyReceivers?
+    /// Who has a pill of the own.
+    private var chosenIDs = Set<String>()
     private let didTapRetry = PassthroughSubject<Void, Never>()
     private var subscriptions = Set<AnyCancellable>()
 
@@ -63,6 +65,7 @@ final class FamilyReceiversViewModel: ObservableObject {
             .map { [weak self] recipients, context, _ -> AnyPublisher<Result<FamilyReceivers, Error>?, Never> in
                 guard let context, !recipients.isEmpty, isNeeded(context) else { return Just(nil).eraseToAnyPublisher() }
                 self?.state = .loading
+                self?.chosenIDs = Set(recipients.flatMap(\.ids))
                 return interactor
                     .receivers(for: recipients, in: context)
                     .map { Result.success($0) }
@@ -97,7 +100,8 @@ final class FamilyReceiversViewModel: ObservableObject {
         receivers.families = receivers.families.map { family in
             var family = family
             let removed = removedGuardianIDs[family.pupil.ids.first ?? ""] ?? []
-            if family.removal != .notPossible { family.guardians.removeAll { removed.contains($0.ids.first ?? "") } }
+            let left = family.guardians.filter { !removed.contains($0.ids.first ?? "") || removal(of: $0, in: family) == .notPossible }
+            family.guardians = left
             return family
         }
         self.receivers = receivers
@@ -120,16 +124,41 @@ final class FamilyReceiversViewModel: ObservableObject {
         state == .ready ? receivers?.targets ?? [] : []
     }
 
+    /// Whether there is a line for the teacher.
+    var hasStatus: Bool {
+        switch state {
+        case .notNeeded: false
+        case .loading, .failed: true
+        case .ready: unreachableText != nil || maybeUnreadText != nil
+        }
+    }
+
     var hasPupils: Bool { state == .ready }
 
     /// The teacher must hear it before the message goes out.
     var unreachableText: String? {
-        let names = (receivers?.families ?? []).filter { !$0.canBeReached }.map(\.pupil.displayName)
+        let names = (found?.families ?? []).filter { !$0.canBeReached }.map(\.pupil.displayName)
         if names.isEmpty { return nil }
         let list = PeopleNames.text(names)
         return names.count == 1
             ? String(localized: "There is no guardian for \(list). The student does not get the message.", bundle: .core)
             : String(localized: "There are no guardians for \(list). They do not get the message.", bundle: .core)
+    }
+
+    /// These get the message, but a small child cannot read it alone.
+    var maybeUnreadText: String? {
+        let names = (found?.families ?? []).filter { $0.guardians.isEmpty && $0.hasLogin == nil }.map(\.pupil.displayName)
+        if names.isEmpty { return nil }
+        let list = PeopleNames.text(names)
+        return names.count == 1
+            ? String(localized: "There is no guardian for \(list). The student may have no login of their own.", bundle: .core)
+            : String(localized: "There are no guardians for \(list). They may have no login of their own.", bundle: .core)
+    }
+
+    /// Whether the teacher can take this guardian away from the message of the family.
+    func removal(of guardian: Recipient, in family: PupilFamily) -> PupilFamily.Removal {
+        // The teacher has chosen this one too. The pill under "To" is the way to change that.
+        chosenIDs.isDisjoint(with: guardian.ids) ? family.removal : .notPossible
     }
 
     func family(of recipient: Recipient) -> PupilFamily? {
@@ -158,7 +187,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     }
 
     func removeButtonDidTap(_ guardian: Recipient) {
-        switch openedFamily?.removal {
+        switch openedFamily.map({ removal(of: guardian, in: $0) }) {
         case .free: remove(guardian)
         case .withWarning: guardianToConfirm = guardian
         case .notPossible, nil: break

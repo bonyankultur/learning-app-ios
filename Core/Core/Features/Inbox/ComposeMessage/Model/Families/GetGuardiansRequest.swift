@@ -96,6 +96,20 @@ struct APIGuardiansResponse: PagedResponse, Equatable {
     struct Guardians: Codable, Equatable {
         let nodes: [Guardian]
         let pageInfo: APIPageInfo
+
+        init(nodes: [Guardian], pageInfo: APIPageInfo) {
+            self.nodes = nodes
+            self.pageInfo = pageInfo
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            nodes = try container.decode([Guardian].self, forKey: .nodes)
+            pageInfo = try container.decode(APIPageInfo.self, forKey: .pageInfo)
+            if pageInfo.hasNextPage, pageInfo.endCursor == nil {
+                throw DecodingError.dataCorruptedError(forKey: .pageInfo, in: container, debugDescription: "There are more guardians, but no way to them")
+            }
+        }
     }
 
     struct Guardian: Codable, Equatable {

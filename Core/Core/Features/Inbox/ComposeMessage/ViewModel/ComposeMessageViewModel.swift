@@ -652,14 +652,14 @@ final class ComposeMessageViewModel: ObservableObject {
         let isExceedsRecipientsLimit = recipientIDs.count > maxRecipientCount
         // The guardians and the pupil share one conversation.
         let isIndividual = isExceedsRecipientsLimit || isBulkMessagingEnforcedBasedOnStudentAccessRestriction || sendIndividual
-        let bulkMessage = target == nil && isIndividual
+        let bulkMessage = deliveries == nil && families.targets.isEmpty && isIndividual
 
         return MessageParameters(
             subject: subject,
             body: body,
             recipientIDs: recipientIDs,
             attachmentIDs: attachments.compactMap { $0.id },
-            context: selectedContext?.context,
+            context: target?.course ?? selectedContext?.context,
             conversationID: draftRecorder?.opened?.conversationID ?? conversation?.id,
             bulkMessage: bulkMessage,
             includedMessages: draftRecorder?.opened?.includedMessageIDs ?? includedMessages.map { $0.id }
@@ -737,9 +737,15 @@ final class ComposeMessageViewModel: ObservableObject {
     private func sendOnce(from viewController: WeakViewController) {
         let parameters = messageParameters()
         self.viewController = viewController
+        // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
+        guard deliveries != nil || families.isReadyToSend else { return didFailSendingMessage() }
         startSending()
         if deliveries != nil || families.targets.count > 1 {
-            sendToFamilies(parameters)
+            if deliveries == nil, !openAttempts.isEmpty {
+                lookBeforeFamilies(parameters)
+            } else {
+                sendToFamilies(parameters)
+            }
         } else if openAttempts.isEmpty {
             send(parameters)
         } else {
@@ -760,6 +766,26 @@ final class ComposeMessageViewModel: ObservableObject {
         guard !isSending, isPartlySent, let deliveries else { return nil }
         let count = deliveries.filter { $0.state == .sent }.count
         return String(localized: "Sent to \(count) of \(deliveries.count)", bundle: .core, comment: "How many of the receivers have got a message")
+    }
+
+    /// One family can have got the message before the teacher added the others. This one would get it a second time.
+    private func lookBeforeFamilies(_ parameters: MessageParameters) {
+        guard isSenderLoggedIn else { return didFailSendingMessage() }
+        let canStillArrive = lastSentAt.map { (0..<MessageDraft.waitingTime).contains(Clock.now.timeIntervalSince($0)) } ?? false
+
+        interactor
+            .outcomes(of: openAttempts)
+            .replaceError(with: [.unclear])
+            .receive(on: scheduler)
+            .sink { [weak self] outcomes in
+                guard let self else { return }
+                if !canStillArrive, outcomes.allSatisfy({ $0 == .notSent }) {
+                    sendToFamilies(parameters)
+                } else {
+                    askToSendAgain(parameters, isToFamilies: true)
+                }
+            }
+            .store(in: &sending)
     }
 
     private func sendToFamilies(_ parameters: MessageParameters, isAnyway: Bool = false) {
@@ -945,15 +971,19 @@ final class ComposeMessageViewModel: ObservableObject {
         sendOnce(from: viewController)
     }
 
-    private func askToSendAgain(_ parameters: MessageParameters, isRest: Bool = false) {
-        if isSendAgainConfirmed { return send(parameters, isRest: isRest) }
+    private func askToSendAgain(_ parameters: MessageParameters, isRest: Bool = false, isToFamilies: Bool = false) {
+        if isSendAgainConfirmed { return isToFamilies ? sendToFamilies(parameters) : send(parameters, isRest: isRest) }
         state = .data
         // The old question ends here, or one press would send once for each question.
         sendAgainAnswer = sendAgainAlert
             .userConfirmation()
             .sink { [weak self] in
                 self?.startSending()
-                self?.send(parameters, isRest: isRest)
+                if isToFamilies {
+                    self?.sendToFamilies(parameters)
+                } else {
+                    self?.send(parameters, isRest: isRest)
+                }
             }
         sendAgainAlert.message = isRest
             ? String(localized: "Send it again to \(names(of: parameters.recipientIDs))?", bundle: .core)
