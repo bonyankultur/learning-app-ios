@@ -83,9 +83,9 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
     private var subscriptions = Set<AnyCancellable>()
     private var embeddedContentFailureSubscriptions = Set<AnyCancellable>()
     private let secondaryContentFailureSubject = CurrentValueSubject<Set<CourseSyncID>, Never>([])
-    /// Courses that did not get all parts from the server this time.
-    private var incompleteCourses = Set<CourseSyncID>()
-    private let incompleteCoursesLock = NSLock()
+    /// The paths of the folders that did not get all of their new content this time.
+    private var incompleteFolders: [CourseSyncID: Set<String>] = [:]
+    private let incompleteFoldersLock = NSLock()
     private let courseListInteractor: CourseListInteractor
     private let backgroundActivity: BackgroundActivity
     private let envResolver: CourseSyncEnvironmentResolver
@@ -272,7 +272,8 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
     private func downloadCourseDetails(_ entry: CourseSyncEntry) -> AnyPublisher<Void, Never> {
         unowned let unownedSelf = self
         let start = Date()
-        _ = incompleteCoursesLock.withLock { incompleteCourses.remove(entry.syncID) }
+        let sessionId = envResolver.sessionId(for: entry.syncID)
+        incompleteFoldersLock.withLock { incompleteFolders[entry.syncID] = nil }
 
         setState(
             selection: .course(entry.id),
@@ -293,7 +294,7 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
             .receive(on: scheduler)
             .updateDownloadedState {
                 let hasError = unownedSelf.safeCourseSyncEntriesValue[id: entry.id]?.hasError ?? false
-                if !hasError { unownedSelf.removeReplacedContent(of: entry.syncID, downloadStart: start) }
+                if !hasError { unownedSelf.removeReplacedContent(of: entry.syncID, sessionId: sessionId, downloadStart: start) }
                 let state: CourseSyncEntry.State = hasError ? .error : .downloaded(isEmbeddedMediaComplete: true)
                 unownedSelf.setState(
                     selection: .course(entry.id),
@@ -316,20 +317,25 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
     ///
     /// The old files must not go before the download: it can be cut at any moment, for example when a person opens the app, and then a part
     /// of the course would be missing without a network until the next one.
-    private func removeReplacedContent(of courseId: CourseSyncID, downloadStart: Date) {
-        let isIncomplete = incompleteCoursesLock.withLock { incompleteCourses.contains(courseId) }
-        guard !isIncomplete else { return }
+    private func removeReplacedContent(of courseId: CourseSyncID, sessionId: String, downloadStart: Date) {
+        let folders = Set(contentInteractors.flatMap { $0.contentFolders(courseId: courseId) })
+        // The folders belong to the person who is logged in now. Two children in one class have the same course, so the old files of the
+        // next person must not go because of this download.
+        guard envResolver.sessionId(for: courseId) == sessionId else { return }
+
+        let foldersToKeep = incompleteFoldersLock.withLock { incompleteFolders[courseId] ?? [] }
         // The phone can correct its clock during the download.
         let date = downloadStart.addingTimeInterval(-60)
-        for folder in Set(contentInteractors.flatMap { $0.contentFolders(courseId: courseId) }) {
+        for folder in folders where !foldersToKeep.contains(folder.path) {
             FileManager.default.removeFiles(in: folder, olderThan: date)
         }
     }
 
-    /// The old content of a course stays if something of the new one did not come. A part that is hidden or deleted is no fault.
-    private func noteFailure(_ error: Error, in courseId: CourseSyncID) {
-        guard !error.isForbidden, !error.isNotFound else { return }
-        _ = incompleteCoursesLock.withLock { incompleteCourses.insert(courseId) }
+    /// The old content of a part stays if something of the new one did not come. One page that is locked or deleted is enough: the other
+    /// pages after it do not come any more.
+    private func keepOldContent(of interactors: [CourseSyncContentInteractor], in courseId: CourseSyncID) {
+        let paths = interactors.flatMap { $0.contentFolders(courseId: courseId) }.map(\.path)
+        incompleteFoldersLock.withLock { incompleteFolders[courseId, default: []].formUnion(paths) }
     }
 
     /// Downloads tab content based on the currently received course entry and tab.
@@ -373,7 +379,7 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
                 .flatMap { [scheduler] in
                     interactor
                         .getContent(courseId: entry.syncID)
-                        .handleFailure { unownedSelf.noteFailure($0, in: entry.syncID) }
+                        .handleFailure { _ in unownedSelf.keepOldContent(of: [interactor], in: entry.syncID) }
                         .receive(on: scheduler)
                         .updateLoadingState {
                             unownedSelf.setState(
@@ -579,7 +585,8 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
                     .zip()
                     .mapToVoid()
             }
-            .handleFailure { unownedSelf.noteFailure($0, in: entry.syncID) }
+            // The modules load pages, quizzes and all other parts, and one error stops them all.
+            .handleFailure { _ in unownedSelf.keepOldContent(of: unownedSelf.contentInteractors, in: entry.syncID) }
             .receive(on: scheduler)
             .replaceEmpty(with: ())
             .updateLoadingState {
@@ -653,7 +660,7 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
         }
 
         return interactor.getContent(courseId: entry.syncID)
-            .handleFailure { [weak self] in self?.noteFailure($0, in: entry.syncID) }
+            .handleFailure { [weak self] _ in self?.keepOldContent(of: [interactor], in: entry.syncID) }
             .catch { _ in Just(()).eraseToAnyPublisher() }
             .eraseToAnyPublisher()
     }
