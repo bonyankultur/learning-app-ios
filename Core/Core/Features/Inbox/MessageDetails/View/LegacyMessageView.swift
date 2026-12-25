@@ -73,10 +73,15 @@ public struct LegacyMessageView: View {
                     .lineLimit(2)
                     .accessibilityIdentifier("MessageDetails.author")
 
-                Text(model.date)
-                    .foregroundColor(.textDark)
-                    .font(.regular12)
-                    .accessibilityIdentifier("MessageDetails.date")
+                if let state = model.failedState {
+                    DraftStateLabel(state: state)
+                        .accessibilityIdentifier("MessageDetails.failedState")
+                } else {
+                    Text(model.date)
+                        .foregroundColor(.textDark)
+                        .font(.regular12)
+                        .accessibilityIdentifier("MessageDetails.date")
+                }
             }
             Spacer()
             if isReplyButtonVisible {

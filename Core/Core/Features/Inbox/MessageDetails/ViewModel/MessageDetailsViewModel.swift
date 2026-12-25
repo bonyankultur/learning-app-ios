@@ -111,7 +111,7 @@ class MessageDetailsViewModel: ObservableObject {
     /// Looks like the messages that the server has, but it says how far it is and not when it was sent.
     func message(for answer: AnswerOnItsWay) -> MessageViewModel {
         let me = interactor.userMap[myID]
-        return MessageViewModel(
+        let message = MessageViewModel(
             id: answer.id,
             body: answer.text,
             author: [me?.displayName, ConversationMessage.textOfAudience(answer.recipients)].compactMap { $0 }.joined(separator: " "),
@@ -119,6 +119,8 @@ class MessageDetailsViewModel: ObservableObject {
             avatarName: me?.name ?? "",
             avatarURL: me?.avatarURL
         )
+        if answer.state == .notSent { message.failedState = answer.state }
+        return message
     }
 
     func open(_ answer: AnswerOnItsWay, from viewController: WeakViewController) {
