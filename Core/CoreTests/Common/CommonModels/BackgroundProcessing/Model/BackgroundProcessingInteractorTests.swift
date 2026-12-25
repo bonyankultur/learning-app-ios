@@ -141,6 +141,33 @@ class BackgroundProcessingInteractorTests: XCTestCase {
         XCTAssertNil(systemTask.expirationHandler)
     }
 
+    func test_stop_whenSystemEndsTheTaskAtTheSameMoment_shouldBeCompleteWhenItReturns() throws {
+        let task = MockBackgroundTask()
+        BackgroundProcessingAssembly.register(taskID: "test") { task }
+        testee.register(taskID: "test")
+        let systemTask = MockBGTask()
+        try XCTUnwrap(mockScheduler.registeredLaunchHandler)(systemTask)
+        let expirationHandler = systemTask.expirationHandler
+        let hasExpired = DispatchSemaphore(value: 0)
+
+        // WHEN the system calls on its own thread, and the app stops the task before the main thread is free
+        DispatchQueue.global().async {
+            expirationHandler?()
+            hasExpired.signal()
+        }
+        hasExpired.wait()
+        testee.stop(taskID: "test")
+        // THEN
+        XCTAssertEqual(task.isCancelCalled, true)
+        XCTAssertEqual(systemTask.taskCompletionCount, 1)
+
+        // WHEN
+        RunLoop.current.run(until: Date() + 0.3)
+        // THEN
+        XCTAssertEqual(task.cancelCount, 1)
+        XCTAssertEqual(systemTask.taskCompletionCount, 1)
+    }
+
     func test_stop_whenTaskHasEnded_shouldDoNothing() throws {
         let task = MockBackgroundTask()
         BackgroundProcessingAssembly.register(taskID: "test") { task }
@@ -182,8 +209,11 @@ private class MockBackgroundTask: BackgroundTask {
         completionCallback = completion
     }
 
+    private(set) var cancelCount = 0
+
     func cancel() {
         isCancelCalled = true
+        cancelCount += 1
     }
 }
 
