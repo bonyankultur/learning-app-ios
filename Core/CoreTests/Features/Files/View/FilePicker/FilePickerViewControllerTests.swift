@@ -85,10 +85,14 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
             try? UploadManager.shared.viewContext.save()
         }
         XCTAssertEqual(controller.progressView.progress, 2 / 5)
-        let cancelItem = controller.toolbarItems?[1]
+        XCTAssertEqual(controller.toolbarItems?.first?.customView?.accessibilityLabel, "Submitting...")
+        let cancelItem = controller.toolbarItems?.last
         XCTAssertEqual(cancelItem?.title, controller.cancelButtonTitle)
 
         _ = cancelItem?.target?.perform(cancelItem?.action)
+        XCTAssertFalse(cancelled)
+        let question = (router.presented as? UIAlertController)?.actions.last as? AlertAction
+        question?.handler?(AlertAction())
         XCTAssertTrue(cancelled)
 
         // Error
@@ -242,6 +246,7 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         try UploadManager.shared.viewContext.save()
         // THEN
         XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), [])
+        XCTAssertEqual(controller.toolbarItems?.compactMap { $0.customView?.accessibilityLabel }, ["Submitting..."])
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Dismiss")
     }
 

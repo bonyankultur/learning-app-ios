@@ -354660,6 +354660,16 @@
         }
       }
     },
+    "Submitting..." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lämnar in …"
+          }
+        }
+      }
+    },
     "Subscribe" : {
       "localizations" : {
         "ar" : {

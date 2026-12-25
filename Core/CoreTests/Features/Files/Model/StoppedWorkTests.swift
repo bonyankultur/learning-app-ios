@@ -245,6 +245,33 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.map(\.isUploading), [false, false])
     }
 
+    func test_findStoppedHandIns_whenSystemHasStoppedTheUpload_shouldNotLookOnItsWay() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, id: nil, taskID: "task of a closed app")
+
+        manager.findStoppedHandIns(delay: 0.1)
+        waitUntil(10, shouldFail: true) { files.first?.uploadError != nil }
+
+        XCTAssertEqual(files.map(\.isUploading), [false])
+        XCTAssertEqual(notificationCenter.requests.last?.content.title, "Not handed in")
+    }
+
+    func test_findStoppedHandIns_whenWorkMovesOn_shouldChangeNothing() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, taskID: "task 1")
+
+        // WHEN the system tells the end of the upload soon after the start
+        manager.findStoppedHandIns(delay: 0.5)
+        let file = try XCTUnwrap(files.first)
+        file.taskID = UploadManager.handInTaskID
+        try databaseClient.save()
+        RunLoop.current.run(until: Date() + 1.5)
+
+        // THEN
+        XCTAssertEqual(files.map(\.isUploading), [true])
+        XCTAssertEqual(files.map(\.uploadError), [nil])
+    }
+
     func test_cancel_whenAnotherManagerHandsIn_shouldNotDelete() throws {
         let manager = makeManager()
         try addUploadedFile(of: currentSession, taskID: "some task")

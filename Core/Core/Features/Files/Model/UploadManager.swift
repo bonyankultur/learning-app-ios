@@ -286,7 +286,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     public func urlSession(_ session: URLSession, didBecomeInvalidWithError error: Error?) {
         Logger.shared.log()
-        validSession = nil
+        if validSession === session { validSession = nil }
     }
 
     // MARK: -
@@ -356,35 +356,78 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
      */
     public func cleanupDanglingFiles(assignment: Assignment) {
         let assignmentFiles: [File] = viewContext.fetch(filesPredicate(batchID: "assignment-\(assignment.id)"), sortDescriptors: nil)
-        let uploadedFiles = assignmentFiles.filter { $0.isUploaded }
-        let successfullyUploadedFiles = uploadedFiles.filter { $0.uploadError == nil }
-        let successfullyUploadedFileIDs = successfullyUploadedFiles.compactMap({ $0.id })
-
-        if successfullyUploadedFiles.isEmpty || Self.submissionsStatus.isUploadInProgress(fileIDs: successfullyUploadedFileIDs) {
-            return
-        }
+        if Self.submissionsStatus.isUploadInProgress(fileIDs: assignmentFiles.compactMap { $0.id }) { return }
 
         let submittedFileIDsOnAPI = Set(assignment.submission?.attachments?.compactMap { $0.id } ?? [])
 
-        if Set(successfullyUploadedFileIDs) == submittedFileIDsOnAPI {
-            // All files are submitted to the assignment, we can delete our dangling files
-            for localFileURL in successfullyUploadedFiles.compactMap({ $0.localFileURL }) {
+        // Also after an error: the server can have taken the work, and only its answer did not come.
+        if !assignmentFiles.isEmpty, assignmentFiles.isAllUploaded, Set(assignmentFiles.compactMap { $0.id }) == submittedFileIDsOnAPI {
+            let user = assignmentFiles.first?.user
+            for localFileURL in assignmentFiles.compactMap({ $0.localFileURL }) {
                 try? UnsentWorkFolder.shared.remove(localFileURL)
             }
-            viewContext.delete(successfullyUploadedFiles)
-        } else {
-            viewContext.performAndWait {
-                if let file = successfullyUploadedFiles.first {
-                    SchoolTelemetry.handInFailed(file.handInKind, step: .confirmation, error: nil, bytes: successfullyUploadedFiles.totalBytes)
-                }
-                for file in successfullyUploadedFiles {
-                    file.id = nil
-                    file.taskID = nil
-                    file.uploadError = String(localized: "File upload failed. Please cancel your submission and try uploading again.", bundle: .core)
-                }
+            viewContext.delete(assignmentFiles)
+            try? viewContext.save()
+            if let user { removeNoticeIfAllHasArrived(of: user) }
+            return
+        }
+
+        // One file can be ready while another one is still on its way.
+        guard !assignmentFiles.containsUploading else { return }
+        let uploadedFiles = assignmentFiles.filter { $0.isUploaded }
+        let successfullyUploadedFiles = uploadedFiles.filter { $0.uploadError == nil }
+        guard !successfullyUploadedFiles.isEmpty else { return }
+
+        viewContext.performAndWait {
+            if let file = successfullyUploadedFiles.first {
+                SchoolTelemetry.handInFailed(file.handInKind, step: .confirmation, error: nil, bytes: successfullyUploadedFiles.totalBytes)
+            }
+            for file in successfullyUploadedFiles {
+                file.id = nil
+                file.uploadError = String(localized: "File upload failed. Please cancel your submission and try uploading again.", bundle: .core)
             }
         }
         try? viewContext.save()
+    }
+
+    /// If a person closes the app by force, the system stops its uploads. Without this, such a work would look like it is on its way for
+    /// ever. Call it at the start.
+    ///
+    /// The system can still have news about an upload that has ended, and tells it soon after the session is there. So only a file that has
+    /// not moved after the delay counts as stopped.
+    public func findStoppedHandIns(delay: TimeInterval = 10) {
+        let waiting = handInsInUpload()
+        guard !waiting.isEmpty else { return }
+
+        backgroundSession.getAllTasks { [weak self] tasks in
+            let running = Set(tasks.compactMap { $0.taskID })
+            let candidates = waiting.subtracting(running)
+            guard !candidates.isEmpty else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                self?.stopHandIns(taskIDs: candidates)
+            }
+        }
+    }
+
+    private func handInsInUpload() -> Set<String> {
+        context.performAndWait {
+            let files: [File] = context.fetch(NSPredicate(
+                format: "%K != nil AND %K != %@",
+                #keyPath(File.taskID),
+                #keyPath(File.taskID), Self.handInTaskID
+            ))
+            return Set(files.filter { isHandInOnItsWay([$0]) }.compactMap { $0.taskID })
+        }
+    }
+
+    private func stopHandIns(taskIDs: Set<String>) {
+        context.performAndWait {
+            for taskID in taskIDs {
+                guard let file = self.file(taskID: taskID) else { continue }
+                let message = String(localized: "There was an unexpected error. Please try again.", bundle: .core)
+                complete(file: file, error: NSError.instructureError(message))
+            }
+        }
     }
 
     /**
@@ -589,6 +632,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         Logger.shared.log()
         session.finishTasksAndInvalidate()
+        // Such a session takes no new task, so the next upload needs another one.
+        if validSession === session { validSession = nil }
         completionHandler?()
     }
 
