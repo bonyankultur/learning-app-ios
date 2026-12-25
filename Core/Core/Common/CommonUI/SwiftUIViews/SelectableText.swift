@@ -56,7 +56,8 @@ public struct SelectableText: View {
             lineHeight: lineHeight,
             textColor: textColor
         )
-        .padding(.vertical, 1)
+        // The text view has the same space below the text in its own height.
+        .padding(.top, 1)
     }
 }
 
@@ -87,7 +88,9 @@ private struct WrappedSelectableTextView: UIViewRepresentable {
     // MARK: - UIViewRepresentable methods
 
     func makeUIView(context: Self.Context) -> UITextView {
-        let textView = UITextView()
+        // The older text system lays out the whole text again when the frame changes. The newer one lays out only what it thinks is
+        // on the screen, and can leave out the last line of a text view that grows.
+        let textView = UITextView(usingTextLayoutManager: false)
         textView.backgroundColor = .clear
         textView.isSelectable = true
         textView.isEditable = false
@@ -119,9 +122,18 @@ private struct WrappedSelectableTextView: UIViewRepresentable {
         context: Self.Context
     ) -> CGSize? {
         let proposedWidth = proposal.width ?? 0
-        let calculatedHeight = calculateTextViewHeight(with: proposedWidth, for: uiView.attributedText)
+        var height = calculateTextViewHeight(with: proposedWidth, for: uiView.attributedText)
 
-        return CGSize(width: proposedWidth, height: calculatedHeight)
+        if proposedWidth > 0, proposedWidth.isFinite {
+            // The text view draws the text, so it knows best how much room it needs. The frame can be a part of a point narrower than
+            // proposed, and then a word can move to a new line.
+            let ownHeight = uiView.sizeThatFits(CGSize(width: proposedWidth - 0.5, height: .greatestFiniteMagnitude)).height
+            height = max(height, ceil(ownHeight))
+        }
+
+        // A text view that does not scroll leaves out its last line if only a part of a point is missing, and nothing tells the reader.
+        // The frame can lose such a part when it is moved to whole pixels. So there is one point more than needed.
+        return CGSize(width: proposedWidth, height: height + 1)
     }
 
     private func calculateTextViewHeight(
