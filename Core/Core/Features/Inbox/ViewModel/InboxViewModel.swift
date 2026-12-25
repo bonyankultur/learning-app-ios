@@ -162,7 +162,7 @@ public class InboxViewModel: ObservableObject {
     }
 
     private func showDrafts() {
-        let new = savedDrafts.map { InboxMessageListItemViewModel(draft: $0) }
+        let new = savedDrafts.map { InboxMessageListItemViewModel(draft: $0, isSending: FamilySendCenter.shared.isRunning($0.id)) }
         if new != drafts { drafts = new }
     }
 
@@ -177,6 +177,7 @@ public class InboxViewModel: ObservableObject {
 
     private func delete(draftID: String) {
         guard let session, let draft = savedDrafts.first(where: { $0.id == draftID }) else { return }
+        FamilySendCenter.shared.stop(draftID)
         draftStore.remove(draftID, of: session)
         // If the message has arrived all the same, its files must stay on the server.
         guard !draft.canBeOnServer, session == env.currentSession else { return }

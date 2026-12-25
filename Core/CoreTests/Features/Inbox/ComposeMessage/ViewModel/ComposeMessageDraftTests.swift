@@ -37,6 +37,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
     private var store: MessageDraftStore!
     private var watcher: MessageDraftWatcher!
     private let familyInteractor = FamilyInteractorStub()
+    private let sendCenter = FamilySendCenter()
     private var root: URL { workingDirectory.appendingPathComponent("ComposeMessageDraftTests", isDirectory: true) }
 
     override func setUp() {
@@ -573,7 +574,62 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.state, .notSent)
     }
 
-    private func openPageOfTeacherWithTwoFamilies() {
+    func test_severalFamilies_whenThePageHasClosed_shouldGoOnAndComeBackToThePage() {
+        openPageOfTeacherWithTwoFamilies(timeUntilSlow: 0)
+        let firstInteractor = interactor
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isSendSlow }
+
+        // WHEN
+        testee.didTapCancel.accept(WeakViewController())
+        // THEN
+        let id = waitingDrafts.first?.id ?? ""
+        XCTAssertEqual(sendCenter.isRunning(id), true)
+        firstInteractor?.answer(nil)
+        XCTAssertEqual(firstInteractor?.parameters?.recipientIDs, ["2", "5"])
+        XCTAssertEqual(store.drafts(of: currentSession).first?.deliveries?.map(\.state), [.sent, .open])
+
+        // WHEN the teacher opens it
+        openWaitingDraft()
+        // THEN the page goes on with it, and nothing goes out a second time
+        XCTAssertEqual(sendCenter.isRunning(id), false)
+        XCTAssertEqual(testee.isSending, true)
+        XCTAssertEqual(testee.sendProgress?.number, 2)
+        XCTAssertEqual(interactor.sendCount, 0)
+        firstInteractor?.answer(nil)
+        XCTAssertEqual(testee.isSending, false)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_severalFamilies_whenThePageHasClosed_shouldTakeTheDraftAwayAtTheEnd() {
+        openPageOfTeacherWithTwoFamilies(timeUntilSlow: 0)
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isSendSlow }
+        testee.didTapCancel.accept(WeakViewController())
+
+        interactor.answer(nil)
+        interactor.answer(nil)
+
+        XCTAssertEqual(interactor.sendCount, 2)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_severalFamilies_whenTheDraftIsDeleted_shouldStop() {
+        openPageOfTeacherWithTwoFamilies(timeUntilSlow: 0)
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isSendSlow }
+        testee.didTapCancel.accept(WeakViewController())
+
+        // WHEN for example the person has logged out
+        store.remove(waitingDrafts.first?.id ?? "", of: currentSession)
+        interactor.answer(nil)
+
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    private func openPageOfTeacherWithTwoFamilies(timeUntilSlow: TimeInterval = 10) {
         environment.app = .teacher
         let pupil2 = Recipient(id: "2", name: "name 2", avatarURL: nil)
         familyInteractor.receivers = FamilyReceivers(
@@ -584,7 +640,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
             teachers: [],
             others: []
         )
-        open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
+        open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))), timeUntilSlow: timeUntilSlow)
         write()
     }
 
@@ -974,6 +1030,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
             env: environment,
             draftStore: store,
             draftWatcher: watcher,
+            sendCenter: sendCenter,
             timeUntilSlow: timeUntilSlow,
             familyInteractor: familyInteractor,
             playSuccess: {}

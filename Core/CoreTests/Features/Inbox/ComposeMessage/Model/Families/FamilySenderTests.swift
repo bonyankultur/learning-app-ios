@@ -31,6 +31,8 @@ final class FamilySenderTests: CoreTestCase {
     /// What it says when the app asks. The default is that the message is not there.
     private var outcomes: [String: SendAttempt.Outcome] = [:]
     private var isServerAway = false
+    private var isAllowed = true
+    private var stopAfter: Int?
     private var sent: [String] = []
     private var saved: [[MessageDelivery]] = []
     private var outcome: FamilySender.Outcome?
@@ -40,6 +42,8 @@ final class FamilySenderTests: CoreTestCase {
         errors = [:]
         outcomes = [:]
         isServerAway = false
+        isAllowed = true
+        stopAfter = nil
         sent = []
         saved = []
         outcome = nil
@@ -181,6 +185,24 @@ final class FamilySenderTests: CoreTestCase {
         XCTAssertEqual(outcome, .notAll(names: ["name 1", "name 2"]))
     }
 
+    func test_send_whenAnotherAccountIsTheCurrentOne_shouldStop() {
+        isAllowed = false
+
+        run(makeDeliveries("1", "2"))
+
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(outcome, .notAll(names: ["name 1", "name 2"]))
+    }
+
+    func test_stop_shouldSendNothingMore() {
+        stopAfter = 1
+
+        run(makeDeliveries("1", "2", "3"))
+
+        XCTAssertEqual(sent, ["1"])
+        XCTAssertNil(outcome)
+    }
+
     // MARK: - Private helpers
 
     @discardableResult
@@ -201,7 +223,13 @@ final class FamilySenderTests: CoreTestCase {
                     .setFailureType(to: Error.self)
                     .eraseToAnyPublisher()
             },
-            didChange: { [weak self] in self?.saved.append($0) },
+            isAllowed: { [weak self] in self?.isAllowed ?? false }
+        )
+        testee.report(
+            didChange: { [weak self] in
+                self?.saved.append($0)
+                if $0.filter({ $0.state == .sent }).count == self?.stopAfter { testee.stop() }
+            },
             didEnd: { [weak self] in self?.outcome = $0 }
         )
         testee.start(isAnyway: isAnyway)

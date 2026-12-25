@@ -85189,6 +85189,16 @@
         }
       }
     },
+    "Continue Sending" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsätt skicka"
+          }
+        }
+      }
+    },
     "Continue Writing" : {
       "localizations" : {
         "sv" : {
@@ -329109,6 +329119,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "發送每週摘要"
+          }
+        }
+      }
+    },
+    "Sending %lld of %lld" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickar %1$lld av %2$lld"
           }
         }
       }
