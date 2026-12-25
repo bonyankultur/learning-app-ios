@@ -153,8 +153,9 @@ final class SchoolTelemetryTests: XCTestCase {
 
     // MARK: - Settings
 
-    func test_extras_shouldBeOnForTestersOnly_andReplaysForNobody() {
-        XCTAssertEqual(SchoolTelemetry.Extra.allCases.filter { $0.isOn(environment: "owner-test") }, [.logs, .metrics, .profiles])
+    func test_extras_shouldBeOnForTestersOnly_andReplaysInATestVersionOnly() {
+        let replays: [SchoolTelemetry.Extra] = SchoolTelemetry.isTestVersion ? [.replays] : []
+        XCTAssertEqual(SchoolTelemetry.Extra.allCases.filter { $0.isOn(environment: "owner-test") }, [.logs, .metrics, .profiles] + replays)
         for environment in ["development", "production", "some name", "", nil] {
             XCTAssertEqual(SchoolTelemetry.Extra.allCases.filter { $0.isOn(environment: environment) }, [])
         }
@@ -166,7 +167,40 @@ final class SchoolTelemetryTests: XCTestCase {
         }
     }
 
+    // MARK: - When no pictures are made
+
+    func test_stops_atTheStart_shouldWaitForTheTestSchool() {
+        XCTAssertEqual(SchoolTelemetry.Stops().isEmpty, false)
+    }
+
+    func test_stops_whenEachReasonEnded_shouldBeEmpty() {
+        var testee = SchoolTelemetry.Stops()
+        testee.add(.typing)
+
+        end(.typing, in: &testee)
+        XCTAssertEqual(testee.isEmpty, false)
+
+        end(.notAtTheTestSchool, in: &testee)
+        XCTAssertEqual(testee.isEmpty, true)
+    }
+
+    func test_stops_whenAReasonCameAgain_shouldNotEndWithTheOldOne() {
+        var testee = SchoolTelemetry.Stops()
+        end(.notAtTheTestSchool, in: &testee)
+        testee.add(.typing)
+        let old = testee.number(of: .typing) ?? 0
+        testee.add(.typing)
+
+        testee.remove(.typing, number: old)
+
+        XCTAssertEqual(testee.isEmpty, false)
+    }
+
     // MARK: - Private helpers
+
+    private func end(_ reason: SchoolTelemetry.NoPictures, in stops: inout SchoolTelemetry.Stops) {
+        stops.remove(reason, number: stops.number(of: reason) ?? 0)
+    }
 
     private func answer(status: Int) {
         let request = SchoolTelemetry.request(URLRequest(url: testData.url))

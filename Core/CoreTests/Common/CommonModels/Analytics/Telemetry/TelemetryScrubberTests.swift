@@ -63,12 +63,18 @@ final class TelemetryScrubberTests: XCTestCase {
 
     // MARK: - Pictures of the screen
 
-    func test_mayRecordTheScreen_shouldBeTrueOnlyForTheTestersOnAProvenSystem() {
-        XCTAssertEqual(TelemetryScrubber.mayRecordTheScreen(environment: "owner-test", system: 26), true)
-        XCTAssertEqual(TelemetryScrubber.mayRecordTheScreen(environment: "owner-test", system: 99), false)
-        for environment in ["development", "production", "some text", "", nil] {
+    func test_mayRecordTheScreen_whenNoSystemIsProven_shouldBeFalse() {
+        for environment in ["owner-test", "development", "production", "some text", "", nil] {
             XCTAssertEqual(TelemetryScrubber.mayRecordTheScreen(environment: environment, system: 26), false)
         }
+    }
+
+    func test_isTestSchool_shouldBeTrueOnlyForTheSameServer() {
+        XCTAssertEqual(TelemetryScrubber.isTestSchool(host: "some.host", testSchool: "some.host"), true)
+        XCTAssertEqual(TelemetryScrubber.isTestSchool(host: "other.host", testSchool: "some.host"), false)
+        XCTAssertEqual(TelemetryScrubber.isTestSchool(host: nil, testSchool: "some.host"), false)
+        XCTAssertEqual(TelemetryScrubber.isTestSchool(host: "some.host", testSchool: nil), false)
+        XCTAssertEqual(TelemetryScrubber.isTestSchool(host: "", testSchool: ""), false)
     }
 
     // MARK: - Codes

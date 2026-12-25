@@ -12,7 +12,7 @@ import os
 import re
 import sys
 
-PRIVATE = re.compile(rb"anna|homework|diary|example\.com|courses?.{1,3}4711|abcdefgh1234", re.I)
+PRIVATE = re.compile(rb"anna|homework|diary|(seen|shut) [a-z]|example\.com|courses?.{1,3}4711|abcdefgh1234", re.I)
 HAND_IN = {"kind", "size", "step", "code", "reason", "source", "screen", "method", "request", "status"}
 LINES = {
     "app.start": {"version"}, "login.done": set(), "login.failed": HAND_IN - {"kind", "size"}, "screen.open": {"screen"},

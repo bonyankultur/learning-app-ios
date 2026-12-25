@@ -321,6 +321,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                     .frame(minHeight: 50)
                     .frame(maxHeight: .infinity, alignment: .center)
                     .padding(.leading, 5)
+                    .coveredInReplays()
                     .accessibilityHidden(false)
                     .accessibilityLabel(Text("Search for recipients", bundle: .core))
                     .accessibilityAddTraits(.isSearchField)
@@ -381,6 +382,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 .textInputAutocapitalization(.sentences)
                 .focused($focusedInput, equals: .subject)
                 .submitLabel(.done)
+                .coveredInReplays()
                 .accessibilityLabel(Text("Subject Input", bundle: .core))
                 .accessibilityHint(Text("Enter a subject for your message", bundle: .core))
                 .accessibilityIdentifier("ComposeMessage.subjectInput")
@@ -452,6 +454,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 tv.backgroundColor = .backgroundLightest
             }
             .focused($focusedInput, equals: .message)
+            .coveredInReplays()
             .padding(.horizontal, defaultHorizontalPaddingValue)
             .frame(minHeight: 60)
             .accessibilityLabel(Text("Message Input", bundle: .core))

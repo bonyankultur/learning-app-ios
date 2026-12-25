@@ -216,38 +216,9 @@ jobs:
       - name: Make a crash and keep what the app sends
         if: ${{ inputs.test == 'crash report' }}
         run: |
-          app="$RUNNER_TEMP/app/Student.app"
-          plist() { /usr/libexec/PlistBuddy -c "$1" "$app/Info.plist"; }
-          plist 'Add SentryDSN string http://test@127.0.0.1:9009/1'
-          # The only environment that may send pictures of the screen.
-          plist 'Add SentryEnvironment string owner-test'
-          plist 'Add NSAppTransportSecurity:NSAllowsLocalNetworking bool true'
-          plist 'Add NSAppTransportSecurity:NSAllowsArbitraryLoads bool true'
-          codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$app"
-          python3 scripts/telemetry-check/receiver.py "$RUNNER_TEMP/output/reports" &
-          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-          xcrun simctl install "$SIMULATOR_ID" "$app"
-          pid=$(SIMCTL_CHILD_SCHOOL_TELEMETRY_TEST=1 xcrun simctl launch "$SIMULATOR_ID" "$bundle_id" | awk '{print $NF}')
-          # The first start is slow on a standard Mac, so wait until the app really stops.
-          for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 3; done
-          if kill -0 "$pid" 2>/dev/null; then echo "::error::The app did not crash"; exit 1; fi
-          # The app's own uncovered pictures prove that the words and colours were there, which the replay must not show.
-          cp -R "$(xcrun simctl get_app_container "$SIMULATOR_ID" "$bundle_id" data)/tmp/proof-screens" "$RUNNER_TEMP/screens" || mkdir "$RUNNER_TEMP/screens"
-          # A crash is sent at the next start.
-          xcrun simctl launch "$SIMULATOR_ID" "$bundle_id"
-          sleep 40
-          result=0
-          python3 scripts/telemetry-check/receiver.py --check "$RUNNER_TEMP/output/reports" || result=1
-          xcrun swiftc scripts/telemetry-check/read-pictures/main.swift -o "$RUNNER_TEMP/read-pictures"
-          echo "THE SCREENS AS THEY WERE"
-          "$RUNNER_TEMP/read-pictures" "$RUNNER_TEMP/screens" some || { echo "::error::The proof screens were not seen, so the proof says nothing"; result=1; }
-          echo "THE REPLAY"
-          # Everybody can download the result, so the replay is only kept if nothing can be read in it.
-          "$RUNNER_TEMP/read-pictures" "$RUNNER_TEMP/output/replay" none || {
-            echo "::error::Something can be seen in the replay"; result=1
-            rm -rf "$RUNNER_TEMP/output/replay" "$RUNNER_TEMP/output/reports"
-          }
-          exit "$result"
+          scripts/telemetry-check/prove.sh "$RUNNER_TEMP/app/Student.app" "$SIMULATOR_ID" "$RUNNER_TEMP/proof" || result=$?
+          cp -R "$RUNNER_TEMP/proof/." "$RUNNER_TEMP/output/"
+          exit "${result:-0}"
 
       # The school's name, icon and pictures are hidden values in up to three parts, because one can hold only 48 kB.
       - name: Put the school's pictures into the app

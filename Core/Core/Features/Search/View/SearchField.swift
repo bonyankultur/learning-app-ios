@@ -92,6 +92,7 @@ struct SearchTextField: View {
                 .foregroundStyle(Color.textDarkest)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.vertical, 8)
+                .coveredInReplays()
                 .onSubmit {
                     minWidth.update()
                     onSubmit()

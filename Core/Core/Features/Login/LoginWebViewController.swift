@@ -101,6 +101,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
 
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        SchoolTelemetry.stopPictures(.login)
         navigationController?.setNavigationBarHidden(false, animated: true)
         navigationController?.setToolbarHidden(!webView.canGoBack, animated: true)
     }
@@ -108,6 +109,11 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         navigationController?.setToolbarHidden(true, animated: true)
+    }
+
+    public override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        SchoolTelemetry.allowPictures(.login)
     }
 
     // MARK: - Private Methods

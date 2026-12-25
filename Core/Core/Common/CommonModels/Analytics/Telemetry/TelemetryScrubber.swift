@@ -112,25 +112,32 @@ public enum TelemetryScrubber {
 
     // MARK: - Pictures of the screen
 
-    /// A replay is a row of pictures of the screen from the seconds before an error, with all contents covered.
-    /// Only the few adults who test the app may send one. Take this out before real pupils use the app: their screens
-    /// must never be recorded, covered or not. Any other environment, an unknown one and none at all say no.
+    /// A replay is a row of pictures of the screen from the seconds before an error. Texts of the invented test school may
+    /// show in it. Take this out before real pupils use the app: their screens must never be recorded, covered or not.
+    /// Any other environment, an unknown one and none at all say no.
     ///
-    /// The package knows some texts by the names that Apple gives to its own types, and those change. So a new iOS says no
-    /// too, until the proof ran on it: see "crash report" in ios-simulator-run.yml.
+    /// Apple can build its typing fields in a new way in each new iOS. So a new iOS says no too, until the proof ran on
+    /// it: see "crash report" in ios-simulator-run.yml. An empty list means that no iOS is proven yet.
     public static func mayRecordTheScreen(environment: String?, system: Int) -> Bool {
         isForTesters(environment: environment) && provenSystems.contains(system)
     }
 
-    private static let provenSystems: Set<Int> = [26]
+    private static let provenSystems: Set<Int> = []
 
-    /// Each view with one of these words in the name of its type is covered as a whole, with all that is in it. So all
-    /// screens of SwiftUI are one covered area, and no text can come through when Apple gives its parts new names.
-    /// What is left to see is where the bars, the rows and the buttons were.
+    /// The person must be logged in at the invented test school. A tester can also log in at a real school.
+    /// - Parameter testSchool: The name of its server, which only the private folder of the school knows.
+    public static func isTestSchool(host: String?, testSchool: String?) -> Bool {
+        guard let host, let testSchool, !testSchool.isEmpty else { return false }
+        return host.lowercased() == testSchool.lowercased()
+    }
+
+    /// Each view with one of these words in the name of its type is covered as a whole, with all that is in it. The
+    /// typing fields and the web pages are covered by their type too, see `coverTheScreen`. This is the second lock.
+    /// The last ones are copies that the system draws of other views, for example while a screen moves in.
     public static let coveredViews = [
-        "HostingView", "HostingCell", "Web", "PDF", "Player", "Camera", "Capture", "Scanner", "Record", "Editor", "Login",
-        "Label", "Text", "Image", "Field", "Button", "Bar", "Cell", "HeaderFooter", "Segment", "Picker", "Alert", "Menu",
-        "Chart", "Canvas", "Lottie", "Snapshot", "Replicant", "Portal", "Badge", "Avatar", "Remote", "Keyboard"
+        "Web", "Safari", "PDF", "QuickLook", "QLPreview", "Player", "Camera", "Capture", "Scanner", "Record", "Editor", "Login", "Compose",
+        "TextField", "TextView", "SearchField", "SearchBar", "PKCanvas", "Avatar", "Lottie", "Remote", "Keyboard",
+        "Snapshot", "Replicant", "Portal"
     ]
 
     // MARK: - Texts of the system, for example why the app crashed

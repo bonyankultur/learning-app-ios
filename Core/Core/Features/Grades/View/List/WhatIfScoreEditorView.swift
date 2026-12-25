@@ -163,6 +163,7 @@ struct WhatIfScoreEditorView: View {
                     design: .default
                 )
             )
+            .coveredInReplays()
             .accessibilityLabel(Text("What-if score is \(whatIfScore)", bundle: .core))
     }
 

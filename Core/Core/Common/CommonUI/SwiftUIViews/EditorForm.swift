@@ -135,6 +135,7 @@ public struct TextFieldRow: View {
             TextField(placeholder, text: $text)
                 .multilineTextAlignment(.trailing)
                 .font(.regular16).foregroundColor(.textDarkest)
+                .coveredInReplays()
                 .accessibility(label: label)
         }
     }

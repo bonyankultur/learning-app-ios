@@ -108,6 +108,7 @@ extension AUI {
                     .overlay(placeholderView, alignment: .leading)
                     .foregroundStyle(Color.textDarkest)
                     .frame(height: textHeight)
+                    .coveredInReplays()
                     .accessibilityLabel(accessibilityLabel)
             }
             .font(.regular16, lineHeight: .fit)

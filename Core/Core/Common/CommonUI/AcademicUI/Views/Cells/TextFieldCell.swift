@@ -104,6 +104,7 @@ extension AUI {
                 .font(label == nil ? .semibold16 : .regular16, lineHeight: .fit)
                 .foregroundStyle(Color.textDarkest)
                 .submitLabel(.done)
+                .coveredInReplays()
                 .accessibilityLabel(accessibilityLabel)
                 .accessibilityValue(accessibilityValue)
         }

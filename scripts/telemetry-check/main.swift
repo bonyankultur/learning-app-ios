@@ -129,22 +129,49 @@ for environment in ["development", "production", "proof", "Owner-test", "owner-t
     expect(S.isForTesters(environment: environment) ? "a tester: \(environment ?? "nil")" : "no", "no")
     expect(S.mayRecordTheScreen(environment: environment, system: 26) ? "may record \(environment ?? "nil")" : "no", "no")
 }
-expect(S.mayRecordTheScreen(environment: "owner-test", system: 26) ? "yes" : "no", "yes")
-expect(S.mayRecordTheScreen(environment: "owner-test", system: 99) ? "yes" : "no", "no")
-for view in ["HostingView", "Web", "PDF", "Player", "Camera", "Editor", "Login", "Label", "Text", "Image", "Field", "Button", "Bar", "Cell"] {
+// No iOS is proven yet. A new number comes here only after the proof ran on it and each picture was looked at.
+for system in [18, 26, 27, 99] {
+    expect(S.mayRecordTheScreen(environment: "owner-test", system: system) ? "may record \(system)" : "no", "no")
+}
+// Texts of the invented test school may show, so the person must be logged in there.
+for (host, school) in [(nil, nil), (nil, "test.school"), ("test.school", nil), ("", ""), ("real.school", "test.school"), ("test.school.example", "test.school")] {
+    expect(S.isTestSchool(host: host, testSchool: school) ? "the test school: \(host ?? "nil")" : "no", "no")
+}
+expect(S.isTestSchool(host: "Test.School", testSchool: "test.school") ? "yes" : "no", "yes")
+for view in ["Web", "Safari", "PDF", "Player", "Camera", "Record", "Editor", "Login", "TextField", "TextView", "SearchBar", "Keyboard", "Snapshot"] {
     expect(S.coveredViews.contains(view) ? view : nil, view)
+}
+
+// Each typing field of SwiftUI in our app has a cover of its own, so that a new iOS can not take it away.
+let fields = try NSRegularExpression(pattern: #"(?<![A-Za-z.])(TextField|SecureField|TextEditor|AUI\.UITextViewWrapper)\("#)
+let withoutOwnCover = [
+    // An alert only takes a plain field. The type covers it, and no picture is made while a person types.
+    "OccurrencesCountInputDialog.swift",
+    // The fields of the proof itself. They must be covered by their type alone.
+    "TelemetryProofScreens.swift"
+]
+for app in ["Core/Core", "Student/Student"] {
+    for case let file as String in FileManager.default.enumerator(atPath: app) ?? FileManager.DirectoryEnumerator() where file.hasSuffix(".swift") {
+        guard let code = try? String(contentsOfFile: "\(app)/\(file)", encoding: .utf8), !withoutOwnCover.contains(where: file.hasSuffix) else { continue }
+        let count = fields.numberOfMatches(in: code, range: NSRange(code.startIndex..., in: code))
+        guard count > 0 else { continue }
+        let covers = code.components(separatedBy: ".coveredInReplays()").count - 1
+        expect("\(file): \(covers) covers", "\(file): \(count) covers")
+    }
 }
 
 // Only these lines set what a replay holds, and never without an error.
 let settings = (try? String(contentsOfFile: "Core/Core/Common/CommonModels/Analytics/Telemetry/SchoolTelemetry.swift", encoding: .utf8)) ?? ""
 for (word, line) in [
     ("sessionReplay.sessionSampleRate =", "        options.sessionReplay.sessionSampleRate = 0"),
-    ("sessionReplay.onErrorSampleRate =", "        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn(environment: environment) && mayRecord ? 1 : 0"),
+    ("sessionReplay.onErrorSampleRate =", "        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn(environment: environment) && mayRecord && testSchool != nil ? 1 : 0"),
     ("enableLogs =", "        options.enableLogs = Extra.logs.isOn(environment: environment)"),
     ("let sendsMetrics =", "        let sendsMetrics = Extra.metrics.isOn(environment: environment)"),
-    ("case .replays:", "            case .replays: false"),
-    ("let mayRecord =", "        let mayRecord = TelemetryScrubber.mayRecordTheScreen(environment: environment, system: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)"),
-    ("maskAllText =", "        replay.maskAllText = true"),
+    ("case .replays:", "            case .replays: SchoolTelemetry.isTestVersion"),
+    ("let mayRecord =", "        let mayRecord = isProof || TelemetryScrubber.mayRecordTheScreen(environment: environment, system: system)"),
+    ("maskedViewClasses = [U", "        replay.maskedViewClasses = [UITextField.self, UITextView.self, UISearchBar.self, UIImageView.self, WKWebView.self, PDFView.self]"),
+    ("replay.pause()", "        SentrySDK.replay.pause()|        SentrySDK.replay.pause()"),
+    ("replay.resume()", "            SentrySDK.replay.resume()"),
     ("maskAllImages =", "        replay.maskAllImages = true"),
     ("unmaskedViewClasses =", "        replay.unmaskedViewClasses = []"),
     ("networkDetailAllowUrls =", "        replay.networkDetailAllowUrls = []"),

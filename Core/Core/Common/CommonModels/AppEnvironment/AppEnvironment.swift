@@ -101,6 +101,7 @@ open class AppEnvironment {
         OfflineModeAssembly.make()
         api = API(session)
         currentSession = session
+        SchoolTelemetry.atSchool(session.baseURL)
         userDefaults = SessionDefaults(sessionID: session.uniqueID)
         router.courseTabUrlInteractor?.clearEnabledTabs()
         router.courseTabUrlInteractor?.setupTabSubscription()
@@ -129,6 +130,7 @@ open class AppEnvironment {
             // An account that is removed on the start page. Its files must go too.
             return deleteUserData(session: session)
         }
+        SchoolTelemetry.atSchool(nil)
         OfflineModeAssembly.reset()
         database = globalDatabase
         api = API()

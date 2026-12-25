@@ -64,6 +64,7 @@ extension AUI {
             }
             .scrollContentBackground(.hidden)
             .frame(height: height, alignment: .topLeading)
+            .coveredInReplays()
             .overlay(placeholderView, alignment: .topLeading)
         }
 

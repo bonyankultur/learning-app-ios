@@ -47,6 +47,17 @@ public class LoginNavigationController: UINavigationController, UINavigationCont
         delegate = self
     }
 
+    /// A change of the person opens this page while the last person is still logged in.
+    public override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        SchoolTelemetry.stopPictures(.startPage)
+    }
+
+    public override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        SchoolTelemetry.allowPictures(.startPage)
+    }
+
     /// The start page has no bar, also when the person comes back from the login page.
     public func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
         setNavigationBarHidden(viewController === viewControllers.first, animated: animated)

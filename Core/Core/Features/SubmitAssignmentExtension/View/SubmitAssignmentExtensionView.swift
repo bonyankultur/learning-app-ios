@@ -84,6 +84,7 @@ public struct SubmitAssignmentExtensionView: View {
             .foregroundColor(.textDarkest)
             .style(.body)
             .frame(height: 100)
+            .coveredInReplays()
             .padding(.vertical, 13) // TextEditor has a default 7 point padding so 20 - 7
             .padding(.trailing, -20) // Offset parent's padding so our scrollbar will be in line with parent's scrollbar
             .padding(.leading, -5) // Offset TextEditor's default padding so we'll be in line with the course and assignment picker cells

@@ -40,6 +40,7 @@ struct CustomTextField: View {
             TextField("", text: $text, onEditingChanged: onEditingChanged, onCommit: onCommit)
                 .font(.regular16).foregroundColor(.textDarkest)
                 .padding(padding)
+                .coveredInReplays()
                 .identifier(identifier)
                 .accessibility(label: accessibilityText)
         }

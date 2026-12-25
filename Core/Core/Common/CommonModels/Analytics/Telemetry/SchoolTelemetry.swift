@@ -30,8 +30,8 @@ import WebKit
 /// by its place and code, the time of an app start and of a screen, each request as its pattern with its result and
 /// time, and the few log lines and numbers that `TelemetryScrubber` has on its list.
 /// Never sent: names, accounts, ids of people, classes or courses, texts, file names, request contents, headers, query
-/// strings, touches, and what a screen shows. `TelemetryScrubber` decides what a text may say, and that only the few
-/// adults who test the app may send pictures of the screen after an error, with all contents covered.
+/// strings, touches, and what a person types. `TelemetryScrubber` decides what a text may say, and that only the few
+/// adults who test the app may send pictures of the screen after an error, and only of the invented test school.
 /// Sentry knows a phone only by a random number that it makes at the first start.
 public enum SchoolTelemetry {
 
@@ -47,8 +47,8 @@ public enum SchoolTelemetry {
             case .logs: true
             case .metrics: true
             case .profiles: true
-            // A covered screen is one flat colour, which tells less than the line `screen.open`.
-            case .replays: false
+            // Also off on each iOS that is not on the list of the proven ones, see `mayRecordTheScreen`.
+            case .replays: SchoolTelemetry.isTestVersion
             }
         }
 
@@ -56,6 +56,15 @@ public enum SchoolTelemetry {
             (isSwitchedOn || isProof) && TelemetryScrubber.isForTesters(environment: environment)
         }
     }
+
+    /// Only the build of a test version sets this condition. So the code of a version for a school can not make a picture.
+    static let isTestVersion: Bool = {
+        #if TEST_MENU
+        true
+        #else
+        false
+        #endif
+    }()
 
     /// The test run on GitHub sends all kinds of data to a receiver on its own Mac.
     static let isProof: Bool = {
@@ -68,6 +77,8 @@ public enum SchoolTelemetry {
 
     private static let logHandler = LogHandler()
     private(set) static var isStarted = false
+    /// Set before the first screen, so a view can ask it once and keep its form.
+    private(set) static var makesReplays = false
     /// Takes the errors that a person sees, the lines and the numbers. Without a school's address there is none, so nothing happens.
     static var receiver: TelemetryReceiver?
 
@@ -76,18 +87,22 @@ public enum SchoolTelemetry {
         guard !isStarted, !dsn.isEmpty, NSClassFromString("XCTestCase") == nil else { return }
         let environment = bundle.object(forInfoDictionaryKey: "SentryEnvironment") as? String ?? "development"
 
-        SentrySDK.start { configure($0, dsn: dsn, environment: environment) }
+        testSchool = bundle.object(forInfoDictionaryKey: "SentryReplayHost") as? String
+        SentrySDK.start { configure($0, dsn: dsn, environment: environment, testSchool: testSchool) }
         isStarted = true
         RemoteLogger.shared.handler = logHandler
         receiver = SentryReceiver()
         // Where a finger touches the keyboard tells what is typed, also a password.
         SentrySDK.replay.pauseTouchTracking()
+        // Nobody is logged in yet, so it is not known which school the next screens show.
+        SentrySDK.replay.pause()
+        watchForTyping()
         #if DEBUG
         runTestIfAsked()
         #endif
     }
 
-    static func configure(_ options: Options, dsn: String, environment: String) {
+    static func configure(_ options: Options, dsn: String, environment: String, testSchool: String?) {
         options.dsn = dsn
         options.environment = environment
         options.debug = false
@@ -97,9 +112,11 @@ public enum SchoolTelemetry {
         options.attachScreenshot = false
         options.attachViewHierarchy = false
         coverTheScreen(options.sessionReplay)
-        let mayRecord = TelemetryScrubber.mayRecordTheScreen(environment: environment, system: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+        let system = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+        let mayRecord = isProof || TelemetryScrubber.mayRecordTheScreen(environment: environment, system: system)
         options.sessionReplay.sessionSampleRate = 0
-        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn(environment: environment) && mayRecord ? 1 : 0
+        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn(environment: environment) && mayRecord && testSchool != nil ? 1 : 0
+        makesReplays = options.sessionReplay.onErrorSampleRate > 0
 
         options.enableMetricKit = true
         options.enableWatchdogTerminationTracking = true
@@ -148,9 +165,11 @@ public enum SchoolTelemetry {
     }
 
     private static func coverTheScreen(_ replay: SentryReplayOptions) {
-        replay.maskAllText = true
+        // Texts of the test school may show. Pictures may not: they can be photos of people and of paper.
+        replay.maskAllText = false
         replay.maskAllImages = true
-        replay.maskedViewClasses = [UILabel.self, UITextView.self, UITextField.self, UIImageView.self, WKWebView.self, PDFView.self]
+        // The fields of SwiftUI are made of these types too. A subclass is covered like its parent.
+        replay.maskedViewClasses = [UITextField.self, UITextView.self, UISearchBar.self, UIImageView.self, WKWebView.self, PDFView.self]
         replay.unmaskedViewClasses = []
         // "Exclude" means that the package does not look into the view, and covers all of it instead.
         TelemetryScrubber.coveredViews.forEach(replay.excludeViewTypeFromSubtreeTraversal)
@@ -158,7 +177,84 @@ public enum SchoolTelemetry {
         replay.networkCaptureBodies = false
         replay.networkRequestHeaders = []
         replay.networkResponseHeaders = []
-        replay.quality = .low
+        // The proof looks at the best pictures, so that it also finds what is hard to read in the normal ones.
+        replay.quality = isProof ? .high : .medium
+    }
+
+    // MARK: - When no pictures are made at all
+
+    /// The cover is one lock, and this is the other: no picture is made at a moment when a secret can be on the screen.
+    enum NoPictures: Hashable {
+        case notAtTheTestSchool, startPage, login, typing, keyboard
+    }
+
+    /// The reasons that are true now. Each has a number, so that the end of an old one does not end a new one.
+    struct Stops {
+        private var numbers: [NoPictures: Int] = [.notAtTheTestSchool: 0]
+        private var last = 0
+
+        var isEmpty: Bool { numbers.isEmpty }
+        func number(of reason: NoPictures) -> Int? { numbers[reason] }
+
+        mutating func add(_ reason: NoPictures) {
+            last += 1
+            numbers[reason] = last
+        }
+
+        mutating func remove(_ reason: NoPictures, number: Int) {
+            guard numbers[reason] == number else { return }
+            numbers[reason] = nil
+        }
+    }
+
+    /// The keyboard and the field need a moment to go away.
+    private static let waitBeforePictures: TimeInterval = 1
+    private static let stops = Locked(Stops())
+    private static var testSchool: String?
+
+    static func stopPictures(_ reason: NoPictures) {
+        stops.set { $0.add(reason) }
+        guard isStarted else { return }
+        SentrySDK.replay.pause()
+    }
+
+    static func allowPictures(_ reason: NoPictures) {
+        guard let number = stops.get().number(of: reason) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + waitBeforePictures) {
+            stops.set { $0.remove(reason, number: number) }
+            guard isStarted, stops.get().isEmpty else { return }
+            SentrySDK.replay.resume()
+        }
+    }
+
+    /// A person logged in at this school, or out with none.
+    static func atSchool(_ url: URL?) {
+        if TelemetryScrubber.isTestSchool(host: url?.host, testSchool: testSchool) {
+            allowPictures(.notAtTheTestSchool)
+        } else {
+            stopPictures(.notAtTheTestSchool)
+        }
+    }
+
+    /// The keyboard is the only sign of a field in a web page.
+    private static func watchForTyping() {
+        let signs: [(Notification.Name, NoPictures, Bool)] = [
+            (UITextField.textDidBeginEditingNotification, .typing, true),
+            (UITextField.textDidEndEditingNotification, .typing, false),
+            (UITextView.textDidBeginEditingNotification, .typing, true),
+            (UITextView.textDidEndEditingNotification, .typing, false),
+            (UIResponder.keyboardWillShowNotification, .keyboard, true),
+            (UIResponder.keyboardDidHideNotification, .keyboard, false)
+        ]
+        for (name, reason, begins) in signs {
+            // Never taken away, because this ends with the app.
+            _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
+                #if DEBUG
+                if proofTypesInPictures { return }
+                #endif
+                if begins { stopPictures(reason) } else { allowPictures(reason) }
+            }
+        }
     }
 
     // MARK: - The last check before something is sent
@@ -544,6 +640,9 @@ public enum SchoolTelemetry {
     // MARK: - Proof
 
     #if DEBUG
+    /// The proof types with the pictures on, to see that the cover alone is enough.
+    static var proofTypesInPictures = false
+
     /// For tests, because each of them starts from nothing.
     static func forgetWhatHappened() {
         moment.set { $0 = Moment() }
@@ -552,7 +651,8 @@ public enum SchoolTelemetry {
     /// True if any picture or recording of the screen could be sent. A test asks this for each environment.
     static func recordsTheScreen(environment: String) -> Bool {
         let options = Options()
-        configure(options, dsn: "", environment: environment)
+        configure(options, dsn: "", environment: environment, testSchool: "some.host")
+        defer { makesReplays = false }
         return options.sessionReplay.sessionSampleRate > 0
             || options.sessionReplay.onErrorSampleRate > 0
             || options.attachScreenshot
@@ -616,12 +716,13 @@ public enum SchoolTelemetry {
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
             TelemetryProofScreens.show(from: AppEnvironment.shared.window) {
                 handInFailed(.recording, step: .fileUpload, error: words)
+            } then: {
+                // The screens take more than a minute, because the package sends a profile only once a minute. The last
+                // lines and pictures go out some seconds later.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+                    fatalError("Telemetry test crash \"Anna Exempel\" anna@example.com https://example.com/courses/4711 token abcdefgh12345678ijkl")
+                }
             }
-        }
-
-        // The package sends lines and numbers after five seconds, and a profile only once a minute.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 75) {
-            fatalError("Telemetry test crash \"Anna Exempel\" anna@example.com https://example.com/courses/4711 token abcdefgh12345678ijkl")
         }
     }
     #endif

@@ -109,6 +109,7 @@ public struct InboxSettingsView: View {
                     tv.backgroundColor = .backgroundLightest
                 }
                 .focused($focusedInput, equals: .signature)
+                .coveredInReplays()
                 .disabled(!viewModel.useSignature)
                 .opacity(!viewModel.useSignature ? 0.6 : 1)
                 .frame(minHeight: 60)
