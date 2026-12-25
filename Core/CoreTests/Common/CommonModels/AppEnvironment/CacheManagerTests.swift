@@ -115,6 +115,42 @@ class CacheManagerTests: CoreTestCase {
         try? FileManager.default.removeItem(at: oldDatabase)
     }
 
+    /// Versions up to 0.51 had the database in the caches, and the first start of a new version empties them.
+    func test_clear_shouldMoveTheOldDatabaseBeforeItEmptiesTheCaches() throws {
+        let folder = UnsentWorkFolder(
+            root: UnsentWorkFolder.shared.root.appendingPathComponent("CacheManagerTests", isDirectory: true),
+            oldDatabaseFolder: URL.Directories.caches,
+            oldUploads: workingDirectory.appendingPathComponent("tmp/uploads", isDirectory: true)
+        )
+        defer { try? FileManager.default.removeItem(at: folder.root) }
+        for part in UnsentWorkFolder.databaseParts {
+            try part.write(to: URL.Directories.caches.appendingPathComponent(part), atomically: true, encoding: .utf8)
+        }
+        let cache = write("some cache", in: URL.Directories.caches)
+
+        CacheManager.clear(unsentWork: folder)
+
+        for part in UnsentWorkFolder.databaseParts {
+            let newURL = folder.database.deletingLastPathComponent().appendingPathComponent(part)
+            XCTAssertEqual(try? String(contentsOf: newURL, encoding: .utf8), part)
+        }
+        XCTAssertEqual(FileManager.default.fileExists(atPath: cache.path), false)
+    }
+
+    func test_clear_shouldKeepSettingsAndUnsentReports() {
+        let report = write("some report", in: URL.Directories.library.appendingPathComponent("FaultReports/CacheManagerTests"))
+        let setting = write("some setting", in: URL.Directories.library.appendingPathComponent("Preferences/CacheManagerTests"))
+        let otherFile = write("some text", in: URL.Directories.library.appendingPathComponent("CacheManagerTests"))
+
+        CacheManager.clear()
+
+        XCTAssertEqual(FileManager.default.fileExists(atPath: report.path), true)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: setting.path), true)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: otherFile.path), false)
+        try? FileManager.default.removeItem(at: report.deletingLastPathComponent())
+        try? FileManager.default.removeItem(at: setting.deletingLastPathComponent())
+    }
+
     func testClearRNAsyncStorage() {
         let asyncStorage = URL.Directories.documents.appendingPathComponent("RCTAsyncLocalStorage_V1")
         try? FileManager.default.createDirectory(at: asyncStorage, withIntermediateDirectories: true)

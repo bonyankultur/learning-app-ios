@@ -48,6 +48,7 @@ public class CacheManager {
         LoginSession.clearAll()
         // Without the logins, nobody can send it any more.
         try? FileManager.default.removeItem(at: UnsentWorkFolder.shared.root)
+        try? FileManager.default.removeItem(at: URL.Directories.library.appendingPathComponent("FaultReports"))
 
         // Also clear documents, which we normally keep around
         clearDirectory(URL.Directories.documents)
@@ -60,6 +61,12 @@ public class CacheManager {
     }
 
     public static func clear() {
+        clear(unsentWork: .shared)
+    }
+
+    static func clear(unsentWork: UnsentWorkFolder) {
+        // First the move: up to version 0.51, the database of the unsent work was in the caches, and the lines below empty those.
+        _ = unsentWork.prepareDatabase()
         URLCache.shared.removeAllCachedResponses()
         clearAppGroup("group.com.instructure.Contexts") // LocalStoreAppGroupName
         clearCaches()
