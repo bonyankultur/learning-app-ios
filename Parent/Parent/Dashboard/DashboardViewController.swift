@@ -77,15 +77,22 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
         embed(tabsController, in: tabsContainer)
 
         permissions.refresh(force: true)
-        students.exhaust { [weak self] list in
-            // workaround temporary students.isEmpty && !students.pending
-            self?.hasStudents = self?.hasStudents == true || !(list?.isEmpty ?? true)
-            self?.update()
-            return true
-        }
+        loadStudents()
         NotificationCenter.default.addObserver(self, selector: #selector(checkForPolicyChanges), name: UIApplication.didBecomeActiveNotification, object: nil)
         reportScreenView(for: 0, viewController: self)
         registerForTraitChanges()
+    }
+
+    private func loadStudents() {
+        students.exhaust { [weak self] list in
+            // No answer is not the same as an answer without children.
+            if let list {
+                // workaround temporary students.isEmpty && !students.pending
+                self?.hasStudents = self?.hasStudents == true || !list.isEmpty
+            }
+            self?.update()
+            return true
+        }
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -134,6 +141,16 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
     func update() {
         guard students.requested, !students.pending, permissions.requested, !permissions.pending else { return }
 
+        LoadErrorView.update(in: view, over: tabsContainer, isShown: students.hasOnlyError) { [weak self] in
+            self?.loadingView.isHidden = false
+            self?.loadStudents()
+        }
+        if students.hasOnlyError {
+            // The child that was chosen last stays saved for the next try.
+            loadingView.isHidden = true
+            return
+        }
+
         currentStudent = students.first {
             $0.id == env.userDefaults?.parentCurrentStudentID
         } ?? students.first
@@ -149,7 +166,7 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
             permissions.first?.becomeUser == true ||
             env.currentSession?.baseURL.host?.hasPrefix("siteadmin.") == true
         )
-        if students.error != nil || hasStudents == false, !isAdmin, !shownNotAParent {
+        if hasStudents == false, !isAdmin, !shownNotAParent {
             shownNotAParent = true
             env.router.route(to: "/wrong-app", from: self, options: .modal(isDismissable: false, embedInNav: true))
         }

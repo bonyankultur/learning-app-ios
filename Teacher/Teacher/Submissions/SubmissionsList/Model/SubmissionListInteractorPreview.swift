@@ -24,6 +24,7 @@ class SubmissionListInteractorPreview: SubmissionListInteractor {
     let env: AppEnvironment
     let context = Context(.course, id: "1")
     let assignmentID = "1"
+    let didFailToLoadSubmissions = false
 
     init(env: AppEnvironment) {
         self.env = env

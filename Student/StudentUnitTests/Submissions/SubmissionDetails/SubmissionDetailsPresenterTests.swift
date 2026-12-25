@@ -42,6 +42,11 @@ class SubmissionDetailsView: UIViewController, SubmissionDetailsViewProtocol {
         embeddedInDrawer = controller
     }
 
+    var isLoadErrorShown = false
+    func showLoadError(_ isShown: Bool) {
+        isLoadErrorShown = isShown
+    }
+
     var didReload = false
     func reload() {
         didReload = true

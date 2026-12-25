@@ -241,6 +241,10 @@ extension SubmissionCommentsViewController: SubmissionCommentsViewProtocol {
     private func updateEmptyContainer() {
         // It covers the whole table, and with it the button for an unsent comment.
         emptyContainer.isHidden = presenter?.comments.isEmpty == false || presenter?.unsentComments.isEmpty == false
+
+        LoadErrorView.update(in: view, over: tableView, isShown: presenter?.commentsStore.hasOnlyError == true) { [weak self] in
+            self?.presenter?.commentsStore.refresh(force: true)
+        }
     }
 
     func reload() {

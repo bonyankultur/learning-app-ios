@@ -99,14 +99,25 @@ class DashboardViewControllerTests: ParentTestCase {
         XCTAssertTrue(vc.tabsController.viewControllers?.first is AdminViewController)
     }
 
-    func testShowNotAParentModal() {
+    func testLoadErrorShouldOfferRetryAndNotSayThatPersonIsNoParent() {
+        env.userDefaults?.parentCurrentStudentID = "3"
         api.mock(GetObservedStudents(observerID: "1"), error: NSError.instructureError("error"))
         api.mock(GetContextPermissionsRequest(context: .account("self"), permissions: [.becomeUser]), value: APIPermissions.make())
 
         vc.view.layoutIfNeeded()
         vc.viewWillAppear(false)
 
-        XCTAssertTrue(router.lastRoutedTo("/wrong-app", withOptions: .modal(isDismissable: false, embedInNav: true)))
+        XCTAssertFalse(router.lastRoutedTo("/wrong-app", withOptions: .modal(isDismissable: false, embedInNav: true)))
+        let errorView = vc.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView
+        XCTAssertNotNil(errorView)
+        XCTAssertEqual(env.userDefaults?.parentCurrentStudentID, "3")
+
+        // WHEN the next try gives a good answer
+        api.mock(GetObservedStudents(observerID: "1"), value: [.make(observed_user: .make(id: "2")), .make(observed_user: .make(id: "3"))])
+        errorView?.didTapRetry()
+        // THEN
+        XCTAssertEqual(vc.currentStudent?.id, "3")
+        XCTAssertEqual(vc.view.subviews.contains { $0 is LoadErrorView }, false)
     }
 
     func testShowNotAParentModalNoStudentsToObserve() {

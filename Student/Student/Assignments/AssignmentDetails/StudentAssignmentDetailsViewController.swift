@@ -445,6 +445,10 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         submittedIconHiddenConstraints.forEach { $0.isActive = !visible }
     }
 
+    func showLoadError(_ isShown: Bool) {
+        LoadErrorView.update(in: view, isShown: isShown) { [weak self] in self?.presenter?.refresh() }
+    }
+
     func update(assignment: Assignment, quiz: Quiz?, submission: Submission?, baseURL: URL?) {
         let hideScores = assignment.hideQuantitativeData
         nameLabel?.text = assignment.name

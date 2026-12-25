@@ -1,0 +1,80 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import UIKit
+
+/// Covers a page that could not load and has nothing saved. Without this, the page looks empty, or as if it still loads.
+public final class LoadErrorView: UIView {
+    private let retry: () -> Void
+
+    /// Puts the error on a page, or takes it away when the page has something to show.
+    /// - parameters:
+    ///   - area: The part of the page to cover. Nil covers all of `view`.
+    ///   - retry: Must load again and then call this function with the result.
+    public static func update(in view: UIView, over area: UIView? = nil, isShown: Bool, retry: @escaping () -> Void) {
+        let current = view.subviews.first { $0 is LoadErrorView }
+        guard isShown else {
+            current?.removeFromSuperview()
+            return
+        }
+        guard current == nil else { return }
+
+        let area = area ?? view
+        let errorView = LoadErrorView(retry: retry)
+        errorView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(errorView)
+        NSLayoutConstraint.activate([
+            errorView.topAnchor.constraint(equalTo: area.topAnchor),
+            errorView.bottomAnchor.constraint(equalTo: area.bottomAnchor),
+            errorView.leadingAnchor.constraint(equalTo: area.leadingAnchor),
+            errorView.trailingAnchor.constraint(equalTo: area.trailingAnchor)
+        ])
+    }
+
+    private init(retry: @escaping () -> Void) {
+        self.retry = retry
+        super.init(frame: .zero)
+        backgroundColor = .backgroundLightest
+
+        let content = ListErrorView()
+        content.messageLabel.text = String(localized: "The page could not be loaded.", bundle: .core)
+        content.retryButton.addTarget(self, action: #selector(didTapRetry), for: .primaryActionTriggered)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.centerYAnchor.constraint(equalTo: centerYAnchor),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor)
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    @objc func didTapRetry() {
+        // The page itself shows that it loads.
+        removeFromSuperview()
+        retry()
+    }
+}
+
+extension Store {
+    /// The last load failed and nothing is saved, so the page has nothing to show. Saved data is better than an error.
+    public var hasOnlyError: Bool { error != nil && isEmpty && !pending }
+}

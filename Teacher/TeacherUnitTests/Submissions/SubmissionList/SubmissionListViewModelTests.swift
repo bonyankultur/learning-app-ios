@@ -85,6 +85,20 @@ final class SubmissionListViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.state, .empty)
     }
 
+    func testStateWhenSubmissionsFailToLoad() {
+        // WHEN nothing is saved
+        interactor.didFailToLoadSubmissions = true
+        interactor.submissionsSubject.send([])
+        // THEN
+        XCTAssertEqual(viewModel.state, .error)
+
+        // WHEN a refresh gives an empty list
+        interactor.didFailToLoadSubmissions = false
+        interactor.submissionsSubject.send([])
+        // THEN
+        XCTAssertEqual(viewModel.state, .empty)
+    }
+
     func testFetchSubmissionsSuccess() {
         // Given
         let mocks = TestConstants.createSubmissions(

@@ -156,6 +156,10 @@ class SubmissionDetailsViewController: ScreenViewTrackableViewController, Submis
         contentView?.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 0).isActive = true
     }
 
+    func showLoadError(_ isShown: Bool) {
+        LoadErrorView.update(in: view, isShown: isShown) { [weak self] in self?.presenter?.viewIsReady() }
+    }
+
     func reloadNavBar() {
         guard let assignment = presenter?.assignment.first, let course = presenter?.course.first else {
             return

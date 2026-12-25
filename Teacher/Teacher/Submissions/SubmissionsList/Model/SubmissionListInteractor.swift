@@ -36,6 +36,8 @@ public struct SubmissionListPreferences {
 public protocol SubmissionListInteractor {
 
     var submissions: AnyPublisher<[Submission], Never> { get }
+    /// True if the last value of `submissions` holds only saved data, because the server gave no list.
+    var didFailToLoadSubmissions: Bool { get }
     var assignment: AnyPublisher<Assignment?, Never> { get }
     var course: AnyPublisher<Course?, Never> { get }
     var courseSections: AnyPublisher<[CourseSection], Never> { get }

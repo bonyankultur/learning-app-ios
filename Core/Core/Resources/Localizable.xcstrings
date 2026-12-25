@@ -369334,6 +369334,16 @@
         }
       }
     },
+    "The page could not be loaded." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sidan kunde inte laddas."
+          }
+        }
+      }
+    },
     "The recording stopped after %lld minutes." : {
       "localizations" : {
         "sv" : {

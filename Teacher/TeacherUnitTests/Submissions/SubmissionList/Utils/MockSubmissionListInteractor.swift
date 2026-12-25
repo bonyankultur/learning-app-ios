@@ -53,6 +53,8 @@ final class MockSubmissionListInteractor: SubmissionListInteractor {
         differentiationTagsSubject.eraseToAnyPublisher()
     }
 
+    var didFailToLoadSubmissions = false
+
     var context: Context
     var assignmentID: String
 

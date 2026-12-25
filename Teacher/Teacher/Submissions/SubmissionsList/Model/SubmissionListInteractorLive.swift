@@ -37,6 +37,7 @@ class SubmissionListInteractorLive: SubmissionListInteractor {
     private var submissionsStore: ReactiveStore<GetSubmissions>?
     private var userGroupsStore: ReactiveStore<GetUserGroups>
 
+    private(set) var didFailToLoadSubmissions = false
     private var submissionsSubject = PassthroughSubject<[Submission], Never>()
     private var differentiationTagsSubject: CurrentValueSubject<[CDUserGroup], Never>
     private var preferencesSubject: CurrentValueSubject<SubmissionListPreferences, Never>
@@ -94,8 +95,7 @@ class SubmissionListInteractorLive: SubmissionListInteractor {
 
         /// Load differentiation tags
         userGroupsStore
-            .getEntities(keepObservingDatabaseChanges: true)
-            .replaceError(with: [])
+            .observeEntitiesAlsoAfterError()
             .sink { [weak differentiationTagsSubject] in
                 differentiationTagsSubject?.send($0)
             }
@@ -103,7 +103,7 @@ class SubmissionListInteractorLive: SubmissionListInteractor {
     }
 
     private func setupSubmissionsStore(_ pref: SubmissionListPreferences) {
-        submissionsStore = ReactiveStore(
+        let store = ReactiveStore(
             useCase: GetSubmissions(
                 context: context,
                 assignmentID: assignmentID,
@@ -113,29 +113,34 @@ class SubmissionListInteractorLive: SubmissionListInteractor {
             environment: env
         )
 
+        submissionsStore = store
         submissionsSubscription?.cancel()
-        submissionsSubscription = submissionsStore?
+        submissionsSubscription = store
             .getEntities(ignoreCache: true, keepObservingDatabaseChanges: true)
-            .replaceError(with: [])
-            .map { $0.filterOutStudentViewUsers() }
-            .sink { [weak self] list in
-                self?.submissionsSubject.send(list)
+            .map { (list: $0, didFail: false) }
+            .catch { _ in
+                store
+                    .getEntitiesFromDatabase(keepObservingDatabaseChanges: true)
+                    .replaceError(with: [])
+                    .map { (list: $0, didFail: true) }
+            }
+            .sink { [weak self] result in
+                self?.didFailToLoadSubmissions = result.didFail
+                self?.submissionsSubject.send(result.list.filterOutStudentViewUsers())
             }
     }
 
     var assignment: AnyPublisher<Assignment?, Never> {
         assignmentStore
-            .getEntities(keepObservingDatabaseChanges: true)
+            .observeEntitiesAlsoAfterError()
             .map { $0.first }
-            .replaceError(with: nil)
             .eraseToAnyPublisher()
     }
 
     var course: AnyPublisher<Course?, Never> {
         let course = courseStore
-            .getEntities(keepObservingDatabaseChanges: true)
+            .observeEntitiesAlsoAfterError()
             .map { $0.first }
-            .replaceError(with: nil)
 
         let enrollments = enrollmentsStore
             .getEntities()
@@ -150,9 +155,7 @@ class SubmissionListInteractorLive: SubmissionListInteractor {
 
     var courseSections: AnyPublisher<[CourseSection], Never> {
         courseSectionsStore
-            .getEntities(keepObservingDatabaseChanges: true)
-            .replaceError(with: [])
-            .eraseToAnyPublisher()
+            .observeEntitiesAlsoAfterError()
     }
 
     var submissions: AnyPublisher<[Submission], Never> {
@@ -204,6 +207,10 @@ class SubmissionListInteractorLive: SubmissionListInteractor {
     }
 
     func refresh() -> AnyPublisher<Void, Never> {
+        if didFailToLoadSubmissions {
+            // After a failure the list only follows the saved data, and that does not change if nobody has handed in.
+            setupSubmissionsStore(preferencesSubject.value)
+        }
         return Publishers.CombineLatest(
             Publishers.CombineLatest3(
                 customStatusesStore.forceRefresh(),
@@ -225,6 +232,17 @@ class SubmissionListInteractorLive: SubmissionListInteractor {
 
     func applyPreferences(_ pref: SubmissionListPreferences) {
         preferencesSubject.send(pref)
+    }
+}
+
+private extension ReactiveStore {
+
+    /// A failed load ends the normal stream, and the page would then not see the result of a refresh. This one goes on with the saved data.
+    func observeEntitiesAlsoAfterError() -> AnyPublisher<[U.Model], Never> {
+        getEntities(keepObservingDatabaseChanges: true)
+            .catch { [self] _ in getEntitiesFromDatabase(keepObservingDatabaseChanges: true) }
+            .replaceError(with: [])
+            .eraseToAnyPublisher()
     }
 }
 

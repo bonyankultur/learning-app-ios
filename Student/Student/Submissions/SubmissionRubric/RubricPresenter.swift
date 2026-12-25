@@ -22,6 +22,7 @@ import UIKit
 protocol RubricViewProtocol: ErrorViewController {
     func update(_ rubric: [RubricViewModel])
     func showEmptyState(_ show: Bool)
+    func showLoadError(_ isShown: Bool)
 }
 
 struct RubricViewModel: Hashable, Equatable {
@@ -87,6 +88,7 @@ class RubricPresenter {
     }
 
     func update() {
+        view?.showLoadError(assignments.hasOnlyError || courses.hasOnlyError)
         if let assignment = assignments.first, let rubrics = assignment.rubric, !rubrics.isEmpty, courses.first?.color != nil {
             let assessments = submissions.first?.rubricAssessments
             let models = transformRubricsToViewModels(

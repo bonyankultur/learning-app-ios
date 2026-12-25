@@ -120,7 +120,10 @@ class SubmissionListViewModel: ObservableObject {
         interactor
             .submissions
             .receive(on: scheduler)
-            .map({ $0.isEmpty ? .empty : .data })
+            .map({ [interactor] list -> ScreenState in
+                guard list.isEmpty else { return .data }
+                return interactor.didFailToLoadSubmissions ? .error : .empty
+            })
             .assign(to: &$state)
 
         Publishers

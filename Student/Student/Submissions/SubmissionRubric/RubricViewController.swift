@@ -243,6 +243,10 @@ extension RubricViewController: RubricViewProtocol {
     func showEmptyState(_ show: Bool) {
         emptyView?.isHidden = !show
     }
+
+    func showLoadError(_ isShown: Bool) {
+        LoadErrorView.update(in: view, isShown: isShown) { [weak self] in self?.presenter.viewIsReady() }
+    }
 }
 
 extension RubricViewController: RubricCircleViewButtonDelegate {

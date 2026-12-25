@@ -60,6 +60,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     }
 
     func update() {
+        LoadErrorView.update(in: view, isShown: courses.hasOnlyError) { [weak self] in self?.refresh() }
         if let html = courses.first?.syllabusBody, !html.isEmpty {
             webView.loadHTMLString(html)
             webView.accessibilityIdentifier = "syllabusBody"

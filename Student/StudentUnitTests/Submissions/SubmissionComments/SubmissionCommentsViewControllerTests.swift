@@ -101,6 +101,7 @@ extension SubmissionCommentsViewControllerTests {
 private class DummyView: UIViewController, SubmissionDetailsViewProtocol {
     func reload() {}
     func reloadNavBar() {}
+    func showLoadError(_ isShown: Bool) {}
     func embed(_ controller: UIViewController?) {}
     func embedInDrawer(_ controller: UIViewController?) {}
     var color: UIColor?

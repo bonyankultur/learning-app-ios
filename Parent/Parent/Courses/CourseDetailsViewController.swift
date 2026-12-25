@@ -87,6 +87,10 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         }
 
         delegate = self
+        load()
+    }
+
+    private func load() {
         customStatuses.refresh()
         courses.refresh(force: true)
         frontPages.refresh(force: true)
@@ -175,6 +179,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
     }
 
     func courseReady() {
+        LoadErrorView.update(in: view, isShown: courses.hasOnlyError) { [weak self] in self?.load() }
         title = courses.first?.name
         let pending = courses.pending || frontPages.pending || tabs.pending || settings.pending
         if !pending, readyToLayoutTabs, !didLayoutTabs, let course = courses.first {

@@ -50,6 +50,20 @@ class ActivityStreamViewControllerTests: StudentTestCase {
         super.tearDown()
     }
 
+    func testLoadErrorShouldNotLookLikeNoNotifications() {
+        api.mock(controller.activities, error: NSError.instructureError("some error"))
+        controller.view.layoutIfNeeded()
+        let errorView = controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView
+        XCTAssertNotNil(errorView)
+
+        // WHEN the next try gives a good answer
+        api.mock(controller.activities, value: [.make(id: "1")])
+        errorView?.didTapRetry()
+        // THEN
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
+        XCTAssertEqual(controller.activities.count, 1)
+    }
+
     func testLayout() {
         _ = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()

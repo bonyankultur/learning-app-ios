@@ -23,6 +23,7 @@ import AVKit
 protocol SubmissionDetailsViewProtocol: ColoredNavViewProtocol, SubmissionButtonViewProtocol {
     func reload()
     func reloadNavBar()
+    func showLoadError(_ isShown: Bool)
     func embed(_ controller: UIViewController?)
     func embedInDrawer(_ controller: UIViewController?)
     var navigationItem: UINavigationItem { get }
@@ -96,6 +97,8 @@ class SubmissionDetailsPresenter {
     }
 
     func update() {
+        // Without the hand-in, the page says that nothing is handed in.
+        view?.showLoadError(assignment.hasOnlyError || course.hasOnlyError || submissions.hasOnlyError)
         guard submissions.requested, !submissions.pending else {
             return
         }
