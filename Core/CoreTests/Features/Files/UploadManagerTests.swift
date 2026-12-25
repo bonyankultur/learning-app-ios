@@ -208,6 +208,52 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertTrue(fileManager.fileExists(atPath: twoURL.path))
     }
 
+    func testSubmissionWhenServerLeavesOutAFileShouldKeepAllFiles() throws {
+        LoginSession.add(currentSession)
+        let file = try makeUploadedFile(of: currentSession)
+        let otherFile = try makeUploadedFile(of: currentSession)
+        otherFile.id = "2"
+        otherFile.taskID = nil
+        try context.save()
+        let answer = { (attachments: [APIFile]?) in
+            for ids in [["1", "2"], ["2", "1"]] {
+                self.api.mock(self.makeSubmissionRequest(fileIDs: ids), value: .make(attachments: attachments))
+            }
+        }
+
+        // WHEN
+        answer([.make(id: "7")])
+        manager.urlSession(manager.backgroundSession, task: makeTask(id: "1"), didCompleteWithError: nil)
+        // THEN
+        for file in [file, otherFile] {
+            XCTAssertEqual(file.uploadError, "Not all files arrived. They are still here.")
+            XCTAssertEqual(file.failureText, "Not all files arrived. They are still here.")
+            XCTAssertEqual(file.isUploading, false)
+            // So that the next try sends all of them
+            XCTAssertEqual(file.id, nil)
+        }
+        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Not handed in"])
+
+        // WHEN the server has taken both, one of them as a copy
+        file.id = "1"
+        file.taskID = "1"
+        file.uploadError = nil
+        otherFile.id = "2"
+        otherFile.uploadError = nil
+        try context.save()
+        answer([.make(id: "2"), .make(id: "8")])
+        manager.urlSession(manager.backgroundSession, task: makeTask(id: "1"), didCompleteWithError: nil)
+        // THEN
+        XCTAssertEqual(context.fetch() as [File], [])
+    }
+
+    func testIsMissingFilesShouldBeFalseIfTheAnswerDoesNotNameTheFiles() {
+        XCTAssertEqual(APISubmission.make(attachments: nil).isMissingFiles(of: ["1", "2"]), false)
+        XCTAssertEqual(APISubmission.make(attachments: []).isMissingFiles(of: ["1", "2"]), false)
+        XCTAssertEqual(APISubmission.make(attachments: [.make()]).isMissingFiles(of: ["1"]), false)
+        XCTAssertEqual(APISubmission.make(attachments: [.make()]).isMissingFiles(of: ["1", "2"]), true)
+    }
+
     func testSubmissionShouldUseLoginOfPersonWhoStartedUpload() throws {
         let starter = LoginSession.make(accessToken: "some token 1", userID: "42")
         let file = try makeUploadedFile(of: starter)

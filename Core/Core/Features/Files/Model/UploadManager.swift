@@ -532,9 +532,10 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                         return
                     }
 
+                    let isMissingFiles = response?.isMissingFiles(of: fileIDs) == true
                     UIAccessibility
                         .announceSubmission(
-                            isSuccessful: response != nil && error == nil,
+                            isSuccessful: response != nil && error == nil && !isMissingFiles,
                             maxAttempts: 5
                         )
                         .sink { [weak self] in
@@ -563,6 +564,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                     self.submissionRetrialState.report(.failed)
                                     return
                                 }
+                                if isMissingFiles { return self.keepAfterMissingFiles(objectIDs, submittedFile: file) }
                                 self.didUploadFile.send(.success)
                                 SchoolTelemetry.handInDone(kind, bytes: bytes)
                                 self.tellOpenPages(about: submission, assignmentID: assignmentID, of: user)
@@ -607,6 +609,18 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                 "assignmentID": assignmentID
             ])
         }
+    }
+
+    /// The next try must hand in all files as a new attempt, or the teacher sees two halves. Without their numbers, all go out again.
+    private func keepAfterMissingFiles(_ fileIDs: [NSManagedObjectID], submittedFile: File) {
+        for file in fileIDs.compactMap(savedFile) {
+            file.id = nil
+            file.taskID = nil
+            file.uploadError = KeptReason.missingFiles.text
+        }
+        submissionRetrialState.report(.failed)
+        // This saves the other files too.
+        complete(file: submittedFile, error: NSError.instructureError(KeptReason.missingFiles.text), step: .confirmation)
     }
 
     /// The person finds the fault at the assignment after the next login, and can hand in the same files again.
