@@ -178,15 +178,21 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
 
         if attempt.isAnswer, let conversationID = attempt.parameters.conversationID {
             return answer(to: GetConversationRequest(id: conversationID, include: []))
-                .map { conversation, serverClock in
-                    attempt.outcome(in: conversation.messages ?? [], userID: userID, serverClock: serverClock)
-                }
+                .map { attempt.outcome(inAnswered: $0, userID: userID, serverClock: $1) }
                 .eraseToAnyPublisher()
         }
-        let count = 100
-        return answer(to: GetConversationsRequest(include: [], perPage: count, scope: .sent, filter: nil))
-            .map { conversations, serverClock in
-                attempt.outcome(in: conversations, isComplete: conversations.count < count, serverClock: serverClock)
+        let limit = 100
+        return answer(to: GetConversationsRequest(include: [], perPage: limit, scope: .sent, filter: nil))
+            .flatMap { [weak self] conversations, serverClock -> AnyPublisher<SendAttempt.Outcome, Error> in
+                guard let self else { return Fail(error: NSError.internalError() as Error).eraseToAnyPublisher() }
+                let isComplete = attempt.isComplete(conversations, limit: limit, serverClock: serverClock)
+                return attempt.candidates(in: conversations, userID: userID, serverClock: serverClock).publisher
+                    .setFailureType(to: Error.self)
+                    .flatMap(maxPublishers: .max(6)) { self.answer(to: GetConversationRequest(id: $0.id.value, include: [])) }
+                    .map { conversation, _ in conversation }
+                    .collect()
+                    .map { attempt.outcome(inNew: $0, isComplete: isComplete, userID: userID, serverClock: serverClock) }
+                    .eraseToAnyPublisher()
             }
             .eraseToAnyPublisher()
     }

@@ -205,22 +205,42 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
 
     // MARK: - Outcomes
 
-    func test_outcomes_shouldAskForTheConversationOrForTheNewestSentOnes() throws {
-        let answer = HTTPURLResponse(
-            url: .make(), statusCode: 200, httpVersion: nil, headerFields: ["Date": "Mon, 15 Sep 2025 10:00:02 GMT"]
+    func test_outcomes_ofAnswer_shouldReadItsConversation() {
+        mockServer(GetConversationRequest(id: "7", include: []), value: .make(messages: [makeSentMessage()]))
+
+        XCTAssertSingleOutputEquals(testee.outcomes(of: [makeAttempt(isAnswer: true)]), [.sent])
+    }
+
+    func test_outcomes_ofNewMessages_shouldReadInFullWhatTheListFinds() {
+        // Two people have got the same text within a minute
+        mockServer(GetConversationsRequest(include: [], perPage: 100, scope: .sent, filter: nil), value: [
+            makeSentConversation(id: "42", receiver: "1"),
+            makeSentConversation(id: "43", receiver: "2")
+        ])
+        mockServer(
+            GetConversationRequest(id: "42", include: []),
+            value: makeSentConversation(id: "42", receiver: "1", messages: [makeSentMessage()])
         )
-        let sentAt = try XCTUnwrap(ISO8601DateFormatter().date(from: "2025-09-15T10:00:01Z"))
-        api.mock(
-            GetConversationRequest(id: "7", include: []),
-            value: .make(messages: [.make(created_at: sentAt, body: "some text", author_id: environment.currentSession?.userID ?? "")]),
-            response: answer
+        mockServer(
+            GetConversationRequest(id: "43", include: []),
+            value: makeSentConversation(id: "43", receiver: "2", messages: [makeSentMessage(fileNames: ["file 1"])])
         )
-        api.mock(GetConversationsRequest(include: [], perPage: 100, scope: .sent, filter: nil), value: [], response: answer)
 
         XCTAssertSingleOutputEquals(
-            testee.outcomes(of: [makeAttempt(isAnswer: true), makeAttempt(isAnswer: false)]),
-            [.sent, .notSent]
+            testee.outcomes(of: ["1", "2", "3"].map { makeAttempt(receiver: $0) }),
+            // The second one has another file, and the third person has got nothing
+            [.sent, .notSent, .notSent]
         )
+    }
+
+    func test_outcomes_whenOneCannotBeReadInFull_shouldFail() {
+        mockServer(
+            GetConversationsRequest(include: [], perPage: 100, scope: .sent, filter: nil),
+            value: [makeSentConversation(id: "42", receiver: "1")]
+        )
+        api.mock(GetConversationRequest(id: "42", include: []), error: URLError(.timedOut))
+
+        XCTAssertFailure(testee.outcomes(of: [makeAttempt()]))
     }
 
     func test_outcomes_whenServerDoesNotAnswer_shouldFail() {
@@ -229,9 +249,46 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         XCTAssertFailure(testee.outcomes(of: [makeAttempt(isAnswer: true)]))
     }
 
-    private func makeAttempt(isAnswer: Bool) -> SendAttempt {
+    private func mockServer<Request: APIRequestable>(_ request: Request, value: Request.Response) {
+        api.mock(request, value: value, response: HTTPURLResponse(
+            url: .make(), statusCode: 200, httpVersion: nil, headerFields: ["Date": "Mon, 15 Sep 2025 10:00:02 GMT"]
+        ))
+    }
+
+    private var sentAt: Date? { ISO8601DateFormatter().date(from: "2025-09-15T10:00:01Z") }
+
+    private func makeSentMessage(fileNames: [String] = []) -> APIConversationMessage {
+        let userID = environment.currentSession?.userID ?? ""
+        return .make(
+            created_at: sentAt ?? .distantPast,
+            body: "some text",
+            author_id: userID,
+            attachments: fileNames.map { .make(display_name: $0) },
+            participating_user_ids: [ID(userID), "11"]
+        )
+    }
+
+    private func makeSentConversation(id: String, receiver: String, messages: [APIConversationMessage]? = nil) -> APIConversation {
+        .make(
+            id: id,
+            subject: "some subject",
+            last_authored_message: "some text",
+            last_authored_message_at: sentAt,
+            audience: ["1" + receiver],
+            messages: messages
+        )
+    }
+
+    private func makeAttempt(receiver: String = "1", isAnswer: Bool = false) -> SendAttempt {
         .init(
-            parameters: .init(subject: "some subject", body: "some text", recipientIDs: ["1"], conversationID: "7", bulkMessage: false),
+            parameters: .init(
+                subject: "some subject",
+                body: "some text",
+                recipientIDs: ["1" + receiver],
+                conversationID: "7",
+                bulkMessage: false
+            ),
+            fileNames: [],
             isAnswer: isAnswer,
             startedAt: Date()
         )

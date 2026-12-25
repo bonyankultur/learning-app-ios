@@ -682,7 +682,12 @@ final class ComposeMessageViewModel: ObservableObject {
     /// - parameters:
     ///   - isRest: The attempt for all receivers is an open one already, and it also finds this one.
     private func send(_ parameters: MessageParameters, isRest: Bool = false) {
-        let attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
+        let attempt = SendAttempt(
+            parameters: parameters,
+            fileNames: attachments.map(\.shownName),
+            isAnswer: isAnswer,
+            startedAt: Clock.now
+        )
         lastSentAt = attempt.startedAt
         let request = isAnswer
             ? interactor.addConversationMessage(parameters: parameters)

@@ -21,6 +21,7 @@ import Foundation
 /// One press of the button to send that ended without a clear answer. The server can have the message all the same.
 struct SendAttempt {
     let parameters: MessageParameters
+    let fileNames: [String]
     let isAnswer: Bool
     /// By the clock of the phone.
     let startedAt: Date
@@ -66,39 +67,80 @@ struct SendAttempt {
 
     // MARK: - Search
 
+    // A wrong "it is there" loses the message, and nobody sees it. That is worse than a message that comes two times. So all that Canvas
+    // gives is compared, and what cannot be compared is never "sent".
+
+    /// The list of conversations has only the beginning of a text and no files. So each of these must still be read in full.
     /// - parameters:
-    ///   - messages: All messages of the conversation that this one answers.
+    ///   - conversations: The newest ones that this person has written in.
+    ///   - userID: The person who sends.
     ///   - serverClock: How far the clock of the server is before the one of the phone, in seconds.
-    func outcome(in messages: [APIConversationMessage], userID: String, serverClock: TimeInterval) -> Outcome {
-        let isThere = messages.contains { message in
-            message.author_id.value == userID
-                && isAfterStart(message.created_at, serverClock: serverClock)
-                && Self.plain(message.body) == Self.plain(parameters.body)
-                && (message.attachments?.count ?? 0) == parameters.attachmentIDs.count
+    func candidates(in conversations: [APIConversation], userID: String, serverClock: TimeInterval) -> [APIConversation] {
+        conversations.filter { conversation in
+            isSameSubject(conversation)
+                && isAfterStart(conversation.last_authored_message_at, serverClock: serverClock)
+                && isBeginning(conversation.last_authored_message)
+                && isForReceivers(conversation.audience, userID: userID) != false
         }
-        return isThere ? .sent : .notSent
+    }
+
+    /// - returns: False if there can be more messages from after the start than this list has.
+    func isComplete(_ conversations: [APIConversation], limit: Int, serverClock: TimeInterval) -> Bool {
+        guard conversations.count >= limit, let oldest = conversations.last else { return true }
+        return !isAfterStart(oldest.last_authored_message_at, serverClock: serverClock)
     }
 
     /// - parameters:
-    ///   - conversations: The newest ones that this person has written in.
-    ///   - isComplete: False if there are older ones that the list does not have.
-    func outcome(in conversations: [APIConversation], isComplete: Bool, serverClock: TimeInterval) -> Outcome {
-        let found = conversations.filter { conversation in
-            Self.plain(conversation.subject ?? "") == Self.plain(parameters.subject)
-                && isAfterStart(conversation.last_authored_message_at, serverClock: serverClock)
-                && isBeginning(conversation.last_authored_message)
+    ///   - conversation: In full, the one that this message answers.
+    func outcome(inAnswered conversation: APIConversation, userID: String, serverClock: TimeInterval) -> Outcome {
+        let found = (conversation.messages ?? []).filter { isSame($0, userID: userID, serverClock: serverClock) }
+        if found.isEmpty { return .notSent }
+        return found.contains { isForReceivers($0.participating_user_ids, userID: userID) == true } ? .sent : .unclear
+    }
+
+    /// - parameters:
+    ///   - candidates: In full.
+    ///   - isComplete: False if there can be more of them.
+    func outcome(inNew candidates: [APIConversation], isComplete: Bool, userID: String, serverClock: TimeInterval) -> Outcome {
+        let found = candidates.filter { conversation in
+            isSameSubject(conversation)
+                && isForReceivers(conversation.audience, userID: userID) != false
+                && (conversation.messages ?? []).contains { message in
+                    isSame(message, userID: userID, serverClock: serverClock)
+                        && Set((message.forwarded_messages ?? []).map(\.id.value)) == Set(parameters.includedMessages ?? [])
+                }
         }
-        guard !found.isEmpty else { return .notSent }
+        if found.isEmpty { return isComplete ? .notSent : .unclear }
+        guard found.allSatisfy({ isForReceivers($0.audience, userID: userID) == true }) else { return .unclear }
         guard parameters.bulkMessage else { return .sent }
 
-        // A receiver can also be a whole group, and then the names of the people do not tell who is missing.
         let reached = Set(found.flatMap { $0.audience ?? [] }.map(\.value))
         let missing = parameters.recipientIDs.filter { !reached.contains($0) }
         if missing.isEmpty { return .sent }
-        let isEachAPerson = parameters.recipientIDs.allSatisfy { $0.allSatisfy(\.isNumber) }
-        let isOldestFromBefore = conversations.last.map { !isAfterStart($0.last_authored_message_at, serverClock: serverClock) } ?? true
-        guard isEachAPerson, reached.isSubset(of: parameters.recipientIDs), isComplete || isOldestFromBefore else { return .unclear }
-        return .missing(recipientIDs: missing)
+        return isComplete ? .missing(recipientIDs: missing) : .unclear
+    }
+
+    // MARK: - Compare
+
+    private func isSame(_ message: APIConversationMessage, userID: String, serverClock: TimeInterval) -> Bool {
+        let names = (message.attachments ?? []).map { $0.display_name.nilIfEmpty ?? $0.filename }
+        return message.author_id.value == userID
+            && isAfterStart(message.created_at, serverClock: serverClock)
+            && Self.plain(message.body) == Self.plain(parameters.body)
+            && names.sorted() == fileNames.sorted()
+    }
+
+    private func isSameSubject(_ conversation: APIConversation) -> Bool {
+        Self.plain(conversation.subject ?? "") == Self.plain(parameters.subject)
+    }
+
+    /// - returns: Nil if it is not known, because a receiver is a whole group, for example all teachers of a course.
+    private func isForReceivers(_ people: [ID]?, userID: String) -> Bool? {
+        guard let people, parameters.recipientIDs.allSatisfy({ $0.allSatisfy(\.isNumber) }) else { return nil }
+        // Canvas does not always name the person who sends.
+        let reached = Set(people.map(\.value)).subtracting([userID])
+        let receivers = Set(parameters.recipientIDs).subtracting([userID])
+        return parameters.bulkMessage ? reached.count == 1 && reached.isSubset(of: receivers) : reached == receivers
     }
 
     private func isAfterStart(_ date: Date?, serverClock: TimeInterval) -> Bool {
@@ -110,9 +152,10 @@ struct SendAttempt {
     /// In the list Canvas gives only the first 100 signs of a text, the last ones as dots.
     private func isBeginning(_ shown: String?) -> Bool {
         guard let shown else { return false }
-        let shownSigns = Array(shown.unicodeScalars)
         let signs = Array(parameters.body.unicodeScalars)
-        return signs.count <= 100 ? Self.plain(shown) == Self.plain(parameters.body) : shownSigns.prefix(90) == signs.prefix(90)
+        return signs.count <= 100
+            ? Self.plain(shown) == Self.plain(parameters.body)
+            : Array(shown.unicodeScalars).prefix(90) == signs.prefix(90)
     }
 
     private static func plain(_ text: String) -> String {
