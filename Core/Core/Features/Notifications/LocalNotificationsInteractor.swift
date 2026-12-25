@@ -127,7 +127,7 @@ public class LocalNotificationsInteractor {
         notificationCenter.removeDeliveredNotifications(withIdentifiers: [Self.incompletePrefix + key])
         notify(
             identifier: (missingFiles == nil ? Self.handedInPrefix : Self.incompletePrefix) + key,
-            title: String(localized: "Handed in", bundle: .core),
+            title: missingFiles?.noticeTitle ?? String(localized: "Handed in", bundle: .core),
             body: body,
             route: "/courses/\(courseID)/assignments/\(assignmentID)",
             account: account

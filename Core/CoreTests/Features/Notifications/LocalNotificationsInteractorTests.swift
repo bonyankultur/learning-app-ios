@@ -105,6 +105,33 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         XCTAssertEqual(notificationCenter.requests.last?.content.body, "some name: some assignmentName")
     }
 
+    func test_sendCompletedNotification_whenFilesAreMissing_shouldSayItWithoutTheirNames() {
+        let account = LoginSession.make(userID: "id 1", userName: "some name")
+        LoginSession.add(account)
+        LoginSession.add(.make(userID: "id 2"))
+        let send = { [testee] (missingFiles: MissingFiles?) -> Void in
+            testee?.sendCompletedNotification(
+                courseID: "7",
+                assignmentID: "42",
+                assignmentName: "some task",
+                missingFiles: missingFiles,
+                of: account
+            )
+        }
+
+        send(MissingFiles(arrived: 1, sent: 3, name: nil))
+        XCTAssertEqual(notificationCenter.requests.last?.content.title, "Handed in, but files are missing")
+
+        send(MissingFiles(arrived: 1, sent: 2, name: "some file.txt"))
+        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Handed in, but one file is missing"])
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some name: some task: 1 of 2 files arrived. All are still here.")
+
+        // WHEN all have arrived
+        send(nil)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Handed in"])
+    }
+
     func test_sendCompletedNotification_whenTwoAccountsHaveTheSameTask_shouldBeOneForEach() {
         let account1 = LoginSession.make(userID: "id 1")
         let account2 = LoginSession.make(userID: "id 2")
