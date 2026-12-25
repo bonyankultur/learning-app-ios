@@ -103,6 +103,18 @@ class TodoListViewControllerTests: CoreTestCase {
         XCTAssertEqual((router.presented as? UIAlertController)?.message, "Doh!")
     }
 
+    func testIgnoreWhenServerRefusesShouldKeepItem() {
+        api.mock(DeleteTodoRequest(ignoreURL: APITodo.make().ignore), response: .httpFailure(statusCode: 403))
+        controller.view.layoutIfNeeded()
+        controller.viewWillAppear(false)
+        let count = controller.todos.count
+
+        controller.ignoreTodo(at: IndexPath(row: 0, section: 0))
+
+        XCTAssertEqual(controller.todos.count, count)
+        XCTAssertNotNil(router.presented as? UIAlertController)
+    }
+
     func testTodoLoadError() {
         api.mock(controller.todos, error: NSError.instructureError("Break it"))
         controller.view.layoutIfNeeded()

@@ -28,7 +28,8 @@ struct DocViewerAnnotationDeleteResponseHandler: DocViewerAnnotationUploadRespon
     }
 
     public func handleResponse(_ response: Any?, error: Error?) -> Outcome {
-        if let error = error {
+        // A mark that the server no longer has is deleted. To try again would stop all later marks.
+        if let error = error, (error as NSError).code != HttpError.notFound {
             return handleFailure(error: error)
         } else {
             return handleSuccess()

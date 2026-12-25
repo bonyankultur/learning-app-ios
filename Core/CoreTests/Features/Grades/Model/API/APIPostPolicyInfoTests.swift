@@ -158,6 +158,12 @@ class PostAssignmentGradesForSectionsPostPolicyRequestTests: XCTestCase {
         XCTAssertEqual(req.path, "/api/graphql")
     }
 
+    func testQueryUsesPluralNameOfServerFunction() {
+        let query = PostAssignmentGradesForSectionsPostPolicyRequest.query
+        XCTAssertEqual(query.contains("$input: PostAssignmentGradesForSectionsInput!"), true)
+        XCTAssertEqual(query.contains("postAssignmentGradesForSections(input: $input)"), true)
+    }
+
     func testBody() {
         req.assertBodyEquals(GraphQLBody(
             query: PostAssignmentGradesForSectionsPostPolicyRequest.query,

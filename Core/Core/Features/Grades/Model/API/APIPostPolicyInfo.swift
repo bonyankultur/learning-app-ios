@@ -211,8 +211,8 @@ public class PostAssignmentGradesForSectionsPostPolicyRequest: PostAssignmentGra
     }
 
     public override class var query: String { """
-        mutation \(operationName)($input: PostAssignmentGradesForSectionInput!) {
-          postAssignmentGradesForSection(input: $input) {
+        mutation \(operationName)($input: PostAssignmentGradesForSectionsInput!) {
+          postAssignmentGradesForSections(input: $input) {
             assignment { id }
           }
         }

@@ -254,6 +254,10 @@ class ModulePublishInteractorLive: ModulePublishInteractor {
 
         api
             .makeRequest(request)
+            .map { _ in () }
+            // The server refuses to stop a job that is ready already. The list must show the new state in each case.
+            .replaceError(with: ())
+            .setFailureType(to: Error.self)
             .flatMap { _ in
                 ReactiveStore(useCase: GetModules(courseID: courseId))
                     .forceRefresh()

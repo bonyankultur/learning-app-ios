@@ -76,6 +76,12 @@ public class API {
                     return
                 }
 
+                // Nothing is decoded for these requests, so a refusal does not show by itself.
+                if Request.Response.self is APINoContent.Type, error == nil,
+                   let refusal = APIError.refusal(data: data, response: response, isGraphQL: requestable is any APIGraphQLRequestable) {
+                    return callback(nil, response, refusal)
+                }
+
                 guard let data = data, error == nil, !(Request.Response.self is APINoContent.Type) else {
                     return callback(nil, response, error)
                 }

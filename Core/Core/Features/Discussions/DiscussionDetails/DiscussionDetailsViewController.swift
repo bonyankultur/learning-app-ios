@@ -786,7 +786,9 @@ extension DiscussionDetailsViewController {
     }
 
     func subscribe(_ subscribed: Bool) {
-        SubscribeDiscussionTopic(context: context, topicID: topicID, subscribed: subscribed).fetch()
+        SubscribeDiscussionTopic(context: context, topicID: topicID, subscribed: subscribed).fetch { [weak self] _, _, error in performUIUpdate {
+            if let error { self?.showError(error) }
+        } }
     }
 
     func deleteTopic() {

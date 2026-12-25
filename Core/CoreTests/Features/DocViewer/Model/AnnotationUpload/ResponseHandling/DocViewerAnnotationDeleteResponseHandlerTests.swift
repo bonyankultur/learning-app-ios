@@ -42,6 +42,13 @@ class DocViewerAnnotationDeleteResponseHandlerTests: XCTestCase {
         XCTAssertEqual(queue.tasks, [.put(.make(id: "deletedID2"))])
     }
 
+    func testSuccessWhenServerNoLongerHasAnnotation() {
+        let outcome = testee.handleResponse(nil, error: NSError.instructureError("not found", code: HttpError.notFound))
+        XCTAssertEqual(outcome, .finished)
+        XCTAssertEqual(mockDelegate.callStack, [.saveStateChanged(isSaving: false)])
+        XCTAssertTrue(queue.tasks.isEmpty)
+    }
+
     // MARK: - Failure
 
     func testFailure() {

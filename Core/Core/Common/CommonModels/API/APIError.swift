@@ -72,6 +72,21 @@ public enum APIError: LocalizedError {
         }
     }
 
+    /// The error for an answer that says no, or nil when the server has done what the request asked.
+    /// - parameters:
+    ///   - isGraphQL: The server gives such a request the status 200 also when it refuses. The reason is then in the list `errors`.
+    static func refusal(data: Data?, response: URLResponse?, isGraphQL: Bool) -> Error? {
+        var isRefused = ((response as? HTTPURLResponse)?.statusCode ?? 200) >= 400
+
+        if isGraphQL, let data,
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let errors = json["errors"] as? [Any], errors.isNotEmpty {
+            isRefused = true
+        }
+
+        return isRefused ? from(data: data, response: response, error: NSError.internalError()) : nil
+    }
+
     private static func extractMessage(from json: [String: Any]) -> String? {
         if let message: String = json["message"] as? String, !message.isEmpty {
             return message

@@ -61,6 +61,16 @@ class APITests: XCTestCase {
         let path = accountResultsUrl.absoluteString
     }
 
+    struct ChangeWithoutAnswer: APIGraphQLRequestable {
+        struct Variables: Codable, Equatable {
+            let id: String
+        }
+        typealias Response = APINoContent
+
+        static let query = "mutation"
+        let variables = Variables(id: "42")
+    }
+
     struct UploadFile: APIRequestable {
         typealias Response = APINoContent
         typealias Body = URL
@@ -154,6 +164,40 @@ class APITests: XCTestCase {
         }
         wait(for: [expectation], timeout: 5.0)
         XCTAssertNotNil(task)
+    }
+
+    func testNoContentWhenServerRefusesShouldGiveError() {
+        API.resetMocks()
+        var receivedError: Error?
+
+        // WHEN the server refuses
+        api.mock(GetNoContent(), data: nil, response: .httpFailure(statusCode: 403))
+        api.makeRequest(GetNoContent()) { _, _, error in receivedError = error }
+        // THEN
+        XCTAssertEqual((receivedError as? NSError)?.code, HttpError.forbidden)
+
+        // WHEN the server has done it
+        api.mock(GetNoContent(), data: nil, response: HTTPURLResponse(url: .make(), statusCode: 204, httpVersion: nil, headerFields: nil))
+        api.makeRequest(GetNoContent()) { _, _, error in receivedError = error }
+        // THEN
+        XCTAssertNil(receivedError)
+    }
+
+    func testNoContentWhenGraphQLAnswerHasErrorsShouldGiveError() {
+        API.resetMocks()
+        var receivedError: Error?
+
+        // WHEN the server refuses with the status 200
+        api.mock(ChangeWithoutAnswer(), data: Data(#"{"errors":[{"message":"some reason"}]}"#.utf8), response: .httpSuccess)
+        api.makeRequest(ChangeWithoutAnswer()) { _, _, error in receivedError = error }
+        // THEN
+        XCTAssertEqual(receivedError?.localizedDescription, "some reason")
+
+        // WHEN the server has done it
+        api.mock(ChangeWithoutAnswer(), data: Data(#"{"data":{}}"#.utf8), response: .httpSuccess)
+        api.makeRequest(ChangeWithoutAnswer()) { _, _, error in receivedError = error }
+        // THEN
+        XCTAssertNil(receivedError)
     }
 
     func testMakeDownloadRequestErrorNoCallback() {
