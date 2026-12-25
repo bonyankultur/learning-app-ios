@@ -96,6 +96,11 @@ public extension UseCase {
         // Make sure we write to the database that initiated this request
         let database = environment.database
         database.performWriteTask { client in
+            // The person can change while this waits. The request would then have the login of the next one. It is an error, or a hand-in
+            // would look like it was sent.
+            guard environment.database === database else {
+                return performUIUpdate { callback?(nil, nil, NSError.internalError()) }
+            }
             guard force || self.hasExpired(in: client) else {
                 return performUIUpdate {
                     callback?(nil, nil, nil) // FIXME: Return cached data?

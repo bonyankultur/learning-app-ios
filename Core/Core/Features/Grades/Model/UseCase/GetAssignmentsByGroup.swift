@@ -92,19 +92,21 @@ public class GetAssignmentsByGroup: UseCase {
         environment: AppEnvironment,
         completionHandler: @escaping RequestCallback
     ) {
+        // Each step asks for the same person, also if another one opens the app between them.
+        let api = environment.api
         let getAssignmentGroups: (GradingPeriodID) -> AnyPublisher<[APIAssignmentGroup], Error> = { [courseID] gradingPeriodID in
             let request = GetAssignmentGroupsRequest(
                 courseID: courseID,
                 gradingPeriodID: gradingPeriodID?.value,
                 perPage: 100
             )
-            return environment.api.exhaust(request)
+            return api.exhaust(request)
                 .map(\.body)
                 .eraseToAnyPublisher()
         }
 
         let gradingPeriodsRequest = GetGradingPeriodsRequest(courseID: courseID)
-        environment.api.exhaust(gradingPeriodsRequest)
+        api.exhaust(gradingPeriodsRequest)
             .flatMap { (gradingPeriods, _) in
                 if gradingPeriods.isEmpty {
                     return getAssignmentGroups(nil)

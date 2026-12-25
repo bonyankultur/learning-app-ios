@@ -66,9 +66,11 @@ public final class UpdateSubmissionGradeStatus: UseCase {
         environment: AppEnvironment,
         completionHandler: @escaping (APISubmission?, URLResponse?, Error?) -> Void
     ) {
-        environment.api.makeRequest(updateRequest)
+        // Each step asks for the same person, also if another one opens the app between them.
+        let api = environment.api
+        api.makeRequest(updateRequest)
             .flatMap { [refreshSubmissionRequest] _ in
-                environment.api.makeRequest(refreshSubmissionRequest)
+                api.makeRequest(refreshSubmissionRequest)
             }
             .sinkFailureOrValue { error in
                 completionHandler(nil, nil, error)
