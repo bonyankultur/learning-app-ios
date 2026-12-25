@@ -186887,6 +186887,16 @@
         }
       }
     },
+    "Guardians do not get messages to a group." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vårdnadshavare får inte meddelanden till en grupp."
+          }
+        }
+      }
+    },
     "Handed in" : {
       "localizations" : {
         "sv" : {
@@ -207749,6 +207759,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入"
+          }
+        }
+      }
+    },
+    "Keep" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behåll"
           }
         }
       }
@@ -300228,6 +300248,16 @@
         }
       }
     },
+    "Remove Anyway" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta bort ändå"
+          }
+        }
+      }
+    },
     "Remove attachment" : {
       "localizations" : {
         "ar" : {
@@ -302848,6 +302878,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除收件人 "
+          }
+        }
+      }
+    },
+    "Remove the guardian?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta bort vårdnadshavaren?"
           }
         }
       }
@@ -339381,6 +339421,16 @@
         }
       }
     },
+    "Some people have the message already, so the text cannot be changed." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Några har redan fått meddelandet, så texten kan inte ändras."
+          }
+        }
+      }
+    },
     "Something didn't work right" : {
       "localizations" : {
         "ar" : {
@@ -370125,12 +370175,12 @@
         }
       }
     },
-    "The student may have no login of their own." : {
+    "The student may have no login of their own. Then nobody can read the message." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eleven kan sakna egen inloggning."
+            "value" : "Eleven kan sakna egen inloggning. Då kan ingen läsa meddelandet."
           }
         }
       }
@@ -371476,12 +371526,12 @@
         }
       }
     },
-    "There are no guardians for %@. They do not get the message." : {
+    "There are no guardians for %@. Nobody can read the message to them." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen vårdnadshavare finns för %@. De får inte meddelandet."
+            "value" : "Ingen vårdnadshavare finns för %@. Ingen kan läsa meddelandet till dem."
           }
         }
       }
@@ -372050,12 +372100,12 @@
         }
       }
     },
-    "There is no guardian for %@. The student does not get the message." : {
+    "There is no guardian for %@. Nobody can read the message." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen vårdnadshavare finns för %@. Eleven får inte meddelandet."
+            "value" : "Ingen vårdnadshavare finns för %@. Ingen kan läsa meddelandet."
           }
         }
       }

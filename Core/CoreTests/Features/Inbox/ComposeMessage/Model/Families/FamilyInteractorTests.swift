@@ -201,7 +201,7 @@ final class FamilyInteractorTests: CoreTestCase {
         let recipients = [makeRecipient("1")]
 
         XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: recipients, in: .group("7"))) { receivers in
-            XCTAssertEqual(receivers, FamilyReceivers(families: [], teachers: [], others: recipients))
+            XCTAssertEqual(receivers, FamilyReceivers(families: [], teachers: [], others: recipients, isOutsideCourse: true))
         }
     }
 
@@ -229,9 +229,14 @@ final class FamilyInteractorTests: CoreTestCase {
 
     func test_live_whenARoleIsNotKnown_shouldAskTheServer() {
         SearchRecipient.save(.make(id: "4", common_courses: [:]), filter: "", in: databaseClient)
+        SearchRecipient.save(.make(id: "5", common_courses: ["42": ["some role"]]), filter: "", in: databaseClient)
+        SearchRecipient.save(.make(id: "6", common_courses: ["42": ["ObserverEnrollment", "StudentEnrollment"]]), filter: "", in: databaseClient)
+        SearchRecipient.save(.make(id: "7", common_courses: ["43": ["ObserverEnrollment"]]), filter: "", in: databaseClient)
         api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), error: URLError(.timedOut))
 
-        XCTAssertFailure(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient("4")], in: testData.course))
+        for id in ["4", "5", "6", "7", "8"] {
+            XCTAssertFailure(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient(id)], in: testData.course))
+        }
     }
 
     // MARK: - Private helpers

@@ -36,7 +36,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     @Published private(set) var receivers: FamilyReceivers?
     /// The names behind one pill.
     @Published var openedFamily: PupilFamily?
-    /// The teacher wants to take this one away, and the child can be without a login.
+    /// The teacher wants to take the last one away, and the child can be without a login.
     @Published var guardianToConfirm: Recipient?
 
     /// By the ID of the pupil. The draft keeps it.
@@ -127,11 +127,14 @@ final class FamilyReceiversViewModel: ObservableObject {
     /// Whether there is a line for the teacher.
     var hasStatus: Bool {
         switch state {
-        case .notNeeded: false
+        case .notNeeded: isOutsideCourse
         case .loading, .failed: true
         case .ready: unreachableText != nil || maybeUnreadText != nil
         }
     }
+
+    /// The teacher must hear that nobody but the pupils gets it.
+    var isOutsideCourse: Bool { receivers?.isOutsideCourse == true }
 
     var hasPupils: Bool { state == .ready }
 
@@ -141,8 +144,8 @@ final class FamilyReceiversViewModel: ObservableObject {
         if names.isEmpty { return nil }
         let list = PeopleNames.text(names)
         return names.count == 1
-            ? String(localized: "There is no guardian for \(list). The student does not get the message.", bundle: .core)
-            : String(localized: "There are no guardians for \(list). They do not get the message.", bundle: .core)
+            ? String(localized: "There is no guardian for \(list). Nobody can read the message.", bundle: .core)
+            : String(localized: "There are no guardians for \(list). Nobody can read the message to them.", bundle: .core)
     }
 
     /// These get the message, but a small child cannot read it alone.
@@ -189,6 +192,8 @@ final class FamilyReceiversViewModel: ObservableObject {
     func removeButtonDidTap(_ guardian: Recipient) {
         switch openedFamily.map({ removal(of: guardian, in: $0) }) {
         case .free: remove(guardian)
+        // Another guardian can still read the message.
+        case .withWarning where (openedFamily?.guardians.count ?? 0) > 1: remove(guardian)
         case .withWarning: guardianToConfirm = guardian
         case .notPossible, nil: break
         }
