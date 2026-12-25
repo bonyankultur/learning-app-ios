@@ -45,6 +45,35 @@ final class ParentExperienceTests: ParentTestCase {
         XCTAssertEqual(router.calls.isEmpty, true)
     }
 
+    func test_removeReminders_shouldRemoveThoseOfThePersonWhoLeaves() {
+        addReminders()
+
+        ParentExperience.removeReminders(of: currentSession, notificationCenter: notificationCenter)
+
+        XCTAssertEqual(notificationCenter.requests.map(\.identifier), ["of other parent", "no reminder"])
+        XCTAssertEqual(notificationCenter.deliveredRequests.map(\.identifier), ["of other parent", "no reminder"])
+    }
+
+    func test_removeReminders_whenInChildView() throws {
+        let parent = try XCTUnwrap(currentSession)
+        LoginSession.add(parent)
+        defer { LoginSession.clearAll() }
+        let childView = parent.childView(of: .make(id: "42"))
+
+        // WHEN the parent comes back from the child's view
+        addReminders()
+        ParentExperience.removeReminders(of: childView, whenChangingTo: parent, notificationCenter: notificationCenter)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.count, 4)
+        XCTAssertEqual(notificationCenter.deliveredRequests.count, 4)
+
+        // WHEN another person comes after the child's view
+        ParentExperience.removeReminders(of: childView, notificationCenter: notificationCenter)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.map(\.identifier), ["of other parent", "no reminder"])
+        XCTAssertEqual(notificationCenter.deliveredRequests.map(\.identifier), ["of other parent", "no reminder"])
+    }
+
     // MARK: - Web pages
 
     func test_openLimitedWebPage_whenSchoolLimitsWebPages() {
@@ -64,6 +93,24 @@ final class ParentExperienceTests: ParentTestCase {
     }
 
     // MARK: - Private helpers
+
+    private func addReminders() {
+        var unmarked = reminder(account: nil)
+        unmarked[RemindableAccountKey] = nil
+        let reminders: [(String, [AnyHashable: Any])] = [
+            ("of this parent", reminder(account: currentSession?.uniqueID)),
+            ("without a mark", unmarked),
+            ("of other parent", reminder(account: "some other account")),
+            ("no reminder", [:])
+        ]
+        let requests = reminders.map { identifier, userInfo in
+            let content = UNMutableNotificationContent()
+            content.userInfo = userInfo
+            return UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+        }
+        notificationCenter.requests = requests
+        notificationCenter.deliveredRequests = requests
+    }
 
     private func reminder(account: String?) -> [AnyHashable: Any] {
         [

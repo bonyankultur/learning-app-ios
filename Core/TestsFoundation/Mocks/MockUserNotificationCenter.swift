@@ -22,6 +22,7 @@ import UserNotifications
 
 public class MockUserNotificationCenter: UserNotificationCenterProtocol {
     public var requests: [UNNotificationRequest] = []
+    public var deliveredRequests: [UNNotificationRequest] = []
     public var error: Error?
     public var authorized = true
     public var authError: Error?
@@ -63,6 +64,14 @@ public class MockUserNotificationCenter: UserNotificationCenterProtocol {
 
     public func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
         self.categories = categories
+    }
+
+    public func getDeliveredNotificationRequests(completionHandler: @escaping ([UNNotificationRequest]) -> Void) {
+        completionHandler(deliveredRequests)
+    }
+
+    public func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
+        deliveredRequests = deliveredRequests.filter { !identifiers.contains($0.identifier) }
     }
 
     public func removeAllDeliveredNotifications() {

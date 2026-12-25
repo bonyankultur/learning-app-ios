@@ -32,6 +32,9 @@ public protocol UserNotificationCenterProtocol: AnyObject {
     func setBadgeCount(_ newBadgeCount: Int, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)?)
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
     func removeAllDeliveredNotifications()
+    /// The notices that the phone still shows. A test cannot make a `UNNotification`, so this gives only its request.
+    func getDeliveredNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void)
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String])
     /// The settings of iOS cannot be made in a test, so only the one value that the app needs is here.
     func getAuthorizationStatus(completionHandler: @escaping @Sendable (UNAuthorizationStatus) -> Void)
 }
@@ -85,6 +88,10 @@ public extension UserNotificationCenterProtocol {
 }
 
 extension UNUserNotificationCenter: UserNotificationCenterProtocol {
+
+    public func getDeliveredNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void) {
+        getDeliveredNotifications { completionHandler($0.map(\.request)) }
+    }
 
     public func getAuthorizationStatus(completionHandler: @escaping @Sendable (UNAuthorizationStatus) -> Void) {
         getNotificationSettings { completionHandler($0.authorizationStatus) }

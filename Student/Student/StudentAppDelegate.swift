@@ -577,6 +577,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
     /// A tap on a push has started the app. It then starts with the account of that push, see StudentSceneDelegate.
     func chooseAccount(for response: UNNotificationResponse) {
         if case .otherAccount(let session) = owner(of: response.notification.request) {
+            ParentExperience.removeReminders(of: LoginSession.openedAtStart, whenChangingTo: session)
             session.removeSavedChildViews()
             LoginSession.add(session.bumpLastUsedAt())
             LoginSession.startsWithStartPage = false
@@ -595,6 +596,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         let change = { [weak self] in
             guard let self, let window else { return }
             openAfterLogin = (session, open)
+            ParentExperience.removeReminders(of: environment.currentSession, whenChangingTo: session)
             if let shown = environment.currentSession, shown.isChildView, shown.original() == session {
                 // A notice of the parent opens as the parent, and the child's view is closed for good.
                 return stopActing(as: shown)
@@ -715,6 +717,7 @@ extension StudentAppDelegate {
 extension StudentAppDelegate: LoginDelegate {
     func changeUser() {
         LoginSession.startsWithStartPage = true
+        ParentExperience.removeReminders(of: environment.currentSession)
         // Nobody stays open behind the start page. The login is still saved, but a child's view is not a login.
         if let session = environment.currentSession, session.isChildView {
             userDidStopActing(as: session)
@@ -818,6 +821,7 @@ extension StudentAppDelegate: LoginDelegate {
         }
         analyticsHandler.endTracking()
         shouldSetK5StudentView = false
+        ParentExperience.removeReminders(of: session)
         let wasCurrent = environment.currentSession == session
         // A child's view that is still saved here has the same key, and it ends with it.
         session.removeSavedChildViews()
