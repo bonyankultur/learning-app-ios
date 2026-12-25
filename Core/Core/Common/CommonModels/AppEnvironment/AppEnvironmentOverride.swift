@@ -161,8 +161,13 @@ extension AppEnvironment {
 
     /// This method returns an `AppEnvironmentOverride` using the given `url`s host if it
     /// doesn't match the one on `AppEnvironment.shared`.
-    static func resolved(for url: URLComponents, contextShardID: String?) -> AppEnvironment {
+    ///
+    /// The override uses the person's login on that host, so only a host that the school's own server has named counts.
+    /// - parameters:
+    ///   - allowedHosts: The other hosts that the school's server gave for its courses and groups.
+    static func resolved(for url: URLComponents, contextShardID: String?, allowedHosts: Set<String>) -> AppEnvironment {
         if let host = url.host, host != shared.api.baseURL.host(),
+           allowedHosts.contains(host),
            let baseURL = url.with(scheme: shared.api.baseURL.scheme).url?.apiBaseURL,
            let contextShardID,
            shared.contextShardID != contextShardID {
@@ -179,12 +184,14 @@ extension AppEnvironment {
 
     /// This method returns an `AppEnvironmentOverride` using the given `baseURL`s host if it
     /// doesn't match the one on `AppEnvironment.shared`.
+    ///
+    /// The address must come from the server's own list of tabs. For all other addresses, use the function above.
     public static func resolved(for baseURL: URL?, contextShardID: String?) -> AppEnvironment {
         guard
             let baseURL,
             let components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
         else { return .shared }
-        return resolved(for: components, contextShardID: contextShardID)
+        return resolved(for: components, contextShardID: contextShardID, allowedHosts: Set([components.host].compactMap { $0 }))
     }
 }
 

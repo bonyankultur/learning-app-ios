@@ -47,8 +47,9 @@ public final class ContextBaseUrlInteractor {
     // MARK: - Enabled tab list
 
     private func updateBaseUrlHosts(with tabs: [Tab]) {
+        // An external tab can hold the address of another website, which is no server of the school.
         let contextTabs = tabs.filter {
-            $0.context.contextType.isBaseUrlOverridable
+            $0.context.contextType.isBaseUrlOverridable && $0.type == .internal
         }
 
         let tabsPerContext = Dictionary(grouping: contextTabs, by: { $0.context })

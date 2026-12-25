@@ -496,22 +496,36 @@ class RouterTests: CoreTestCase {
         XCTAssertNil(mockViewController.shown)
     }
 
-    func testExternalURLsFromPushOpenedNatively() {
+    func testExternalURLsFromPushOpenedBySystem() {
         AppEnvironment.shared.currentSession = LoginSession(baseURL: URL(string: "https://canvas.com")!,
                                                             userID: "",
                                                             userName: "")
         let mockViewController = MockViewController()
-        var externalURLComponents = URLComponents(string: "https://example.com/courses")!
+        var externalURLComponents = URLComponents(string: "https://example.com/courses/1~5")!
         externalURLComponents.originIsNotification = true
         let externalURL = externalURLComponents.url!
         let testee = Router(routes: [
-            RouteHandler("/courses") { _, _, _ in UIViewController() }
+            RouteHandler("/courses/:courseID") { _, _, _ in UIViewController() }
         ])
 
         testee.route(to: externalURL, from: mockViewController)
 
-        XCTAssertNil(login.externalURL)
-        XCTAssertNotNil(mockViewController.shown)
+        XCTAssertEqual(login.externalURL, URL(string: "https://example.com/courses/1~5?origin=notification")!)
+        XCTAssertNil(mockViewController.shown)
+    }
+
+    func testMatchKeepsOwnServerWhenLinkNamesAnotherHost() {
+        var matchedEnv: AppEnvironment?
+        let testee = Router(routes: [
+            RouteHandler("/courses/:courseID") { _, _, _, env in
+                matchedEnv = env
+                return UIViewController()
+            }
+        ])
+
+        _ = testee.match("https://example.com/courses/1~5?origin=notification")
+
+        XCTAssertTrue(matchedEnv === AppEnvironment.shared)
     }
 
     func testExternalWebsitePopupReportedToAnalytics() {

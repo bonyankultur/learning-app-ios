@@ -23,9 +23,9 @@ import TestsFoundation
 class RouterInteractorTestCase: CoreTestCase {
 
     @discardableResult
-    func saveTab(id: String = "", htmlUrl: String, fullUrl: String? = nil, context: Context) -> Tab {
+    func saveTab(id: String = "", htmlUrl: String, fullUrl: String? = nil, type: TabType = .internal, context: Context) -> Tab {
         let fURL = fullUrl.flatMap({ URL(string: $0) })
-        let apiTab = APITab.make(id: ID(id), html_url: URL(string: htmlUrl)!, full_url: fURL)
+        let apiTab = APITab.make(id: ID(id), html_url: URL(string: htmlUrl)!, full_url: fURL, type: type)
         let tab: Tab = databaseClient.insert()
         tab.save(apiTab, in: databaseClient, context: context)
         drainMainQueue()

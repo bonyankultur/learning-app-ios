@@ -23,7 +23,7 @@ class AppEnvironmentOverrideTests: CoreTestCase {
 
     func test_session_baseUrl_override() {
         let urlComponents = URLComponents(string: "https://override.url")!
-        let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "23452")
+        let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "23452", allowedHosts: [urlComponents.host!])
 
         XCTAssertEqual(testee.app, environment.app)
         XCTAssertTrue(testee.router === environment.router)
@@ -38,6 +38,20 @@ class AppEnvironmentOverrideTests: CoreTestCase {
         XCTAssertEqual(testee.currentSession?.baseURL, urlComponents.url)
     }
 
+    func test_resolved_whenServerHasNotNamedHost_shouldReturnShared() {
+        let url = URLComponents(string: "https://example.com/courses/1~5?origin=notification")!
+
+        // WHEN no other host is known
+        var testee = AppEnvironment.resolved(for: url, contextShardID: "1", allowedHosts: [])
+        // THEN
+        XCTAssertTrue(testee === AppEnvironment.shared)
+
+        // WHEN the server has named another host
+        testee = AppEnvironment.resolved(for: url, contextShardID: "1", allowedHosts: ["another-school.example.com"])
+        // THEN
+        XCTAssertTrue(testee === AppEnvironment.shared)
+    }
+
     func test_userID_override_course_on_trusted_account() {
         // Given
         environment.currentSession = LoginSession(
@@ -49,7 +63,7 @@ class AppEnvironmentOverrideTests: CoreTestCase {
 
         // When
         let urlComponents = URLComponents(string: "https://another-school.instructure.com")!
-        let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "23452")
+        let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "23452", allowedHosts: [urlComponents.host!])
 
         // Then
         XCTAssertEqual(testee.currentSession?.userID, "323450000000000897")
@@ -66,7 +80,7 @@ class AppEnvironmentOverrideTests: CoreTestCase {
 
         // When
         let urlComponents = URLComponents(string: "https://random-school-02.instructure.com")!
-        let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "64568")
+        let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "64568", allowedHosts: [urlComponents.host!])
 
         // Then
         XCTAssertEqual(testee.currentSession?.userID, "768")
@@ -83,7 +97,7 @@ class AppEnvironmentOverrideTests: CoreTestCase {
 
         // When
         let urlComponents = URLComponents(string: "https://random-school-06.instructure.com")!
-        let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "23456")
+        let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "23456", allowedHosts: [urlComponents.host!])
 
         // Then
         XCTAssertEqual(testee.currentSession?.userID, "64568~345")
@@ -139,7 +153,7 @@ class AppEnvironmentOverrideTests: CoreTestCase {
         ]
 
         // When
-        let testee = AppEnvironment.resolved(for: url, contextShardID: "21342")
+        let testee = AppEnvironment.resolved(for: url, contextShardID: "21342", allowedHosts: [url.host!])
         let (newParams, newUrl) = testee.transformContentIDsToLocalForm(params: params, url: url)
 
         // Then

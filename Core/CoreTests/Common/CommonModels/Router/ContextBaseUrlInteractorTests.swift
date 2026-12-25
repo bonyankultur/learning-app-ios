@@ -107,6 +107,17 @@ final class ContextBaseUrlInteractorTests: RouterInteractorTestCase {
         )
     }
 
+    func test_baseURLHostOverrides_withExternalTab_shouldIgnoreItsHost() {
+        saveTab(
+            htmlUrl: "/courses/324/external_tools/42",
+            fullUrl: "https://example.com/courses/324",
+            type: .external,
+            context: .course("324")
+        )
+
+        XCTAssertEqual(testee.baseURLHostOverrides, [])
+    }
+
     // MARK: - Course & Group Shard ID
 
     func test_contextShardID() {

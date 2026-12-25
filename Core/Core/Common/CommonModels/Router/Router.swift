@@ -133,7 +133,8 @@ open class Router {
         let env = AppEnvironment
             .resolved(
                 for: url,
-                contextShardID: contextBaseUrlInteractor.contextShardID(for: url)
+                contextShardID: contextBaseUrlInteractor.contextShardID(for: url),
+                allowedHosts: contextBaseUrlInteractor.baseURLHostOverrides
             )
 
         for route in handlers {
@@ -178,10 +179,12 @@ open class Router {
         let env = AppEnvironment
             .resolved(
                 for: url,
-                contextShardID: contextBaseUrlInteractor.contextShardID(for: url)
+                contextShardID: contextBaseUrlInteractor.contextShardID(for: url),
+                allowedHosts: contextBaseUrlInteractor.baseURLHostOverrides
             )
 
-        if isExternalUrl, !url.originIsNotification, let url = url.url {
+        // The app shows only pages of the school's servers. All other pages open in the browser, also from a push.
+        if isExternalUrl, let url = url.url {
             RemoteLogger.shared.logBreadcrumb(route: "/external_url")
             env.loginDelegate?.openExternalURL(url)
             return
