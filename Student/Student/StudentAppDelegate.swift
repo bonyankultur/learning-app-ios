@@ -116,6 +116,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
 
     /// Fills the window when the system gives it a place on the screen, see StudentSceneDelegate.
     func showFirstScreen() {
+        stopNightlyDownload()
         // After a start while the phone was locked, the cleaning must still come before an account opens.
         prepareSavedData()
         SchoolLogin.current?.forgetOtherServers()
@@ -227,7 +228,14 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         }
     }
 
+    /// The download makes one account after the other the current one, and the open pages would load and send with the wrong login. It is
+    /// planned again by itself.
+    private func stopNightlyDownload() {
+        BackgroundProcessingAssembly.resolveInteractor().stop(taskID: OfflineSyncBackgroundTaskRequest.ID)
+    }
+
     func applicationWillEnterForeground(_: UIApplication) {
+        stopNightlyDownload()
         prepareSavedData()
         LocalNotificationsInteractor.isAppInFront = true
         BackgroundVideoPlayer.shared.reconnect()

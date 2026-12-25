@@ -115,6 +115,46 @@ class BackgroundProcessingInteractorTests: XCTestCase {
         XCTAssertTrue(mockBackgroundTask.isCancelCalled)
         XCTAssertEqual(mockBGTask.taskCompletionResult, false)
     }
+
+    func test_stop_whenTaskIsRunning_shouldEndItOnce() throws {
+        let task = MockBackgroundTask()
+        BackgroundProcessingAssembly.register(taskID: "test") { task }
+        testee.register(taskID: "test")
+        let systemTask = MockBGTask()
+        try XCTUnwrap(mockScheduler.registeredLaunchHandler)(systemTask)
+        let expirationHandler = systemTask.expirationHandler
+
+        // WHEN
+        testee.stop(taskID: "some other test")
+        // THEN
+        XCTAssertEqual(task.isCancelCalled, false)
+
+        // WHEN the app stops it, and all other ends come too
+        testee.stop(taskID: "test")
+        testee.stop(taskID: "test")
+        expirationHandler?()
+        task.complete()
+        // THEN
+        XCTAssertEqual(task.isCancelCalled, true)
+        XCTAssertEqual(systemTask.taskCompletionResult, false)
+        XCTAssertEqual(systemTask.taskCompletionCount, 1)
+        XCTAssertNil(systemTask.expirationHandler)
+    }
+
+    func test_stop_whenTaskHasEnded_shouldDoNothing() throws {
+        let task = MockBackgroundTask()
+        BackgroundProcessingAssembly.register(taskID: "test") { task }
+        testee.register(taskID: "test")
+        let systemTask = MockBGTask()
+        try XCTUnwrap(mockScheduler.registeredLaunchHandler)(systemTask)
+        task.complete()
+
+        testee.stop(taskID: "test")
+
+        XCTAssertEqual(task.isCancelCalled, false)
+        XCTAssertEqual(systemTask.taskCompletionResult, true)
+        XCTAssertEqual(systemTask.taskCompletionCount, 1)
+    }
 }
 
 private class MockBGTask: CoreBGTask {
@@ -122,8 +162,10 @@ private class MockBGTask: CoreBGTask {
     var expirationHandler: (() -> Void)?
 
     public private(set) var taskCompletionResult: Bool?
+    private(set) var taskCompletionCount = 0
 
     func setTaskCompleted(success: Bool) {
+        taskCompletionCount += 1
         taskCompletionResult = success
     }
 }

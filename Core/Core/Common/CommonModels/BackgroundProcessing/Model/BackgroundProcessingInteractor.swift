@@ -43,15 +43,9 @@ public struct BackgroundProcessingInteractor {
 
             let startTime = Date()
 
-            backgroundTask.expirationHandler = {
+            RunningBackgroundTask.start(task, for: backgroundTask, taskID: taskID) {
                 RemoteLogger.shared.logError(name: "Background task \(taskID) expired.",
                                           reason: "Sync time: \(Self.ElapsedTimeFormatter.string(from: startTime, to: Date()) ?? "unknown")")
-                task.cancel()
-                backgroundTask.setTaskCompleted(success: false)
-            }
-
-            task.start {
-                backgroundTask.setTaskCompleted(success: true)
             }
         }
 
@@ -68,7 +62,61 @@ public struct BackgroundProcessingInteractor {
         }
     }
 
+    /// Ends a task that is running now, as the system does it when the time is over. It does nothing if no such task runs.
+    public func stop(taskID: String) {
+        RunningBackgroundTask.stop(taskID: taskID)
+    }
+
     public func cancel(taskID: String) {
         scheduler.cancel(taskRequestWithIdentifier: taskID)
+    }
+}
+
+/// A task can end by itself, by the system or by the app, and two of them can come together. The system must hear about one end only.
+private final class RunningBackgroundTask {
+    private static let listLock = NSLock()
+    /// The last task of each name. A stopped one stays here until the next one starts, because parts of it can still be at work.
+    private static var tasks: [String: RunningBackgroundTask] = [:]
+
+    private let task: BackgroundTask
+    private let systemTask: CoreBGTask
+    private let endLock = NSLock()
+    private var hasEnded = false
+
+    private init(task: BackgroundTask, systemTask: CoreBGTask) {
+        self.task = task
+        self.systemTask = systemTask
+    }
+
+    static func start(_ task: BackgroundTask, for systemTask: CoreBGTask, taskID: String, didExpire: @escaping () -> Void) {
+        let running = RunningBackgroundTask(task: task, systemTask: systemTask)
+        listLock.withLock { tasks[taskID] = running }
+        systemTask.expirationHandler = {
+            running.end(success: false) {
+                didExpire()
+                task.cancel()
+            }
+        }
+        task.start {
+            running.end(success: true) {}
+        }
+    }
+
+    static func stop(taskID: String) {
+        let running = listLock.withLock { tasks[taskID] }
+        running?.end(success: false) {
+            running?.task.cancel()
+        }
+    }
+
+    private func end(success: Bool, _ lastWork: () -> Void) {
+        let isFirst = endLock.withLock {
+            defer { hasEnded = true }
+            return !hasEnded
+        }
+        guard isFirst else { return }
+        systemTask.expirationHandler = nil
+        lastWork()
+        systemTask.setTaskCompleted(success: success)
     }
 }
