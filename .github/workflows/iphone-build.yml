@@ -1,12 +1,23 @@
-# Proves that the Student app compiles for a real iPhone. It gives no app back.
+# Proves that the Student app compiles for a real iPhone. Without a choice at the start it gives no app back.
 #
-# Everybody can download what a public repository stores, and this check needs only its log. So the app,
-# the packages and the compile results stay on the Mac of the run.
+# Everybody can download what a public repository stores. So the app, the packages and the compile results stay on
+# the Mac of the run. "Give the app back" is for a person without a Mac: then the unsigned app, the same app for a
+# simulator and the names of the code (dSYM) leave it too, but only encrypted, see scripts/build-results/pack.sh.
+# No key, no profile and no name of a school is here. Those come in later, on a machine of the school.
 name: iPhone build, compile check
 
 # Started by hand only, because a build takes a long time.
 on:
   workflow_dispatch:
+    inputs:
+      give-the-app-back:
+        description: Give the app back, encrypted. Also builds it for a simulator.
+        type: boolean
+        default: false
+      test-menu:
+        description: With the test menu. Only for a test version, never for a school.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,15 +33,24 @@ defaults:
 
 jobs:
   student:
-    name: Student app
+    name: ${{ matrix.sdk == 'iphoneos' && 'Student app' || 'Student app for a simulator' }}
     # Standard Macs are free for public repositories only.
     if: ${{ !github.event.repository.private }}
     # Keep the plain label. The "-large" and "-xlarge" Macs always cost money.
     runs-on: macos-26
     timeout-minutes: 60
+    strategy:
+      # The simulator build also says something if the other one fails.
+      fail-fast: false
+      matrix:
+        # Two Macs side by side, so that both apps are ready in the time of one.
+        sdk: ${{ fromJSON(inputs.give-the-app-back && '["iphoneos", "iphonesimulator"]' || '["iphoneos"]') }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: 1
+      SDK: ${{ matrix.sdk }}
+      GIVE_BACK: ${{ inputs.give-the-app-back }}
+      TEST_MENU: ${{ inputs.test-menu }}
 
     steps:
       - name: Check out the code
@@ -43,7 +63,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/output"
           df -h /
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk "$SDK" --show-sdk-version
+          echo "COMMIT $GITHUB_SHA"
+          echo "TEST MENU $TEST_MENU"
 
       # The app is for children. A fault in the filter of the crash reports stops the build in its first seconds.
       - name: Check the privacy filter
@@ -67,26 +89,40 @@ jobs:
             -onlyUsePackageVersionsFromResolvedFile
 
       # "singlefile" compiles each file alone. With the usual whole-module way, one changed line compiles all of Core again.
+      # The simulator app keeps the signature without a certificate, because its keychain needs one. The iPhone app has none.
       - name: Build the app
         run: |
+          case "$SDK" in
+            iphoneos) options=(-destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO) ;;
+            iphonesimulator) options=(-destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=-) ;;
+          esac
+          if [[ "$GIVE_BACK" == true ]]; then options+=(DEBUG_INFORMATION_FORMAT=dwarf-with-dsym); fi
+          if [[ "$TEST_MENU" == true ]]; then options+=(SWIFT_ACTIVE_COMPILATION_CONDITIONS="\$(inherited) TEST_MENU"); fi
           xcodebuild build \
             -workspace Canvas.xcworkspace \
             -scheme Student \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/derived-data" \
             -onlyUsePackageVersionsFromResolvedFile \
             -showBuildTimingSummary \
             COMPILER_INDEX_STORE_ENABLE=NO \
             SWIFT_COMPILATION_MODE=singlefile \
-            CODE_SIGNING_ALLOWED=NO 2>&1 \
+            "${options[@]}" 2>&1 \
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
 
-      # An update from upstream can bring back a link to a foreign company. The simulator build has upstream's sample data in it,
-      # so only this one can be checked.
+      # An update from upstream can bring back a link to a foreign company. The test menu may only be in an app that was asked for with it.
       - name: Check that the app is independent
-        run: python3 scripts/check-independence.py "$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos/Student.app" --before-dressing
+        run: |
+          options=(--before-dressing)
+          if [[ "$TEST_MENU" == true ]]; then options+=(--owner-test); fi
+          python3 scripts/check-independence.py "$RUNNER_TEMP/derived-data/Build/Products/Release-$SDK/Student.app" "${options[@]}"
+
+      - name: Pack and encrypt what the run gives back
+        if: ${{ inputs.give-the-app-back }}
+        run: |
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl" \
+            scripts/build-results/pack.sh "$RUNNER_TEMP/derived-data/Build/Products/Release-$SDK" "$RUNNER_TEMP/encrypted"
 
       - name: Show what the build used
         if: always()
@@ -95,12 +131,22 @@ jobs:
           sysctl vm.swapusage
           sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" 2>/dev/null || true
 
-      # Only the log leaves this Mac.
+      # Only the log and the encrypted files leave this Mac.
+      - name: Keep the encrypted files
+        if: ${{ inputs.give-the-app-back }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: encrypted-${{ matrix.sdk }}
+          path: ${{ runner.temp }}/encrypted/*.cms
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
       - name: Keep the build log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: iphone-build
+          name: ${{ matrix.sdk == 'iphoneos' && 'iphone-build' || 'simulator-build' }}
           path: ${{ runner.temp }}/output/build.log
           retention-days: 1
           if-no-files-found: warn
