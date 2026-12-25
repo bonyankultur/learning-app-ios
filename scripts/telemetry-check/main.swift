@@ -161,9 +161,14 @@ let sender = "Core/Core/Common/CommonModels/Analytics/Telemetry/FaultReportSende
 let code = ["Core/Core", "Student", "Teacher", "Parent"].flatMap { folder in
     (FileManager.default.enumerator(atPath: folder)?.compactMap { $0 as? String } ?? []).filter { $0.hasSuffix(".swift") }.map { folder + "/" + $0 }
 }
-for word in ["capture(feedback", "SentryFeedback(", " Attachment(data", " Attachment(path", "addAttachment("] {
-    let files = code.filter { (try? String(contentsOfFile: $0, encoding: .utf8))?.contains(word) == true }
-    expect(files.joined(separator: "|"), ["Attachment(path", "addAttachment("].contains { word.contains($0) } ? "" : sender)
+// The package also has a form of its own for feedback, which can send a picture. Nobody may use it.
+for (pattern, place) in [
+    (#"capture\(feedback|SentryFeedback\("#, sender),
+    (#"(?<![A-Za-z])Attachment\((data|path)"#, sender),
+    (#"addAttachment\(|configureUserFeedback|SentrySDK\.(feedback|FeedbackForm)|sentryFeedback\("#, "")
+] {
+    let files = code.filter { (try? String(contentsOfFile: $0, encoding: .utf8))?.range(of: pattern, options: .regularExpression) != nil }
+    expect(files.joined(separator: "|"), place)
 }
 let sending = (try? String(contentsOfFile: sender, encoding: .utf8)) ?? ""
 let sendingLines = sending.split(separator: "\n").filter { !$0.hasPrefix("//") }
