@@ -45,7 +45,15 @@ public struct CourseSyncCleanupInteractor {
     }
 
     /// Deletes offline folders with all files inside them on a background thread.
-    public func clean(scheduler: AnySchedulerOf<DispatchQueue> = .global()) -> AnyPublisher<Void, Never> {
+    /// - parameters:
+    ///   - scheduler: Never a queue that runs several steps at once. There the end can come before the deletion, and then the files of the
+    ///     person stay on the phone after the logout.
+    public func clean(
+        scheduler: AnySchedulerOf<DispatchQueue> = DispatchQueue(
+            label: "com.instructure.icanvas.offline-cleanup",
+            qos: .utility
+        ).eraseToAnyScheduler()
+    ) -> AnyPublisher<Void, Never> {
         Just(())
             .receive(on: scheduler)
             .handleEvents(receiveOutput: {

@@ -68,6 +68,19 @@ class CourseSyncCleanupInteractorTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: anotherDbURL.path))
     }
 
+    func test_clean_onItsOwnQueue_shouldAlwaysDelete() throws {
+        let session = LoginSession.make(userID: "some id")
+        let testee = CourseSyncCleanupInteractor(appGroup: nil, session: session)
+        let file = URL.Directories.documents.appendingPathComponent("\(session.uniqueID)/Offline/some file.txt")
+
+        // The deletion was left out only now and then
+        for _ in 0..<200 {
+            try write("test", to: file)
+            XCTAssertFinish(testee.clean(), timeout: 5)
+            XCTAssertEqual(FileManager.default.fileExists(atPath: file.path), false)
+        }
+    }
+
     private func write(_ string: String, to file: URL) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try string.data(using: .utf8)!.write(to: file)
