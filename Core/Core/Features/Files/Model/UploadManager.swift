@@ -406,6 +406,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
         // One file can be ready while another one is still on its way.
         guard !assignmentFiles.containsUploading else { return }
+        removeOldReasons(from: assignmentFiles, of: assignment)
         let uploadedFiles = assignmentFiles.filter { $0.isUploaded }
         let successfullyUploadedFiles = uploadedFiles.filter { $0.uploadError == nil }
         guard !successfullyUploadedFiles.isEmpty else { return }
@@ -420,6 +421,19 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             }
         }
         try? viewContext.save()
+    }
+
+    /// The teacher can give more time or more attempts later. Then the person must be able to send the same work again, and not have to
+    /// delete it first.
+    private func removeOldReasons(from files: [File], of assignment: Assignment) {
+        var oldReasons: [KeptReason] = []
+        if assignment.isOpenForSubmissions() { oldReasons.append(.closedAssignment) }
+        if assignment.hasAttemptsLeft { oldReasons.append(.noAttemptsLeft) }
+        for file in files {
+            guard let reason = KeptReason(uploadError: file.uploadError), oldReasons.contains(reason) else { continue }
+            file.uploadError = file.handInFailureText
+        }
+        if viewContext.hasChanges { try? viewContext.save() }
     }
 
     /// If a person closes the app by force, the system stops its uploads. Without this, such a work would look like it is on its way for
