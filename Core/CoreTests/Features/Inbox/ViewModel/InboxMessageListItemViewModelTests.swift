@@ -84,6 +84,25 @@ class InboxMessageListItemViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.draftState?.title, "Waiting for an answer")
     }
 
+    func test_draft_toManyFamilies_shouldSayHowFarItIs() {
+        var draft = MessageDraft.make(session: currentSession)
+        draft.isSendFailed = true
+        var deliveries = ["1", "2", "3"].map { MessageDelivery(target: .init(name: "name \($0)", receiverIDs: [$0], isFamily: true)) }
+        deliveries[0].startSend(.init(subject: "", body: "some text", recipientIDs: ["1"], bulkMessage: false))
+        deliveries[0].didArrive()
+        draft.deliveries = deliveries
+
+        // WHEN the app sends it now
+        var testee = InboxMessageListItemViewModel(draft: draft, isSending: true)
+        // THEN
+        XCTAssertEqual(testee.draftState?.title, "Sending 2 of 3")
+
+        // WHEN it does not, for example after the app was killed
+        testee = InboxMessageListItemViewModel(draft: draft)
+        // THEN
+        XCTAssertEqual(testee.draftState?.title, "Sent to 1 of 3")
+    }
+
     func test_draft_whenItHasOnlyAText_shouldSayWhatIsMissing() {
         let testee = InboxMessageListItemViewModel(draft: .make(session: currentSession))
 

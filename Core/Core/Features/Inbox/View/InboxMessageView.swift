@@ -114,7 +114,7 @@ public struct InboxMessageView: View {
     private var draftState: some View {
         if let state = model.draftState {
             HStack(spacing: 4) {
-                if state == .notSent {
+                if color(of: state) == .textDanger {
                     Image.warningBorderlessSolid
                         .scaledIcon(size: 16)
                 }
@@ -129,8 +129,8 @@ public struct InboxMessageView: View {
     private func color(of state: InboxMessageListItemViewModel.DraftState) -> Color {
         switch state {
         case .draft: .textDarkest
-        case .waiting, .maybeSent: .textDark
-        case .notSent: .textDanger
+        case .waiting, .maybeSent, .sending: .textDark
+        case .notSent, .partlySent: .textDanger
         }
     }
 

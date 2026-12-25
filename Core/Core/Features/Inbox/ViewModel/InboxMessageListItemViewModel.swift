@@ -34,8 +34,12 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
     /// Set for a message that waits on this phone. The others come from the server.
     let draftState: DraftState?
 
-    enum DraftState {
+    enum DraftState: Equatable {
         case draft
+        /// A message to many families is on its way.
+        case sending(number: Int, count: Int)
+        /// Nothing goes out now, and some families lack it.
+        case partlySent(number: Int, count: Int)
         /// The server has not answered, and the message can still arrive.
         case waiting
         /// The app does not know whether the server has the message.
@@ -46,6 +50,9 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
         var title: String {
             switch self {
             case .draft: String(localized: "Draft", bundle: .core, comment: "A message that is not sent yet")
+            case .sending(let number, let count): String(localized: "Sending \(number) of \(count)", bundle: .core)
+            case .partlySent(let number, let count):
+                String(localized: "Sent to \(number) of \(count)", bundle: .core, comment: "How many of the receivers have got a message")
             case .waiting: String(localized: "Waiting for an answer", bundle: .core)
             case .maybeSent: String(localized: "May already have been sent", bundle: .core)
             case .notSent: String(localized: "Not Sent", bundle: .core, comment: "A message that the app could not send")
@@ -78,13 +85,24 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
         }()
     }
 
-    init(draft: MessageDraft) {
+    /// - parameters:
+    ///   - isSending: The app sends it at this moment.
+    init(draft: MessageDraft, isSending: Bool = false) {
         let recipients = draft.content.recipients
-        let state: DraftState = switch draft.state {
-        case .draft: .draft
-        case .waiting: .waiting
-        case .maybeSent: .maybeSent
-        case .notSent: .notSent
+        let state: DraftState = if isSending, let progress = draft.deliveries?.progress {
+            .sending(number: progress.number, count: progress.count)
+        } else {
+            switch draft.state {
+            case .draft: .draft
+            case .waiting: .waiting
+            case .maybeSent: .maybeSent
+            case .notSent:
+                if draft.canBeOnServer, let deliveries = draft.deliveries {
+                    .partlySent(number: deliveries.filter { $0.state == .sent }.count, count: deliveries.count)
+                } else {
+                    .notSent
+                }
+            }
         }
         id = draft.id
         participantName = recipients.isEmpty

@@ -54,7 +54,7 @@ final class ComposeMessageViewModel: ObservableObject {
     /// Set as soon as the message goes to several families.
     @Published private(set) var deliveries: [MessageDelivery]?
     /// Some families have the message, so the others must get the same one.
-    private var isPartlySent: Bool { deliveries?.contains(where: \.canBeOnServer) == true }
+    var isPartlySent: Bool { deliveries?.contains(where: \.canBeOnServer) == true }
     @Published var isShowingNotAllAlert = false
     private(set) var notAllText = ""
     @Published private(set) var searchedRecipients: [Recipient] = []
@@ -184,6 +184,8 @@ final class ComposeMessageViewModel: ObservableObject {
     private let timeUntilSlow: TimeInterval
     private var familySender: FamilySender?
     private let draftWatcher: MessageDraftWatcher
+    private let sendCenter: FamilySendCenter
+    private let draftStore: MessageDraftStore?
     private var sentContent: MessageDraft.Content?
     private var isKnownMissing: Bool?
     /// The page has said already that the message can be there, so the next send needs no second question.
@@ -205,6 +207,7 @@ final class ComposeMessageViewModel: ObservableObject {
         env: AppEnvironment,
         draftStore: MessageDraftStore? = nil,
         draftWatcher: MessageDraftWatcher = .shared,
+        sendCenter: FamilySendCenter = .shared,
         timeUntilSlow: TimeInterval = 10,
         familyInteractor: FamilyInteractor? = nil,
         playSuccess: @escaping () -> Void = { UINotificationFeedbackGenerator().notificationOccurred(.success) }
@@ -231,6 +234,8 @@ final class ComposeMessageViewModel: ObservableObject {
         }
         self.playSuccess = playSuccess
         self.draftWatcher = draftWatcher
+        self.sendCenter = sendCenter
+        self.draftStore = draftStore
         self.timeUntilSlow = timeUntilSlow
         setIncludedMessages(messageType: options.messageType)
         setOptionItems(options: options)
@@ -244,6 +249,11 @@ final class ComposeMessageViewModel: ObservableObject {
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &subscriptions)
         bindDraft()
+
+        if let id = options.draft?.id, let familySender = sendCenter.giveBack(id) {
+            startSending()
+            follow(familySender)
+        }
     }
 
     private func makeFamilies() -> FamilyReceiversViewModel {
@@ -742,7 +752,7 @@ final class ComposeMessageViewModel: ObservableObject {
     /// For the title: which one goes out now, and of how many.
     var sendProgress: (number: Int, count: Int)? {
         guard familySender != nil, let deliveries, deliveries.count > 1 else { return nil }
-        return (min(deliveries.filter { $0.state == .sent }.count + 1, deliveries.count), deliveries.count)
+        return deliveries.progress
     }
 
     /// For the page of a draft that has gone out to a part of the families.
@@ -763,6 +773,16 @@ final class ComposeMessageViewModel: ObservableObject {
             scheduler: scheduler,
             send: { [interactor] in interactor.createConversation(parameters: $0) },
             ask: { [interactor] in interactor.outcomes(of: $0) },
+            isAllowed: { [env, sender] in sender == env.currentSession }
+        )
+        follow(familySender)
+        familySender.start(isAnyway: isAnyway)
+    }
+
+    private func follow(_ familySender: FamilySender) {
+        self.familySender = familySender
+        deliveries = familySender.deliveries
+        familySender.report(
             didChange: { [weak self] deliveries in
                 self?.deliveries = deliveries
                 // On a full phone this fails, and the message must go out all the same.
@@ -770,20 +790,12 @@ final class ComposeMessageViewModel: ObservableObject {
             },
             didEnd: { [weak self] outcome in self?.didSendToFamilies(outcome) }
         )
-        self.familySender = familySender
-        self.deliveries = deliveries
-        familySender.start(isAnyway: isAnyway)
     }
 
     private func didSendToFamilies(_ outcome: FamilySender.Outcome) {
         familySender = nil
         if case .all = outcome {
-            let count = deliveries?.filter { $0.target.isFamily }.count ?? 0
-            guard count > 0 else { return didSendMessage(viewController: viewController) }
-            return didSendMessage(
-                viewController: viewController,
-                text: String(localized: "The message was sent to \(count) students and their guardians", bundle: .core)
-            )
+            return didSendMessage(viewController: viewController, text: FamilySender.textOfSuccess(deliveries ?? []))
         }
         // Nobody has got it, so the teacher can still change everything.
         if !isPartlySent { deliveries = nil }
@@ -810,8 +822,7 @@ final class ComposeMessageViewModel: ObservableObject {
         slowTimer = Just(())
             .delay(for: .seconds(timeUntilSlow), scheduler: DispatchQueue.main)
             .sink { [weak self] in
-                // With many families the title counts, and that says more.
-                guard let self, isSending, familySender == nil else { return }
+                guard let self, isSending else { return }
                 isSendSlow = true
             }
     }
@@ -824,6 +835,10 @@ final class ComposeMessageViewModel: ObservableObject {
         if let runningSend, let draft = draftRecorder?.saved, let sender {
             draftWatcher.follow(runningSend.answer, of: draft, earlier: runningSend.earlier, owner: sender)
         }
+        if let familySender, let draft = draftRecorder?.saved, let sender {
+            sendCenter.take(familySender, of: draft, owner: sender, store: draftStore ?? MessageDraftStore(), env: env)
+        }
+        familySender = nil
         runningSend = nil
     }
 

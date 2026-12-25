@@ -74,7 +74,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if model.isSending, model.isSendSlow { slowLine }
+            // With many families the title counts, and that says more.
+            if model.isSending, model.isSendSlow, model.sendProgress == nil { slowLine }
         }
         .background(Color.backgroundLightest)
         .navigationTitle(title)
@@ -288,11 +289,11 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 ProgressView()
                     .accessibilityLabel(Text("Sending…", bundle: .core))
                     .accessibilityIdentifier("ComposeMessage.sending")
-            } else if model.isWaitingForAnswer {
+            } else if model.isWaitingForAnswer || model.isPartlySent {
                 Button {
                     model.didTapSend.accept(controller)
                 } label: {
-                    Text("Send Anyway", bundle: .core)
+                    (model.isPartlySent ? Text("Continue Sending", bundle: .core) : Text("Send Anyway", bundle: .core))
                         .font(.semibold16)
                         .toolbarItemForegroundStyle(Color.accentColor)
                 }

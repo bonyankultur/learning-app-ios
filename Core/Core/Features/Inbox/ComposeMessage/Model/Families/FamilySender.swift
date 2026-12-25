@@ -38,8 +38,12 @@ final class FamilySender {
     private let parameters: MessageParameters
     private let send: (MessageParameters) -> Future<URLResponse?, Error>
     private let ask: ([SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>
-    private let didChange: ([MessageDelivery]) -> Void
-    private let didEnd: (Outcome) -> Void
+    /// The login of the person who writes must still be the one that goes out with each request.
+    private let isAllowed: () -> Bool
+    /// The page, or `FamilySendCenter` after the page has closed.
+    private var didChange: ([MessageDelivery]) -> Void = { _ in }
+    private var didEnd: (Outcome) -> Void = { _ in }
+    private var isStopped = false
     private let scheduler: AnySchedulerOf<DispatchQueue>
     /// Those that the server has refused in this run. The others go on without them.
     private var refused = Set<Int>()
@@ -47,23 +51,34 @@ final class FamilySender {
 
     /// - parameters:
     ///   - parameters: The message. Each delivery puts its own receivers in.
-    ///   - didChange: Called before each send too. If the app ends then, the draft must know of it.
     init(
         deliveries: [MessageDelivery],
         parameters: MessageParameters,
         scheduler: AnySchedulerOf<DispatchQueue>,
         send: @escaping (MessageParameters) -> Future<URLResponse?, Error>,
         ask: @escaping ([SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>,
-        didChange: @escaping ([MessageDelivery]) -> Void,
-        didEnd: @escaping (Outcome) -> Void
+        isAllowed: @escaping () -> Bool
     ) {
         self.deliveries = deliveries
         self.parameters = parameters
         self.scheduler = scheduler
         self.send = send
         self.ask = ask
+        self.isAllowed = isAllowed
+    }
+
+    /// Only the last one who asks gets the news.
+    /// - parameters:
+    ///   - didChange: Called before each send too. If the app ends then, the draft must know of it.
+    func report(didChange: @escaping ([MessageDelivery]) -> Void, didEnd: @escaping (Outcome) -> Void) {
         self.didChange = didChange
         self.didEnd = didEnd
+    }
+
+    /// The person does not want the rest to go out. What the server has got already stays there.
+    func stop() {
+        isStopped = true
+        report(didChange: { _ in }, didEnd: { _ in })
     }
 
     /// - parameters:
@@ -78,6 +93,8 @@ final class FamilySender {
     // MARK: - Private
 
     private func sendNext() {
+        guard !isStopped else { return }
+        guard isAllowed() else { return end() }
         guard let index = deliveries.indices.first(where: { deliveries[$0].state == .waiting && !refused.contains($0) }) else {
             return end()
         }
