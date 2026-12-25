@@ -19,6 +19,7 @@
 @testable import Core
 import Combine
 import SwiftUI
+import TestsFoundation
 import XCTest
 
 class SubmitAssignmentExtensionViewModelTests: CoreTestCase {
@@ -89,6 +90,47 @@ class SubmitAssignmentExtensionViewModelTests: CoreTestCase {
     func testCancelTapInvokesShareCompletedBlock() {
         testee.cancelTapped()
         XCTAssertTrue(isShareCompletebBlockExecuted)
+    }
+
+    func test_cancelTapped_shouldDeleteTheCopiesOnlyIfNothingIsHandedIn() throws {
+        let root = workingDirectory.appendingPathComponent("share-submit", isDirectory: true)
+        let copies = { (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [] }
+
+        // WHEN a hand-in has started
+        testee = makeViewModel(root: root)
+        waitUntil(5, shouldFail: true) { testee.previews.count == 1 }
+        XCTAssertEqual(copies().count, 1)
+        testee.coursePickerViewModel.selectedCourse = .init(id: "1", name: "some course")
+        testee.assignmentPickerViewModel.assignmentSelected(.init(id: "2", name: "some assignment"))
+        testee.submitTapped()
+        testee.cancelTapped()
+        // THEN
+        XCTAssertEqual(copies().count, 1)
+
+        // WHEN the person shares again and hands in nothing
+        testee = makeViewModel(root: root)
+        waitUntil(5, shouldFail: true) { testee.previews.count == 1 }
+        XCTAssertEqual(copies().count, 2)
+        testee.cancelTapped()
+        // THEN
+        XCTAssertEqual(copies().count, 1)
+
+        // WHEN the copies are not ready yet
+        testee = makeViewModel(root: root)
+        testee.cancelTapped()
+        waitUntil(5, shouldFail: true) { !testee.isProcessingFiles }
+        // THEN
+        waitUntil(5, shouldFail: true) { copies().count == 1 }
+    }
+
+    private func makeViewModel(root: URL) -> SubmitAssignmentExtensionViewModel {
+        let data = NSItemProvider(item: Data("some text".utf8) as NSSecureCoding, typeIdentifier: UTI.text.rawValue)
+        let context = TestExtensionContext(mockInputItem: TestExtensionItem(mockAttachments: [data]))
+        return SubmitAssignmentExtensionViewModel(
+            attachmentCopyService: AttachmentCopyService(extensionContext: context, root: root),
+            submissionService: AttachmentSubmissionService(submissionAssembly: .makeShareExtensionAssembly()),
+            shareCompleted: {}
+        )
     }
 
     func testReportsCancelToAnalytics() {

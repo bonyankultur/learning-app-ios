@@ -113,6 +113,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         LoginSession.migrateSessionsToBeAccessibleWhenDeviceIsLocked()
         CacheManager.resetAppIfNecessary()
         LostOfflineFolders().deleteOnce()
+        LostSharedCopies().delete()
     }
 
     /// Fills the window when the system gives it a place on the screen, see StudentSceneDelegate.

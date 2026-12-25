@@ -1,0 +1,125 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import CoreData
+import Foundation
+
+/// The share page copies each file into the folder of the app group, and a hand-in needs its copy until it has arrived. If nobody hands the
+/// files in, or if the account has left the phone since, nothing else deletes the copies.
+public struct LostSharedCopies {
+    private static let folderName = "share-submit"
+    /// The share page can still be open with files that no database knows yet.
+    private static let minimumAge: TimeInterval = 24 * 60 * 60
+
+    /// It has one folder for each file.
+    static var root: URL? {
+        Bundle.main.appGroupID()
+            .flatMap { URL.Directories.sharedContainer(appGroup: $0) }?
+            .appendingPathComponent(folderName, isDirectory: true)
+    }
+
+    private let root: URL?
+    private let savedSessions: () -> Set<LoginSession>?
+    private let databaseURL: (LoginSession) -> URL
+    private let queue: DispatchQueue
+
+    public init() {
+        self.init(
+            root: Self.root,
+            savedSessions: { LoginSession.savedSessions() },
+            databaseURL: { URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: $0) }
+        )
+    }
+
+    /// - parameters:
+    ///   - savedSessions: Nil if nobody can read them. Then nothing is deleted.
+    init(
+        root: URL?,
+        savedSessions: @escaping () -> Set<LoginSession>?,
+        databaseURL: @escaping (LoginSession) -> URL,
+        queue: DispatchQueue = DispatchQueue(label: "com.instructure.icanvas.lost-shared-copies", qos: .utility)
+    ) {
+        self.root = root
+        self.savedSessions = savedSessions
+        self.databaseURL = databaseURL
+        self.queue = queue
+    }
+
+    /// Call it at the start, before an account opens. The work is done in the background.
+    public func delete() {
+        guard let root, let sessions = savedSessions() else { return }
+        queue.async {
+            let folders = oldFolders(in: root)
+            // Most starts end here and open no database.
+            guard !folders.isEmpty, let names = namesInUse(by: sessions) else { return }
+            for folder in folders where !names.contains(folder.lastPathComponent) {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
+    }
+
+    // MARK: - Private helpers
+
+    /// A copied file has the date of its original, so only the date of the folder tells when the person shared it.
+    private func oldFolders(in root: URL) -> [URL] {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        return folders.filter { folder in
+            guard let date = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate else { return false }
+            return Clock.now.timeIntervalSince(date) > Self.minimumAge
+        }
+    }
+
+    /// - returns: Nil if one of the databases does not answer. It can know any of the copies.
+    private func namesInUse(by sessions: Set<LoginSession>) -> Set<String>? {
+        var names: Set<String> = []
+        for session in LostOfflineFolders.withParents(sessions) {
+            let url = databaseURL(session)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            guard let urls = sharedURLs(inDatabaseAt: url) else { return nil }
+            names.formUnion(urls.compactMap(name))
+        }
+        return names
+    }
+
+    /// The first part of the path can be another one after an update of the app.
+    private func name(of url: URL) -> String? {
+        url.pathComponents.drop { $0 != Self.folderName }.dropFirst().first
+    }
+
+    /// The usual way to open the database of an account makes a new one if the old one does not open. This one changes nothing.
+    private func sharedURLs(inDatabaseAt url: URL) -> [URL]? {
+        NSPersistentContainer.registerCoreTransformers()
+        let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
+        let description = NSPersistentStoreDescription(url: url)
+        description.shouldMigrateStoreAutomatically = false
+        container.persistentStoreDescriptions = [description]
+        var isOpen = false
+        container.loadPersistentStores { _, error in isOpen = error == nil }
+        guard isOpen else { return nil }
+        defer {
+            let coordinator = container.persistentStoreCoordinator
+            coordinator.persistentStores.forEach { try? coordinator.remove($0) }
+        }
+
+        let context = container.newBackgroundContext()
+        return context.performAndWait { () -> [URL]? in
+            let request = NSFetchRequest<FileUploadItem>(entityName: String(describing: FileUploadItem.self))
+            return try? context.fetch(request).map(\.localFileURL)
+        }
+    }
+}

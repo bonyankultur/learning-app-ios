@@ -33,14 +33,38 @@ public class AttachmentCopyService {
     private let extensionItems: [NSExtensionItem]
     private var attachments: [URL] = []
     private var error: Error?
+    private let root: URL?
+    private var folders: [URL] = []
+    private var isCancelled = false
+    private let lock = NSLock()
 
-    public init(extensionContext: NSExtensionContext?) {
+    public convenience init(extensionContext: NSExtensionContext?) {
+        self.init(extensionContext: extensionContext, root: LostSharedCopies.root)
+    }
+
+    init(extensionContext: NSExtensionContext?, root: URL?) {
+        self.root = root
         self.extensionItems = extensionContext?.inputItems as? [NSExtensionItem] ?? []
         Analytics.shared.logEvent("share_started", parameters: ["fileCount": extensionItems.count])
     }
 
     public func startCopying() {
         load(items: extensionItems)
+    }
+
+    /// For files that nobody hands in. A copy that is not ready yet goes as soon as it is.
+    func deleteCopies() {
+        let folders = lock.withLock { () -> [URL] in
+            isCancelled = true
+            return self.folders
+        }
+        folders.forEach { try? FileManager.default.removeItem(at: $0) }
+    }
+
+    private var isNeeded: Bool { lock.withLock { !isCancelled } }
+
+    private func remember(_ folder: URL) {
+        lock.withLock { folders.append(folder) }
     }
 
     private func load(items: [NSExtensionItem]) {
@@ -75,19 +99,21 @@ public class AttachmentCopyService {
             callback(.failure(error))
             return
         }
-        attachment.loadItem(forTypeIdentifier: uti.rawValue, options: nil) { data, error in
+        attachment.loadItem(forTypeIdentifier: uti.rawValue, options: nil) { [root, weak self] data, error in
             guard let coding = data, error == nil else {
                 RemoteLogger.shared.logError(name: "Failed to get encoded attachment data", reason: error?.localizedDescription)
                 callback(.failure(error ?? NSError.internalError()))
                 return
             }
-            guard let appGroup = Bundle.main.appGroupID(), let container = URL.Directories.sharedContainer(appGroup: appGroup) else {
+            guard let root else {
                 callback(.failure(NSError.internalError()))
                 return
             }
-            let directory = container
-                .appendingPathComponent("share-submit")
-                .appendingPathComponent(UUID.string)
+            let directory = root.appendingPathComponent(UUID.string)
+            self?.remember(directory)
+            defer {
+                if self?.isNeeded != true { try? FileManager.default.removeItem(at: directory) }
+            }
             do {
                 let newURL: URL
                 if let image = coding as? UIImage {

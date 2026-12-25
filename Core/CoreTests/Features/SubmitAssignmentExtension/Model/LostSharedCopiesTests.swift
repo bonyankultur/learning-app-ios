@@ -1,0 +1,152 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+import CoreData
+import XCTest
+
+final class LostSharedCopiesTests: CoreTestCase {
+
+    private static let testData = (
+        account: LoginSession.make(userID: "7"),
+        other: LoginSession.make(userID: "8"),
+        day: 24 * 60 * 60 as TimeInterval
+    )
+    private lazy var testData = Self.testData
+
+    private let queue = DispatchQueue(label: "LostSharedCopiesTests")
+    private var folder: URL { workingDirectory.appendingPathComponent("LostSharedCopiesTests", isDirectory: true) }
+    private var root: URL { folder.appendingPathComponent("share-submit", isDirectory: true) }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: folder)
+        super.tearDown()
+    }
+
+    func test_delete_shouldKeepOnlyWhatIsNewOrKnown() throws {
+        try makeCopies(["known", "known by other", "lost"], age: testData.day + 60)
+        try makeCopies(["new"], age: testData.day - 60)
+        // The first part of the path was another one before an update of the app.
+        try makeDatabase(of: testData.account, urls: [URL(fileURLWithPath: "/some/old/path/share-submit/known/name.txt")])
+        try makeDatabase(of: testData.other, urls: [root.appendingPathComponent("known by other/picked/name.txt")])
+
+        delete(saved: [testData.account, testData.other])
+
+        XCTAssertEqual(try copies(), ["known", "known by other", "new"])
+    }
+
+    func test_delete_whenAccountHasLeftThePhone_shouldDeleteItsCopies() throws {
+        try makeCopies(["known", "lost"], age: testData.day + 60)
+        try makeDatabase(of: testData.account, urls: [root.appendingPathComponent("known/name.txt")])
+        try makeDatabase(of: testData.other, urls: [root.appendingPathComponent("lost/name.txt")])
+
+        delete(saved: [testData.account])
+
+        XCTAssertEqual(try copies(), ["known"])
+    }
+
+    func test_delete_whenOnlyTheChildsViewIsSaved_shouldAlsoAskTheDatabaseOfTheParent() throws {
+        try makeCopies(["known"], age: testData.day + 60)
+        try makeDatabase(of: testData.account, urls: [root.appendingPathComponent("known/name.txt")])
+
+        delete(saved: [testData.account.childView(of: .make(id: "42"))])
+
+        XCTAssertEqual(try copies(), ["known"])
+    }
+
+    func test_delete_whenNobodyIsLoggedIn_shouldDeleteAllOldCopies() throws {
+        try makeCopies(["lost"], age: testData.day + 60)
+
+        delete(saved: [])
+
+        XCTAssertEqual(try copies(), [])
+    }
+
+    func test_delete_whenTheAccountsCannotBeRead_shouldDeleteNothing() throws {
+        try makeCopies(["lost"], age: testData.day + 60)
+
+        delete(saved: nil)
+
+        XCTAssertEqual(try copies(), ["lost"])
+    }
+
+    func test_delete_whenADatabaseCannotBeRead_shouldDeleteNothingAndLeaveItAlone() throws {
+        try makeCopies(["lost"], age: testData.day + 60)
+        try makeDatabase(of: testData.account, urls: [])
+        let brokenURL = databaseURL(of: testData.other)
+        try FileManager.default.createDirectory(at: brokenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "some text".write(to: brokenURL, atomically: true, encoding: .utf8)
+
+        delete(saved: [testData.account, testData.other])
+
+        XCTAssertEqual(try copies(), ["lost"])
+        XCTAssertEqual(try String(contentsOf: brokenURL, encoding: .utf8), "some text")
+    }
+
+    // MARK: - Private helpers
+
+    private func delete(saved: Set<LoginSession>?) {
+        LostSharedCopies(
+            root: root,
+            savedSessions: { saved },
+            databaseURL: databaseURL,
+            queue: queue
+        ).delete()
+        queue.sync {}
+    }
+
+    private func databaseURL(of session: LoginSession) -> URL {
+        folder.appendingPathComponent("\(session.uniqueID)/Database.sqlite")
+    }
+
+    private func copies() throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+    }
+
+    /// The date of the file itself is old, as after a copy. Only the one of the folder counts.
+    private func makeCopies(_ names: [String], age: TimeInterval) throws {
+        for name in names {
+            let copy = root.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+            let file = copy.appendingPathComponent("name.txt")
+            try "some text".write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.creationDate: Date.make(year: 2020, month: 9, day: 15)], ofItemAtPath: file.path)
+            try FileManager.default.setAttributes([.creationDate: Clock.now - age], ofItemAtPath: copy.path)
+        }
+    }
+
+    private func makeDatabase(of session: LoginSession, urls: [URL]) throws {
+        let url = databaseURL(of: session)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
+        container.persistentStoreDescriptions = [NSPersistentStoreDescription(url: url)]
+        container.loadPersistentStores { XCTAssertNil($1) }
+        let handIn: FileSubmission = container.viewContext.insert()
+        handIn.courseID = "1"
+        handIn.assignmentID = "2"
+        handIn.assignmentName = "some name"
+        for url in urls {
+            let item: FileUploadItem = container.viewContext.insert()
+            item.localFileURL = url
+            item.fileSubmission = handIn
+        }
+        try container.viewContext.save()
+        let coordinator = container.persistentStoreCoordinator
+        try coordinator.persistentStores.forEach { try coordinator.remove($0) }
+    }
+}
