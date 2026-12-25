@@ -389,7 +389,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         if let onlineUploadState = presenter?.onlineUploadState {
             gradeSection?.isHidden = false
             gradeSectionBottomSpacer?.isHidden = false
-            gradedView?.isHidden = true
+            // The result of the earlier hand-in stays above it.
             submittedView?.isHidden = false
             fileSubmissionButton?.isHidden = false
             submittedDetailsLabel?.isHidden = true
@@ -439,7 +439,9 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
             changeSubmittedIconVisibility(to: true)
             return
         case .reSubmissionFailed, .failed:
-            submittedLabel?.text = String(localized: "The submission did not arrive", bundle: .student)
+            submittedLabel?.text = state == .reSubmissionFailed
+                ? String(localized: "Your new submission did not arrive", bundle: .student)
+                : String(localized: "The submission did not arrive", bundle: .student)
             submittedLabel?.textColor = UIColor.textDanger.ensureContrast(against: .textLightest.variantForLightMode)
             submittedDetailsLabel?.isHidden = true
             let canBeSentAgain = presenter?.onlineUpload.allSatisfy { $0.canBeSentAgain } != false
