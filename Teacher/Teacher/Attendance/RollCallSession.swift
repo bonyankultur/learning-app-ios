@@ -95,7 +95,9 @@ class RollCallSession: NSObject, WKNavigationDelegate {
             method = status.attendance == nil ? .delete : .put
         }
 
-        send(path: path, method: method, body: try? encoder.encode(status)) { [decoder] result in
+        // A mark that is gone already is cleared too.
+        let clearedCode = method == .delete ? 404 : nil
+        send(path: path, method: method, body: try? encoder.encode(status), alsoAccepts: clearedCode) { [decoder] result in
             guard status.attendance == nil else { return completed(result.decoded(by: decoder)) }
             completed(result.map { _ in
                 var cleared = status
@@ -118,6 +120,7 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         path: String,
         method: APIMethod = .get,
         body: Data? = nil,
+        alsoAccepts acceptedCode: Int? = nil,
         canOpenAgain: Bool = true,
         completed: @escaping (Result<Data, RollCallError>) -> Void
     ) {
@@ -138,19 +141,21 @@ class RollCallSession: NSObject, WKNavigationDelegate {
                 if canOpenAgain, Self.isSessionOver(code: code, data: data) {
                     // Another request can have opened the session again in the meantime.
                     if case .active(let current) = state, current === api { state = .closed }
-                    return send(path: path, method: method, body: body, canOpenAgain: false, completed: completed)
+                    return send(path: path, method: method, body: body, alsoAccepts: acceptedCode, canOpenAgain: false, completed: completed)
                 }
                 if code == 403 { return completed(.failure(.refused)) }
-                guard let data, error == nil, code < 400 else { return completed(.failure(.failed)) }
+                guard let data, error == nil, code < 400 || code == acceptedCode else { return completed(.failure(.failed)) }
                 completed(.success(data))
             } }
         }
     }
 
-    /// An old security code gives a 422 with a web page. A 422 with JSON is about the values that were sent.
+    /// The server says "open_again" when it has forgotten the session. An old security code gives a 422 with a web page,
+    /// and a 422 with JSON is about the values that were sent.
     private static func isSessionOver(code: Int, data: Data?) -> Bool {
-        let isJSON = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } != nil
-        return code == 401 || (code == 422 && !isJSON)
+        let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+        let error = (json as? [String: Any])?["error"] as? String
+        return code == 401 || (code == 403 && error == "open_again") || (code == 422 && json == nil)
     }
 
     // MARK: - Opening
