@@ -52,7 +52,7 @@ class CourseDetailsViewModelTests: CoreTestCase {
         api.mock(GetCourse(courseID: "1"), value: .make(default_view: .syllabus))
         api.mock(GetContextTabs(context: .course("1")), value: [
             .make(id: "people", label: "some people", position: 2),
-            .make(id: ID("context_external_tool_2"), html_url: URL(string: "/2")!, label: "some attendance", position: 3, type: .external)
+            .make(id: ID("context_external_tool_2"), html_url: URL(string: "/2")!, label: "some attendance", type: .external, position: 3)
         ])
         api.mock(GetDashboardCards(), value: [
             .make(assetString: "course_1", courseCode: "some code", id: "1", isHomeroom: isClass)

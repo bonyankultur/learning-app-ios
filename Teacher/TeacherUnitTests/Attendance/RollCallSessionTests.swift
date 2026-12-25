@@ -65,8 +65,8 @@ final class RollCallSessionTests: TeacherTestCase {
     func test_launch_whenPageHasSecurityCode_shouldUseItForTheRequests() {
         launch(page: "<meta name=\"csrf-token\" content=\"some code\">")
 
-        waitUntil(30, shouldFail: true) { api(of: testee) != nil }
-        XCTAssertEqual(api(of: testee)?.urlSession.configuration.httpAdditionalHeaders?["X-CSRF-Token"] as? String, "some code")
+        waitUntil(30, shouldFail: true) { openAPI != nil }
+        XCTAssertEqual(openAPI?.urlSession.configuration.httpAdditionalHeaders?["X-CSRF-Token"] as? String, "some code")
     }
 
     func test_launch_whenPageHasNoSecurityCode_shouldFail() {
@@ -196,8 +196,8 @@ final class RollCallSessionTests: TeacherTestCase {
         if case .closed = testee.state { true } else { false }
     }
 
-    private func api(of session: RollCallSession) -> API? {
-        if case .active(let api) = session.state { api } else { nil }
+    private var openAPI: API? {
+        if case .active(let api) = testee.state { api } else { nil }
     }
 
     private func open() {
