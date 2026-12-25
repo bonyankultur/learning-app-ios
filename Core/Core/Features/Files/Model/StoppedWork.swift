@@ -1,0 +1,177 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import CoreData
+import Foundation
+
+/// A hand-in or a comment that stopped because the login of the person had ended. All its files have the same `batchID`.
+struct StoppedWork: Equatable {
+    let batchID: String
+    let context: FileUploadContext
+    let createdAt: Date?
+    /// The numbers of the files on the server, or nil if some of them are not there yet.
+    let fileIDs: Set<String>?
+}
+
+extension StoppedWork {
+
+    enum Decision: Equatable {
+        case send
+        case hasArrived
+        case keep(reason: String)
+    }
+
+    /// The person can have handed in something else since, for example on a computer. So the app asks the server before it sends.
+    func decision(for assignment: APIAssignment) -> Decision {
+        guard case let .submission(_, _, _, attempt) = context else { return .send }
+        let submission = assignment.submission?.values.first
+
+        if let fileIDs, !fileIDs.isEmpty, fileIDs == Set(submission?.attachments?.map(\.id.value) ?? []) {
+            return .hasArrived
+        }
+
+        let isNewer: Bool
+        if let attempt, let lastAttempt = submission?.attempt {
+            isNewer = lastAttempt >= attempt
+        } else if let createdAt, let submittedAt = submission?.submitted_at {
+            isNewer = submittedAt > createdAt
+        } else {
+            isNewer = false
+        }
+        if isNewer {
+            return .keep(reason: String(localized: "There is a newer submission for this assignment.", bundle: .core))
+        }
+
+        // After the due date the server still takes the work and calls it late. This is no only if it takes nothing more.
+        if assignment.can_submit == false || assignment.locked_for_user == true {
+            return .keep(reason: String(localized: "This assignment takes no more submissions.", bundle: .core))
+        }
+        return .send
+    }
+}
+
+extension UploadManager {
+
+    func isStoppedByLogin(batchID: String) -> Bool {
+        let context = database.newBackgroundContext()
+        return context.performAndWait {
+            let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+            return files.contains(where: UnsentWorkFolder.shared.isStoppedByLogin)
+        }
+    }
+
+    func stoppedWork(of session: LoginSession) -> [StoppedWork] {
+        let context = database.newBackgroundContext()
+        return context.performAndWait {
+            let files: [File] = context.fetch(NSPredicate(
+                format: "%K == %@ AND %K != nil",
+                #keyPath(File.userID), session.userID,
+                #keyPath(File.batchID)
+            ))
+            let batches = Dictionary(grouping: files.filter { file in file.user.map { $0 == session } == true }) { $0.batchID ?? "" }
+            return batches.compactMap { batchID, files in
+                guard files.contains(where: UnsentWorkFolder.shared.isStoppedByLogin),
+                      let context = files.compactMap({ $0.context }).first
+                else { return nil }
+                let fileIDs = files.compactMap { $0.id }
+                return StoppedWork(
+                    batchID: batchID,
+                    context: context,
+                    createdAt: files.compactMap { $0.createdAt }.min(),
+                    fileIDs: fileIDs.count == files.count ? Set(fileIDs) : nil
+                )
+            }
+        }
+    }
+
+    /// Takes the mark away before the work goes out. So it goes out by itself one time only, also if the app ends in the middle.
+    /// - returns: False if someone else was first.
+    func claim(_ work: StoppedWork, of session: LoginSession) -> Bool {
+        let context = database.newBackgroundContext()
+        return context.performAndWait {
+            let files: [File] = context.fetch(predicate(userID: session.userID, batchID: work.batchID))
+            guard files.contains(where: UnsentWorkFolder.shared.isStoppedByLogin) else { return false }
+            files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(false, for: $0) }
+            return true
+        }
+    }
+
+    func keep(_ work: StoppedWork, of session: LoginSession, reason: String) {
+        let context = database.newBackgroundContext()
+        context.performAndWait {
+            let files: [File] = context.fetch(predicate(userID: session.userID, batchID: work.batchID))
+            files.forEach { $0.uploadError = reason }
+            try? context.save()
+        }
+    }
+}
+
+/// Sends the work that stopped because the login had ended, when the person has logged in again.
+public final class StoppedWorkSender {
+    private let env: AppEnvironment
+
+    public init(env: AppEnvironment) {
+        self.env = env
+    }
+
+    /// Only for the account that is open now. Its work goes out with its own login.
+    public func send() {
+        guard let session = env.currentSession else { return }
+        env.uploadManager.stoppedWork(of: session).forEach { send($0, of: session) }
+    }
+
+    private func send(_ work: StoppedWork, of session: LoginSession) {
+        let request: GetAssignmentRequest
+        switch work.context {
+        case let .submission(courseID, assignmentID, _, _):
+            request = .init(courseID: courseID, assignmentID: assignmentID, include: [.submission])
+        case let .submissionComment(courseID, assignmentID, _, _):
+            request = .init(courseID: courseID, assignmentID: assignmentID, include: [.submission])
+        case .context:
+            return
+        }
+
+        env.api.makeRequest(request) { [env] assignment, _, _ in
+            // Without an answer the mark stays, and the next start of the account asks again.
+            guard let assignment else { return }
+            performUIUpdate {
+                guard env.currentSession == session, env.uploadManager.claim(work, of: session) else { return }
+                switch work.decision(for: assignment) {
+                case .send: Self.send(work, assignment: assignment, env: env)
+                case .hasArrived: env.uploadManager.forgetHandIn(work, of: session)
+                case .keep(let reason): env.uploadManager.keep(work, of: session, reason: reason)
+                }
+            }
+        }
+    }
+
+    private static func send(_ work: StoppedWork, assignment: APIAssignment, env: AppEnvironment) {
+        guard case let .submissionComment(courseID, assignmentID, userID, attempt) = work.context else {
+            return env.uploadManager.retry(batchID: work.batchID)
+        }
+        UploadFileComment(
+            env: env,
+            courseID: courseID,
+            assignmentID: assignmentID,
+            userID: userID,
+            isGroup: assignment.grade_group_students_individually == false,
+            batchID: work.batchID,
+            attempt: attempt
+        ).fetch { _, _ in }
+    }
+}

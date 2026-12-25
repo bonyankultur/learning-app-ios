@@ -73,6 +73,7 @@ extension UnsentWorkFolder {
     func saveRecord(of file: File) {
         guard let url = recordURL(of: file) else { return }
         guard !file.isDeleted, let record = UnsentFileRecord(file: file, path: file.localFileURL.flatMap(path)) else {
+            setStoppedByLogin(false, for: file)
             try? FileManager.default.removeItem(at: url)
             return
         }
@@ -94,7 +95,7 @@ extension UnsentWorkFolder {
 
             let known = Set(files.compactMap { recordURL(of: $0)?.lastPathComponent })
             let urls = (try? FileManager.default.contentsOfDirectory(at: records, includingPropertiesForKeys: nil)) ?? []
-            for url in urls where !known.contains(url.lastPathComponent) {
+            for url in urls where url.pathExtension == "json" && !known.contains(url.lastPathComponent) {
                 guard let data = try? Data(contentsOf: url),
                       let record = try? JSONDecoder().decode(UnsentFileRecord.self, from: data)
                 else { continue }
@@ -107,6 +108,28 @@ extension UnsentWorkFolder {
             }
             if context.hasChanges { try? context.save() }
         }
+    }
+
+    // MARK: - Stopped because the login had ended
+
+    /// Only this work may go out by itself after the next login. The mark is beside the file and not in the database, whose model would
+    /// have to change for it.
+    func setStoppedByLogin(_ isStopped: Bool, for file: File) {
+        guard let url = loginMarkURL(of: file) else { return }
+        if isStopped {
+            try? FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
+            try? Data().write(to: url, options: .atomic)
+        } else {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    func isStoppedByLogin(_ file: File) -> Bool {
+        loginMarkURL(of: file).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
+    private func loginMarkURL(of file: File) -> URL? {
+        recordURL(of: file)?.deletingPathExtension().appendingPathExtension("login")
     }
 
     private func recordURL(of file: File) -> URL? {
