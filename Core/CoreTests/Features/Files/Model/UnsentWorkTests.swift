@@ -1,0 +1,140 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+import CoreData
+import XCTest
+
+final class UnsentWorkTests: CoreTestCase {
+
+    private let otherAccount = LoginSession.make(userID: "some other id")
+
+    // MARK: - Uploads
+
+    func test_exists_shouldBeTrueOnlyForWorkOfThisAccountThatIsNotSent() throws {
+        // WHEN there is nothing
+        XCTAssertEqual(exists(of: currentSession), false)
+
+        // WHEN a comment has arrived
+        let comment = try makeFile(context: .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil))
+        comment.id = "some id"
+        try databaseClient.save()
+        // THEN
+        XCTAssertEqual(exists(of: currentSession), false)
+
+        // WHEN it has not
+        comment.uploadError = "some error"
+        try databaseClient.save()
+        // THEN
+        XCTAssertEqual(exists(of: currentSession), true)
+        XCTAssertEqual(exists(of: otherAccount), false)
+    }
+
+    func test_exists_whenHandInWaits_shouldBeTrue() throws {
+        // WHEN all files are uploaded, but not handed in
+        let handIn = try makeFile(context: .submission(courseID: "1", assignmentID: "2", comment: nil))
+        handIn.id = "some id"
+        try databaseClient.save()
+        // THEN
+        XCTAssertEqual(exists(of: currentSession), true)
+
+        // WHEN the files are only chosen
+        handIn.context = nil
+        handIn.id = nil
+        handIn.batchID = "assignment-2"
+        try databaseClient.save()
+        // THEN
+        XCTAssertEqual(exists(of: currentSession), true)
+
+        // WHEN it is a file for a message
+        handIn.batchID = "some batch"
+        try databaseClient.save()
+        // THEN
+        XCTAssertEqual(exists(of: currentSession), false)
+    }
+
+    func test_remove_shouldDeleteFilesOfThisAccountOnly() throws {
+        let handIn = try makeFile(context: .submission(courseID: "1", assignmentID: "2", comment: nil))
+        let comment = try makeFile(context: .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil))
+        let otherHandIn = try makeFile(context: .submission(courseID: "1", assignmentID: "2", comment: nil), session: otherAccount)
+        let urls = [handIn, comment].compactMap { $0.localFileURL }
+        let otherURL = try XCTUnwrap(otherHandIn.localFileURL)
+
+        UnsentWork.remove(of: currentSession, env: environment)
+
+        XCTAssertEqual(urls.map { FileManager.default.fileExists(atPath: $0.path) }, [false, false])
+        XCTAssertEqual(FileManager.default.fileExists(atPath: otherURL.path), true)
+        XCTAssertEqual(databaseClient.fetch() as [File], [otherHandIn])
+    }
+
+    func test_childView_shouldBelongToTheLoginOfTheParent() throws {
+        let childView = currentSession.childView(of: .make(id: "7"))
+        _ = try makeFile(context: .submission(courseID: "1", assignmentID: "2", comment: nil), session: childView)
+
+        // WHEN the view ends
+        environment.userDidLogout(session: childView)
+        // THEN
+        XCTAssertEqual(exists(of: childView), true)
+        XCTAssertEqual(exists(of: currentSession), true)
+        XCTAssertEqual(exists(of: otherAccount), false)
+
+        // WHEN the parent logs out
+        environment.userDidLogout(session: currentSession)
+        // THEN
+        XCTAssertEqual(databaseClient.fetch() as [File], [])
+    }
+
+    // MARK: - Share sheet
+
+    func test_exists_whenHandInFromTheShareSheetWaits_shouldBeTrue() throws {
+        let handIn: FileSubmission = databaseClient.insert()
+        handIn.courseID = "1"
+        handIn.assignmentID = "2"
+        handIn.assignmentName = "some name"
+        handIn.files = []
+        handIn.isHiddenOnDashboard = false
+        handIn.isSubmitted = false
+        try databaseClient.save()
+        XCTAssertEqual(exists(of: currentSession), true)
+
+        handIn.isSubmitted = true
+        try databaseClient.save()
+        XCTAssertEqual(exists(of: currentSession), false)
+    }
+
+    // MARK: - Private helpers
+
+    private func exists(of session: LoginSession) -> Bool {
+        UnsentWork.exists(of: session, env: environment)
+    }
+
+    private func makeFile(context: FileUploadContext, session: LoginSession? = nil) throws -> File {
+        let id = Foundation.UUID().uuidString
+        let url = UnsentWorkFolder.shared.uploads.appendingPathComponent("\(id)/name.txt")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        let file: File = databaseClient.insert()
+        file.filename = "name.txt"
+        file.batchID = id
+        file.localFileURL = url
+        file.context = context
+        file.setUser(session: session ?? currentSession)
+        try databaseClient.save()
+        return file
+    }
+}

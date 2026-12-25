@@ -96,23 +96,6 @@ extension UploadManager {
         return hadError
     }
 
-    /// Nobody can send these comments after the logout, and the next person on the phone must not find the recordings.
-    func removeCommentFiles(of session: LoginSession) {
-        let context = database.newBackgroundContext()
-        context.performAndWait {
-            let files: [File] = context.fetch(NSPredicate(format: "%K == %@", #keyPath(File.userID), session.userID))
-            let commentFiles = files.filter { file in
-                guard let user = file.user, case .submissionComment? = file.context else { return false }
-                return user == session
-            }
-            for url in commentFiles.compactMap({ $0.localFileURL }) {
-                try? FileManager.default.removeItem(at: url)
-            }
-            context.delete(commentFiles)
-            try? context.save()
-        }
-    }
-
     /// The login of the person who started an upload. Another person can be on the screen when the upload ends.
     /// - returns: Nil if that person has logged out.
     func api(of user: File.User) -> API? {

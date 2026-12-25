@@ -43,6 +43,18 @@ struct UnsentWorkFolder {
     var database: URL { databaseFolder.appendingPathComponent(Self.databaseParts[0], isDirectory: false) }
     private var databaseFolder: URL { root.appendingPathComponent("Database", isDirectory: true) }
 
+    /// A folder for another kind of unsent things, with a part of its own for each account.
+    /// - parameters:
+    ///   - name: Not "uploads" or "Database". The app takes files out of those by its own rules.
+    func folder(named name: String, of session: LoginSession) throws -> URL {
+        try createRoot()
+        let folder = root
+            .appendingPathComponent(name, isDirectory: true)
+            .appendingPathComponent(session.uniqueID, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
     // MARK: - Move from the old places
 
     /// Moves the database here, one time, before it is opened.

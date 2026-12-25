@@ -232,21 +232,6 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(notificationCenter.requests.last?.content.title, "Not handed in")
     }
 
-    func testRemoveCommentFilesShouldKeepOtherFiles() throws {
-        let comment = try manager.add(url: url, batchID: "some batch 1")
-        comment.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
-        let commentURL = try XCTUnwrap(comment.localFileURL)
-        UUID.mock("some id 2")
-        let handIn = try manager.add(url: url, batchID: "some batch 2")
-        handIn.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
-        try context.save()
-
-        manager.removeCommentFiles(of: currentSession)
-
-        XCTAssertEqual(FileManager.default.fileExists(atPath: commentURL.path), false)
-        XCTAssertEqual((context.fetch() as [File]).map(\.batchID), ["some batch 2"])
-    }
-
     func testFailedSubmissionNotification() throws {
         let file = context.insert() as File
         file.filename = "file"

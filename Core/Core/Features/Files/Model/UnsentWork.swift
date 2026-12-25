@@ -1,0 +1,140 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import CoreData
+import Foundation
+
+/// A part of the app that keeps things on the phone which a person has not sent yet, for example the files of a hand-in.
+///
+/// Each thing belongs to one account, and it may go out only as this account. Save it in `UnsentWorkFolder`.
+protocol UnsentWorkKeeper {
+    /// - returns: True if a logout of this account would delete something that the person has made and that nobody has got yet.
+    func hasUnsentWork(of session: LoginSession) -> Bool
+    /// Deletes all that belongs to this account, on the phone only.
+    func removeUnsentWork(of session: LoginSession)
+}
+
+/// All unsent work on the phone. A new part of the app that keeps such things gets a place in the list, and nothing else has to change.
+enum UnsentWork {
+
+    private static func keepers(env: AppEnvironment) -> [UnsentWorkKeeper] {
+        [
+            env.uploadManager,
+            SharedHandIns(env: env)
+        ]
+    }
+
+    static func exists(of session: LoginSession, env: AppEnvironment) -> Bool {
+        keepers(env: env).contains { $0.hasUnsentWork(of: session) }
+    }
+
+    static func remove(of session: LoginSession, env: AppEnvironment) {
+        keepers(env: env).forEach { $0.removeUnsentWork(of: session) }
+    }
+}
+
+// MARK: - Uploads of the app
+
+extension UploadManager: UnsentWorkKeeper {
+
+    func hasUnsentWork(of session: LoginSession) -> Bool {
+        let context = database.newBackgroundContext()
+        return context.performAndWait {
+            files(of: session, in: context).contains { $0.isUnsent }
+        }
+    }
+
+    func removeUnsentWork(of session: LoginSession) {
+        let context = database.newBackgroundContext()
+        context.performAndWait {
+            let files = files(of: session, in: context)
+            guard !files.isEmpty else { return }
+
+            let taskIDs = files.compactMap { $0.taskID }
+            if !taskIDs.isEmpty {
+                backgroundSession.getAllTasks { tasks in
+                    tasks.filter { $0.taskID.map(taskIDs.contains) == true }.forEach { $0.cancel() }
+                }
+            }
+            files.compactMap { $0.localFileURL }.forEach { try? UnsentWorkFolder.shared.remove($0) }
+            context.delete(files)
+            try? context.save()
+        }
+        NotificationCenter.default.post(name: .unsentCommentsDidChange, object: nil)
+    }
+
+    private func files(of session: LoginSession, in context: NSManagedObjectContext) -> [File] {
+        let files: [File] = context.fetch(NSPredicate(format: "%K != nil", #keyPath(File.batchID)))
+        return files.filter { $0.user?.belongs(to: session) == true }
+    }
+}
+
+private extension File {
+
+    var isUnsent: Bool {
+        switch context {
+        case .submission: return true
+        case .submissionComment: return uploadError != nil || !isUploaded
+        // The files that the person has chosen for a task, but has not handed in
+        default: return batchID?.hasPrefix("assignment-") == true
+        }
+    }
+}
+
+private extension File.User {
+
+    /// The view of a child is not a login. Its work ends with the login of the parent.
+    func belongs(to session: LoginSession) -> Bool {
+        let person = session.baseURL.appendingPathComponent("users").appendingPathComponent(session.userID)
+        return self == session || (session.masquerader == nil && masquerader == person)
+    }
+}
+
+// MARK: - Hand-ins from the share sheet
+
+/// They are in the database of the account, and the logout deletes that one. Only their files lie in another place.
+struct SharedHandIns: UnsentWorkKeeper {
+    let env: AppEnvironment
+
+    func hasUnsentWork(of session: LoginSession) -> Bool {
+        read(of: session) { handIns in
+            handIns.contains { !$0.isSubmitted && !$0.isHiddenOnDashboard }
+        } ?? false
+    }
+
+    func removeUnsentWork(of session: LoginSession) {
+        read(of: session) { handIns in
+            for item in handIns.flatMap(\.files) {
+                try? FileManager.default.removeItem(at: item.localFileURL)
+            }
+        }
+    }
+
+    @discardableResult
+    private func read<T>(of session: LoginSession, _ block: ([FileSubmission]) -> T) -> T? {
+        guard let database = database(of: session) else { return nil }
+        let context = database.newBackgroundContext()
+        return context.performAndWait { block(context.fetch() as [FileSubmission]) }
+    }
+
+    private func database(of session: LoginSession) -> NSPersistentContainer? {
+        if session == env.currentSession { return env.database }
+        let url = URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: session)
+        return FileManager.default.fileExists(atPath: url.path) ? .create(session: session) : nil
+    }
+}
