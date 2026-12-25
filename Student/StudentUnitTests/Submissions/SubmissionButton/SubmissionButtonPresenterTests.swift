@@ -263,14 +263,19 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(filePicker?.maxFileCount, .max)
     }
 
-    func test_pickFiles_whenNightlyDownloadIsRunning_shouldNotOpen() throws {
+    func test_submitType_whenNightlyDownloadIsRunning_shouldOpenNoPage() throws {
         let assignment = try XCTUnwrap(presenter.assignment)
         env.userDidLogin(session: currentSession)
         env.userDidLogin(session: .make(userID: "some other id"), isSilent: true)
 
-        presenter.pickFiles(for: assignment, selectedSubmissionTypes: [ .online_upload ])
+        for type in [SubmissionType.online_upload, .online_text_entry, .online_url, .media_recording, .online_quiz, .external_tool] {
+            presenter.submitType(type, for: assignment, button: UIView())
+        }
+        presenter.arcID = .some("4")
+        presenter.submitArc(assignment: assignment)
 
         XCTAssertNil(router.presented)
+        XCTAssertEqual(router.calls.isEmpty, true)
         XCTAssertEqual(view.snackBarOnScreen().visibleSnack, "This is not possible right now. Try again in a while.")
     }
 
