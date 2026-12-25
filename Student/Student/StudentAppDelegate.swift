@@ -603,7 +603,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         let isLoginPage = window?.rootViewController is LoginNavigationController || LoginSession.startsWithStartPage
         return PushNoticeOwner(
             userInfo: request.content.userInfo,
-            shown: isLoginPage ? nil : environment.currentSession ?? .mostRecent
+            shown: isLoginPage ? nil : environment.sessionOnScreen ?? .mostRecent
         )
     }
 
@@ -611,8 +611,8 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         let change = { [weak self] in
             guard let self, let window else { return }
             openAfterLogin = (session, open)
-            ParentExperience.removeReminders(of: environment.currentSession, whenChangingTo: session)
-            if let shown = environment.currentSession, shown.isChildView, shown.original() == session {
+            ParentExperience.removeReminders(of: environment.sessionOnScreen, whenChangingTo: session)
+            if let shown = environment.sessionOnScreen, shown.isChildView, shown.original() == session {
                 // A notice of the parent opens as the parent, and the child's view is closed for good.
                 return stopActing(as: shown)
             }
@@ -687,7 +687,7 @@ extension StudentAppDelegate {
         environment.performAfterStartup {
             let path = url.path
             // The child's view has no messages. A notice for the parent has changed to the parent's own view before this.
-            if self.environment.currentSession?.canOpenPage(at: path) == false {
+            if self.environment.sessionOnScreen?.canOpenPage(at: path) == false {
                 // Only a person who has tapped a link waits for a page.
                 guard userInfo?["pushNotification"] == nil else { return }
                 self.environment.topViewController?.snackBarOnScreen()
@@ -736,9 +736,9 @@ extension StudentAppDelegate {
 extension StudentAppDelegate: LoginDelegate {
     func changeUser() {
         LoginSession.startsWithStartPage = true
-        ParentExperience.removeReminders(of: environment.currentSession)
+        ParentExperience.removeReminders(of: environment.sessionOnScreen)
         // Nobody stays open behind the start page. The login is still saved, but a child's view is not a login.
-        if let session = environment.currentSession, session.isChildView {
+        if let session = environment.sessionOnScreen, session.isChildView {
             userDidStopActing(as: session)
         } else if environment.currentSession != nil {
             CoreWebView.stopCookieKeepAlive()
@@ -758,13 +758,13 @@ extension StudentAppDelegate: LoginDelegate {
     }
 
     func stopActing() {
-        if let session = environment.currentSession {
+        if let session = environment.sessionOnScreen {
             stopActing(as: session)
         }
     }
 
     func logout() {
-        if let session = environment.currentSession {
+        if let session = environment.sessionOnScreen {
             userDidLogout(session: session)
         }
     }
@@ -820,7 +820,7 @@ extension StudentAppDelegate: LoginDelegate {
         LoginSession.remove(session)
         UNUserNotificationCenter.current().setBadgeCount(0)
         deleteAssignmentRemindersAsync(userId: session.userID)
-        guard environment.currentSession == session else {
+        guard environment.sessionOnScreen == session else {
             // An account that is removed on the start page.
             return environment.userDidLogout(session: session)
         }
@@ -841,13 +841,14 @@ extension StudentAppDelegate: LoginDelegate {
         analyticsHandler.endTracking()
         shouldSetK5StudentView = false
         ParentExperience.removeReminders(of: session)
-        let wasCurrent = environment.currentSession == session
+        // The nightly download can have another account open. The pages on the screen still belong to this one.
+        let wasOnScreen = environment.sessionOnScreen == session
         // A child's view that is still saved here has the same key, and it ends with it.
         session.removeSavedChildViews()
         let pushToken = session.masquerader == nil ? PushNotificationsInteractor.shared.forget(session) : nil
         LogoutInteractor(session: session).logout(pushToken: pushToken)
         userDidStopActing(as: session)
-        if wasCurrent { changeUser() }
+        if wasOnScreen { changeUser() }
     }
 
     func actAsFakeStudent(withID _: String) {}

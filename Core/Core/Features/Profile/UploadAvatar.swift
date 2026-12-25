@@ -34,6 +34,8 @@ public class UploadAvatar {
 
     public func fetch(_ callback: @escaping (Result<URL, Error>) -> Void) {
         self.callback = callback
+        // The other account would get the picture.
+        guard !AppEnvironment.shared.isBusyForAnotherAccount else { return callback(.failure(UnsentComment.notPossibleNow)) }
         getTarget()
     }
 

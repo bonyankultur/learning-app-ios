@@ -130,7 +130,7 @@ open class Router {
     }
     open func match(_ url: URLComponents, userInfo: [String: Any]? = nil) -> UIViewController? {
         let url = cleanURL(url)
-        if AppEnvironment.shared.currentSession?.canOpenPage(at: url.path) == false { return nil }
+        if AppEnvironment.shared.sessionOnScreen?.canOpenPage(at: url.path) == false { return nil }
         let env = AppEnvironment
             .resolved(
                 for: url,
@@ -198,7 +198,7 @@ open class Router {
         #endif
 
         // A link to a message in the child's view opens nothing, and also not the browser.
-        if AppEnvironment.shared.currentSession?.canOpenPage(at: url.path) == false {
+        if AppEnvironment.shared.sessionOnScreen?.canOpenPage(at: url.path) == false {
             return from.snackBarOnScreen().showSnack(LoginSession.messagesAreInOwnAccount, swallowDuplicatedSnacks: true)
         }
 

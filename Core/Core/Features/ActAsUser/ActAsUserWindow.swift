@@ -43,7 +43,7 @@ public class ActAsUserWindow: UIWindow {
         isActing = (
             !(rootViewController is LoadingViewController) &&
             !(rootViewController is LoginNavigationController) &&
-            AppEnvironment.shared.currentSession?.actAsUserID != nil
+            AppEnvironment.shared.sessionOnScreen?.actAsUserID != nil
         )
 
         super.layoutSubviews()
@@ -81,7 +81,7 @@ public class ActAsUserWindow: UIWindow {
     /// What a page with its own fixed bar adds below its last row, so that the row can scroll free of the round button.
     /// All other pages get their room from the overlay. Here that would lift the bar too.
     public static var roomForButton: CGFloat {
-        AppEnvironment.shared.currentSession?.actAsUserID == nil ? 0 : ActAsUserOverlay.roomForButton
+        AppEnvironment.shared.sessionOnScreen?.actAsUserID == nil ? 0 : ActAsUserOverlay.roomForButton
     }
 
     var isActing = false {
@@ -94,7 +94,7 @@ public class ActAsUserWindow: UIWindow {
                 overlay.removeFromSuperview()
             }
 
-            if isActing, let session = AppEnvironment.shared.currentSession {
+            if isActing, let session = AppEnvironment.shared.sessionOnScreen {
                 overlay.avatarView.name = session.userName
                 overlay.avatarView.url = session.userAvatarURL
             }
@@ -263,7 +263,7 @@ class ActAsUserOverlay: UIView {
 
     @objc func stopActing() {
         guard let viewController = window?.rootViewController?.topMostViewController() else { return }
-        let session = AppEnvironment.shared.currentSession
+        let session = AppEnvironment.shared.sessionOnScreen
         var message: String? = String(localized: "You will stop acting as this user and return to your account.", bundle: .core)
         if let name = session?.userName, session?.isFakeStudent != true {
             let template = String(localized: "You will stop acting as %@ and return to your account.", bundle: .core)
@@ -276,7 +276,7 @@ class ActAsUserOverlay: UIView {
         }
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         let ok = UIAlertAction(title: String(localized: "OK", bundle: .core), style: .default) { _ in
-            if let loginDelegate = self.loginDelegate, let session = AppEnvironment.shared.currentSession {
+            if let loginDelegate = self.loginDelegate, let session = AppEnvironment.shared.sessionOnScreen {
                 loginDelegate.stopActing(as: session)
             }
         }

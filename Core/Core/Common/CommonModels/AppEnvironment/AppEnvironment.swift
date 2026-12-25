@@ -59,7 +59,8 @@ open class AppEnvironment {
     /// The account that a person has opened. It stays while another one works in the background, and it is nil if nobody has opened one.
     private(set) var sessionOpenedByPerson: LoginSession?
     /// Whose pages are on the screen. What a person makes there belongs to this account, also while another one works in the background.
-    public var sessionOnScreen: LoginSession? { sessionOpenedByPerson ?? currentSession }
+    /// Nil if nobody has opened the app.
+    public var sessionOnScreen: LoginSession? { sessionOpenedByPerson ?? (isLoggedInSilently ? nil : currentSession) }
     /// Nothing can go out for the person on the screen then, because each request would have the login of the other account.
     public var isBusyForAnotherAccount: Bool {
         guard let sessionOpenedByPerson else { return false }

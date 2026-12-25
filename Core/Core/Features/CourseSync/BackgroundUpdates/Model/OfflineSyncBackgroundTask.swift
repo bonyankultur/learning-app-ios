@@ -44,8 +44,6 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
     private let syncInteractorFactory: SyncInteractorFactory
     // MARK: - Internal State
     private let lastLoggedInUser: LoginSession?
-    /// False if a person has the app open with their account.
-    private let wasUnseen: Bool
     private var isCancelled = false
     private var subscriptions = Set<AnyCancellable>()
     private var syncingInteractor: CourseSyncInteractor?
@@ -62,7 +60,6 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
         self.sessionsToSync = syncableAccounts.calculate(Array(sessions),
                                                         date: Clock.now)
         self.lastLoggedInUser = LoginSession.mostRecent
-        self.wasUnseen = AppEnvironment.shared.currentSession == nil || AppEnvironment.shared.isLoggedInSilently
         self.syncScheduler = syncScheduler
         self.networkAvailabilityService = networkAvailabilityService
         self.selectedItemsInteractorFactory = selectedItemsInteractorFactory
@@ -188,10 +185,13 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
             AppEnvironment.shared.userDidLogin(session: LoginSession.sessions.first { $0 == opened } ?? opened)
             // The open page can have a comment that had to wait.
             NotificationCenter.default.post(name: .unsentCommentsDidChange, object: nil)
-        } else if let lastLoggedInUser {
+        } else if let lastLoggedInUser, LoginSession.sessions.contains(lastLoggedInUser) {
             Logger.shared.log("Offline: Restoring last logged in user \(lastLoggedInUser.uniqueID).")
-            // If the system has started the app only for this work, nobody sees the last account either. It logs in when a person opens the app.
-            AppEnvironment.shared.userDidLogin(session: lastLoggedInUser, isSilent: wasUnseen)
+            // Nobody sees the last account either. It logs in when a person opens the app.
+            AppEnvironment.shared.userDidLogin(session: lastLoggedInUser, isSilent: true)
+        } else {
+            // The person has logged out during the download.
+            AppEnvironment.shared.widgetUserDidLogout()
         }
     }
 }
