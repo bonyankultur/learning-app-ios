@@ -154,6 +154,64 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(asideFolders(), [])
     }
 
+    func test_takeBackWork_whenOnlyTheCommentIsMissingOnTheServer_shouldBringItBack() throws {
+        let comment = FileUploadContext.submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        LoginSession.add(currentSession)
+        try makeDatabase(files: [("id 1", comment, currentSession), ("id 2", comment, currentSession)]) { file in
+            file.id = "some id"
+            // The other one has arrived.
+            file.uploadError = file.localFileURL?.path.contains("id 1") == true ? "some error" : nil
+        }
+        XCTAssertEqual(testee.setAsideDatabase(at: testee.database), true)
+
+        testee.takeBackWork(in: databaseClient)
+
+        let files: [File] = databaseClient.fetch()
+        XCTAssertEqual(files.map(\.uploadError), ["some error"])
+        XCTAssertEqual(files.first?.id, "some id")
+        XCTAssertEqual(files.first?.localFileURL?.path, testee.uploads.appendingPathComponent("id 1/name.txt").path)
+        XCTAssertEqual(asideFolders(), [])
+    }
+
+    func test_takeBackWork_whenFileCanNotMove_shouldKeepTheOldDatabase() throws {
+        let handIn = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 3)
+        LoginSession.add(currentSession)
+        try makeDatabase(files: [("id 1", handIn, currentSession)]) { file in
+            // The folder of the app had another path then.
+            file.localFileURL = URL(fileURLWithPath: "/some/other/app/tmp/uploads/id 1/name.txt")
+        }
+        try write("some text", to: testee.oldUploads.appendingPathComponent("id 1/name.txt"))
+        XCTAssertEqual(testee.setAsideDatabase(at: testee.database), true)
+
+        // WHEN a file has the name of the folder
+        try write("", to: testee.uploads)
+        testee.takeBackWork(in: databaseClient)
+        // THEN
+        XCTAssertEqual(databaseClient.fetch() as [File], [])
+        XCTAssertEqual(asideFolders().count, 1)
+
+        // WHEN
+        try FileManager.default.removeItem(at: testee.uploads)
+        testee.takeBackWork(in: databaseClient)
+        // THEN
+        XCTAssertEqual((databaseClient.fetch() as [File]).count, 1)
+        XCTAssertEqual(asideFolders(), [])
+    }
+
+    func test_takeBackWork_whenLastTryHasEndedTheApp_shouldNotTryAgain() throws {
+        let handIn = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 3)
+        LoginSession.add(currentSession)
+        try makeDatabase(files: [("id 1", handIn, currentSession)])
+        try write("some text", to: testee.oldUploads.appendingPathComponent("id 1/name.txt"))
+        XCTAssertEqual(testee.setAsideDatabase(at: testee.database), true)
+        try write("", to: XCTUnwrap(asideFolders().first).appendingPathComponent("trying"))
+
+        testee.takeBackWork(in: databaseClient)
+
+        XCTAssertEqual(databaseClient.fetch() as [File], [])
+        XCTAssertEqual(asideFolders().count, 1)
+    }
+
     func test_takeBackWork_whenRecordIsThereAlready_shouldNotMakeItTwice() throws {
         let handIn = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 3)
         LoginSession.add(currentSession)
@@ -435,7 +493,10 @@ final class UnsentWorkFolderTests: CoreTestCase {
     // MARK: - Private helpers
 
     /// A real database with files in the old place, closed again.
-    private func makeDatabase(files: [(id: String, context: FileUploadContext, session: LoginSession)]) throws {
+    private func makeDatabase(
+        files: [(id: String, context: FileUploadContext, session: LoginSession)],
+        change: (File) -> Void = { _ in }
+    ) throws {
         try FileManager.default.createDirectory(at: testee.database.deletingLastPathComponent(), withIntermediateDirectories: true)
         let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
         let description = NSPersistentStoreDescription(url: testee.database)
@@ -450,6 +511,7 @@ final class UnsentWorkFolderTests: CoreTestCase {
             file.localFileURL = testee.oldUploads.appendingPathComponent("\(id)/name.txt")
             file.context = context
             file.setUser(session: session)
+            change(file)
         }
         try container.viewContext.save()
         let coordinator = container.persistentStoreCoordinator
