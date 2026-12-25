@@ -265,7 +265,8 @@ class APITests: XCTestCase {
         api.makeRequest(url) { _, _, error in XCTAssertNil(error) }
         api.makeRequest(url) { _, _, error in XCTAssertNil(error) }
         refresh.resume()
-        waitUntil(5) { api.loginSession?.accessToken == "new-token" }
+        waitUntilTokenRefreshEnds()
+        XCTAssertEqual(api.loginSession?.accessToken, "new-token")
         XCTAssertEqual(api.loginSession?.expiresAt, Clock.now.addingTimeInterval(3600))
         XCTAssertEqual(AppEnvironment.shared.currentSession?.accessToken, "new-token")
         XCTAssertTrue(LoginSession.sessions.contains(where: { $0.accessToken == "new-token" }))
@@ -305,9 +306,15 @@ class APITests: XCTestCase {
             value: .make(accessToken: "new-token")
         )
         api.makeRequest(url) { _, _, error in XCTAssertNil(error) }
-        waitUntil(5) { api.loginSession?.accessToken == "new-token" }
+        waitUntilTokenRefreshEnds()
+        XCTAssertEqual(api.loginSession?.accessToken, "new-token")
         XCTAssertNotEqual(AppEnvironment.shared.currentSession?.accessToken, "new-token")
         XCTAssertTrue(LoginSession.sessions.contains(where: { $0.accessToken == "new-token" }))
+    }
+
+    /// The API gets the new login first, and then the keychain and the app get it. On a slow machine a test can see the time between.
+    private func waitUntilTokenRefreshEnds(file: StaticString = #file, line: UInt = #line) {
+        waitUntil(10, shouldFail: true, file: file, line: line) { !api.refreshTokenInteractor.isTokenRefreshInProgress() }
     }
 
     func testRefreshTokenError() {

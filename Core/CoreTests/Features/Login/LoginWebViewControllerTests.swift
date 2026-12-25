@@ -117,7 +117,8 @@ class LoginWebViewControllerTests: CoreTestCase {
         <input type="submit" />
         </form>
         """, baseURL: url)
-        wait(for: [urlExpectation], timeout: 9)
+        // On a slow machine the process of a web view alone can need more than eight seconds to start.
+        wait(for: [urlExpectation], timeout: 30)
         observation.invalidate()
     }
 

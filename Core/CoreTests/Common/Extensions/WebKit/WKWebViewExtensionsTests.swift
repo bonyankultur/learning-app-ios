@@ -17,6 +17,7 @@
 //
 
 @testable import Core
+import TestsFoundation
 import WebKit
 import XCTest
 
@@ -78,6 +79,8 @@ class WKWebViewExtensionsTests: CoreTestCase {
             webView.waitUntilLoadFinishes(checkInterval: 2),
             timeout: 10
         )
+        // On a slow machine the web view has not even started to load then.
+        waitUntil(20, shouldFail: true) { webView.title == "Test Title" }
 
         XCTAssertSingleOutputAndFinish(
             webView.evaluateJavaScript(js: "document.title"),
