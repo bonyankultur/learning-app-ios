@@ -172,11 +172,19 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         // The address of the server is in Canvas only. So the app does not need to know it.
         let request = GetCourseNavigationToolsRequest(courseContextsCodes: [context.canvasContextID])
         env.api.makeRequest(request) { [self] tools, _, _ in performUIUpdate { [self] in
-            guard let address = tools?.first(where: { $0.id == toolID })?.url?.apiBaseURL else {
+            guard let address = tools?.first(where: { $0.id == toolID })?.url.flatMap(Self.serverAddress) else {
                 return finishOpening(.failure(.failed))
             }
             fetchLaunchURL(address: address)
         } }
+    }
+
+    private static func serverAddress(of url: URL) -> URL? {
+        var components = URLComponents()
+        components.scheme = url.scheme
+        components.host = url.host()
+        components.port = url.port
+        return components.url
     }
 
     func fetchLaunchURL(address: URL) {
