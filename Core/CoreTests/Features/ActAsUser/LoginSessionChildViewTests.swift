@@ -34,6 +34,19 @@ final class LoginSessionChildViewTests: XCTestCase {
         XCTAssertEqual(testee.original(in: [testee]), nil)
     }
 
+    func test_removeSavedChildViews_shouldKeepOtherLogins() {
+        LoginSession.clearAll()
+        defer { LoginSession.clearAll() }
+        let parent = LoginSession.make(userID: "7")
+        let otherParent = LoginSession.make(userID: "8")
+        let otherChildView = otherParent.childView(of: .make(id: "42"))
+        [parent, parent.childView(of: .make(id: "42")), otherParent, otherChildView].forEach { LoginSession.add($0) }
+
+        parent.removeSavedChildViews()
+
+        XCTAssertEqual(LoginSession.sessions, [parent, otherParent, otherChildView])
+    }
+
     func test_isChildView_whenNobodyActs_shouldBeFalse() {
         XCTAssertEqual(LoginSession.make().isChildView, false)
         XCTAssertEqual(LoginSession.make().original(in: [.make()]), nil)

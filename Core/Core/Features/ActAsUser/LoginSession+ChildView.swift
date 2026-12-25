@@ -30,6 +30,11 @@ extension LoginSession {
         return sessions.first { $0.baseURL == originalBaseURL && $0.userID == originalUserID && $0.masquerader == nil }
     }
 
+    /// Forgets the child's views that this parent has left open on the phone.
+    public func removeSavedChildViews() {
+        LoginSession.sessions.filter { $0.original(in: [self]) != nil }.forEach { LoginSession.remove($0) }
+    }
+
     func childView(of child: APIUser) -> LoginSession {
         LoginSession(
             accessToken: accessToken,

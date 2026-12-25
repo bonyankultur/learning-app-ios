@@ -72,6 +72,8 @@ public final class PushPermission {
         guard !ProcessInfo.isUITest, SchoolLogin.current?.hasPush == true, moment.text != nil, isLaterDay(moment) else {
             return completion(false)
         }
+        // The question has the words for a student, but in a child's view the parent holds the phone.
+        guard AppEnvironment.shared.currentSession?.isChildView != true else { return completion(false) }
         // A person who has answered before, also about a reminder, is not asked again.
         notificationCenter.getAuthorizationStatus { completion($0 == .notDetermined) }
     }

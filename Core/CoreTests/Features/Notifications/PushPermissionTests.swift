@@ -73,6 +73,12 @@ final class PushPermissionTests: CoreTestCase {
         XCTAssertEqual(shouldAsk(at: .handIn), true)
     }
 
+    func test_shouldAsk_whenParentIsInViewOfChild_shouldBeFalse() {
+        environment.currentSession = currentSession.childView(of: .make(id: "42"))
+
+        XCTAssertEqual(shouldAsk(at: .handIn), false)
+    }
+
     func test_shouldAsk_whenTeacherOrParentStartsApp_shouldWaitForNextDay() {
         for app in [AppEnvironment.App.teacher, .parent] {
             defaults.removePersistentDomain(forName: testData.suite)
