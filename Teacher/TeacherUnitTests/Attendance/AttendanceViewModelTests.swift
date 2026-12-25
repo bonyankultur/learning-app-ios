@@ -1,0 +1,290 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+@testable import Teacher
+import TestsFoundation
+import XCTest
+
+final class AttendanceViewModelTests: TeacherTestCase {
+
+    private static let testData = (
+        today: Date.make(year: 2026, month: 10, day: 5),
+        tomorrow: Date.make(year: 2026, month: 10, day: 6),
+        yesterday: Date.make(year: 2026, month: 10, day: 4)
+    )
+    private lazy var testData = Self.testData
+
+    private var testee: AttendanceViewModel!
+    private var session: RollCallSession!
+
+    override func setUp() {
+        super.setUp()
+        Clock.mockNow(testData.today)
+        session = .init(context: .course("42"), toolID: "7", env: environment)
+        session.baseURL = .make("https://some.domain.com")
+        session.finishOpening(.success(API()))
+        testee = .init(session: session)
+
+        api.mock(GetCourse(courseID: "42"), value: .make(id: "42", name: "some class", sections: [
+            .init(end_at: nil, id: "14", name: "group 2", start_at: nil)
+        ]))
+        mock("/courses/42/sections", data: Data("[{\"id\": \"13\", \"name\": \"group 1\"}, {\"id\": \"14\", \"name\": \"group 2\"}]".utf8))
+        mockList(section: "14", [
+            .make(id: "91", studentID: "1", student: .make(name: "name 1"), attendance: .present),
+            .make(id: nil, studentID: "2", student: .make(name: "name 2"))
+        ])
+    }
+
+    override func tearDown() {
+        testee = nil
+        session = nil
+        Clock.reset()
+        super.tearDown()
+    }
+
+    // MARK: - Loading
+
+    func test_viewDidAppear_shouldShowTheTeachersOwnGroupToday() {
+        appear()
+
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.className, "some class")
+        XCTAssertEqual(testee.group?.id, "14")
+        XCTAssertEqual(testee.subtitle, "group 2")
+        XCTAssertEqual(testee.rows.map(\.name), ["name 1", "name 2"])
+        XCTAssertEqual(testee.markedCount, 1)
+        XCTAssertEqual(testee.hasUnmarked, true)
+    }
+
+    func test_viewDidAppear_whenThereIsOneGroup_shouldNotNameIt() {
+        mock("/courses/42/sections", data: Data("[{\"id\": \"14\", \"name\": \"group 2\"}]".utf8))
+
+        appear()
+
+        XCTAssertEqual(testee.subtitle, "")
+    }
+
+    func test_state_whenGroupsDoNotCome() {
+        // WHEN the server has a fault
+        mock("/courses/42/sections", data: nil, code: 500)
+        appear()
+        // THEN
+        XCTAssertEqual(testee.state, .failed)
+
+        // WHEN the teacher tries again, but has no right
+        mock("/courses/42/sections", data: Data("{}".utf8), code: 403)
+        testee.retry()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state, .refused)
+    }
+
+    func test_refresh_whenItFails_shouldKeepTheList() {
+        appear()
+        mock(listPath(section: "14"), data: nil, code: 500)
+
+        let completed = expectation(description: "completed")
+        testee.refresh { completed.fulfill() }
+        wait(for: [completed], timeout: 1)
+
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.rows.count, 2)
+    }
+
+    // MARK: - Another group or day
+
+    func test_selectGroup_shouldLoadItsList() {
+        mockList(section: "13", [.make(id: nil, studentID: "3", student: .make(name: "name 3"))])
+        appear()
+
+        testee.select(testee.groups[0])
+        drainMainQueue()
+
+        XCTAssertEqual(testee.rows.map(\.name), ["name 3"])
+    }
+
+    func test_selectDate_shouldLoadThatDayAndNameIt() {
+        mockList(section: "14", day: "2026-10-04", [.make(id: "92", studentID: "1", attendance: .late)])
+        appear()
+
+        testee.select(testData.yesterday)
+        drainMainQueue()
+
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.late])
+        XCTAssertEqual(testee.isToday, false)
+        XCTAssertEqual(testee.subtitle.hasPrefix("group 2 · "), true)
+    }
+
+    func test_didBecomeActive_onTheNextDay() {
+        mockList(section: "14", day: "2026-10-06", [.make(id: nil, studentID: "1")])
+        appear()
+
+        // WHEN the screen showed the day of today
+        Clock.mockNow(testData.tomorrow)
+        testee.didBecomeActive()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.date, testData.tomorrow)
+        XCTAssertEqual(testee.markedCount, 0)
+
+        // WHEN the teacher chose a day
+        testee.select(testData.yesterday)
+        testee.didBecomeActive()
+        // THEN
+        XCTAssertEqual(testee.date, testData.yesterday)
+    }
+
+    // MARK: - One mark
+
+    func test_tap_shouldWaitForTheServer() {
+        appear()
+        mock("/statuses", method: "POST", data: encoded(Status.make(id: "92", studentID: "2", attendance: .present)))
+        let row = testee.rows[1]
+
+        row.didTap()
+        XCTAssertEqual(row.mark.attendance, .present)
+        XCTAssertEqual(row.waiting?.attendance, .present)
+        XCTAssertEqual(testee.markedCount, 1)
+
+        row.timer?.fire()
+        drainMainQueue()
+        XCTAssertEqual(row.waiting, nil)
+        XCTAssertEqual(row.saved.id, "92")
+        XCTAssertEqual(testee.markedCount, 2)
+        XCTAssertEqual(testee.hasUnmarked, false)
+    }
+
+    func test_choose_whenSavingFails_shouldKeepTheOldMarkAndSayIt() {
+        appear()
+        mock("/statuses/91", method: "PUT", data: nil, code: 500)
+        let row = testee.rows[0]
+
+        row.choose(.init(attendance: .absent))
+        row.timer?.fire()
+        drainMainQueue()
+
+        XCTAssertEqual(row.mark.attendance, .present)
+        XCTAssertEqual(row.hasFailed, true)
+
+        row.didTap()
+        XCTAssertEqual(row.hasFailed, false)
+    }
+
+    func test_choose_whenMarkIsTakenAway_shouldHaveNoMark() {
+        appear()
+        mock("/statuses/91", method: "DELETE", data: Data("{}".utf8))
+        let row = testee.rows[0]
+
+        row.choose(.init(attendance: nil))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+
+        XCTAssertEqual(row.saved.id, nil)
+        XCTAssertEqual(testee.markedCount, 0)
+    }
+
+    // MARK: - The rest
+
+    func test_markRestAsPresent_shouldSendWaitingMarksFirst() {
+        appear()
+        var calls: [String] = []
+        let mark = encoded(Status.make(id: "92", studentID: "2", attendance: .absent))
+        api.mock(withData: request("/statuses", method: "POST")) { _ in
+            calls.append("mark")
+            return (mark, nil, nil)
+        }
+        let list = encoded([
+            Status.make(id: "91", studentID: "1", attendance: .present),
+            Status.make(id: "92", studentID: "2", attendance: .absent)
+        ])
+        api.mock(withData: request("/statuses/mark_rest", method: "POST")) { _ in
+            calls.append("rest")
+            return (list, nil, nil)
+        }
+
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.markRestAsPresent()
+        drainMainQueue()
+
+        XCTAssertEqual(calls, ["mark", "rest"])
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.present, .absent])
+        XCTAssertEqual(testee.isMarkingRest, false)
+        XCTAssertEqual(testee.snackBarViewModel.visibleSnack, "Attendance saved")
+    }
+
+    func test_markRestAsPresent_whenAMarkDidNotArrive_shouldNotRun() {
+        appear()
+        mock("/statuses", method: "POST", data: nil, code: 500)
+        var didMarkRest = false
+        api.mock(withData: request("/statuses/mark_rest", method: "POST")) { _ in
+            didMarkRest = true
+            return (nil, nil, nil)
+        }
+
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.markRestAsPresent()
+        drainMainQueue()
+
+        XCTAssertEqual(didMarkRest, false)
+        XCTAssertEqual(testee.problem, .unsavedMarks)
+        XCTAssertEqual(testee.isMarkingRest, false)
+    }
+
+    func test_markRestAsPresent_whenItFails_shouldKeepTheMarksAndSayIt() {
+        appear()
+        mock("/statuses/mark_rest", method: "POST", data: nil, code: 500)
+
+        testee.markRestAsPresent()
+        drainMainQueue()
+
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.present, nil])
+        XCTAssertEqual(testee.problem, .restNotSaved)
+    }
+
+    // MARK: - Private helpers
+
+    private func appear() {
+        testee.viewDidAppear()
+        waitUntil(5, shouldFail: true) { testee.state != .loading }
+        drainMainQueue()
+    }
+
+    private func listPath(section: String, day: String = "2026-10-05") -> String {
+        "/statuses?section_id=\(section)&class_date=\(day)"
+    }
+
+    private func mockList(section: String, day: String = "2026-10-05", _ statuses: [Status]) {
+        mock(listPath(section: section, day: day), data: encoded(statuses))
+    }
+
+    private func request(_ path: String, method: String = "GET") -> URLRequest {
+        var request = URLRequest(url: URL(string: path, relativeTo: session.baseURL)!)
+        request.httpMethod = method
+        return request
+    }
+
+    private func mock(_ path: String, method: String = "GET", data: Data?, code: Int = 200) {
+        let request = request(path, method: method)
+        api.mock(request, data: data, response: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil))
+    }
+
+    private func encoded<T: Encodable>(_ value: T) -> Data? {
+        try? session.encoder.encode(value)
+    }
+}

@@ -2591,6 +2591,16 @@
         }
       }
     },
+    "%lld of %lld marked" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld av %2$lld markerade"
+          }
+        }
+      }
+    },
     "< %@ to %@" : {
       "comment" : "'< 94% to 84%', or '< 230 to 160'",
       "localizations" : {
@@ -7056,6 +7066,16 @@
         }
       }
     },
+    "Attendance saved" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Närvaro sparad"
+          }
+        }
+      }
+    },
     "Availability:" : {
       "localizations" : {
         "ar" : {
@@ -8625,6 +8645,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消"
+          }
+        }
+      }
+    },
+    "Change group" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byt grupp"
           }
         }
       }
@@ -13349,6 +13379,16 @@
         }
       }
     },
+    "Could not load" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte laddas"
+          }
+        }
+      }
+    },
     "Could not save the comment." : {
       "localizations" : {
         "ar" : {
@@ -13607,6 +13647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法儲存評論。"
+          }
+        }
+      }
+    },
+    "Could not save. Try again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunde inte spara. Försök igen."
           }
         }
       }
@@ -25943,6 +25993,16 @@
         }
       }
     },
+    "First mark the students whose mark was not saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markera först de elever vars markering inte sparades."
+          }
+        }
+      }
+    },
     "For:" : {
       "comment" : "Examples: 'For: Everyone', 'For: Group 1'",
       "localizations" : {
@@ -35210,6 +35270,16 @@
         }
       }
     },
+    "Load again" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ladda igen"
+          }
+        }
+      }
+    },
     "Loading" : {
       "localizations" : {
         "ar" : {
@@ -39923,6 +39993,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未評分"
+          }
+        }
+      }
+    },
+    "Not saved" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sparades inte"
           }
         }
       }
@@ -57762,6 +57842,16 @@
         }
       }
     },
+    "The mark for %@ was not saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markeringen för %@ sparades inte."
+          }
+        }
+      }
+    },
     "There are no messages yet." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -58021,6 +58111,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未有訊息。"
+          }
+        }
+      }
+    },
+    "There are no students in this group." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det finns inga elever i den här gruppen."
           }
         }
       }
@@ -65637,6 +65737,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在此處編寫您的評論"
+          }
+        }
+      }
+    },
+    "You can not mark this group." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan inte markera den här gruppen."
           }
         }
       }
