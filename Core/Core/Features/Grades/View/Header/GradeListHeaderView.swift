@@ -20,6 +20,7 @@ import SwiftUI
 
 struct GradeListHeaderView: View {
     @Environment(\.verticalSizeClass) var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var viewModel: GradeListViewModel
     let toggleViewIsVisible: Bool
 
@@ -45,14 +46,18 @@ struct GradeListHeaderView: View {
 
     @ViewBuilder
     private var gradeDetailsView: some View {
-        HStack {
+        // With the largest texts there is no room for the words beside the result.
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        layout {
             totalLabelText
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let totalGrade = viewModel.totalGradeText {
                 Text(totalGrade)
                     .foregroundStyle(Color.textDarkest)
                     .font(.semibold22)
-                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .layoutPriority(1)
                     .accessibilityLabel(Text("Total grade is \(totalGrade)", bundle: .core))
                     .accessibilityIdentifier("CourseTotalGrade")
             } else {
@@ -78,19 +83,27 @@ struct GradeListHeaderView: View {
 
     @ViewBuilder
     private var totalLabelText: some View {
-        let isShowGradeAssignment = !toggleViewIsVisible &&
-        viewModel.baseOnGradedAssignment &&
-        viewModel.totalGradeText != nil
+        let canShowGradeAssignment = viewModel.baseOnGradedAssignment && viewModel.totalGradeText != nil
+        let isShowGradeAssignment = !toggleViewIsVisible && canShowGradeAssignment
 
         let totalText = String(localized: "Total", bundle: .core)
         let restrictedText = String(localized: "Total grades are restricted", bundle: .core)
         let gradedAssignmentsText = String(localized: "Based on graded assignments", bundle: .core)
         let text = isShowGradeAssignment ? gradedAssignmentsText : totalText
-        Text(viewModel.totalGradeText == nil ? restrictedText : text)
-            .foregroundStyle(Color.textDark)
-            .font(.regular14)
-            .accessibilityHidden(true)
-            .animation(.smooth, value: isShowGradeAssignment)
-            .lineLimit(1)
+        ZStack(alignment: .leading) {
+            if canShowGradeAssignment {
+                // Keeps the room for the longer text. If the card grew during a scroll, it would move the list, and the list decides which text shows.
+                Text(gradedAssignmentsText)
+                    .hidden()
+            }
+            Text(viewModel.totalGradeText == nil ? restrictedText : text)
+                .foregroundStyle(Color.textDark)
+                .animation(.smooth, value: isShowGradeAssignment)
+        }
+        .font(.regular14)
+        .multilineTextAlignment(.leading)
+        .lineLimit(2)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityHidden(true)
     }
 }
