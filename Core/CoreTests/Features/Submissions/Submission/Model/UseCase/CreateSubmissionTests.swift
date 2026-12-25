@@ -62,6 +62,23 @@ class CreateSubmissionTests: CoreTestCase {
         XCTAssertEqual(submission?.pointsDeducted, 10)
     }
 
+    func test_makeRequest_whenNightlyDownloadIsRunning_shouldNotHandInForTheOtherAccount() {
+        let testee = CreateSubmission(context: .course("1"), assignmentID: "2", userID: "3", submissionType: .online_text_entry, body: "some text")
+        environment.userDidLogin(session: currentSession)
+        environment.userDidLogin(session: .make(userID: "some other id"), isSilent: true)
+        var isSent = false
+        api.mock(testee.request) { _ in
+            isSent = true
+            return (.make(), nil, nil)
+        }
+
+        var error: Error?
+        testee.makeRequest(environment: environment) { error = $2 }
+
+        XCTAssertEqual(error?.localizedDescription, "This is not possible right now. Try again in a while.")
+        XCTAssertEqual(isSent, false)
+    }
+
     func testItPostsModuleCompletedRequirement() {
         let context = Context(.course, id: "1")
         let request = CreateSubmissionRequest(context: context, assignmentID: "2", body: .init(submission: .init(group_comment: nil, submission_type: .online_text_entry)))
