@@ -369522,6 +369522,16 @@
         }
       }
     },
+    "The message was not sent" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet skickades inte"
+          }
+        }
+      }
+    },
     "The message was not sent to everybody" : {
       "localizations" : {
         "sv" : {
@@ -425880,6 +425890,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您覺得新的控制面板怎麼樣？"
+          }
+        }
+      }
+    },
+    "What you have written is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det du har skrivit är kvar."
           }
         }
       }

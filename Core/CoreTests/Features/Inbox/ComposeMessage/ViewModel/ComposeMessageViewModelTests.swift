@@ -983,6 +983,11 @@ class ComposeMessageViewModelTests: CoreTestCase {
         sendWithoutAnswer(error: NSError.instructureError("some error", code: HttpError.badRequest))
 
         XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.errorAlert.title, "The message was not sent")
+        XCTAssertEqual(testee.errorAlert.message, "What you have written is still here.")
+        XCTAssertEqual(testee.errorAlert.cancelButtonTitle, "Continue Writing")
+        XCTAssertEqual(testee.errorAlert.confirmButtonTitle, "Retry")
+        XCTAssertEqual(testee.bodyText, "some text")
         XCTAssertEqual(testee.isShowingNoAnswerAlert, false)
         XCTAssertEqual(mockInteractor.lookCount, 0)
     }
