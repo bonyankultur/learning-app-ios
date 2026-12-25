@@ -75,6 +75,7 @@ public class InboxViewModel: ObservableObject {
     private var isLoadingNextPage = CurrentValueSubject<Bool, Never>(false)
     private let env: AppEnvironment
     private let draftStore: MessageDraftStore
+    private let draftWatcher: MessageDraftWatcher
     /// Whose list this is. The app can change to another account while the page is open, for example for a download at night.
     private let session: LoginSession?
 
@@ -99,9 +100,11 @@ public class InboxViewModel: ObservableObject {
         favouriteInteractor: InboxMessageFavouriteInteractor,
         inboxSettingsInteractor: InboxSettingsInteractor,
         env: AppEnvironment,
-        draftStore: MessageDraftStore
+        draftStore: MessageDraftStore,
+        draftWatcher: MessageDraftWatcher = .shared
     ) {
         self.draftStore = draftStore
+        self.draftWatcher = draftWatcher
         let session = env.sessionOfNewPage
         let isReadOnly = session?.canWriteMessages == false
         self.session = session
@@ -154,7 +157,7 @@ public class InboxViewModel: ObservableObject {
 
     /// A message without an answer can have arrived since.
     func pageDidAppear() {
-        MessageDraftWatcher.shared.look()
+        draftWatcher.look()
     }
 
     private var savedDrafts: [MessageDraft] {
@@ -247,6 +250,8 @@ public class InboxViewModel: ObservableObject {
             .sink()
             .store(in: &subscriptions)
         refreshDidTrigger
+            // Else the message that has arrived and its waiting row stand in the list together.
+            .handleEvents(receiveOutput: { [draftWatcher] _ in draftWatcher.look() })
             .delay(for: .seconds(1), scheduler: RunLoop.main)
             .flatMap { refreshCompletion in
                 interactor

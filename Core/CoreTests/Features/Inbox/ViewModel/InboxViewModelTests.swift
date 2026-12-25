@@ -214,6 +214,40 @@ class InboxViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.emptyState.text, "")
     }
 
+    func test_refresh_whenAMessageWaitsForAnAnswer_shouldAskForItAgain() throws {
+        let store = try makeStoreWithDraft()
+        var draft = MessageDraft.make(id: "waiting", session: currentSession)
+        draft.isSendFailed = true
+        draft.lastSentAt = Date().addingTimeInterval(-90)
+        draft.sentContent = draft.content
+        draft.attempts = [SendAttempt(
+            parameters: .init(subject: "", body: draft.content.text, recipientIDs: ["1"], bulkMessage: false),
+            isAnswer: false,
+            startedAt: Date().addingTimeInterval(-90)
+        )]
+        try store.save(draft, of: currentSession)
+        var askedCount = 0
+        let watcher = MessageDraftWatcher(store: store) { _, _, _ in
+            askedCount += 1
+            return Just([.notSent]).setFailureType(to: Error.self).eraseToAnyPublisher()
+        }
+        watcher.start(env: environment)
+        waitUntil(5) { askedCount == 1 }
+        drainMainQueue()
+        testee = InboxViewModel(
+            messageInteractor: mockInteractor,
+            favouriteInteractor: messageInteractor,
+            inboxSettingsInteractor: inboxSettingsInteractor,
+            env: environment,
+            draftStore: store,
+            draftWatcher: watcher
+        )
+
+        testee.refreshDidTrigger.send {}
+
+        XCTAssertEqual(askedCount, 2)
+    }
+
     private func makeStoreWithDraft() throws -> MessageDraftStore {
         let root = workingDirectory.appendingPathComponent("InboxViewModelTests", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }

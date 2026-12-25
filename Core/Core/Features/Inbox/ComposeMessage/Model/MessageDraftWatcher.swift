@@ -24,7 +24,7 @@ public final class MessageDraftWatcher {
     public static let shared = MessageDraftWatcher()
 
     /// After a send, in seconds. At the last one the message is no longer expected.
-    private static let moments = [60, 300, MessageDraft.waitingTime]
+    private static let moments = [60, 120, 300, MessageDraft.waitingTime]
 
     /// The state of the draft has changed for sure then.
     private static let delay: TimeInterval = 0.1
