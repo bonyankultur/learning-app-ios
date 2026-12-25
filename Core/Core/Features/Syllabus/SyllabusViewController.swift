@@ -32,6 +32,12 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     let spinnerView = CircleProgressView()
     /// The web view needs a moment to draw, also for a saved text. Until then it is only white.
     private var hasDrawnText = false
+    /// A shorter wait has no spinner, because it would only blink.
+    static let spinnerDelay: TimeInterval = 0.3
+    private var spinnerTimer: DispatchWorkItem?
+
+    /// Says that the course has no text. Nil while the page does not say it.
+    private(set) var emptyViewController: UIViewController?
     private var subscriptions = Set<AnyCancellable>()
 
     public lazy var courses = env.subscribe(GetCourse(courseID: courseID)) { [weak self] in
@@ -59,6 +65,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
         webView.pinWithThemeSwitchButton(inside: view)
         addSpinner()
 
+        updateSpinner()
         webView.resetEnvironment(env) { [weak self] in
             self?.refreshAfterViewIsReady()
         }
@@ -79,6 +86,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
 
     private func addSpinner() {
         spinnerView.color = nil
+        spinnerView.isHidden = true
         spinnerView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(spinnerView)
         NSLayoutConstraint.activate([
@@ -89,10 +97,48 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
         ])
     }
 
+    private var hasText: Bool { courses.first?.syllabusBody?.isEmpty == false }
+    private var hasAnswer: Bool { courses.requested && !courses.pending }
+    /// A course from a list is saved without its text. If the load fails then, nobody knows if there is a text.
+    private var hasOnlyError: Bool { hasAnswer && !hasText && (courses.error != nil || courses.isEmpty) }
+
     private func updateSpinner() {
-        let hasText = courses.first?.syllabusBody?.isEmpty == false
-        let hasAnswer = courses.requested && !courses.pending
-        spinnerView.isHidden = hasDrawnText || (hasAnswer && !hasText)
+        let isWaiting = !hasDrawnText && emptyViewController == nil && (hasText || !hasAnswer)
+        guard isWaiting else {
+            spinnerTimer?.cancel()
+            spinnerTimer = nil
+            spinnerView.isHidden = true
+            return
+        }
+        guard spinnerTimer == nil else { return }
+        let timer = DispatchWorkItem { [weak self] in self?.spinnerView.isHidden = false }
+        spinnerTimer = timer
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.spinnerDelay, execute: timer)
+    }
+
+    private func updateEmptyMessage() {
+        // During a load the page stays as it is.
+        guard hasText || hasAnswer else { return }
+        let isEmpty = !hasText && !hasOnlyError
+        guard isEmpty != (emptyViewController != nil) else { return }
+        guard isEmpty else {
+            emptyViewController?.unembed()
+            emptyViewController = nil
+            return
+        }
+
+        let controller = CoreHostingController(
+            InteractivePanda(
+                scene: SpacePanda(),
+                title: Text("No syllabus", bundle: .core),
+                subtitle: Text("There is no syllabus to display.", bundle: .core)
+            )
+        )
+        controller.view.backgroundColor = .backgroundLightest
+        // A pull reaches the web view below, which has the refresh control.
+        controller.view.isUserInteractionEnabled = false
+        embed(controller, in: view)
+        emptyViewController = controller
     }
 
     public func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!) {
@@ -110,7 +156,8 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     }
 
     func update() {
-        LoadErrorView.update(in: view, isShown: courses.hasOnlyError) { [weak self] in self?.refresh() }
+        updateEmptyMessage()
+        LoadErrorView.update(in: view, isShown: hasOnlyError) { [weak self] in self?.refresh() }
         if let html = courses.first?.syllabusBody, !html.isEmpty, html != shownHTML {
             shownHTML = html
             webView.loadHTMLString(html)

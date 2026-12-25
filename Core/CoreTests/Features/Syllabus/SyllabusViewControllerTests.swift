@@ -68,12 +68,29 @@ class SyllabusViewControllerTests: CoreTestCase {
 
     // MARK: - Spinner
 
-    func test_spinner_whenTextIsSaved_shouldShowUntilTheWebViewDrawsIt() {
-        Course.make(from: .make(syllabus_body: "text 1"))
+    func test_spinner_whenWaitIsShort_shouldNotShow() {
         api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
 
-        // WHEN the text is loaded but not drawn
         controller.view.layoutIfNeeded()
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+        controller.webView.webView(controller.webView, didCommit: nil)
+        RunLoop.current.run(until: Date() + SyllabusViewController.spinnerDelay + 0.1)
+
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+    }
+
+    func test_spinner_whenWaitIsLong_shouldShowUntilTheWebViewDraws() {
+        let request = api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
+        request.suspend()
+
+        // WHEN
+        controller.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+        waitUntil(5, shouldFail: true) { controller.spinnerView.isHidden == false }
+
+        // WHEN the text is there but not drawn
+        request.resume()
         // THEN
         XCTAssertEqual(controller.spinnerView.isHidden, false)
 
@@ -81,35 +98,34 @@ class SyllabusViewControllerTests: CoreTestCase {
         controller.webView.webView(controller.webView, didCommit: nil)
         // THEN
         XCTAssertEqual(controller.spinnerView.isHidden, true)
-
-        // WHEN the person pulls to refresh
-        controller.webView.scrollView.refreshControl?.sendActions(for: .primaryActionTriggered)
-        // THEN the old text stays without a spinner over it
-        XCTAssertEqual(controller.spinnerView.isHidden, true)
     }
 
-    func test_spinner_whenNothingIsSaved_shouldShowUntilTheAnswer() {
-        let request = api.mock(controller.courses, value: .make(syllabus_body: nil))
-        request.suspend()
+    // MARK: - No text
+
+    func test_emptyMessage_whenCourseHasNoText_shouldShowUntilThereIsOne() {
+        api.mock(controller.courses, value: .make(syllabus_body: nil))
 
         // WHEN
         controller.view.layoutIfNeeded()
         // THEN
-        XCTAssertEqual(controller.spinnerView.isHidden, false)
-
-        // WHEN the course has no text
-        request.resume()
-        drainMainQueue()
-        // THEN
+        XCTAssertNotNil(controller.emptyViewController?.view.superview)
         XCTAssertEqual(controller.spinnerView.isHidden, true)
+
+        // WHEN the next answer has a text
+        api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
+        controller.webView.scrollView.refreshControl?.sendActions(for: .primaryActionTriggered)
+        // THEN
+        XCTAssertNil(controller.emptyViewController)
     }
 
-    func test_spinner_whenRequestFailsAndNothingIsSaved_shouldLeaveThePlaceToTheError() {
+    func test_error_whenCourseIsSavedWithoutText_shouldNotSayThatThereIsNone() {
+        Course.make(from: .make(syllabus_body: nil))
         api.mock(controller.courses, error: NSError.internalError())
 
         controller.view.layoutIfNeeded()
 
         XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, true)
+        XCTAssertNil(controller.emptyViewController)
         XCTAssertEqual(controller.spinnerView.isHidden, true)
     }
 }
