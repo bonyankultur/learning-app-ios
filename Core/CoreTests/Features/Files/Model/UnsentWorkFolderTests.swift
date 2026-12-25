@@ -267,6 +267,9 @@ final class UnsentWorkFolderTests: CoreTestCase {
 
         XCTAssertEqual((databaseClient.fetch() as [File]).map(\.userID), [otherAccount.userID])
         XCTAssertEqual(asideFolders(), [])
+        // also not their files
+        let copies = (1...3).map { exists(testee.uploads.appendingPathComponent("id \($0)/name.txt")) }
+        XCTAssertEqual(copies, [false, false, true])
     }
 
     func test_takeBackWork_whenRecordIsThereAlready_shouldNotMakeItTwice() throws {

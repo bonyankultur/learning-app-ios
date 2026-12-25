@@ -231,8 +231,10 @@ struct UnsentWorkFolder {
         let request = NSFetchRequest<File>(entityName: String(describing: File.self))
         request.predicate = NSPredicate(format: "%K != nil AND %K != nil", #keyPath(File.batchID), #keyPath(File.localFileURL))
 
+        var urlsOfOthers: [URL] = []
         let waiting = oldContext.performAndWait { () -> [(record: UnsentFileRecord, url: URL)]? in
             guard let files = try? oldContext.fetch(request) else { return nil }
+            urlsOfOthers = files.filter { file in file.user.map(isWanted) == false }.compactMap { $0.localFileURL }
             return files.compactMap { file -> (record: UnsentFileRecord, url: URL)? in
                 guard let user = file.user, isWanted(user),
                       let url = file.localFileURL,
@@ -264,14 +266,15 @@ struct UnsentWorkFolder {
             if isComplete {
                 recordsWithoutCopy.forEach { $0.record.write(to: context.insert(), url: $0.url) }
             }
-            guard context.hasChanges else { return isComplete }
-            do {
-                try context.save()
-                return isComplete
-            } catch {
+            if context.hasChanges, (try? context.save()) == nil {
                 context.rollback()
                 return false
             }
+            // The logout has told the person that this is deleted. Only the old database knows whose files these are.
+            for url in urlsOfOthers where !known.contains(folderAndName(of: url)) {
+                try? remove(moveOldUpload(url) ?? url)
+            }
+            return isComplete
         }
     }
 
