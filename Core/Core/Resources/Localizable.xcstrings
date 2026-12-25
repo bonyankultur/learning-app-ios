@@ -230087,7 +230087,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jag"
+            "value" : "mig"
           }
         },
         "sv-instk12" : {
@@ -230349,7 +230349,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jag och %@"
+            "value" : "mig och %@"
           }
         },
         "sv-instk12" : {
@@ -418661,7 +418661,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Väntar på svar"
+            "value" : "Skickas …"
           }
         }
       }
