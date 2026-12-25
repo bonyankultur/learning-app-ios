@@ -164,6 +164,22 @@ final class ActAsUserWindowTests: CoreTestCase {
         XCTAssertEqual(testee.overlay.avatarView.subviews.map(\.layer.cornerRadius), [18, 18])
     }
 
+    // MARK: - Question before the end
+
+    func test_stopActing_inChildView_shouldAskToLeaveTheChildByFirstName() {
+        environment.currentSession = LoginSession.make(userID: "7").childView(of: .make(id: "42", short_name: "first last"))
+        let page = UIViewController()
+        show(page)
+
+        testee.overlay.stopActing()
+
+        let question = page.presentedViewController as? UIAlertController
+        XCTAssertEqual(question?.title, "Leave first’s view?")
+        XCTAssertEqual(question?.message, "You will return to your own account.")
+        XCTAssertEqual(question?.actions.map(\.title), ["Leave", "Cancel"])
+        page.dismiss(animated: false)
+    }
+
     // MARK: - Room below the last row
 
     func test_room_whenButtonStandsOnPage_shouldEndPageAboveIt() {
