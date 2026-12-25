@@ -36,6 +36,9 @@ extension LoginSession {
         return hasMessages || (places.first != "conversations" && places.first != "inbox")
     }
 
+    /// For a person who taps a link to a message in the child's view.
+    public static var messagesAreInOwnView: String { String(localized: "Messages are in your own view.", bundle: .core) }
+
     /// The parent's own login on this phone.
     public func original(in sessions: Set<LoginSession> = LoginSession.sessions) -> LoginSession? {
         guard let originalBaseURL, let originalUserID else { return nil }

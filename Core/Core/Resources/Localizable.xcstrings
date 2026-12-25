@@ -232244,6 +232244,16 @@
         }
       }
     },
+    "Messages are in your own view." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelanden finns i din egen vy."
+          }
+        }
+      }
+    },
     "minus" : {
       "comment" : "As in grades 'A-' or 'C-'",
       "localizations" : {
