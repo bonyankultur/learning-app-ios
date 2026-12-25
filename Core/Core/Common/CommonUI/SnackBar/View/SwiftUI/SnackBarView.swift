@@ -21,6 +21,10 @@ import SwiftUI
 struct SnackBarView: View {
     public let text: String
 
+    /// The grey of the round glass buttons at the top of a page in dark mode. The elevated ground is too near to the page to be seen, and
+    /// `backgroundMedium` is so light that white text on it is hard to read.
+    private static let darkGround = Color(red: 0x2C / 255, green: 0x31 / 255, blue: 0x35 / 255)
+
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
     @Environment(\.horizontalSizeClass) private var horizontalSize
@@ -44,7 +48,7 @@ struct SnackBarView: View {
             .padding(padding)
             .foregroundColor(isDark ? .textDarkest : .textLightest)
             .background {
-                box.foregroundColor(isDark ? .backgroundLightestElevated : .backgroundDarkest)
+                box.foregroundColor(isDark ? Self.darkGround : .backgroundDarkest)
             }
             .overlay {
                 if isDark {
