@@ -3179,6 +3179,16 @@
         }
       }
     },
+    "%@ + %lld guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ + %2$lld vårdnadshavare"
+          }
+        }
+      }
+    },
     "%@ + %lld more" : {
       "comment" : "(Alice, Bob) + (2) more",
       "localizations" : {
@@ -3454,6 +3464,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ och %2$lld till"
+          }
+        }
+      }
+    },
+    "%@ and their guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ och deras vårdnadshavare"
           }
         }
       }
@@ -170245,6 +170265,16 @@
         }
       }
     },
+    "Finding the guardians…" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hämtar vårdnadshavarna …"
+          }
+        }
+      }
+    },
     "First %@" : {
       "comment" : "First Sunday",
       "localizations" : {
@@ -247512,6 +247542,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有成績"
+          }
+        }
+      }
+    },
+    "No guardian gets this message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen vårdnadshavare får det här meddelandet."
           }
         }
       }
@@ -335034,6 +335074,16 @@
         }
       }
     },
+    "Shows the guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visar vårdnadshavarna"
+          }
+        }
+      }
+    },
     "Shuffle Answers" : {
       "localizations" : {
         "ar" : {
@@ -369319,6 +369369,16 @@
         }
       }
     },
+    "The guardians could not be found. The message waits until they are." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vårdnadshavarna kunde inte hämtas. Meddelandet väntar tills de finns här."
+          }
+        }
+      }
+    },
     "The Last %@" : {
       "comment" : "The Last Sunday",
       "localizations" : {
@@ -369931,6 +369991,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minnet kan vara fullt. Ditt meddelande är kvar här."
+          }
+        }
+      }
+    },
+    "The student has no login of their own, so the guardians always get the message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eleven har ingen egen inloggning, så vårdnadshavarna får alltid meddelandet."
+          }
+        }
+      }
+    },
+    "The student may have no login of their own." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eleven kan sakna egen inloggning."
           }
         }
       }
@@ -371276,6 +371356,16 @@
         }
       }
     },
+    "There are no guardians for %@. They do not get the message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen vårdnadshavare finns för %@. De får inte meddelandet."
+          }
+        }
+      }
+    },
     "There are no modules to display yet." : {
       "localizations" : {
         "ar" : {
@@ -371826,6 +371916,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det finns en nyare inlämning på uppgiften."
+          }
+        }
+      }
+    },
+    "There is no guardian for %@. The student does not get the message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen vårdnadshavare finns för %@. Eleven får inte meddelandet."
           }
         }
       }

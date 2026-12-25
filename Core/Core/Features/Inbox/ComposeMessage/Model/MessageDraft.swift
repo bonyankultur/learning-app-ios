@@ -88,6 +88,8 @@ struct MessageDraft: Codable {
     var untouched: Content
     var signature: String
     var isIndividual: Bool
+    /// The guardians that the teacher has taken away, by the ID of the pupil.
+    var removedGuardianIDs: [String: [String]]?
     var attachments: [Attachment]
     /// Those without an answer. The last one belongs to `sentContent`, and the others can have an older text.
     var attempts: [SendAttempt]

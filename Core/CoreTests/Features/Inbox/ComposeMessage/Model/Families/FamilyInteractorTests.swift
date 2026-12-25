@@ -25,9 +25,9 @@ final class FamilyInteractorTests: CoreTestCase {
 
     private static let testData = (
         course: Context.course("42"),
-        pupil1: APIPupil(id: "1", name: "pupil 1", hasLogin: true),
-        pupil2: APIPupil(id: "2", name: "pupil 2", hasLogin: false),
-        pupil3: APIPupil(id: "3", name: "pupil 3", hasLogin: false),
+        pupil1: APICoursePerson(id: "1", name: "pupil 1", login_id: "some login", integration_id: nil),
+        pupil2: APICoursePerson(id: "2", name: "pupil 2", login_id: nil, integration_id: nil),
+        pupil3: APICoursePerson(id: "3", name: "pupil 3", login_id: "some login", integration_id: "utan-inloggning-3"),
         teacher: Recipient(id: "9", name: "teacher 9", avatarURL: nil)
     )
     private lazy var testData = Self.testData
@@ -41,7 +41,8 @@ final class FamilyInteractorTests: CoreTestCase {
         )
 
         XCTAssertEqual(receivers.families.map(\.receiverIDs), [["1", "4"], ["2", "4", "5"]])
-        XCTAssertEqual(receivers.others, [testData.teacher])
+        XCTAssertEqual(receivers.teachers, [testData.teacher])
+        XCTAssertEqual(receivers.others, [])
     }
 
     func test_receivers_whenAGuardianIsChosenBesideTheChild_shouldNotGetASecondMessage() {
@@ -60,10 +61,51 @@ final class FamilyInteractorTests: CoreTestCase {
         let receivers = makeReceivers(for: [all], guardians: [makeGuardian("4", of: ["1"])])
 
         XCTAssertEqual(receivers.families.map(\.receiverIDs), [["1", "4"], ["2"]])
-        XCTAssertEqual(receivers.others.flatMap(\.ids), ["9"])
+        XCTAssertEqual(receivers.teachers.flatMap(\.ids), ["9"])
+        XCTAssertEqual(receivers.others, [])
+    }
+
+    // MARK: - One conversation for each family
+
+    func test_targets_withOnePupil_shouldHaveTheTeachersInTheSameConversation() {
+        let receivers = makeReceivers(for: [makeRecipient("1"), testData.teacher], guardians: [makeGuardian("4", of: ["1"])])
+
+        XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["1", "4", "9"]])
+    }
+
+    func test_targets_withSeveralPupils_shouldNeverMixFamilies() {
+        let receivers = makeReceivers(
+            for: [makeRecipient("1"), makeRecipient("2"), testData.teacher, makeRecipient("7"), makeRecipient("8")],
+            guardians: [makeGuardian("4", of: ["1", "2"]), makeGuardian("5", of: ["2"])]
+        )
+
+        // The guardian of two pupils gets two messages, the teachers one, and guardians without their child are alone
+        XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["1", "4"], ["2", "4", "5"], ["9"], ["7"], ["8"]])
+        XCTAssertEqual(receivers.targets.map(\.isFamily), [true, true, false, false, false])
+    }
+
+    func test_targets_shouldLeaveOutWhomNobodyCanReach() {
+        // The second pupil has no login and no guardian
+        var receivers = makeReceivers(for: [makeRecipient("1"), makeRecipient("2")], guardians: [])
+        XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["1"]])
+
+        receivers = makeReceivers(for: [makeRecipient("2")], guardians: [])
+        XCTAssertEqual(receivers.targets, [])
     }
 
     // MARK: - Login
+
+    func test_receivers_shouldSayWhoHasALogin() {
+        let recipients = ["1", "2", "3"].map(makeRecipient)
+
+        var receivers = makeReceivers(for: recipients, guardians: [])
+        XCTAssertEqual(receivers.families.map(\.hasLogin), [true, false, false])
+
+        // WHEN this teacher may not see the logins
+        receivers = makeReceivers(for: recipients, guardians: [], areLoginsKnown: false)
+        // THEN only the mark of the school counts
+        XCTAssertEqual(receivers.families.map(\.hasLogin), [nil, nil, false])
+    }
 
     func test_family_withoutALogin() {
         let guardian = makeRecipient("4")
@@ -100,7 +142,8 @@ final class FamilyInteractorTests: CoreTestCase {
     // MARK: - Server
 
     func test_live_shouldAskOnlyForTheChosenPupils() {
-        api.mock(GetPupilsRequest(course: testData.course), value: [testData.pupil1, testData.pupil2])
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), value: [testData.pupil1, testData.pupil2])
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: [])
         api.mock(
             GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["2"]),
             value: makeResponse([makeGuardian("4", of: ["2"])])
@@ -112,7 +155,8 @@ final class FamilyInteractorTests: CoreTestCase {
     }
 
     func test_live_whenTheGuardiansCannotBeRead_shouldFail() {
-        api.mock(GetPupilsRequest(course: testData.course), value: [testData.pupil1])
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), value: [testData.pupil1])
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: [])
         api.mock(
             GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["1"]),
             error: URLError(.timedOut)
@@ -123,10 +167,20 @@ final class FamilyInteractorTests: CoreTestCase {
 
     // MARK: - Private helpers
 
-    private func makeReceivers(for recipients: [Recipient], guardians: [APIGuardiansResponse.Guardian]) -> FamilyReceivers {
+    private func makeReceivers(
+        for recipients: [Recipient],
+        guardians: [APIGuardiansResponse.Guardian],
+        areLoginsKnown: Bool = true
+    ) -> FamilyReceivers {
         let chosenIDs = recipients.flatMap(\.ids)
         let pupils = [testData.pupil1, testData.pupil2, testData.pupil3].filter { chosenIDs.contains($0.id.value) }
-        return FamilyInteractorLive.receivers(for: recipients, pupils: pupils, guardians: guardians)
+        return FamilyInteractorLive.receivers(
+            for: recipients,
+            pupils: pupils,
+            guardians: guardians,
+            teacherIDs: ["9"],
+            areLoginsKnown: areLoginsKnown
+        )
     }
 
     private func makeRecipient(_ id: String) -> Recipient {
@@ -137,7 +191,6 @@ final class FamilyInteractorTests: CoreTestCase {
         .init(
             id: ID(id),
             name: "guardian \(id)",
-            avatarUrl: nil,
             observerEnrollmentsConnection: .init(nodes: pupilIDs.map { .init(associatedUser: .init(id: ID($0))) })
         )
     }

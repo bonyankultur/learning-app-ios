@@ -21,12 +21,18 @@ import SwiftUI
 public struct RecipientPillView: View {
 
     private let recipient: Recipient
+    private let text: String
+    private let didTap: (() -> Void)?
     private let removeDidTap: ((Recipient) -> Void)?
 
     /// - parameters:
+    ///   - text: Nil for the name of the receiver.
+    ///   - didTap: Nil if there is nothing more to see.
     ///   - removeDidTap: Nil if the person can only read who gets the message.
-    public init(recipient: Recipient, removeDidTap: ((Recipient) -> Void)?) {
+    public init(recipient: Recipient, text: String? = nil, didTap: (() -> Void)? = nil, removeDidTap: ((Recipient) -> Void)?) {
         self.recipient = recipient
+        self.text = text ?? recipient.displayName
+        self.didTap = didTap
         self.removeDidTap = removeDidTap
     }
 
@@ -34,21 +40,29 @@ public struct RecipientPillView: View {
         if let removeDidTap {
             Button {
                 // Pill component's remove button combined with the Wrapping Hstack works only with this extra button
+                didTap?()
             } label: {
                 pill
             }
             .font(.regular12)
             .foregroundColor(.textDarkest)
             .accessibilityElement(children: .ignore)
-            .accessibility(label: Text(recipient.displayName))
-            .accessibility(hint: Text("Double tap to remove", bundle: .core))
+            .accessibility(label: Text(text))
+            .accessibility(hint: didTap == nil ? Text("Double tap to remove", bundle: .core) : Text("Shows the guardians", bundle: .core))
             .accessibilityAction {
+                if let didTap {
+                    didTap()
+                } else {
+                    removeDidTap(recipient)
+                }
+            }
+            .accessibilityAction(named: Text("Remove", bundle: .core)) {
                 removeDidTap(recipient)
             }
         } else {
             pill
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(recipient.displayName))
+                .accessibilityLabel(Text(text))
         }
     }
 
@@ -56,7 +70,7 @@ public struct RecipientPillView: View {
         HStack(spacing: 0) {
             Avatar(name: recipient.displayName, url: recipient.avatarURL, size: 26)
                 .padding(.trailing, 10)
-            Text(recipient.displayName)
+            Text(text)
                 .font(.regular14)
                 .foregroundColor(.textDark)
                 .padding(.trailing, 10)

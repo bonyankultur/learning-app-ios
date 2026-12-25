@@ -36,6 +36,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
     private var settings: DraftSettingsInteractorMock!
     private var store: MessageDraftStore!
     private var watcher: MessageDraftWatcher!
+    private let familyInteractor = FamilyInteractorStub()
     private var root: URL { workingDirectory.appendingPathComponent("ComposeMessageDraftTests", isDirectory: true) }
 
     override func setUp() {
@@ -477,6 +478,53 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(store.drafts(of: currentSession).count, 1)
     }
 
+    // MARK: - Guardians
+
+    func test_guardians_shouldGetTheMessageOfTheTeacherInTheSameConversation() {
+        environment.app = .teacher
+        let guardian = Recipient(id: "4", name: "guardian 4", avatarURL: nil)
+        familyInteractor.receivers = FamilyReceivers(
+            families: [PupilFamily(pupil: testData.recipient, guardians: [guardian], hasLogin: true)],
+            teachers: [],
+            others: []
+        )
+        open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
+        write()
+        testee.sendIndividual = true
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.parameters?.recipientIDs.sorted(), ["1", "4"])
+        XCTAssertEqual(interactor.parameters?.bulkMessage, false)
+    }
+
+    func test_guardians_whenTheyCannotBeFound_shouldLetTheMessageWait() {
+        environment.app = .teacher
+        open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
+        write()
+
+        XCTAssertEqual(testee.families.state, .failed)
+        XCTAssertEqual(testee.sendButtonActive, false)
+    }
+
+    func test_guardians_shouldStayAwayWhenTheTeacherOpensTheDraftAgain() {
+        environment.app = .teacher
+        let guardian = Recipient(id: "4", name: "guardian 4", avatarURL: nil)
+        let family = PupilFamily(pupil: testData.recipient, guardians: [guardian], hasLogin: true)
+        familyInteractor.receivers = FamilyReceivers(families: [family], teachers: [], others: [])
+        open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
+        write()
+        testee.families.openedFamily = family
+        testee.families.removeButtonDidTap(guardian)
+        leaveTheApp()
+
+        openWaitingDraft()
+
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1"]])
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+    }
+
     // MARK: - Full phone
 
     func test_saveDraft_whenItCannotBeSaved_shouldKeepThePageOpenAndLetThePersonSend() throws {
@@ -864,6 +912,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
             draftStore: store,
             draftWatcher: watcher,
             timeUntilSlow: timeUntilSlow,
+            familyInteractor: familyInteractor,
             playSuccess: {}
         )
     }
@@ -914,6 +963,7 @@ private final class DraftInteractorMock: ComposeMessageInteractor {
     private(set) var sendCount = 0
     private(set) var lookCount = 0
     private(set) var answeredParameters: MessageParameters?
+    private(set) var parameters: MessageParameters?
     var restoredFile: File?
     /// Nil if the phone is full.
     var addedFile: File?
@@ -933,6 +983,7 @@ private final class DraftInteractorMock: ComposeMessageInteractor {
 
     func createConversation(parameters: MessageParameters) -> Future<URLResponse?, Error> {
         sendCount += 1
+        self.parameters = parameters
         return Future { self.promise = $0 }
     }
 
@@ -958,6 +1009,16 @@ private final class DraftInteractorMock: ComposeMessageInteractor {
     func addFile(file: File) {}
     func retry(file: File, copy: URL?) { retriedCopy = copy }
     func removeFile(file: File) { removedFiles.append(file) }
+}
+
+private final class FamilyInteractorStub: FamilyInteractor {
+    /// Nil if the server does not answer.
+    var receivers: FamilyReceivers?
+
+    func receivers(for recipients: [Recipient], in course: Context) -> AnyPublisher<FamilyReceivers, Error> {
+        guard let receivers else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
+        return Just(receivers).setFailureType(to: Error.self).eraseToAnyPublisher()
+    }
 }
 
 private final class DraftSettingsInteractorMock: InboxSettingsInteractor {

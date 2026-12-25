@@ -1,0 +1,174 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Combine
+import CombineSchedulers
+import Foundation
+
+/// The guardians of the pupils to whom a teacher writes: who gets the message, and what the teacher sees of them.
+final class FamilyReceiversViewModel: ObservableObject {
+
+    enum State: Equatable {
+        /// Nobody of the receivers is a pupil, or the person is no teacher.
+        case notNeeded
+        case loading
+        case failed
+        case ready
+    }
+
+    @Published private(set) var state: State = .notNeeded
+    /// With only those guardians that the teacher has left in.
+    @Published private(set) var receivers: FamilyReceivers?
+    /// The names behind one pill.
+    @Published var openedFamily: PupilFamily?
+    /// The teacher wants to take this one away, and the child can be without a login.
+    @Published var guardianToConfirm: Recipient?
+
+    /// By the ID of the pupil. The draft keeps it.
+    private(set) var removedGuardianIDs: [String: [String]]
+
+    private var found: FamilyReceivers?
+    private let didTapRetry = PassthroughSubject<Void, Never>()
+    private var subscriptions = Set<AnyCancellable>()
+
+    /// - parameters:
+    ///   - isNeeded: The owner's rule, see `GuardianRule`.
+    init(
+        interactor: FamilyInteractor,
+        recipients: AnyPublisher<[Recipient], Never>,
+        context: AnyPublisher<Context?, Never>,
+        isNeeded: @escaping (Context?) -> Bool,
+        removedGuardianIDs: [String: [String]] = [:],
+        scheduler: AnySchedulerOf<DispatchQueue> = .main
+    ) {
+        self.removedGuardianIDs = removedGuardianIDs
+
+        recipients.removeDuplicates()
+            .combineLatest(context.removeDuplicates(), didTapRetry.prepend(()))
+            .map { [weak self] recipients, context, _ -> AnyPublisher<Result<FamilyReceivers, Error>?, Never> in
+                guard let context, !recipients.isEmpty, isNeeded(context) else { return Just(nil).eraseToAnyPublisher() }
+                self?.state = .loading
+                return interactor
+                    .receivers(for: recipients, in: context)
+                    .map { Result.success($0) }
+                    .catch { Just(.failure($0)) }
+                    .map(Optional.some)
+                    .receive(on: scheduler)
+                    .eraseToAnyPublisher()
+            }
+            .switchToLatest()
+            .sink { [weak self] result in self?.didFind(result) }
+            .store(in: &subscriptions)
+    }
+
+    private func didFind(_ result: Result<FamilyReceivers, Error>?) {
+        switch result {
+        case .success(let found):
+            self.found = found
+            update()
+        case .failure:
+            found = nil
+            receivers = nil
+            state = .failed
+        case nil:
+            found = nil
+            receivers = nil
+            state = .notNeeded
+        }
+    }
+
+    private func update() {
+        guard var receivers = found else { return }
+        receivers.families = receivers.families.map { family in
+            var family = family
+            let removed = removedGuardianIDs[family.pupil.ids.first ?? ""] ?? []
+            if family.removal != .notPossible { family.guardians.removeAll { removed.contains($0.ids.first ?? "") } }
+            return family
+        }
+        self.receivers = receivers
+        if let openedFamily { self.openedFamily = receivers.families.first { $0.pupil == openedFamily.pupil } }
+        state = receivers.families.isEmpty ? .notNeeded : .ready
+    }
+
+    // MARK: - Outputs
+
+    var isReadyToSend: Bool {
+        switch state {
+        case .notNeeded: true
+        case .loading, .failed: false
+        case .ready: !targets.isEmpty
+        }
+    }
+
+    /// Empty if the message goes out as it always has.
+    var targets: [MessageTarget] {
+        state == .ready ? receivers?.targets ?? [] : []
+    }
+
+    var hasPupils: Bool { state == .ready }
+
+    /// The teacher must hear it before the message goes out.
+    var unreachableText: String? {
+        let names = (receivers?.families ?? []).filter { !$0.canBeReached }.map(\.pupil.displayName)
+        if names.isEmpty { return nil }
+        let list = PeopleNames.text(names)
+        return names.count == 1
+            ? String(localized: "There is no guardian for \(list). The student does not get the message.", bundle: .core)
+            : String(localized: "There are no guardians for \(list). They do not get the message.", bundle: .core)
+    }
+
+    func family(of recipient: Recipient) -> PupilFamily? {
+        guard recipient.ids.count == 1 else { return nil }
+        return receivers?.families.first { $0.pupil.ids == recipient.ids }
+    }
+
+    /// The text of the pill of a receiver. A receiver can also be all pupils.
+    func pillText(for recipient: Recipient) -> String {
+        if let family = family(of: recipient) {
+            let count = family.guardians.count
+            return count == 0
+                ? recipient.displayName
+                : String(localized: "\(recipient.displayName) + \(count) guardians", bundle: .core, comment: "A student, and how many guardians")
+        }
+        let hasGuardians = receivers?.families.contains { recipient.ids.contains($0.pupil.ids.first ?? "") && !$0.guardians.isEmpty } == true
+        return hasGuardians
+            ? String(localized: "\(recipient.displayName) and their guardians", bundle: .core, comment: "All students and their guardians")
+            : recipient.displayName
+    }
+
+    // MARK: - Inputs
+
+    func retry() {
+        didTapRetry.send()
+    }
+
+    func removeButtonDidTap(_ guardian: Recipient) {
+        switch openedFamily?.removal {
+        case .free: remove(guardian)
+        case .withWarning: guardianToConfirm = guardian
+        case .notPossible, nil: break
+        }
+    }
+
+    func remove(_ guardian: Recipient) {
+        guard let pupilID = openedFamily?.pupil.ids.first else { return }
+        removedGuardianIDs[pupilID, default: []] += guardian.ids
+        guardianToConfirm = nil
+        update()
+    }
+}

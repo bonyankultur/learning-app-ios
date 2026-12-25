@@ -34,15 +34,28 @@ struct FamilyInteractorLive: FamilyInteractor {
         // One of the receivers can be all pupils, or all people of the course.
         let chosenIDs = Set(recipients.flatMap(\.ids))
 
-        return api.exhaust(GetPupilsRequest(course: course))
-            .flatMap { pupils, _ -> AnyPublisher<FamilyReceivers, Error> in
-                let pupils = pupils.filter { chosenIDs.contains($0.id.value) }
+        return api.exhaust(GetCoursePeopleRequest(course: course, role: .pupils))
+            .zip(api.exhaust(GetCoursePeopleRequest(course: course, role: .teachers)))
+            .flatMap { pupils, teachers -> AnyPublisher<FamilyReceivers, Error> in
+                let teacherIDs = Set(teachers.body.map(\.id.value))
+                let areLoginsKnown = (pupils.body + teachers.body).showLogins
+                let pupils = pupils.body.filter { chosenIDs.contains($0.id.value) }
                 guard !pupils.isEmpty else {
-                    return Just(FamilyReceivers(families: [], others: recipients)).setFailureType(to: Error.self).eraseToAnyPublisher()
+                    return Just(Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false))
+                        .setFailureType(to: Error.self)
+                        .eraseToAnyPublisher()
                 }
                 return api
                     .exhaust(GetGuardiansRequest(userID: userID, course: course, pupilIDs: pupils.map(\.id.value)))
-                    .map { guardians, _ in Self.receivers(for: recipients, pupils: pupils, guardians: guardians) }
+                    .map { guardians, _ in
+                        Self.receivers(
+                            for: recipients,
+                            pupils: pupils,
+                            guardians: guardians,
+                            teacherIDs: teacherIDs,
+                            areLoginsKnown: areLoginsKnown
+                        )
+                    }
                     .eraseToAnyPublisher()
             }
             .receive(on: DispatchQueue.main)
@@ -51,8 +64,10 @@ struct FamilyInteractorLive: FamilyInteractor {
 
     static func receivers(
         for recipients: [Recipient],
-        pupils: [APIPupil],
-        guardians: [APIGuardiansResponse.Guardian]
+        pupils: [APICoursePerson],
+        guardians: [APIGuardiansResponse.Guardian],
+        teacherIDs: Set<String>,
+        areLoginsKnown: Bool
     ) -> FamilyReceivers {
         let families = pupils.map { pupil in
             PupilFamily(
@@ -60,17 +75,23 @@ struct FamilyInteractorLive: FamilyInteractor {
                 pupil: recipients.first { $0.ids == [pupil.id.value] } ?? Recipient(id: pupil.id.value, name: pupil.name, avatarURL: nil),
                 guardians: guardians
                     .filter { $0.pupilIDs.contains(pupil.id.value) }
-                    .map { Recipient(id: $0.id.value, name: $0.name, avatarURL: $0.avatarUrl?.rawValue) },
-                hasLogin: pupil.hasLogin
+                    .map { Recipient(id: $0.id.value, name: $0.name, avatarURL: nil) },
+                hasLogin: pupil.isMarkedWithoutLogin ? false : areLoginsKnown ? pupil.login_id != nil : nil
             )
         }
         // A guardian who is chosen beside the own child gets the message of the family, and not one more.
         let familyIDs = Set(families.flatMap(\.receiverIDs))
-        let others = recipients.compactMap { recipient -> Recipient? in
-            let ids = recipient.ids.filter { !familyIDs.contains($0) }
-            if ids.isEmpty { return nil }
-            return ids == recipient.ids ? recipient : Recipient(ids: ids, name: recipient.displayName, avatarURL: recipient.avatarURL)
+        let part = { (isIncluded: (String) -> Bool) in
+            recipients.compactMap { recipient -> Recipient? in
+                let ids = recipient.ids.filter { !familyIDs.contains($0) && isIncluded($0) }
+                if ids.isEmpty { return nil }
+                return ids == recipient.ids ? recipient : Recipient(ids: ids, name: recipient.displayName, avatarURL: recipient.avatarURL)
+            }
         }
-        return FamilyReceivers(families: families, others: others)
+        return FamilyReceivers(
+            families: families,
+            teachers: part { teacherIDs.contains($0) },
+            others: part { !teacherIDs.contains($0) }
+        )
     }
 }

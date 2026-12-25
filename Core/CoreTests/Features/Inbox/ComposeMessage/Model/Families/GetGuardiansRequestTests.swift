@@ -69,7 +69,7 @@ final class GetGuardiansRequestTests: XCTestCase {
         let json = """
             { "data": { "user": { "recipientsObservers": {
                 "nodes": [{
-                    "id": "4", "name": "name 4", "avatarUrl": null,
+                    "id": "4", "name": "name 4",
                     "observerEnrollmentsConnection": { "nodes": [
                         { "associatedUser": { "id": "1" } }, { "associatedUser": { "id": "2" } }, { "associatedUser": null }
                     ] }

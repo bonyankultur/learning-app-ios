@@ -18,7 +18,8 @@
 
 import Foundation
 
-/// The guardians to whom this teacher may write, for some pupils of a course. Each one says whose guardian it is.
+/// The guardians to whom this teacher may write, for some pupils of a course. Each one says whose guardian it is, also for the brothers
+/// and sisters in the course who are not chosen.
 struct GetGuardiansRequest: APIGraphQLPagedRequestable {
     typealias Response = APIGuardiansResponse
 
@@ -31,7 +32,6 @@ struct GetGuardiansRequest: APIGraphQLPagedRequestable {
                         nodes {
                             id: _id
                             name
-                            avatarUrl
                             observerEnrollmentsConnection(contextCode: $course) {
                                 nodes {
                                     associatedUser {
@@ -101,7 +101,6 @@ struct APIGuardiansResponse: PagedResponse, Equatable {
     struct Guardian: Codable, Equatable {
         let id: ID
         let name: String
-        let avatarUrl: APIURL?
         let observerEnrollmentsConnection: Enrollments
 
         var pupilIDs: [String] { observerEnrollmentsConnection.nodes.compactMap { $0.associatedUser?.id.value } }
