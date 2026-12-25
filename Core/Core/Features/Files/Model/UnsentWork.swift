@@ -97,7 +97,7 @@ private extension File {
     }
 }
 
-private extension File.User {
+extension File.User {
 
     /// The view of a child is not a login. Its work ends with the login of the parent.
     func belongs(to session: LoginSession) -> Bool {

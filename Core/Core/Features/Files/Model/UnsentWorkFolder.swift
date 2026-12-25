@@ -131,11 +131,101 @@ struct UnsentWorkFolder {
 
     /// While there is one, a file without a record can belong to it. After thirty days it goes.
     private func hasDatabaseAside() -> Bool {
-        let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        let asideFolders = folders.filter { $0.lastPathComponent.hasPrefix(Self.asidePrefix) }
-        let oldFolders = asideFolders.filter(isOld)
+        let folders = asideFolders()
+        let oldFolders = folders.filter(isOld)
         oldFolders.forEach { try? FileManager.default.removeItem(at: $0) }
-        return asideFolders.count > oldFolders.count
+        return folders.count > oldFolders.count
+    }
+
+    private func asideFolders() -> [URL] {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        return folders.filter { $0.lastPathComponent.hasPrefix(Self.asidePrefix) }
+    }
+
+    /// Tries each database again that did not open, for example because the phone was full. Its waiting work goes into the database that is
+    /// in use now, and only then the old one is deleted.
+    func takeBackWork(in context: NSManagedObjectContext) {
+        let folders = asideFolders()
+        guard !folders.isEmpty else { return }
+        let accounts = LoginSession.sessions
+        for folder in folders {
+            // Only the old database knows whose files these are. The system can empty their old place before it opens.
+            moveAllOldUploads()
+            // Without an account, nobody could get the work now.
+            guard !accounts.isEmpty, let container = openDatabase(in: folder) else { continue }
+            let isDone = takeBackWork(of: accounts, from: container.newBackgroundContext(), to: context)
+            let coordinator = container.persistentStoreCoordinator
+            coordinator.persistentStores.forEach { try? coordinator.remove($0) }
+            if isDone { try? FileManager.default.removeItem(at: folder) }
+        }
+    }
+
+    private func openDatabase(in folder: URL) -> NSPersistentContainer? {
+        let url = folder.appendingPathComponent(Self.databaseParts[0], isDirectory: false)
+        // A missing file would become a new and empty database.
+        guard exists(url) else { return nil }
+        let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
+        container.persistentStoreDescriptions = [NSPersistentStoreDescription(url: url)]
+        var isOpen = false
+        container.loadPersistentStores { _, error in isOpen = error == nil }
+        return isOpen ? container : nil
+    }
+
+    /// - parameters:
+    ///   - accounts: A logout deletes the unsent work of an account, so the work of all others does not come back.
+    /// - returns: False if one of the two databases did not answer.
+    private func takeBackWork(
+        of accounts: Set<LoginSession>,
+        from oldContext: NSManagedObjectContext,
+        to context: NSManagedObjectContext
+    ) -> Bool {
+        let request = NSFetchRequest<File>(entityName: String(describing: File.self))
+        request.predicate = NSPredicate(format: "%K != nil AND %K != nil", #keyPath(File.batchID), #keyPath(File.localFileURL))
+
+        let waiting = oldContext.performAndWait { () -> [(record: UnsentFileRecord, url: URL)]? in
+            guard let files = try? oldContext.fetch(request) else { return nil }
+            return files.compactMap { file -> (record: UnsentFileRecord, url: URL)? in
+                guard let user = file.user, accounts.contains(where: { user.belongs(to: $0) }),
+                      let url = file.localFileURL,
+                      let record = UnsentFileRecord(file: file, path: url.lastPathComponent)
+                else { return nil }
+                return (record, url)
+            }
+        }
+        guard let waiting else { return false }
+
+        return context.performAndWait { () -> Bool in
+            guard let files = try? context.fetch(request) else { return false }
+            let known = Set(files.compactMap { $0.localFileURL.map(folderAndName) })
+            for (record, oldURL) in waiting {
+                let url = moveOldUpload(oldURL) ?? oldURL
+                // Without its copy, the work has arrived or the person has deleted it.
+                guard exists(url), !known.contains(folderAndName(of: url)) else { continue }
+                record.write(to: context.insert(), url: url)
+            }
+            guard context.hasChanges else { return true }
+            do {
+                try context.save()
+                return true
+            } catch {
+                context.rollback()
+                return false
+            }
+        }
+    }
+
+    /// The first part of the path is another one in the old place.
+    private func folderAndName(of url: URL) -> [String] {
+        Array(url.pathComponents.suffix(2))
+    }
+
+    private func moveAllOldUploads() {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: oldUploads, includingPropertiesForKeys: nil)) ?? []
+        guard !folders.isEmpty else { return }
+        try? FileManager.default.createDirectory(at: uploads, withIntermediateDirectories: true)
+        for folder in folders {
+            try? moveIfNeeded(folder, to: uploads.appendingPathComponent(folder.lastPathComponent, isDirectory: true))
+        }
     }
 
     /// Moves the files that already wait. Each one goes in one step, and then its record. If the app ends between the two, the next
