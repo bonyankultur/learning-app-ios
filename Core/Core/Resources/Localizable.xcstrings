@@ -90227,6 +90227,16 @@
         }
       }
     },
+    "Could not connect. Try again in a while." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att ansluta. Försök igen om en stund."
+          }
+        }
+      }
+    },
     "Could not launch tool. Please try again." : {
       "localizations" : {
         "ar" : {

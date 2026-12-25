@@ -219,7 +219,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         hideIndeterminateLoadingIndicator()
         guard !hasLoadedPage else {
             // The login page stays, with what the person has typed.
-            return showError(message: String(localized: "There was an unexpected error. Please try again.", bundle: .core))
+            return showError(message: NSError.noAnswerText)
         }
         LoadErrorView.update(in: view, isShown: true) { [weak self] in
             self?.indeterminateLoadingIndicator.alpha = 1

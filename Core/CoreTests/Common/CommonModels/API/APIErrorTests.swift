@@ -130,12 +130,32 @@ class APIErrorTests: XCTestCase {
         }
     }
 
+    func test_from_whenServerIsAway_shouldSaySoAndKeepItsCode() {
+        for status in [502, 503, 504, 522] {
+            let response = HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil)
+
+            let error = APIError.from(data: Data("<html>".utf8), response: response, error: NSError.instructureError("some error")) as NSError
+
+            XCTAssertEqual(error.localizedDescription, "Could not connect. Try again in a while.")
+            XCTAssertEqual(error.code, HttpError.unexpected)
+            XCTAssertEqual(error.isNoAnswer, true)
+        }
+    }
+
+    func test_isNoAnswer_whenFileOnThePhoneIsMissing_shouldBeFalse() {
+        XCTAssertEqual(NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist).isNoAnswer, false)
+        XCTAssertEqual(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled).isNoAnswer, false)
+        XCTAssertEqual(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut).isNoAnswer, true)
+    }
+
     func testUnexpected() {
         let response = HTTPURLResponse(url: .make(), statusCode: 500, httpVersion: nil, headerFields: nil)
         let error = APIError.from(data: nil, response: response, error: NSError.instructureError("default"))
 
         let nsError = error as NSError
         XCTAssertEqual(nsError.code, HttpError.unexpected)
+        XCTAssertEqual(nsError.localizedDescription, "There was an unexpected error. Please try again.")
+        XCTAssertEqual(nsError.isNoAnswer, false)
     }
 
     func testRefreshTokenError() throws {

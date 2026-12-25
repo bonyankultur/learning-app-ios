@@ -37,7 +37,7 @@ class NSErrorShowAlertTests: CoreTestCase {
         error.showAlert(from: view)
         alert = router.presented as? UIAlertController
         XCTAssertEqual(alert?.title, "Network Error")
-        XCTAssertEqual(alert?.message, error.localizedDescription)
+        XCTAssertEqual(alert?.message, "Could not connect. Try again in a while.")
         XCTAssertEqual(alert?.actions.count, 2)
 
         error = NSError(domain: "com.instructure.canvas", code: 90211)
