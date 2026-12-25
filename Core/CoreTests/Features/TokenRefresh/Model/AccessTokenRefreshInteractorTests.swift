@@ -85,7 +85,7 @@ class AccessTokenRefreshInteractorTests: CoreTestCase {
 
         let publisher = testee.refreshAccessToken(api: api)
 
-        XCTAssertFailure(publisher)
+        XCTAssertFailureEquals(publisher, AccessTokenRefreshInteractor.TokenError.expiredRefreshToken)
     }
 
     func test_missingClientID() {
@@ -93,7 +93,7 @@ class AccessTokenRefreshInteractorTests: CoreTestCase {
 
         let publisher = testee.refreshAccessToken(api: api)
 
-        XCTAssertFailure(publisher)
+        XCTAssertFailureEquals(publisher, AccessTokenRefreshInteractor.TokenError.expiredRefreshToken)
     }
 
     func test_missingClientSecret() {
@@ -101,7 +101,7 @@ class AccessTokenRefreshInteractorTests: CoreTestCase {
 
         let publisher = testee.refreshAccessToken(api: api)
 
-        XCTAssertFailure(publisher)
+        XCTAssertFailureEquals(publisher, AccessTokenRefreshInteractor.TokenError.expiredRefreshToken)
     }
 
     func test_unknownNetworkError() {
