@@ -204,6 +204,8 @@ class InboxViewModelTests: CoreTestCase {
         let root = workingDirectory.appendingPathComponent("InboxViewModelTests", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let store = MessageDraftStore(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        // The router of a test keeps its pages, and the list does not show a draft that a page has open.
+        addTeardownBlock { store.setOpen(false, "some id") }
         try store.save(.make(id: "some id", session: currentSession), of: currentSession)
         testee = InboxViewModel(
             messageInteractor: mockInteractor,

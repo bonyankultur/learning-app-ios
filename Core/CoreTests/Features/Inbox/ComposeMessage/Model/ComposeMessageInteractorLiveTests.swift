@@ -425,6 +425,7 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
 
     func test_retry_shouldUploadOnlyAFileThatFailed() {
         let file = File.make(from: .make(id: "1"), removeID: true, in: uploadManager.viewContext)
+        file.localFileURL = workingDirectory.appendingPathComponent("some name.txt")
 
         // WHEN the file is on its way
         testee.retry(file: file, copy: nil)
