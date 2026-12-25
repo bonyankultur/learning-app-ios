@@ -284,7 +284,7 @@
                                 </constraints>
                                 <userDefinedRuntimeAttributes>
                                     <userDefinedRuntimeAttribute type="string" keyPath="backgroundColorName" value="backgroundInfo"/>
-                                    <userDefinedRuntimeAttribute type="string" keyPath="iconName" value="commentSolid"/>
+                                    <userDefinedRuntimeAttribute type="string" keyPath="iconName" value="emailSolid"/>
                                     <userDefinedRuntimeAttribute type="string" keyPath="iconColorName" value="white"/>
                                 </userDefinedRuntimeAttributes>
                                 <connections>

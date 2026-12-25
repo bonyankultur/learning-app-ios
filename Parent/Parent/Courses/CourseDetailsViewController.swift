@@ -162,8 +162,8 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         replyButton?.accessibilityLabel = String(localized: "Compose Message", bundle: .parent)
         replyButton?.accessibilityIdentifier = "Grades.composeMessageButton"
         replyButton?.accessibilityTraits.insert(.header)
-        replyButton?.setImage(UIImage.commentSolid, for: .normal)
-        replyButton?.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 17, leading: 17, bottom: 15, trailing: 15)
+        replyButton?.setImage(UIImage.emailSolid, for: .normal)
+        replyButton?.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         replyButton?.tintColor = .textLightest.variantForLightMode
         replyButton?.backgroundColor = colorScheme?.color.darkenToEnsureContrast(against: .textLightest.variantForLightMode)
         if let replyButton = replyButton { view.addSubview(replyButton) }

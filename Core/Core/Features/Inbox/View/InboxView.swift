@@ -188,7 +188,7 @@ public struct InboxView: View, ScreenViewTrackable {
                 ? Text("Mark as read", bundle: .core)
                 : Text("Mark as unread", bundle: .core)
             } icon: {
-                (isMarkAsReadAction ? Image.markReadLine : Image.emailLine)
+                (isMarkAsReadAction ? Image.markReadLine : Image.nextUnreadLine)
                     .foregroundColor(.textLightest)
             }
             .labelStyle(.iconOnly)

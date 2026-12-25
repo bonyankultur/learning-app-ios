@@ -102,7 +102,7 @@ class MessageDetailsViewModel: ObservableObject {
             }
         } else {
             sheet.addAction(
-                image: .emailLine,
+                image: .markReadLine,
                 title: String(localized: "Mark as Read", bundle: .core),
                 accessibilityIdentifier: "MessageDetails.markAsRead"
             ) { [weak self] in
