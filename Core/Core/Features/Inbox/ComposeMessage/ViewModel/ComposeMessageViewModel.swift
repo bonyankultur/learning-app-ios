@@ -109,12 +109,13 @@ final class ComposeMessageViewModel: ObservableObject {
     )
 
     let errorAlert = ConfirmationAlertViewModel(
-        title: String(localized: "Oops!", bundle: .core),
-        message: String(localized: "This message could not be sent. Tap to try again.", bundle: .core),
-        cancelButtonTitle: String(localized: "Back to editing", bundle: .core),
+        title: String(localized: "The message was not sent", bundle: .core),
+        message: ComposeMessageViewModel.textIsKept,
+        cancelButtonTitle: String(localized: "Continue Writing", bundle: .core),
         confirmButtonTitle: String(localized: "Retry", bundle: .core),
         isDestructive: false
     )
+    private static var textIsKept: String { String(localized: "What you have written is still here.", bundle: .core) }
     let sendAgainAlert = ConfirmationAlertViewModel(
         title: String(localized: "The message may already have been sent.", bundle: .core),
         message: String(localized: "Send it again?", bundle: .core),
@@ -916,7 +917,7 @@ final class ComposeMessageViewModel: ObservableObject {
         Logger.shared.error("ComposeMessageView message failure")
         errorAlert.message = isSenderOnScreen && !isSenderLoggedIn
             ? UnsentComment.notPossibleNow.localizedDescription
-            : String(localized: "This message could not be sent. Tap to try again.", bundle: .core)
+            : Self.textIsKept
         SchoolTelemetry.seen(.alert)
         didTapRetry.accept(viewController)
     }
