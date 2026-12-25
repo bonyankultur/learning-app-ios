@@ -87,6 +87,24 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         XCTAssertEqual(request?.routeURL?.absoluteString, "/courses/7/assignments/42")
     }
 
+    func test_sendCompletedNotification_shouldNameThePersonOnlyIfThereAreSeveralAccounts() {
+        let account = LoginSession.make(userID: "id 1", userName: "some name")
+
+        // WHEN there is one account
+        LoginSession.clearAll()
+        LoginSession.add(account)
+        testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: "some assignmentName", of: account)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some assignmentName")
+
+        // WHEN there are two
+        LoginSession.add(.make(userID: "id 2"))
+        testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: "some assignmentName", of: account)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.last?.content.title, "Handed in")
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some name: some assignmentName")
+    }
+
     func test_sendCompletedNotification_whenNameIsUnknown() {
         for name in [nil, ""] {
             testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: name, of: nil)
