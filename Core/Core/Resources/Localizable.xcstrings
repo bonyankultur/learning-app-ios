@@ -3448,6 +3448,16 @@
         }
       }
     },
+    "%@ and %lld more" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ och %2$lld till"
+          }
+        }
+      }
+    },
     "%@ Auto" : {
       "comment" : "Weekly Auto / Daily Auto Synchronization Frequency",
       "localizations" : {
@@ -251851,16 +251861,6 @@
         }
       }
     },
-    "Not everybody got the message" : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alla fick inte meddelandet"
-          }
-        }
-      }
-    },
     "Not Graded" : {
       "localizations" : {
         "ar" : {
@@ -328299,6 +328299,16 @@
         }
       }
     },
+    "Send it again to %@?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka igen till %@?"
+          }
+        }
+      }
+    },
     "Send it again?" : {
       "localizations" : {
         "sv" : {
@@ -369308,6 +369318,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meddelandet kan redan ha skickats."
+          }
+        }
+      }
+    },
+    "The message was not sent to everybody" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet skickades inte till alla"
           }
         }
       }

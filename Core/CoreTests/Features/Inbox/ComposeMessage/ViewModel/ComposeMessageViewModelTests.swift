@@ -31,9 +31,11 @@ class ComposeMessageViewModelTests: CoreTestCase {
     private var studentAccessInteractor: StudentAccessInteractorMock!
     var testee: ComposeMessageViewModel!
     private var subscriptions = Set<AnyCancellable>()
+    private var successCount = 0
 
     override func setUp() {
         super.setUp()
+        successCount = 0
         recipientInteractorMock = RecipientInteractorMock()
         mockInteractor = ComposeMessageInteractorMock()
         inboxSettingsInteractor = InboxSettingsInteractorMock()
@@ -978,6 +980,7 @@ class ComposeMessageViewModelTests: CoreTestCase {
         testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertEqual(testee.isShowingSendAgainDialog, true)
+        XCTAssertEqual(testee.sendAgainAlert.message, "Send it again to name 2?")
         XCTAssertEqual(mockInteractor.sendCount, 1)
 
         // WHEN the person wants it
@@ -1008,7 +1011,27 @@ class ComposeMessageViewModelTests: CoreTestCase {
 
         XCTAssertEqual(testee.isShowingNotReachedAlert, true)
         XCTAssertEqual(testee.notReachedAlert.message, "It was not possible to send it to name 2.")
-        XCTAssertEqual(testee.isShowingErrorDialog, false)
+        XCTAssertNil(router.dismissed)
+        XCTAssertEqual(successCount, 0)
+
+        // WHEN the person has read it
+        testee.didReadNotReachedAlert()
+        // THEN the page closes without the sign that the message was sent
+        XCTAssertNotNil(router.dismissed)
+        XCTAssertEqual(successCount, 0)
+    }
+
+    func test_retry_whenCanvasLeavesOutManyPeople_shouldSayThreeNamesAndTheNumberOfTheOthers() {
+        let ids = ["1", "2", "3", "4", "5"]
+        sendWithoutAnswer(toEach: ids)
+        mockInteractor.outcomes = [.missing(recipientIDs: ids)]
+        letTheServerFinish()
+        mockInteractor.isSuccessfulMockFuture = false
+        mockInteractor.error = NSError.instructureError("some error", code: HttpError.badRequest)
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(testee.notReachedAlert.message, "It was not possible to send it to name 1, name 2, name 3 and 2 more.")
     }
 
     func test_retry_whenItIsNotKnown_shouldAskThePerson() {
@@ -1088,7 +1111,7 @@ class ComposeMessageViewModelTests: CoreTestCase {
 
     /// The first try fails, and from then on the server answers.
     private func sendWithoutAnswer(toEach recipientIDs: [String] = [], error: Error = URLError(.timedOut)) {
-        testee = makeViewModel(options: .init(fromType: .new), scheduler: .immediate)
+        testee = makeViewModel(options: .init(fromType: .new), scheduler: .immediate) { [weak self] in self?.successCount += 1 }
         testee.selectedRecipients.send(recipientIDs.map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) })
         testee.sendIndividual = !recipientIDs.isEmpty
         testee.bodyText = "some text"

@@ -716,8 +716,12 @@ final class ComposeMessageViewModel: ObservableObject {
                 self?.state = .loading
                 self?.send(parameters, isRest: isRest)
             }
+        sendAgainAlert.message = isRest
+            ? String(localized: "Send it again to \(names(of: parameters.recipientIDs))?", bundle: .core)
+            : String(localized: "Send it again?", bundle: .core)
         isShowingSendAgainDialog = false
-        isShowingSendAgainDialog = true
+        // The page sees only the last value of one turn, and then an open question would stay as it is.
+        scheduler.schedule { [weak self] in self?.isShowingSendAgainDialog = true }
     }
 
     /// - parameters:
@@ -758,17 +762,26 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// Canvas leaves out a person to whom this one may not write.
     private func showNotReached(_ recipientIDs: [String]) {
-        let known = allRecipients.value + selectedRecipients.value
-        let names = recipientIDs.compactMap { id in
-            (known.first { $0.ids == [id] } ?? known.first { $0.ids.contains(id) })?.displayName
-        }
-        let list = ListFormatter.localizedString(byJoining: Set(names).sorted())
         notReachedAlert = ErrorAlertViewModel(
-            title: String(localized: "Not everybody got the message", bundle: .core),
-            message: String(localized: "It was not possible to send it to \(list).", bundle: .core)
+            title: String(localized: "The message was not sent to everybody", bundle: .core),
+            message: String(localized: "It was not possible to send it to \(names(of: recipientIDs)).", bundle: .core)
         )
         state = .data
         isShowingNotReachedAlert = true
+    }
+
+    /// Three names, and then only how many others there are.
+    private func names(of recipientIDs: [String]) -> String {
+        let known = allRecipients.value + selectedRecipients.value
+        let people = recipientIDs
+            .compactMap { id in known.first { $0.ids == [id] } ?? known.first { $0.ids.contains(id) } }
+            .reduce(into: [Recipient]()) { if !$0.contains($1) { $0.append($1) } }
+        let names = people.map(\.displayName)
+        let shown = names.prefix(3).joined(separator: ", ")
+        let rest = names.count - 3
+        return rest > 0
+            ? String(localized: "\(shown) and \(rest) more", bundle: .core, comment: "Names of people, and how many others")
+            : ListFormatter.localizedString(byJoining: names)
     }
 
     func didReadNotReachedAlert() {
