@@ -105,6 +105,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         context.performAndWait {
             let files: [File] = context.fetch(filesPredicate(batchID: batchID))
             let nonCompletedFiles = files.filter { $0.id == nil }
+            files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(false, for: $0) }
 
             if nonCompletedFiles.isEmpty {
                 // File upload was successful but submission failed, only submission should be retried.
@@ -161,6 +162,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     file.user = File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader)
                 }
                 file.uploadError = nil
+                UnsentWorkFolder.shared.setStoppedByLogin(false, for: file)
                 file.id = nil
                 file.bytesSent = 0
                 try context.save()
@@ -199,13 +201,14 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             }
         }()
         let shouldAddNoVerifierQuery = environment.app != .horizon
-        api.makeRequest(request) { [didUploadFile] response, _, error in
+        api.makeRequest(request) { [didUploadFile] response, urlResponse, error in
             self.context.performAndWait {
                 defer { callback?() }
                 guard let file = try? self.context.existingObject(with: fileObjectID) as? File else {
                     return self.localNotifications.sendFailedNotification()
                 }
                 guard let target = response, error == nil else {
+                    UnsentWorkFolder.shared.setStoppedByLogin(api.refreshTokenInteractor.isStoppedByLogin(urlResponse), for: file)
                     return self.complete(file: file, error: error, step: .uploadAddress)
                 }
                 do {
@@ -380,7 +383,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                 }
                 self.submissionsStatus.addTasks(fileIDs: fileIDs)
                 self.submissionRetrialState.validate(for: requestable)
-                task = api.makeRequest(requestable) { [weak self] response, _, error in
+                task = api.makeRequest(requestable) { [weak self] response, urlResponse, error in
                     guard let self else {
                         semaphore.signal()
                         return
@@ -404,6 +407,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                 }
                                 guard let file = try? self.context.existingObject(with: objectID) as? File else { return }
                                 guard let submission = response, error == nil else {
+                                    let isStopped = api.refreshTokenInteractor.isStoppedByLogin(urlResponse)
+                                    UnsentWorkFolder.shared.setStoppedByLogin(isStopped, for: file)
                                     Analytics.shared.logSubmission(
                                         .phase(.failed, .fileUpload, attempt),
                                         additionalParams: self.submissionRetrialState.params()
@@ -469,6 +474,12 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         }
         // This saves the other files too, and sends one notice for all of them.
         complete(file: submittedFile, error: error, step: .submission)
+    }
+
+    /// The server has this work already.
+    func forgetHandIn(_ work: StoppedWork, of session: LoginSession) {
+        delete(userID: session.userID, batchID: work.batchID, in: context)
+        removeNoticeIfAllHasArrived(of: File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader))
     }
 
     // MARK: - Notice of a failed hand-in

@@ -1,0 +1,244 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+import CoreData
+import TestsFoundation
+import XCTest
+
+final class StoppedWorkTests: CoreTestCase {
+
+    private static let testData = (
+        createdAt: Date.make(year: 2025, month: 9, day: 15),
+        before: Date.make(year: 2025, month: 9, day: 10),
+        after: Date.make(year: 2025, month: 9, day: 20),
+        newer: "There is a newer submission for this assignment.",
+        closed: "This assignment takes no more submissions."
+    )
+    private lazy var testData = Self.testData
+
+    /// The system runs the block on another thread, and it must be so here: the renewal of the token needs the main thread.
+    private struct BackgroundProcess: ProcessManager {
+        func performExpiringActivity(reason: String, completion: @escaping (Bool) -> Void) {
+            DispatchQueue.global().async { completion(false) }
+        }
+    }
+
+    // MARK: - Decision
+
+    func test_decision_whenNothingIsHandedInSince_shouldBeSend() {
+        // WHEN
+        var testee = makeWork(attempt: 2)
+        // THEN
+        XCTAssertEqual(testee.decision(for: .make(submission: nil)), .send)
+        XCTAssertEqual(testee.decision(for: makeAssignment(attempt: 1, submittedAt: testData.after)), .send)
+
+        // WHEN the number of the attempt is not known
+        testee = makeWork(attempt: nil)
+        // THEN
+        XCTAssertEqual(testee.decision(for: makeAssignment(attempt: 1, submittedAt: testData.before)), .send)
+    }
+
+    func test_decision_whenDueDateHasPassed_shouldBeSend() {
+        XCTAssertEqual(makeWork(attempt: 1).decision(for: .make(can_submit: true, due_at: testData.before, submission: nil)), .send)
+    }
+
+    func test_decision_whenThereIsNewerSubmission_shouldKeep() {
+        XCTAssertEqual(
+            makeWork(attempt: 2).decision(for: makeAssignment(attempt: 2, submittedAt: testData.after)),
+            .keep(reason: testData.newer)
+        )
+        XCTAssertEqual(
+            makeWork(attempt: nil).decision(for: makeAssignment(attempt: 2, submittedAt: testData.after)),
+            .keep(reason: testData.newer)
+        )
+    }
+
+    func test_decision_whenAssignmentIsClosed_shouldKeep() {
+        XCTAssertEqual(makeWork(attempt: 1).decision(for: .make(can_submit: false, submission: nil)), .keep(reason: testData.closed))
+        XCTAssertEqual(makeWork(attempt: 1).decision(for: .make(locked_for_user: true, submission: nil)), .keep(reason: testData.closed))
+    }
+
+    func test_decision_whenServerHasTheSameFiles_shouldBeArrived() {
+        let assignment = makeAssignment(attempt: 2, submittedAt: testData.after, fileIDs: ["1", "2"])
+
+        XCTAssertEqual(makeWork(attempt: 2, fileIDs: ["1", "2"]).decision(for: assignment), .hasArrived)
+        XCTAssertEqual(makeWork(attempt: 2, fileIDs: ["1"]).decision(for: assignment), .keep(reason: testData.newer))
+        XCTAssertEqual(makeWork(attempt: 2, fileIDs: nil).decision(for: assignment), .keep(reason: testData.newer))
+    }
+
+    // MARK: - From the refusal to the hand-in
+
+    func test_handIn_whenLoginHasEndedInTheBackground_shouldGoOutOnceAfterTheNextLogin() throws {
+        let personOnScreen = LoginSession.make(accessToken: "token 1", userID: "id 1")
+        let owner = LoginSession.make(
+            accessToken: "old token",
+            refreshToken: "old refresh token",
+            userID: "id 2",
+            clientID: "client id",
+            clientSecret: "client secret"
+        )
+        let ownerAfterLogin = LoginSession.make(accessToken: "new token", refreshToken: "new refresh token", userID: "id 2")
+        LoginSession.clearAll()
+        LoginSession.add(personOnScreen)
+        LoginSession.add(owner)
+        show(personOnScreen)
+        let manager = UploadManager(env: environment, identifier: "StoppedWorkTests")
+        manager.process = BackgroundProcess()
+        manager.localNotifications = LocalNotificationsInteractor(notificationCenter: notificationCenter)
+        environment.uploadManager = manager
+        try addUploadedFile(of: owner)
+        let handInTokens = mockServer(refreshToken: "old refresh token")
+
+        // WHEN the upload ends, and the login of the owner has ended
+        let task = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
+        task.taskID = "some task"
+        manager.urlSession(manager.backgroundSession, task: task, didCompleteWithError: nil)
+        waitUntil(10, shouldFail: true) { files.first?.uploadError != nil }
+        // THEN nobody is asked, nothing is handed in and nothing is lost
+        XCTAssertNil(router.presented)
+        XCTAssertEqual(handInTokens(), [])
+        XCTAssertEqual(LoginSession.sessions.contains(owner), true)
+        XCTAssertEqual(environment.currentSession, personOnScreen)
+        XCTAssertEqual(manager.stoppedWork(of: owner).map(\.batchID), ["assignment-2"])
+        XCTAssertEqual(manager.stoppedWork(of: personOnScreen), [])
+
+        // WHEN the person on the screen starts the app again
+        StoppedWorkSender(env: environment).send()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(handInTokens(), [])
+
+        // WHEN the owner logs in, and the start runs twice
+        LoginSession.add(ownerAfterLogin)
+        show(ownerAfterLogin)
+        StoppedWorkSender(env: environment).send()
+        StoppedWorkSender(env: environment).send()
+        waitUntil(10, shouldFail: true) { files.isEmpty }
+        // THEN
+        XCTAssertEqual(handInTokens(), ["Bearer new token"])
+        XCTAssertEqual(manager.stoppedWork(of: ownerAfterLogin), [])
+    }
+
+    func test_claim_shouldSucceedOnce() throws {
+        try addUploadedFile(of: currentSession)
+        files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(true, for: $0) }
+        let work = try XCTUnwrap(uploadManager.stoppedWork(of: currentSession).first)
+
+        XCTAssertEqual(uploadManager.claim(work, of: currentSession), true)
+        XCTAssertEqual(uploadManager.claim(work, of: currentSession), false)
+        XCTAssertEqual(uploadManager.stoppedWork(of: currentSession), [])
+    }
+
+    func test_send_whenServerDoesNotAnswer_shouldTryAgainAtTheNextStart() throws {
+        try addUploadedFile(of: currentSession)
+        files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(true, for: $0) }
+        api.mock(GetAssignmentRequest(courseID: "1", assignmentID: "2", include: [.submission]), error: NSError.internalError())
+
+        StoppedWorkSender(env: environment).send()
+        drainMainQueue()
+
+        XCTAssertEqual(uploadManager.stoppedWork(of: currentSession).count, 1)
+    }
+
+    func test_send_whenThereIsNewerSubmission_shouldKeepItAndSayWhy() throws {
+        try addUploadedFile(of: currentSession)
+        files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(true, for: $0) }
+        api.mock(
+            GetAssignmentRequest(courseID: "1", assignmentID: "2", include: [.submission]),
+            value: makeAssignment(attempt: 3, submittedAt: testData.after)
+        )
+
+        StoppedWorkSender(env: environment).send()
+        waitUntil(10, shouldFail: true) { files.first?.uploadError != nil }
+
+        XCTAssertEqual(files.first?.uploadError, testData.newer)
+        XCTAssertEqual(uploadManager.stoppedWork(of: currentSession), [])
+    }
+
+    // MARK: - Private helpers
+
+    private var files: [File] {
+        databaseClient.refreshAllObjects()
+        return databaseClient.fetch()
+    }
+
+    private func show(_ session: LoginSession) {
+        environment.currentSession = session
+        environment.api = API(session)
+    }
+
+    private func makeWork(attempt: Int?, fileIDs: Set<String>? = nil) -> StoppedWork {
+        StoppedWork(
+            batchID: "assignment-2",
+            context: .submission(courseID: "1", assignmentID: "2", comment: nil, attempt: attempt),
+            createdAt: testData.createdAt,
+            fileIDs: fileIDs
+        )
+    }
+
+    private func makeAssignment(attempt: Int, submittedAt: Date, fileIDs: [String] = []) -> APIAssignment {
+        .make(
+            can_submit: true,
+            submission: .make(attachments: fileIDs.map { .make(id: ID($0)) }, attempt: attempt, submitted_at: submittedAt)
+        )
+    }
+
+    private func addUploadedFile(of session: LoginSession) throws {
+        let file: File = databaseClient.insert()
+        file.filename = "name.txt"
+        file.batchID = "assignment-2"
+        file.localFileURL = UnsentWorkFolder.shared.uploads.appendingPathComponent("StoppedWorkTests/name.txt")
+        file.id = "5"
+        file.taskID = "some task"
+        file.createdAt = testData.createdAt
+        file.setUser(session: session)
+        file.context = .submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 1)
+        try databaseClient.save()
+        UnsentWorkFolder.shared.setStoppedByLogin(false, for: file)
+    }
+
+    /// - returns: The tokens of the hand-ins that the server has taken.
+    private func mockServer(refreshToken: String) -> () -> [String?] {
+        let lock = NSLock()
+        var tokens: [String?] = []
+        let handIn = CreateSubmissionRequest(
+            context: .course("1"),
+            assignmentID: "2",
+            body: .init(submission: .init(text_comment: nil, group_comment: nil, submission_type: .online_upload, file_ids: ["5"]))
+        )
+        api.mock(handIn) { request in
+            let token = request.value(forHTTPHeaderField: HttpHeader.authorization)
+            guard token == "Bearer new token" else {
+                return (nil, HTTPURLResponse(url: .make(), statusCode: 401, httpVersion: nil, headerFields: nil), NSError.internalError())
+            }
+            lock.withLock { tokens.append(token) }
+            return (.make(), nil, nil)
+        }
+        let client = APIVerifyClient(authorized: true, base_url: api.baseURL, client_id: "client id", client_secret: "client secret")
+        api.mock(
+            PostLoginOAuthRequest(client: client, refreshToken: refreshToken),
+            data: Data(#"{ "error": "invalid_grant", "error_description": "some text" }"#.utf8)
+        )
+        api.mock(
+            GetAssignmentRequest(courseID: "1", assignmentID: "2", include: [.submission]),
+            value: .make(can_submit: true, submission: nil)
+        )
+        return { lock.withLock { tokens } }
+    }
+}

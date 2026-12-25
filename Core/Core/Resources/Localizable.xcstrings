@@ -371470,6 +371470,16 @@
         }
       }
     },
+    "There is a newer submission for this assignment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det finns en nyare inlämning på uppgiften."
+          }
+        }
+      }
+    },
     "There is no syllabus to display." : {
       "localizations" : {
         "ar" : {
@@ -379062,6 +379072,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "作業截止日期為%@"
+          }
+        }
+      }
+    },
+    "This assignment takes no more submissions." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppgiften tar inte emot fler inlämningar."
           }
         }
       }
