@@ -44,7 +44,10 @@ public struct LoginSession: Codable, Hashable {
     }
 
     public var originalBaseURL: URL? {
-        return masquerader?.host.flatMap { URL(string: "https://\($0)") }
+        guard let masquerader, let host = masquerader.host else { return nil }
+        // Without the port, the app does not find the person's own login again, and it logs them out.
+        let port = masquerader.port.map { ":\($0)" } ?? ""
+        return URL(string: "https://\(host)\(port)")
     }
 
     public var isFakeStudent: Bool {

@@ -34,6 +34,16 @@ final class LoginSessionChildViewTests: XCTestCase {
         XCTAssertEqual(testee.original(in: [testee]), nil)
     }
 
+    func test_original_whenServerHasPort_shouldFindTheParent() throws {
+        let baseURL = try XCTUnwrap(URL(string: "https://school.example.com:8443"))
+        let parent = LoginSession.make(baseURL: baseURL, userID: "7")
+
+        let testee = parent.childView(of: .make(id: "42"))
+
+        XCTAssertEqual(testee.originalBaseURL, baseURL)
+        XCTAssertEqual(testee.original(in: [testee, parent]), parent)
+    }
+
     func test_removeSavedChildViews_shouldKeepOtherLogins() {
         LoginSession.clearAll()
         defer { LoginSession.clearAll() }

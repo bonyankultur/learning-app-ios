@@ -297,7 +297,9 @@ extension APIRequestable {
     private func extraQueryItems(actAsUserID: String?) -> [URLQueryItem] {
         var extraQueryItems: [URLQueryItem] = []
 
-        if let actAsUserID {
+        // A request that removes the key is nobody's. The server refuses the number of a user on it.
+        let isWithoutKey = headers.contains { $0.key == HttpHeader.authorization && $0.value == nil }
+        if let actAsUserID, !isWithoutKey {
             extraQueryItems.append(URLQueryItem(name: "as_user_id", value: actAsUserID))
         }
 

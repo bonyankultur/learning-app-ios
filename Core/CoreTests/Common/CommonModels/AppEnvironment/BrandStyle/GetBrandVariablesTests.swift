@@ -48,6 +48,15 @@ class GetBrandVariablesTest: CoreTestCase {
         XCTAssertEqual(receivedHeaderImageData, try! Data(contentsOf: testImageURL))
     }
 
+    func test_request_whenActingAsUser_shouldNotNameTheUser() throws {
+        let baseURL = try XCTUnwrap(URL(string: "https://school.example.com"))
+
+        let testee = try GetBrandVariablesRequest().urlRequest(relativeTo: baseURL, accessToken: "some token", actAsUserID: "42")
+
+        XCTAssertEqual(testee.value(forHTTPHeaderField: HttpHeader.authorization), nil)
+        XCTAssertEqual(testee.url?.query()?.contains("as_user_id"), false)
+    }
+
     func testSavesBrandVariables() {
         let testee = GetBrandVariables()
         let testHeaderImageData = Data([123])
