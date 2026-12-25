@@ -312,9 +312,28 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(uploadManager.uploadWasCalled, true)
     }
 
-    func testCancelFileUpload() {
+    func test_cancel_shouldDeleteOnlyTheFilesOfThePage() throws {
+        let url = URL.Directories.temporary.appendingPathComponent("SubmissionButtonPresenterTests-cancel.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        let session = env.currentSession
+        XCTAssertEqual(filePicker.files.count, 0)
+        env.currentSession = .make(userID: "some other id")
+        let otherFile = try uploadManager.add(url: url, batchID: presenter.batchID)
+
+        // WHEN the page has no file
         presenter.cancel(filePicker)
-        XCTAssertTrue(uploadManager.cancelWasCalled)
+        // THEN
+        XCTAssertEqual(uploadManager.cancelWasCalled, false)
+        XCTAssertEqual(databaseClient.fetch() as [File], [otherFile])
+
+        // WHEN it has one
+        env.currentSession = session
+        _ = try uploadManager.add(url: url, batchID: presenter.batchID)
+        filePicker.files.refresh()
+        XCTAssertEqual(filePicker.files.count, 1)
+        presenter.cancel(filePicker)
+        // THEN
+        waitUntil(5, shouldFail: true) { (databaseClient.fetch() as [File]) == [otherFile] }
     }
 
     func testCanSubmitFilePicker() throws {
