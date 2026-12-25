@@ -69,6 +69,7 @@ public class AddMessage: APIUseCase {
     }
 
     public func write(response: APIConversation?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
+        GetUnansweredSentMessages.forgetAnswers(in: client)
         guard
             let item = response,
             let model: Conversation = client.fetch(scope: scope).first

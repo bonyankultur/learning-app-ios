@@ -27,6 +27,7 @@ final class GetUnansweredSentMessages: APIUseCase {
     /// The app has sent something, so the list can have a new row.
     static let didSend = Notification.Name("GetUnansweredSentMessages.didSend")
     private static let limit = 50
+    private static let cacheKeyStart = "inbox/unanswered"
 
     let context: Context?
     private let currentUserID: String
@@ -37,7 +38,7 @@ final class GetUnansweredSentMessages: APIUseCase {
     }
 
     /// The beginning is the one of `GetInboxMessageList`, which deletes them together.
-    var cacheKey: String? { "inbox/unanswered?contextCode=\(context?.canvasContextID ?? "all")" }
+    var cacheKey: String? { "\(Self.cacheKeyStart)?contextCode=\(context?.canvasContextID ?? "all")" }
 
     var request: GetConversationsRequest {
         GetConversationsRequest(include: [.participant_avatars], perPage: Self.limit, scope: .sent, filter: context?.canvasContextID)
@@ -52,6 +53,13 @@ final class GetUnansweredSentMessages: APIUseCase {
             ]),
             order: []
         )
+    }
+
+    /// After a send, the saved answers are old for each filter and not only for the one on the screen. It is in the database of the person who has
+    /// sent the message, so it also counts if no list is open, or if the download at night has another account open.
+    static func forgetAnswers(in client: NSManagedObjectContext) {
+        let entries: [TTL] = client.fetch(NSPredicate(format: "%K BEGINSWITH %@", #keyPath(TTL.key), cacheKeyStart))
+        client.delete(entries)
     }
 
     func write(response: [APIConversation]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {

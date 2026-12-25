@@ -89,6 +89,27 @@ final class GetUnansweredSentMessagesTests: CoreTestCase {
         XCTAssertEqual(rowsUnderAll.map(\.state), [.unread])
     }
 
+    // MARK: - After a send
+
+    func test_send_shouldForgetTheAnswersOfEachFilter() {
+        for write in [
+            { CreateConversation(subject: "", body: "", recipientIDs: []).write(response: [], urlResponse: nil, to: self.databaseClient) },
+            { AddMessage(conversationID: "7", body: "").write(response: nil, urlResponse: nil, to: self.databaseClient) }
+        ] {
+            let others = ["inbox/inbox?contextCode=all", "some key"]
+            for key in ["inbox/unanswered?contextCode=all", "inbox/unanswered?contextCode=course_42"] + others {
+                let ttl: TTL = databaseClient.insert()
+                ttl.key = key
+            }
+
+            write()
+
+            let left: [TTL] = databaseClient.fetch()
+            XCTAssertEqual(left.map(\.key).sorted(), others)
+            databaseClient.delete(left)
+        }
+    }
+
     // MARK: - Private helpers
 
     private var rowsUnderAll: [InboxMessageListItem] {
