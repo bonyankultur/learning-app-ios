@@ -25,7 +25,7 @@ class AddressbookRecipientViewModel: ObservableObject {
     @Published public private(set) var recipients: [Recipient]
     @Published public private(set) var selectedRecipients: [Recipient] = []
     public var allRecipient: Recipient {
-        Recipient(ids: recipients.flatMap { $0.ids }, name: "All in \(roleName)", avatarURL: nil)
+        Recipient(ids: recipients.flatMap { $0.ids }, name: AddressbookRole.nameOfAll(in: roleName), avatarURL: nil)
     }
 
     public var isAllRecipientButtonVisible: Bool {

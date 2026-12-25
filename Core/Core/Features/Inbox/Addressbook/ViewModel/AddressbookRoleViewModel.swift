@@ -39,7 +39,7 @@ class AddressbookRoleViewModel: ObservableObject {
     }
 
     public var allRecipient: Recipient {
-        Recipient(ids: recipients.flatMap { $0.ids }, name: "All in \(recipientContext.name)", avatarURL: nil)
+        Recipient(ids: recipients.flatMap { $0.ids }, name: String(localized: "All in \(recipientContext.name)", bundle: .core), avatarURL: nil)
     }
 
     public var listCount: Int {
@@ -190,23 +190,6 @@ class AddressbookRoleViewModel: ObservableObject {
 private extension SearchRecipient {
 
     var roleNames: Set<String> {
-        Set(commonCourses.map { Self.roleName(from: $0.role) })
-    }
-
-    static func roleName(from enrollmentName: String) -> String {
-        switch enrollmentName {
-        case "TeacherEnrollment":
-            return String(localized: "Teachers", bundle: .core)
-        case "StudentEnrollment":
-            return String(localized: "Students", bundle: .core)
-        case "ObserverEnrollment":
-            return String(localized: "Observers", bundle: .core)
-        case "TaEnrollment":
-            return String(localized: "Teaching Assistants", bundle: .core)
-        case "DesignerEnrollment":
-            return String(localized: "Course Designers", bundle: .core)
-        default:
-            return String(localized: "Others", bundle: .core)
-        }
+        Set(commonCourses.map { AddressbookRole(enrollmentType: $0.role).name })
     }
 }

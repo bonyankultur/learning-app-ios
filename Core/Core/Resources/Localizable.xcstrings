@@ -19448,6 +19448,24 @@
             "value" : "%lld Personen"
           }
         },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Person"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld People"
+                }
+              }
+            }
+          }
+        },
         "en-AU" : {
           "stringUnit" : {
             "state" : "translated",
@@ -19623,9 +19641,21 @@
           }
         },
         "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Personer"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld personer"
+                }
+              }
+            }
           }
         },
         "sv-instk12" : {
@@ -39041,6 +39071,16 @@
         }
       }
     },
+    "All Course Designers" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla kursansvariga"
+          }
+        }
+      }
+    },
     "All Courses" : {
       "localizations" : {
         "ar" : {
@@ -41137,6 +41177,16 @@
         }
       }
     },
+    "All Observers" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla vårdnadshavare"
+          }
+        }
+      }
+    },
     "All options deselected" : {
       "localizations" : {
         "ar" : {
@@ -41661,6 +41711,16 @@
         }
       }
     },
+    "All Others" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla andra"
+          }
+        }
+      }
+    },
     "All People" : {
       "localizations" : {
         "ar" : {
@@ -41919,6 +41979,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有成員"
+          }
+        }
+      }
+    },
+    "All Students" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla elever"
           }
         }
       }
@@ -42182,6 +42252,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有提交項目"
+          }
+        }
+      }
+    },
+    "All Teachers" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla lärare"
+          }
+        }
+      }
+    },
+    "All Teaching Assistants" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla lärarassistenter"
           }
         }
       }

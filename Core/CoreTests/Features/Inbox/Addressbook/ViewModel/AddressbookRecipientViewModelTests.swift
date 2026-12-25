@@ -42,6 +42,21 @@ class AddressbookRecipientViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.roleName, "Students")
     }
 
+    func test_allRecipient_shouldNameTheRole() {
+        XCTAssertEqual(testee.allRecipient.displayName, "All Students")
+        XCTAssertEqual(testee.allRecipient.ids, ["1", "2", "3"])
+
+        // WHEN the role is not known
+        testee = makeViewModel(canSelectAllRecipient: true, roleName: "some role")
+        // THEN
+        XCTAssertEqual(testee.allRecipient.displayName, "All in some role")
+    }
+
+    func test_numberOfPeople_shouldHaveAWordForOne() {
+        XCTAssertEqual(String(localized: "\(1) People", bundle: .core), "1 Person")
+        XCTAssertEqual(String(localized: "\(7) People", bundle: .core), "7 People")
+    }
+
     func testListFiltering() {
         testee.searchText.value = ""
         XCTAssertEqual(testee.recipients.count, 3)
@@ -63,10 +78,10 @@ class AddressbookRecipientViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.listCount, 3)
     }
 
-    private func makeViewModel(canSelectAllRecipient: Bool) -> AddressbookRecipientViewModel {
+    private func makeViewModel(canSelectAllRecipient: Bool, roleName: String = "Students") -> AddressbookRecipientViewModel {
         .init(
             router: environment.router,
-            roleName: "Students",
+            roleName: roleName,
             recipients: recipients.map { Recipient(searchRecipient: $0) },
             canSelectAllRecipient: canSelectAllRecipient,
             recipientDidSelect: .init(),
