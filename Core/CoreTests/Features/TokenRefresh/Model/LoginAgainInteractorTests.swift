@@ -156,14 +156,14 @@ class LoginAgainInteractorTests: CoreTestCase {
         )
         .store(in: &subscriptions)
         // THEN
-        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, .init(name: "some owner", isOnScreen: true))
+        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, "some owner")
         XCTAssertEqual(mockLoginAgainViewModel.receivedWrongPerson, nil)
 
         // WHEN another person logs in
         mockLoginAgainViewModel.mockResultPublisher.send(otherPerson)
         // THEN
         XCTAssertEqual(result, nil)
-        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, .init(name: "some owner", isOnScreen: true))
+        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, "some owner")
         XCTAssertEqual(mockLoginAgainViewModel.receivedWrongPerson, "some other name")
 
         // WHEN the owner logs in
@@ -292,12 +292,12 @@ class LoginAgainInteractorTests: CoreTestCase {
 class LoginAgainViewModelMock: LoginAgainViewModel {
     var mockResultPublisher = PassthroughSubject<LoginSession, LoginAgainInteractor.LoginError>()
     var receivedRootViewController: UIViewController?
-    var receivedOwner: LoginAgainViewModel.Owner?
+    var receivedOwner: String?
     var receivedWrongPerson: String?
 
     override func askUserToLogin(
         host: String,
-        owner: Owner,
+        owner: String,
         wrongPerson: String?,
         rootViewController: UIViewController,
         router: Router
