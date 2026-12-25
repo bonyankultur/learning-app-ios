@@ -229,6 +229,91 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]\n\n---\nsome signature\nsome link")
     }
 
+    // MARK: - Conversation without a course
+
+    func test_reply_whenConversationHasNoCourse_shouldShowReceiversAndGoOut() {
+        let conversation = Conversation.make(from: .make(id: "7", context_name: nil, context_code: nil))
+        let types: [ComposeMessageOptions.MessageType] = [
+            .reply(conversation: conversation, message: nil),
+            .replyAll(conversation: conversation, message: nil)
+        ]
+
+        for type in types {
+            mockInteractor.isAddConversationMessageCalled = false
+            testee = makeViewModel(options: .init(fromType: type))
+            testee.bodyText = "some text"
+
+            XCTAssertNil(testee.selectedContext)
+            XCTAssertEqual(testee.alwaysShowRecipients, true)
+            XCTAssertEqual(testee.isCourseVisible, false)
+            XCTAssertEqual(testee.recipients.flatMap(\.ids), ["1"])
+            XCTAssertEqual(testee.sendButtonActive, true)
+
+            testee.didTapSend.accept(WeakViewController())
+
+            XCTAssertEqual(mockInteractor.isAddConversationMessageCalled, true)
+            XCTAssertEqual(mockInteractor.parameters?.conversationID, "7")
+            XCTAssertEqual(mockInteractor.parameters?.recipientIDs, ["1"])
+            XCTAssertNil(mockInteractor.parameters?.context)
+        }
+    }
+
+    func test_reply_whenConversationHasNoCourse_shouldSendTheRightRequest() throws {
+        let conversation = Conversation.make(from: .make(id: "7", context_name: nil, context_code: nil))
+        conversation.messages = [.make(from: .make(id: "42", author_id: "1"))]
+        var sent: URLRequest?
+        let request = PostAddMessageRequest(conversationID: "7", body: nil)
+        api.mock(request) {
+            sent = $0
+            return (APIConversation.make(id: "7"), nil, nil)
+        }
+        testee = makeViewModel(
+            options: .init(fromType: .reply(conversation: conversation, message: nil)),
+            interactor: ComposeMessageInteractorLive(env: environment, batchId: "some batch", uploadManager: uploadManager)
+        )
+        testee.bodyText = "some text"
+
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { sent != nil }
+
+        XCTAssertEqual(sent?.url?.path, "/api/v1/conversations/7/add_message")
+        let data = try XCTUnwrap(sent?.httpBody)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(body["body"] as? String, "some text")
+        XCTAssertEqual(body["recipients"] as? [String], ["1"])
+        XCTAssertEqual(body["included_messages"] as? [String], ["42"])
+        XCTAssertNil(body["context_code"])
+    }
+
+    func test_reply_whenConversationHasNoCourseAndCanvasRefuses_shouldTellThePerson() {
+        mockInteractor.isSuccessfulMockFuture = false
+        let conversation = Conversation.make(from: .make(context_name: nil, context_code: nil))
+        testee = makeViewModel(options: .init(fromType: .reply(conversation: conversation, message: nil)))
+        testee.bodyText = "some text"
+
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isShowingErrorDialog }
+
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.bodyText, "some text")
+    }
+
+    func test_forward_whenConversationHasNoCourse_shouldGoOutAfterTheChoiceOfOne() {
+        let conversation = Conversation.make(from: .make(id: "7", context_name: nil, context_code: nil))
+        testee = makeViewModel(options: .init(fromType: .forward(conversation: conversation, message: nil)))
+        XCTAssertEqual(testee.isContextDisabled, false)
+        XCTAssertEqual(testee.isCourseVisible, true)
+        XCTAssertEqual(testee.alwaysShowRecipients, false)
+
+        testee.courseDidSelect(selectedContext: .init(course: .make()), viewController: WeakViewController(UIViewController()))
+        testee.didSelectRecipient.accept(Recipient(searchRecipient: .make()))
+        XCTAssertEqual(testee.sendButtonActive, true)
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(mockInteractor.isAddConversationMessageCalled, true)
+        XCTAssertEqual(mockInteractor.parameters?.conversationID, "7")
+    }
+
     func testValidationForRecipients() {
         XCTAssertEqual(testee.sendButtonActive, false)
         testee.selectedContext = RecipientContext(course: Course.make())
@@ -863,10 +948,10 @@ class ComposeMessageViewModelTests: CoreTestCase {
         File.make(from: .make(id: "42"), removeID: !isUploaded, in: databaseClient)
     }
 
-    private func makeViewModel(options: ComposeMessageOptions) -> ComposeMessageViewModel {
+    private func makeViewModel(options: ComposeMessageOptions, interactor: ComposeMessageInteractor? = nil) -> ComposeMessageViewModel {
         .init(
             options: options,
-            interactor: mockInteractor,
+            interactor: interactor ?? mockInteractor,
             recipientInteractor: recipientInteractorMock,
             inboxSettingsInteractor: inboxSettingsInteractor,
             studentAccessInteractor: studentAccessInteractor,

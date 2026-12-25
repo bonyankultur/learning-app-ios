@@ -21,47 +21,61 @@ import SwiftUI
 public struct RecipientPillView: View {
 
     private let recipient: Recipient
-    private var removeDidTap: (Recipient) -> Void
+    private let removeDidTap: ((Recipient) -> Void)?
 
-    public init(recipient: Recipient, removeDidTap: @escaping (Recipient) -> Void) {
+    /// - parameters:
+    ///   - removeDidTap: Nil if the person can only read who gets the message.
+    public init(recipient: Recipient, removeDidTap: ((Recipient) -> Void)?) {
         self.recipient = recipient
         self.removeDidTap = removeDidTap
     }
 
     public var body: some View {
-        Button {
-            // Pill component's remove button combined with the Wrapping Hstack works only with this extra button
-        } label: {
-            HStack(spacing: 0) {
-                Avatar(name: recipient.displayName, url: recipient.avatarURL, size: 26)
-                    .padding(.trailing, 10)
-                Text(recipient.displayName)
-                    .font(.regular14)
-                    .foregroundColor(.textDark)
-                    .padding(.trailing, 10)
-                    .truncationMode(.tail)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("ComposeMessage.recipientPill.\(recipient.ids.first ?? "all\(recipient.displayName)")")
-                removeButton
-                    .padding(.trailing, 10)
+        if let removeDidTap {
+            Button {
+                // Pill component's remove button combined with the Wrapping Hstack works only with this extra button
+            } label: {
+                pill
             }
-            .padding(5)
-            .overlay(
-                RoundedRectangle(cornerRadius: 100)
-                    .stroke(Color.textDark, lineWidth: 0.5)
-            )
-        }
-        .font(.regular12)
-        .foregroundColor(.textDarkest)
-        .accessibilityElement(children: .ignore)
-        .accessibility(label: Text(recipient.displayName))
-        .accessibility(hint: Text("Double tap to remove", bundle: .core))
-        .accessibilityAction {
-            removeDidTap(recipient)
+            .font(.regular12)
+            .foregroundColor(.textDarkest)
+            .accessibilityElement(children: .ignore)
+            .accessibility(label: Text(recipient.displayName))
+            .accessibility(hint: Text("Double tap to remove", bundle: .core))
+            .accessibilityAction {
+                removeDidTap(recipient)
+            }
+        } else {
+            pill
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(recipient.displayName))
         }
     }
 
-    private var removeButton: some View {
+    private var pill: some View {
+        HStack(spacing: 0) {
+            Avatar(name: recipient.displayName, url: recipient.avatarURL, size: 26)
+                .padding(.trailing, 10)
+            Text(recipient.displayName)
+                .font(.regular14)
+                .foregroundColor(.textDark)
+                .padding(.trailing, 10)
+                .truncationMode(.tail)
+                .lineLimit(1)
+                .accessibilityIdentifier("ComposeMessage.recipientPill.\(recipient.ids.first ?? "all\(recipient.displayName)")")
+            if let removeDidTap {
+                removeButton(removeDidTap)
+                    .padding(.trailing, 10)
+            }
+        }
+        .padding(5)
+        .overlay(
+            RoundedRectangle(cornerRadius: 100)
+                .stroke(Color.textDark, lineWidth: 0.5)
+        )
+    }
+
+    private func removeButton(_ removeDidTap: @escaping (Recipient) -> Void) -> some View {
         Button {
             removeDidTap(recipient)
         } label: {

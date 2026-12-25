@@ -99,4 +99,15 @@ class ComposeMessageOptionsTests: CoreTestCase {
 
         XCTAssertEqual(options.messageType, .forward(conversation: conversation, message: message))
     }
+
+    func test_contextDisabled_whenConversationHasNoCourse_shouldBeFalseOnlyForForward() {
+        let conversation = Conversation.make(from: .make(context_name: nil, context_code: nil))
+
+        var testee = ComposeMessageOptions(fromType: .forward(conversation: conversation, message: nil))
+        XCTAssertEqual(testee.disabledFields.contextDisabled, false)
+        XCTAssertNil(testee.fieldContents.selectedContext)
+
+        testee = ComposeMessageOptions(fromType: .reply(conversation: conversation, message: nil))
+        XCTAssertEqual(testee.disabledFields.contextDisabled, true)
+    }
 }

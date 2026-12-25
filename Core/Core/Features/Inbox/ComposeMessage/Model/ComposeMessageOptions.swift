@@ -198,7 +198,7 @@ extension ComposeMessageOptions {
     }
 
     private func initForForward(conversation: Conversation, message: ConversationMessage?) {
-        let disabledOptions = DisabledMessageFieldOptions(
+        var disabledOptions = DisabledMessageFieldOptions(
             contextDisabled: true,
             recipientsDisabled: false,
             subjectDisabled: true,
@@ -211,6 +211,9 @@ extension ComposeMessageOptions {
 
         if let context = Context(canvasContextID: conversation.contextCode ?? "") {
             fieldContents.selectedContext = .init(name: conversation.contextNameWithClass ?? "", context: context)
+        } else {
+            // The receivers come from a course, so the person has to choose one.
+            disabledOptions.contextDisabled = false
         }
 
         self.disabledFields = disabledOptions
@@ -259,6 +262,8 @@ extension ComposeMessageOptions {
         self.disabledFields = disabledOptions
         self.fieldContents = fieldContents
         self.messageType = .reply(conversation: conversation, message: message)
+        // The conversation knows its people also when it belongs to no course.
+        self.extras.alwaysShowRecipients = true
     }
 
     private func initForReplyAll(conversation: Conversation, message: ConversationMessage? = nil) {
@@ -296,6 +301,8 @@ extension ComposeMessageOptions {
         self.disabledFields = disabledOptions
         self.fieldContents = fieldContents
         self.messageType = .replyAll(conversation: conversation, message: message)
+        // The conversation knows its people also when it belongs to no course.
+        self.extras.alwaysShowRecipients = true
     }
 }
 

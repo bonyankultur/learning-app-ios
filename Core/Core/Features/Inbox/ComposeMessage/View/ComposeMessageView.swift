@@ -110,8 +110,10 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                     focusedInput = nil
                 }
             separator
-            courseView
-            separator
+            if model.isCourseVisible {
+                courseView
+                separator
+            }
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
                     propertiesView
@@ -278,24 +280,28 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         .accessibilitySortPriority(1)
                 }
 
-                TextField("", text: $model.textRecipientSearch, prompt: toPromptText)
-                    .font(.regular16)
-                    .focused($focusedInput, equals: .search)
-                    .foregroundColor(.textDark)
-                    .frame(minHeight: 50)
-                    .frame(maxHeight: .infinity, alignment: .center)
-                    .padding(.leading, 5)
-                    .accessibilityHidden(false)
-                    .accessibilityLabel(Text("Search for recipients", bundle: .core))
-                    .accessibilityAddTraits(.isSearchField)
-                    .readingFrame { frame in
-                        searchTextFieldHeight = frame.height - 5
-                    }
+                if model.isCourseVisible {
+                    TextField("", text: $model.textRecipientSearch, prompt: toPromptText)
+                        .font(.regular16)
+                        .focused($focusedInput, equals: .search)
+                        .foregroundColor(.textDark)
+                        .frame(minHeight: 50)
+                        .frame(maxHeight: .infinity, alignment: .center)
+                        .padding(.leading, 5)
+                        .accessibilityHidden(false)
+                        .accessibilityLabel(Text("Search for recipients", bundle: .core))
+                        .accessibilityAddTraits(.isSearchField)
+                        .readingFrame { frame in
+                            searchTextFieldHeight = frame.height - 5
+                        }
+                }
             }
             Spacer()
 
-            addRecipientButton
-                .frame(maxHeight: .infinity, alignment: .top)
+            if model.isCourseVisible {
+                addRecipientButton
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
         }
         .animation(.easeInOut, value: model.recipients.isEmpty)
         .accessibilityElement(children: .contain)
@@ -320,9 +326,10 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
 
     private var recipientsView: some View {
         WrappingHStack(models: model.recipients) { recipient in
-            RecipientPillView(recipient: recipient, removeDidTap: { recipient in
+            // Without the search a person who is removed could not come back.
+            RecipientPillView(recipient: recipient, removeDidTap: model.isCourseVisible ? { recipient in
                 model.didRemoveRecipient.accept(recipient)
-            })
+            } : nil)
         }
         .readingFrame { frame in
             recipientViewHeight = frame.height

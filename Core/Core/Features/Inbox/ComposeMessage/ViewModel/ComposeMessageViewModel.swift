@@ -59,6 +59,12 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private(set) var alwaysShowRecipients: Bool = false
 
+    /// False for an answer in a conversation that belongs to no course. An empty row that is locked says nothing, and without a course
+    /// there are no other people to choose.
+    var isCourseVisible: Bool {
+        selectedContext != nil || !isContextDisabled
+    }
+
     // MARK: - Inputs
     public let didTapSend = PassthroughRelay<WeakViewController>()
     public let didTapCancel = PassthroughRelay<WeakViewController>()
@@ -462,8 +468,8 @@ final class ComposeMessageViewModel: ObservableObject {
         }
     }
 
-    private func messageParameters() -> MessageParameters? {
-        guard let context = selectedContext else { return nil }
+    /// A conversation can belong to no course. Canvas needs none for an answer, and if it refuses a message, the person hears it.
+    private func messageParameters() -> MessageParameters {
         let recipientIDs = Array(Set(recipients.flatMap { $0.ids }))
 
         // Canvas refuses a message without a text, also if it has a file, and spaces are no text for it. The button to send is active
@@ -494,7 +500,7 @@ final class ComposeMessageViewModel: ObservableObject {
             body: body,
             recipientIDs: recipientIDs,
             attachmentIDs: attachments.compactMap { $0.id },
-            context: context.context,
+            context: selectedContext?.context,
             conversationID: conversation?.id,
             bulkMessage: bulkMessage,
             includedMessages: includedMessages.map { $0.id }
@@ -524,8 +530,8 @@ final class ComposeMessageViewModel: ObservableObject {
 
         didTapSend
             .compactMap { [weak self] viewController -> (WeakViewController, MessageParameters, ComposeMessageOptions.MessageType)? in
-                guard let self = self, let params = messageParameters() else { return nil }
-                return (viewController, params, messageType)
+                guard let self else { return nil }
+                return (viewController, messageParameters(), messageType)
             }
             .handleEvents(receiveOutput: { [weak self] (viewController, _, _) in
                 self?.state = .loading
