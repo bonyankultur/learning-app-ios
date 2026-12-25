@@ -26,8 +26,6 @@ import ParentKit
 import WidgetKit
 
 enum LoginError: Error {
-    case loggedOut
-    case unauthorized
     /// The server did not let the parent in as the child.
     case childViewRefused
 }
@@ -345,31 +343,19 @@ extension StudentAppDelegate {
         }
     }
 
+    /// No error here logs a person out. If the server refuses the login, the person is asked to log in again.
     private func mapSetupError(error: Error, session: LoginSession) -> Error {
+        guard session.isChildView else { return error }
         let err = error as NSError
-        if session.isChildView {
-            if case .unauthorized? = error as? APIError { return LoginError.childViewRefused }
-            if err.domain == NSError.Constants.domain, err.code == HttpError.unauthorized { return LoginError.childViewRefused }
-            return error
-        }
-        guard session.isEnded(by: error) else { return error }
-        userDidLogout(session: session)
-        return LoginError.unauthorized
+        if case .unauthorized? = error as? APIError { return LoginError.childViewRefused }
+        if err.domain == NSError.Constants.domain, err.code == HttpError.unauthorized { return LoginError.childViewRefused }
+        return error
     }
 
     private func showErrorAlert(error: Error, session: LoginSession) {
         if case LoginError.childViewRefused = error {
             SchoolTelemetry.loginFailed(.setup, reason: .refused)
             ChildAccessCheck.shared.verify(session, mustLeave: true)
-        } else if error is LoginError {
-            SchoolTelemetry.loginFailed(.setup, reason: .sessionEnded)
-            environment.router.setRootViewController(
-                isLoginTransition: false,
-                viewController: LoginNavigationController.create(
-                    loginDelegate: self,
-                    app: .student
-                )
-            )
         } else {
             SchoolTelemetry.loginFailed(.setup, error: error)
             UIAlertController.showLoginErrorAlert(

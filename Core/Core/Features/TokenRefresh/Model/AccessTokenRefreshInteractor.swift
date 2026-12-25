@@ -26,15 +26,22 @@ class AccessTokenRefreshInteractor {
     }
 
     func refreshAccessToken(api: API) -> AnyPublisher<LoginSession, TokenError> {
+        guard let oldLoginSession = api.loginSession else {
+            return Fail(
+                outputType: LoginSession.self,
+                failure: TokenError.unknownError
+            )
+            .eraseToAnyPublisher()
+        }
+        // Nothing can renew such a login, so the person must log in again. The account and its unsent work stay.
         guard
-            let oldLoginSession = api.loginSession,
             let refreshToken = oldLoginSession.refreshToken,
             let clientID = oldLoginSession.clientID,
             let clientSecret = oldLoginSession.clientSecret
         else {
             return Fail(
                 outputType: LoginSession.self,
-                failure: TokenError.unknownError
+                failure: TokenError.expiredRefreshToken
             )
             .eraseToAnyPublisher()
         }

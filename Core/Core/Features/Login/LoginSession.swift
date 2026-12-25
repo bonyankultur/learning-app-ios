@@ -180,17 +180,6 @@ public struct LoginSession: Codable, Hashable {
         )
     }
 
-    /// Tells if this error is the end of the login, so that the account must leave the phone.
-    ///
-    /// With a refresh token it never is. If the server refuses that token too, `TokenRefreshInteractor` asks the person to log in
-    /// again. Else the renewal has failed for another reason, for example a gap in the network, and the next try can go well.
-    public func isEnded(by error: Error) -> Bool {
-        guard refreshToken == nil else { return false }
-        if case .unauthorized? = error as? APIError { return true }
-        let error = error as NSError
-        return error.domain == NSError.Constants.domain && error.code == HttpError.unauthorized
-    }
-
     // MARK: - Persistence into keychain
 
     public enum Key: String, CaseIterable {
