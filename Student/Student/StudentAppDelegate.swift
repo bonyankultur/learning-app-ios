@@ -842,7 +842,9 @@ extension StudentAppDelegate: LoginDelegate {
         CoreWebView.stopCookieKeepAlive()
     }
 
-    func userDidLogout(session: LoginSession) {
+    func userDidLogout(session knownLogin: LoginSession) {
+        // Only the newest login can end itself on the server, together with the notices for this phone.
+        let session = LoginSession.sessions.first { $0 == knownLogin } ?? knownLogin
         // The child's view uses the parent's key. A logout would delete it on the server, and the parent with it.
         if session.isChildView, session.original() != nil {
             return stopActing(as: session)

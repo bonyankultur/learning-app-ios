@@ -47,6 +47,8 @@ open class AppEnvironment {
     public var router: Router
     public var currentSession: LoginSession? {
         didSet {
+            // A renewed login of the same person, and the one after the question to log in again, count from now on.
+            if let currentSession, currentSession == sessionOpenedByPerson { sessionOpenedByPerson = currentSession }
             guard currentSession?.uniqueID != oldValue?.uniqueID else { return }
             keptForPerson.removeAll()
             #if TEST_MENU
