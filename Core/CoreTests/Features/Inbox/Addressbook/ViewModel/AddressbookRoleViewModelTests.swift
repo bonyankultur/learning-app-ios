@@ -97,6 +97,27 @@ class AddressbookRoleViewModelTests: CoreTestCase {
         XCTAssertFalse(testee.isAllRecipientButtonVisible)
     }
 
+    func test_groups_shouldBeFoundByTheirName() {
+        let group1 = Recipient(groupID: "7", name: "group 7", pupilIDs: ["2"])
+        let group2 = Recipient(groupID: "8", name: "group 8", pupilIDs: ["2", "3"])
+        let count = testee.listCount
+
+        // WHEN
+        mockInteractor.groups.send([group1, group2])
+        // THEN
+        XCTAssertEqual(testee.groups, [group1, group2])
+        XCTAssertEqual(testee.listCount, count + 2)
+        XCTAssertEqual(testee.countText(of: group1), "1 student")
+        XCTAssertEqual(testee.countText(of: group2), "2 students")
+
+        // WHEN
+        testee.searchText.value = "Group 8"
+        // THEN
+        XCTAssertEqual(testee.groups, [group2])
+        XCTAssertEqual(testee.recipients, [])
+        XCTAssertEqual(testee.listCount, 1)
+    }
+
     func testListCount() {
         let recipients: [SearchRecipient] = [
             .save(.make(id: "1", name: "T01", common_courses: ["Course 1": ["TeacherEnrollment"]]), filter: "", in: databaseClient),
@@ -127,6 +148,7 @@ private class AddressbookInteractorMock: AddressbookInteractor {
     public var state = CurrentValueSubject<StoreState, Never>(.data)
     public var recipients: CurrentValueSubject<[SearchRecipient], Never>
     public var canSelectAllRecipient = CurrentValueSubject<Bool, Never>(false)
+    let groups = CurrentValueSubject<[Recipient], Never>([])
     public private(set) var isRefreshCalled = false
 
     public init(env: AppEnvironment) {

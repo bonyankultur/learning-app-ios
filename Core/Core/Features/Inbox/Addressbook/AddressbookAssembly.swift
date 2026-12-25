@@ -46,11 +46,16 @@ public enum AddressBookAssembly {
     public static func makeAddressbookRoleViewController(
         recipientContext: RecipientContext,
         teacherOnly: Bool,
+        canChooseGroups: Bool,
         didSelectRecipient: PassthroughRelay<Recipient>,
         selectedRecipients: CurrentValueSubject<[Recipient], Never>,
         env: AppEnvironment
     ) -> UIViewController {
-        let interactor = AddressbookInteractorLive(env: env, recipientContext: recipientContext)
+        let interactor = AddressbookInteractorLive(
+            env: env,
+            recipientContext: recipientContext,
+            groupInteractor: canChooseGroups ? GroupReceiversInteractorLive(env: env) : nil
+        )
         let viewModel = AddressbookRoleViewModel(
             env: env,
             router: env.router,

@@ -19,6 +19,7 @@
 import Combine
 import CombineSchedulers
 import Foundation
+import UIKit
 
 /// The guardians of the pupils to whom a teacher writes: who gets the message, and what the teacher sees of them.
 final class FamilyReceiversViewModel: ObservableObject {
@@ -39,6 +40,9 @@ final class FamilyReceiversViewModel: ObservableObject {
     /// The teacher wants to take the last one away, and the child can be without a login.
     @Published var guardianToConfirm: Recipient?
 
+    /// The teacher has pressed "Send", and nobody was in the group.
+    @Published private var didFindNobody = false
+
     /// By the ID of the pupil. The draft keeps it.
     private(set) var removedGuardianIDs: [String: [String]]
 
@@ -46,6 +50,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     /// Who has a pill of the own.
     private var chosenIDs = Set<String>()
     private let didTapRetry = PassthroughSubject<Void, Never>()
+    private let didRead = PassthroughSubject<Void, Never>()
     private var subscriptions = Set<AnyCancellable>()
 
     /// - parameters:
@@ -93,6 +98,7 @@ final class FamilyReceiversViewModel: ObservableObject {
             receivers = nil
             state = .notNeeded
         }
+        didRead.send()
     }
 
     private func update() {
@@ -106,7 +112,9 @@ final class FamilyReceiversViewModel: ObservableObject {
         }
         self.receivers = receivers
         if let openedFamily { self.openedFamily = receivers.families.first { $0.pupil == openedFamily.pupil } }
-        state = receivers.families.isEmpty ? .notNeeded : .ready
+        // A group can have lost all its pupils. Then nobody gets the message, and not those who were in it before.
+        state = receivers.families.isEmpty && receivers.pupilIDsByGroup.isEmpty ? .notNeeded : .ready
+        if !hasOnlyEmptyGroups { didFindNobody = false }
     }
 
     // MARK: - Outputs
@@ -129,7 +137,7 @@ final class FamilyReceiversViewModel: ObservableObject {
         switch state {
         case .notNeeded: isOutsideCourse
         case .loading, .failed: true
-        case .ready: unreachableText != nil || maybeUnreadText != nil
+        case .ready: unreachableText != nil || maybeUnreadText != nil || emptyGroupText != nil
         }
     }
 
@@ -165,7 +173,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     }
 
     func family(of recipient: Recipient) -> PupilFamily? {
-        guard recipient.ids.count == 1 else { return nil }
+        guard recipient.groupID == nil, recipient.ids.count == 1 else { return nil }
         return receivers?.families.first { $0.pupil.ids == recipient.ids }
     }
 
@@ -177,7 +185,8 @@ final class FamilyReceiversViewModel: ObservableObject {
                 ? recipient.displayName
                 : String(localized: "\(recipient.displayName) + \(count) guardians", bundle: .core, comment: "A student, and how many guardians")
         }
-        let hasGuardians = receivers?.families.contains { recipient.ids.contains($0.pupil.ids.first ?? "") && !$0.guardians.isEmpty } == true
+        let ids = recipient.groupID.flatMap { receivers?.pupilIDsByGroup[$0] } ?? recipient.ids
+        let hasGuardians = receivers?.families.contains { ids.contains($0.pupil.ids.first ?? "") && !$0.guardians.isEmpty } == true
         return hasGuardians
             ? String(localized: "\(recipient.displayName) and their guardians", bundle: .core, comment: "All students and their guardians")
             : recipient.displayName
@@ -187,6 +196,33 @@ final class FamilyReceiversViewModel: ObservableObject {
 
     func retry() {
         didTapRetry.send()
+    }
+
+    /// Who is in the chosen groups can change while the teacher writes.
+    var hasGroups: Bool { receivers?.pupilIDsByGroup.isEmpty == false }
+
+    /// The button to send stays active then, because only a press says why nothing goes out.
+    var hasOnlyEmptyGroups: Bool {
+        state == .ready && hasGroups && receivers?.families.isEmpty == true && targets.isEmpty
+    }
+
+    var emptyGroupText: String? {
+        didFindNobody && hasOnlyEmptyGroups
+            ? String(localized: "The message was not sent. There are no students in the group right now.", bundle: .core)
+            : nil
+    }
+
+    func didNotSendToEmptyGroup() {
+        didFindNobody = true
+        if let emptyGroupText { UIAccessibility.announce(emptyGroupText) }
+    }
+
+    /// - parameters:
+    ///   - next: Runs when `isReadyToSend` has the answer. It does not run any more if the caller drops the returned value.
+    func readAgain(then next: @escaping () -> Void) -> AnyCancellable {
+        let reading = didRead.first().sink(receiveValue: next)
+        didTapRetry.send()
+        return reading
     }
 
     func removeButtonDidTap(_ guardian: Recipient) {

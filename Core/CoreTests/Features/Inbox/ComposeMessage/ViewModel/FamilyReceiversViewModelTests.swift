@@ -107,6 +107,68 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.targets, [])
     }
 
+    // MARK: - Groups
+
+    func test_state_whenAGroupHasNoPupilsAnyMore_shouldNotSendToThoseOfBefore() {
+        interactor.result = .success(FamilyReceivers(families: [], teachers: [], others: [], pupilIDsByGroup: ["7": []]))
+
+        recipients.send([makeGroup(["1", "2"])])
+
+        XCTAssertEqual(testee.state, .ready)
+        XCTAssertEqual(testee.isReadyToSend, false)
+        XCTAssertEqual(testee.hasOnlyEmptyGroups, true)
+        // The teacher has not pressed anything yet
+        XCTAssertNil(testee.emptyGroupText)
+        XCTAssertEqual(testee.hasStatus, false)
+    }
+
+    func test_emptyGroupText_shouldGoWithTheGroup() {
+        interactor.result = .success(FamilyReceivers(families: [], teachers: [], others: [], pupilIDsByGroup: ["7": []]))
+        recipients.send([makeGroup(["1"])])
+
+        // WHEN
+        testee.didNotSendToEmptyGroup()
+        // THEN
+        XCTAssertEqual(testee.emptyGroupText, "The message was not sent. There are no students in the group right now.")
+        XCTAssertEqual(testee.hasStatus, true)
+
+        // WHEN the teacher takes another receiver
+        interactor.result = .success(makeReceivers([makeFamily(guardians: [])]))
+        recipients.send([testData.pupil1])
+        // THEN
+        XCTAssertNil(testee.emptyGroupText)
+    }
+
+    func test_readAgain_shouldAnswerWhenTheNewReceiversAreThere() {
+        interactor.result = .success(makeReceivers([makeFamily(guardians: [testData.guardian4])]))
+        recipients.send([makeGroup(["1"])])
+        var targets: [[String]]?
+
+        // WHEN another pupil is in the group now
+        interactor.result = .success(makeReceivers([makeFamily(testData.pupil2, guardians: [testData.guardian5])]))
+        let reading = testee.readAgain { [testee] in targets = testee?.targets.map(\.receiverIDs) }
+        // THEN
+        XCTAssertEqual(targets, [["2", "5"]])
+        reading.cancel()
+    }
+
+    func test_pillText_withAGroup() {
+        let group = makeGroup(["1"])
+        interactor.result = .success(FamilyReceivers(
+            families: [makeFamily(testData.pupil2, guardians: [testData.guardian5])],
+            teachers: [],
+            others: [],
+            pupilIDsByGroup: ["7": ["2"]]
+        ))
+
+        recipients.send([group])
+
+        XCTAssertEqual(testee.pillText(for: group), "group 7 and their guardians")
+        // One pupil in it does not make it a pupil
+        XCTAssertNil(testee.family(of: makeGroup(["2"])))
+        XCTAssertEqual(testee.hasGroups, true)
+    }
+
     // MARK: - Guardians
 
     func test_remove_whenThePupilHasALogin() {
@@ -248,6 +310,10 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private func makeGroup(_ pupilIDs: [String]) -> Recipient {
+        Recipient(groupID: "7", name: "group 7", pupilIDs: pupilIDs)
+    }
 
     private func open(_ family: PupilFamily) {
         interactor.result = .success(makeReceivers([family]))

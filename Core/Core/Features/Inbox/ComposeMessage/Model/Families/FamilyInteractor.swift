@@ -41,7 +41,10 @@ struct FamilyInteractorLive: FamilyInteractor {
                         .setFailureType(to: Error.self)
                         .eraseToAnyPublisher()
                 }
-                return receivers(for: recipients, inCourse: course)
+                return withMembersOfNow(recipients)
+                    .receive(on: DispatchQueue.main)
+                    .flatMap { receivers(for: $0, inCourse: course) }
+                    .eraseToAnyPublisher()
             }
             .receive(on: DispatchQueue.main)
             .eraseToAnyPublisher()
@@ -64,12 +67,31 @@ struct FamilyInteractorLive: FamilyInteractor {
             .eraseToAnyPublisher()
     }
 
+    /// Between the choice and the send, a pupil can have left a group.
+    private func withMembersOfNow(_ recipients: [Recipient]) -> AnyPublisher<[Recipient], Error> {
+        let groupIDs = recipients.compactMap(\.groupID)
+        guard !groupIDs.isEmpty else { return Just(recipients).setFailureType(to: Error.self).eraseToAnyPublisher() }
+        return groupIDs.publisher
+            .setFailureType(to: Error.self)
+            .flatMap(maxPublishers: .max(6)) { groupID in env.api.memberIDs(ofGroup: groupID).map { (groupID, $0) } }
+            .collect()
+            .map { members in
+                let members = Dictionary(members, uniquingKeysWith: { first, _ in first })
+                return recipients.map { recipient in
+                    guard let groupID = recipient.groupID else { return recipient }
+                    return Recipient(groupID: groupID, name: recipient.displayName, pupilIDs: members[groupID] ?? [])
+                }
+            }
+            .eraseToAnyPublisher()
+    }
+
     private func receivers(for recipients: [Recipient], inCourse course: Context) -> AnyPublisher<FamilyReceivers, Error> {
         let api = env.api
         let userID = env.currentSession?.userID ?? ""
         // One of the receivers can be all pupils, or all people of the course.
         let chosenIDs = Set(recipients.flatMap(\.ids))
-        if areKnownAsNoPupils(chosenIDs, in: course) {
+        let hasGroups = recipients.contains { $0.groupID != nil }
+        if !hasGroups, areKnownAsNoPupils(chosenIDs, in: course) {
             return Just(FamilyReceivers(families: [], teachers: [], others: recipients)).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
 
@@ -82,7 +104,9 @@ struct FamilyInteractorLive: FamilyInteractor {
                 let teacherIDs = Set(teachers.body.map(\.id.value))
                 let pupils = pupils.body.filter { chosenIDs.contains($0.id.value) }
                 guard !pupils.isEmpty else {
-                    return Just(Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false))
+                    var receivers = Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false)
+                    if hasGroups { receivers.course = course }
+                    return Just(receivers)
                         .setFailureType(to: Error.self)
                         .eraseToAnyPublisher()
                 }
@@ -133,7 +157,7 @@ struct FamilyInteractorLive: FamilyInteractor {
         let families = pupils.map { pupil in
             PupilFamily(
                 // The chosen one has the picture.
-                pupil: recipients.first { $0.ids == [pupil.id.value] } ?? Recipient(id: pupil.id.value, name: pupil.name, avatarURL: nil),
+                pupil: recipients.first { $0.groupID == nil && $0.ids == [pupil.id.value] } ?? Recipient(id: pupil.id.value, name: pupil.name, avatarURL: nil),
                 guardians: guardians
                     .filter { $0.pupilIDs.contains(pupil.id.value) }
                     .map { Recipient(id: $0.id.value, name: $0.name, avatarURL: nil) },
@@ -143,16 +167,20 @@ struct FamilyInteractorLive: FamilyInteractor {
         // A guardian who is chosen beside the own child gets the message of the family, and not one more.
         let familyIDs = Set(families.flatMap(\.receiverIDs))
         let part = { (isIncluded: (String) -> Bool) in
-            recipients.compactMap { recipient -> Recipient? in
+            // Of a group, only the pupils of the course get the message.
+            recipients.filter { $0.groupID == nil }.compactMap { recipient -> Recipient? in
                 let ids = recipient.ids.filter { !familyIDs.contains($0) && isIncluded($0) }
                 if ids.isEmpty { return nil }
                 return ids == recipient.ids ? recipient : Recipient(ids: ids, name: recipient.displayName, avatarURL: recipient.avatarURL)
             }
         }
+        let pupilIDs = Set(pupils.map(\.id.value))
+        let groups = recipients.compactMap { recipient in recipient.groupID.map { ($0, recipient.ids.filter(pupilIDs.contains)) } }
         return FamilyReceivers(
             families: families,
             teachers: part { teacherIDs.contains($0) },
-            others: part { !teacherIDs.contains($0) }
+            others: part { !teacherIDs.contains($0) },
+            pupilIDsByGroup: Dictionary(groups, uniquingKeysWith: { first, _ in first })
         )
     }
 }

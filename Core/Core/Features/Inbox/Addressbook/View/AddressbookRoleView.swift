@@ -92,7 +92,9 @@ struct AddressbookRoleView: View, ScreenViewTrackable {
                 ForEach(viewModel.roles, id: \.self) { role in
                     roleRow(role)
                 }
+                groupsView
             } else {
+                groupsView
                 ForEach(viewModel.recipients, id: \.self) { user in
                     recipientRow(user)
                 }
@@ -100,6 +102,50 @@ struct AddressbookRoleView: View, ScreenViewTrackable {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String.format(accessibilityListCount: viewModel.listCount))
+    }
+
+    @ViewBuilder
+    private var groupsView: some View {
+        if !viewModel.groups.isEmpty {
+            AUI.ListSectionHeader(title: String(localized: "Groups", bundle: .core), itemCount: viewModel.groups.count)
+            ForEach(viewModel.groups, id: \.self) { group in
+                groupRow(group)
+            }
+        }
+    }
+
+    private func groupRow(_ group: Recipient) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                viewModel.didTapRecipient.send(group)
+            } label: {
+                HStack(alignment: .center, spacing: 16) {
+                    Avatar(name: group.displayName, url: nil, size: 36, isAccessible: false)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(group.displayName)
+                            .font(.regular16)
+                            .foregroundColor(.textDarkest)
+                            .lineLimit(1)
+                        Text(viewModel.countText(of: group))
+                            .font(.regular14)
+                            .foregroundColor(.textDark)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Spacer()
+                    Image.checkSolid
+                        .resizable()
+                        .foregroundColor(.textDarkest)
+                        .frame(width: 24, height: 24)
+                        .padding(.horizontal, 12)
+                        .accessibilityLabel(Text("Selected", bundle: .core))
+                        .hidden(!viewModel.selectedRecipients.contains(group))
+                }
+            }
+            .padding(16)
+            .accessibilityIdentifier("Inbox.addRecipient.group.\(group.groupID ?? "")")
+            separator
+        }
     }
 
     private func recipientRow(_ recipient: Recipient) -> some View {

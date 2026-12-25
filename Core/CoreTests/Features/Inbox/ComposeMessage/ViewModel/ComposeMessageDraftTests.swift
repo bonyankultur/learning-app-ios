@@ -37,6 +37,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
     private var store: MessageDraftStore!
     private var watcher: MessageDraftWatcher!
     private let familyInteractor = FamilyInteractorStub()
+    private let groupInteractor = GroupReceiversInteractorMock()
     private let sendCenter = FamilySendCenter()
     private var root: URL { workingDirectory.appendingPathComponent("ComposeMessageDraftTests", isDirectory: true) }
 
@@ -752,6 +753,130 @@ final class ComposeMessageDraftTests: CoreTestCase {
         }
         XCTAssertEqual(interactor.sendCount, receiverIDs.count)
         XCTAssertEqual(waitingDrafts.count, 0)
+    func test_group_shouldBeReadAgainBeforeTheMessageGoesOut() {
+        openPageOfTeacherWithAGroup(of: ["2", "3"])
+
+        // WHEN the pupil 2 leaves the group before the teacher sends
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["3"])
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["3"])
+        interactor.answer(nil)
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_group_whenItCannotBeReadAgain_shouldSendNothingAndKeepTheText() {
+        openPageOfTeacherWithAGroup(of: ["2", "3"])
+
+        // WHEN
+        familyInteractor.receivers = nil
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.families.state, .failed)
+        XCTAssertEqual(testee.bodyText, testData.text)
+
+        // WHEN the server answers again
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["2", "3"])
+        testee.families.retry()
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
+    }
+
+    func test_group_whenAPupilWhoCannotBeReachedHasJoined_shouldStopOnce() {
+        openPageOfTeacherWithAGroup(of: ["2"])
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["2"])
+        familyInteractor.receivers?.families.append(PupilFamily(pupil: .init(id: "3", name: "name 3", avatarURL: nil), guardians: [], hasLogin: false))
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isSending, false)
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+        XCTAssertEqual(testee.families.unreachableText, "There is no guardian for name 3. The message is not sent to the student.")
+
+        // WHEN the teacher has seen it
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
+    }
+
+    func test_group_whenAllPupilsHaveLeftIt_shouldSendNothing() {
+        openPageOfTeacherWithAGroup(of: ["2", "3"])
+
+        familyInteractor.receivers = makeReceivers(ofGroupWith: [])
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isSending, false)
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+        XCTAssertEqual(testee.families.emptyGroupText, "The message was not sent. There are no students in the group right now.")
+        XCTAssertEqual(testee.bodyText, testData.text)
+
+        // WHEN a pupil is in it again
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["2"])
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertNil(testee.families.emptyGroupText)
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
+    }
+
+    func test_group_whenAllPupilsHaveLeftItAndAnotherPupilIsChosen_shouldGoToTheOther() {
+        openPageOfTeacherWithAGroup(of: ["2", "3"])
+
+        familyInteractor.receivers = FamilyReceivers(
+            families: [PupilFamily(pupil: .init(id: "4", name: "name 4", avatarURL: nil), guardians: [], hasLogin: true)],
+            teachers: [],
+            others: [],
+            pupilIDsByGroup: ["7": []]
+        )
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["4"])
+        XCTAssertNil(testee.families.emptyGroupText)
+    }
+
+    func test_group_whenTheTeacherOpensTheDraftAgain_shouldStayAGroup() {
+        openPageOfTeacherWithAGroup(of: ["2", "3"])
+        leaveTheApp()
+
+        openWaitingDraft()
+
+        XCTAssertEqual(testee.recipients.map(\.groupID), ["7"])
+        XCTAssertEqual(testee.families.hasGroups, true)
+    }
+
+    func test_search_shouldFindAGroupOnlyWhereTheTeacherCanChooseOne() {
+        environment.app = .teacher
+        groupInteractor.groups = [Recipient(groupID: "7", name: "group 7", pupilIDs: ["2"])]
+        let contents = DefaultMessageFieldContents(selectedContext: .init(name: "some name", context: .course("42")))
+
+        // WHEN
+        open(.init(fieldsContents: contents))
+        testee.textRecipientSearch = "GROUP"
+        // THEN
+        XCTAssertEqual(testee.searchedRecipients.map(\.groupID), ["7"])
+
+        // WHEN the teacher has chosen it and searches again
+        testee.textRecipientSearch = ""
+        testee.didSelectRecipient.accept(groupInteractor.groups[0])
+        testee.textRecipientSearch = "group"
+        // THEN
+        XCTAssertEqual(testee.recipients.map(\.groupID), ["7"])
+        XCTAssertEqual(testee.searchedRecipients, [])
+
+        // WHEN the person is a pupil
+        environment.app = .student
+        groupInteractor.askCount = 0
+        open(.init(fieldsContents: contents))
+        testee.textRecipientSearch = "group"
+        // THEN
+        XCTAssertEqual(groupInteractor.askCount, 0)
+        XCTAssertEqual(testee.searchedRecipients.contains { $0.groupID != nil }, false)
     }
 
     func test_send_whenTheGuardiansAreMissing_shouldNotGoOutThroughAnOlderQuestion() {
@@ -887,6 +1012,23 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.sendCount, 1)
         XCTAssertEqual(waitingDrafts.count, 0)
         XCTAssertEqual(sendCenter.isRunning(id), false)
+    }
+
+    private func openPageOfTeacherWithAGroup(of pupilIDs: [String]) {
+        environment.app = .teacher
+        familyInteractor.receivers = makeReceivers(ofGroupWith: pupilIDs)
+        open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
+        write()
+        testee.selectedRecipients.send([Recipient(groupID: "7", name: "group 7", pupilIDs: pupilIDs)])
+    }
+
+    private func makeReceivers(ofGroupWith pupilIDs: [String]) -> FamilyReceivers {
+        FamilyReceivers(
+            families: pupilIDs.map { PupilFamily(pupil: .init(id: $0, name: "name \($0)", avatarURL: nil), guardians: [], hasLogin: true) },
+            teachers: [],
+            others: [],
+            pupilIDsByGroup: ["7": pupilIDs]
+        )
     }
 
     private func openPageOfTeacherWithTwoFamilies(timeUntilSlow: TimeInterval = 10) {
@@ -1536,6 +1678,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
             sendCenter: sendCenter,
             timeUntilSlow: timeUntilSlow,
             familyInteractor: familyInteractor,
+            groupInteractor: groupInteractor,
             playSuccess: {}
         )
     }
@@ -1652,6 +1795,16 @@ private final class DraftInteractorMock: ComposeMessageInteractor {
     func addFile(file: File) {}
     func retry(file: File, copy: URL?) { retriedCopy = copy }
     func removeFile(file: File) { removedFiles.append(file) }
+}
+
+private final class GroupReceiversInteractorMock: GroupReceiversInteractor {
+    var groups: [Recipient] = []
+    var askCount = 0
+
+    func groups(in context: Context?) -> AnyPublisher<[Recipient], Never> {
+        askCount += 1
+        return Just(groups).eraseToAnyPublisher()
+    }
 }
 
 private final class FamilyInteractorStub: FamilyInteractor {

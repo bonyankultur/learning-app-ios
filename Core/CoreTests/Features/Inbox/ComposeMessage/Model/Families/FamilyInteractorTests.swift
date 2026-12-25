@@ -65,6 +65,36 @@ final class FamilyInteractorTests: CoreTestCase {
         XCTAssertEqual(receivers.others, [])
     }
 
+    // MARK: - Groups
+
+    func test_receivers_withAGroup_shouldHaveOneFamilyForEachPupil() {
+        // The pupils 2 and 3 have no login, and 9 is a teacher in the group
+        let receivers = makeReceivers(
+            for: [makeGroup(["1", "2", "3", "9"])],
+            guardians: [makeGuardian("4", of: ["1"]), makeGuardian("5", of: ["1"]), makeGuardian("6", of: ["2"])]
+        )
+
+        XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["1", "4", "5"], ["2", "6"]])
+        XCTAssertEqual(receivers.families.map(\.canBeReached), [true, true, false])
+        XCTAssertEqual(receivers.families.map(\.pupil.displayName), ["pupil 1", "pupil 2", "pupil 3"])
+        XCTAssertEqual(receivers.pupilIDsByGroup, ["7": ["1", "2", "3"]])
+    }
+
+    func test_receivers_whenAPupilIsChosenAloneAndInAGroup_shouldGetOneMessage() {
+        let receivers = makeReceivers(
+            for: [makeGroup(["1", "2"]), makeRecipient("1"), testData.teacher],
+            guardians: [makeGuardian("4", of: ["1", "2"])]
+        )
+
+        XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["1", "4"], ["2", "4"], ["9"]])
+    }
+
+    func test_receivers_whenOnePupilIsInTheGroup_shouldHaveTheNameOfThePupil() {
+        let receivers = makeReceivers(for: [makeGroup(["1"])], guardians: [])
+
+        XCTAssertEqual(receivers.families.map(\.pupil), [Recipient(id: "1", name: "pupil 1", avatarURL: nil)])
+    }
+
     // MARK: - One conversation for each family
 
     func test_targets_withOnePupil_shouldHaveTheTeachersInTheSameConversation() {
@@ -250,7 +280,64 @@ final class FamilyInteractorTests: CoreTestCase {
         }
     }
 
+    func test_live_whenAPupilHasLeftTheGroup_shouldBeWithoutThem() {
+        mockCourse(guardians: [makeGuardian("4", of: ["2"])], ofPupils: ["2"])
+        api.mock(GetGroupUsersRequest(groupID: "7", isActiveOnly: true), value: [.make(id: "2")])
+
+        // The teacher chose the group when 1 was in it
+        let receivers = FamilyInteractorLive(env: environment).receivers(for: [makeGroup(["1", "2"])], in: testData.course)
+
+        XCTAssertFirstValue(receivers) { receivers in
+            XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["2", "4"]])
+            XCTAssertEqual(receivers.targets.map(\.course), [self.testData.course])
+        }
+    }
+
+    func test_live_whenAPupilHasLeftTheGroupButIsChosenToo_shouldKeepThem() {
+        mockCourse(guardians: [], ofPupils: ["1", "2"])
+        api.mock(GetGroupUsersRequest(groupID: "7", isActiveOnly: true), value: [.make(id: "2")])
+
+        let receivers = FamilyInteractorLive(env: environment)
+            .receivers(for: [makeGroup(["1", "2"]), makeRecipient("1")], in: testData.course)
+
+        XCTAssertFirstValue(receivers) { receivers in
+            XCTAssertEqual(receivers.families.map(\.receiverIDs), [["1"], ["2"]])
+            XCTAssertEqual(receivers.pupilIDsByGroup, ["7": ["2"]])
+        }
+    }
+
+    func test_live_whenAllHaveLeftTheGroup_shouldHaveNoReceivers() {
+        mockCourse(guardians: [], ofPupils: [])
+        api.mock(GetGroupUsersRequest(groupID: "7", isActiveOnly: true), value: [])
+
+        XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: [makeGroup(["1"])], in: testData.course)) { receivers in
+            XCTAssertEqual(receivers.targets, [])
+            XCTAssertEqual(receivers.pupilIDsByGroup, ["7": []])
+        }
+    }
+
+    func test_live_whenTheGroupCannotBeRead_shouldFail() {
+        mockCourse(guardians: [], ofPupils: ["1"])
+        api.mock(GetGroupUsersRequest(groupID: "7", isActiveOnly: true), error: URLError(.timedOut))
+
+        XCTAssertFailure(FamilyInteractorLive(env: environment).receivers(for: [makeGroup(["1"]), makeRecipient("1")], in: testData.course))
+    }
+
     // MARK: - Private helpers
+
+    private func mockCourse(guardians: [APIGuardiansResponse.Guardian], ofPupils pupilIDs: [String]) {
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), value: [testData.pupil1, testData.pupil2])
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: [])
+        api.mock(GetLoginRightsRequest(course: testData.course), value: .init(view_user_logins: true, read_sis: true))
+        api.mock(
+            GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: pupilIDs),
+            value: makeResponse(guardians)
+        )
+    }
+
+    private func makeGroup(_ pupilIDs: [String]) -> Recipient {
+        Recipient(groupID: "7", name: "group 7", pupilIDs: pupilIDs)
+    }
 
     private func makeReceivers(
         for recipients: [Recipient],

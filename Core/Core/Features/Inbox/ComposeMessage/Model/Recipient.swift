@@ -23,41 +23,73 @@ public struct Recipient: Codable, Equatable, Hashable {
     public let displayName: String
     public let avatarURL: URL?
     public let ids: [String]
+    /// Set for a group of a course. `ids` are then the pupils who were in it when the teacher chose it. `FamilyInteractor` asks again who is in it.
+    let groupID: String?
 
     public init(id: String, name: String, avatarURL: URL?) {
         self.ids = [id]
+        self.groupID = nil
         self.displayName = name
         self.avatarURL = avatarURL
     }
 
     public init(ids: [String], name: String, avatarURL: URL?) {
         self.ids = ids
+        self.groupID = nil
         self.displayName = name
         self.avatarURL = avatarURL
     }
 
+    init(groupID: String, name: String, pupilIDs: [String]) {
+        self.ids = pupilIDs
+        self.groupID = groupID
+        self.displayName = name
+        self.avatarURL = nil
+    }
+
     public init(searchRecipient: SearchRecipient) {
         self.ids = [searchRecipient.id]
+        self.groupID = nil
         self.displayName = searchRecipient.displayName ?? searchRecipient.name
         self.avatarURL = searchRecipient.avatarURL
     }
 
     public init(searchRecipients: [SearchRecipient], displayName: String, avatarURL: URL? = nil) {
         self.ids = searchRecipients.map { $0.id }
+        self.groupID = nil
         self.displayName = displayName
         self.avatarURL = avatarURL
     }
 
     public init(conversationParticipant: ConversationParticipant) {
         self.ids = [conversationParticipant.id]
+        self.groupID = nil
         self.displayName = conversationParticipant.displayName
         self.avatarURL = conversationParticipant.avatarURL
     }
 
     public init(conversationParticipants: [ConversationParticipant], displayName: String, avatarURL: URL? = nil) {
         self.ids = conversationParticipants.map { $0.id }
+        self.groupID = nil
         self.displayName = displayName
         self.avatarURL = avatarURL
     }
 
+    // MARK: - Same receiver
+
+    /// A group stays the same one if a pupil comes or goes. Else a teacher could choose it two times.
+    public static func == (lhs: Recipient, rhs: Recipient) -> Bool {
+        if lhs.groupID != nil || rhs.groupID != nil { return lhs.groupID == rhs.groupID }
+        return lhs.ids == rhs.ids && lhs.displayName == rhs.displayName && lhs.avatarURL == rhs.avatarURL
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        if let groupID {
+            hasher.combine(groupID)
+        } else {
+            hasher.combine(ids)
+            hasher.combine(displayName)
+            hasher.combine(avatarURL)
+        }
+    }
 }

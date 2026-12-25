@@ -133,9 +133,12 @@ public struct GetGroupUsersRequest: APIRequestable {
     public typealias Response = [APIUser]
 
     let groupID: String
+    /// Canvas also names those who are inactive in the course or have completed it, if nobody asks it not to.
+    let isActiveOnly: Bool
 
-    public init(groupID: String) {
+    public init(groupID: String, isActiveOnly: Bool = false) {
         self.groupID = groupID
+        self.isActiveOnly = isActiveOnly
     }
 
     public var path: String {
@@ -143,11 +146,10 @@ public struct GetGroupUsersRequest: APIRequestable {
         return "\(context.pathComponent)/users"
     }
 
-    public let query: [APIQueryItem] = [
-        .array("include", [
-            "avatar_url"
-        ])
-    ]
+    public var query: [APIQueryItem] {
+        let include = APIQueryItem.array("include", ["avatar_url"])
+        return isActiveOnly ? [include, .bool("exclude_inactive", true), .perPage(100)] : [include]
+    }
 }
 
 // https://canvas.instructure.com/doc/api/groups.html#method.groups.show

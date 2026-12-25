@@ -34,6 +34,11 @@ class APIGroupTests: XCTestCase {
         XCTAssertEqual(GetGroupUsersRequest(groupID: "2").queryItems, [
             URLQueryItem(name: "include[]", value: "avatar_url")
         ])
+        XCTAssertEqual(GetGroupUsersRequest(groupID: "2", isActiveOnly: true).queryItems, [
+            URLQueryItem(name: "include[]", value: "avatar_url"),
+            URLQueryItem(name: "exclude_inactive", value: "1"),
+            URLQueryItem(name: "per_page", value: "100")
+        ])
     }
 
     func testGetGroupRequest() {

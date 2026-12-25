@@ -18,20 +18,32 @@
 
 import Combine
 
-public class AddressbookInteractorLive: AddressbookInteractor {
+class AddressbookInteractorLive: AddressbookInteractor {
     // MARK: - Outputs
 
     public var state = CurrentValueSubject<StoreState, Never>(.loading)
     public var recipients = CurrentValueSubject<[SearchRecipient], Never>([])
     public var canSelectAllRecipient = CurrentValueSubject<Bool, Never>(false)
+    let groups = CurrentValueSubject<[Recipient], Never>([])
 
     // MARK: - Private
 
     private var subscriptions = Set<AnyCancellable>()
     private let recipientStore: Store<GetSearchRecipients>
     private let permissionStore: Store<GetContextPermissions>
+    private let context: Context
+    private let groupInteractor: GroupReceiversInteractor?
 
-    public init(env: AppEnvironment, recipientContext: RecipientContext, teacherOnly: Bool = false) {
+    /// - parameters:
+    ///   - groupInteractor: Nil if the person cannot choose a group here.
+    init(
+        env: AppEnvironment,
+        recipientContext: RecipientContext,
+        teacherOnly: Bool = false,
+        groupInteractor: GroupReceiversInteractor? = nil
+    ) {
+        self.context = recipientContext.context
+        self.groupInteractor = groupInteractor
         self.recipientStore = env.subscribe(
             GetSearchRecipients(context: recipientContext.context, qualifier: teacherOnly ? .teachers : nil)
         )
@@ -58,9 +70,18 @@ public class AddressbookInteractorLive: AddressbookInteractor {
 
         recipientStore.exhaust()
         permissionStore.exhaust()
+        loadGroups()
+    }
+
+    private func loadGroups() {
+        groupInteractor?
+            .groups(in: context)
+            .sink { [groups] in groups.send($0) }
+            .store(in: &subscriptions)
     }
 
     public func refresh() -> Future<Void, Never> {
-        recipientStore.refreshWithFuture(force: true)
+        loadGroups()
+        return recipientStore.refreshWithFuture(force: true)
     }
 }

@@ -114,7 +114,7 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
         date = draft.changedAt.relativeDateOnlyString
         title = draft.content.subject.nilIfEmpty ?? String(localized: "[No Subject]", bundle: .core)
         message = draft.ownText
-        avatar = if let recipient = recipients.first, recipients.count == 1, recipient.ids.count == 1 {
+        avatar = if let recipient = recipients.first, recipients.count == 1, recipient.ids.count == 1, recipient.groupID == nil {
             .individual(name: recipient.displayName, profileImageURL: recipient.avatarURL)
         } else {
             .group
