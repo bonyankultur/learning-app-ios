@@ -208,13 +208,15 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             navigationItem.leftBarButtonItems = []
             navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Dismiss", bundle: .core), style: .plain, target: self, action: #selector(close))
             navigationItem.rightBarButtonItem?.accessibilityIdentifier = "FilePicker.closeButton"
-            let cancelButton = UIBarButtonItem(title: cancelButtonTitle, style: .plain, target: self, action: #selector(cancelClicked))
-            cancelButton.accessibilityIdentifier = "FilePicker.cancelButton"
-            let toolbarItems: [UIBarButtonItem] = progress == .handingIn ? [] : [
-                UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
-                cancelButton,
-                UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
-            ]
+            var toolbarItems = [makeProgressItem(), UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)]
+            if progress == .handingIn {
+                toolbarItems.insert(UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil), at: 0)
+            } else {
+                // Without a network, the system waits a long time with the upload of a file. So there must be a way out.
+                let cancelButton = UIBarButtonItem(title: cancelButtonTitle, style: .plain, target: self, action: #selector(deleteClicked))
+                cancelButton.accessibilityIdentifier = "FilePicker.cancelButton"
+                toolbarItems.append(cancelButton)
+            }
 
             setToolbarItems(toolbarItems, animated: true)
         } else if failed {
@@ -249,6 +251,25 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         }
     }
 
+    private func makeProgressItem() -> UIBarButtonItem {
+        let ring = CircleProgressView(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
+        NSLayoutConstraint.activate([
+            ring.widthAnchor.constraint(equalToConstant: 20),
+            ring.heightAnchor.constraint(equalToConstant: 20)
+        ])
+        let label = UILabel()
+        label.text = String(localized: "Submitting...", bundle: .core)
+        label.font = .scaledNamedFont(.medium16)
+        label.textColor = .textDarkest
+        let stack = UIStackView(arrangedSubviews: [ring, label])
+        stack.spacing = 8
+        stack.alignment = .center
+        stack.isAccessibilityElement = true
+        stack.accessibilityLabel = label.text
+        stack.accessibilityIdentifier = "FilePicker.progressLabel"
+        return UIBarButtonItem(customView: stack)
+    }
+
     @objc
     func close() {
         dismiss(animated: true, completion: nil)
@@ -261,6 +282,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
     @objc
     func deleteClicked() {
+        let wasUploading = shownProgress == .uploading
         let alert = UIAlertController(
             title: nil,
             message: String(localized: "Do you want to delete what is not handed in?", bundle: .core),
@@ -268,8 +290,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         )
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(String(localized: "Delete", bundle: .core), style: .destructive) { [weak self] _ in
-            // The app can have started to send the work while the question was open.
-            guard let self, files.contains(where: { $0.uploadError != nil }), !files.contains(where: { $0.isUploading }) else { return }
+            // While the question was open, the app can have started to send the work, or the server can have got it.
+            guard let self, !files.isEmpty, shownProgress == nil || (wasUploading && shownProgress == .uploading) else { return }
             cancelClicked()
         })
         env.router.show(alert, from: self, options: .modal())

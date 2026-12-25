@@ -52,6 +52,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     private var backgroundFileSubmissionAssembly: FileSubmissionAssembly?
 
     private var isSavedDataReady = false
+    private var backgroundUploadManager: UploadManager?
     private var isLearnerDashboardEnabledOnInstance: Bool = false
 
     private lazy var todoWidgetRouter = WidgetRouter.createTodoRouter()
@@ -136,6 +137,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         // If a debugger is attached to the app, the upload will fail with a `Could not communicate with background transfer service` error.
         if !testing {
             setupFileSubmissionAssemblyForBackgroundUploads(completion: nil)
+            environment.uploadManager.findStoppedHandIns()
         }
 
         unowned let unownedSelf = self
@@ -246,6 +248,8 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
                 }
             }
             manager.createSession()
+            // The system lets the session go when it has told all. The hand-in comes after that, and the manager must live until its answer.
+            backgroundUploadManager = manager
         }
     }
 

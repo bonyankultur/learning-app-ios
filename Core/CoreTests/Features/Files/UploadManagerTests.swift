@@ -434,6 +434,35 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertFalse(fileManager.fileExists(atPath: binaryURL.path))
     }
 
+    func testCleanupWhenServerHasTheWorkShouldDeleteItAlsoAfterAnError() throws {
+        let assignment = Assignment.save(
+            .make(id: ID("2"), submission: .make(attachments: [.make(id: "1")])),
+            in: context, updateSubmission: true, updateScoreStatistics: false
+        )
+        let file = try makeUploadedFile(of: currentSession)
+        file.taskID = nil
+        file.uploadError = "some error"
+        try context.save()
+
+        manager.cleanupDanglingFiles(assignment: assignment)
+
+        XCTAssertEqual((context.fetch() as [File]).filter { $0.batchID == "assignment-2" }, [])
+    }
+
+    func testCleanupWhenAnotherFileIsOnItsWayShouldChangeNothing() throws {
+        let assignment = Assignment.save(.make(id: ID("2")), in: context, updateSubmission: false, updateScoreStatistics: false)
+        let readyFile = try makeUploadedFile(of: currentSession)
+        readyFile.taskID = nil
+        let nextFile = try makeUploadedFile(of: currentSession)
+        nextFile.id = nil
+        try context.save()
+
+        manager.cleanupDanglingFiles(assignment: assignment)
+
+        XCTAssertEqual(readyFile.id, "1")
+        XCTAssertEqual(readyFile.uploadError, nil)
+    }
+
     func testFileUploadAnnouncementMapping() {
         let uploadedFile = File.save(.make(id: "uploadedID"), in: context)
         let failedFile = File.save(.make(id: "nil"), in: context)
