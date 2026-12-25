@@ -440,6 +440,30 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(uploadManager.uploadWasCalled, true)
     }
 
+    // MARK: - Nightly download
+
+    func test_nightlyDownload_shouldShowTheFileAndUploadNothing() throws {
+        environment.userDidLogin(session: currentSession)
+        makeTesteeWithDownload().contents = ["41": "content 41"]
+        let fileInCanvas = makeFileInCanvas(id: "41")
+
+        // WHEN the download has another account open
+        environment.userDidLogin(session: .make(userID: "some other id"), isSilent: true)
+        let file = try XCTUnwrap(testee.addFile(url: makeCopy()))
+        testee.addFile(file: fileInCanvas)
+        // THEN
+        let text = "This is not possible right now. Try again in a while."
+        waitUntil(5) { testee.attachments.value.count == 2 }
+        XCTAssertEqual([file, fileInCanvas].map(\.uploadError), [text, text])
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+
+        // WHEN it has come to its end, and the person tries again
+        environment.userDidLogin(session: currentSession)
+        testee.retry(file: file, copy: nil)
+        // THEN
+        XCTAssertEqual(uploadManager.uploadWasCalled, true)
+    }
+
     // MARK: - Drafts
 
     func test_restore_whenServerHasTheFile_shouldShowItAndNotUploadIt() {

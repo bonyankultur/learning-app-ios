@@ -249,6 +249,46 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.bodyText, testData.text)
     }
 
+    // MARK: - Nightly download
+
+    func test_nightlyDownload_shouldSaveTheDraftOfThePersonAndSendNothing() {
+        environment.userDidLogin(session: currentSession)
+        open(.init(fromType: .new))
+        write()
+
+        // WHEN the download has another account open
+        environment.userDidLogin(session: .make(userID: "some other id"), isSilent: true)
+        leaveTheApp()
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).count + waitingDrafts.count, 1)
+        XCTAssertEqual(waitingDrafts.first?.owner.userID, currentSession.userID)
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.errorAlert.message, "This is not possible right now. Try again in a while.")
+        XCTAssertEqual(testee.bodyText, testData.text)
+
+        // WHEN it has come to its end
+        environment.userDidLogin(session: currentSession)
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+    }
+
+    func test_nightlyDownload_whenThePageOpensThen_shouldBeThePageOfThePersonOnTheScreen() {
+        environment.userDidLogin(session: currentSession)
+        environment.userDidLogin(session: .make(userID: "some other id"), isSilent: true)
+        settings.signature.send((true, "some signature of the other account"))
+
+        open(.init(fromType: .new))
+        drainMainQueue()
+        write()
+        leaveTheApp()
+
+        XCTAssertEqual(waitingDrafts.first?.owner.userID, currentSession.userID)
+        XCTAssertEqual(testee.bodyText, testData.text)
+    }
+
     // MARK: - Open
 
     func test_openedDraft_shouldHaveAllThatWasWritten() {
