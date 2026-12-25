@@ -38,12 +38,15 @@ public final class PushPermission {
 
     private let notificationCenter: UserNotificationCenterProtocol
     private let defaults: UserDefaults
+    private let retryInterval: TimeInterval
+    private var nextTry: DispatchWorkItem?
     private var handInObserver: NSObjectProtocol?
     private var register: () -> Void = {}
 
-    init(notificationCenter: UserNotificationCenterProtocol, defaults: UserDefaults = .standard) {
+    init(notificationCenter: UserNotificationCenterProtocol, defaults: UserDefaults = .standard, retryInterval: TimeInterval = 2) {
         self.notificationCenter = notificationCenter
         self.defaults = defaults
+        self.retryInterval = retryInterval
     }
 
     /// Call it at the start of the app. An app that is not signed for push stays as it is.
@@ -63,9 +66,14 @@ public final class PushPermission {
         let isTest = SchoolLogin.current?.isPushTest == true
         let moment = isTest && moment == .start(.student) ? .handIn : moment
         guard let session = AppEnvironment.shared.currentSession else { return }
+        check(moment, for: session)
+    }
+
+    /// Runs again before each try, because the person can answer iOS in the meantime, for example for a reminder.
+    private func check(_ moment: Moment, for session: LoginSession) {
         shouldAsk(at: moment) { [weak self] shouldAsk in
             guard shouldAsk else { return }
-            DispatchQueue.main.async { self?.show(moment, to: session, triesLeft: 10) }
+            DispatchQueue.main.async { self?.show(moment, to: session) }
         }
     }
 
@@ -88,20 +96,28 @@ public final class PushPermission {
         return !Cal.currentCalendar.isDate(firstDay, inSameDayAs: Clock.now) && firstDay < Clock.now
     }
 
-    /// Another message can be on the screen. The question waits for it, and gives up after a while: there will be a next moment.
-    func show(_ moment: Moment, to session: LoginSession, triesLeft: Int) {
-        guard let text = moment.text, triesLeft > 0, isStillThere(session) else { return }
-        guard let top = AppEnvironment.shared.topViewController,
-              !(top is UIAlertController), !top.isBeingPresented, !top.isBeingDismissed
-        else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.show(moment, to: session, triesLeft: triesLeft - 1) }
+    /// The question comes only on a page with nothing over it. It waits until each sheet, menu and message is closed.
+    func show(_ moment: Moment, to session: LoginSession) {
+        // A question that already waits is replaced, so that the person is not asked twice.
+        nextTry?.cancel()
+        guard let text = moment.text, isStillThere(session) else { return }
+        guard let page = freePage else {
+            let nextTry = DispatchWorkItem { [weak self] in self?.check(moment, for: session) }
+            self.nextTry = nextTry
+            DispatchQueue.main.asyncAfter(deadline: .now() + retryInterval, execute: nextTry)
             return
         }
         let alert = UIAlertController(title: text.title, message: text.message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "Continue", bundle: .core), style: .default) { [weak self] _ in
             self?.askSystem()
         })
-        top.present(alert, animated: true)
+        page.present(alert, animated: true)
+    }
+
+    private var freePage: UIViewController? {
+        guard let page = AppEnvironment.shared.window?.rootViewController, !(page is LoadingViewController) else { return nil }
+        // A page inside can also be the one that has opened the sheet.
+        return page.pagesOnScreen.allSatisfy { $0.presentedViewController == nil } ? page : nil
     }
 
     /// The person can log out or change user while the question waits. The words are for that person only.
@@ -111,6 +127,8 @@ public final class PushPermission {
     }
 
     func askSystem() {
+        // Until the person answers iOS, a waiting question would still think that nobody has asked.
+        nextTry?.cancel()
         notificationCenter.requestAuthorization(options: [.badge, .sound, .alert]) { [register] granted, _ in
             guard granted else { return }
             DispatchQueue.main.async { register() }

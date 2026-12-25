@@ -37,7 +37,7 @@ final class PushPermissionTests: CoreTestCase {
     override func setUp() {
         super.setUp()
         defaults = UserDefaults(suiteName: testData.suite)
-        testee = PushPermission(notificationCenter: notificationCenter, defaults: defaults)
+        testee = PushPermission(notificationCenter: notificationCenter, defaults: defaults, retryInterval: 0.05)
         setSchool(hasPush: true)
         Clock.mockNow(testData.firstDay)
     }
@@ -144,10 +144,60 @@ final class PushPermissionTests: CoreTestCase {
     func test_show_whenPersonIsStillThere_shouldAsk() {
         let page = showPage(UIViewController())
 
-        testee.show(.start(.teacher), to: currentSession, triesLeft: 1)
+        testee.show(.start(.teacher), to: currentSession)
 
         XCTAssertEqual(page.presentedViewController is UIAlertController, true)
         page.dismiss(animated: false)
+    }
+
+    func test_show_whenSheetIsOpen_shouldWaitAndThenAskOnThePageBelow() {
+        let page = showPage(UIViewController())
+        let sheet = UIViewController()
+        page.present(sheet, animated: false)
+
+        // WHEN the sheet is open, also when the question comes two times
+        testee.show(.handIn, to: currentSession)
+        testee.show(.handIn, to: currentSession)
+        waitForTries()
+        // THEN
+        XCTAssertEqual(page.presentedViewController, sheet)
+        XCTAssertNil(sheet.presentedViewController)
+
+        // WHEN the sheet is closed
+        page.dismiss(animated: false)
+        waitUntil(5) { page.presentedViewController is UIAlertController }
+        // THEN
+        XCTAssertEqual(page.presentedViewController is UIAlertController, true)
+
+        // WHEN the question is closed
+        page.dismiss(animated: false)
+        waitForTries()
+        // THEN
+        XCTAssertNil(page.presentedViewController)
+    }
+
+    func test_show_whenPersonLogsOutWhileSheetIsOpen_shouldGiveUp() {
+        let page = showPage(UIViewController())
+        page.present(UIViewController(), animated: false)
+        testee.show(.handIn, to: currentSession)
+
+        environment.currentSession = nil
+        page.dismiss(animated: false)
+        waitForTries()
+
+        XCTAssertNil(page.presentedViewController)
+    }
+
+    func test_show_whenPersonAnswersWhileSheetIsOpen_shouldNotAskAgain() {
+        let page = showPage(UIViewController())
+        page.present(UIViewController(), animated: false)
+        testee.show(.handIn, to: currentSession)
+
+        notificationCenter.authorizationStatus = .authorized
+        page.dismiss(animated: false)
+        waitForTries()
+
+        XCTAssertNil(page.presentedViewController)
     }
 
     func test_show_whenPersonHasLoggedOut_shouldGiveUpWithoutTrace() {
@@ -155,13 +205,13 @@ final class PushPermissionTests: CoreTestCase {
 
         // WHEN nobody is logged in
         environment.currentSession = nil
-        testee.show(.start(.teacher), to: currentSession, triesLeft: 1)
+        testee.show(.start(.teacher), to: currentSession)
         // THEN
         XCTAssertNil(page.presentedViewController)
 
         // WHEN another person is logged in
         environment.currentSession = .make(userID: "42")
-        testee.show(.start(.teacher), to: currentSession, triesLeft: 1)
+        testee.show(.start(.teacher), to: currentSession)
         // THEN
         XCTAssertNil(page.presentedViewController)
 
@@ -172,7 +222,7 @@ final class PushPermissionTests: CoreTestCase {
     func test_show_whenLoginPageIsOpen_shouldGiveUp() {
         let page = showPage(LoginNavigationController.create(loginDelegate: login, app: .student))
 
-        testee.show(.start(.teacher), to: currentSession, triesLeft: 1)
+        testee.show(.start(.teacher), to: currentSession)
 
         XCTAssertNil(page.presentedViewController)
     }
@@ -202,6 +252,13 @@ final class PushPermissionTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    /// Longer than some tries of `testee`.
+    private func waitForTries() {
+        let tries = expectation(description: "some tries")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { tries.fulfill() }
+        wait(for: [tries], timeout: 2)
+    }
 
     private func showPage(_ page: UIViewController) -> UIViewController {
         window.rootViewController = page
