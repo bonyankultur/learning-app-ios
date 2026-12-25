@@ -282,11 +282,8 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         let mediaSource = controller.pickerSource(for: url)
         let mediaType: MediaCommentType = uti.isAudio ? .audio : .video
         let objectID = file.objectID
-        if let assignment {
-            // Without it, the app would take the recording for a lost file at the next start.
-            file.context = .submission(courseID: assignment.courseID, assignmentID: assignment.id, comment: nil, attempt: assignment.upcomingAttempt)
-            try? uploadManager.viewContext.save()
-        }
+        // The recording gets no task in its record. No page would show it later, but each logout would ask about it. So it does not wait
+        // on the phone: the person tries again at once, or the next start of the app takes it away.
         env.router.dismiss(controller) { [weak self] in
             self?.submitMediaType(mediaType, source: mediaSource, url: url, handedIn: { [weak self] in
                 guard let self else { return }

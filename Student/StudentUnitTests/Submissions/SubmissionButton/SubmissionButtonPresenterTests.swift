@@ -270,6 +270,22 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(filePicker?.sources, [.files, .library, .camera, .audio])
     }
 
+    func test_submit_whenItIsMediaRecording_shouldNotLeaveWaitingWork() throws {
+        let assignment = Assignment.make(from: .make(submission: .make(), submission_types: [ .media_recording ]))
+        presenter.pickFiles(for: assignment, selectedSubmissionTypes: [ .media_recording ])
+        let filePicker = try XCTUnwrap((router.presented as? UINavigationController)?.viewControllers.first as? FilePickerViewController)
+        let url = URL.Directories.temporary.appendingPathComponent("SubmissionButtonPresenterTests.m4a")
+        try "some sound".write(to: url, atomically: true, encoding: .utf8)
+        let file = try uploadManager.add(url: url, batchID: filePicker.batchID)
+        filePicker.files.refresh()
+
+        presenter.submit(filePicker)
+
+        XCTAssertEqual(filePicker.files.count, 1)
+        XCTAssertEqual(file.context, nil)
+        XCTAssertEqual(UnsentWork.exists(of: currentSession, env: env), false)
+    }
+
     func testRetryFileUpload() {
         XCTAssertNoThrow(presenter.retry(filePicker))
     }
