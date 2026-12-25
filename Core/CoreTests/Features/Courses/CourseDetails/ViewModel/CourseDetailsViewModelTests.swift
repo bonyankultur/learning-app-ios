@@ -27,44 +27,49 @@ class CourseDetailsViewModelTests: CoreTestCase {
         mockOfflineModeInteractor.mockIsInOfflineMode.accept(false)
     }
 
-    func testTabCells() {
-        AppEnvironment.shared.app = .teacher
-        api.mock(GetContextPermissions(context: .course("1"), permissions: [.useStudentView]),
-                 value: .make(use_student_view: true))
-        api.mock(GetCourse(courseID: "1"),
-                 value: .make(default_view: .syllabus))
-        api.mock(GetContextTabs(context: .course("1")),
-                 value: [
-                    .make(id: ID("context_external_tool_2"),
-                          html_url: URL(string: "/2")!,
-                          label: "attendance",
-                          type: .external)
-                 ])
-        let toolsRequest = api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]),
-                                    value: [
-                                        .init(id: "2",
-                                              context_name: "course_1",
-                                              context_id: "course_1",
-                                              course_navigation: nil,
-                                              name: "attendance",
-                                              url: URL(string: "rollcall.some.domain.com")!)
-                                    ])
+    func test_state_whenTeacherOpensClassWithAttendanceTool_shouldHaveAttendanceRow() {
+        let cells = cellsWithAttendanceTool(app: .teacher, isClass: true)
+
+        XCTAssertEqual(cells?.map(\.label), ["some people", "some attendance", "Student View"])
+        XCTAssertEqual(cells?[1] is AttendanceCellViewModel, true)
+    }
+
+    func test_state_whenCourseIsNotAClass_shouldHaveNoAttendanceRow() {
+        let cells = cellsWithAttendanceTool(app: .teacher, isClass: false)
+
+        XCTAssertEqual(cells?.map(\.label), ["some people", "Student View"])
+    }
+
+    func test_state_whenStudentOpensClass_shouldHaveNoAttendanceRow() {
+        let cells = cellsWithAttendanceTool(app: .student, isClass: true)
+
+        XCTAssertEqual(cells?.contains { $0.label == "some attendance" }, false)
+    }
+
+    private func cellsWithAttendanceTool(app: AppEnvironment.App, isClass: Bool) -> [CourseDetailsCellViewModel]? {
+        AppEnvironment.shared.app = app
+        api.mock(GetContextPermissions(context: .course("1"), permissions: [.useStudentView]), value: .make(use_student_view: true))
+        api.mock(GetCourse(courseID: "1"), value: .make(default_view: .syllabus))
+        api.mock(GetContextTabs(context: .course("1")), value: [
+            .make(id: "people", label: "some people", position: 2),
+            .make(id: ID("context_external_tool_2"), html_url: URL(string: "/2")!, label: "some attendance", position: 3, type: .external)
+        ])
+        api.mock(GetDashboardCards(), value: [
+            .make(assetString: "course_1", courseCode: "some code", id: "1", isHomeroom: isClass)
+        ])
+        // The answer must come after the request, as from a real server. Else the page waits for it forever.
+        let toolsRequest = api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [
+            .init(id: "2", context_name: nil, context_id: nil, course_navigation: nil, name: "some name", url: URL(string: "https://RollCall.some.domain.com/launch")!)
+        ])
         toolsRequest.suspend()
 
         let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
         testee.viewDidAppear()
         toolsRequest.resume()
+        drainMainQueue()
 
-        guard case .data(let cellViewModels) = testee.state else {
-            return XCTFail("Unexpected state")
-        }
-
-        guard cellViewModels.count == 2 else {
-            return XCTFail("Invalid cell count \(cellViewModels.count)")
-        }
-
-        XCTAssertEqual(cellViewModels[0].label, "attendance")
-        XCTAssertEqual(cellViewModels[1].label, "Student View")
+        guard case .data(let cells) = testee.state else { return nil }
+        return cells
     }
 
     func test_homeroom_whenCourseIsClass_shouldHaveItsCoursesAndNoHomePage() {

@@ -45,4 +45,9 @@ public struct CourseNavigationTool: Codable {
     public let course_navigation: CourseNavigation?
     public let name: String?
     @SafeURL public private(set) var url: URL?
+
+    /// Canvas does not say what a tool is for. The address of each attendance server has this word, wherever a school runs it.
+    var isAttendance: Bool {
+        url?.absoluteString.lowercased().contains("rollcall") == true
+    }
 }

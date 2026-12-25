@@ -35,9 +35,8 @@ public struct SchoolLogin {
     /// While the school tests push, everybody is asked for permission at the first start after the login.
     let isPushTest: Bool
 
-    /// Pages and tools of the school. Without an address, the app shows no button for them.
+    /// A page of the school. Without an address, the app shows no button for it.
     public let privacyURL: URL?
-    public let attendanceURL: URL?
 
     var baseURL: URL? { URL(string: "https://\(host)") }
 
@@ -62,7 +61,6 @@ public struct SchoolLogin {
         self.host = host
         self.color = UIColor(hexString: values?["color"] as? String) ?? .textDarkest
         self.privacyURL = (values?["privacy"] as? String).flatMap { URL(string: $0) }
-        self.attendanceURL = (values?["attendance"] as? String).flatMap { URL(string: $0) }
         self.hasPush = values?["push"] as? Bool ?? false
         self.isPushTest = values?["pushTest"] as? Bool ?? false
         self.name = Bundle.main.displayName

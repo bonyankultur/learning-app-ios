@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import SwiftUI
 import XCTest
 @testable import Core
 @testable import Teacher
@@ -85,16 +86,35 @@ extension Stats {
 }
 
 class StatusTests: TeacherTestCase {
-    func testAttendanceProperties() {
+    func test_attendanceProperties() {
         XCTAssertEqual(Attendance.present.label, "Present")
-        XCTAssertEqual(Attendance.present.icon, UIImage.completeLine)
-        XCTAssertEqual(Attendance.present.tintColor, UIColor.backgroundSuccess)
+        XCTAssertEqual(Attendance.present.icon, .checkLine)
+        XCTAssertEqual(Attendance.present.color, .textSuccess)
         XCTAssertEqual(Attendance.late.label, "Late")
-        XCTAssertEqual(Attendance.late.icon, UIImage.clockLine)
-        XCTAssertEqual(Attendance.late.tintColor, UIColor.backgroundWarning)
+        XCTAssertEqual(Attendance.late.icon, .clockLine)
+        XCTAssertEqual(Attendance.late.color, .indigo)
         XCTAssertEqual(Attendance.absent.label, "Absent")
-        XCTAssertEqual(Attendance.absent.icon, UIImage.troubleLine)
-        XCTAssertEqual(Attendance.absent.tintColor, UIColor.backgroundDanger)
+        XCTAssertEqual(Attendance.absent.icon, .xLine)
+        XCTAssertEqual(Attendance.absent.color, .textDanger)
+    }
+
+    func test_next_shouldGoThroughAllMarksAndBackToNone() {
+        var mark = AttendanceMark(attendance: nil)
+        mark = mark.next
+        XCTAssertEqual(mark.attendance, .present)
+        mark = mark.next
+        XCTAssertEqual(mark.attendance, .absent)
+        mark = mark.next
+        XCTAssertEqual(mark.attendance, .late)
+        mark = mark.next
+        XCTAssertEqual(mark.attendance, nil)
+    }
+
+    func test_swipeOptions_shouldStartWithTheMarkForALongSwipe() {
+        XCTAssertEqual(AttendanceMark(attendance: nil).swipeOptions.map(\.attendance), [.absent, .late, .present])
+        XCTAssertEqual(AttendanceMark(attendance: .present).swipeOptions.map(\.attendance), [.absent, .late, nil])
+        XCTAssertEqual(AttendanceMark(attendance: .late).swipeOptions.map(\.attendance), [.absent, .present, nil])
+        XCTAssertEqual(AttendanceMark(attendance: .absent).swipeOptions.map(\.attendance), [nil, .late, .present])
     }
 
     func testStatusDateFormatter() {

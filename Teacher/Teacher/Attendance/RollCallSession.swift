@@ -20,36 +20,25 @@ import UIKit
 import WebKit
 import Core
 
-func attendanceError(message: String, code: Int = 0) -> Error {
-    return NSError(domain: "com.instructure.rollcall", code: code, userInfo: [
-        NSLocalizedDescriptionKey: message
-    ])
+enum RollCallError: Error, Equatable {
+    /// The teacher has no right to mark this group. Asking again does not help.
+    case refused
+    /// The tool did not open, or the server did not answer as expected.
+    case failed
 }
 
-protocol RollCallSessionDelegate: AnyObject {
-    func session(_ session: RollCallSession, didFailWithError error: Error)
-    func sessionDidBecomeActive(_ session: RollCallSession)
-}
-
+/// The way to the attendance server. Canvas opens the tool in a hidden browser, and its login is then used for the requests.
+///
+/// The session opens at the first request, and once again when the server has forgotten it. All answers come on the main thread.
 class RollCallSession: NSObject, WKNavigationDelegate {
     enum State {
+        case closed
         case fetchingLaunchURL
         case launchingTool(WKWebView)
         case active(API)
-        case error(Error)
     }
 
-    var state: State {
-        didSet {
-            performUIUpdate {
-                switch self.state {
-                case .fetchingLaunchURL, .launchingTool: break
-                case .active: self.delegate?.sessionDidBecomeActive(self)
-                case .error(let error): self.delegate?.session(self, didFailWithError: error)
-                }
-            }
-        }
-    }
+    private(set) var state = State.closed
 
     let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -63,129 +52,211 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         return encoder
     }()
 
-    var baseURL = SchoolLogin.current?.attendanceURL ?? URL(string: "https://school.invalid")!
+    /// Comes from the tool in Canvas, see `open()`.
+    var baseURL: URL?
     let context: Context
-    weak var delegate: RollCallSessionDelegate?
-    let env = AppEnvironment.shared
+    let env: AppEnvironment
     let toolID: String
 
-    init(context: Context, toolID: String, delegate: RollCallSessionDelegate? = nil) {
+    /// The hidden browser gives no sign when a page never comes.
+    private let launchTimeLimit: TimeInterval = 30
+    private var launchTimer: Timer?
+    private var waitingForLaunch: [(Result<API, RollCallError>) -> Void] = []
+
+    init(context: Context, toolID: String, env: AppEnvironment = .shared) {
         self.context = context
-        self.delegate = delegate
-        self.state = .fetchingLaunchURL
         self.toolID = toolID
+        self.env = env
         super.init()
     }
 
-    func start() {
-        guard case .fetchingLaunchURL = state else { return }
+    // MARK: - Requests
 
-        let ltiTools = LTITools(context: context, id: toolID, launchType: .course_navigation, isQuizLTI: false, env: env)
-        ltiTools.getSessionlessLaunchURL { url in
-            if let url = url {
-                self.launch(url: url)
-            } else {
-                self.state = .error(attendanceError(message: String(localized: "Failed to launch rollcall LTI tool.", bundle: .teacher), code: 1))
-            }
+    /// Only the groups of the class that this teacher may mark.
+    func fetchGroups(completed: @escaping (Result<[AttendanceGroup], RollCallError>) -> Void) {
+        send(path: "/courses/\(context.id)/sections") { [decoder] result in
+            completed(result.decoded(by: decoder))
         }
     }
 
-    func launch(url: URL) {
-        guard case .fetchingLaunchURL = state else { return }
+    func fetchStatuses(section: String, date: Date, completed: @escaping (Result<[Status], RollCallError>) -> Void) {
+        let date = Status.dateFormatter.string(from: date)
+        send(path: "/statuses?section_id=\(section)&class_date=\(date)") { [decoder] result in
+            completed(result.decoded(by: decoder))
+        }
+    }
 
+    /// The answer is the mark that the server has now.
+    func updateStatus(_ status: Status, completed: @escaping (Result<Status, RollCallError>) -> Void) {
+        var path = "/statuses"
+        var method = APIMethod.post
+        if let id = status.id?.value {
+            path += "/\(id)"
+            method = status.attendance == nil ? .delete : .put
+        }
+
+        send(path: path, method: method, body: try? encoder.encode(status)) { [decoder] result in
+            guard status.attendance == nil else { return completed(result.decoded(by: decoder)) }
+            completed(result.map { _ in
+                var cleared = status
+                cleared.id = nil
+                return cleared
+            })
+        }
+    }
+
+    /// Marks everybody without a mark on this day as present. The server keeps each mark that is there already,
+    /// also one that another phone made a moment ago. The answer is the whole list.
+    func markRestAsPresent(section: String, date: Date, completed: @escaping (Result<[Status], RollCallError>) -> Void) {
+        let body = ["section_id": section, "class_date": Status.dateFormatter.string(from: date)]
+        send(path: "/statuses/mark_rest", method: .post, body: try? encoder.encode(body)) { [decoder] result in
+            completed(result.decoded(by: decoder))
+        }
+    }
+
+    private func send(
+        path: String,
+        method: APIMethod = .get,
+        body: Data? = nil,
+        canOpenAgain: Bool = true,
+        completed: @escaping (Result<Data, RollCallError>) -> Void
+    ) {
+        whenOpen { [self] result in
+            guard case .success(let api) = result, let url = URL(string: path, relativeTo: baseURL) else {
+                return completed(.failure(.failed))
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = method.rawValue.uppercased()
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            if body != nil {
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
+
+            api.makeRequest(request, refreshToken: false) { [self] data, response, error in performUIUpdate { [self] in
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 200
+                if canOpenAgain, Self.isSessionOver(code: code, data: data) {
+                    // Another request can have opened the session again in the meantime.
+                    if case .active(let current) = state, current === api { state = .closed }
+                    return send(path: path, method: method, body: body, canOpenAgain: false, completed: completed)
+                }
+                if code == 403 { return completed(.failure(.refused)) }
+                guard let data, error == nil, code < 400 else { return completed(.failure(.failed)) }
+                completed(.success(data))
+            } }
+        }
+    }
+
+    /// An old security code gives a 422 with a web page. A 422 with JSON is about the values that were sent.
+    private static func isSessionOver(code: Int, data: Data?) -> Bool {
+        let isJSON = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } != nil
+        return code == 401 || (code == 422 && !isJSON)
+    }
+
+    // MARK: - Opening
+
+    private func whenOpen(_ action: @escaping (Result<API, RollCallError>) -> Void) {
+        switch state {
+        case .active(let api):
+            action(.success(api))
+        case .fetchingLaunchURL, .launchingTool:
+            waitingForLaunch.append(action)
+        case .closed:
+            waitingForLaunch.append(action)
+            open()
+        }
+    }
+
+    private func open() {
+        state = .fetchingLaunchURL
+        // The address of the server is in Canvas only. So the app does not need to know it.
+        let request = GetCourseNavigationToolsRequest(courseContextsCodes: [context.canvasContextID])
+        env.api.makeRequest(request) { [self] tools, _, _ in performUIUpdate { [self] in
+            guard let address = tools?.first(where: { $0.id == toolID })?.url?.apiBaseURL else {
+                return finishOpening(.failure(.failed))
+            }
+            fetchLaunchURL(address: address)
+        } }
+    }
+
+    func fetchLaunchURL(address: URL) {
+        baseURL = address
+        state = .fetchingLaunchURL
+        let tools = LTITools(context: context, id: toolID, launchType: .course_navigation, isQuizLTI: false, env: env)
+        tools.getSessionlessLaunchURL { [self] url in performUIUpdate { [self] in
+            guard let url else { return finishOpening(.failure(.failed)) }
+            launch(url: url)
+        } }
+    }
+
+    private func launch(url: URL) {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
         state = .launchingTool(webView)
+        launchTimer = Timer.scheduledTimer(withTimeInterval: launchTimeLimit, repeats: false) { [self] _ in
+            finishOpening(.failure(.failed))
+        }
         webView.load(URLRequest(url: url))
     }
 
+    func finishOpening(_ result: Result<API, RollCallError>) {
+        launchTimer?.invalidate()
+        launchTimer = nil
+        if case .success(let api) = result {
+            state = .active(api)
+        } else {
+            state = .closed
+        }
+        let actions = waitingForLaunch
+        waitingForLaunch = []
+        actions.forEach { $0(result) }
+    }
+
+    private func isLaunching(_ webView: WKWebView) -> Bool {
+        guard case .launchingTool(let current) = state else { return false }
+        return current === webView
+    }
+
     func webView(_ webView: WKWebView, didFinish: WKNavigation!) {
-        guard
-            case .launchingTool(let webView) = state,
-            webView.url?.host == baseURL.host
-        else { return }
+        guard isLaunching(webView), webView.url?.host == baseURL?.host else { return }
 
         // Force cookies to flush. Only works on device. Simulator is flaky.
-        webView.evaluateJavaScript("""
-        ({
-            error: (document.querySelector('pre') || {}).textContent || '',
-            csrf: (document.querySelector('meta[name=\"csrf-token\"]') || {}).content || '',
-        })
-        """) { (value, _) in
-            let dict = value as? [String: String]
-            if let csrf = dict?["csrf"], !csrf.isEmpty {
-                webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-                    let config = URLSessionConfiguration.ephemeral
-                    config.httpAdditionalHeaders = [ "X-CSRF-Token": csrf ]
-                    for cookie in cookies {
-                        config.httpCookieStorage?.setCookie(cookie)
-                    }
-                    self.state = .active(API(urlSession: URLSession(configuration: config)))
+        webView.evaluateJavaScript("(document.querySelector('meta[name=\"csrf-token\"]') || {}).content || ''") { [self] value, _ in
+            guard isLaunching(webView) else { return }
+            guard let csrf = value as? String, !csrf.isEmpty else { return finishOpening(.failure(.failed)) }
+            webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [self] cookies in
+                guard isLaunching(webView) else { return }
+                let config = URLSessionConfiguration.ephemeral
+                config.httpAdditionalHeaders = [ "X-CSRF-Token": csrf ]
+                for cookie in cookies {
+                    config.httpCookieStorage?.setCookie(cookie)
                 }
-            } else if let message = dict?["error"], !message.isEmpty {
-                self.state = .error(attendanceError(message: message, code: 2))
-            } else {
-                self.state = .error(attendanceError(message: String(localized: "Error: No data returned from the rollcall api.", bundle: .teacher), code: 1))
+                finishOpening(.success(API(urlSession: URLSession(configuration: config))))
             }
         }
     }
 
-    func fetchStatuses(section: String, date: Date, completed: @escaping ([Status], Error?) -> Void) {
-        guard case .active(let api) = state else { return completed([], nil) }
-
-        let date = Status.dateFormatter.string(from: date)
-        let url = URL(string: "/statuses?section_id=\(section)&class_date=\(date)", relativeTo: baseURL)!
-        api.makeRequest(url) { [self] (data, _, error) in
-            do {
-                guard let data = data else {
-                    return completed([], attendanceError(message: String(localized: "Error: No data returned from the rollcall api.", bundle: .teacher), code: 1))
-                }
-                let statuses: [Status] = try decoder.decode([Status].self, from: data)
-                completed(statuses, nil)
-            } catch let error {
-                completed([], error)
-            }
-        }
+    func webView(_ webView: WKWebView, didFail: WKNavigation!, withError error: Error) {
+        launchDidFail(in: webView, error: error)
     }
 
-    func updateStatus(_ status: Status, completed: @escaping (ID?, Error?) -> Void) {
-        guard case .active(let api) = state else { return completed(nil, nil) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation: WKNavigation!, withError error: Error) {
+        launchDidFail(in: webView, error: error)
+    }
 
-        var url = URL(string: "/statuses", relativeTo: baseURL)!
-        var method = "POST"
-        if let id = status.id?.value {
-            url.appendPathComponent(id)
-            if status.attendance == nil {
-                method = "DELETE"
-            } else {
-                method = "PUT"
-            }
-        }
+    private func launchDidFail(in webView: WKWebView, error: Error) {
+        // A page that sends the browser on to the next page is cancelled, and that is not a fault.
+        guard isLaunching(webView), (error as NSError).code != NSURLErrorCancelled else { return }
+        finishOpening(.failure(.failed))
+    }
+}
 
-        var request = URLRequest(url: url)
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.httpMethod = method
-        request.httpBody = try? encoder.encode(status)
-
-        api.makeRequest(request) { [self] (data, _, error) in
-            guard let data = data else {
-                let error = NSError(domain: "com.instructure.rollcall", code: 1, userInfo: [
-                    NSLocalizedDescriptionKey: String(localized: "Error: No data returned from the rollcall api.", bundle: .teacher, comment: "rollcall status error")
-                ])
-                return completed(nil, error)
-            }
-
-            // don't capture the ID of the deleted status... leave it nil
-            guard status.attendance != nil else { return completed(nil, nil) }
-            do {
-                let status = try decoder.decode(Status.self, from: data)
-                completed(status.id, nil)
-            } catch let e {
-                completed(nil, e)
-            }
+private extension Result where Success == Data, Failure == RollCallError {
+    func decoded<T: Decodable>(by decoder: JSONDecoder) -> Result<T, RollCallError> {
+        flatMap { data in
+            (try? decoder.decode(T.self, from: data)).map { Result<T, RollCallError>.success($0) } ?? .failure(.failed)
         }
     }
 }

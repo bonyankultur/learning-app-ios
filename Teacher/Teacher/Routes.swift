@@ -213,7 +213,7 @@ let router = Router(routes: [
 
     RouteHandler("/courses/:courseID/attendance/:toolID") { _, params, _ in
         guard let courseID = params["courseID"], let toolID = params["toolID"] else { return nil }
-        return AttendanceViewController(context: .course(courseID), toolID: toolID)
+        return CoreHostingController(AttendanceScreen(context: .course(courseID), toolID: toolID))
     },
 
     RouteHandler("/:context/:contextID/discussions") { url, _, _, env in

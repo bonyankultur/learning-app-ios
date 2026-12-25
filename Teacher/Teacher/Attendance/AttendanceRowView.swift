@@ -1,0 +1,110 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Core
+import SwiftUI
+
+struct AttendanceRowView: View {
+    @ObservedObject var row: AttendanceRowViewModel
+    /// Not used in the body: it draws the row again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Button(action: row.didTap) {
+            HStack(spacing: 12) {
+                Avatar(name: row.name, url: row.avatarURL, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.name)
+                        .font(.semibold16)
+                        .foregroundStyle(Color.textDarkest)
+                    if row.hasFailed {
+                        Text("Not saved", bundle: .teacher)
+                            .font(.regular13)
+                            .foregroundStyle(Color.textDanger)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                row.mark.icon
+                    .scaledIcon()
+                    .foregroundStyle(row.mark.color)
+                    // Pale until the server has the mark.
+                    .opacity(row.waiting == nil ? 1 : 0.35)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) {
+            Color.borderMedium
+                .frame(height: 0.5)
+                .padding(.leading, 64)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(Text(row.name))
+        .accessibilityValue(Text(accessibilityValue))
+        .accessibilityAction { row.didTap() }
+        .identifier("Attendance.row.\(row.id)")
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            ForEach(row.mark.swipeOptions, id: \.self) { mark in
+                Button {
+                    row.choose(mark)
+                } label: {
+                    Label {
+                        Text(mark.actionLabel)
+                    } icon: {
+                        mark.icon
+                    }
+                }
+                .tint(mark.attendance == nil ? Color.backgroundDark : mark.color)
+            }
+        }
+    }
+
+    private var accessibilityValue: String {
+        let state: String? = if row.hasFailed {
+            String(localized: "Not saved", bundle: .teacher)
+        } else if row.waiting != nil {
+            String(localized: "Saving", bundle: .teacher)
+        } else {
+            nil
+        }
+        return [row.mark.label, state].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+private extension AttendanceMark {
+    var label: String {
+        attendance?.label ?? String(localized: "Unmarked", bundle: .teacher)
+    }
+
+    var actionLabel: String {
+        attendance?.label ?? String(localized: "Unmark", bundle: .teacher)
+    }
+
+    var icon: Image {
+        attendance?.icon ?? .emptyLine
+    }
+
+    var color: Color {
+        attendance?.color ?? .textLight
+    }
+}

@@ -17,7 +17,7 @@
 //
 
 import Core
-import UIKit
+import SwiftUI
 
 public enum Attendance: String, Codable {
     case present, late, absent
@@ -30,21 +30,52 @@ public enum Attendance: String, Codable {
         }
     }
 
-    var icon: UIImage {
+    var icon: Image {
         switch self {
-        case .present: return UIImage.completeLine
-        case .late: return UIImage.clockLine
-        case .absent: return UIImage.troubleLine
+        case .present: return .checkLine
+        case .late: return .clockLine
+        case .absent: return .xLine
         }
     }
 
-    var tintColor: UIColor {
+    var color: Color {
         switch self {
-        case .present: return UIColor.backgroundSuccess
-        case .late: return UIColor.backgroundWarning
-        case .absent: return UIColor.backgroundDanger
+        case .present: return .textSuccess
+        case .late: return .indigo
+        case .absent: return .textDanger
         }
     }
+}
+
+/// What a teacher can choose for a student: present, late, absent, or no mark at all.
+struct AttendanceMark: Hashable {
+    let attendance: Attendance?
+
+    /// The mark after one more tap on the row.
+    var next: AttendanceMark {
+        switch attendance {
+        case .none: AttendanceMark(attendance: .present)
+        case .present: AttendanceMark(attendance: .absent)
+        case .absent: AttendanceMark(attendance: .late)
+        case .late: AttendanceMark(attendance: nil)
+        }
+    }
+
+    /// The other marks, for a swipe. A long swipe takes the first one: absent, or no mark for a student who is absent by mistake.
+    var swipeOptions: [AttendanceMark] {
+        let options: [Attendance?] = switch attendance {
+        case .none: [.absent, .late, .present]
+        case .present: [.absent, .late, nil]
+        case .late: [.absent, .present, nil]
+        case .absent: [nil, .late, .present]
+        }
+        return options.map { AttendanceMark(attendance: $0) }
+    }
+}
+
+struct AttendanceGroup: Codable, Identifiable, Hashable {
+    let id: String
+    let name: String
 }
 
 public struct Stats: Codable {

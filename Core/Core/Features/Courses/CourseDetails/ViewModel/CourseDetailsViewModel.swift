@@ -246,6 +246,10 @@ public class CourseDetailsViewModel: ObservableObject {
             let homeTab = tabs.remove(at: index)
             homeLabel = homeTab.label
         }
+        // A class has one mark for each student and day. So the attendance is only on its page, not on the pages of its courses.
+        if !(isTeacher && isHomeroom), let attendanceToolID {
+            tabs.removeAll { $0.id == "context_external_tool_" + attendanceToolID }
+        }
         // The home row opens the modules already, so a second row for them says nothing new.
         if showHome, course.defaultView == .modules {
             tabs.removeAll { $0.name == .modules }
@@ -288,11 +292,7 @@ public class CourseDetailsViewModel: ObservableObject {
 
     private func handleAttendanceToolResponse(_ tools: [CourseNavigationTool]) {
         attendanceToolRequest = nil
-        let attendanceTool = tools.first {
-            guard let host = SchoolLogin.current?.attendanceURL?.host() else { return false }
-            return $0.url?.absoluteString.contains(host) == true
-        }
-        attendanceToolID =  attendanceTool?.id
+        attendanceToolID = tools.first { $0.isAttendance }?.id
         performUIUpdate {
             self.updateTabs()
         }
