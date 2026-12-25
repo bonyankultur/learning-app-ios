@@ -1006,6 +1006,98 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.deletedLookCount, 1)
     }
 
+    func test_heldText_shouldStayUntilThePersonSendsOrRemovesTheFile() throws {
+        addTeardownBlock { Clock.reset() }
+        let file = try makeFile()
+        file.id = "41"
+        write()
+        interactor.attachments.send([file])
+        interactor.deletedFiles = [file]
+        let newFile = try makeFile()
+        interactor.restoredFile = newFile
+        Clock.mockNow(Date().addingTimeInterval(601))
+        XCTAssertEqual(testee.heldText, nil)
+
+        // WHEN the message is held back
+        testee.didTapSend.accept(WeakViewController())
+        interactor.attachments.send([newFile])
+        // THEN
+        XCTAssertEqual(testee.heldText, "Not sent yet. One file is being uploaded again. Tap Send when it is ready.")
+
+        // WHEN the upload fails
+        newFile.uploadError = "some error"
+        // THEN the row of the file says it
+        XCTAssertEqual(testee.heldText, nil)
+
+        // WHEN it is complete
+        newFile.uploadError = nil
+        newFile.id = "42"
+        // THEN
+        XCTAssertEqual(testee.heldText, "The file is ready. Tap Send.")
+
+        // WHEN the person removes the file
+        interactor.attachments.send([])
+        // THEN
+        XCTAssertEqual(testee.heldText, nil)
+
+        // WHEN the person sends it
+        interactor.attachments.send([newFile])
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.cannotFindHost))
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(testee.heldText, nil)
+    }
+
+    func test_heldText_whenThereAreSeveralFiles() throws {
+        addTeardownBlock { Clock.reset() }
+        let files = try ["41", "42"].map { id in
+            let file = try makeFile()
+            file.id = id
+            return file
+        }
+        write()
+        interactor.attachments.send(files)
+        interactor.deletedFiles = files
+        let newFiles = [try makeFile(), try makeFile()]
+        interactor.restoredFiles = newFiles
+        Clock.mockNow(Date().addingTimeInterval(601))
+
+        // WHEN one of the two is ready
+        testee.didTapSend.accept(WeakViewController())
+        interactor.attachments.send(newFiles)
+        newFiles[0].id = "43"
+        // THEN
+        XCTAssertEqual(testee.heldText, "Not sent yet. 2 files are being uploaded again. Tap Send when they are ready.")
+
+        // WHEN both are
+        newFiles[1].id = "44"
+        // THEN
+        XCTAssertEqual(testee.heldText, "The files are ready. Tap Send.")
+    }
+
+    func test_send_whenThePageClosesBeforeTheFilesAreKnown_shouldNotSend() throws {
+        addTeardownBlock { Clock.reset() }
+        open(.init(fromType: .new), timeUntilSlow: 0)
+        let file = try makeFile()
+        file.id = "41"
+        write()
+        interactor.attachments.send([file])
+        let answer = PassthroughSubject<(files: [File], isComplete: Bool), Never>()
+        interactor.deletedAnswer = answer
+        Clock.mockNow(Date().addingTimeInterval(601))
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isSendSlow }
+
+        // WHEN
+        testee.didTapCancel.accept(WeakViewController())
+        answer.send((files: [], isComplete: true))
+
+        // THEN the message waits as a draft
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(waitingDrafts.count, 1)
+    }
+
     func test_leftOutFile_shouldWaitAndGoOutByItselfWhenThePersonOpensIt() throws {
         let file = try makeFile()
         write()
@@ -1328,6 +1420,7 @@ private final class DraftInteractorMock: ComposeMessageInteractor {
     private(set) var answeredParameters: MessageParameters?
     private(set) var parameters: MessageParameters?
     var restoredFile: File?
+    var restoredFiles: [File] = []
     /// Nil if the phone is full.
     var addedFile: File?
     var filesFromCanvas: [File] = []
@@ -1366,18 +1459,21 @@ private final class DraftInteractorMock: ComposeMessageInteractor {
     }
 
     var deletedFiles: [File] = []
+    /// Set if the server needs a long time for its answer.
+    var deletedAnswer: PassthroughSubject<(files: [File], isComplete: Bool), Never>?
     private(set) var deletedLookCount = 0
     private(set) var replacedFiles: [File] = []
 
     func deletedFiles(among files: [File]) -> AnyPublisher<(files: [File], isComplete: Bool), Never> {
         deletedLookCount += 1
+        if let deletedAnswer { return deletedAnswer.eraseToAnyPublisher() }
         return Just((files: files.filter { deletedFiles.contains($0) }, isComplete: true)).eraseToAnyPublisher()
     }
 
     func replaceDeleted(file: File, copy: URL?) -> File? {
         replacedFiles.append(file)
         retriedCopy = copy
-        return restoredFile
+        return restoredFiles.isEmpty ? restoredFile : restoredFiles.removeFirst()
     }
 
     func isFromCanvas(_ file: File) -> Bool { filesFromCanvas.contains(file) }

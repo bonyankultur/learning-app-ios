@@ -75,13 +75,22 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             // With many families the title counts, and that says more.
-            if model.isSending, model.isSendSlow, model.sendProgress == nil { slowLine }
+            if model.isSending, model.isSendSlow, model.sendProgress == nil {
+                topLine(Text("This is taking longer than usual.", bundle: .core))
+                    .accessibilityIdentifier("ComposeMessage.slow")
+            } else if let text = model.heldText {
+                topLine(Text(text))
+                    .accessibilityIdentifier("ComposeMessage.held")
+            }
         }
         .background(Color.backgroundLightest)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: model.isSending) { _, isSending in
             if isSending { focusedInput = nil }
+        }
+        .onChange(of: model.heldText) { _, text in
+            if let text { UIAccessibility.announce(text) }
         }
         .onAppear { model.pageDidAppear(controller) }
         .fileImporter(
@@ -432,8 +441,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         .accessibilityIdentifier("ComposeMessage.delete")
     }
 
-    private var slowLine: some View {
-        Text("This is taking longer than usual.", bundle: .core)
+    private func topLine(_ text: Text) -> some View {
+        text
             .font(.regular14)
             .foregroundStyle(Color.textDark)
             .multilineTextAlignment(.center)
@@ -441,7 +450,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             .padding(.horizontal, defaultHorizontalPaddingValue)
             .padding(.vertical, 8)
             .background(Color.backgroundLightest)
-            .accessibilityIdentifier("ComposeMessage.slow")
     }
 
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")
