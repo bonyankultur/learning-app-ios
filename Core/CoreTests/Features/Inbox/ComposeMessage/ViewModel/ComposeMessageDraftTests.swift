@@ -671,6 +671,89 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.deliveries?.count, 2)
     }
 
+    func test_severalFamilies_whenNobodyHasGotItAfterAnOlderTry_shouldNotTakeTheOlderOneForThisMessage() {
+        openPageOfTeacherWithTwoFamilies()
+        let both = familyInteractor.receivers
+        familyInteractor.receivers = both.map { FamilyReceivers(families: Array($0.families.prefix(1)), teachers: [], others: []) }
+        testee.families.retry()
+        sendWithoutAnAnswer()
+
+        // WHEN the teacher adds a pupil, and there is no network
+        familyInteractor.receivers = both
+        testee.didSelectRecipient.accept(Recipient(id: "2", name: "name 2", avatarURL: nil))
+        sendAgainWithoutANetwork()
+
+        // THEN
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+        assertDraftStaysWhenTheOlderOneHasArrived()
+        assertDraftGoesTo([["1", "4"], ["2", "5"]])
+    }
+
+    func test_severalFamilies_whenOnlyOneHasGotItAfterAnOlderTry_shouldKeepTheDraftForTheOther() {
+        openPageOfTeacherWithTwoFamilies()
+        let both = familyInteractor.receivers
+        familyInteractor.receivers = both.map { FamilyReceivers(families: Array($0.families.prefix(1)), teachers: [], others: []) }
+        testee.families.retry()
+        sendWithoutAnAnswer()
+
+        // WHEN
+        familyInteractor.receivers = both
+        testee.families.retry()
+        testee.didTapSend.accept(WeakViewController())
+        testee.sendAgainAlert.notifyCompletion(isConfirmed: true)
+        interactor.answer(nil)
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        leaveTheApp()
+        testee = nil
+
+        // THEN
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+        assertDraftStaysWhenTheOlderOneHasArrived()
+        openWaitingDraft()
+        XCTAssertEqual(testee.partlySentText, "Sent to 1 of 2")
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["2", "5"])
+    }
+
+    private func sendWithoutAnAnswer() {
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        XCTAssertEqual(interactor.sendCount, 1)
+    }
+
+    private func sendAgainWithoutANetwork() {
+        testee.didTapSend.accept(WeakViewController())
+        testee.sendAgainAlert.notifyCompletion(isConfirmed: true)
+        interactor.answer(URLError(.cannotFindHost))
+        XCTAssertNil(testee.deliveries)
+        XCTAssertEqual(testee.isShowingNotAllAlert, true)
+        leaveTheApp()
+        // The page has closed
+        testee = nil
+    }
+
+    private func assertDraftStaysWhenTheOlderOneHasArrived() {
+        let watcher = MessageDraftWatcher(store: store) { _, _, attempts in
+            Just(attempts.map { _ in .sent }).setFailureType(to: Error.self).eraseToAnyPublisher()
+        }
+        watcher.start(env: environment)
+        drainMainQueue()
+        XCTAssertEqual(waitingDrafts.count, 1)
+    }
+
+    private func assertDraftGoesTo(_ receiverIDs: [[String]]) {
+        openWaitingDraft()
+        XCTAssertEqual(testee.isReadOnly, false)
+        testee.didTapSend.accept(WeakViewController())
+        testee.sendAgainAlert.notifyCompletion(isConfirmed: true)
+        for ids in receiverIDs {
+            XCTAssertEqual(interactor.parameters?.recipientIDs.sorted(), ids)
+            interactor.answer(nil)
+        }
+        XCTAssertEqual(interactor.sendCount, receiverIDs.count)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
     func test_send_whenTheGuardiansAreMissing_shouldNotGoOutThroughAnOlderQuestion() {
         openPageOfTeacherWithTwoFamilies()
         familyInteractor.receivers = nil
