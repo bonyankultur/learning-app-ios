@@ -54,11 +54,11 @@ final class RollCallSessionTests: TeacherTestCase {
 
     func test_open_whenCanvasGivesNoLaunchURL_shouldFail() {
         mockTools([
-            .init(id: testData.toolID, context_name: nil, context_id: nil, course_navigation: nil, name: nil, url: .make("https://some.domain.com/launch"))
+            .init(id: testData.toolID, context_name: nil, context_id: nil, course_navigation: nil, name: nil, url: .make("https://some.domain.com:8443/launch"))
         ])
 
         XCTAssertEqual(fetchGroups(), .failure(.failed))
-        XCTAssertEqual(testee.baseURL, .make("https://some.domain.com"))
+        XCTAssertEqual(testee.baseURL, .make("https://some.domain.com:8443"))
         XCTAssertEqual(isClosed, true)
     }
 
