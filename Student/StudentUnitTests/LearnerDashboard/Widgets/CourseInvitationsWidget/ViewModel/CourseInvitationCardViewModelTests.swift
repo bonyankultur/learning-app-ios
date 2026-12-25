@@ -329,7 +329,7 @@ final class CourseInvitationCardViewModelTests: XCTestCase {
 private class MockSnackBarViewModel: SnackBarViewModel {
     var shownSnacks: [String] = []
 
-    override func showSnack(_ snack: String, swallowDuplicatedSnacks: Bool = false) {
+    override func showSnack(_ snack: String, seconds: CGFloat? = nil, swallowDuplicatedSnacks: Bool = false) {
         shownSnacks.append(snack)
     }
 }
