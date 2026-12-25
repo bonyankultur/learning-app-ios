@@ -135,6 +135,51 @@ class MessageDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.messages.count, 1)
     }
 
+    // MARK: - Answers on their way
+
+    func test_answersOnTheirWay_shouldLookLikeAMessageAndOpenTheirDraft() throws {
+        let root = workingDirectory.appendingPathComponent("MessageDetailsViewModelTests", isDirectory: true)
+        let store = MessageDraftStore(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: root)
+            // The router of a test keeps its pages, and the list does not show a draft that a page has open.
+            store.setOpen(false, "some id")
+        }
+        mockInteractor.conversation.send([.make(from: .make(id: "42"))])
+        mockInteractor.userMap = ["1": .make(from: .make(id: "1", name: "own name"))]
+        var draft = MessageDraft.make(
+            id: "some id",
+            session: currentSession,
+            kind: .reply,
+            conversationID: "42",
+            content: .init(recipients: [.init(id: "2", name: "name 2", avatarURL: nil)], text: "some answer")
+        )
+        draft.isSendFailed = true
+        try store.save(draft, of: currentSession)
+        testee = MessageDetailsViewModel(
+            interactor: mockInteractor,
+            studentAccessInteractor: mockStudentAccessInteractor,
+            myID: "1",
+            allowArchive: true,
+            env: environment,
+            draftStore: store
+        )
+
+        // WHEN
+        let answer = try XCTUnwrap(testee.answersOnTheirWay.first)
+        let message = testee.message(for: answer)
+        // THEN
+        XCTAssertEqual(message.body, "some answer")
+        XCTAssertEqual(message.date, "Not Sent")
+        XCTAssertEqual(message.avatarName, "own name")
+        XCTAssertEqual(message.author, "own name to name 2")
+
+        // WHEN
+        testee.open(answer, from: WeakViewController())
+        // THEN
+        XCTAssertTrue(router.presented is CoreHostingController<ComposeMessageView>)
+    }
+
     // MARK: - Files that did not arrive
 
     func test_leftOutFiles_shouldBeAtTheirMessageUntilThePersonRemovesThem() throws {

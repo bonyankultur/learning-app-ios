@@ -33,6 +33,8 @@ class MessageDetailsViewModel: ObservableObject {
     let isReadOnly: Bool
     /// By the ID of the message that has arrived without them.
     @Published private(set) var leftOutFiles: [String: UnsentComment] = [:]
+    /// At the top of the conversation.
+    @Published private(set) var answersOnTheirWay: [AnswerOnItsWay] = []
 
     public let snackBarViewModel = SnackBarViewModel()
 
@@ -62,6 +64,8 @@ class MessageDetailsViewModel: ObservableObject {
     private let myID: String
     private let session: LoginSession?
     private let draftStore: MessageDraftStore
+    private let draftWatcher: MessageDraftWatcher
+    private var answers: AnswersOnTheirWay?
 
     init(
         interactor: MessageDetailsInteractor,
@@ -69,7 +73,8 @@ class MessageDetailsViewModel: ObservableObject {
         myID: String,
         allowArchive: Bool,
         env: AppEnvironment,
-        draftStore: MessageDraftStore = MessageDraftStore()
+        draftStore: MessageDraftStore = MessageDraftStore(),
+        draftWatcher: MessageDraftWatcher = .shared
     ) {
         self.interactor = interactor
         self.studentAccessInteractor = studentAccessInteractor
@@ -78,12 +83,56 @@ class MessageDetailsViewModel: ObservableObject {
         self.session = env.sessionOfNewPage
         self.isReadOnly = session?.canWriteMessages == false
         self.draftStore = draftStore
+        self.draftWatcher = draftWatcher
         self.env = env
 
         setupOutputBindings()
         setupInputBindings()
         bindStudentAccessRestriction()
         bindLeftOutFiles()
+        bindAnswersOnTheirWay()
+    }
+
+    // MARK: - Answers on their way
+
+    private func bindAnswersOnTheirWay() {
+        guard !isReadOnly, let session else { return }
+        let answers = AnswersOnTheirWay(
+            store: draftStore,
+            session: session,
+            conversationID: interactor.conversation.map { $0.first?.id }.eraseToAnyPublisher(),
+            messages: interactor.messages.eraseToAnyPublisher(),
+            refresh: { [interactor] in interactor.refresh().eraseToAnyPublisher() }
+        )
+        self.answers = answers
+        answers.rows.assign(to: &$answersOnTheirWay)
+    }
+
+    /// Looks like the messages that the server has, but it says how far it is and not when it was sent.
+    func message(for answer: AnswerOnItsWay) -> MessageViewModel {
+        let me = interactor.userMap[myID]
+        return MessageViewModel(
+            id: answer.id,
+            body: answer.text,
+            author: [me?.displayName, ConversationMessage.textOfAudience(answer.recipients)].compactMap { $0 }.joined(separator: " "),
+            date: answer.state.title,
+            avatarName: me?.name ?? "",
+            avatarURL: me?.avatarURL
+        )
+    }
+
+    func open(_ answer: AnswerOnItsWay, from viewController: WeakViewController) {
+        guard answer.canOpen, let session, let draft = draftStore.drafts(of: session).first(where: { $0.id == answer.id }) else { return }
+        open(draft, from: viewController)
+    }
+
+    private func open(_ draft: MessageDraft, from viewController: WeakViewController) {
+        guard session == env.sessionOfNewPage else { return }
+        env.router.show(
+            ComposeMessageAssembly.makeComposeMessageViewController(options: .init(draft: draft), env: env),
+            from: viewController,
+            options: .modal(.automatic, isDismissable: false, embedInNav: true, addDoneButton: false, animated: true)
+        )
     }
 
     // MARK: - Files that did not arrive
@@ -112,12 +161,8 @@ class MessageDetailsViewModel: ObservableObject {
 
     /// The page of the message knows all that can go wrong with a send, so it does the work here too.
     func sendLeftOutFiles(_ files: UnsentComment, from viewController: WeakViewController) {
-        guard session == env.sessionOfNewPage, let draft = leftOutDrafts.first(where: { $0.id == files.batchID }) else { return }
-        env.router.show(
-            ComposeMessageAssembly.makeComposeMessageViewController(options: .init(draft: draft), env: env),
-            from: viewController,
-            options: .modal(.automatic, isDismissable: false, embedInNav: true, addDoneButton: false, animated: true)
-        )
+        guard let draft = leftOutDrafts.first(where: { $0.id == files.batchID }) else { return }
+        open(draft, from: viewController)
     }
 
     func askToRemoveLeftOutFiles(_ files: UnsentComment, from viewController: WeakViewController) {
@@ -347,6 +392,7 @@ class MessageDetailsViewModel: ObservableObject {
     private func setupInputBindings() {
         let interactor = self.interactor
         refreshDidTrigger
+            .handleEvents(receiveOutput: { [draftWatcher] _ in draftWatcher.look() })
             .delay(for: .seconds(1), scheduler: RunLoop.main)
             .flatMap { refreshCompletion in
                 interactor

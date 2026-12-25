@@ -72,6 +72,7 @@ public struct MessageDetailsView: View {
     private var detailsView: some View {
         VStack(spacing: 0) {
             headerView
+            answersOnTheirWay
             messageList
         }
         .confirmationAlert(
@@ -190,6 +191,53 @@ public struct MessageDetailsView: View {
                     .padding(.leading, 6)
                     .accessibilityLabel(String(localized: "Mark as Starred", bundle: .core))
                     .accessibilityIdentifier("MessageDetails.star")
+            }
+        }
+    }
+
+    /// Without "Reply" and without the menu: the server does not know these messages yet.
+    private var answersOnTheirWay: some View {
+        ForEach(model.answersOnTheirWay) { answer in
+            VStack(spacing: 0) {
+                Color.borderMedium
+                    .frame(height: 0.5)
+
+                SwiftUI.Group {
+                    if #available(iOS 26, *) {
+                        MessageView(
+                            model: model.message(for: answer),
+                            isReplyButtonVisible: false,
+                            hasOptions: false,
+                            isStudentAccessRestricted: model.isStudentAccessRestricted,
+                            replyDidTap: {},
+                            replyAllDidTap: {},
+                            forwardDidTap: {},
+                            deleteDidTap: {}
+                        )
+                    } else {
+                        LegacyMessageView(
+                            model: model.message(for: answer),
+                            isReplyButtonVisible: false,
+                            hasOptions: false,
+                            replyDidTap: {},
+                            moreDidTap: {}
+                        )
+                    }
+                }
+                .padding(16)
+            }
+            .overlay {
+                // The text of a message takes the taps for itself, so the button lies over all of it.
+                if answer.canOpen {
+                    Button {
+                        model.open(answer, from: controller)
+                    } label: {
+                        Color.clear
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(Text(answer.state.title))
+                    .accessibilityIdentifier("MessageDetails.openAnswer")
+                }
             }
         }
     }

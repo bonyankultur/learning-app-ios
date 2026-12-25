@@ -155,6 +155,8 @@ extension MessageDraft {
     static func make(
         id: String = "1",
         session: LoginSession,
+        kind: Kind = .new,
+        conversationID: String? = nil,
         changedAt: Date = Clock.now,
         content: Content = Content(text: "some text"),
         attachments: [Attachment] = []
@@ -162,8 +164,8 @@ extension MessageDraft {
         MessageDraft(
             id: id,
             owner: Owner(session: session),
-            kind: .new,
-            conversationID: nil,
+            kind: kind,
+            conversationID: conversationID,
             messageID: nil,
             includedMessageIDs: [],
             disabledFields: DisabledMessageFieldOptions(),

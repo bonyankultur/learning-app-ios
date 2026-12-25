@@ -41,7 +41,8 @@ public class MessageViewModel: Identifiable {
         body: String,
         author: String,
         date: String,
-        avatarName: String
+        avatarName: String,
+        avatarURL: URL? = nil
     ) {
         self.id = id
         self.body = body
@@ -49,7 +50,7 @@ public class MessageViewModel: Identifiable {
         self.date = date
         self.avatarName = avatarName
 
-        self.avatarURL = nil
+        self.avatarURL = avatarURL
         self.attachments = []
         self.mediaComment = nil
         self.showAttachments = false
