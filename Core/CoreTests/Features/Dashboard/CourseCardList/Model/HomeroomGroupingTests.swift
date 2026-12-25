@@ -95,6 +95,56 @@ final class HomeroomGroupingTests: CoreTestCase {
         XCTAssertEqual(course.nameWithClass, "name 43")
     }
 
+    func test_nameWithClassOfContext() {
+        saveCard(id: "7", code: "code 1", name: "class 1", isHomeroom: true)
+        saveCourse(id: "42", code: "code 1/some subject")
+
+        // WHEN the course is known
+        var testee = Course.nameWithClass("some name", of: .course("42"), in: databaseClient)
+        // THEN
+        XCTAssertEqual(testee, "some name · class 1")
+
+        // WHEN the app has not saved the course
+        testee = Course.nameWithClass("some name", of: .course("100"), in: databaseClient)
+        // THEN
+        XCTAssertEqual(testee, "some name")
+
+        // WHEN it is a group with the same number
+        testee = Course.nameWithClass("some name", of: .group("42"), in: databaseClient)
+        // THEN
+        XCTAssertEqual(testee, "some name")
+
+        // WHEN there is no context
+        testee = Course.nameWithClass("some name", of: nil, in: databaseClient)
+        // THEN
+        XCTAssertEqual(testee, "some name")
+    }
+
+    /// Each list gets its name in another way.
+    func test_nameWithClass_shouldBeInTheRowsOfTheLists() {
+        saveCard(id: "7", code: "code 1", name: "class 1", isHomeroom: true)
+        let course = saveCourse(id: "42", code: "code 1/some subject")
+        let apiCourse = APICourse.make(id: "42", name: "name 42", course_code: "code 1/some subject")
+        let plannable = Plannable.save(
+            APIPlannerNote.make(course_id: "42"),
+            contextName: "name 42",
+            in: databaseClient
+        )
+
+        XCTAssertEqual(
+            AllCoursesCourseItem(from: .save(apiCourse, enrollmentState: .active, in: databaseClient)).name,
+            "name 42 · class 1"
+        )
+        XCTAssertEqual(InboxCourse.save(apiCourse, in: databaseClient).nameWithClass, "name 42 · class 1")
+        XCTAssertEqual(RecipientContext(course: course).name, "name 42 · class 1")
+        XCTAssertEqual(
+            CDCalendarFilterEntry.save(context: .course("42"), name: "name 42", in: databaseClient)?.nameWithClass,
+            "name 42 · class 1"
+        )
+        XCTAssertEqual(plannable.contextNameUserFacing, "name 42 · class 1 To-do")
+        XCTAssertEqual(TodoItemViewModel(plannable, course: course)?.contextName, "name 42 · class 1")
+    }
+
     // MARK: - Private helpers
 
     private func saveCard(id: ID, code: String, name: String, isHomeroom: Bool) {

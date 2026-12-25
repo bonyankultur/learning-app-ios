@@ -48,7 +48,7 @@ public struct InboxFilterBarView: View {
                     }
 
                     ForEach(model.courses, id: \.courseId) { course in
-                        Button(course.name) {
+                        Button(course.nameWithClass) {
                             model.courseDidChange.send(course)
                         }
                     }
@@ -57,6 +57,9 @@ public struct InboxFilterBarView: View {
                 HStack(spacing: 6) {
                     Text(model.course)
                         .lineLimit(1)
+                        // The class at the end must stay readable.
+                        .truncationMode(.middle)
+                        .minimumScaleFactor(0.8)
                         .font(.semibold22)
                         .foregroundColor(.textDarkest)
                     Image
@@ -83,6 +86,9 @@ public struct InboxFilterBarView: View {
                 HStack(spacing: 6) {
                     Text(model.course)
                         .lineLimit(1)
+                        // The class at the end must stay readable.
+                        .truncationMode(.middle)
+                        .minimumScaleFactor(0.8)
                         .font(.semibold22)
                         .foregroundColor(.textDarkest)
                     Image
@@ -169,7 +175,7 @@ public struct InboxFilterBarView: View {
             }
         ]
         buttons.append(contentsOf: model.courses.map { course in
-            .default(Text(course.name)) {
+            .default(Text(course.nameWithClass)) {
                 model.courseDidChange.send(course)
             }
         })

@@ -27,6 +27,7 @@ public final class InboxCourse: NSManagedObject, WriteableModel {
     // MARK: - Helper Properties
 
     public var context: Context { .init(.course, id: courseId) }
+    public var nameWithClass: String { Course.nameWithClass(name, of: context, in: managedObjectContext) }
 
     @discardableResult
     public static func save(_ apiEntity: APICourse, in context: NSManagedObjectContext) -> InboxCourse {

@@ -62,7 +62,7 @@ public struct AllCoursesCourseItem: Equatable, Hashable {
         isPublished = entity.isPublished
         isFavoriteButtonVisible = entity.isFavoriteButtonVisible
         isCourseDetailsAvailable = entity.isCourseDetailsAvailable
-        name = entity.name
+        name = Course.nameWithClass(entity.name, courseCode: entity.courseCode, in: entity.managedObjectContext)
         roles = entity.roles
         termName = entity.termName
     }

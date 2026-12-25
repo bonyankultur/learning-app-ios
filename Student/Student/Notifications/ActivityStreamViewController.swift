@@ -23,7 +23,6 @@ class ActivityStreamViewController: ScreenViewTrackableViewController {
 
     struct Info {
         let name: String?
-        let courseCode: String?
         let color: UIColor?
     }
 
@@ -124,7 +123,7 @@ class ActivityStreamViewController: ScreenViewTrackableViewController {
 
     func cacheCourses() {
         if colors.pending || courses.pending { return }
-        courses.forEach { [weak self] in self?.courseCache[ $0.id ] = Info(name: $0.name, courseCode: $0.courseCode, color: $0.color) }
+        courses.forEach { [weak self] in self?.courseCache[ $0.id ] = Info(name: $0.nameWithClass, color: $0.color) }
         update()
     }
 
@@ -171,7 +170,7 @@ class ActivityCell: UITableViewCell {
         titleLabel.setText(activity.title, style: .textCellTitle)
 
         if activity.context?.contextType == .course || activity.type == .discussion, let id = activity.context?.id {
-            courseCode.setText(courseCache[id]?.courseCode, style: .textCellTopLabel)
+            courseCode.setText(courseCache[id]?.name, style: .textCellTopLabel)
             courseCode.isHidden = false
         } else {
             courseCode.text = nil

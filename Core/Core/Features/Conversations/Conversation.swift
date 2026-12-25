@@ -35,6 +35,10 @@ final public class Conversation: NSManagedObject, WriteableModel {
     @NSManaged var workflowStateRaw: String
     @NSManaged public var cannotReply: Bool
 
+    public var contextNameWithClass: String? {
+        contextName.map { Course.nameWithClass($0, of: contextCode.flatMap { Context(canvasContextID: $0) }, in: managedObjectContext) }
+    }
+
     public var audience: [ConversationParticipant] {
         return audienceIDs.compactMap { id in participants.first(where: { $0.id == id }) }
     }

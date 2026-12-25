@@ -118,7 +118,7 @@ public struct InboxCoursePickerView: View {
     }
 
     private func courseRow(_ course: Course) -> some View {
-        let courseName = course.name ?? course.courseCode ?? ""
+        let courseName = course.nameWithClass ?? course.courseCode ?? ""
         let accessibilityLabel = isSelected(course) ? Text("Selected: \(courseName)", bundle: .core) : Text(courseName)
         return VStack(spacing: 0) {
             Button {

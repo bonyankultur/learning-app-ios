@@ -86,7 +86,7 @@ public class InboxViewModel: ObservableObject {
         scopeDidChange
             .assign(to: &$scope)
         courseDidChange
-            .map { $0?.name }
+            .map { $0?.nameWithClass }
             .replaceNil(with: String(localized: "All Courses", bundle: .core))
             .assign(to: &$course)
 

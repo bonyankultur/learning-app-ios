@@ -131,7 +131,7 @@ public class ContextCardViewModel: ObservableObject {
         let composeMessageOptions = ComposeMessageOptions(
             disabledFields: .init(contextDisabled: true, recipientsDisabled: true),
             fieldsContents: .init(
-                selectedContext: .init(name: course.name ?? context.canvasContextID, context: context),
+                selectedContext: .init(name: course.nameWithClass ?? context.canvasContextID, context: context),
                 selectedRecipients: [Recipient(id: user.id, name: user.name, avatarURL: user.avatarURL?.absoluteURL)])
         )
 

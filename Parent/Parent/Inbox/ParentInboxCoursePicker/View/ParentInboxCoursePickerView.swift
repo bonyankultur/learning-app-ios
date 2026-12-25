@@ -60,7 +60,7 @@ public struct ParentInboxCoursePickerView: View {
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(item.course.name ?? "")
+                        Text(item.course.nameWithClass ?? "")
                             .font(.regular16)
                             .foregroundColor(.textDarkest)
                             .multilineTextAlignment(.leading)

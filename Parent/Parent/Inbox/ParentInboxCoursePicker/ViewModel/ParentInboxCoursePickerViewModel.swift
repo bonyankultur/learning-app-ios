@@ -83,7 +83,7 @@ public class ParentInboxCoursePickerViewModel: ObservableObject {
                 contextDisabled: true
             ),
             fieldsContents: DefaultMessageFieldContents(
-                selectedContext: RecipientContext(name: selectedContext.course.name ?? "", context: Context(.course, id: selectedContext.course.id)),
+                selectedContext: RecipientContext(name: selectedContext.course.nameWithClass ?? "", context: Context(.course, id: selectedContext.course.id)),
                 subjectText: selectedContext.course.name ?? ""
             ),
             messageType: .new,

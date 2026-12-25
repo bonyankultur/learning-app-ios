@@ -65,7 +65,7 @@ public class DashboardConferencesViewModel: ObservableObject {
         if conference.context.contextType == .group {
             return groupsStore.first { $0.id == conference.context.id }?.name
         } else {
-            return coursesStore.first { $0.id == conference.context.id }?.name
+            return coursesStore.first { $0.id == conference.context.id }?.nameWithClass
         }
     }
 }

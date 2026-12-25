@@ -69,20 +69,27 @@ extension Course {
     /// "Quran · Senior 6". A teacher can have two courses with the same name, and only the class tells them apart.
     /// A class, and a course without a class, has only its name.
     public var nameWithClass: String? {
-        guard let name, let homeroomName else { return name }
-        return "\(name) · \(homeroomName)"
+        name.map { Self.nameWithClass($0, courseCode: courseCode, in: managedObjectContext) }
     }
 
-    /// The name of the class that this course belongs to. It comes from what the app has saved, so a list can ask for each row.
-    private var homeroomName: String? {
-        guard let courseCode, courseCode.contains("/"), let managedObjectContext else { return nil }
-        let cards: [DashboardCard] = managedObjectContext.fetch(NSPredicate(format: "%K == YES", #keyPath(DashboardCard.isHomeroom)))
-        if let homeroom = cards.first(where: { courseCode.isCourseCode(inHomeroom: $0.courseCode) }) {
-            return homeroom.shortName
+    /// For a row that is not a `Course` itself. The class comes from what the app has saved, so a list can ask for each row.
+    static func nameWithClass(_ name: String, courseCode: String?, in database: NSManagedObjectContext?) -> String {
+        guard let courseCode, courseCode.contains("/"), let database else { return name }
+        let cards: [DashboardCard] = database.fetch(NSPredicate(format: "%K == YES", #keyPath(DashboardCard.isHomeroom)))
+        var homeroomName = cards.first { courseCode.isCourseCode(inHomeroom: $0.courseCode) }?.shortName
+        if homeroomName == nil {
+            // A parent has no cards.
+            let courses: [Course] = database.fetch(NSPredicate(format: "%K != nil", #keyPath(Course.courseCode)))
+            homeroomName = courses.first { courseCode.isCourseCode(inHomeroom: $0.courseCode ?? "") }?.name
         }
-        // A parent has no cards.
-        let courses: [Course] = managedObjectContext.fetch(NSPredicate(format: "%K != nil", #keyPath(Course.courseCode)))
-        return homeroom(in: courses)?.name
+        return homeroomName.map { "\(name) · \($0)" } ?? name
+    }
+
+    /// For a row that knows only the number of its course. A row of a group or a person keeps its name.
+    static func nameWithClass(_ name: String, of context: Context?, in database: NSManagedObjectContext?) -> String {
+        guard let context, context.contextType == .course else { return name }
+        let course: Course? = database?.first(where: #keyPath(Course.id), equals: context.id)
+        return nameWithClass(name, courseCode: course?.courseCode, in: database)
     }
 }
 

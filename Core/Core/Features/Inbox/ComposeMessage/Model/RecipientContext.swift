@@ -28,7 +28,7 @@ public class RecipientContext {
     }
 
     public init(course: Course) {
-        self.name = course.name ?? course.courseCode ?? ""
+        self.name = course.nameWithClass ?? course.courseCode ?? ""
         self.context = Context.course(course.id)
     }
 

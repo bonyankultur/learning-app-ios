@@ -81,6 +81,13 @@ public class CDCalendarFilterEntry: NSManagedObject {
         }
     }
 
+    public var nameWithClass: String {
+        guard let managedObjectContext else { return name }
+        return managedObjectContext.performAndWait {
+            Course.nameWithClass(name, of: wrappedContext, in: managedObjectContext)
+        }
+    }
+
     public var courseName: String? {
         context.contextType == .course ? name : nil
     }

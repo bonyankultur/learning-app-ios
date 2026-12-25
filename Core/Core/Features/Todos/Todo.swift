@@ -45,7 +45,7 @@ public final class Todo: NSManagedObject, WriteableModel {
     }
 
     public var contextColor: UIColor? { getCourse()?.color ?? getGroup()?.color }
-    public var contextName: String? { getCourse()?.name ?? getGroup()?.name }
+    public var contextName: String? { getCourse()?.nameWithClass ?? getGroup()?.name }
 
     public var type: TodoType {
         get { return TodoType(rawValue: typeRaw) ?? .submitting }

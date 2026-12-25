@@ -55,6 +55,10 @@ final public class CalendarEvent: NSManagedObject, WriteableModel {
         set { contextRaw = newValue.canvasContextID }
     }
 
+    public var contextNameWithClass: String? {
+        contextName.map { Course.nameWithClass($0, of: context, in: managedObjectContext) }
+    }
+
     public var effectiveContext: Context? {
         get { effectiveContextRaw.flatMap { Context(canvasContextID: $0) } }
         set { effectiveContextRaw = newValue?.canvasContextID }

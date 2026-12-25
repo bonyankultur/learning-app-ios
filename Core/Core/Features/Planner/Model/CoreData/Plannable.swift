@@ -241,6 +241,8 @@ extension Plannable {
 
     /// Suffixes the API returned `contextName` with "To Do" if the plannable is a ToDo.
     public var contextNameUserFacing: String? {
+        let contextName = contextName.map { Course.nameWithClass($0, of: context, in: managedObjectContext) }
+
         if plannableType != .planner_note {
             return contextName
         }

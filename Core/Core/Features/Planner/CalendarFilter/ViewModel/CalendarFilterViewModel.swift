@@ -219,6 +219,6 @@ private extension SnackBarViewModel {
 
 private extension CDCalendarFilterEntry {
     var optionItem: OptionItem {
-        .init(id: rawContextID, title: name, colorOverride: color)
+        .init(id: rawContextID, title: nameWithClass, colorOverride: color)
     }
 }

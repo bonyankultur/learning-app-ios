@@ -60,6 +60,8 @@ public struct TodoItemContentView: View {
                     .foregroundStyle(item.color)
                     .font(isCompactLayout ? .regular12 : .regular14, lineHeight: .fit)
                     .lineLimit(isCompactLayout ? 1 : nil)
+                    // The class at the end must stay readable.
+                    .truncationMode(.middle)
             },
             alignment: .top
         )

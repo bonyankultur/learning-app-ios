@@ -97,13 +97,8 @@ public class TodoItemViewModel: Identifiable, Equatable, Comparable, ObservableO
         self.title = plannable.title ?? ""
         self.subtitle = plannable.discussionCheckpointStep?.text
 
-        // Use course-based contextName if course is provided, otherwise use plannable context
-        self.contextName = Self.contextName(
-            isCourseNameNickname: course?.hasNickName ?? false,
-            courseName: course?.name,
-            courseCode: course?.courseCode,
-            fallback: plannable.contextNameUserFacing ?? ""
-        )
+        // The code of a course is a grouping key, not a text for people.
+        self.contextName = course?.nameWithClass ?? plannable.contextNameUserFacing ?? ""
 
         self.htmlURL = plannable.htmlURL
 
@@ -196,26 +191,6 @@ public class TodoItemViewModel: Identifiable, Equatable, Comparable, ObservableO
             date.timeIntervalString(to: end)
         } else {
             date.timeOnlyString
-        }
-    }
-
-    /// Helper function to determine the context name for a Todo item.
-    /// - Parameters:
-    ///   - isCourseNameNickname: Whether the course name is a user-given nickname.
-    ///   - courseName: The course name (which may be a nickname if isCourseNameNickname is true).
-    ///   - courseCode: The course code.
-    ///   - fallback: Fallback value if no course data is available.
-    /// - Returns: The appropriate context name.
-    private static func contextName(
-        isCourseNameNickname: Bool,
-        courseName: String?,
-        courseCode: String?,
-        fallback: String = ""
-    ) -> String {
-        if isCourseNameNickname {
-            return courseName ?? fallback
-        } else {
-            return courseCode ?? courseName ?? fallback
         }
     }
 

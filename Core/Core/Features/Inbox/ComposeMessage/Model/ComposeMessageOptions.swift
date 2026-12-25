@@ -210,7 +210,7 @@ extension ComposeMessageOptions {
         fieldContents.subjectText = String(localized: "Fw: \(conversation.subject)", bundle: .core, comment: "New conversation subject for forwarded message")
 
         if let context = Context(canvasContextID: conversation.contextCode ?? "") {
-            fieldContents.selectedContext = .init(name: conversation.contextName ?? "", context: context)
+            fieldContents.selectedContext = .init(name: conversation.contextNameWithClass ?? "", context: context)
         }
 
         self.disabledFields = disabledOptions
@@ -231,7 +231,7 @@ extension ComposeMessageOptions {
         fieldContents.subjectText = conversation.subject
 
         if let context = Context(canvasContextID: conversation.contextCode ?? "") {
-            fieldContents.selectedContext = .init(name: conversation.contextName ?? "", context: context)
+            fieldContents.selectedContext = .init(name: conversation.contextNameWithClass ?? "", context: context)
         }
 
         // Fallback to the most recent message
@@ -274,7 +274,7 @@ extension ComposeMessageOptions {
         fieldContents.subjectText = conversation.subject
 
         if let context = Context(canvasContextID: conversation.contextCode ?? "") {
-            fieldContents.selectedContext = .init(name: conversation.contextName ?? "", context: context)
+            fieldContents.selectedContext = .init(name: conversation.contextNameWithClass ?? "", context: context)
         }
 
         var recipients = [Recipient]()

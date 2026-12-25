@@ -154,7 +154,7 @@ public final class CalendarEventDetailsViewModel: ObservableObject {
                 self.calendarEvent.value = event
                 self.contextColor = contextColor
                 title = event.title
-                pageSubtitle = event.contextName
+                pageSubtitle = event.contextNameWithClass
 
                 if event.isAllDay {
                     date = event.startAt?.dateOnlyString

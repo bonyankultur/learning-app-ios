@@ -31,7 +31,7 @@ class ActivityStreamViewControllerTests: StudentTestCase {
             "course_1": "#f00",
             "course_2": "#0f0"
         ]))
-        api.mock(controller.courses, value: [.make(course_code: "Code"), .make(id: "2", course_code: "Code2")])
+        api.mock(controller.courses, value: [.make(name: "name 1"), .make(id: "2", name: "name 2")])
 
         let assignment5 = APIActivity.Assignment.make(sub_assignment_tag: "reply_to_topic")
         api.mock(controller.activities, value: [
@@ -81,7 +81,7 @@ class ActivityStreamViewControllerTests: StudentTestCase {
 
         var cell = controller.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? ActivityCell
         XCTAssertEqual(cell?.courseCode.textColor.hexString, UIColor(hexString: "#f00")!.ensureContrast(against: .backgroundLightest).hexString)
-        XCTAssertEqual(cell?.courseCode.text, "Code")
+        XCTAssertEqual(cell?.courseCode.text, "name 1")
         XCTAssertEqual(cell?.titleLabel.text, "title")
         XCTAssertEqual(cell?.checkpointLabel.text, nil)
         XCTAssertEqual(cell?.checkpointLabel.isHidden, true)
@@ -97,7 +97,7 @@ class ActivityStreamViewControllerTests: StudentTestCase {
 
         cell = controller.tableView.cellForRow(at: IndexPath(row: 2, section: 0)) as? ActivityCell
         XCTAssertEqual(cell?.courseCode.textColor.hexString, UIColor(hexString: "#0f0")!.ensureContrast(against: .backgroundLightest).hexString)
-        XCTAssertEqual(cell?.courseCode.text, "Code2")
+        XCTAssertEqual(cell?.courseCode.text, "name 2")
         XCTAssertEqual(cell?.titleLabel.text, "title2")
         XCTAssertEqual(cell?.checkpointLabel.text, nil)
         XCTAssertEqual(cell?.checkpointLabel.isHidden, true)

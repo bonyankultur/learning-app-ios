@@ -159,10 +159,10 @@ final class EditCalendarToDoViewModel: ObservableObject {
 
         selectedCalendar
             .map { [weak self] in
-                if let oldCalendarName = self?.calendarName, oldCalendarName != $0?.name {
+                if let oldCalendarName = self?.calendarName, oldCalendarName != $0?.nameWithClass {
                     self?.isFieldsTouched = true
                 }
-                return $0?.name
+                return $0?.nameWithClass
             }
             .assign(to: \.calendarName, on: self, ownership: .weak)
             .store(in: &subscriptions)

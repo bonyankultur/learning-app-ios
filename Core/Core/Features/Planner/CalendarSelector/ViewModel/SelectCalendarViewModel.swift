@@ -96,7 +96,7 @@ final class SelectCalendarViewModel: ObservableObject {
 
 private extension CDCalendarFilterEntry {
     var optionItem: OptionItem {
-        .init(id: id, title: name, colorOverride: color)
+        .init(id: id, title: nameWithClass, colorOverride: color)
     }
 
     func isMatch(for optionItem: OptionItem?) -> Bool {
