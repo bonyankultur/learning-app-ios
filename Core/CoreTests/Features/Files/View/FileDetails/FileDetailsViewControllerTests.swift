@@ -308,11 +308,22 @@ class FileDetailsViewControllerTests: CoreTestCase {
         XCTAssertTrue(router.lastRoutedTo("\(context.pathComponent)/modules"))
     }
 
+    func test_shareButton_whenTeacherOpensFileOfMessage_shouldBeThereOnce() {
+        environment.app = .teacher
+        controller.canEdit = false
+
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem, controller.shareButton)
+        XCTAssertEqual(controller.toolbar.isHidden, true)
+    }
+
     func testTeacher() {
         environment.app = .teacher
         controller.canEdit = true
         controller.view.layoutIfNeeded()
 
+        XCTAssertEqual(controller.toolbar.isHidden, false)
         XCTAssert(controller.navigationItem.rightBarButtonItem == controller.editButton)
         _ = controller.editButton.target?.perform(controller.editButton.action)
         XCTAssert(router.lastRoutedTo("\(context.pathComponent)/files/1/edit"))

@@ -162,7 +162,9 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
         progressView.progress = 0
         progressView.progressTintColor = Brand.shared.primary
 
-        toolbar.isHidden = env.app != .teacher
+        // For files that the teacher can edit, where "Edit" stands at the top. The file of a message has its share button there, and it
+        // belongs to the person who sent it, so there is no bar for the link alone.
+        toolbar.isHidden = !canEdit
         toolbar.tintColor = Brand.shared.linkColor
         toolbarLinkButton.accessibilityIdentifier = "FileDetails.copyButton"
         toolbarLinkButton.accessibilityLabel = String(localized: "Copy Link", bundle: .core)
