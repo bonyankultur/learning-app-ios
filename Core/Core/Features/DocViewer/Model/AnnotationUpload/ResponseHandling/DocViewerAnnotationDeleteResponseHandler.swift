@@ -16,6 +16,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Foundation
+
 struct DocViewerAnnotationDeleteResponseHandler: DocViewerAnnotationUploadResponseHandler {
     private let task: DocViewerAnnotationUploaderQueue.Task
     private let queue: DocViewerAnnotationUploaderQueue
