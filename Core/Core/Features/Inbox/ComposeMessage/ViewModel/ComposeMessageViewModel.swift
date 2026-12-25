@@ -674,8 +674,19 @@ final class ComposeMessageViewModel: ObservableObject {
             context: target?.course ?? selectedContext?.context,
             conversationID: draftRecorder?.opened?.conversationID ?? conversation?.id,
             bulkMessage: bulkMessage,
-            includedMessages: draftRecorder?.opened?.includedMessageIDs ?? includedMessages.map { $0.id }
+            includedMessages: includedMessageIDs(for: recipientIDs)
         )
+    }
+
+    /// Canvas gives older messages to the receivers who do not have them. In an answer, somebody of the conversation without a copy was left out
+    /// by the writer of that message, and it must stay so.
+    private func includedMessageIDs(for recipientIDs: [String]) -> [String] {
+        let ids = draftRecorder?.opened?.includedMessageIDs ?? includedMessages.map { $0.id }
+        guard isAnswer else { return ids }
+        guard let conversation else { return [] }
+        let receivers = Set(recipientIDs).intersection(conversation.audienceIDs)
+        let known = Set(conversation.messages.filter { receivers.isSubset(of: $0.participantIDs) }.map(\.id))
+        return ids.filter { known.contains($0) }
     }
 
     private func setupInputBindings() {
@@ -1166,14 +1177,18 @@ final class ComposeMessageViewModel: ObservableObject {
         }
 
         guard let id = draft.conversationID else { return }
+        let didFind = { [weak self] (conversation: Conversation) in
+            self?.conversation = conversation
+            self?.includedMessages = conversation.messages.filter { draft.includedMessageIDs.contains($0.id) }
+        }
+        // The person can press the button to send before the server answers.
+        let saved: Conversation? = env.database.viewContext.first(where: #keyPath(Conversation.id), equals: id)
+        if let saved { didFind(saved) }
         ReactiveStore(useCase: GetConversation(id: id), environment: env)
             .getEntities()
             .replaceError(with: [])
             .compactMap { $0.first }
-            .sink { [weak self] conversation in
-                self?.conversation = conversation
-                self?.includedMessages = conversation.messages.filter { draft.includedMessageIDs.contains($0.id) }
-            }
+            .sink { didFind($0) }
             .store(in: &subscriptions)
     }
 

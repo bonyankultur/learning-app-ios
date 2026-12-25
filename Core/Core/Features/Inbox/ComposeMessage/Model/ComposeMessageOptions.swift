@@ -189,7 +189,9 @@ extension ComposeMessageOptions {
              forward(conversation: Conversation, message: ConversationMessage?)
     }
 
-    public convenience init(fromType type: MessageType) {
+    /// - parameters:
+    ///   - reader: In whose view the person answers. "Reply" goes to more people in a talk about one pupil, see `FamilyAnswer`.
+    public convenience init(fromType type: MessageType, reader: AppEnvironment.App? = nil) {
         self.init()
 
         switch type {
@@ -198,7 +200,7 @@ extension ComposeMessageOptions {
         case .forward(let conversation, let message):
             self.initForForward(conversation: conversation, message: message)
         case .reply(let conversation, let message):
-            self.initForReply(conversation: conversation, message: message)
+            self.initForReply(conversation: conversation, message: message, reader: reader)
         case .replyAll(let conversation, let message):
             self.initForReplyAll(conversation: conversation, message: message)
         }
@@ -241,7 +243,7 @@ extension ComposeMessageOptions {
         return String(localized: "Fw: \(subject)", bundle: .core, comment: "New conversation subject for forwarded message")
     }
 
-    private func initForReply(conversation: Conversation, message: ConversationMessage? = nil) {
+    private func initForReply(conversation: Conversation, message: ConversationMessage?, reader: AppEnvironment.App?) {
         let disabledOptions = DisabledMessageFieldOptions(
             contextDisabled: true,
             recipientsDisabled: false,
@@ -261,7 +263,9 @@ extension ComposeMessageOptions {
         let message = message ?? conversation.messages.first
 
         var recipients = [Recipient]()
-        if let author = message?.authorID, let participantIDs = message?.participantIDs {
+        if let family = FamilyAnswer.receivers(of: message, in: conversation, reader: reader) {
+            recipients = family.map { Recipient(conversationParticipant: $0) }
+        } else if let author = message?.authorID, let participantIDs = message?.participantIDs {
             recipients = conversation.audience.filter { $0.id == author }.map { Recipient(conversationParticipant: $0) }
 
             if recipients.isEmpty {

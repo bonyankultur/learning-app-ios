@@ -244,7 +244,10 @@ class MessageDetailsViewModel: ObservableObject {
     public func replyTapped(message: ConversationMessage?, viewController: WeakViewController) {
         if let conversation = conversations.first {
             env.router.show(
-                ComposeMessageAssembly.makeComposeMessageViewController(options: .init(fromType: .reply(conversation: conversation, message: message)), env: env),
+                ComposeMessageAssembly.makeComposeMessageViewController(
+                    options: .init(fromType: .reply(conversation: conversation, message: message), reader: env.app),
+                    env: env
+                ),
                 from: viewController,
                 options: .modal(.automatic, isDismissable: false, embedInNav: true, addDoneButton: false, animated: true)
             )

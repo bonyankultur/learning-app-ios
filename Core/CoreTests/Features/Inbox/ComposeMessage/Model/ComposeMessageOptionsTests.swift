@@ -60,6 +60,24 @@ class ComposeMessageOptionsTests: CoreTestCase {
         XCTAssertEqual(options.messageType, .reply(conversation: conversation, message: message))
     }
 
+    func test_reply_whenTheConversationIsAboutOnePupil_shouldGoToTheWholeFamily() {
+        let conversation = Conversation.make(from: .make(
+            participants: [
+                .make(id: "1", common_courses: ["42": ["StudentEnrollment"]]),
+                .make(id: "4", common_courses: ["42": ["ObserverEnrollment"]])
+            ],
+            audience: ["1", "4"],
+            context_code: "course_42",
+            messages: [.make(author_id: "1", participating_user_ids: ["1", "4", "7"])]
+        ))
+
+        var testee = ComposeMessageOptions(fromType: .reply(conversation: conversation), reader: .teacher)
+        XCTAssertEqual(testee.fieldContents.selectedRecipients.flatMap(\.ids), ["1", "4"])
+
+        testee = ComposeMessageOptions(fromType: .reply(conversation: conversation), reader: nil)
+        XCTAssertEqual(testee.fieldContents.selectedRecipients.flatMap(\.ids), ["1"])
+    }
+
     func testReplyAllMessageOptions() {
         let conversation: Conversation = .make()
         let message: ConversationMessage = .make()

@@ -29,4 +29,14 @@ class ConversationParticipantTests: CoreTestCase {
         XCTAssertEqual(participant.name, "Blob")
         XCTAssertEqual(participant.displayName, "Blob (They/Them)")
     }
+
+    func test_commonCourses_whenTheAnswerHasNone_shouldStay() {
+        ConversationParticipant.make(from: .make(id: "7", common_courses: ["42": ["StudentEnrollment"]]))
+
+        var testee = ConversationParticipant.make(from: .make(id: "7", common_courses: nil))
+        XCTAssertEqual(testee.commonCourses.map(\.role), ["StudentEnrollment"])
+
+        testee = ConversationParticipant.make(from: .make(id: "7", common_courses: [:]))
+        XCTAssertEqual(testee.commonCourses.isEmpty, true)
+    }
 }
