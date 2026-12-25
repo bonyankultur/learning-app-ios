@@ -443,6 +443,7 @@ extension StudentAppDelegate {
             environment.app = .parent
             environment.router = ParentExperience.appRouter
             controller = ParentExperience.makeRootViewController(env: environment)
+            ParentExperience.loadWebLimit(env: environment)
         }
         controller.view.layoutIfNeeded()
         UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
@@ -538,8 +539,17 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
             case .otherAccount(let session): changeAccount(to: session, then: open)
             case .notOnThisPhone: break
             }
+        } else {
+            openParentReminder(response.notification.request.content.userInfo)
         }
         completionHandler()
+    }
+
+    private func openParentReminder(_ userInfo: [AnyHashable: Any]) {
+        environment.performAfterStartup { [weak self] in
+            guard let environment = self?.environment, environment.app == .parent, let page = environment.topViewController else { return }
+            ParentExperience.openReminder(userInfo, env: environment, from: page)
+        }
     }
 
     private func openNotice(_ url: URL, userInfo: [String: Any]) {
@@ -552,11 +562,29 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
             guard let self else { return }
             let address = PushNoticeAddress(env: environment)
             pushNoticeAddress = address
-            address.resolve(url) { [weak self] page in
+            address.resolve(url, choose: { [weak self] children in
+                self?.askForChild(children, userInfo: userInfo)
+            }, completion: { [weak self] page in
                 guard let page else { return }
                 self?.openURL(page, userInfo: userInfo)
-            }
+            })
         }
+    }
+
+    /// The push names no child, and more than one of the parent's children has this work.
+    private func askForChild(_ children: [PushNoticeAddress.Child], userInfo: [String: Any]) {
+        let alert = UIAlertController(
+            title: String(localized: "Which child do you want to see?", bundle: .core),
+            message: nil,
+            preferredStyle: .alert
+        )
+        for child in children {
+            alert.addAction(UIAlertAction(title: child.name, style: .default) { [weak self] _ in
+                self?.openURL(child.page, userInfo: userInfo)
+            })
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel", bundle: .core), style: .cancel))
+        environment.topViewController?.present(alert, animated: true)
     }
 
     /// A tap on a push has started the app. It then starts with the account of that push, see StudentSceneDelegate.
@@ -736,6 +764,8 @@ extension StudentAppDelegate: LoginDelegate {
     }
 
     func openExternalURL(_ url: URL) {
+        if environment.app == .parent, let page = environment.topViewController,
+           ParentExperience.openLimitedWebPage(url, env: environment, from: page) { return }
         openExternalURLinSafari(url)
     }
 

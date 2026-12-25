@@ -77,11 +77,7 @@ class ParentAppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     @objc func routeToRemindable(from response: UNNotificationResponse) {
-        let userInfo = response.notification.request.content.userInfo
-        if let url = userInfo[RemindableActionURLKey] as? String, let studentID = userInfo[RemindableStudentIDKey] as? String {
-            currentStudentID = studentID
-            environment.router.route(to: url, from: topMostViewController()!, options: .modal(embedInNav: true, addDoneButton: true))
-        }
+        ParentExperience.openReminder(response.notification.request.content.userInfo, env: environment, from: topMostViewController()!)
     }
 
     func setup(session: LoginSession) {
@@ -194,9 +190,7 @@ extension ParentAppDelegate: LoginDelegate {
 
     func openExternalURL(_ url: URL) {
         if url.scheme == "https", let topVC = topMostViewController() {
-            if environment.userDefaults?.limitWebAccess == true {
-                launchLimitedWebView(url: url, from: topVC)
-            } else {
+            if !ParentExperience.openLimitedWebPage(url, env: environment, from: topVC) {
                 let safari = SFSafariViewController(url: url)
                 safari.modalPresentationStyle = .fullScreen
                 topVC.present(safari, animated: true, completion: nil)
@@ -209,13 +203,6 @@ extension ParentAppDelegate: LoginDelegate {
 
     func openExternalURLinSafari(_ url: URL) {
         UIApplication.shared.open(url)
-    }
-
-    func launchLimitedWebView(url: URL, from sourceViewController: UIViewController) {
-        let controller = CoreWebViewController(features: [.invertColorsInDarkMode])
-        controller.isInteractionLimited = true
-        controller.webView.load(URLRequest(url: url))
-        environment.router.show(controller, from: sourceViewController, options: .modal(.fullScreen, embedInNav: true, addDoneButton: true))
     }
 
     func userDidLogin(session: LoginSession) {

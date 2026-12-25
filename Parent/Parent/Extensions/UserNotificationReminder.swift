@@ -21,6 +21,8 @@ import Core
 
 let RemindableStudentIDKey = "RemindableStudentID"
 let RemindableActionURLKey = "RemindableActionURL"
+/// The parent who set the reminder. One phone can hold several accounts.
+let RemindableAccountKey = "RemindableAccount"
 
 extension LocalNotificationsInteractor {
 
@@ -34,7 +36,8 @@ extension LocalNotificationsInteractor {
         )
         content.userInfo = [
             RemindableStudentIDKey: studentID,
-            RemindableActionURLKey: event.htmlURL!.absoluteString
+            RemindableActionURLKey: event.htmlURL!.absoluteString,
+            RemindableAccountKey: AppEnvironment.shared.currentSession?.uniqueID ?? ""
         ]
         setReminder(id: event.id, content: content, at: date, callback: callback)
     }
@@ -49,7 +52,8 @@ extension LocalNotificationsInteractor {
         ) } ?? assignment.name
         content.userInfo = [
             RemindableStudentIDKey: studentID,
-            RemindableActionURLKey: assignment.htmlURL!.absoluteString
+            RemindableActionURLKey: assignment.htmlURL!.absoluteString,
+            RemindableAccountKey: AppEnvironment.shared.currentSession?.uniqueID ?? ""
         ]
         setReminder(id: assignment.id, content: content, at: date, callback: callback)
     }

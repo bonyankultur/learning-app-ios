@@ -100,9 +100,44 @@ final class PushNoticeTests: CoreTestCase {
     // MARK: - Address
 
     func test_address_whenItNamesNoWork_shouldStayTheSame() {
-        for path in ["/conversations/12", "/courses/7/assignments/30", "/courses/7/discussion_topics/9"] {
+        for path in ["/conversations/12", "/courses/7/assignments/syllabus", "/courses/7/discussion_topics/9"] {
             XCTAssertEqual(page(for: "https://some.domain.com" + path, app: .parent), "https://some.domain.com" + path)
         }
+        for app in [AppEnvironment.App.student, .teacher] {
+            XCTAssertEqual(page(for: testData.assignment, app: app), testData.assignment)
+        }
+    }
+
+    func test_address_whenItNamesNoWork_shouldOpenPageOfTheChildWhoHasTheAssignment() {
+        mockPeople([APIPersonOfWork(id: ID(testData.work), user_id: ID(testData.student))])
+
+        XCTAssertEqual(page(for: testData.assignment, app: .parent), testData.assignment + "/submissions/" + testData.student)
+    }
+
+    func test_address_whenTwoChildrenHaveTheAssignment_shouldLetTheParentChoose() {
+        mockPeople([
+            APIPersonOfWork(id: "87", user_id: "41", user: .init(name: "some name 1", short_name: "name 1")),
+            APIPersonOfWork(id: ID(testData.work), user_id: ID(testData.student), user: .init(name: "name 2", short_name: nil))
+        ])
+        environment.app = .parent
+        address = PushNoticeAddress(env: environment)
+        let asked = expectation(description: "asked")
+        var children: [PushNoticeAddress.Child] = []
+
+        address.resolve(URL(string: testData.assignment)!, choose: {
+            children = $0
+            asked.fulfill()
+        }, completion: { _ in XCTFail("The app must not choose a child") })
+        wait(for: [asked], timeout: 1)
+
+        XCTAssertEqual(children.map(\.name), ["name 1", "name 2"])
+        XCTAssertEqual(children.map(\.page.absoluteString), ["41", testData.student].map { testData.assignment + "/submissions/" + $0 })
+    }
+
+    func test_address_whenNoChildHasTheAssignment_shouldNotShowOtherChildToParent() {
+        mockPeople([])
+
+        XCTAssertEqual(page(for: testData.assignment, app: .parent), nil)
     }
 
     func test_address_whenItNamesWork_shouldOpenPageOfItsStudent() {

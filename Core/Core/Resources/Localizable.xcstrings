@@ -426654,6 +426654,16 @@
         }
       }
     },
+    "Which child do you want to see?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vilket barn vill du se?"
+          }
+        }
+      }
+    },
     "white" : {
       "localizations" : {
         "ar" : {

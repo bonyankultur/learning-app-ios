@@ -210,6 +210,10 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         let status = submission?.status ?? .notSubmitted
         title = course.first?.name ?? String(localized: "Assignment Details", bundle: .parent)
 
+        if #available(iOS 26, *) {
+            navigationItem.subtitle = student.first?.displayName
+        }
+
         titleLabel.text = assignment.name
         pointsLabel.text = {
             if assignment.hideQuantitativeData {
@@ -272,8 +276,9 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
                         self.selectedDate = defaultDate
                         UIView.animate(withDuration: 0.2) {
                             self.reminderDateButton.isHidden = false
-
                         }
+                        // The page shows this date, so the reminder is set now and not only after a change of the date.
+                        self.reminderDateChanged(selectedDate: defaultDate)
                     }
                 }
         } else {

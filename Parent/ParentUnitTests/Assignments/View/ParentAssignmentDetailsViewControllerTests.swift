@@ -131,6 +131,23 @@ class ParentAssignmentDetailsViewControllerTests: ParentTestCase {
         XCTAssertTrue(router.presented is CoreHostingController<CoreDatePickerActionSheetCard>)
     }
 
+    func testReminderIsSetWhenDateIsNotTouched() {
+        let localNotifications = LocalNotificationsInteractor(notificationCenter: notificationCenter)
+        controller.view.layoutIfNeeded()
+
+        controller.reminderSwitch.isOn = true
+        controller.reminderSwitch.sendActions(for: .valueChanged)
+
+        var reminder: UNNotificationRequest?
+        waitUntil(5) {
+            localNotifications.getReminder("1") { reminder = $0 }
+            return reminder != nil
+        }
+        let date = (reminder?.trigger as? UNCalendarNotificationTrigger).flatMap { Calendar.current.date(from: $0.dateComponents) }
+        XCTAssertEqual(date, dueAt.addDays(-1))
+        XCTAssertEqual(reminder?.content.userInfo[RemindableStudentIDKey] as? String, "1")
+    }
+
     func testSubmissionAndFeedbackButtonPresentsSubmissionViewer() {
         api.mock(controller.assignment, value: .make(description: "", due_at: nil, html_url: url))
         controller.view.layoutIfNeeded()
