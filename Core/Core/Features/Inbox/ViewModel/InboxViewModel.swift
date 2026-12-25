@@ -147,6 +147,11 @@ public class InboxViewModel: ObservableObject {
         draftDidTap
             .sink { [weak self] id, controller in self?.open(draftID: id, from: controller) }
             .store(in: &subscriptions)
+        // The new list can have the message already, and then its waiting row would stand beside it. The page itself asks when it opens.
+        scopeDidChange.removeDuplicates().dropFirst().map { _ in }
+            .merge(with: courseDidChange.map { $0?.context }.removeDuplicates().dropFirst().map { _ in })
+            .sink { [draftWatcher] in draftWatcher.look() }
+            .store(in: &subscriptions)
         deleteDraftDidTap
             .handleEvents(receiveOutput: { [weak self] _ in self?.isShowingDeleteDraftDialog = true })
             .map { [deleteDraftAlert] id in deleteDraftAlert.userConfirmation(value: id) }
