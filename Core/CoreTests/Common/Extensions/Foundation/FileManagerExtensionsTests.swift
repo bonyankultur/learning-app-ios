@@ -36,6 +36,30 @@ class FileManagerExtensionsTests: CoreTestCase {
         XCTAssertFalse(fileManager.fileExists(atPath: fileURL.path))
     }
 
+    func test_removeFiles_shouldRemoveOnlyOldFilesAndEmptyFolders() throws {
+        let date = Date() - 60
+        let folder = workingDirectory.appendingPathComponent("folder", isDirectory: true)
+        let paths = ["old 1.txt", "a/old 2.txt", "a/b/old 3.txt", "c/old 4.txt", "c/new 1.txt", "c/d/new 2.txt"]
+        for path in paths {
+            let url = folder.appendingPathComponent(path)
+            try fileManager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try "some text".write(to: url, atomically: true, encoding: .utf8)
+            if path.contains("old") {
+                try fileManager.setAttributes([.modificationDate: date - 1], ofItemAtPath: url.path)
+            }
+        }
+
+        fileManager.removeFiles(in: folder, olderThan: date)
+        fileManager.removeFiles(in: workingDirectory.appendingPathComponent("no folder"), olderThan: date)
+
+        XCTAssertEqual(try Set(fileManager.subpathsOfDirectory(atPath: folder.path)), ["c", "c/new 1.txt", "c/d", "c/d/new 2.txt"])
+
+        // WHEN nothing is left
+        fileManager.removeFiles(in: folder, olderThan: Date() + 60)
+        // THEN
+        XCTAssertEqual(fileManager.fileExists(atPath: folder.path), false)
+    }
+
     func testListsAllFilesInDirectory() throws {
         let subdirectory = workingDirectory
             .appendingPathComponent("subfolder", isDirectory: true)

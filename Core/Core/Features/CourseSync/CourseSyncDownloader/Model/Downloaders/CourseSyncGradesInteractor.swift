@@ -50,10 +50,6 @@ public class CourseSyncGradesInteractorLive: CourseSyncGradesInteractor {
             .eraseToAnyPublisher()
     }
 
-    public func cleanContent(courseId: CourseSyncID) -> AnyPublisher<Void, Never> {
-        Just(()).eraseToAnyPublisher()
-    }
-
     // MARK: - Private Methods
 
     private static func fetchCourseColors() -> AnyPublisher<Void, Error> {

@@ -41,9 +41,8 @@ public final class CourseSyncQuizzesInteractorLive: CourseSyncQuizzesInteractor,
         .eraseToAnyPublisher()
     }
 
-    public func cleanContent(courseId: CourseSyncID) -> AnyPublisher<Void, Never> {
-        let rootURL = htmlParser.envResolver.folderURL(forSection: htmlParser.sectionName, ofCourse: courseId)
-        return FileManager.default.removeItemPublisher(at: rootURL)
+    public func contentFolders(courseId: CourseSyncID) -> [URL] {
+        [htmlParser.envResolver.folderURL(forSection: htmlParser.sectionName, ofCourse: courseId)]
     }
 
     private func getCustomColors(courseId: CourseSyncID) -> AnyPublisher<Void, Error> {
