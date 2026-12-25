@@ -215,13 +215,13 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         """)
     }
 
-    private func showLoadError() {
+    private func showLoadError(_ error: Error? = nil) {
         hideIndeterminateLoadingIndicator()
         guard !hasLoadedPage else {
             // The login page stays, with what the person has typed.
             return showError(message: NSError.noAnswerText)
         }
-        LoadErrorView.update(in: view, isShown: true) { [weak self] in
+        LoadErrorView.update(in: view, isShown: true, error: error) { [weak self] in
             self?.indeterminateLoadingIndicator.alpha = 1
             self?.indeterminateLoadingIndicator.startAnimating()
             self?.loadLoginWebRequest()
@@ -301,7 +301,7 @@ extension LoginWebViewController: WKNavigationDelegate {
 
         // Only the code of the error goes to the school, never the address.
         SchoolTelemetry.loginFailed(.loginPage, error: error)
-        showLoadError()
+        showLoadError(error)
     }
 
     /// From here on, the person sees a page.

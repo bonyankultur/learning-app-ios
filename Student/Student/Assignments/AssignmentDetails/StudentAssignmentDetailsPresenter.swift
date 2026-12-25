@@ -44,7 +44,8 @@ protocol StudentAssignmentDetailsViewProtocol: SubmissionButtonViewProtocol {
                                    items: [UIAction])
     func updateGradeCell(_ assignment: Assignment, submission: Submission?)
     func updateAttemptInfo(attemptNumber: String)
-    func showLoadError(_ isShown: Bool)
+    /// Nil takes the error away.
+    func showLoadError(_ error: Error?)
 }
 
 extension StudentAssignmentDetailsViewProtocol {
@@ -193,7 +194,7 @@ class StudentAssignmentDetailsPresenter {
     }
 
     func update() {
-        view?.showLoadError(assignments.hasOnlyError || courses.hasOnlyError)
+        view?.showLoadError(assignments.onlyError ?? courses.onlyError)
         if submissions.requested == false || submissions.pending {
             return
         }

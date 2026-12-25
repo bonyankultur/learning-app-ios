@@ -34,7 +34,8 @@ extension AUI {
         /// - Parameters:
         ///   - reportsError: The school hears of each error that a person sees. False if the caller tells it with a better name.
         public init(_ text: Text?, reload: (() -> Void)? = nil, reportsError: Bool = true, file: StaticString = #fileID) {
-            self.init(text, advice: nil, reload: reload, reportsError: reportsError, file: file)
+            // Only a screen that could not load has a button to load again.
+            self.init(text, advice: nil, reload: reload, reportsError: reportsError && reload != nil, file: file)
         }
 
         private init(_ text: Text?, advice: Text?, reload: (() -> Void)?, reportsError: Bool, file: StaticString) {
@@ -45,16 +46,23 @@ extension AUI {
             self.file = file
         }
 
-        /// For a whole page that could not load and has nothing saved. It has room to say what the person can do.
+        /// For a whole page that could not load and has nothing saved. It has room to say what the person can do. If a new try cannot
+        /// help, there is no button.
         public static func failedPage(
+            _ failure: LoadFailure,
             reportsError: Bool = true,
             file: StaticString = #fileID,
             reload: @escaping () -> Void
         ) -> StateMessage {
-            StateMessage(
+            let advice: Text? = switch failure {
+            case .noNetwork: Text("Check the network and try again.", bundle: .core)
+            case .serverFault: Text("Try again in a while.", bundle: .core)
+            case .noAccess: nil
+            }
+            return StateMessage(
                 Text("Could Not Load", bundle: .core),
-                advice: Text("Check the network and try again.", bundle: .core),
-                reload: reload,
+                advice: advice,
+                reload: failure == .noAccess ? nil : reload,
                 reportsError: reportsError,
                 file: file
             )
@@ -89,8 +97,7 @@ extension AUI {
             }
             .paddingStyle(.horizontal, .standard)
             .onAppear {
-                // Only a screen that could not load has a button to load again.
-                if reload != nil, reportsError { SchoolTelemetry.seen(.screen, file: file) }
+                if reportsError { SchoolTelemetry.seen(.screen, file: file) }
             }
         }
     }
@@ -107,7 +114,7 @@ extension AUI {
 }
 
 #Preview("Failed page") {
-    AUI.StateMessage.failedPage {}
+    AUI.StateMessage.failedPage(.noNetwork) {}
 }
 
 #endif

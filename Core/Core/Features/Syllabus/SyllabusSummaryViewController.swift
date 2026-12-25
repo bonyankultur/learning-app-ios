@@ -114,7 +114,7 @@ public class SyllabusSummaryViewController: UITableViewController {
             tableView.refreshControl?.endRefreshing()
         }
 
-        LoadErrorView.update(in: view, isShown: summary.hasOnlyError) { [weak self] in
+        LoadErrorView.update(in: view, isShown: summary.hasOnlyError, error: summary.error) { [weak self] in
             self?.course.refresh()
             self?.summary.exhaust(force: true)
         }

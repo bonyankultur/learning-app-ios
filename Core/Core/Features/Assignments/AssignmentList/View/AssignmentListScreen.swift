@@ -45,7 +45,7 @@ public struct AssignmentListScreen: View, ScreenViewTrackable {
                 emptyPanda
             case .error:
                 gradingPeriodHeader
-                AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: viewModel.retryAfterError)
+                AUI.StateMessage.failedPage(viewModel.loadFailure, reload: viewModel.retryAfterError)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loading:
                 loadingView

@@ -55,15 +55,19 @@ extension NSError {
         ])
     }
 
-    var isNoAnswer: Bool {
+    /// The request did not get through, or the answer did not.
+    var isNetworkAway: Bool {
         // The same domain has errors of files on the phone, so only these belong to the network.
         let networkCodes = [
             NSURLErrorNotConnectedToInternet, NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost, NSURLErrorCannotFindHost,
             NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed, NSURLErrorSecureConnectionFailed, NSURLErrorDataNotAllowed,
             NSURLErrorInternationalRoamingOff, NSURLErrorCallIsActive, NSURLErrorBadServerResponse
         ]
-        if domain == NSURLErrorDomain { return networkCodes.contains(code) }
-        return userInfo[Self.isNoAnswerKey] as? Bool == true
+        return domain == NSURLErrorDomain && networkCodes.contains(code)
+    }
+
+    var isNoAnswer: Bool {
+        isNetworkAway || userInfo[Self.isNoAnswerKey] as? Bool == true
     }
 
     public static func errorCodeForHttpResponse(_ response: URLResponse?) -> Int {

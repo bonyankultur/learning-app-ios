@@ -48,6 +48,21 @@ final class LoadErrorViewTests: CoreTestCase {
         XCTAssertEqual(retryCount, 1)
     }
 
+    func test_update_whenReasonChanges_shouldReplaceTheError() {
+        let page = UIView()
+        let failures = { page.subviews.compactMap { ($0 as? LoadErrorView)?.failure } }
+
+        // WHEN there is no network
+        LoadErrorView.update(in: page, isShown: true, error: URLError(.notConnectedToInternet)) {}
+        // THEN
+        XCTAssertEqual(failures(), [.noNetwork])
+
+        // WHEN the server then says that the page is gone
+        LoadErrorView.update(in: page, isShown: true, error: NSError.instructureError("some error", code: HttpError.notFound)) {}
+        // THEN
+        XCTAssertEqual(failures(), [.noAccess])
+    }
+
     // MARK: - Telemetry
 
     func test_update_whenShownTwice_shouldReportTheFailedPageOnce() {

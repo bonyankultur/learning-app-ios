@@ -264,7 +264,7 @@ extension RubricPresenterTests: RubricViewProtocol {
         models = rubric
     }
 
-    func showLoadError(_ isShown: Bool) {}
+    func showLoadError(_ error: Error?) {}
 
     func showAlert(title: String?, message: String?) {}
 }

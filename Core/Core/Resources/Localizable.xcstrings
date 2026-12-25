@@ -395195,6 +395195,16 @@
         }
       }
     },
+    "Try again in a while." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Försök igen om en stund."
+          }
+        }
+      }
+    },
     "Try again." : {
       "localizations" : {
         "sv" : {

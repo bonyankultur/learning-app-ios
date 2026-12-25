@@ -72,7 +72,7 @@ class AccountNotificationDetailsViewController: UIViewController, CoreWebViewLin
     }
 
     func update() {
-        LoadErrorView.update(in: view, isShown: notifications.hasOnlyError) { [weak self] in self?.refresh() }
+        LoadErrorView.update(in: view, isShown: notifications.hasOnlyError, error: notifications.error) { [weak self] in self?.refresh() }
         guard let notification = notifications.first else { return }
 
         titleLabel.text = notification.subject

@@ -136,7 +136,7 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         // Only the settings tell if there is a summary. Without them, a course without a syllabus text looks empty.
         let isSummaryUnknown = settings.hasOnlyError && course.first?.syllabusBody?.isEmpty != false
         let hasOnlyError = course.hasOnlyError || isSummaryUnknown
-        LoadErrorView.update(in: view, isShown: hasOnlyError) { [weak self] in self?.load() }
+        LoadErrorView.update(in: view, isShown: hasOnlyError, error: course.onlyError ?? settings.onlyError) { [weak self] in self?.load() }
         guard !hasOnlyError, let course = course.first else { return }
 
         if #available(iOS 26, *) {

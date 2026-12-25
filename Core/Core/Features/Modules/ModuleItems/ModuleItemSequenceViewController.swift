@@ -112,7 +112,7 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
         if embed {
             let viewController = createCurrentViewController()
             if let viewController { setCurrentPage(viewController) }
-            LoadErrorView.update(in: view, isShown: viewController == nil && store.hasOnlyError) { [weak self] in
+            LoadErrorView.update(in: view, isShown: viewController == nil && store.hasOnlyError, error: store.error) { [weak self] in
                 self?.store.refresh(force: true)
             }
         }

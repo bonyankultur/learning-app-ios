@@ -205,7 +205,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
 
     func update() {
         updateEmptyMessage()
-        LoadErrorView.update(in: view, isShown: hasOnlyError) { [weak self] in self?.refresh() }
+        LoadErrorView.update(in: view, isShown: hasOnlyError, error: courses.error) { [weak self] in self?.refresh() }
         if let html = courses.first?.syllabusBody, !html.isEmpty, html != shownHTML {
             load(html)
         }

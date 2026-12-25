@@ -22,25 +22,29 @@ import UIKit
 /// Covers a page that could not load and has nothing saved. Without this, the page looks empty, or as if it still loads.
 /// It brings `AUI.StateMessage` to the pages that are not made with SwiftUI.
 public final class LoadErrorView: UIView {
+    let failure: LoadFailure
     private let retry: () -> Void
 
     /// Puts the error on a page, or takes it away when the page has something to show.
     /// - parameters:
     ///   - area: The part of the page to cover. Nil covers all of `view`.
+    ///   - error: Decides what the page says and if it has a button. Nil if the server has answered without what the page needs.
     ///   - retry: Must load again and then call this function with the result.
-    public static func update(in view: UIView, over area: UIView? = nil, isShown: Bool, retry: @escaping () -> Void) {
-        let current = view.subviews.first { $0 is LoadErrorView }
+    public static func update(in view: UIView, over area: UIView? = nil, isShown: Bool, error: Error? = nil, retry: @escaping () -> Void) {
+        let current = view.subviews.lazy.compactMap { $0 as? LoadErrorView }.first
         guard isShown else {
             current?.removeFromSuperview()
             return
         }
-        guard current == nil else { return }
+        let failure = LoadFailure(error)
+        guard current?.failure != failure else { return }
+        current?.removeFromSuperview()
         view.reportFailedPage()
 
         // In a scroll view, the edges are those of its content. The error belongs to the part that is on the screen.
         let frame = area == nil ? (view as? UIScrollView)?.frameLayoutGuide : nil
         let area = area ?? view
-        let errorView = LoadErrorView(retry: retry)
+        let errorView = LoadErrorView(failure: failure, retry: retry)
         errorView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(errorView)
         NSLayoutConstraint.activate([
@@ -51,13 +55,14 @@ public final class LoadErrorView: UIView {
         ])
     }
 
-    private init(retry: @escaping () -> Void) {
+    private init(failure: LoadFailure, retry: @escaping () -> Void) {
+        self.failure = failure
         self.retry = retry
         super.init(frame: .zero)
         backgroundColor = .backgroundLightest
 
         let content = UIHostingConfiguration {
-            AUI.StateMessage.failedPage(reportsError: false) { [weak self] in self?.didTapRetry() }
+            AUI.StateMessage.failedPage(failure, reportsError: false) { [weak self] in self?.didTapRetry() }
         }
         .margins(.all, 0)
         .makeContentView()
@@ -84,4 +89,7 @@ public final class LoadErrorView: UIView {
 extension Store {
     /// The last load failed and nothing is saved, so the page has nothing to show. Saved data is better than an error.
     public var hasOnlyError: Bool { error != nil && isEmpty && !pending }
+
+    /// The error that a page without anything to show can tell about.
+    public var onlyError: Error? { hasOnlyError ? error : nil }
 }

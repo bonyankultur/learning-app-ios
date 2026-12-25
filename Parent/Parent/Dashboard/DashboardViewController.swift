@@ -136,7 +136,7 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
     func update() {
         guard students.requested, !students.pending, permissions.requested, !permissions.pending else { return }
 
-        LoadErrorView.update(in: view, over: tabsContainer, isShown: students.hasOnlyError) { [weak self] in
+        LoadErrorView.update(in: view, over: tabsContainer, isShown: students.hasOnlyError, error: students.error) { [weak self] in
             self?.loadingView.isHidden = false
             self?.loadStudents()
         }
