@@ -38,7 +38,9 @@ extension NSPersistentContainer {
         registerCoreTransformers()
         let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
 
-        let dbUrl = {
+        // The database of all accounts knows the work that waits to be sent.
+        let movedDatabase = session == nil ? UnsentWorkFolder.shared.prepareDatabase() : nil
+        let dbUrl = movedDatabase ?? {
             let url = URL.Directories.databaseURL(appGroup: appGroup, session: session)
             let parentDirectory = url.deletingLastPathComponent()
             try? FileManager.default.createDirectory(at: parentDirectory, withIntermediateDirectories: true, attributes: nil)
@@ -55,6 +57,12 @@ extension NSPersistentContainer {
                 return
             }
             container.setUp()
+
+            if dbUrl == UnsentWorkFolder.shared.database {
+                let context = container.newBackgroundContext()
+                UnsentWorkFolder.shared.moveOldUploads(in: context)
+                UnsentWorkFolder.shared.removeLostFiles(in: context)
+            }
         }
         return container
     }

@@ -187,7 +187,7 @@ class DatabaseURLTests: XCTestCase {
         let testee = URL.Directories.databaseURL(appGroup: appGroup,
                                                  session: nil)
         XCTAssertTrue(match(testee,
-                            regex: #"\/Data\/Application\/[A-F0-9-]+\/Library\/Caches\/Database\.sqlite$"#),
+                            regex: #"\/Data\/Application\/[A-F0-9-]+\/Library\/Application Support\/UnsentWork\/Database\/Database\.sqlite$"#),
                       testee.absoluteString)
     }
 
@@ -195,7 +195,7 @@ class DatabaseURLTests: XCTestCase {
         let testee = URL.Directories.databaseURL(appGroup: nil,
                                                  session: nil)
         XCTAssertTrue(match(testee,
-                            regex: #"\/Data\/Application\/[A-F0-9-]+\/Library\/Caches\/Database\.sqlite$"#),
+                            regex: #"\/Data\/Application\/[A-F0-9-]+\/Library\/Application Support\/UnsentWork\/Database\/Database\.sqlite$"#),
                       testee.absoluteString)
     }
 

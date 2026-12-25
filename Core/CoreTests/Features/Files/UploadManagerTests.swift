@@ -55,10 +55,8 @@ class UploadManagerTests: CoreTestCase {
 
     func testUploadURLDefault() throws {
         UUID.mock("default")
-        let expected = URL
-            .Directories
-            .temporary
-            .appendingPathComponent("uploads/default/")
+        let expected = UnsentWorkFolder.shared.uploads
+            .appendingPathComponent("default/")
             .appendingPathComponent(url.lastPathComponent)
         XCTAssertEqual(try manager.copyFileToSharedContainer(url), expected)
     }

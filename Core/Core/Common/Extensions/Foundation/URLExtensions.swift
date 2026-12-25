@@ -50,6 +50,10 @@ public extension URL {
             return folder
         }
 
+        public static var applicationSupport: URL {
+            FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        }
+
         /// The `Documents` directory in the application's private folder.
         public static var documents: URL {
             FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -66,8 +70,7 @@ public extension URL {
         /// Returns the full url with the file name to where the database should be saved.
         public static func databaseURL(appGroup: String?, session: LoginSession?) -> URL {
             guard let session else {
-                return URL.Directories.caches
-                    .appendingPathComponent("Database.sqlite", isDirectory: false)
+                return UnsentWorkFolder.shared.database
             }
 
             let documents: URL = {
