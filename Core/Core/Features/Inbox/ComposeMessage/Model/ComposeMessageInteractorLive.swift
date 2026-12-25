@@ -74,7 +74,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
     @discardableResult
     public func addFile(url: URL) -> File? {
         do {
-            let file = try uploadManager.add(url: url, batchID: batchId)
+            let file = try uploadManager.add(url: url, batchID: batchId, of: owner)
             fileStore.refresh()
             upload(file)
             return file
@@ -310,6 +310,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
 
         getFolderByPath()
             .flatMap { [weak self] folder -> AnyPublisher<URL?, Error> in
+                if self?.isOwnerLoggedIn == false { return Fail(error: UnsentComment.notPossibleNow).eraseToAnyPublisher() }
                 guard let self, restrictForFolderPath, folder == nil || folderID != folder?.id else {
                     return Just<URL?>(nil).setFailureType(to: Error.self).eraseToAnyPublisher()
                 }
