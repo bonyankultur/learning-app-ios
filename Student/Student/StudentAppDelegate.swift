@@ -114,6 +114,8 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
 
     /// Fills the window when the system gives it a place on the screen, see StudentSceneDelegate.
     func showFirstScreen() {
+        // After a start while the phone was locked, the cleaning must still come before an account opens.
+        prepareSavedData()
         SchoolLogin.current?.forgetOtherServers()
         if let session = LoginSession.openedAtStart {
             window?.rootViewController = LoadingViewController.create()
