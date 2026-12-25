@@ -340,7 +340,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             }
         }
         .disabled(!model.sendButtonActive && !model.isSending)
-        .frame(maxHeight: .infinity, alignment: .top)
+        // The ring is smaller than the arrow, so at the top it would not stand in the middle of its circle.
+        .frame(maxHeight: .infinity, alignment: model.isSending ? .center : .top)
     }
 
     /// iOS draws the arrow black in dark mode. On the dark grey ground of a button that is not active, nobody can read that.
