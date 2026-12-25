@@ -97,6 +97,24 @@ class CacheManagerTests: CoreTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
+    func test_clearIfNeeded_whenVersionIsNew_shouldKeepUnsentWork() {
+        UserDefaults.standard.set(-1, forKey: "lastDeletedAt")
+        let folder = UnsentWorkFolder.shared.root.appendingPathComponent("CacheManagerTests")
+        let unsentWork = write("some work", in: folder)
+        let otherFile = write("some text", in: URL.Directories.applicationSupport.appendingPathComponent("CacheManagerTests"))
+        // A database that could not move
+        let oldDatabase = URL.Directories.caches.appendingPathComponent(UnsentWorkFolder.databaseParts[0])
+        try? "some database".write(to: oldDatabase, atomically: true, encoding: .utf8)
+
+        CacheManager.clearIfNeeded()
+
+        XCTAssertEqual(FileManager.default.fileExists(atPath: unsentWork.path), true)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: oldDatabase.path), true)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: otherFile.path), false)
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.removeItem(at: oldDatabase)
+    }
+
     func testClearRNAsyncStorage() {
         let asyncStorage = URL.Directories.documents.appendingPathComponent("RCTAsyncLocalStorage_V1")
         try? FileManager.default.createDirectory(at: asyncStorage, withIntermediateDirectories: true)

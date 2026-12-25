@@ -33,7 +33,7 @@ struct UnsentWorkFolder {
 
     private static let scheme = "unsent-work"
     /// All that belongs to the database. The last one holds its larger pictures.
-    private static let databaseParts = ["Database.sqlite", "Database.sqlite-wal", "Database.sqlite-shm", ".Database_SUPPORT"]
+    static let databaseParts = ["Database.sqlite", "Database.sqlite-wal", "Database.sqlite-shm", ".Database_SUPPORT"]
 
     let root: URL
     let oldDatabaseFolder: URL
