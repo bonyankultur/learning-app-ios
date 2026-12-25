@@ -313,6 +313,22 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(notification?.content.body, "Open the app and try again.")
     }
 
+    func testCompleteWhenCopyIsGoneShouldForgetTheRecordBesideIt() throws {
+        let file = try manager.add(url: url, batchID: "some batch")
+        file.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        file.id = "some id"
+        try context.save()
+        try UnsentWorkFolder.shared.remove(XCTUnwrap(file.localFileURL))
+
+        manager.complete(file: file, error: nil)
+        context.delete(file)
+        try context.save()
+        UnsentWorkFolder.shared.restoreLostRecords(in: context)
+
+        let files: [File] = context.fetch()
+        XCTAssertEqual(files.filter { $0.batchID == "some batch" }, [])
+    }
+
     func testCancelBatchID() throws {
         let batchID = "1"
         let one = context.insert() as File
