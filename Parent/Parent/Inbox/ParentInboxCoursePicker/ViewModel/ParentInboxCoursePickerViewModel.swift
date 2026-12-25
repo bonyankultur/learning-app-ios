@@ -76,7 +76,7 @@ public class ParentInboxCoursePickerViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
-    private func routeToCompose(_ controller: WeakViewController, _ selectedContext: StudentContextItem) -> ComposeMessageOptions {
+    func routeToCompose(_ controller: WeakViewController, _ selectedContext: StudentContextItem) -> ComposeMessageOptions {
         let hiddenMessage = String(localized: "Regarding: \(selectedContext.studentDisplayName), \(interactor.getCourseURL(courseId: selectedContext.course.id))", bundle: .core)
         return ComposeMessageOptions(
             disabledFields: DisabledMessageFieldOptions(
@@ -84,7 +84,8 @@ public class ParentInboxCoursePickerViewModel: ObservableObject {
             ),
             fieldsContents: DefaultMessageFieldContents(
                 selectedContext: RecipientContext(name: selectedContext.course.nameWithClass ?? "", context: Context(.course, id: selectedContext.course.id)),
-                subjectText: selectedContext.course.name ?? ""
+                // The teacher who gets the message can have this course in two classes.
+                subjectText: selectedContext.course.nameWithClass ?? ""
             ),
             messageType: .new,
             extras: ExtraMessageOptions(

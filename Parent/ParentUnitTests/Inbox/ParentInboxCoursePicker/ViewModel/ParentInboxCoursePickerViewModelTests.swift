@@ -20,7 +20,7 @@
 import CoreData
 import XCTest
 import Combine
-import Core
+@testable import Core
 import TestsFoundation
 
 class ParentInboxCoursePickerViewModelTests: ParentTestCase {
@@ -52,6 +52,17 @@ class ParentInboxCoursePickerViewModelTests: ParentTestCase {
         wait(for: [router.showExpectation], timeout: 1)
         let viewController = router.viewControllerCalls.last?.0
         XCTAssert(viewController is CoreHostingController<ComposeMessageView>)
+    }
+
+    func test_routeToCompose_shouldNameTheClassInSubjectAndCourse() {
+        Course.make(from: .make(id: "7", name: "class 1", course_code: "code 1"))
+        let course = Course.make(from: .make(id: "42", name: "name 1", course_code: "code 1/some subject"))
+        let item = StudentContextItem(studentId: "100", studentDisplayName: "some student", course: course)
+
+        let contents = testee.routeToCompose(WeakViewController(), item).fieldContents
+
+        XCTAssertEqual(contents.subjectText, "name 1 · class 1")
+        XCTAssertEqual(contents.selectedContext?.name, "name 1 · class 1")
     }
 }
 
