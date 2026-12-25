@@ -69,6 +69,15 @@ class FileDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.title, file.display_name)
     }
 
+    func test_buttons_whenPageThatOpensTheFileHasAnotherColour_shouldHaveTheColourOfTheSchool() {
+        navigation.view.tintColor = .systemBlue
+
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.view.tintColor.hexString, Brand.shared.primary.hexString)
+        XCTAssertEqual(controller.contentView.tintColor.hexString, Brand.shared.primary.hexString)
+    }
+
     func test_subtitle_shouldNameCourseAndClass() throws {
         guard #available(iOS 26, *) else { throw XCTSkip("There is no subtitle before iOS 26.") }
         Course.make(from: .make(id: "7", name: "class 1", course_code: "code 1"))

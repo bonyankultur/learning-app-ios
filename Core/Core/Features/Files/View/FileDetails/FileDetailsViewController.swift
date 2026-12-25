@@ -133,6 +133,8 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
         super.viewDidLoad()
         SchoolTelemetry.cover(view)
         view.backgroundColor = .backgroundLightest
+        // Not the colour of the page that opens the file: a message opens it in a sheet, and there the buttons had the blue of iOS.
+        view.tintColor = Brand.shared.primary
         contentView.backgroundColor = .backgroundLightest
 
         if env.app == .horizon {
