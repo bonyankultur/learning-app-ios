@@ -79,6 +79,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     public var cancelButtonTitle = String(localized: "Cancel", bundle: .core)
 
     private var env: AppEnvironment = .defaultValue
+    /// The person who has opened the page
+    private var owner: LoginSession?
     public weak var delegate: FilePickerControllerDelegate?
     public var sources = FilePickerSource.defaults
     public var utis: [UTI] = [.any]
@@ -116,6 +118,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     ) -> FilePickerViewController {
         let controller = loadFromStoryboard()
         controller.env = env
+        controller.owner = env.currentSession
         controller.batchID = batchID
         controller.avPermissionViewModel = AVPermissionViewModel(interactor: avPermissionInteractor, env: env)
         return controller
@@ -397,7 +400,7 @@ extension FilePickerViewController: UIDocumentPickerDelegate {
         env.uploadManager.viewContext.performAndWait {
 
             do {
-                let file = try env.uploadManager.add(url: url, batchID: self.batchID)
+                let file = try env.uploadManager.add(url: url, batchID: self.batchID, of: owner)
                 if let localURL = file.localFileURL {
                     pickedFilesSourceMap[localURL] = source
                 }

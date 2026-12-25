@@ -44,6 +44,12 @@ extension UploadManager {
     @discardableResult
     @objc
     public func add(url: URL, batchID: String) throws -> File {
+        try add(url: url, batchID: batchID, of: environment.currentSession)
+    }
+
+    /// - parameters:
+    ///   - owner: The person who has chosen the file. The nightly download changes the account for some time, so a page must say whose it is.
+    func add(url: URL, batchID: String, of owner: LoginSession?) throws -> File {
         // First the copy: if the phone is full, there must be no record of a file that is not there.
         let uploadURL = try self.copyFileToSharedContainer(url)
         let file: File = viewContext.insert()
@@ -52,8 +58,8 @@ extension UploadManager {
         file.batchID = batchID
         file.size = uploadURL.lookupFileSize()
         file.createdAt = Date()
-        if let session = environment.currentSession {
-            file.user = File.User(session: session)
+        if let owner {
+            file.user = File.User(session: owner)
         }
         do {
             try viewContext.save()
