@@ -249,9 +249,19 @@ final class StoppedWorkTests: CoreTestCase {
         let manager = makeManager()
         try addUploadedFile(of: currentSession, id: nil, taskID: "task of a closed app")
 
-        manager.findStoppedHandIns(delay: 0.1)
-        waitUntil(10, shouldFail: true) { files.first?.uploadError != nil }
+        // WHEN the system still has the upload
+        manager.findRunningUploads = { $0(["task of a closed app"]) }
+        manager.findStoppedHandIns(delay: 0)
+        RunLoop.current.run(until: Date() + 0.5)
+        // THEN
+        XCTAssertEqual(files.map(\.isUploading), [true])
+        XCTAssertEqual(files.map(\.uploadError), [nil])
 
+        // WHEN it does not
+        manager.findRunningUploads = { $0(["some other task"]) }
+        manager.findStoppedHandIns(delay: 0)
+        waitUntil(10, shouldFail: true) { files.first?.uploadError != nil }
+        // THEN
         XCTAssertEqual(files.map(\.isUploading), [false])
         XCTAssertEqual(notificationCenter.requests.last?.content.title, "Not handed in")
     }
@@ -261,6 +271,7 @@ final class StoppedWorkTests: CoreTestCase {
         try addUploadedFile(of: currentSession, taskID: "task 1")
 
         // WHEN the system tells the end of the upload soon after the start
+        manager.findRunningUploads = { $0([]) }
         manager.findStoppedHandIns(delay: 0.5)
         let file = try XCTUnwrap(files.first)
         file.taskID = UploadManager.handInTaskID

@@ -58,6 +58,10 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         return session
     }
     public var completionHandler: (() -> Void)?
+    /// Asks the system which uploads it still has, also those of an app that was closed since. Tests give their own answer.
+    lazy var findRunningUploads: (_ completion: @escaping (Set<String>) -> Void) -> Void = { [unowned self] completion in
+        backgroundSession.getAllTasks { tasks in completion(Set(tasks.compactMap { $0.taskID })) }
+    }
 
     open var database: NSPersistentContainer {
         return AppEnvironment.shared.globalDatabase
@@ -399,8 +403,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         let waiting = handInsInUpload()
         guard !waiting.isEmpty else { return }
 
-        backgroundSession.getAllTasks { [weak self] tasks in
-            let running = Set(tasks.compactMap { $0.taskID })
+        findRunningUploads { [weak self] running in
             let candidates = waiting.subtracting(running)
             guard !candidates.isEmpty else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
