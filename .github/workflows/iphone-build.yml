@@ -112,6 +112,23 @@ jobs:
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
 
+      # As the published app: it starts in Swedish on each phone, and its programs hold no inner names of the code, which are half of
+      # their size. The dSYM files have those names, and they were made before this.
+      - name: Finish the app that the run gives back
+        if: ${{ inputs.give-the-app-back }}
+        run: |
+          app="$RUNNER_TEMP/derived-data/Build/Products/Release-$SDK/Student.app"
+          scripts/keep-swedish.sh "$app"
+          if [[ "$SDK" == iphoneos ]]; then
+            for program in Student Frameworks/{Core,TeacherKit,ParentKit}.framework/{Core,TeacherKit,ParentKit}; do
+              if [[ -f "$app/$program" ]]; then xcrun strip -Sx "$app/$program"; fi
+            done
+          else
+            # The change above broke the signature. Without a new one the app does not start.
+            codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$app"
+          fi
+          du -sh "$app"
+
       # An update from upstream can bring back a link to a foreign company. The test menu may only be in an app that was asked for with it.
       - name: Check that the app is independent
         run: |
