@@ -160,8 +160,14 @@ class CourseSyncInteractorLiveTests: CoreTestCase {
     func test_downloadContent_whenPartDoesNotCome_shouldKeepTheOldContent() throws {
         let old = try writeFile("page 1/body.html", age: 24 * 60 * 60)
 
-        // The first one counts as downloaded for the person, the second one does not.
-        for error in [NSError.instructureError("some error", code: HttpError.unexpected), NSError(domain: "some domain", code: 42)] {
+        // The last one is an error for the person, the others count as downloaded.
+        let errors = [
+            NSError.instructureError("some error", code: HttpError.forbidden),
+            NSError.instructureError("some error", code: HttpError.notFound),
+            NSError.instructureError("some error", code: HttpError.unexpected),
+            NSError(domain: "some domain", code: 42)
+        ]
+        for error in errors {
             pagesInteractor = CourseSyncPagesInteractorMock()
             let (testee, subscription) = downloadPages()
             pagesInteractor.publisher.send(completion: .failure(error))
@@ -172,14 +178,63 @@ class CourseSyncInteractorLiveTests: CoreTestCase {
         }
     }
 
-    private var pagesFolder: URL { workingDirectory.appendingPathComponent("pages", isDirectory: true) }
+    func test_downloadContent_whenOnePartDoesNotCome_shouldStillRemoveTheOldContentOfTheOthers() throws {
+        let oldPage = try writeFile("page 1/body.html", age: 24 * 60 * 60)
+        let oldAssignment = try writeFile("assignment 1/body.html", in: assignmentsFolder, age: 24 * 60 * 60)
+        entries[0].tabs[0].selectionState = .selected
 
-    private func downloadPages() -> (CourseSyncInteractorLive, AnyCancellable) {
+        let (testee, subscription) = downloadPages()
+        pagesInteractor.publisher.send(completion: .failure(NSError.instructureError("some error", code: HttpError.notFound)))
+        assignmentsInteractor.publisher.send(())
+
+        XCTAssertEqual(entries[0].state, .downloaded)
+        XCTAssertEqual(exists(oldPage), true)
+        XCTAssertEqual(exists(oldAssignment), false)
+        subscription.cancel()
+        testee.cancel()
+    }
+
+    func test_downloadContent_whenOneItemOfTheModulesDoesNotCome_shouldKeepAllOldContent() throws {
+        let modulesInteractor = CourseSyncModulesInteractorMock2()
+        let oldPage = try writeFile("page 1/body.html", age: 24 * 60 * 60)
+        let oldAssignment = try writeFile("assignment 1/body.html", in: assignmentsFolder, age: 24 * 60 * 60)
+        entries[0].tabs[7].selectionState = .selected
+
+        let (testee, subscription) = downloadPages(modulesInteractor: modulesInteractor)
+        pagesInteractor.publisher.send(())
+        modulesInteractor.moduleItemsPublisher.send([.make(from: .make(content: .page("page-1")))])
+        modulesInteractor.associatedModuleItemsPublisher
+            .send(completion: .failure(NSError.instructureError("some error", code: HttpError.notFound)))
+
+        XCTAssertEqual(entries[0].state, .downloaded)
+        XCTAssertEqual(exists(oldPage), true)
+        XCTAssertEqual(exists(oldAssignment), true)
+        subscription.cancel()
+        testee.cancel()
+    }
+
+    func test_downloadContent_whenPersonChanges_shouldKeepTheContentOfBoth() throws {
+        let old = try writeFile("page 1/body.html", age: 24 * 60 * 60)
+
+        let (testee, subscription) = downloadPages()
+        environment.currentSession = .make(userID: "some other id")
+        pagesInteractor.publisher.send(())
+
+        XCTAssertEqual(entries[0].state, .downloaded)
+        XCTAssertEqual(exists(old), true)
+        subscription.cancel()
+        testee.cancel()
+    }
+
+    private var pagesFolder: URL { workingDirectory.appendingPathComponent("pages", isDirectory: true) }
+    private var assignmentsFolder: URL { workingDirectory.appendingPathComponent("assignments", isDirectory: true) }
+
+    private func downloadPages(modulesInteractor: CourseSyncModulesInteractor? = nil) -> (CourseSyncInteractorLive, AnyCancellable) {
         let testee = CourseSyncInteractorLive(
             brandThemeInteractor: BrandThemeDownloaderInteractorMock(),
-            contentInteractors: [pagesInteractor],
+            contentInteractors: [pagesInteractor, assignmentsInteractor],
             filesInteractor: filesInteractor,
-            modulesInteractor: modulesInteractor,
+            modulesInteractor: modulesInteractor ?? self.modulesInteractor,
             progressWriterInteractor: CourseSyncProgressWriterInteractorLive(),
             notificationInteractor: CourseSyncNotificationInteractor(progressInteractor: CourseSyncProgressObserverInteractorMock()),
             courseListInteractor: CourseListInteractorMock(),
@@ -189,13 +244,14 @@ class CourseSyncInteractorLiveTests: CoreTestCase {
             envResolver: envResolver
         )
         pagesInteractor.folders = [pagesFolder]
+        assignmentsInteractor.folders = [assignmentsFolder]
         entries[0].tabs[1].selectionState = .selected
         let subscription = testee.downloadContent(for: entries).sink { [weak self] in self?.entries = $0 }
         return (testee, subscription)
     }
 
-    private func writeFile(_ path: String, age: TimeInterval) throws -> URL {
-        let url = pagesFolder.appendingPathComponent(path)
+    private func writeFile(_ path: String, in folder: URL? = nil, age: TimeInterval) throws -> URL {
+        let url = (folder ?? pagesFolder).appendingPathComponent(path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try "some text".write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.modificationDate: Date() - age], ofItemAtPath: url.path)
@@ -1193,6 +1249,9 @@ private class CourseSyncPagesInteractorMock: CourseSyncPagesInteractor {
 private class CourseSyncAssignmentsInteractorMock: CourseSyncAssignmentsInteractor {
     let expectation: XCTestExpectation?
     let publisher = PassthroughSubject<Void, Error>()
+    var folders: [URL] = []
+
+    func contentFolders(courseId _: CourseSyncID) -> [URL] { folders }
 
     init(expectation: XCTestExpectation? = nil) {
         self.expectation = expectation
