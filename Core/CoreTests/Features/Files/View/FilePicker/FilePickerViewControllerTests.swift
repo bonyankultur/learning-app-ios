@@ -244,6 +244,7 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         let file = try showFailedFile(error: KeptReason.tooLarge.text)
         let otherFile = try showFailedFile(error: "some error")
         otherFile.id = "some id"
+        otherFile.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
         try UploadManager.shared.viewContext.save()
 
         try deleteAfterQuestion(message: "Are you sure you want to remove this file?")
@@ -261,6 +262,21 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(router.viewControllerCalls.count, shownPages + 1)
         XCTAssertEqual(router.presented is UIAlertController, true)
         XCTAssertEqual(cancelled, false)
+    }
+
+    func test_cancel_whenAFileComesFromAFailedHandIn_shouldAskAlsoOnANewPage() throws {
+        // WHEN the file was only chosen
+        let file = try showFailedFile(error: "some error")
+        file.uploadError = nil
+        try UploadManager.shared.viewContext.save()
+        // THEN
+        XCTAssertEqual(controller.navigationItem.leftBarButtonItem?.action, #selector(FilePickerViewController.cancelClicked))
+
+        // WHEN it was in a hand-in before
+        file.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
+        try UploadManager.shared.viewContext.save()
+        // THEN
+        XCTAssertEqual(controller.navigationItem.leftBarButtonItem?.action, #selector(FilePickerViewController.deleteClicked))
     }
 
     func test_deletedFile_whenThePageCannotTakeAnotherOne_shouldCloseThePage() throws {
