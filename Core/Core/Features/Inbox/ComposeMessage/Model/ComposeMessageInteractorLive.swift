@@ -255,7 +255,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
 
         getFolderByPath()
             .flatMap { [weak self] folder -> AnyPublisher<URL?, Error> in
-                guard let self, restrictForFolderPath, folderID != folder.id else {
+                guard let self, restrictForFolderPath, folder == nil || folderID != folder?.id else {
                     return Just<URL?>(nil).setFailureType(to: Error.self).eraseToAnyPublisher()
                 }
                 return download(fileID: fileID, name: name).map { Optional($0) }.eraseToAnyPublisher()
@@ -303,20 +303,31 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         ReactiveStore(useCase: GetFile(context: .currentUser, fileID: fileID), environment: env)
             .getEntities()
             .map { files in
-                return files.first?.url
+                return (files.first?.url, files.first?.size ?? 0)
             }
             .receive(on: DispatchQueue.global())
-            .flatMap { [weak self] url in
+            .flatMap { [weak self] (url: URL?, size: Int) -> AnyPublisher<(tempURL: URL, size: Int), Error> in
                 if let url,
                    let self,
                    let session = self.env.currentSession,
                    let request = try? url.urlRequest(relativeTo: session.baseURL, accessToken: session.accessToken, actAsUserID: session.actAsUserID) {
-                    return self.publisherProvider.getPublisher(for: request)
+                    return self.publisherProvider
+                        .getPublisher(for: request)
+                        .map { (tempURL: $0.tempURL, size: size) }
+                        .eraseToAnyPublisher()
                 } else {
                     return Fail(error: NSError.instructureError("Failed to duplicate file")).eraseToAnyPublisher()
                 }
             }
-            .tryMap { (tempURL: URL, _: String) in try Self.moveToOwnFolder(tempURL, name: name) }
+            .tryMap { tempURL, size in
+                // Without the right to the file, the answer can be the login page, and that one is no error. A size of 1 means that Canvas
+                // has not given one.
+                guard size <= 1 || tempURL.lookupFileSize() == size else {
+                    try? FileManager.default.removeItem(at: tempURL)
+                    throw NSError.internalError()
+                }
+                return try Self.moveToOwnFolder(tempURL, name: name)
+            }
             .eraseToAnyPublisher()
     }
 
@@ -340,16 +351,17 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
-    private func getFolderByPath() -> AnyPublisher<Folder, Error> {
+    /// - returns: Nil if the person has never had a file in a message. Canvas makes the folder at the first upload.
+    private func getFolderByPath() -> AnyPublisher<Folder?, Error> {
         return ReactiveStore(
             useCase: GetFolderByPath(context: .currentUser, path: uploadFolderPath ?? ""),
             environment: env
         )
         .getEntities()
-        .tryMap { folders in
-            // Without an answer the file would stay "on its way" for ever.
-            guard let folder = folders.first else { throw NSError.internalError() }
-            return folder
+        .map { $0.first }
+        .tryCatch { error -> AnyPublisher<Folder?, Error> in
+            guard error.isNotFound else { throw error }
+            return Just<Folder?>(nil).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
         .eraseToAnyPublisher()
     }
@@ -361,6 +373,8 @@ private extension File {
     var nameForCopy: String {
         let name = shownName.replacingOccurrences(of: "/", with: "_")
         let ending = (filename as NSString).pathExtension
-        return (name as NSString).pathExtension.isEmpty && !ending.isEmpty ? "\(name).\(ending)" : name
+        // "Report 1.5" has a point, but no ending.
+        let hasEnding = ending.isEmpty || (name as NSString).pathExtension.lowercased() == ending.lowercased()
+        return hasEnding ? name : "\(name).\(ending)"
     }
 }
