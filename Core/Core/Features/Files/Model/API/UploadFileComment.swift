@@ -59,6 +59,7 @@ public class UploadFileComment {
     }
 
     public func cancel() {
+        UploadManager.commentsInProgress.removeTasks(fileIDs: [batchID])
         task?.cancel()
         env.uploadManager.cancel(batchID: batchID)
     }
@@ -70,6 +71,7 @@ public class UploadFileComment {
             return callback(nil, UnsentComment.notPossibleNow)
         }
         if env.uploadManager.hasMissingFiles(batchID: batchID) { text = String(localized: "[Attached file]", bundle: .core) }
+        UploadManager.commentsInProgress.addTasks(fileIDs: [batchID])
         isRetry = env.uploadManager.prepareCommentForRetry(batchID: batchID)
         files = env.uploadManager.subscribe(batchID: batchID) {
             guard let files = self.files, !files.isEmpty else { return }
@@ -91,6 +93,7 @@ public class UploadFileComment {
 
     func savePlaceholder() {
         guard let session = env.currentSession else {
+            UploadManager.commentsInProgress.removeTasks(fileIDs: [batchID])
             return self.callback(nil, NSError.internalError()) // There should always be a current user.
         }
         context.performAndWait {
@@ -172,6 +175,7 @@ public class UploadFileComment {
     }
 
     private func finish(with comment: APISubmissionComment, for submission: APISubmission) {
+        UploadManager.commentsInProgress.removeTasks(fileIDs: [batchID])
         env.uploadManager.finishComment(batchID: batchID, answer: submission)
         context.performAndWait {
             let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: self.context)
@@ -187,6 +191,7 @@ public class UploadFileComment {
 
     /// Without this, the list shows a comment that looks sent.
     private func fail(_ error: Error?, isStoppedByLogin: Bool? = nil) {
+        UploadManager.commentsInProgress.removeTasks(fileIDs: [batchID])
         context.performAndWait {
             let id = placeholderID
             let placeholder: SubmissionComment? = id.flatMap { context.first(where: #keyPath(SubmissionComment.id), equals: $0) }

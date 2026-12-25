@@ -457,7 +457,7 @@ class UploadManagerTests: CoreTestCase {
     func test_upload_whenAnswerComesInTwoPieces_shouldHaveTheNumberOfTheFile() throws {
         let file = try makeUploadedFile(of: currentSession)
         file.id = nil
-        file.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        file.context = .context(.currentUser)
         try context.save()
         let answer = try encoder.encode(APIFile.make(id: "42"))
         let task = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
@@ -469,6 +469,23 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(file.taskID, "1")
         manager.urlSession(manager.backgroundSession, dataTask: task, didReceive: answer.dropFirst(10))
         manager.urlSession(manager.backgroundSession, task: task, didCompleteWithError: nil)
+
+        context.refresh(file, mergeChanges: true)
+        XCTAssertEqual(file.id, "42")
+        XCTAssertEqual(file.uploadError, nil)
+        XCTAssertEqual(file.taskID, nil)
+    }
+
+    func test_upload_whenConnectionBreaksAfterTheAnswer_shouldCountAsArrived() throws {
+        let file = try makeUploadedFile(of: currentSession)
+        file.id = nil
+        file.context = .context(.currentUser)
+        try context.save()
+        let task = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
+        task.taskID = "1"
+
+        manager.urlSession(manager.backgroundSession, dataTask: task, didReceive: try encoder.encode(APIFile.make(id: "42")))
+        manager.urlSession(manager.backgroundSession, task: task, didCompleteWithError: URLError(.networkConnectionLost))
 
         context.refresh(file, mergeChanges: true)
         XCTAssertEqual(file.id, "42")

@@ -306,13 +306,13 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.map(\.isUploading), [false, false])
     }
 
-    func test_findStoppedHandIns_whenSystemHasStoppedTheUpload_shouldNotLookOnItsWay() throws {
+    func test_findStoppedUploads_whenSystemHasStoppedTheUpload_shouldNotLookOnItsWay() throws {
         let manager = makeManager()
         try addUploadedFile(of: currentSession, id: nil, taskID: "task of a closed app")
 
         // WHEN the system still has the upload
         manager.findRunningUploads = { $0(["task of a closed app"]) }
-        manager.findStoppedHandIns(delay: 0)
+        manager.findStoppedUploads(delay: 0)
         RunLoop.current.run(until: Date() + 0.5)
         // THEN
         XCTAssertEqual(files.map(\.isUploading), [true])
@@ -320,20 +320,20 @@ final class StoppedWorkTests: CoreTestCase {
 
         // WHEN it does not
         manager.findRunningUploads = { $0(["some other task"]) }
-        manager.findStoppedHandIns(delay: 0)
+        manager.findStoppedUploads(delay: 0)
         waitUntil(10, shouldFail: true) { files.first?.uploadError != nil }
         // THEN
         XCTAssertEqual(files.map(\.isUploading), [false])
         XCTAssertEqual(notificationCenter.requests.last?.content.title, "Not handed in")
     }
 
-    func test_findStoppedHandIns_whenWorkMovesOn_shouldChangeNothing() throws {
+    func test_findStoppedUploads_whenWorkMovesOn_shouldChangeNothing() throws {
         let manager = makeManager()
         try addUploadedFile(of: currentSession, taskID: "task 1")
 
         // WHEN the system tells the end of the upload soon after the start
         manager.findRunningUploads = { $0([]) }
-        manager.findStoppedHandIns(delay: 0.5)
+        manager.findStoppedUploads(delay: 0.5)
         let file = try XCTUnwrap(files.first)
         file.taskID = UploadManager.handInTaskID
         try databaseClient.save()
@@ -342,6 +342,54 @@ final class StoppedWorkTests: CoreTestCase {
         // THEN
         XCTAssertEqual(files.map(\.isUploading), [true])
         XCTAssertEqual(files.map(\.uploadError), [nil])
+    }
+
+    func test_findStoppedUploads_whenItIsAComment_shouldShowItWithTheButtonToTryAgain() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, id: "5", taskID: nil, context: commentContext)
+        try addUploadedFile(of: currentSession, id: nil, taskID: "task of a closed app", context: commentContext)
+        let isPageTold = expectation(forNotification: .unsentCommentsDidChange, object: nil)
+        isPageTold.assertForOverFulfill = false
+
+        // WHEN the system still has the upload
+        manager.findRunningUploads = { $0(["task of a closed app"]) }
+        manager.findStoppedUploads(delay: 0)
+        RunLoop.current.run(until: Date() + 0.5)
+        // THEN
+        XCTAssertEqual(files.map(\.uploadError), [nil, nil])
+        XCTAssertEqual(manager.unsentComments(courseID: "1", assignmentID: "2", userID: "3"), [])
+
+        // WHEN it does not
+        manager.findRunningUploads = { $0([]) }
+        manager.findStoppedUploads(delay: 0)
+        wait(for: [isPageTold], timeout: 10)
+        // THEN
+        XCTAssertEqual(files.contains { $0.uploadError == nil || $0.isUploading }, false)
+        XCTAssertEqual(
+            manager.unsentComments(courseID: "1", assignmentID: "2", userID: "3").map(\.text),
+            ["A comment with 2 files was not sent."]
+        )
+    }
+
+    func test_upload_whenAppWasClosedAndNobodySendsTheComment_shouldShowIt() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, id: "5", taskID: "task 1", context: commentContext)
+
+        // WHEN the comment is still being sent
+        UploadManager.commentsInProgress.addTasks(fileIDs: ["assignment-2"])
+        endUpload(taskID: "task 1", in: manager)
+        // THEN
+        XCTAssertEqual(files.map(\.uploadError), [nil])
+
+        // WHEN the app has started again since
+        UploadManager.commentsInProgress.removeTasks(fileIDs: ["assignment-2"])
+        files.first?.taskID = "task 2"
+        try databaseClient.save()
+        endUpload(taskID: "task 2", in: makeManager())
+        // THEN
+        XCTAssertEqual(manager.unsentComments(courseID: "1", assignmentID: "2", userID: "3").count, 1)
+        // The server has the file, so only the comment goes out again.
+        XCTAssertEqual(files.map(\.id), ["5"])
     }
 
     func test_stop_shouldKeepTheWorkAndNotSendItAgain() throws {
@@ -363,7 +411,7 @@ final class StoppedWorkTests: CoreTestCase {
         // WHEN the app starts again
         XCTAssertEqual(manager.stoppedWork(of: currentSession), [])
         StoppedWorkSender(env: environment).send()
-        manager.findStoppedHandIns(delay: 0)
+        manager.findStoppedUploads(delay: 0)
         RunLoop.current.run(until: Date() + 0.5)
         // THEN
         XCTAssertEqual(handIn.queue.count, 0)
@@ -476,6 +524,7 @@ final class StoppedWorkTests: CoreTestCase {
 
     // MARK: - Private helpers
 
+    private let commentContext = FileUploadContext.submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
     private let handInContext = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 1)
 
     private func makeManager() -> UploadManager {
@@ -529,7 +578,8 @@ final class StoppedWorkTests: CoreTestCase {
         of session: LoginSession,
         id: String? = "5",
         taskID: String? = "some task",
-        uploadError: String? = nil
+        uploadError: String? = nil,
+        context: FileUploadContext? = nil
     ) throws {
         let file: File = databaseClient.insert()
         file.filename = "name.txt"
@@ -540,7 +590,7 @@ final class StoppedWorkTests: CoreTestCase {
         file.uploadError = uploadError
         file.createdAt = testData.createdAt
         file.setUser(session: session)
-        file.context = handInContext
+        file.context = context ?? handInContext
         try databaseClient.save()
         UnsentWorkFolder.shared.setStoppedByLogin(false, for: file)
     }

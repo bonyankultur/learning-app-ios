@@ -43,6 +43,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     private var validSession: URLSession?
     /// One for all: if the system starts the app for an upload, a second manager takes the answers.
     private static let submissionsStatus = FileSubmissionsStatus()
+    /// The batches of the comments that an `UploadFileComment` sends now. It lives only as long as the app.
+    static let commentsInProgress = FileSubmissionsStatus()
     /// The `taskID` of a hand-in that is on its way while the system uploads no file of it: before the server has given the address, and
     /// after the last file, until the server has answered. The page shows the work as on its way then, and nobody can send it a second time.
     static let handInTaskID = "hand-in"
@@ -279,10 +281,10 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             // Before all else, so that nothing stays of an upload that the person has stopped.
             let answers = self.uploadAnswers.take(taskID: task.taskID)
             guard let file = self.file(taskID: task.taskID) else { return }
-            var error: Error? = error ?? NSError.refusedUpload(response)
-            if error == nil, !answers.isEmpty {
-                error = self.save(answers, to: file)
-            }
+            // The answer comes first. With the number of the file, the server has it, also if the connection broke after that.
+            let fault = answers.isEmpty ? nil : self.save(answers, to: file)
+            let hasArrived = !answers.isEmpty && fault == nil
+            var error: Error? = hasArrived ? nil : error ?? NSError.refusedUpload(response) ?? fault
             // Without the number of the file, nobody can hand it in or send it.
             if error == nil, file.id == nil, response is HTTPURLResponse {
                 error = NSError.internalError()
@@ -493,31 +495,32 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     ///
     /// The system can still have news about an upload that has ended, and tells it soon after the session is there. So only a file that has
     /// not moved after the delay counts as stopped.
-    public func findStoppedHandIns(delay: TimeInterval = 10) {
-        let waiting = handInsInUpload()
+    public func findStoppedUploads(delay: TimeInterval = 10) {
+        let waiting = workInUpload()
         guard !waiting.isEmpty else { return }
 
         findRunningUploads { [weak self] running in
             let candidates = waiting.subtracting(running)
             guard !candidates.isEmpty else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                self?.stopHandIns(taskIDs: candidates)
+                self?.endUploads(taskIDs: candidates)
             }
         }
     }
 
-    private func handInsInUpload() -> Set<String> {
+    /// The files of messages are not here: a draft has its own copies and uploads them again when it opens.
+    private func workInUpload() -> Set<String> {
         context.performAndWait {
             let files: [File] = context.fetch(NSPredicate(
                 format: "%K != nil AND %K != %@",
                 #keyPath(File.taskID),
                 #keyPath(File.taskID), Self.handInTaskID
             ))
-            return Set(files.filter { isHandInOnItsWay([$0]) }.compactMap { $0.taskID })
+            return Set(files.filter { isHandInOnItsWay([$0]) || $0.isPartOfComment }.compactMap { $0.taskID })
         }
     }
 
-    private func stopHandIns(taskIDs: Set<String>) {
+    private func endUploads(taskIDs: Set<String>) {
         context.performAndWait {
             for taskID in taskIDs {
                 guard let file = self.file(taskID: taskID) else { continue }
@@ -827,7 +830,22 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     localNotifications.sendFailedNotification()
                 }
             }
+            if file.isPartOfComment, let batchID = file.batchID { keepCommentWithoutSender(batchID: batchID) }
         }
+    }
+
+    /// The system goes on with the upload after the app was closed, but then nobody sends the comment. So its page must show it.
+    private func keepCommentWithoutSender(batchID: String) {
+        guard !Self.commentsInProgress.isUploadInProgress(fileIDs: [batchID]) else { return }
+        let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+        guard !files.containsUploading else { return }
+        markCommentAsUnsent(
+            batchID: batchID,
+            error: files.compactMap(\.uploadError).first.map { NSError.instructureError($0) },
+            isStoppedByLogin: isStoppedByLogin(batchID: batchID)
+        )
+        // Another context has changed them.
+        context.refreshAllObjects()
     }
 }
 
