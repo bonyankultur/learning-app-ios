@@ -21,7 +21,6 @@ import Foundation
 /// One press of the button to send that ended without a clear answer. The server can have the message all the same.
 struct SendAttempt {
     let parameters: MessageParameters
-    let fileNames: [String]
     let isAnswer: Bool
     /// By the clock of the phone.
     let startedAt: Date
@@ -51,24 +50,43 @@ struct SendAttempt {
 
     /// Whether the server can have the message although the app got this error. It cannot if the message never left the phone, or if the
     /// server itself said no.
-    static func canHaveArrived(after error: Error) -> Bool {
+    /// - parameters:
+    ///   - seconds: How long the request took.
+    static func canHaveArrived(after error: Error, seconds: TimeInterval) -> Bool {
         if case .unauthorized? = error as? APIError { return false }
+        if neverLeft(error, seconds: seconds) { return false }
+        let refusals = [
+            HttpError.badRequest, HttpError.unauthorized, HttpError.forbidden, HttpError.notFound, HttpError.tooLarge, HttpError.tooManyRequests
+        ]
         let error = error as NSError
+        return error.domain != NSError.Constants.domain || !refusals.contains(error.code)
+    }
 
-        if error.domain == NSURLErrorDomain {
-            let neverLeft = [
-                NSURLErrorNotConnectedToInternet, NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed,
-                NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff, NSURLErrorCallIsActive, NSURLErrorSecureConnectionFailed
-            ]
-            return !neverLeft.contains(error.code)
+    static func neverLeft(_ error: Error, seconds: TimeInterval) -> Bool {
+        let error = error as NSError
+        guard error.domain == NSURLErrorDomain else { return false }
+
+        switch error.code {
+        case NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed, NSURLErrorSecureConnectionFailed:
+            return true
+        case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff, NSURLErrorCallIsActive:
+            // Without a network this comes at once. Later it can also mean that the network went away in the middle of the request.
+            return seconds < 1
+        default:
+            return false
         }
-        return ![HttpError.badRequest, HttpError.unauthorized, HttpError.forbidden, HttpError.notFound].contains(error.code)
     }
 
     // MARK: - Search
 
     // A wrong "it is there" loses the message, and nobody sees it. That is worse than a message that comes two times. So all that Canvas
     // gives is compared, and what cannot be compared is never "sent".
+
+    private enum Fit: Int, Comparable {
+        case no, unknown, yes
+
+        static func < (a: Fit, b: Fit) -> Bool { a.rawValue < b.rawValue }
+    }
 
     /// The list of conversations has only the beginning of a text and no files. So each of these must still be read in full.
     /// - parameters:
@@ -80,7 +98,7 @@ struct SendAttempt {
             isSameSubject(conversation)
                 && isAfterStart(conversation.last_authored_message_at, serverClock: serverClock)
                 && isBeginning(conversation.last_authored_message)
-                && isForReceivers(conversation.audience, userID: userID) != false
+                && fitOfReceivers(conversation.audience, userID: userID) != .no
         }
     }
 
@@ -93,59 +111,89 @@ struct SendAttempt {
     /// - parameters:
     ///   - conversation: In full, the one that this message answers.
     func outcome(inAnswered conversation: APIConversation, userID: String, serverClock: TimeInterval) -> Outcome {
-        let found = (conversation.messages ?? []).filter { isSame($0, userID: userID, serverClock: serverClock) }
-        if found.isEmpty { return .notSent }
-        return found.contains { isForReceivers($0.participating_user_ids, userID: userID) == true } ? .sent : .unclear
+        let fits = (conversation.messages ?? []).map { message in
+            // Canvas can add people to an answer, so other receivers do not make it another message.
+            let isForReceivers = fitOfReceivers(message.participating_user_ids, userID: userID) == .yes
+            return min(fit(of: message, userID: userID, serverClock: serverClock), isForReceivers ? .yes : .unknown)
+        }
+        return outcome(of: fits.filter { $0 != .no })
     }
 
     /// - parameters:
     ///   - candidates: In full.
     ///   - isComplete: False if there can be more of them.
     func outcome(inNew candidates: [APIConversation], isComplete: Bool, userID: String, serverClock: TimeInterval) -> Outcome {
-        let found = candidates.filter { conversation in
-            isSameSubject(conversation)
-                && isForReceivers(conversation.audience, userID: userID) != false
-                && (conversation.messages ?? []).contains { message in
-                    isSame(message, userID: userID, serverClock: serverClock)
-                        && Set((message.forwarded_messages ?? []).map(\.id.value)) == Set(parameters.includedMessages ?? [])
-                }
-        }
-        if found.isEmpty { return isComplete ? .notSent : .unclear }
-        guard found.allSatisfy({ isForReceivers($0.audience, userID: userID) == true }) else { return .unclear }
-        guard parameters.bulkMessage else { return .sent }
+        let found = candidates.map { ($0, fit(ofNew: $0, userID: userID, serverClock: serverClock)) }.filter { $0.1 != .no }
 
-        let reached = Set(found.flatMap { $0.audience ?? [] }.map(\.value))
-        let missing = parameters.recipientIDs.filter { !reached.contains($0) }
+        if found.isEmpty { return isComplete ? .notSent : .unclear }
+        guard parameters.bulkMessage else { return outcome(of: found.map(\.1)) }
+        guard found.allSatisfy({ $0.1 == .yes }) else { return .unclear }
+
+        let reached = Set(found.flatMap { $0.0.audience ?? [] }.map(\.value))
+        // Canvas sends nothing to the person who writes.
+        let missing = parameters.recipientIDs.filter { !reached.contains($0) && $0 != userID }
         if missing.isEmpty { return .sent }
         return isComplete ? .missing(recipientIDs: missing) : .unclear
     }
 
+    /// If two messages fit, one of them can be another one.
+    private func outcome(of fits: [Fit]) -> Outcome {
+        switch fits {
+        case []: .notSent
+        case [.yes]: .sent
+        default: .unclear
+        }
+    }
+
     // MARK: - Compare
 
-    private func isSame(_ message: APIConversationMessage, userID: String, serverClock: TimeInterval) -> Bool {
-        let names = (message.attachments ?? []).map { $0.display_name.nilIfEmpty ?? $0.filename }
-        return message.author_id.value == userID
-            && isAfterStart(message.created_at, serverClock: serverClock)
-            && Self.plain(message.body) == Self.plain(parameters.body)
-            && names.sorted() == fileNames.sorted()
+    private func fit(ofNew conversation: APIConversation, userID: String, serverClock: TimeInterval) -> Fit {
+        guard isSameSubject(conversation) else { return .no }
+        let fitOfMessage = (conversation.messages ?? [])
+            .map { message in
+                min(
+                    fit(of: message, userID: userID, serverClock: serverClock),
+                    Self.fit(of: (message.forwarded_messages ?? []).map(\.id.value), to: parameters.includedMessages ?? [])
+                )
+            }
+            .max()
+        return min(fitOfMessage ?? .no, fitOfReceivers(conversation.audience, userID: userID))
+    }
+
+    private func fit(of message: APIConversationMessage, userID: String, serverClock: TimeInterval) -> Fit {
+        guard message.author_id.value == userID,
+              isAfterStart(message.created_at, serverClock: serverClock),
+              Self.plain(message.body) == Self.plain(parameters.body)
+        else { return .no }
+        return Self.fit(of: (message.attachments ?? []).map(\.id.value), to: parameters.attachmentIDs)
+    }
+
+    /// The same number with other IDs can be the same things: a server that is made of parts can write one ID in two ways.
+    private static func fit(of ids: [String], to own: [String]) -> Fit {
+        if Set(ids) == Set(own) { return .yes }
+        return ids.count == own.count ? .unknown : .no
     }
 
     private func isSameSubject(_ conversation: APIConversation) -> Bool {
         Self.plain(conversation.subject ?? "") == Self.plain(parameters.subject)
     }
 
-    /// - returns: Nil if it is not known, because a receiver is a whole group, for example all teachers of a course.
-    private func isForReceivers(_ people: [ID]?, userID: String) -> Bool? {
-        guard let people, parameters.recipientIDs.allSatisfy({ $0.allSatisfy(\.isNumber) }) else { return nil }
+    private func fitOfReceivers(_ people: [ID]?, userID: String) -> Fit {
+        // A receiver can be a whole group, for example all teachers of a course.
+        guard let people, parameters.recipientIDs.allSatisfy({ $0.allSatisfy(\.isNumber) }) else { return .unknown }
         // Canvas does not always name the person who sends.
         let reached = Set(people.map(\.value)).subtracting([userID])
         let receivers = Set(parameters.recipientIDs).subtracting([userID])
-        return parameters.bulkMessage ? reached.count == 1 && reached.isSubset(of: receivers) : reached == receivers
+
+        if parameters.bulkMessage { return reached.count == 1 && reached.isSubset(of: receivers) ? .yes : .no }
+        if reached == receivers { return .yes }
+        // Canvas leaves out a person to whom this one may not write, and does not say it.
+        return !reached.isEmpty && reached.isSubset(of: receivers) ? .unknown : .no
     }
 
     private func isAfterStart(_ date: Date?, serverClock: TimeInterval) -> Bool {
         guard let date else { return false }
-        // The server writes whole seconds, and its answer needs some time to come here.
+        // The server writes whole seconds, and the difference of the clocks is known to some seconds only.
         return date >= startedAt.addingTimeInterval(serverClock - 5)
     }
 

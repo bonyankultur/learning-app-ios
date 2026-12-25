@@ -649,6 +649,8 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
             err.code == HttpError.unauthorized ||
             err.code == HttpError.forbidden ||
             err.code == HttpError.notFound ||
+            err.code == HttpError.tooLarge ||
+            err.code == HttpError.tooManyRequests ||
             err.code == HttpError.unexpected ||
             err == NSError.instructureError("Failed to save base content") ||
             err == NSError.instructureError("The resource could not be loaded because the App Transport Security policy requires the use of a secure connection."))) {

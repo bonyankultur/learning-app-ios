@@ -105,6 +105,11 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             isPresented: $model.isShowingSendAgainDialog,
             presenting: model.sendAgainAlert
         )
+        .errorAlert(
+            isPresented: $model.isShowingNotReachedAlert,
+            presenting: model.notReachedAlert,
+            buttonAction: model.didReadNotReachedAlert
+        )
     }
 
     @ViewBuilder

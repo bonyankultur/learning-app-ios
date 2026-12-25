@@ -120,6 +120,16 @@ class APIErrorTests: XCTestCase {
         XCTAssertEqual(nsError.code, HttpError.notFound)
     }
 
+    func test_from_whenServerRefusesTheSizeOrTheNumber_shouldHaveItsCode() {
+        for (status, code) in [413: HttpError.tooLarge, 429: HttpError.tooManyRequests] {
+            let response = HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil)
+
+            let error = APIError.from(data: nil, response: response, error: NSError.instructureError("some error"))
+
+            XCTAssertEqual((error as NSError).code, code)
+        }
+    }
+
     func testUnexpected() {
         let response = HTTPURLResponse(url: .make(), statusCode: 500, httpVersion: nil, headerFields: nil)
         let error = APIError.from(data: nil, response: response, error: NSError.instructureError("default"))

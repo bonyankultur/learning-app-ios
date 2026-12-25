@@ -23,6 +23,8 @@ public enum HttpError {
     public static let forbidden = 1001
     public static let notFound = 1002
     public static let badRequest = 1003
+    static let tooLarge = 1004
+    static let tooManyRequests = 1005
     public static let unexpected = 2000
 }
 

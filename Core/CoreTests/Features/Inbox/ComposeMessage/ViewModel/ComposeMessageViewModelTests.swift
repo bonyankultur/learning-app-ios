@@ -19,6 +19,7 @@
 import Foundation
 import TestsFoundation
 import Combine
+import CombineSchedulers
 @testable import Core
 import CoreData
 import XCTest
@@ -920,45 +921,61 @@ class ComposeMessageViewModelTests: CoreTestCase {
         mockInteractor.outcomes = [.sent]
 
         testee.didTapSend.accept(WeakViewController())
-        wait(for: [router.dismissExpectation], timeout: 5)
 
         XCTAssertEqual(mockInteractor.sendCount, 1)
-        XCTAssertEqual(mockInteractor.askedAttempts.count, 1)
+        XCTAssertEqual(mockInteractor.lookCount, 1)
         XCTAssertEqual(testee.isShowingSendAgainDialog, false)
+        wait(for: [router.dismissExpectation], timeout: 5)
     }
 
-    func test_retry_whenServerDoesNotHaveTheMessage_shouldSendIt() {
+    func test_retry_whenServerDoesNotHaveTheMessage_shouldLookTwoTimesAndSendIt() {
         sendWithoutAnswer()
         mockInteractor.outcomes = [.notSent]
 
         testee.didTapSend.accept(WeakViewController())
-        wait(for: [router.dismissExpectation], timeout: 5)
 
+        XCTAssertEqual(mockInteractor.lookCount, 2)
         XCTAssertEqual(mockInteractor.sendCount, 2)
     }
 
-    func test_retry_whenOnlySomeHaveItAndServerIsDone_shouldSendItToTheOthers() {
-        defer { Clock.reset() }
-        testee.selectedRecipients.send([Recipient(ids: ["1", "2"], name: "some name", avatarURL: nil)])
+    func test_retry_whenMessageComesAfterTheFirstLook_shouldNotSendItAgain() {
         sendWithoutAnswer()
-        mockInteractor.outcomes = [.missing(recipientIDs: ["2"])]
-        Clock.mockNow(Date().addingTimeInterval(180))
+        mockInteractor.outcomes = [.notSent]
+        mockInteractor.outcomesOfSecondLook = [.sent]
 
         testee.didTapSend.accept(WeakViewController())
-        wait(for: [router.dismissExpectation], timeout: 5)
 
-        XCTAssertEqual(mockInteractor.parameters?.recipientIDs, ["2"])
-        XCTAssertEqual(testee.isShowingSendAgainDialog, false)
+        XCTAssertEqual(mockInteractor.lookCount, 2)
+        XCTAssertEqual(mockInteractor.sendCount, 1)
     }
 
-    func test_retry_whenOnlySomeHaveItAndServerCanBeAtWork_shouldAskAndSendItToTheOthers() {
-        testee.selectedRecipients.send([Recipient(ids: ["1", "2"], name: "some name", avatarURL: nil)])
+    func test_retry_whenServerIsDone_shouldLookOnlyOnce() {
         sendWithoutAnswer()
+        mockInteractor.outcomes = [.notSent]
+        letTheServerFinish()
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(mockInteractor.lookCount, 1)
+        XCTAssertEqual(mockInteractor.sendCount, 2)
+    }
+
+    func test_retry_whenEachGetsAMessageAndServerCanBeAtWork_shouldAskThePerson() {
+        sendWithoutAnswer(toEach: ["1", "2"])
+        mockInteractor.outcomes = [.notSent]
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(testee.isShowingSendAgainDialog, true)
+        XCTAssertEqual(mockInteractor.sendCount, 1)
+    }
+
+    func test_retry_whenOnlySomeHaveIt_shouldSendItToTheOthers() {
+        sendWithoutAnswer(toEach: ["1", "2"])
         mockInteractor.outcomes = [.missing(recipientIDs: ["2"])]
 
         // WHEN the first try was just now
         testee.didTapSend.accept(WeakViewController())
-        waitUntil(5) { testee.isShowingSendAgainDialog }
         // THEN
         XCTAssertEqual(testee.isShowingSendAgainDialog, true)
         XCTAssertEqual(mockInteractor.sendCount, 1)
@@ -969,16 +986,39 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(mockInteractor.parameters?.recipientIDs, ["2"])
     }
 
+    func test_retry_whenOnlySomeHaveItAndServerIsDone_shouldSendItToTheOthersWithoutAsking() {
+        sendWithoutAnswer(toEach: ["1", "2"])
+        mockInteractor.outcomes = [.missing(recipientIDs: ["2"])]
+        letTheServerFinish()
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(mockInteractor.parameters?.recipientIDs, ["2"])
+        XCTAssertEqual(testee.isShowingSendAgainDialog, false)
+    }
+
+    func test_retry_whenCanvasLeavesOutAPerson_shouldSayWho() {
+        sendWithoutAnswer(toEach: ["1", "2"])
+        mockInteractor.outcomes = [.missing(recipientIDs: ["2"])]
+        letTheServerFinish()
+        mockInteractor.isSuccessfulMockFuture = false
+        mockInteractor.error = NSError.instructureError("some error", code: HttpError.badRequest)
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(testee.isShowingNotReachedAlert, true)
+        XCTAssertEqual(testee.notReachedAlert.message, "It was not possible to send it to name 2.")
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+    }
+
     func test_retry_whenItIsNotKnown_shouldAskThePerson() {
         for outcomes in [nil, [SendAttempt.Outcome.unclear]] {
-            testee = makeViewModel(options: .init(fromType: .new))
             mockInteractor.sendCount = 0
             sendWithoutAnswer()
             mockInteractor.outcomes = outcomes
 
             // WHEN there is no clear answer
             testee.didTapSend.accept(WeakViewController())
-            waitUntil(5) { testee.isShowingSendAgainDialog }
             // THEN
             XCTAssertEqual(testee.isShowingSendAgainDialog, true)
             XCTAssertEqual(testee.state, .data)
@@ -991,38 +1031,81 @@ class ComposeMessageViewModelTests: CoreTestCase {
         }
     }
 
+    func test_retry_whenAskedSeveralTimes_shouldSendOnceForOnePress() {
+        sendWithoutAnswer()
+        mockInteractor.outcomes = [.unclear]
+
+        for _ in 1...3 {
+            testee.didTapSend.accept(WeakViewController())
+        }
+        testee.sendAgainAlert.notifyCompletion(isConfirmed: true)
+
+        XCTAssertEqual(mockInteractor.sendCount, 2)
+    }
+
+    func test_retry_whenThereIsNoNetwork_shouldShowTheNormalError() {
+        sendWithoutAnswer()
+        testee.isShowingErrorDialog = false
+        mockInteractor.outcomes = nil
+        mockInteractor.error = URLError(.notConnectedToInternet)
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.isShowingSendAgainDialog, false)
+        XCTAssertEqual(mockInteractor.sendCount, 1)
+    }
+
     func test_retry_whenTextIsChangedAndServerHasTheOldOne_shouldAskThePerson() {
         sendWithoutAnswer()
         mockInteractor.outcomes = [.sent]
         testee.bodyText = "other text"
 
         testee.didTapSend.accept(WeakViewController())
-        waitUntil(5) { testee.isShowingSendAgainDialog }
 
         XCTAssertEqual(testee.isShowingSendAgainDialog, true)
         XCTAssertEqual(mockInteractor.sendCount, 1)
     }
 
     func test_retry_whenMessageNeverLeftThePhone_shouldSendWithoutAsking() {
-        mockInteractor.error = URLError(.notConnectedToInternet)
-        sendWithoutAnswer()
+        sendWithoutAnswer(error: URLError(.notConnectedToInternet))
 
         testee.didTapSend.accept(WeakViewController())
-        wait(for: [router.dismissExpectation], timeout: 5)
 
-        XCTAssertEqual(mockInteractor.askedAttempts.count, 0)
+        XCTAssertEqual(mockInteractor.lookCount, 0)
         XCTAssertEqual(mockInteractor.sendCount, 2)
     }
 
-    /// The first try fails, and from then on the server answers.
-    private func sendWithoutAnswer() {
-        testee.isShowingErrorDialog = false
-        mockInteractor.isSuccessfulMockFuture = false
-        testee.bodyText = "some text"
+    func test_send_whenAnotherAccountIsTheCurrentOne_shouldNotSend() {
+        testee = makeViewModel(options: .init(fromType: .new), scheduler: .immediate)
+        environment.currentSession = .make(userID: "another user")
+
         testee.didTapSend.accept(WeakViewController())
-        waitUntil(5) { testee.isShowingErrorDialog }
+
+        XCTAssertEqual(mockInteractor.sendCount, 0)
         XCTAssertEqual(testee.isShowingErrorDialog, true)
+    }
+
+    /// The first try fails, and from then on the server answers.
+    private func sendWithoutAnswer(toEach recipientIDs: [String] = [], error: Error = URLError(.timedOut)) {
+        testee = makeViewModel(options: .init(fromType: .new), scheduler: .immediate)
+        testee.selectedRecipients.send(recipientIDs.map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) })
+        testee.sendIndividual = !recipientIDs.isEmpty
+        testee.bodyText = "some text"
+        mockInteractor.isSuccessfulMockFuture = false
+        mockInteractor.error = error
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.state, .data)
         mockInteractor.isSuccessfulMockFuture = true
+        mockInteractor.lookCount = 0
+    }
+
+    private func letTheServerFinish() {
+        Clock.mockNow(Date().addingTimeInterval(180))
+        addTeardownBlock { Clock.reset() }
     }
 
     // MARK: - Swipe
@@ -1215,11 +1298,13 @@ class ComposeMessageViewModelTests: CoreTestCase {
     private func makeViewModel(
         options: ComposeMessageOptions,
         interactor: ComposeMessageInteractor? = nil,
+        scheduler: AnySchedulerOf<DispatchQueue> = .main,
         playSuccess: @escaping () -> Void = {}
     ) -> ComposeMessageViewModel {
         .init(
             options: options,
             interactor: interactor ?? mockInteractor,
+            scheduler: scheduler,
             recipientInteractor: recipientInteractorMock,
             inboxSettingsInteractor: inboxSettingsInteractor,
             studentAccessInteractor: studentAccessInteractor,
@@ -1266,12 +1351,14 @@ private class ComposeMessageInteractorMock: ComposeMessageInteractor {
     var error: Error = URLError(.timedOut)
     /// Nil if the server does not answer.
     var outcomes: [SendAttempt.Outcome]? = []
-    private(set) var askedAttempts: [SendAttempt] = []
+    var outcomesOfSecondLook: [SendAttempt.Outcome]?
+    var lookCount = 0
 
     func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {
-        askedAttempts = attempts
-        return Result { () throws -> [SendAttempt.Outcome] in
-            guard let outcomes else { throw URLError(.timedOut) }
+        lookCount += 1
+        let outcomes = lookCount == 2 ? outcomesOfSecondLook ?? outcomes : outcomes
+        return Result { [error] () throws -> [SendAttempt.Outcome] in
+            guard let outcomes else { throw error }
             return outcomes
         }.publisher.eraseToAnyPublisher()
     }

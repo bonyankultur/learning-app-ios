@@ -205981,6 +205981,16 @@
         }
       }
     },
+    "It was not possible to send it to %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att skicka det till %@."
+          }
+        }
+      }
+    },
     "It will permanently delete this message from your profile." : {
       "localizations" : {
         "ar" : {
@@ -251837,6 +251847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未註冊"
+          }
+        }
+      }
+    },
+    "Not everybody got the message" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla fick inte meddelandet"
           }
         }
       }

@@ -108,6 +108,8 @@ final class ComposeMessageViewModel: ObservableObject {
         cancelButtonTitle: String(localized: "Cancel", bundle: .core),
         confirmButtonTitle: String(localized: "Send Again", bundle: .core)
     )
+    @Published var isShowingNotReachedAlert = false
+    private(set) var notReachedAlert = ErrorAlertViewModel()
     let env: AppEnvironment
 
     // MARK: - Private
@@ -135,6 +137,9 @@ final class ComposeMessageViewModel: ObservableObject {
     /// What this page has tried to send without a clear answer.
     private var openAttempts: [SendAttempt] = []
     private var lastSentAt: Date?
+    private var sendAgainAnswer: AnyCancellable?
+    /// The app can change to another account while this page is open, for example for a download at night.
+    private let sender: String?
     private var swipeGuard: ComposeMessageSwipeGuard?
 
     // MARK: Public interface
@@ -156,6 +161,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.studentAccessInteractor = studentAccessInteractor
         self.avPermissionViewModel = .init()
         self.env = env
+        self.sender = env.currentSession?.uniqueID
         self.playSuccess = playSuccess
         setIncludedMessages(messageType: options.messageType)
         setOptionItems(options: options)
@@ -551,9 +557,11 @@ final class ComposeMessageViewModel: ObservableObject {
                     self.env.router.dismiss(viewController)
                 }
             })
-            .flatMap { [confirmAlert] value in
+            // Only the last question counts, or one press would do it several times.
+            .map { [confirmAlert] value in
                 confirmAlert.userConfirmation().map { value }
             }
+            .switchToLatest()
             .sink { [weak self] viewController in
                 self?.interactor.cancel()
                 self?.env.router.dismiss(viewController)
@@ -589,9 +597,10 @@ final class ComposeMessageViewModel: ObservableObject {
             .handleEvents(receiveOutput: { [weak self] _ in
                 self?.isShowingErrorDialog = true
             })
-            .flatMap { [errorAlert] value in
+            .map { [errorAlert] value in
                 errorAlert.userConfirmation().map { value }
             }
+            .switchToLatest()
             .sink { [weak self] viewController in
                 self?.didTapSend.accept(viewController)
             }
@@ -625,25 +634,51 @@ final class ComposeMessageViewModel: ObservableObject {
         let parameters = messageParameters()
         self.viewController = viewController
         state = .loading
-        guard !openAttempts.isEmpty else { return send(parameters) }
+        if openAttempts.isEmpty {
+            send(parameters)
+        } else {
+            look(for: parameters, isSecondLook: false)
+        }
+    }
+
+    private func look(for parameters: MessageParameters, isSecondLook: Bool) {
+        guard isSenderLoggedIn else { return didFailSendingMessage() }
 
         let attempts = openAttempts
         interactor
             .outcomes(of: attempts)
-            .map(Optional.some)
-            .replaceError(with: nil)
+            .map { Result<[SendAttempt.Outcome], Error>.success($0) }
+            .catch { Just(.failure($0)) }
             .receive(on: scheduler)
-            .sink { [weak self] outcomes in
-                self?.sendAgain(parameters, after: attempts, outcomes: outcomes)
+            .sink { [weak self] result in
+                switch result {
+                case .success(let outcomes) where outcomes.count == attempts.count:
+                    self?.sendAgain(parameters, after: zip(attempts, outcomes).map { ($0, $1) }, isSecondLook: isSecondLook)
+                case .failure(let error) where SendAttempt.neverLeft(error, seconds: 0):
+                    // Without a network nothing can be sent either.
+                    self?.didFailSendingMessage()
+                default:
+                    self?.askToSendAgain(parameters)
+                }
             }
             .store(in: &subscriptions)
     }
 
-    private func sendAgain(_ parameters: MessageParameters, after attempts: [SendAttempt], outcomes: [SendAttempt.Outcome]?) {
-        guard let outcomes, outcomes.count == attempts.count else { return askToSendAgain(parameters) }
+    private func sendAgain(
+        _ parameters: MessageParameters,
+        after attempts: [(attempt: SendAttempt, outcome: SendAttempt.Outcome)],
+        isSecondLook: Bool
+    ) {
+        // The server can still be at work after the phone has lost the connection, longest on a message to each of many receivers.
+        let isServerDone = lastSentAt.map { Clock.now.timeIntervalSince($0) > 120 } ?? true
+        let notThere = attempts.filter { $0.outcome == .notSent }
+        if !isServerDone, notThere.isNotEmpty {
+            if notThere.contains(where: { $0.attempt.parameters.bulkMessage }) { return askToSendAgain(parameters) }
+            if !isSecondLook { return lookAgainLater(for: parameters) }
+        }
 
         var outcomeOfSame: SendAttempt.Outcome = .notSent
-        for (attempt, outcome) in zip(attempts, outcomes) {
+        for (attempt, outcome) in attempts {
             if attempt.isSame(as: parameters, isAnswer: isAnswer) {
                 outcomeOfSame = outcome
             } else if outcome != .notSent {
@@ -656,8 +691,6 @@ final class ComposeMessageViewModel: ObservableObject {
         case .sent: didSendMessage(viewController: viewController)
         case .missing(let recipientIDs):
             let rest = parameters.to(recipientIDs)
-            // Canvas goes on with a long list of receivers after the phone has lost the connection.
-            let isServerDone = lastSentAt.map { Clock.now.timeIntervalSince($0) > 120 } ?? true
             if isServerDone {
                 send(rest, isRest: true)
             } else {
@@ -667,27 +700,32 @@ final class ComposeMessageViewModel: ObservableObject {
         }
     }
 
+    private func lookAgainLater(for parameters: MessageParameters) {
+        Just(())
+            .delay(for: .seconds(5), scheduler: scheduler)
+            .sink { [weak self] in self?.look(for: parameters, isSecondLook: true) }
+            .store(in: &subscriptions)
+    }
+
     private func askToSendAgain(_ parameters: MessageParameters, isRest: Bool = false) {
         state = .data
-        isShowingSendAgainDialog = true
-        sendAgainAlert
+        // The old question ends here, or one press would send once for each question.
+        sendAgainAnswer = sendAgainAlert
             .userConfirmation()
             .sink { [weak self] in
                 self?.state = .loading
                 self?.send(parameters, isRest: isRest)
             }
-            .store(in: &subscriptions)
+        isShowingSendAgainDialog = false
+        isShowingSendAgainDialog = true
     }
 
     /// - parameters:
     ///   - isRest: The attempt for all receivers is an open one already, and it also finds this one.
     private func send(_ parameters: MessageParameters, isRest: Bool = false) {
-        let attempt = SendAttempt(
-            parameters: parameters,
-            fileNames: attachments.map(\.shownName),
-            isAnswer: isAnswer,
-            startedAt: Clock.now
-        )
+        guard isSenderLoggedIn else { return didFailSendingMessage() }
+
+        let attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
         lastSentAt = attempt.startedAt
         let request = isAnswer
             ? interactor.addConversationMessage(parameters: parameters)
@@ -698,11 +736,14 @@ final class ComposeMessageViewModel: ObservableObject {
             .sink(
                 receiveCompletion: { [weak self] completion in
                     guard let self, case .failure(let error) = completion else { return }
+                    // For the others the message is there already. So a new try would only get the same answer again.
+                    if isRest, error.isBadRequest { return showNotReached(parameters.recipientIDs) }
+
                     let isKnown = openAttempts.contains { $0.isSame(as: parameters, isAnswer: attempt.isAnswer) }
-                    if !isRest, !isKnown, SendAttempt.canHaveArrived(after: error) {
+                    let seconds = Clock.now.timeIntervalSince(attempt.startedAt)
+                    if !isRest, !isKnown, SendAttempt.canHaveArrived(after: error, seconds: seconds) {
                         openAttempts.append(attempt)
                     }
-                    state = .data
                     didFailSendingMessage()
                 },
                 receiveValue: { [weak self] _ in
@@ -711,6 +752,27 @@ final class ComposeMessageViewModel: ObservableObject {
                 }
             )
             .store(in: &subscriptions)
+    }
+
+    private var isSenderLoggedIn: Bool { sender == env.currentSession?.uniqueID }
+
+    /// Canvas leaves out a person to whom this one may not write.
+    private func showNotReached(_ recipientIDs: [String]) {
+        let known = allRecipients.value + selectedRecipients.value
+        let names = recipientIDs.compactMap { id in
+            (known.first { $0.ids == [id] } ?? known.first { $0.ids.contains(id) })?.displayName
+        }
+        let list = ListFormatter.localizedString(byJoining: Set(names).sorted())
+        notReachedAlert = ErrorAlertViewModel(
+            title: String(localized: "Not everybody got the message", bundle: .core),
+            message: String(localized: "It was not possible to send it to \(list).", bundle: .core)
+        )
+        state = .data
+        isShowingNotReachedAlert = true
+    }
+
+    func didReadNotReachedAlert() {
+        env.router.dismiss(viewController)
     }
 
     private func didSendMessage(viewController: WeakViewController) {
@@ -724,6 +786,7 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func didFailSendingMessage() {
+        state = .data
         Logger.shared.error("ComposeMessageView message failure")
         SchoolTelemetry.seen(.alert)
         didTapRetry.accept(viewController)

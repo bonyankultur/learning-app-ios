@@ -38,11 +38,18 @@ final class SendAttemptTests: XCTestCase {
             URLError(.cannotFindHost),
             NSError.instructureError("some error", code: HttpError.badRequest),
             NSError.instructureError("some error", code: HttpError.forbidden),
+            NSError.instructureError("some error", code: HttpError.tooLarge),
+            NSError.instructureError("some error", code: HttpError.tooManyRequests),
             APIError.unauthorized(localizedMessage: "some error")
         ] {
             // THEN
-            XCTAssertEqual(SendAttempt.canHaveArrived(after: error), false, "\(error)")
+            XCTAssertEqual(SendAttempt.canHaveArrived(after: error, seconds: 0.2), false, "\(error)")
         }
+
+        // WHEN the network went away in the middle
+        // THEN
+        XCTAssertEqual(SendAttempt.canHaveArrived(after: URLError(.notConnectedToInternet), seconds: 7), true)
+        XCTAssertEqual(SendAttempt.canHaveArrived(after: URLError(.cannotFindHost), seconds: 7), false)
 
         // WHEN the answer is missing or unclear
         for error in [
@@ -52,7 +59,7 @@ final class SendAttemptTests: XCTestCase {
             NSError.internalError()
         ] {
             // THEN
-            XCTAssertEqual(SendAttempt.canHaveArrived(after: error), true, "\(error)")
+            XCTAssertEqual(SendAttempt.canHaveArrived(after: error, seconds: 0.2), true, "\(error)")
         }
     }
 
@@ -70,20 +77,30 @@ final class SendAttemptTests: XCTestCase {
     // MARK: - Answer
 
     func test_outcome_ofAnswer() {
-        let testee = makeAttempt(fileNames: ["file 1"], isAnswer: true)
+        let testee = makeAttempt(fileIDs: ["41"], isAnswer: true)
         let outcome = { (message: APIConversationMessage) in
             testee.outcome(inAnswered: .make(messages: [message]), userID: Self.testData.userID, serverClock: 0)
         }
 
-        XCTAssertEqual(outcome(makeMessage(fileNames: ["file 1"])), .sent)
+        XCTAssertEqual(outcome(makeMessage(fileIDs: ["41"])), .sent)
         // Each of these is another message
-        XCTAssertEqual(outcome(makeMessage(at: -60, fileNames: ["file 1"])), .notSent)
-        XCTAssertEqual(outcome(makeMessage(body: "other text", fileNames: ["file 1"])), .notSent)
-        XCTAssertEqual(outcome(makeMessage(authorID: "8", fileNames: ["file 1"])), .notSent)
-        XCTAssertEqual(outcome(makeMessage(fileNames: ["file 2"])), .notSent)
-        XCTAssertEqual(outcome(makeMessage(fileNames: [])), .notSent)
-        // This one has gone to other people of the conversation
-        XCTAssertEqual(outcome(makeMessage(fileNames: ["file 1"], receivers: ["2"])), .unclear)
+        XCTAssertEqual(outcome(makeMessage(at: -60, fileIDs: ["41"])), .notSent)
+        XCTAssertEqual(outcome(makeMessage(body: "other text", fileIDs: ["41"])), .notSent)
+        XCTAssertEqual(outcome(makeMessage(authorID: "8", fileIDs: ["41"])), .notSent)
+        XCTAssertEqual(outcome(makeMessage(fileIDs: [])), .notSent)
+        // Another file, or other people of the conversation
+        XCTAssertEqual(outcome(makeMessage(fileIDs: ["42"])), .unclear)
+        XCTAssertEqual(outcome(makeMessage(fileIDs: ["41"], receivers: ["2"])), .unclear)
+    }
+
+    func test_outcome_whenTwoMessagesFit_shouldBeUnclear() {
+        let answers = APIConversation.make(messages: [makeMessage(), makeMessage(at: 2)])
+
+        XCTAssertEqual(makeAttempt(isAnswer: true).outcome(inAnswered: answers, userID: testData.userID, serverClock: 0), .unclear)
+        XCTAssertEqual(
+            outcome(of: makeAttempt(), in: [makeConversation(audience: ["1"]), makeConversation(at: 2, audience: ["1"])]),
+            .unclear
+        )
     }
 
     func test_outcome_whenClockOfPhoneIsWrong_shouldUseTheOneOfTheServer() {
@@ -104,10 +121,11 @@ final class SendAttemptTests: XCTestCase {
         XCTAssertEqual(outcome(of: testee, in: [makeConversation(at: -60, audience: ["1", "2"])]), .notSent)
         XCTAssertEqual(outcome(of: testee, in: [makeConversation(subject: "other subject", audience: ["1", "2"])]), .notSent)
         XCTAssertEqual(outcome(of: testee, in: [makeConversation(body: "other text", audience: ["1", "2"])]), .notSent)
-        XCTAssertEqual(outcome(of: testee, in: [makeConversation(audience: ["1", "2"], fileNames: ["file 1"])]), .notSent)
+        XCTAssertEqual(outcome(of: testee, in: [makeConversation(audience: ["1", "2"], fileIDs: ["41"])]), .notSent)
         XCTAssertEqual(outcome(of: testee, in: [makeConversation(audience: ["1", "2"], forwardedIDs: ["42"])]), .notSent)
-        XCTAssertEqual(outcome(of: testee, in: [makeConversation(audience: ["1"])]), .notSent)
         XCTAssertEqual(outcome(of: testee, in: [makeConversation(audience: ["1", "2", "3"])]), .notSent)
+        // Canvas can have left out one of the two
+        XCTAssertEqual(outcome(of: testee, in: [makeConversation(audience: ["1"])]), .unclear)
     }
 
     func test_outcome_whenSameTextHasGoneToAnotherPerson_shouldBeNotSent() {
@@ -153,6 +171,10 @@ final class SendAttemptTests: XCTestCase {
         // WHEN all have got it
         // THEN
         XCTAssertEqual(outcome(of: testee, in: some + [makeConversation(audience: ["2"])]), .sent)
+
+        // WHEN the person who writes is one of the receivers
+        // THEN
+        XCTAssertEqual(outcome(of: makeAttempt(recipientIDs: ["1", "3", testData.userID], isBulk: true), in: some), .sent)
     }
 
     func test_isComplete() {
@@ -184,21 +206,21 @@ final class SendAttemptTests: XCTestCase {
     private func makeParameters(
         body: String = SendAttemptTests.testData.body,
         recipientIDs: [String] = ["1"],
+        fileIDs: [String] = [],
         isBulk: Bool = false
     ) -> MessageParameters {
-        .init(subject: testData.subject, body: body, recipientIDs: recipientIDs, bulkMessage: isBulk)
+        .init(subject: testData.subject, body: body, recipientIDs: recipientIDs, attachmentIDs: fileIDs, bulkMessage: isBulk)
     }
 
     private func makeAttempt(
         body: String = SendAttemptTests.testData.body,
         recipientIDs: [String] = ["1"],
-        fileNames: [String] = [],
+        fileIDs: [String] = [],
         isAnswer: Bool = false,
         isBulk: Bool = false
     ) -> SendAttempt {
         .init(
-            parameters: makeParameters(body: body, recipientIDs: recipientIDs, isBulk: isBulk),
-            fileNames: fileNames,
+            parameters: makeParameters(body: body, recipientIDs: recipientIDs, fileIDs: fileIDs, isBulk: isBulk),
             isAnswer: isAnswer,
             startedAt: testData.start
         )
@@ -208,7 +230,7 @@ final class SendAttemptTests: XCTestCase {
         at seconds: TimeInterval = 1,
         body: String = SendAttemptTests.testData.body,
         authorID: String = SendAttemptTests.testData.userID,
-        fileNames: [String] = [],
+        fileIDs: [String] = [],
         receivers: [String] = ["1"],
         forwardedIDs: [String] = []
     ) -> APIConversationMessage {
@@ -216,7 +238,7 @@ final class SendAttemptTests: XCTestCase {
             created_at: testData.start.addingTimeInterval(seconds),
             body: body,
             author_id: authorID,
-            attachments: fileNames.map { .make(display_name: $0) },
+            attachments: fileIDs.map { .make(id: ID($0)) },
             forwarded_messages: forwardedIDs.map { .make(id: $0) },
             participating_user_ids: ([authorID] + receivers).map { ID($0) }
         )
@@ -227,7 +249,7 @@ final class SendAttemptTests: XCTestCase {
         subject: String = SendAttemptTests.testData.subject,
         body: String = SendAttemptTests.testData.body,
         audience: [String],
-        fileNames: [String] = [],
+        fileIDs: [String] = [],
         forwardedIDs: [String] = []
     ) -> APIConversation {
         .make(
@@ -235,7 +257,7 @@ final class SendAttemptTests: XCTestCase {
             last_authored_message: body.count > 100 ? String(body.prefix(97)) + "..." : body,
             last_authored_message_at: testData.start.addingTimeInterval(seconds),
             audience: audience,
-            messages: [makeMessage(at: seconds, body: body, fileNames: fileNames, forwardedIDs: forwardedIDs)]
+            messages: [makeMessage(at: seconds, body: body, fileIDs: fileIDs, forwardedIDs: forwardedIDs)]
         )
     }
 }

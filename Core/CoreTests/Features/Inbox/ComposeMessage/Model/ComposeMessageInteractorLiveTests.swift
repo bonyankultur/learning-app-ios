@@ -223,7 +223,7 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         )
         mockServer(
             GetConversationRequest(id: "43", include: []),
-            value: makeSentConversation(id: "43", receiver: "2", messages: [makeSentMessage(fileNames: ["file 1"])])
+            value: makeSentConversation(id: "43", receiver: "2", messages: [makeSentMessage(fileIDs: ["41"])])
         )
 
         XCTAssertSingleOutputEquals(
@@ -257,13 +257,13 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
 
     private var sentAt: Date? { ISO8601DateFormatter().date(from: "2025-09-15T10:00:01Z") }
 
-    private func makeSentMessage(fileNames: [String] = []) -> APIConversationMessage {
+    private func makeSentMessage(fileIDs: [String] = []) -> APIConversationMessage {
         let userID = environment.currentSession?.userID ?? ""
         return .make(
             created_at: sentAt ?? .distantPast,
             body: "some text",
             author_id: userID,
-            attachments: fileNames.map { .make(display_name: $0) },
+            attachments: fileIDs.map { .make(id: ID($0)) },
             participating_user_ids: [ID(userID), "11"]
         )
     }
@@ -288,7 +288,6 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
                 conversationID: "7",
                 bulkMessage: false
             ),
-            fileNames: [],
             isAnswer: isAnswer,
             startedAt: Date()
         )

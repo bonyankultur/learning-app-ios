@@ -42,6 +42,8 @@ extension NSError {
         case 401: return HttpError.unauthorized
         case 403: return HttpError.forbidden
         case 404: return HttpError.notFound
+        case 413: return HttpError.tooLarge
+        case 429: return HttpError.tooManyRequests
         default: return HttpError.unexpected
         }
     }

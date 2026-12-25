@@ -202,11 +202,15 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         let api = env.api
         return Deferred {
             Future<(Request.Response, serverClock: TimeInterval), Error> { promise in
+                let start = Clock.now
                 api.makeRequest(request) { value, response, error in
-                    guard let value, error == nil, let serverTime = (response as? HTTPURLResponse)?.serverTime else {
+                    // The server has written its time somewhere between the question and now. After a slow answer that says too little.
+                    let duration = Clock.now.timeIntervalSince(start)
+                    guard let value, error == nil, let serverTime = response?.serverTime, duration < 8 else {
                         return promise(.failure(error ?? NSError.internalError()))
                     }
-                    promise(.success((value, serverClock: serverTime.timeIntervalSinceNow)))
+                    let middle = start.addingTimeInterval(duration / 2)
+                    promise(.success((value, serverClock: serverTime.timeIntervalSince(middle))))
                 }
             }
         }
