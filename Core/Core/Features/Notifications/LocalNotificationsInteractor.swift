@@ -101,14 +101,14 @@ public class LocalNotificationsInteractor {
         notificationCenter.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
-    /// With several accounts on the phone, the notice says whose work it is.
+    /// With several accounts on the phone, the notice says whose work it is. Two children can have the same task, and each one gets a notice.
     func sendCompletedNotification(courseID: String, assignmentID: String, assignmentName: String?, of account: LoginSession?) {
         var body = assignmentName?.nilIfEmpty ?? String(localized: "Your assignment is handed in.", bundle: .core)
         if let name = account?.userName.nilIfEmpty, LoginSession.savedAccounts().count > 1 {
             body = String.localizedStringWithFormat(String(localized: "%1$@: %2$@", bundle: .core), name, body)
         }
         notify(
-            identifier: Self.handedInPrefix + "\(courseID)-\(assignmentID)",
+            identifier: Self.handedInPrefix + "\(account?.uniqueID ?? "")-\(courseID)-\(assignmentID)",
             title: String(localized: "Handed in", bundle: .core),
             body: body,
             route: "/courses/\(courseID)/assignments/\(assignmentID)",
