@@ -48,6 +48,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     static let handInTaskID = "hand-in"
     private let submissionRetrialState = SubmissionRetrialState()
 
+    /// Only for the queue of `context`
+    private let uploadAnswers = UploadAnswers()
     public let didUploadFile = PassthroughSubject<Result<Void, Error>, Never>()
     var backgroundSession: URLSession {
         if let validSession = validSession {
@@ -274,10 +276,15 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     func didComplete(_ task: URLSessionTask, response: URLResponse?, error: Error?) {
         self.context.performAndWait {
+            // Before all else, so that nothing stays of an upload that the person has stopped.
+            let answers = self.uploadAnswers.take(taskID: task.taskID)
             guard let file = self.file(taskID: task.taskID) else { return }
-            // An answer without a body comes only here.
             var error: Error? = error ?? NSError.refusedUpload(response)
-            if error == nil, file.id == nil, let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) {
+            if error == nil, !answers.isEmpty {
+                error = self.save(answers, to: file)
+            }
+            // Without the number of the file, nobody can hand it in or send it.
+            if error == nil, file.id == nil, response is HTTPURLResponse {
                 error = NSError.internalError()
             }
             if let error { SchoolTelemetry.requestFailed(task, error: error) }
@@ -289,6 +296,24 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         }
     }
 
+    /// - parameters:
+    ///   - answers: The same answer, put together in different ways. The first one that can be read counts.
+    /// - returns: The fault if none can be read.
+    private func save(_ answers: [Data], to file: File) -> Error? {
+        var fault: Error?
+        for answer in answers {
+            do {
+                let response = try decoder.decode(APIFile.self, from: answer)
+                File.save(response, to: file, in: context)
+                try context.save()
+                return nil
+            } catch {
+                fault = error
+            }
+        }
+        return fault
+    }
+
     public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         Logger.shared.log()
         didReceive(data, from: dataTask, response: dataTask.response)
@@ -296,19 +321,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     func didReceive(_ data: Data, from dataTask: URLSessionDataTask, response: URLResponse?) {
         self.context.performAndWait {
-            guard let file = self.file(taskID: dataTask.taskID) else { return }
-            if let refusal = NSError.refusedUpload(response) {
-                SchoolTelemetry.requestFailed(dataTask, error: refusal)
-                return self.complete(file: file, error: refusal)
-            }
-            do {
-                let response = try self.decoder.decode(APIFile.self, from: data)
-                File.save(response, to: file, in: self.context)
-                try self.context.save()
-            } catch {
-                SchoolTelemetry.requestFailed(dataTask, error: error)
-                self.complete(file: file, error: error)
-            }
+            guard self.file(taskID: dataTask.taskID) != nil, NSError.refusedUpload(response) == nil else { return }
+            self.uploadAnswers.add(data, taskID: dataTask.taskID)
         }
     }
 
@@ -441,15 +455,20 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         try? viewContext.save()
     }
 
-    /// The teacher can give more time or more attempts later. Then the person must be able to send the same work again, and not have to
+    /// The teacher can give more time or more attempts later, or take more kinds of files. Then the person must be able to send the same work again, and not have to
     /// delete it first.
     private func removeOldReasons(from files: [File], of assignment: Assignment) {
         var oldReasons: [KeptReason] = []
         if assignment.isOpenForSubmissions() { oldReasons.append(.closedAssignment) }
         if assignment.hasAttemptsLeft { oldReasons.append(.noAttemptsLeft) }
         for file in files {
-            guard let reason = KeptReason(uploadError: file.uploadError), oldReasons.contains(reason) else { continue }
-            file.uploadError = file.handInFailureText
+            guard let reason = KeptReason(uploadError: file.uploadError) else { continue }
+            if oldReasons.contains(reason) {
+                file.uploadError = file.handInFailureText
+            } else if reason == .wrongKindOfFile, assignment.takesKind(of: file) {
+                // The server has never got this file.
+                file.uploadError = file.failureText(at: .fileUpload)
+            }
         }
         if viewContext.hasChanges { try? viewContext.save() }
     }

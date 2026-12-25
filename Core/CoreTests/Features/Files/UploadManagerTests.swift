@@ -428,6 +428,8 @@ class UploadManagerTests: CoreTestCase {
         // WHEN it takes the file, but nobody can read the answer
         XCTAssertEqual(try uploadError(status: 200, body: page), refused)
         XCTAssertEqual(try uploadError(status: 201, body: nil), refused)
+        // WHEN it leads to another address, and nothing comes from there
+        XCTAssertEqual(try uploadError(status: 302, body: nil), refused)
         // WHEN it is away
         XCTAssertEqual(try uploadError(status: 503, body: page), NSError.noAnswerText)
     }
@@ -450,6 +452,28 @@ class UploadManagerTests: CoreTestCase {
         let answer = try encoder.encode(APIFile.make(id: "42"))
 
         XCTAssertEqual(try uploadError(status: 201, body: answer, context: .context(.currentUser)), nil)
+    }
+
+    func test_upload_whenAnswerComesInTwoPieces_shouldHaveTheNumberOfTheFile() throws {
+        let file = try makeUploadedFile(of: currentSession)
+        file.id = nil
+        file.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        try context.save()
+        let answer = try encoder.encode(APIFile.make(id: "42"))
+        let task = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
+        task.taskID = "1"
+
+        manager.urlSession(manager.backgroundSession, dataTask: task, didReceive: answer.prefix(10))
+        context.refresh(file, mergeChanges: true)
+        XCTAssertEqual(file.uploadError, nil)
+        XCTAssertEqual(file.taskID, "1")
+        manager.urlSession(manager.backgroundSession, dataTask: task, didReceive: answer.dropFirst(10))
+        manager.urlSession(manager.backgroundSession, task: task, didCompleteWithError: nil)
+
+        context.refresh(file, mergeChanges: true)
+        XCTAssertEqual(file.id, "42")
+        XCTAssertEqual(file.uploadError, nil)
+        XCTAssertEqual(file.taskID, nil)
     }
 
     private func uploadError(
@@ -645,6 +669,30 @@ class UploadManagerTests: CoreTestCase {
         manager.cleanupDanglingFiles(assignment: assignment)
 
         XCTAssertEqual((context.fetch() as [File]).filter { $0.batchID == "assignment-2" }, [])
+    }
+
+    func test_cleanup_whenAssignmentNowTakesThisKindOfFile_shouldLetThePersonTryAgain() throws {
+        let assignment = Assignment.save(.make(id: ID("2")), in: context, updateSubmission: false, updateScoreStatistics: false)
+        let file = try makeUploadedFile(of: currentSession)
+        file.id = nil
+        file.taskID = nil
+        file.localFileURL = URL(fileURLWithPath: "/some name.TXT")
+        file.uploadError = KeptReason.wrongKindOfFile.text
+
+        // WHEN it still takes only other files
+        assignment.allowedExtensions = ["pdf"]
+        try context.save()
+        manager.cleanupDanglingFiles(assignment: assignment)
+        // THEN
+        XCTAssertEqual(file.canBeSentAgain, false)
+
+        // WHEN the teacher has added this kind
+        assignment.allowedExtensions = ["pdf", "txt"]
+        try context.save()
+        manager.cleanupDanglingFiles(assignment: assignment)
+        // THEN
+        XCTAssertEqual(file.uploadError, "The file could not be uploaded. It is still here.")
+        XCTAssertEqual(file.canBeSentAgain, true)
     }
 
     func testCleanupWhenAssignmentIsOpenAgainShouldLetThePersonTryAgain() throws {

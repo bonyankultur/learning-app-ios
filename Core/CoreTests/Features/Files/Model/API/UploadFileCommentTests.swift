@@ -307,13 +307,13 @@ class UploadFileCommentTests: CoreTestCase {
         XCTAssertEqual(UnsentComment(batchID: "5", attempt: nil).text, "A comment with a file was not sent.")
     }
 
-    func test_text_whenFileIsTooLarge_shouldSaySoAndOfferNoNewTry() throws {
+    func test_text_whenFileIsTooLarge_shouldSaySoAndKeepTheButton() throws {
         _ = try addFile(name: "name 1")
 
         environment.uploadManager.markCommentAsUnsent(batchID: "5", error: NSError.instructureError(KeptReason.tooLarge.text))
 
         XCTAssertEqual(unsentComments.first?.text, "A comment with a file was not sent. The file is too large.")
-        XCTAssertEqual(unsentComments.first?.canBeSentAgain, false)
+        XCTAssertEqual(unsentComments.first?.buttonTitle, "Retry")
     }
 
     private func addFile(name: String) throws -> File {

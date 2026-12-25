@@ -148,6 +148,14 @@ extension File {
     var handInFailureText: String { KeptFiles([self]).handInFailureText }
 }
 
+extension Assignment {
+
+    func takesKind(of file: File) -> Bool {
+        let allowed = allowedExtensions.map { $0.lowercased() }
+        return allowed.isEmpty || allowed.contains(file.localFileURL?.pathExtension.lowercased() ?? "")
+    }
+}
+
 extension UploadManager {
 
     /// The server says only in its own words why it takes no hand-in, and a closed assignment only leads to another page. So after each
@@ -164,13 +172,11 @@ extension UploadManager {
         // The database with the assignment is the one of the open account.
         guard let session = environment.currentSession, let user = file.user, user == session else { return nil }
 
-        let fileExtension = file.localFileURL?.pathExtension.lowercased() ?? ""
         let context = environment.database.newBackgroundContext()
         return context.performAndWait { () -> KeptReason? in
             let assignment: Assignment? = context.first(where: (\Assignment.id).string, equals: assignmentID)
             guard let assignment else { return nil }
-            let allowed = assignment.allowedExtensions.map { $0.lowercased() }
-            if code == HttpError.badRequest, step != .submission, !allowed.isEmpty, !allowed.contains(fileExtension) {
+            if code == HttpError.badRequest, step != .submission, !assignment.takesKind(of: file) {
                 return .wrongKindOfFile
             }
             if !assignment.hasAttemptsLeft { return .noAttemptsLeft }

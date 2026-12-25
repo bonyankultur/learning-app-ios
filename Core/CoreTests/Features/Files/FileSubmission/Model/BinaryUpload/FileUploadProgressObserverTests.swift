@@ -66,6 +66,21 @@ class FileUploadProgressObserverTests: CoreTestCase {
         subscription.cancel()
     }
 
+    func test_uploadCompleted_whenAnswerComesInTwoPieces_shouldSaveTheNumberOfTheFile() throws {
+        let uploadItem: FileUploadItem = databaseClient.insert()
+        let testee = FileUploadProgressObserver(context: databaseClient, fileUploadItemID: uploadItem.objectID)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let answer = try encoder.encode(APIFile.make(id: "42"))
+
+        testee.urlSession(api.urlSession, dataTask: mockTask, didReceive: answer.prefix(10))
+        testee.urlSession(api.urlSession, dataTask: mockTask, didReceive: answer.dropFirst(10))
+        testee.urlSession(api.urlSession, task: mockTask, didCompleteWithError: nil)
+
+        XCTAssertEqual(uploadItem.apiID, "42")
+        XCTAssertEqual(uploadItem.uploadError, nil)
+    }
+
     // MARK: - Failures
 
     func testWritesErrorToUploadItem() {
