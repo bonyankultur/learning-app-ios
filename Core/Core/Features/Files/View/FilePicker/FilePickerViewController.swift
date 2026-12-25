@@ -96,6 +96,10 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     public var nextAttempt: () -> NextAttempt = { .free }
     /// The endings that the assignment takes, for the text of a file that it refuses. Asked again each time for the same reason.
     public var allowedExtensions: () -> [String] = { [] }
+    /// After the only wrong file is deleted, the page stays open for another one. False for an assignment that opens the recorder.
+    public var canChooseOtherFile = false
+    /// Files of a failed hand-in are on the page, and the phone can have the only copy. So "Cancel" asks first.
+    private var hasFilesOfFailedWork = false
     private var hasMissingFiles: Bool { files.contains { $0.missingFiles != nil } }
 
     private enum Progress {
@@ -105,6 +109,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     }
     /// The buttons that are on the page. Nil if nothing is on its way.
     private var shownProgress: Progress?
+    private var areSourcesShown = false
 
     private var avPermissionViewModel: AVPermissionViewModel = .init()
 
@@ -147,6 +152,14 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         navigationController?.setToolbarHidden(false, animated: true)
         navigationController?.toolbar.tintColor = Brand.shared.linkColor
 
+        showSources()
+
+        update()
+        files.refresh()
+    }
+
+    private func showSources() {
+        areSourcesShown = true
         let items = {
             let sortedSources = sources.sorted()
 
@@ -154,8 +167,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
                 let item = UIBarButtonItemWithCompletion(
                     title: source.title,
                     image: source.image,
-                ) {
-                    self.select(source: source)
+                ) { [weak self] in
+                    self?.select(source: source)
                 }
                 item.accessibilityIdentifier = source.accessibilityIdentifier
 
@@ -169,9 +182,6 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         }()
 
         setToolbarItems(items, animated: true)
-
-        update()
-        files.refresh()
     }
 
     open override func viewWillAppear(_ animated: Bool) {
@@ -218,6 +228,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             let progress: Progress = files.allSatisfy { $0.isUploaded } ? .handingIn : .uploading
             guard shownProgress != progress else { return }
             shownProgress = progress
+            areSourcesShown = false
             navigationItem.leftBarButtonItems = []
             navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Dismiss", bundle: .core), style: .plain, target: self, action: #selector(close))
             navigationItem.rightBarButtonItem?.accessibilityIdentifier = "FilePicker.closeButton"
@@ -234,6 +245,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             setToolbarItems(toolbarItems, animated: true)
         } else if failed {
             shownProgress = nil
+            areSourcesShown = false
             navigationItem.leftBarButtonItems = []
             navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Done", bundle: .core), style: .plain, target: self, action: #selector(close))
             navigationItem.rightBarButtonItem?.accessibilityIdentifier = "FilePicker.closeButton"
@@ -252,8 +264,11 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
             setToolbarItems(toolbarItems, animated: true)
         } else {
+            // The failed files are gone, so the buttons for them go too. After an upload the page closes, and nothing must change before.
+            if !areSourcesShown, shownProgress == nil { showSources() }
             shownProgress = nil
-            navigationItem.leftBarButtonItem = UIBarButtonItem(title: String(localized: "Cancel", bundle: .core), style: .plain, target: self, action: #selector(cancelClicked))
+            let cancel = hasFilesOfFailedWork && !files.isEmpty ? #selector(deleteClicked) : #selector(cancelClicked)
+            navigationItem.leftBarButtonItem = UIBarButtonItem(title: String(localized: "Cancel", bundle: .core), style: .plain, target: self, action: cancel)
             navigationItem.leftBarButtonItem?.accessibilityIdentifier = "FilePicker.cancelButton"
             let submitButton = UIBarButtonItem(title: submitButtonTitle, style: .done, target: self, action: #selector(submit))
             submitButton.isEnabled = delegate?.canSubmit(self) == true
@@ -350,20 +365,31 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         env.uploadManager.stop(workOf: file)
     }
 
+    /// Only if the rest of the work can go out again.
+    private var filesToReplace: [File] {
+        guard canChooseOtherFile, !hasMissingFiles, files.allSatisfy({ $0.mustBeReplaced || $0.canBeSentAgain }) else { return [] }
+        return files.filter { $0.mustBeReplaced }
+    }
+
     @objc
     func deleteClicked() {
-        let alert = UIAlertController(
-            title: nil,
-            message: hasMissingFiles
-                ? String(localized: "The files are deleted here. What is handed in stays.", bundle: .core)
-                : String(localized: "Do you want to delete what is not handed in?", bundle: .core),
-            preferredStyle: .alert
-        )
+        let staysOpen = !filesToReplace.isEmpty
+        let message = if hasMissingFiles {
+            String(localized: "The files are deleted here. What is handed in stays.", bundle: .core)
+        } else if filesToReplace.count == 1, files.count > 1 {
+            String(localized: "Are you sure you want to remove this file?", bundle: .core)
+        } else {
+            String(localized: "Do you want to delete what is not handed in?", bundle: .core)
+        }
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(String(localized: "Delete", bundle: .core), style: .destructive) { [weak self] _ in
             // While the question was open, the app can have started to send the work, or the server can have got it.
             guard let self, !files.isEmpty, shownProgress == nil else { return }
-            cancelClicked()
+            guard staysOpen else { return cancelClicked() }
+            hasFilesOfFailedWork = true
+            env.uploadManager.deleteFilesToReplace(in: files.all)
+            update()
         })
         env.router.show(alert, from: self, options: .modal())
     }

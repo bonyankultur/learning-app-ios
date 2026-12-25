@@ -391,6 +391,21 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         return user == session
     }
 
+    /// Deletes the files that no new try can hand in. The others wait then like files that the person has just chosen, so another one can
+    /// come to them.
+    func deleteFilesToReplace(in files: [File]) {
+        let filesToReplace = files.filter { $0.mustBeReplaced }
+        guard !filesToReplace.isEmpty else { return }
+        viewContext.performAndWait {
+            for file in files where !file.mustBeReplaced {
+                file.id = nil
+                file.uploadError = nil
+            }
+            try? viewContext.save()
+        }
+        filesToReplace.forEach { cancel(file: $0) }
+    }
+
     private func cancel(batchID: String, of user: File.User) {
         Logger.shared.log()
         context.performAndWait {
