@@ -25,8 +25,10 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
     func testSuccessNotificationBeingSent() {
         // MARK: - GIVEN
 
+        let account = LoginSession.make(userID: "id 1", userName: "some name")
         let testee = SubmissionCompletedNotificationsSender(
             context: databaseClient,
+            account: { account },
             localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
         )
 
@@ -57,7 +59,7 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
         content.title = contentTitle
         content.body = contentBody
 
-        let notificationRequestIdentifier = "completed-submission-\(courseID)-\(assignmentID)"
+        let notificationRequestIdentifier = "completed-submission-\(account.uniqueID)-\(courseID)-\(assignmentID)"
 
         waitForExpectations(timeout: 0.4)
 

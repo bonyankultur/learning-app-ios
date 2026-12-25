@@ -331,7 +331,9 @@ class UploadManagerTests: CoreTestCase {
     }
 
     func testCompleteWhenCopyIsGoneShouldForgetTheRecordBesideIt() throws {
-        let file = try manager.add(url: url, batchID: "some batch")
+        // The other tests leave files in the same folder, and those come back too.
+        let batchID = Foundation.UUID().uuidString
+        let file = try manager.add(url: url, batchID: batchID)
         file.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
         file.id = "some id"
         try context.save()
@@ -343,7 +345,7 @@ class UploadManagerTests: CoreTestCase {
         UnsentWorkFolder.shared.restoreLostRecords(in: context)
 
         let files: [File] = context.fetch()
-        XCTAssertEqual(files.filter { $0.batchID == "some batch" }, [])
+        XCTAssertEqual(files.filter { $0.batchID == batchID }, [])
     }
 
     func testCancelWorkShouldDeleteOnlyTheFilesOfItsPerson() throws {
