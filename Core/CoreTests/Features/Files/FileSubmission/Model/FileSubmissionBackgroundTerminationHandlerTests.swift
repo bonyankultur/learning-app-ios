@@ -23,6 +23,7 @@ import XCTest
 class FileSubmissionBackgroundTerminationHandlerTests: CoreTestCase {
     private lazy var notificationsSender = SubmissionCompletedNotificationsSender(
         context: databaseClient,
+        account: { .make(userName: "some name") },
         localNotifications: LocalNotificationsInteractor(
             notificationCenter: notificationCenter
         )
@@ -88,7 +89,7 @@ class FileSubmissionBackgroundTerminationHandlerTests: CoreTestCase {
         let item: FileUploadItem = databaseClient.insert()
         item.fileSubmission = submission
         let title = "Not handed in"
-        let body = "some assignmentName. Open the app and try again."
+        let body = "some name has an assignment that is not handed in."
 
         // MARK: - WHEN
         testee.handleTermination(fileUploadItemID: item.objectID)
@@ -113,7 +114,7 @@ class FileSubmissionBackgroundTerminationHandlerTests: CoreTestCase {
         item.fileSubmission = submission
         item.apiID = "testID"
         let title = "Not handed in"
-        let body = "some assignmentName. Open the app and try again."
+        let body = "some name has an assignment that is not handed in."
 
         // MARK: - WHEN
         testee.handleTermination(fileUploadItemID: item.objectID)
