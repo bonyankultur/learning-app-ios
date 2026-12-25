@@ -79,10 +79,9 @@ class ComposeMessageViewModelTests: CoreTestCase {
         testee.subject = "Test subject"
         testee.bodyText = "Test body"
         XCTAssertEqual(testee.sendButtonActive, true)
-        testee.bodyText = ""
         testee.didTapSend.accept(WeakViewController())
         XCTAssertEqual(mockInteractor.isCreateConversationCalled, true)
-        XCTAssertEqual(mockInteractor.parameters?.body, String(localized: "[No message]"))
+        XCTAssertEqual(mockInteractor.parameters?.body, "Test body")
     }
 
     func test_sendButtonActive_whenNothingIsWritten_shouldBeFalse() {
@@ -124,14 +123,21 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.sendButtonActive, true)
     }
 
-    func test_body_whenTextIsBlank_shouldSayThatThereIsNoMessage() {
+    func test_body_whenThereIsOnlyAFile_shouldNameTheFile() {
         testee.selectedContext = RecipientContext(course: Course.make())
+        mockInteractor.attachments.send([makeFile(isUploaded: true)])
+
+        // WHEN there is no text
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]")
+        XCTAssertEqual(mockInteractor.parameters?.attachmentIDs, ["42"])
 
         // WHEN there are only spaces
         testee.bodyText = " \n "
         testee.didTapSend.accept(WeakViewController())
         // THEN
-        XCTAssertEqual(mockInteractor.parameters?.body, "[No message]")
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]")
         XCTAssertEqual(testee.bodyText, " \n ")
 
         // WHEN the app adds a hidden message
@@ -141,7 +147,14 @@ class ComposeMessageViewModelTests: CoreTestCase {
         ))
         testee.didTapSend.accept(WeakViewController())
         // THEN
-        XCTAssertEqual(mockInteractor.parameters?.body, "[No message]\nsome link")
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]\nsome link")
+
+        // WHEN the app adds the signature too
+        inboxSettingsInteractor.signature.send((true, "some signature"))
+        waitUntil(5) { !testee.bodyText.isEmpty }
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Attached file]\n\n---\nsome signature\nsome link")
     }
 
     func testValidationForRecipients() {

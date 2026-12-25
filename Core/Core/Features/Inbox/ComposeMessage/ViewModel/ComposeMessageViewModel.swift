@@ -463,8 +463,13 @@ final class ComposeMessageViewModel: ObservableObject {
         guard let context = selectedContext else { return nil }
         let recipientIDs = Array(Set(recipients.flatMap { $0.ids }))
 
-        // Canvas refuses a message without a text, also if it has a file, and spaces are no text for it.
-        var body = bodyText.trimmed().isEmpty ? String(localized: "[No message]", bundle: .core) : bodyText
+        // Canvas refuses a message without a text, also if it has a file, and spaces are no text for it. The button to send is active
+        // without a text only if there is a file.
+        var body = bodyText
+        if !hasText {
+            let signature = bodyText.trimmed().nilIfEmpty
+            body = [String(localized: "[Attached file]", bundle: .core), signature].compactMap { $0 }.joined(separator: "\n\n")
+        }
         if !hiddenMessage.isEmpty {
             body += "\n\(hiddenMessage)"
         }
