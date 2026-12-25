@@ -32,7 +32,7 @@ final class PDFFindSession: UIFindSession {
     private var searchNumber = 0
     private let didUpdate: () -> Void
 
-    /// - parameter didUpdate: Runs after each search, because the search bar must read the number of results again.
+    /// - parameter didUpdate: Runs after each search and each step, because the search bar must read "1 of 5" again.
     init(pdfView: PDFView, didUpdate: @escaping () -> Void) {
         self.pdfView = pdfView
         self.didUpdate = didUpdate
@@ -51,6 +51,7 @@ final class PDFFindSession: UIFindSession {
         guard let current, results.isNotEmpty else { return }
         let step = direction == .backward ? results.count - 1 : 1
         highlight((current + step) % results.count)
+        didUpdate()
     }
 
     override func invalidateFoundResults() {
@@ -91,10 +92,12 @@ final class PDFFindSession: UIFindSession {
 
     private func highlight(_ index: Int) {
         current = index
-        for (position, result) in results.enumerated() {
-            result.color = position == index ? .systemOrange : .systemYellow
+        // New copies each time, because the view keeps the old colour of a selection that it already shows.
+        pdfView?.highlightedSelections = results.enumerated().compactMap { position, result in
+            let copy = result.copy() as? PDFSelection
+            copy?.color = position == index ? .systemOrange : .systemYellow
+            return copy
         }
-        pdfView?.highlightedSelections = results
         pdfView?.go(to: results[index])
     }
 }
@@ -109,10 +112,10 @@ struct SearchablePDFText {
         var text = ""
         var places: [NSRange] = []
         var location = 0
-        for scalar in original.unicodeScalars {
-            let place = NSRange(location: location, length: scalar.utf16.count)
+        for character in original {
+            let place = NSRange(location: location, length: character.utf16.count)
             location += place.length
-            for part in Self.typed(scalar) where part != " " || text.last != " " {
+            for part in Self.typed(character) where part != " " || text.last != " " {
                 text.unicodeScalars.append(part)
                 places.append(contentsOf: repeatElement(place, count: part.utf16.count))
             }
@@ -154,17 +157,19 @@ struct SearchablePDFText {
         return CharacterSet.alphanumerics.contains(scalar)
     }
 
-    private static func typed(_ scalar: UnicodeScalar) -> [UnicodeScalar] {
-        if scalar.properties.isWhitespace { return [" "] }
-        if scalar.isASCII { return [scalar] }
-        return String(scalar).decomposedStringWithCompatibilityMapping.unicodeScalars.compactMap { part in
+    private static func typed(_ character: Character) -> [UnicodeScalar] {
+        if character.isWhitespace { return [" "] }
+        if character.isASCII { return Array(character.unicodeScalars) }
+        // This splits joined Arabic letters, and keeps å, ä and ö as one sign each, so that "a" does not find "å".
+        return String(character).precomposedStringWithCompatibilityMapping.unicodeScalars.compactMap { part in
             switch part.value {
             // Vowel signs, the hamza above or below a letter, the signs of the Quran, and the line that makes a word longer.
             case 0x0610...0x061A, 0x0640, 0x064B...0x065F, 0x0670, 0x06D6...0x06ED: return nil
-            // The first letter of many words in the Quran, for a normal alef.
-            case 0x0671: return "\u{0627}"
-            // The last ya of a word, which many people write without its dots.
-            case 0x0649: return "\u{064A}"
+            // All forms of alef, also the one that starts many words in the Quran.
+            case 0x0622, 0x0623, 0x0625, 0x0671: return "\u{0627}"
+            // Waw and ya that carry a hamza, and the last ya of a word, which many people write without its dots.
+            case 0x0624: return "\u{0648}"
+            case 0x0626, 0x0649: return "\u{064A}"
             // Signs that nobody sees, for example those that set the direction of the text.
             default: return part.properties.generalCategory == .format ? nil : part
             }
