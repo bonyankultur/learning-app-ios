@@ -47,7 +47,9 @@ final class SchoolStartViewModel: ObservableObject {
     }
 
     func remove(_ account: LoginSession) {
-        accounts.removeAll { $0 == account }
-        loginDelegate?.userDidLogout(session: account)
+        LogoutQuestion.ask(for: account, env: env) { [weak self] in
+            self?.accounts.removeAll { $0 == account }
+            self?.loginDelegate?.userDidLogout(session: account)
+        }
     }
 }

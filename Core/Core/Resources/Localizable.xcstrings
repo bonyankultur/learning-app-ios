@@ -221127,6 +221127,16 @@
         }
       }
     },
+    "Log out anyway" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga ut ändå"
+          }
+        }
+      }
+    },
     "Logging you in" : {
       "localizations" : {
         "ar" : {
@@ -431135,6 +431145,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您已被邀請"
+          }
+        }
+      }
+    },
+    "You have things that are not sent. They are deleted if you log out." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har saker som inte är skickade. De tas bort om du loggar ut."
           }
         }
       }

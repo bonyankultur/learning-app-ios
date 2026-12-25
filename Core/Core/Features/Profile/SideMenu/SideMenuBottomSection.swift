@@ -147,8 +147,8 @@ struct SideMenuBottomSection: View {
                         self.env.loginDelegate?.userDidLogout(session: session)
                     }
                 }
-                guard isUploading else {
-                    logoutBlock()
+                guard isUploading, !UnsentWork.exists(of: session, env: self.env) else {
+                    LogoutQuestion.ask(for: session, env: self.env, from: controller.value, logout: logoutBlock)
                     return
                 }
                 self.showUploadAlert {
