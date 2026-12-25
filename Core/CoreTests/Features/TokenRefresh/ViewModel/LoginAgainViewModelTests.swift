@@ -217,6 +217,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         waitUntil(5) { router.presented is LoginWebViewController }
         let loginController = try XCTUnwrap(router.presented as? LoginWebViewController)
         let cancelButton = try XCTUnwrap(loginController.navigationItem.rightBarButtonItem as? UIBarButtonItemWithCompletion)
+        XCTAssertEqual(cancelButton.title, "Log Out")
         cancelButton.buttonDidTap(sender: cancelButton)
 
         wait(for: [streamFailed], timeout: 5)

@@ -98,7 +98,8 @@ class LoginAgainViewModel {
                 }
             }
             let cancelButton = UIBarButtonItemWithCompletion(
-                title: String(localized: "Cancel", bundle: .core),
+                // Without a login, the account leaves the phone.
+                title: String(localized: "Log Out", bundle: .core),
                 actionHandler: { [unowned controller] in
                     router.dismiss(controller) {
                         promise(.failure(.canceledByUser))
