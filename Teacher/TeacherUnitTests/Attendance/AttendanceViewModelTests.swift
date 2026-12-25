@@ -18,6 +18,7 @@
 
 @testable import Core
 @testable import Teacher
+import SwiftUI
 import TestsFoundation
 import XCTest
 
