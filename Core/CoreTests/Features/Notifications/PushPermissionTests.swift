@@ -180,13 +180,14 @@ final class PushPermissionTests: CoreTestCase {
 
     func test_show_whenAnotherPageClosesTheQuestion_shouldAskAgain() {
         let page = showPage(UIViewController())
-        testee.show(.start(.teacher), to: currentSession)
-        waitForTries()
+        testee.show(.handIn, to: currentSession)
+        // UIKit does not close a message that is still coming.
+        waitUntil(5) { page.presentedViewController?.isBeingPresented == false }
         let question = page.presentedViewController
         XCTAssertEqual(question is UIAlertController, true)
 
         page.dismiss(animated: false)
-        waitUntil(5) { page.presentedViewController is UIAlertController }
+        waitUntil(5) { page.presentedViewController is UIAlertController && page.presentedViewController !== question }
 
         XCTAssertEqual(page.presentedViewController is UIAlertController, true)
         XCTAssertNotEqual(page.presentedViewController, question)
@@ -198,7 +199,7 @@ final class PushPermissionTests: CoreTestCase {
         let page = RefusingPage()
         showPage(page)
 
-        testee.show(.start(.teacher), to: currentSession)
+        testee.show(.handIn, to: currentSession)
         XCTAssertNil(page.presentedViewController)
 
         page.isRefusing = false
