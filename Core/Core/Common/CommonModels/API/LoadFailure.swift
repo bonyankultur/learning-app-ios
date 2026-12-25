@@ -22,7 +22,8 @@ import Foundation
 public enum LoadFailure: Equatable {
     /// The request did not reach the server, or no answer came back. The person can check the network.
     case noNetwork
-    /// The network works, but the server has a fault. Only time helps.
+    /// The network works, but the server has a fault. Only time helps. A refused login (401) is here too: it also comes when the login
+    /// could not be renewed for a moment, and then a new try helps.
     case serverFault
     /// The person has no access, or the page is gone. A new try gives the same answer.
     case noAccess
@@ -30,11 +31,9 @@ public enum LoadFailure: Equatable {
     /// - parameters:
     ///   - error: Nil when the server has answered, but what the page needs was not in the answer.
     public init(_ error: Error?) {
-        let refusals = [HttpError.unauthorized, HttpError.forbidden, HttpError.notFound]
-        let nsError = error as NSError?
-        if error is APIError || (nsError?.domain == NSError.Constants.domain && refusals.contains(nsError?.code ?? 0)) {
+        if error?.isForbidden == true || error?.isNotFound == true {
             self = .noAccess
-        } else if nsError?.isNetworkAway == true {
+        } else if (error as NSError?)?.isNetworkAway == true {
             self = .noNetwork
         } else {
             self = .serverFault

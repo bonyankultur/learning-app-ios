@@ -41,6 +41,9 @@ class FontAppearanceTests: XCTestCase {
 
         let tint = UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor
         XCTAssertEqual(tint?.hexString(for: .light), Brand.shared.primary.hexString(for: .light))
-        XCTAssertGreaterThanOrEqual(tint?.variantForDarkMode.contrast(against: .white) ?? 0, 4.5)
+        // White words on a filled button, and before iOS 26 coloured words on a dark ground
+        var other = UIColor.tertiarySystemBackground.variantForDarkMode
+        if #available(iOS 26, *) { other = .white }
+        XCTAssertGreaterThanOrEqual(tint?.variantForDarkMode.contrast(against: other) ?? 0, 4.5)
     }
 }
