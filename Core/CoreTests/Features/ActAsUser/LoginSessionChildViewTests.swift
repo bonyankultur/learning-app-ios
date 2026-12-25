@@ -57,6 +57,36 @@ final class LoginSessionChildViewTests: XCTestCase {
         XCTAssertEqual(LoginSession.sessions, [parent, otherParent, otherChildView])
     }
 
+    func test_removeSavedChildViews_shouldAlsoDeleteTheirOfflineFiles() throws {
+        LoginSession.clearAll()
+        let baseURL = try XCTUnwrap(URL(string: "https://school.example.com"))
+        let parent = LoginSession.make(baseURL: baseURL, userID: "7")
+        let childView = parent.childView(of: .make(id: "42"))
+        let otherParent = LoginSession.make(baseURL: baseURL, userID: "8")
+        let otherChildView = otherParent.childView(of: .make(id: "42"))
+        let all = [parent, childView, otherParent, otherChildView]
+        let file = { (session: LoginSession) in
+            URL.Directories.documents.appendingPathComponent("\(session.uniqueID)/Offline/some file.txt")
+        }
+        addTeardownBlock {
+            LoginSession.clearAll()
+            all.forEach { try? FileManager.default.removeItem(at: file($0)) }
+        }
+        for session in all {
+            LoginSession.add(session)
+            try FileManager.default.createDirectory(at: file(session).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("some data".utf8).write(to: file(session))
+        }
+        let haveFiles = { all.map { FileManager.default.fileExists(atPath: file($0).path) } }
+
+        parent.removeSavedChildViews()
+
+        // The files of the parent go with the logout of the parent
+        waitUntil(5) { haveFiles() == [true, false, true, true] }
+        XCTAssertEqual(haveFiles(), [true, false, true, true])
+        XCTAssertEqual(LoginSession.sessions, [parent, otherParent, otherChildView])
+    }
+
     // MARK: - Messages
 
     func test_canOpenPage_whenItIsChildView_shouldBeFalseOnlyForNewMessages() {

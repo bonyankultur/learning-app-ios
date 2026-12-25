@@ -56,13 +56,33 @@ public struct CourseSyncCleanupInteractor {
     ) -> AnyPublisher<Void, Never> {
         Just(())
             .receive(on: scheduler)
-            .handleEvents(receiveOutput: {
-                try? FileManager.default.removeItem(at: applicationOfflineFolder)
-
-                if let sharedOfflineFolder {
-                    try? FileManager.default.removeItem(at: sharedOfflineFolder)
-                }
-            })
+            .handleEvents(receiveOutput: { deleteBothFolders() })
             .eraseToAnyPublisher()
+    }
+
+    /// For accounts that have just left the list on the phone without a logout of their own, for example the child's views of a parent.
+    ///
+    /// The name of a folder has no port, so two accounts can share one. The folder of an account that is still in the list stays.
+    /// - parameters:
+    ///   - savedSessions: Nil if nobody can read the list. Then nothing is deleted.
+    static func deleteFolders(
+        of removed: Set<LoginSession>,
+        savedSessions: Set<LoginSession>? = LoginSession.savedSessions(),
+        queue: DispatchQueue = DispatchQueue(label: "com.instructure.icanvas.offline-cleanup", qos: .utility)
+    ) {
+        guard let savedSessions else { return }
+        let names = LostOfflineFolders.namesToKeep(of: savedSessions)
+        let cleaners = removed
+            .filter { !names.contains($0.uniqueID.lowercased()) }
+            .map { CourseSyncCleanupInteractor(session: $0) }
+        queue.async { cleaners.forEach { $0.deleteBothFolders() } }
+    }
+
+    private func deleteBothFolders() {
+        try? FileManager.default.removeItem(at: applicationOfflineFolder)
+
+        if let sharedOfflineFolder {
+            try? FileManager.default.removeItem(at: sharedOfflineFolder)
+        }
     }
 }

@@ -17,7 +17,7 @@
 //
 
 import CombineSchedulers
-import Core
+@testable import Core
 import XCTest
 
 class CourseSyncCleanupInteractorTests: XCTestCase {
@@ -79,6 +79,48 @@ class CourseSyncCleanupInteractorTests: XCTestCase {
             XCTAssertFinish(testee.clean(), timeout: 5)
             XCTAssertEqual(FileManager.default.fileExists(atPath: file.path), false)
         }
+    }
+
+    // MARK: - Accounts without a logout
+
+    func test_deleteFolders_shouldKeepTheFolderThatASavedAccountShares() throws {
+        let saved = LoginSession.make(baseURL: try XCTUnwrap(URL(string: "https://school.example.com")), userID: "7")
+        // The folder has no port in its name
+        let otherPort = LoginSession.make(baseURL: try XCTUnwrap(URL(string: "https://school.example.com:8443")), userID: "7")
+        let removed = LoginSession.make(baseURL: saved.baseURL, userID: "8")
+        try [saved, removed].forEach { try write("test", to: offlineFile(of: $0)) }
+        addTeardownBlock { [saved, removed].forEach { try? FileManager.default.removeItem(at: self.offlineFile(of: $0)) } }
+
+        deleteFolders(of: [otherPort, removed], saved: [saved])
+
+        XCTAssertEqual(exists(saved), true)
+        XCTAssertEqual(exists(removed), false)
+    }
+
+    func test_deleteFolders_whenTheListCannotBeRead_shouldDeleteNothing() throws {
+        let removed = LoginSession.make(baseURL: try XCTUnwrap(URL(string: "https://school.example.com")), userID: "8")
+        try write("test", to: offlineFile(of: removed))
+        addTeardownBlock { try? FileManager.default.removeItem(at: self.offlineFile(of: removed)) }
+
+        deleteFolders(of: [removed], saved: nil)
+
+        XCTAssertEqual(exists(removed), true)
+    }
+
+    // MARK: - Private helpers
+
+    private func deleteFolders(of removed: Set<LoginSession>, saved: Set<LoginSession>?) {
+        let queue = DispatchQueue(label: "CourseSyncCleanupInteractorTests")
+        CourseSyncCleanupInteractor.deleteFolders(of: removed, savedSessions: saved, queue: queue)
+        queue.sync {}
+    }
+
+    private func offlineFile(of session: LoginSession) -> URL {
+        URL.Directories.documents.appendingPathComponent("\(session.uniqueID)/Offline/some file.txt")
+    }
+
+    private func exists(_ session: LoginSession) -> Bool {
+        FileManager.default.fileExists(atPath: offlineFile(of: session).path)
     }
 
     private func write(_ string: String, to file: URL) throws {
