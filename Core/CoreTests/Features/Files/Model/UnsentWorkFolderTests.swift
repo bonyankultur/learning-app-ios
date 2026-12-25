@@ -535,6 +535,19 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(databaseClient.fetch() as [File], [])
     }
 
+    // MARK: - Remove all
+
+    func test_removeAll_whenAnotherDatabaseIsOpen_shouldAlsoRemoveTheFileOfTheDatabase() throws {
+        try write("some database", to: testee.database)
+        try write("some work", to: testee.uploads.appendingPathComponent("id 1/name 1.txt"))
+        _ = makeFile(url: testee.uploads.appendingPathComponent("id 1/name 1.txt"))
+
+        testee.removeAll(in: database)
+
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: testee.root.path), [])
+        XCTAssertEqual(databaseClient.fetch() as [File], [])
+    }
+
     // MARK: - Address in the database
 
     func test_savedAddress_whenFolderOfTheAppChanges_shouldLeadToTheNewOne() throws {
