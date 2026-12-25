@@ -79,7 +79,7 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The message to a group can be there already, and the page cannot change it. So it goes to those of that press once more, also if the
     /// group is empty now or is deleted.
     private var firstPress: MessageParameters? {
-        guard isWaitingForAnswer || isMaybeSent, recipients.contains(where: { $0.groupID != nil }) else { return nil }
+        guard deliveries == nil, isWaitingForAnswer || isMaybeSent, recipients.contains(where: { $0.groupID != nil }) else { return nil }
         return openAttempts.last?.parameters
     }
     /// What the group is now says nothing about this message.
