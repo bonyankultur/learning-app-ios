@@ -903,6 +903,28 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.families.emptyGroupText, "There are no students in the group right now.")
     }
 
+    func test_group_whenTheMessageCanBeThere_shouldGoOnWithThoseOfTheFirstPress() {
+        addTeardownBlock { Clock.reset() }
+        openPageOfTeacherWithAGroup(of: ["2"])
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        leaveTheApp()
+
+        // WHEN the group is empty, has other pupils, or is deleted
+        let groups = [makeReceivers(ofGroupWith: []), makeReceivers(ofGroupWith: ["3", "4"]), nil]
+        for (index, receivers) in groups.enumerated() {
+            familyInteractor.receivers = receivers
+            Clock.mockNow(Date().addingTimeInterval(700 * Double(index + 1)))
+            openWaitingDraft()
+            XCTAssertEqual(testee.isMaybeSent, true)
+            interactor.outcomes = [.notSent]
+            testee.sendAgainButtonDidTap(WeakViewController())
+            // THEN
+            XCTAssertEqual(interactor.sendCount, 1)
+            XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
+        }
+    }
+
     func test_group_whenAllPupilsHaveLeftItAndAnotherPupilIsChosen_shouldGoToTheOther() {
         openPageOfTeacherWithAGroup(of: ["2", "3"])
 

@@ -493,7 +493,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         .accessibilityHidden(true)
                 }
                 // Its button must work on a page that is only for reading too.
-                if families.hasStatus {
+                if families.hasStatus, !model.isForFirstPress {
                     FamilyStatusView(model: families)
                         .padding(.horizontal, defaultHorizontalPaddingValue)
                         .padding(.bottom, defaultVerticalPaddingValue)
