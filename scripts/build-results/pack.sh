@@ -16,6 +16,11 @@ openssl=${OPENSSL:-openssl}
 
 pack() { # <name> <file or folder in the products folder>...
   local name=$1 file="$work/$1"; shift
+  local thing
+  # zip only warns about a missing file, and goes on without it.
+  for thing in "$@"; do
+    [[ -d "$products/$thing" ]] || { echo "::error::$thing is missing for $name"; exit 1; }
+  done
   # Without -y a link would become a second copy of its file. An iPhone app has none, so one is a fault.
   if [[ -n "$(cd "$products" && find "$@" -type l | head -1)" ]]; then echo "::error::A link is in $name"; exit 1; fi
   (cd "$products" && zip -qrX "$file" "$@")
@@ -27,7 +32,12 @@ pack() { # <name> <file or folder in the products folder>...
 case "$(basename "$products")" in
   *-iphoneos)
     pack iphone.zip Student.app
-    pack symbols.zip Student.app.dSYM Core.framework.dSYM TeacherKit.framework.dSYM ParentKit.framework.dSYM ;;
+    # The names of the code for each program that is in the app, also of the packages. Xcode makes one dSYM for each.
+    symbols=()
+    for part in "$products"/Student.app "$products"/Student.app/Frameworks/*.framework "$products"/Student.app/PlugIns/*.appex; do
+      if [[ -d "$part" ]]; then symbols+=("$(basename "$part").dSYM"); fi
+    done
+    pack symbols.zip "${symbols[@]}" ;;
   *-iphonesimulator)
     pack simulator.zip Student.app ;;
   *) echo "::error::Unknown products folder"; exit 1 ;;
