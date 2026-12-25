@@ -35,19 +35,25 @@ import WebKit
 /// Sentry knows a phone only by a random number that it makes at the first start.
 public enum SchoolTelemetry {
 
-    /// These have their own price at Sentry when a month is above the plan. So each one is switched on here, one by one,
-    /// and only after somebody looked at the plan and its budget for more.
+    /// These have their own price at Sentry when a month is above the plan. Our plan has no budget for more, so Sentry drops
+    /// what is above it and charges nothing. If somebody sets such a budget, look at these again. The profiles of a month
+    /// are 150 hours for all apps together, so they are used up first.
     enum Extra: CaseIterable {
         case logs, metrics, profiles, replays
 
-        var isOn: Bool {
-            if isProof { return true }
-            return switch self {
-            case .logs: false
-            case .metrics: false
-            case .profiles: false
+        /// Off for everybody, or on for the testers only.
+        private var isSwitchedOn: Bool {
+            switch self {
+            case .logs: true
+            case .metrics: true
+            case .profiles: true
+            // A covered screen is one flat colour, which tells less than the line `screen.open`.
             case .replays: false
             }
+        }
+
+        func isOn(environment: String?) -> Bool {
+            (isSwitchedOn || isProof) && TelemetryScrubber.isForTesters(environment: environment)
         }
     }
 
@@ -93,7 +99,7 @@ public enum SchoolTelemetry {
         coverTheScreen(options.sessionReplay)
         let mayRecord = TelemetryScrubber.mayRecordTheScreen(environment: environment, system: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
         options.sessionReplay.sessionSampleRate = 0
-        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn && mayRecord ? 1 : 0
+        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn(environment: environment) && mayRecord ? 1 : 0
 
         options.enableMetricKit = true
         options.enableWatchdogTerminationTracking = true
@@ -109,12 +115,12 @@ public enum SchoolTelemetry {
         options.enableUserInteractionTracing = false
 
         // Only our own lines. The package does not read what the app prints, and it must stay so.
-        options.enableLogs = Extra.logs.isOn
+        options.enableLogs = Extra.logs.isOn(environment: environment)
 
         // A profile holds the names of the functions that ran, and no values. Rate 1 records each screen and is only right
         // while a few people test. Make it much lower before many people use the app: it costs battery, data and money.
         // One opened screen counts as a whole minute of profile, because the package only stops at the end of a minute.
-        if Extra.profiles.isOn {
+        if Extra.profiles.isOn(environment: environment) {
             options.configureProfiling = {
                 $0.lifecycle = .trace
                 $0.sessionSampleRate = 1
@@ -123,7 +129,8 @@ public enum SchoolTelemetry {
 
         options.beforeSendLog = { scrub($0) }
         // The package makes numbers of its own too, and `enableMetrics` does not stop them. This drops them.
-        options.beforeSendMetric = { Extra.metrics.isOn ? scrub($0) : nil }
+        let sendsMetrics = Extra.metrics.isOn(environment: environment)
+        options.beforeSendMetric = { sendsMetrics ? scrub($0) : nil }
         options.beforeBreadcrumb = { scrub($0) }
         options.beforeSend = { scrub($0) }
         options.beforeSendSpan = { scrub($0) }
@@ -632,7 +639,6 @@ private final class SentryReceiver: TelemetryReceiver {
     }
 
     func log(_ name: String, _ fields: [String: String]) {
-        guard SchoolTelemetry.Extra.logs.isOn else { return }
         if name.hasSuffix(".failed") {
             SentrySDK.logger.warn(name, attributes: fields)
         } else {
@@ -641,7 +647,6 @@ private final class SentryReceiver: TelemetryReceiver {
     }
 
     func metric(_ name: String, number: Double?, _ fields: [String: String]) {
-        guard SchoolTelemetry.Extra.metrics.isOn else { return }
         let attributes = fields.mapValues { $0 as SentryAttributeValue }
         let unit: SentryUnit? = switch name {
         case "http.duration": .millisecond

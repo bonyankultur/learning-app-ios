@@ -122,8 +122,9 @@ expect(S.pushKind(route: "/courses/4711/assignments/12/submissions/3"), "submiss
 expect(S.pushKind(route: "/anna"), "other")
 expect(S.length(seconds: 29).name + " " + S.size(bytes: 47_114_711), "5 to 30 10 to 100 MB")
 
-// Pictures of the screen: only for the adults who test, and only on an iOS that the proof ran on.
+// Lines, numbers and profiles come from the testers only. Pictures of the screen: only for the adults who test, and only on an iOS that the proof ran on.
 for environment in ["development", "production", "proof", "Owner-test", "owner-test ", "owner-test\n", "", nil] {
+    expect(S.isForTesters(environment: environment) ? "a tester: \(environment ?? "nil")" : "no", "no")
     expect(S.mayRecordTheScreen(environment: environment, system: 26) ? "may record \(environment ?? "nil")" : "no", "no")
 }
 expect(S.mayRecordTheScreen(environment: "owner-test", system: 26) ? "yes" : "no", "yes")
@@ -136,7 +137,10 @@ for view in ["HostingView", "Web", "PDF", "Player", "Camera", "Editor", "Login",
 let settings = (try? String(contentsOfFile: "Core/Core/Common/CommonModels/Analytics/Telemetry/SchoolTelemetry.swift", encoding: .utf8)) ?? ""
 for (word, line) in [
     ("sessionReplay.sessionSampleRate =", "        options.sessionReplay.sessionSampleRate = 0"),
-    ("sessionReplay.onErrorSampleRate =", "        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn && mayRecord ? 1 : 0"),
+    ("sessionReplay.onErrorSampleRate =", "        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn(environment: environment) && mayRecord ? 1 : 0"),
+    ("enableLogs =", "        options.enableLogs = Extra.logs.isOn(environment: environment)"),
+    ("let sendsMetrics =", "        let sendsMetrics = Extra.metrics.isOn(environment: environment)"),
+    ("case .replays:", "            case .replays: false"),
     ("let mayRecord =", "        let mayRecord = TelemetryScrubber.mayRecordTheScreen(environment: environment, system: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)"),
     ("maskAllText =", "        replay.maskAllText = true"),
     ("maskAllImages =", "        replay.maskAllImages = true"),

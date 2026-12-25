@@ -153,8 +153,11 @@ final class SchoolTelemetryTests: XCTestCase {
 
     // MARK: - Settings
 
-    func test_extras_shouldBeOffUntilSomebodyLookedAtThePrice() {
-        XCTAssertEqual(SchoolTelemetry.Extra.allCases.filter(\.isOn), [])
+    func test_extras_shouldBeOnForTestersOnly_andReplaysForNobody() {
+        XCTAssertEqual(SchoolTelemetry.Extra.allCases.filter { $0.isOn(environment: "owner-test") }, [.logs, .metrics, .profiles])
+        for environment in ["development", "production", "some name", "", nil] {
+            XCTAssertEqual(SchoolTelemetry.Extra.allCases.filter { $0.isOn(environment: environment) }, [])
+        }
     }
 
     func test_screenRecording_shouldBeOffInEachEnvironment() {

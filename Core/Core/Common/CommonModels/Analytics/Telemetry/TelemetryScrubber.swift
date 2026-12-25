@@ -102,6 +102,14 @@ public enum TelemetryScrubber {
         text.range(of: #"^[A-Za-z_][A-Za-z0-9_<>., ]{0,120}$"#, options: .regularExpression) == nil ? "Unknown" : text
     }
 
+    // MARK: - Who sends more than errors
+
+    /// The few adults who test the app. Lines, numbers and profiles come from them only. Any other environment, an unknown
+    /// one and none at all say no.
+    public static func isForTesters(environment: String?) -> Bool {
+        environment == "owner-test"
+    }
+
     // MARK: - Pictures of the screen
 
     /// A replay is a row of pictures of the screen from the seconds before an error, with all contents covered.
@@ -111,7 +119,7 @@ public enum TelemetryScrubber {
     /// The package knows some texts by the names that Apple gives to its own types, and those change. So a new iOS says no
     /// too, until the proof ran on it: see "crash report" in ios-simulator-run.yml.
     public static func mayRecordTheScreen(environment: String?, system: Int) -> Bool {
-        environment == "owner-test" && provenSystems.contains(system)
+        isForTesters(environment: environment) && provenSystems.contains(system)
     }
 
     private static let provenSystems: Set<Int> = [26]
