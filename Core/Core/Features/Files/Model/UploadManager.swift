@@ -620,6 +620,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             file.uploadError = error?.localizedDescription
             file.taskID = nil
             if error == nil, let url = file.localFileURL, (try? UnsentWorkFolder.shared.remove(url)) == nil {
+                // Without the address, nobody finds the record beside the file any more, and a new database would show the work as failed.
+                UnsentWorkFolder.shared.removeRecord(of: file)
                 file.localFileURL = nil
             }
             try? context.save()

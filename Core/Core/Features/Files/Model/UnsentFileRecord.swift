@@ -73,9 +73,7 @@ extension UnsentWorkFolder {
     func saveRecord(of file: File) {
         guard let url = recordURL(of: file) else { return }
         guard !file.isDeleted, let record = UnsentFileRecord(file: file, path: file.localFileURL.flatMap(path)) else {
-            setStoppedByLogin(false, for: file)
-            try? FileManager.default.removeItem(at: url)
-            return
+            return removeRecord(of: file)
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
@@ -83,6 +81,12 @@ extension UnsentWorkFolder {
         guard let data = try? encoder.encode(record), data != (try? Data(contentsOf: url)) else { return }
         try? FileManager.default.createDirectory(at: records, withIntermediateDirectories: true)
         try? data.write(to: url, options: .atomic)
+    }
+
+    func removeRecord(of file: File) {
+        guard let url = recordURL(of: file) else { return }
+        setStoppedByLogin(false, for: file)
+        try? FileManager.default.removeItem(at: url)
     }
 
     /// Makes the records in the database again if it has lost them.
