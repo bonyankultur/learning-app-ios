@@ -20,6 +20,17 @@ import XCTest
 @testable import Core
 
 class FloatingButtonTests: XCTestCase {
+    func test_layout_whenButtonHasConfiguration_shouldStayACircle() {
+        let testee = FloatingButton(frame: CGRect(x: 0, y: 0, width: 56, height: 56))
+        testee.configuration = .plain()
+        testee.layer.cornerRadius = 7
+
+        testee.setNeedsLayout()
+        testee.layoutIfNeeded()
+
+        XCTAssertEqual(testee.layer.cornerRadius, 28)
+    }
+
     func testBackgroundColorName() {
         let view = FloatingButton()
         view.backgroundColorName = "not a color name"

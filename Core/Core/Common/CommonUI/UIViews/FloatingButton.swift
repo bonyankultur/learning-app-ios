@@ -30,13 +30,23 @@ open class FloatingButton: UIButton {
         commonInit()
     }
 
-    func commonInit() {
+    /// A button with a `configuration` gets the corners of the system, so the circle is made again after each layout.
+    open override func layoutSubviews() {
+        super.layoutSubviews()
+        makeCircle()
+    }
+
+    private func makeCircle() {
         layer.cornerRadius = ceil( bounds.size.width / 2 )
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
+    }
+
+    func commonInit() {
+        makeCircle()
         layer.shadowOffset = CGSize(width: 0, height: 4.0)
         layer.shadowColor = UIColor.backgroundDarkest.cgColor
         layer.shadowOpacity = 0.2
         layer.shadowRadius = 12
-        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
         layer.shouldRasterize = true
         layer.rasterizationScale = UIScreen.main.scale
     }
