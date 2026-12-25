@@ -89,6 +89,24 @@ struct UnsentWorkFolder {
 
     private static let asidePrefix = "Database.aside-"
 
+    /// If the app ended before an upload had started, nothing tells the person. With an error, the page of the task shows the work and the
+    /// button to try again.
+    func markInterruptedWork(in context: NSManagedObjectContext) {
+        context.performAndWait {
+            let files: [File] = context.fetch(NSPredicate(
+                format: "%K != nil AND %K == nil AND %K == nil AND %K == nil",
+                #keyPath(File.contextRaw),
+                #keyPath(File.taskID),
+                #keyPath(File.id),
+                #keyPath(File.uploadError)
+            ))
+            for file in files where file.batchID != nil && file.isFoundAgain {
+                file.uploadError = String(localized: "There was an unexpected error. Please try again.", bundle: .core)
+            }
+            if context.hasChanges { try? context.save() }
+        }
+    }
+
     /// Gives a database that does not open another name. Nothing of it is deleted.
     /// - returns: False if this is not possible.
     func setAsideDatabase(at url: URL) -> Bool {

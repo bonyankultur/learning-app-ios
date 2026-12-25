@@ -239,6 +239,32 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(Set(folders), ["id 1", "id 2", "id 3", "id 4"])
     }
 
+    func test_markInterruptedWork_shouldTellOnlyWhereNothingRunsAndNothingHasFailed() throws {
+        let comment = FileUploadContext.submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        let interrupted = try makeWaitingFile(id: "id 1") { $0.context = comment }
+        let running = try makeWaitingFile(id: "id 2") {
+            $0.context = comment
+            $0.taskID = "some task"
+        }
+        let uploaded = try makeWaitingFile(id: "id 3") {
+            $0.context = comment
+            $0.id = "some id"
+        }
+        let failed = try makeWaitingFile(id: "id 4") {
+            $0.context = comment
+            $0.uploadError = "some error"
+        }
+        let onlyChosen = try makeWaitingFile(id: "id 5") { $0.batchID = "assignment-2" }
+
+        testee.markInterruptedWork(in: databaseClient)
+
+        XCTAssertEqual(interrupted.uploadError, "There was an unexpected error. Please try again.")
+        XCTAssertEqual(running.uploadError, nil)
+        XCTAssertEqual(uploaded.uploadError, nil)
+        XCTAssertEqual(failed.uploadError, "some error")
+        XCTAssertEqual(onlyChosen.uploadError, nil)
+    }
+
     func test_isLocked_whenDatabaseCanNotBeRead_shouldBeTrue() throws {
         XCTAssertEqual(testee.isLocked, false)
 
