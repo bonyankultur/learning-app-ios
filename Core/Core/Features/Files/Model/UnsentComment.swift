@@ -70,9 +70,15 @@ extension UploadManager {
         }
     }
 
-    func markCommentAsUnsent(batchID: String, error: Error?) {
+    func markCommentAsUnsent(batchID: String, error: Error?, isStoppedByLogin: Bool = false) {
         let message = error?.localizedDescription ?? String(localized: "There was an unexpected error. Please try again.", bundle: .core)
-        setCommentError(message, batchID: batchID, in: database.newBackgroundContext())
+        let context = database.newBackgroundContext()
+        setCommentError(message, batchID: batchID, in: context)
+        guard isStoppedByLogin else { return }
+        context.performAndWait {
+            let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+            files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(true, for: $0) }
+        }
     }
 
     /// The server has the comment, so the phone forgets it.
@@ -99,6 +105,7 @@ extension UploadManager {
             let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
             let hadError = files.containsError
             guard message != nil || hadError else { return false }
+            files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(false, for: $0) }
             files.forEach { $0.uploadError = message }
             try? context.save()
             return hadError

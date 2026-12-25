@@ -132,11 +132,10 @@ public class UploadFileComment {
             return fail(nil)
         }
         let body = PutSubmissionGradeRequest.Body(comment: .init(fileIDs: fileIDs, forGroup: isGroup, attempt: attempt))
-        task = api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, _, error in
-            _ = api
+        task = api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, response, error in
             self.task = nil
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
-                return self.fail(error)
+                return self.fail(error, isStoppedByLogin: api.refreshTokenInteractor.isStoppedByLogin(response))
             }
             self.env.uploadManager.removeSentComment(batchID: self.batchID)
             self.context.performAndWait {
@@ -153,7 +152,7 @@ public class UploadFileComment {
     }
 
     /// Without this, the list shows a comment that looks sent.
-    private func fail(_ error: Error?) {
+    private func fail(_ error: Error?, isStoppedByLogin: Bool? = nil) {
         context.performAndWait {
             let id = placeholderID
             let placeholder: SubmissionComment? = id.flatMap { context.first(where: #keyPath(SubmissionComment.id), equals: $0) }
@@ -162,7 +161,9 @@ public class UploadFileComment {
             try? context.save()
         }
         placeholderID = nil
-        env.uploadManager.markCommentAsUnsent(batchID: batchID, error: error)
+        // Without an answer here, the upload of a file has failed, and it has set the mark itself.
+        let isStopped = isStoppedByLogin ?? env.uploadManager.isStoppedByLogin(batchID: batchID)
+        env.uploadManager.markCommentAsUnsent(batchID: batchID, error: error, isStoppedByLogin: isStopped)
         callback(nil, error)
     }
 }

@@ -41,6 +41,8 @@ class TokenRefreshInteractor {
     )
     private var subscriptions = Set<AnyCancellable>()
     private var refreshingToken = false
+    /// The server has refused the login itself, and nobody has logged in again since.
+    private var isLoginRefused = false
 
     // MARK: - Public Interface
 
@@ -59,6 +61,11 @@ class TokenRefreshInteractor {
 
     func isTokenRefreshInProgress() -> Bool {
         synchronizer.sync { refreshingToken }
+    }
+
+    /// True if this answer is a refusal because the person must log in again. The server has not taken the request then.
+    func isStoppedByLogin(_ response: URLResponse?) -> Bool {
+        response?.isUnauthorized == true && synchronizer.sync { isLoginRefused }
     }
 
     func addRequestWaitingForToken(_ request: @escaping () -> Void) {
@@ -114,6 +121,7 @@ class TokenRefreshInteractor {
 
                 switch completion {
                 case .finished:
+                    uself.isLoginRefused = false
                     uself.releaseWaitingRequests()
                 case .failure(let error):
                     switch error {
@@ -121,6 +129,7 @@ class TokenRefreshInteractor {
                         uself.cancelWaitingRequests()
                         uself.logoutUser(oldSession: oldLoginSession)
                     default:
+                        uself.isLoginRefused = error.isExpiredRefreshTokenError
                         uself.releaseWaitingRequests()
                     }
                 }
