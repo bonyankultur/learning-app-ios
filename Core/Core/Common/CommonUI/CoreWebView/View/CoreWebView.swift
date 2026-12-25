@@ -666,6 +666,10 @@ extension CoreWebView: WKNavigationDelegate {
         linkDelegate?.coreWebView(self, didStartProvisionalNavigation: navigation)
     }
 
+    public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        linkDelegate?.coreWebView(self, didCommit: navigation)
+    }
+
     public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         RemoteLogger.shared.logError(name: "WebKit process terminated", reason: nil)
         CoreWebViewContentErrorViewEmbed.embed(errorDelegate: errorDelegate)

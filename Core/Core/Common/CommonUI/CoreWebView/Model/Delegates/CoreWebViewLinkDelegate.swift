@@ -24,6 +24,8 @@ public protocol CoreWebViewLinkDelegate: AnyObject {
     func handleLink(_ url: URL) -> Bool
     func finishedNavigation()
     func coreWebView(_ webView: CoreWebView, didStartProvisionalNavigation navigation: WKNavigation!)
+    /// The content arrives and shows. Large pictures in it can still load, and `finishedNavigation` waits for them.
+    func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!)
 
     func coreWebView(_ webView: CoreWebView, didStartDownloadAttachment attachment: CoreWebAttachment)
     func coreWebView(_ webView: CoreWebView, didFailAttachmentDownload attachment: CoreWebAttachment, with error: any Error)
@@ -33,6 +35,7 @@ public protocol CoreWebViewLinkDelegate: AnyObject {
 extension CoreWebViewLinkDelegate {
     public func finishedNavigation() {}
     public func coreWebView(_ webView: CoreWebView, didStartProvisionalNavigation navigation: WKNavigation!) {}
+    public func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!) {}
 
     public func coreWebView(_ webView: CoreWebView, didStartDownloadAttachment attachment: CoreWebAttachment) {}
     public func coreWebView(_ webView: CoreWebView, didFailAttachmentDownload attachment: CoreWebAttachment, with error: any Error) {}

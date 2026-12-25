@@ -19,6 +19,7 @@
 import Combine
 import UIKit
 import SwiftUI
+import WebKit
 
 open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebViewLinkDelegate {
     public var courseID = ""
@@ -28,6 +29,9 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     public var webView = CoreWebView(features: [])
     /// The text on the screen. The same text again would only move a person who reads back to the top.
     private var shownHTML: String?
+    let spinnerView = CircleProgressView()
+    /// The web view needs a moment to draw, also for a saved text. Until then it is only white.
+    private var hasDrawnText = false
     private var subscriptions = Set<AnyCancellable>()
 
     public lazy var courses = env.subscribe(GetCourse(courseID: courseID)) { [weak self] in
@@ -53,6 +57,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
 
         view.addSubview(webView)
         webView.pinWithThemeSwitchButton(inside: view)
+        addSpinner()
 
         webView.resetEnvironment(env) { [weak self] in
             self?.refreshAfterViewIsReady()
@@ -72,6 +77,29 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
         refreshIfOld()
     }
 
+    private func addSpinner() {
+        spinnerView.color = nil
+        spinnerView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(spinnerView)
+        NSLayoutConstraint.activate([
+            spinnerView.widthAnchor.constraint(equalToConstant: 40),
+            spinnerView.heightAnchor.constraint(equalToConstant: 40),
+            spinnerView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            spinnerView.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
+    }
+
+    private func updateSpinner() {
+        let hasText = courses.first?.syllabusBody?.isEmpty == false
+        let hasAnswer = courses.requested && !courses.pending
+        spinnerView.isHidden = hasDrawnText || (hasAnswer && !hasText)
+    }
+
+    public func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!) {
+        hasDrawnText = true
+        updateSpinner()
+    }
+
     private func refreshAfterViewIsReady() {
         courses.refresh(force: true)
     }
@@ -88,6 +116,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
             webView.loadHTMLString(html)
             webView.accessibilityIdentifier = "syllabusBody"
         }
+        updateSpinner()
     }
 
     @objc func refresh() {

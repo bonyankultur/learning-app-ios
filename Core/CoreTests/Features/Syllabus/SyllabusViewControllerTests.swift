@@ -65,4 +65,51 @@ class SyllabusViewControllerTests: CoreTestCase {
         // THEN
         XCTAssertEqual(webView.html, "not loaded again")
     }
+
+    // MARK: - Spinner
+
+    func test_spinner_whenTextIsSaved_shouldShowUntilTheWebViewDrawsIt() {
+        Course.make(from: .make(syllabus_body: "text 1"))
+        api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
+
+        // WHEN the text is loaded but not drawn
+        controller.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(controller.spinnerView.isHidden, false)
+
+        // WHEN
+        controller.webView.webView(controller.webView, didCommit: nil)
+        // THEN
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+
+        // WHEN the person pulls to refresh
+        controller.webView.scrollView.refreshControl?.sendActions(for: .primaryActionTriggered)
+        // THEN the old text stays without a spinner over it
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+    }
+
+    func test_spinner_whenNothingIsSaved_shouldShowUntilTheAnswer() {
+        let request = api.mock(controller.courses, value: .make(syllabus_body: nil))
+        request.suspend()
+
+        // WHEN
+        controller.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(controller.spinnerView.isHidden, false)
+
+        // WHEN the course has no text
+        request.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+    }
+
+    func test_spinner_whenRequestFailsAndNothingIsSaved_shouldLeaveThePlaceToTheError() {
+        api.mock(controller.courses, error: NSError.internalError())
+
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, true)
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+    }
 }
