@@ -181,6 +181,30 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.isReleased, false)
     }
 
+    func test_barTitle_shouldSayWhenItTakesLong() {
+        XCTAssertEqual(testee.barTitle, nil)
+        open(.init(fromType: .new), timeUntilSlow: 0)
+        write()
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.barTitle, "Sending…")
+        XCTAssertEqual(testee.barSubtitle, nil)
+
+        // WHEN the server has not answered for some time
+        waitUntil(5) { testee.isSendSlow }
+        // THEN
+        XCTAssertEqual(testee.barTitle, "Sending…")
+        XCTAssertEqual(testee.barSubtitle, "This is taking longer than usual.")
+
+        // WHEN it does
+        interactor.answer(nil)
+        // THEN
+        XCTAssertEqual(testee.barTitle, nil)
+        XCTAssertEqual(testee.barSubtitle, nil)
+    }
+
     func test_sending_whenThePageHasClosedAndTheMessageArrives_shouldTakeTheDraftAway() {
         sendAndCloseThePage()
         XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting])
@@ -659,6 +683,9 @@ final class ComposeMessageDraftTests: CoreTestCase {
         let firstInteractor = interactor
         testee.didTapSend.accept(WeakViewController())
         waitUntil(5) { testee.isSendSlow }
+        // The title counts, and that says more
+        XCTAssertEqual(testee.barTitle, "Sending 1 of 2…")
+        XCTAssertEqual(testee.barSubtitle, nil)
 
         // WHEN
         testee.didTapCancel.accept(WeakViewController())

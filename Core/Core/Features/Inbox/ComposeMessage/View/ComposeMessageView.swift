@@ -66,6 +66,12 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         cancelButton
                     }
 
+                    if let title = model.barTitle {
+                        ToolbarItem(placement: .principal) {
+                            AUI.NavigationBarTitleView(title: title, subtitle: model.barSubtitle)
+                        }
+                    }
+
                     if model.isSendButtonVisible {
                         ToolbarItem(placement: .topBarTrailing) {
                             sendButton
@@ -74,22 +80,18 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            // With many families the title counts, and that says more.
-            if model.isSending, model.isSendSlow, model.sendProgress == nil {
-                topLine(Text("This is taking longer than usual.", bundle: .core))
-                    .accessibilityIdentifier("ComposeMessage.slow")
-            } else if let text = model.heldText {
-                topLine(Text(text))
-                    .accessibilityIdentifier("ComposeMessage.held")
-            }
+            if let text = model.heldText { heldLine(text) }
         }
         .background(Color.backgroundLightest)
-        .navigationTitle(title)
+        .navigationTitle(Text(verbatim: model.barTitle ?? ""))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: model.isSending) { _, isSending in
             if isSending { focusedInput = nil }
         }
         .onChange(of: model.heldText) { _, text in
+            if let text { UIAccessibility.announce(text) }
+        }
+        .onChange(of: model.barSubtitle) { _, text in
             if let text { UIAccessibility.announce(text) }
         }
         .onAppear { model.pageDidAppear(controller) }
@@ -375,16 +377,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         .disabled(model.isSending && !model.isSendSlow)
     }
 
-    private var title: Text {
-        if let progress = model.sendProgress {
-            Text("Sending \(progress.number) of \(progress.count)…", bundle: .core)
-        } else if model.isSending {
-            Text("Sending…", bundle: .core)
-        } else {
-            Text(verbatim: "")
-        }
-    }
-
     private var maybeSentView: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("The message may already have been sent.", bundle: .core)
@@ -442,8 +434,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         .accessibilityIdentifier("ComposeMessage.delete")
     }
 
-    private func topLine(_ text: Text) -> some View {
-        text
+    private func heldLine(_ text: String) -> some View {
+        Text(text)
             .font(.regular14)
             .foregroundStyle(Color.textDark)
             .multilineTextAlignment(.center)
@@ -451,6 +443,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             .padding(.horizontal, defaultHorizontalPaddingValue)
             .padding(.vertical, 8)
             .background(Color.backgroundLightest)
+            .accessibilityIdentifier("ComposeMessage.held")
     }
 
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")
