@@ -62,7 +62,8 @@ public struct BackgroundProcessingInteractor {
         }
     }
 
-    /// Ends a task that is running now, as the system does it when the time is over. It does nothing if no such task runs.
+    /// Ends a task that is running now, as the system does it when the time is over. It does nothing if no such task runs. Call it on the
+    /// main thread. The task has ended when it returns.
     public func stop(taskID: String) {
         RunningBackgroundTask.stop(taskID: taskID)
     }
@@ -91,17 +92,22 @@ private final class RunningBackgroundTask {
     static func start(_ task: BackgroundTask, for systemTask: CoreBGTask, taskID: String, didExpire: @escaping () -> Void) {
         let running = RunningBackgroundTask(task: task, systemTask: systemTask)
         listLock.withLock { tasks[taskID] = running }
+        // The system calls from a thread of its own. All ends come on the main thread, so that one of them is complete before the next
+        // one asks, and before the app opens an account or a page.
         systemTask.expirationHandler = {
-            running.end(success: false) {
-                didExpire()
-                task.cancel()
+            performUIUpdate {
+                running.end(success: false) {
+                    didExpire()
+                    task.cancel()
+                }
             }
         }
         task.start {
-            running.end(success: true) {}
+            performUIUpdate { running.end(success: true) {} }
         }
     }
 
+    /// Call it on the main thread. The work of `cancel()` is done when it returns.
     static func stop(taskID: String) {
         let running = listLock.withLock { tasks[taskID] }
         running?.end(success: false) {
