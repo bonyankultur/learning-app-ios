@@ -201,6 +201,50 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(cancelled, true)
     }
 
+    func test_failedFiles_whenAppSendsThemDuringTheQuestion_shouldNotBeDeleted() throws {
+        let file = try showFailedFile(error: "some error")
+        try tap(toolbarItem: 0, title: "Delete")
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+
+        file.uploadError = nil
+        file.taskID = "some task"
+        try UploadManager.shared.viewContext.save()
+        let action = try XCTUnwrap(alert.actions.last as? AlertAction)
+        action.handler?(action)
+
+        XCTAssertEqual(cancelled, false)
+    }
+
+    func test_buttons_shouldFollowTheWayOfTheFiles() throws {
+        let file = try showFailedFile(error: "some error")
+        controller.cancelButtonTitle = "some title"
+
+        // WHEN it is sent again, also a second time
+        for _ in 1...2 {
+            file.uploadError = nil
+            file.taskID = "some task"
+            try UploadManager.shared.viewContext.save()
+            // THEN
+            XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["some title"])
+            XCTAssertEqual(cell?.removeButton.isHidden, true)
+
+            file.uploadError = "some error"
+            file.taskID = nil
+            try UploadManager.shared.viewContext.save()
+            XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete", "Retry"])
+            XCTAssertEqual(cell?.removeButton.isHidden, false)
+        }
+
+        // WHEN the server has the file and gets the hand-in
+        file.uploadError = nil
+        file.taskID = "some task"
+        file.id = "some id"
+        try UploadManager.shared.viewContext.save()
+        // THEN
+        XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), [])
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Dismiss")
+    }
+
     func test_keptHandIn_whenThereIsNewerOne_shouldOfferToSendItAnyway() throws {
         try showFailedFile(error: KeptReason.newerSubmission.text)
 
