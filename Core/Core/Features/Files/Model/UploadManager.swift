@@ -41,7 +41,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     unowned let environment: AppEnvironment
 
     private var validSession: URLSession?
-    private let submissionsStatus = FileSubmissionsStatus()
+    /// One for all: if the system starts the app for an upload, a second manager takes the answers.
+    private static let submissionsStatus = FileSubmissionsStatus()
     /// The `taskID` of a hand-in that is on its way while the system uploads no file of it: before the server has given the address, and
     /// after the last file, until the server has answered. The page shows the work as on its way then, and nobody can send it a second time.
     static let handInTaskID = "hand-in"
@@ -329,7 +330,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     /// The work arrives then, also if its files are gone from the phone. So it can not be deleted any more.
     private func isServerTakingHandIn(of files: [File]) -> Bool {
-        submissionsStatus.isUploadInProgress(fileIDs: files.compactMap { $0.id })
+        Self.submissionsStatus.isUploadInProgress(fileIDs: files.compactMap { $0.id })
     }
 
     /**
@@ -342,7 +343,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         let successfullyUploadedFiles = uploadedFiles.filter { $0.uploadError == nil }
         let successfullyUploadedFileIDs = successfullyUploadedFiles.compactMap({ $0.id })
 
-        if successfullyUploadedFiles.isEmpty || submissionsStatus.isUploadInProgress(fileIDs: successfullyUploadedFileIDs) {
+        if successfullyUploadedFiles.isEmpty || Self.submissionsStatus.isUploadInProgress(fileIDs: successfullyUploadedFileIDs) {
             return
         }
 
@@ -393,14 +394,14 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             file.uploadError = nil
         }
         try? context.save()
-        submissionsStatus.addTasks(fileIDs: fileIDs)
+        Self.submissionsStatus.addTasks(fileIDs: fileIDs)
 
         announceFileUploadStatus(files: files) { [weak self] in
             guard let self else { return }
 
             // Another person can have logged in since the start, and the work must not go out in their name.
             guard let api = self.api(of: user) else {
-                self.submissionsStatus.removeTasks(fileIDs: fileIDs)
+                Self.submissionsStatus.removeTasks(fileIDs: fileIDs)
                 return self.failAfterLogout(files: files, submittedFile: file)
             }
 
@@ -439,7 +440,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
                             self.context.performAndWait {
                                 defer {
-                                    self.submissionsStatus.removeTasks(fileIDs: fileIDs)
+                                    Self.submissionsStatus.removeTasks(fileIDs: fileIDs)
                                     semaphore.signal()
                                 }
                                 guard let file = self.savedFile(objectID) else { return }

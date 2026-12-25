@@ -233,6 +233,33 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.map(\.isUploading), [false, false])
     }
 
+    func test_handIn_whenAccountIsGone_shouldNotLookOnItsWay() throws {
+        let manager = makeManager()
+        let goneAccount = LoginSession.make(userID: "some other id")
+        try addUploadedFile(of: goneAccount, id: "5", taskID: "task 1")
+        try addUploadedFile(of: goneAccount, id: "6", taskID: "task 2")
+
+        endUpload(taskID: "task 1", in: manager)
+        waitUntil(10, shouldFail: true) { files.contains { $0.uploadError != nil } }
+
+        XCTAssertEqual(files.map(\.isUploading), [false, false])
+    }
+
+    func test_cancel_whenAnotherManagerHandsIn_shouldNotDelete() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, taskID: "some task")
+        let handIn = api.mock(makeHandInRequest(), value: .make())
+        handIn.suspend()
+        endUpload(taskID: "some task", in: manager)
+        waitUntil(10, shouldFail: true) { handIn.queue.count == 1 }
+
+        makeManager().cancel(batchID: "assignment-2")
+
+        XCTAssertEqual(files.count, 1)
+        handIn.resume()
+        waitUntil(10, shouldFail: true) { files.isEmpty }
+    }
+
     func test_upload_whenAnotherFileHasFailed_shouldNotLookOnItsWay() throws {
         let manager = makeManager()
         try addUploadedFile(of: currentSession, id: "5", taskID: "task 1")
