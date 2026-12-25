@@ -91,7 +91,7 @@ struct AttendanceRowView: View {
     }
 }
 
-private extension AttendanceMark {
+extension AttendanceMark {
     var label: String {
         attendance?.label ?? String(localized: "Unmarked", bundle: .teacher)
     }

@@ -186,6 +186,22 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(row.hasFailed, false)
     }
 
+    func test_choose_whenFirstMarkIsNotSaved_shouldShowTheEmptyCircle() {
+        appear()
+        mock("/statuses", method: "POST", data: nil, code: 500)
+        let row = testee.rows[1]
+
+        row.choose(.init(attendance: .absent))
+        row.timer?.fire()
+        drainMainQueue()
+
+        XCTAssertEqual(row.hasFailed, true)
+        XCTAssertEqual(row.waiting, nil)
+        XCTAssertEqual(row.mark.attendance, nil)
+        XCTAssertEqual(row.mark.icon, .emptyLine)
+        XCTAssertEqual(row.mark.color, .borderDark)
+    }
+
     func test_choose_whenMarkIsTakenAway_shouldHaveNoMark() {
         appear()
         mock("/statuses/91", method: "DELETE", data: Data("{}".utf8))
