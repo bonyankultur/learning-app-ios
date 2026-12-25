@@ -275,6 +275,13 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
 
         XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
         XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The file is still here. Tap to try again.")
+
+        // WHEN there are several files
+        File.make(batchID: "assignment-\(assignmentID)", uploadError: "error", session: currentSession)
+        viewController.presenter?.onlineUpload.refresh()
+        viewController.updateSubmissionLabels(state: .failed)
+        // THEN
+        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The files are still here. Tap to try again.")
     }
 
     func testUpdateSubmissionLabelsWhenAssignmentTakesNothingMore() {
@@ -290,7 +297,7 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         load()
 
         XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
-        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "Tap to view details")
+        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The assignment is closed. The file is still here.")
     }
 
     func testUpdateUpdateSubmissionLabelsUploadingState() {
