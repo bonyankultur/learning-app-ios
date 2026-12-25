@@ -193,11 +193,9 @@ class SubmissionCommentListViewModel: ObservableObject {
         }
     }
 
-    func retryUnsentComments(completion: @escaping (Result<String, Error>) -> Void) {
-        for comment in unsentComments {
-            interactor.createFileComment(batchId: comment.batchID, attemptNumber: comment.attempt) { result in
-                completion(result.mapSendCommentResult())
-            }
+    func send(_ comment: UnsentComment, completion: @escaping (Result<String, Error>) -> Void) {
+        interactor.createFileComment(batchId: comment.batchID, attemptNumber: comment.attempt) { result in
+            completion(result.mapSendCommentResult())
         }
     }
 

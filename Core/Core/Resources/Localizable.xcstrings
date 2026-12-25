@@ -24417,6 +24417,16 @@
         }
       }
     },
+    "%1$lld files were not included: %2$@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld filer kom inte med: %2$@."
+          }
+        }
+      }
+    },
     "A comment with a file was not sent." : {
       "localizations" : {
         "sv" : {
@@ -262981,6 +262991,16 @@
         }
       }
     },
+    "One file was not included: %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En fil kom inte med: %@."
+          }
+        }
+      }
+    },
     "One of your submissions is still being uploaded. Logging out might interrupt it.\nAre you sure you want to log out?" : {
       "localizations" : {
         "ar" : {
@@ -328897,6 +328917,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "傳送訊息"
+          }
+        }
+      }
+    },
+    "Send the file again" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka filen igen"
+          }
+        }
+      }
+    },
+    "Send the files again" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka filerna igen"
           }
         }
       }

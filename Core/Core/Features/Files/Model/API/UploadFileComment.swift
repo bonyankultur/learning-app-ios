@@ -36,6 +36,8 @@ public class UploadFileComment {
         return .submissionComment(courseID: courseID, assignmentID: assignmentID, userID: userID, attempt: attempt)
     }
     private var isRetry = false
+    /// Empty for a new comment. A comment with only the files that the server has left out says so.
+    private var text = ""
     private var sender: File.User?
 
     public init(
@@ -67,6 +69,7 @@ public class UploadFileComment {
             env.uploadManager.postponeComment(batchID: batchID, context: uploadContext)
             return callback(nil, UnsentComment.notPossibleNow)
         }
+        if env.uploadManager.hasMissingFiles(batchID: batchID) { text = String(localized: "[Attached file]", bundle: .core) }
         isRetry = env.uploadManager.prepareCommentForRetry(batchID: batchID)
         files = env.uploadManager.subscribe(batchID: batchID) {
             guard let files = self.files, !files.isEmpty else { return }
@@ -96,7 +99,7 @@ public class UploadFileComment {
             placeholder.authorAvatarURL = session.userAvatarURL
             placeholder.authorID = session.userID
             placeholder.authorName = session.userName
-            placeholder.comment = String(localized: "See attached files.", bundle: .core)
+            placeholder.comment = self.text.nilIfEmpty ?? String(localized: "See attached files.", bundle: .core)
             placeholder.createdAt = Date()
             placeholder.id = "placeholder-\(self.batchID)"
             placeholder.userID = self.userID
@@ -137,7 +140,9 @@ public class UploadFileComment {
                 return self.fail(error, isStoppedByLogin: api.refreshTokenInteractor.isStoppedByLogin(response))
             }
             let comment = submission.submission_comments?.first { comment in
-                Set(comment.attachments?.map(\.id.value) ?? []) == Set(fileIDs)
+                let attachmentIDs = Set(comment.attachments?.map(\.id.value) ?? [])
+                // It can be there without some of the files.
+                return !attachmentIDs.isEmpty && attachmentIDs.isSubset(of: fileIDs)
             }
             guard let comment else { return self.putComment(fileIDs: fileIDs) }
             self.finish(with: comment, for: submission)
@@ -153,7 +158,7 @@ public class UploadFileComment {
         guard let api = sender.map({ env.uploadManager.api(of: $0) }) ?? env.api else {
             return fail(nil)
         }
-        let body = PutSubmissionGradeRequest.Body(comment: .init(fileIDs: fileIDs, forGroup: isGroup, attempt: attempt))
+        let body = PutSubmissionGradeRequest.Body(comment: .init(fileIDs: fileIDs, text: text, forGroup: isGroup, attempt: attempt))
         task = api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, response, error in
             self.task = nil
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
@@ -164,7 +169,7 @@ public class UploadFileComment {
     }
 
     private func finish(with comment: APISubmissionComment, for submission: APISubmission) {
-        env.uploadManager.removeSentComment(batchID: batchID)
+        env.uploadManager.finishComment(batchID: batchID, answer: comment)
         context.performAndWait {
             let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: self.context)
             var e: Error?
