@@ -182,7 +182,11 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
     }
 
     private func restoreLastLoggedInUser() {
-        if let lastLoggedInUser {
+        // A person can have opened the app during the download, also with another account than the last one. This account must come back,
+        // and it is on the screen now.
+        if let opened = AppEnvironment.shared.sessionOpenedByPerson {
+            AppEnvironment.shared.userDidLogin(session: LoginSession.sessions.first { $0 == opened } ?? opened)
+        } else if let lastLoggedInUser {
             Logger.shared.log("Offline: Restoring last logged in user \(lastLoggedInUser.uniqueID).")
             // If the system has started the app only for this work, nobody sees the last account either. It logs in when a person opens the app.
             AppEnvironment.shared.userDidLogin(session: lastLoggedInUser, isSilent: wasUnseen)

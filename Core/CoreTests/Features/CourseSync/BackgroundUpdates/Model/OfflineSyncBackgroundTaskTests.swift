@@ -210,6 +210,37 @@ class OfflineSyncBackgroundTaskTests: CoreTestCase {
         XCTAssertEqual(AppEnvironment.shared.isLoggedInSilently, true)
     }
 
+    func test_cancel_whenPersonHasOpenedTheAppDuringTheDownload_shouldLeaveThisAccountOpen() {
+        let lastAccount = LoginSession.make(userID: "id 1")
+        let openedAccount = LoginSession.make(userID: "id 2")
+        LoginSession.add(lastAccount)
+        AppEnvironment.shared.currentSession = nil
+        mockSyncAccountsCalculator.accounts = [lastAccount]
+        let mockSelectedItems = MockSelectedItemsFactory(mockSyncEntries: Just([mockSyncEntry]).eraseToAnyPublisher())
+        let mockSyncInteractor = MockCourseSyncInteractor()
+        let testee = OfflineSyncBackgroundTask(
+            syncableAccounts: mockSyncAccountsCalculator,
+            sessions: [lastAccount],
+            networkAvailabilityService: networkAvailabilityMock(.connected(.wifi)),
+            selectedItemsInteractorFactory: { _ in mockSelectedItems },
+            syncInteractorFactory: { mockSyncInteractor }
+        )
+        testee.start {}
+        waitUntil(10, shouldFail: true) { mockSyncInteractor.downloadContentInvocationCount == 1 }
+
+        // WHEN
+        AppEnvironment.shared.userDidLogin(session: openedAccount)
+        testee.cancel()
+        // THEN
+        XCTAssertEqual(AppEnvironment.shared.currentSession, openedAccount)
+        XCTAssertEqual(AppEnvironment.shared.isLoggedInSilently, false)
+
+        // WHEN the person leaves the account
+        AppEnvironment.shared.userDidLogout(session: openedAccount)
+        // THEN
+        XCTAssertNil(AppEnvironment.shared.sessionOpenedByPerson)
+    }
+
     func testSkipsSyncIfWifiOnlySelectedButNoWifiAvailable() {
         mockSyncAccountsCalculator.accounts = [.make()]
         let session: LoginSession = .make()
