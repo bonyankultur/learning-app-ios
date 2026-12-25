@@ -139,6 +139,48 @@ extension UploadManager {
     }
 }
 
+// MARK: - Before the button to try again
+
+public enum HandInAnswer {
+    /// The server has the work. The phone has forgotten it.
+    case hasArrived
+    case isMissing
+    /// Nobody knows it, for example without a network.
+    case noAnswer
+}
+
+extension UploadManager {
+
+    /// The server can have taken a hand-in whose answer never came, for example because the app was closed. A new upload gives the files new
+    /// numbers, and then the server would take the same work a second time. So ask first.
+    /// - parameters:
+    ///   - file: One of the files of the open account.
+    public func askServer(aboutHandInOf file: File, completion: @escaping (HandInAnswer) -> Void) {
+        guard case let .submission(courseID, assignmentID, _, _)? = file.context, let batchID = file.batchID, let user = file.user else {
+            return completion(.isMissing)
+        }
+        let files: [File] = viewContext.fetch(predicate(user: user, batchID: batchID))
+        // Before all files are there, the app has not handed them in.
+        guard files.isAllUploaded else { return completion(.isMissing) }
+        let fileIDs = Set(files.compactMap { $0.id })
+
+        let request = GetAssignmentRequest(courseID: courseID, assignmentID: assignmentID, include: [.submission])
+        environment.api.makeRequest(request) { [weak self] assignment, _, _ in
+            performUIUpdate {
+                guard let self, let assignment else { return completion(.noAnswer) }
+                guard let submission = assignment.submission?.values.first,
+                      Set(submission.attachments?.map(\.id.value) ?? []) == fileIDs
+                else { return completion(.isMissing) }
+
+                self.delete(user: user, batchID: batchID, in: self.database.newBackgroundContext())
+                self.removeNoticeIfAllHasArrived(of: user)
+                self.tellOpenPages(about: submission, assignmentID: assignmentID, of: user)
+                completion(.hasArrived)
+            }
+        }
+    }
+}
+
 /// Sends the work that stopped because the login had ended, when the person has logged in again.
 public final class StoppedWorkSender {
     private let env: AppEnvironment
