@@ -235,6 +235,18 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.isReadyToSend, false)
     }
 
+    func test_sentences_whenNameEndsWithAFullStop_shouldHaveOnlyOne() {
+        let pupil = Recipient(id: "1", name: "pupil G.", avatarURL: nil)
+
+        interactor.result = .success(makeReceivers([makeFamily(pupil, guardians: [], hasLogin: false)]))
+        recipients.send([pupil])
+        XCTAssertEqual(testee.unreachableText, "There is no guardian for pupil G. The message is not sent to the student.")
+
+        interactor.result = .success(makeReceivers([makeFamily(pupil, guardians: [], hasLogin: nil)]))
+        testee.retry()
+        XCTAssertEqual(testee.maybeUnreadText, "There is no guardian for pupil G. The student may have no login of their own.")
+    }
+
     // MARK: - Private helpers
 
     private func open(_ family: PupilFamily) {

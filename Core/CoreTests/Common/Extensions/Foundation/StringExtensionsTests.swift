@@ -129,6 +129,12 @@ class StringExtensionsTests: XCTestCase {
         XCTAssertEqual(texts.accessibilityJoined(), "")
     }
 
+    func test_withoutFullStop() {
+        XCTAssertEqual("name 1, name G.".withoutFullStop, "name 1, name G")
+        XCTAssertEqual("name G. and name 2".withoutFullStop, "name G. and name 2")
+        XCTAssertEqual("".withoutFullStop, "")
+    }
+
     func testIsNilOrEmpty() {
         XCTAssertEqual((nil as String?).isNilOrEmpty, true)
         XCTAssertEqual(("" as String?).isNilOrEmpty, true)

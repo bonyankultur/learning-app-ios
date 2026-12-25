@@ -142,7 +142,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     var unreachableText: String? {
         let names = (found?.families ?? []).filter { !$0.canBeReached }.map(\.pupil.displayName)
         if names.isEmpty { return nil }
-        let list = PeopleNames.text(names)
+        let list = PeopleNames.text(names).withoutFullStop
         return names.count == 1
             ? String(localized: "There is no guardian for \(list). The message is not sent to the student.", bundle: .core)
             : String(localized: "There are no guardians for \(list). The message is not sent to them.", bundle: .core)
@@ -152,7 +152,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     var maybeUnreadText: String? {
         let names = (found?.families ?? []).filter { $0.guardians.isEmpty && $0.hasLogin == nil }.map(\.pupil.displayName)
         if names.isEmpty { return nil }
-        let list = PeopleNames.text(names)
+        let list = PeopleNames.text(names).withoutFullStop
         return names.count == 1
             ? String(localized: "There is no guardian for \(list). The student may have no login of their own.", bundle: .core)
             : String(localized: "There are no guardians for \(list). They may have no login of their own.", bundle: .core)

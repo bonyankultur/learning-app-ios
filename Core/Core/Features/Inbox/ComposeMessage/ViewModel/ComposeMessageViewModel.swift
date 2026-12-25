@@ -58,6 +58,9 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published private(set) var deliveries: [MessageDelivery]?
     /// Some families have the message, so the others must get the same one.
     var isPartlySent: Bool { deliveries?.contains(where: \.canBeOnServer) == true }
+    /// Every family has it, and the page closes. Until it is gone, it looks as if the last one still goes out.
+    @Published private(set) var isClosingAfterFamilies = false
+    var looksSending: Bool { isSending || isClosingAfterFamilies }
     @Published var isShowingNotAllAlert = false
     private(set) var notAllText = ""
     @Published private(set) var searchedRecipients: [Recipient] = []
@@ -919,7 +922,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// The page has a title only while it sends.
     var barTitle: String? {
-        guard isSending else { return nil }
+        guard looksSending else { return nil }
         guard let progress = sendProgress else { return String(localized: "Sending…", bundle: .core) }
         return String(localized: "Sending \(progress.number) of \(progress.count)…", bundle: .core)
     }
@@ -932,13 +935,13 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// For the title: which one goes out now, and of how many.
     var sendProgress: (number: Int, count: Int)? {
-        guard familySender != nil, let deliveries, deliveries.count > 1 else { return nil }
+        guard familySender != nil || isClosingAfterFamilies, let deliveries, deliveries.count > 1 else { return nil }
         return deliveries.progress
     }
 
     /// For the page of a draft that has gone out to a part of the families.
     var partlySentText: String? {
-        guard !isSending, isPartlySent, let deliveries else { return nil }
+        guard !looksSending, isPartlySent, let deliveries else { return nil }
         let count = deliveries.filter { $0.state == .sent }.count
         return String(localized: "Sent to \(count) of \(deliveries.count)", bundle: .core, comment: "How many of the receivers have got a message")
     }
@@ -1018,7 +1021,7 @@ final class ComposeMessageViewModel: ObservableObject {
             scheduler.schedule { [weak self] in self?.isShowingNoAnswerAlert = true }
         case .notAll(let names):
             SchoolTelemetry.seen(.alert)
-            notAllText = String(localized: "It was not possible to send it to \(PeopleNames.text(names)).", bundle: .core)
+            notAllText = String(localized: "It was not possible to send it to \(PeopleNames.text(names).withoutFullStop).", bundle: .core)
             isShowingNotAllAlert = true
         case .all:
             break
@@ -1246,7 +1249,7 @@ final class ComposeMessageViewModel: ObservableObject {
         draftRecorder?.end()
         notReachedAlert = ErrorAlertViewModel(
             title: String(localized: "The message was not sent to everybody", bundle: .core),
-            message: String(localized: "It was not possible to send it to \(names(of: recipientIDs)).", bundle: .core)
+            message: String(localized: "It was not possible to send it to \(names(of: recipientIDs).withoutFullStop).", bundle: .core)
         )
         state = .data
         isShowingNotReachedAlert = true
@@ -1271,6 +1274,7 @@ final class ComposeMessageViewModel: ObservableObject {
     ) {
         let attempt = SendAttempt(parameters: messageParameters(), isAnswer: isAnswer, startedAt: Clock.now)
         let text = text ?? FamilySender.textOfSuccess(conversationCount: attempt.conversationCount)
+        isClosingAfterFamilies = deliveries != nil
         state = .data
         draftRecorder?.remove()
         draftRecorder?.end()
@@ -1428,6 +1432,7 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func closeOrAsk(_ viewController: WeakViewController) {
+        if isClosingAfterFamilies { return }
         if isSending {
             guard isSendSlow else { return }
             guard canLeaveTheSend else { return isShowingSaveErrorAlert = true }

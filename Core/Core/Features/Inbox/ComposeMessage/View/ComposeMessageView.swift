@@ -309,7 +309,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     /// The only button to send. It stays in the bar, because the keyboard and a long page push everything else off the screen.
     private var sendButton: some View {
         SwiftUI.Group {
-            if model.isSending {
+            if model.looksSending {
                 ProgressView()
                     .accessibilityLabel(Text("Sending…", bundle: .core))
                     .accessibilityIdentifier("ComposeMessage.sending")
@@ -341,9 +341,9 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 .accessibilityIdentifier("ComposeMessage.send")
             }
         }
-        .disabled(!model.sendButtonActive && !model.isSending)
+        .disabled(!model.sendButtonActive && !model.looksSending)
         // The ring is smaller than the arrow, so at the top it would not stand in the middle of its circle.
-        .frame(maxHeight: .infinity, alignment: model.isSending ? .center : .top)
+        .frame(maxHeight: .infinity, alignment: model.looksSending ? .center : .top)
     }
 
     /// iOS draws the arrow black in dark mode. On the dark grey ground of a button that is not active, nobody can read that.
@@ -374,7 +374,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 .accessibilityIdentifier("ComposeMessage.cancel")
         }
         // The message is on its way, and nothing can take it back.
-        .disabled(model.isSending && !model.isSendSlow)
+        .disabled(model.isSending && !model.isSendSlow || model.isClosingAfterFamilies)
     }
 
     private var maybeSentView: some View {

@@ -723,6 +723,12 @@ final class ComposeMessageDraftTests: CoreTestCase {
         firstInteractor?.answer(nil)
         XCTAssertEqual(testee.isSending, false)
         XCTAssertEqual(waitingDrafts.count, 0)
+        // Until the page is gone, it neither says that some have it nor offers to send it again
+        XCTAssertEqual(testee.looksSending, true)
+        XCTAssertEqual(testee.barTitle, "Sending 2 of 2…")
+        XCTAssertEqual(testee.partlySentText, nil)
+        testee.didTapCancel.accept(WeakViewController())
+        XCTAssertEqual(testee.isShowingCancelDialog, false)
     }
 
     func test_severalFamilies_whenThePageHasClosedAndNobodyHasGotIt_shouldGoToTheNewReceivers() {
