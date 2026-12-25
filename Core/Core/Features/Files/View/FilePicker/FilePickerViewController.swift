@@ -236,10 +236,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Done", bundle: .core), style: .plain, target: self, action: #selector(close))
             navigationItem.rightBarButtonItem?.accessibilityIdentifier = "FilePicker.closeButton"
             // It takes the files off the phone, and they are perhaps the only copy.
-            let deleteButton = UIBarButtonItem(title: String(localized: "Delete", bundle: .core), style: .plain, target: self, action: #selector(deleteClicked))
-            deleteButton.accessibilityIdentifier = "FilePicker.cancelButton"
-            deleteButton.tintColor = .textDanger
-            var toolbarItems = [deleteButton, UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)]
+            var toolbarItems = [makeDeleteItem(), UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)]
 
             let reason = files.compactMap { KeptReason(uploadError: $0.uploadError) }.first
             if hasMissingFiles {
@@ -266,17 +263,42 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     /// The main button, in the colour of the button that hands in.
     private func makeRetryItem(title: String) -> UIBarButtonItem {
         var configuration = UIButton.Configuration.filled()
-        configuration.title = title
-        configuration.cornerStyle = .capsule
         configuration.baseBackgroundColor = Brand.shared.buttonPrimaryBackground
         configuration.baseForegroundColor = Brand.shared.buttonPrimaryText
+        return makeButtonItem(title: title, identifier: "FilePicker.retryButton", configuration: configuration) { [weak self] in
+            self?.retry()
+        }
+    }
+
+    private func makeDeleteItem() -> UIBarButtonItem {
+        var configuration = UIButton.Configuration.plain()
+        if #available(iOS 26, *) { configuration = .glass() }
+        configuration.baseForegroundColor = .textDanger
+        let title = String(localized: "Delete", bundle: .core)
+        return makeButtonItem(title: title, identifier: "FilePicker.cancelButton", configuration: configuration) { [weak self] in
+            self?.deleteClicked()
+        }
+    }
+
+    /// The two buttons stand beside each other. The system makes its own ones higher than a button inside an item, so both are made here.
+    private func makeButtonItem(
+        title: String,
+        identifier: String,
+        configuration: UIButton.Configuration,
+        action: @escaping () -> Void
+    ) -> UIBarButtonItem {
+        var configuration = configuration
+        configuration.title = title
+        configuration.cornerStyle = .capsule
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 18)
         configuration.titleTextAttributesTransformer = .init { attributes in
             var result = attributes
             result.font = UIFont.scaledNamedFont(.semibold16)
             return result
         }
-        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in self?.retry() })
-        button.accessibilityIdentifier = "FilePicker.retryButton"
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
+        button.accessibilityIdentifier = identifier
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         let item = UIBarButtonItem(customView: button)
         item.title = title
         if #available(iOS 26, *) { item.hidesSharedBackground = true }
