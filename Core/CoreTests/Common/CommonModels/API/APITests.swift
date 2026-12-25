@@ -245,6 +245,7 @@ class APITests: XCTestCase {
             clientSecret: "client-secret"
         )
         AppEnvironment.shared.currentSession = session
+        LoginSession.add(session)
         api.loginSession = session
         let url = URL(string: "https://canvas.instructure.com/api/v1/courses")!
         let response = HTTPURLResponse(url: url, statusCode: 401, httpVersion: nil, headerFields: nil)
@@ -348,6 +349,7 @@ class APITests: XCTestCase {
             clientID: "client-id",
             clientSecret: "client-secret"
         )
+        LoginSession.add(session)
         api.loginSession = session
         let url = URL(string: "https://canvas.instructure.com/api/v1/courses")!
         let response = HTTPURLResponse(url: url, statusCode: 401, httpVersion: nil, headerFields: nil)

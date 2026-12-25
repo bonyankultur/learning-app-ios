@@ -135,9 +135,16 @@ class TokenRefreshInteractor {
         oldSession: LoginSession
     ) {
         api.loginSession = newSession
-        LoginSession.add(newSession)
 
-        if AppEnvironment.shared.currentSession == newSession {
+        // The person can have logged out during the renewal, and perhaps logged in again since. An old login must not come back then,
+        // and must not replace the new one. Each login has a refresh token of its own.
+        let isSameLogin = { (session: LoginSession?) in
+            session == oldSession && session?.refreshToken == oldSession.refreshToken
+        }
+        if LoginSession.sessions.contains(where: { isSameLogin($0) }) {
+            LoginSession.add(newSession)
+        }
+        if isSameLogin(AppEnvironment.shared.currentSession) {
             AppEnvironment.shared.currentSession = newSession
         }
     }

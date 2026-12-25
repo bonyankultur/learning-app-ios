@@ -151,6 +151,39 @@ class TokenRefreshInteractorTests: CoreTestCase {
         XCTAssertEqual(isWaiting, false)
     }
 
+    // MARK: - Saved logins
+
+    func test_savedLogin_whenItIsStillThere_shouldGetTheNewToken() {
+        LoginSession.clearAll()
+        LoginSession.add(expiredSession)
+
+        refresh()
+
+        XCTAssertEqual(LoginSession.sessions.map(\.accessToken), [refreshedSession.accessToken])
+    }
+
+    func test_savedLogin_whenPersonLoggedOutDuringTheRefresh_shouldNotComeBack() {
+        LoginSession.clearAll()
+        AppEnvironment.shared.currentSession = nil
+
+        refresh()
+
+        XCTAssertEqual(LoginSession.sessions, [])
+        XCTAssertEqual(AppEnvironment.shared.currentSession, nil)
+    }
+
+    func test_savedLogin_whenPersonLoggedOutAndInAgainDuringTheRefresh_shouldStay() {
+        let newLogin = LoginSession.mock(accessToken: "another access token", refreshToken: "another refresh token")
+        LoginSession.clearAll()
+        LoginSession.add(newLogin)
+        AppEnvironment.shared.currentSession = newLogin
+
+        refresh()
+
+        XCTAssertEqual(LoginSession.sessions.map(\.accessToken), [newLogin.accessToken])
+        XCTAssertEqual(AppEnvironment.shared.currentSession?.accessToken, newLogin.accessToken)
+    }
+
     // MARK: - Failure Scenarios
 
     func test_logout_whenUserCancelsReLogin() {
@@ -205,6 +238,12 @@ class TokenRefreshInteractorTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private func refresh() {
+        startRefresh()
+        mockAccessTokenRefreshInteractor.mockResultPublisher.send(refreshedSession)
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() }
+    }
 
     private func startRefresh() {
         XCTAssertEqual(testee.refreshToken(replacing: expiredSession.accessToken) {}, .waiting)
