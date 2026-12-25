@@ -84,6 +84,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
+        navigationItem.titleView = titleSubtitleView
         colorScheme = ColorScheme.observee(studentID)
         navigationController?.setNavigationBarHidden(false, animated: true)
         if #unavailable(iOS 26) {
@@ -186,7 +187,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
     func courseReady() {
         LoadErrorView.update(in: view, isShown: courses.hasOnlyError) { [weak self] in self?.load() }
         title = courses.first?.nameWithClass
-        titleSubtitleView.show(title: title, in: navigationItem)
+        titleSubtitleView.title = title
         let pending = courses.pending || frontPages.pending || tabs.pending || settings.pending
         if !pending, readyToLayoutTabs, !didLayoutTabs, let course = courses.first {
             didLayoutTabs = true

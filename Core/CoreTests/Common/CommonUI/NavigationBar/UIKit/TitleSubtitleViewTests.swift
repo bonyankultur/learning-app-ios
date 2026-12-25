@@ -64,35 +64,6 @@ class TitleSubtitleViewTests: XCTestCase {
         XCTAssertEqual(view.recreate().keepsEndOfTitle, true)
     }
 
-    func test_show_whenTextComesAfterTheBar_shouldHaveRoomForTheText() {
-        let page = UIViewController()
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
-        window.rootViewController = UINavigationController(rootViewController: page)
-        window.makeKeyAndVisible()
-        window.layoutIfNeeded()
-        let view = TitleSubtitleView.create()
-        view.keepsEndOfTitle = true
-
-        // WHEN there is no text yet
-        view.show(title: nil, in: page.navigationItem)
-        // THEN
-        XCTAssertEqual(page.navigationItem.titleView, nil)
-
-        // WHEN the text comes
-        view.show(title: "short", in: page.navigationItem)
-        window.layoutIfNeeded()
-        // THEN
-        XCTAssertEqual(page.navigationItem.titleView, view)
-        XCTAssertGreaterThanOrEqual(view.titleLabel.frame.width.rounded(.up), view.titleLabel.intrinsicContentSize.width.rounded(.down))
-        XCTAssertGreaterThan(view.titleLabel.frame.width, 0)
-
-        // WHEN a longer text comes
-        view.show(title: "some course · class 1", in: page.navigationItem)
-        window.layoutIfNeeded()
-        // THEN
-        XCTAssertGreaterThanOrEqual(view.titleLabel.frame.width.rounded(.up), view.titleLabel.intrinsicContentSize.width.rounded(.down))
-    }
-
     func test_create_shouldNotHaveWhiteTextOnTheWhiteBar() throws {
         guard #available(iOS 26, *) else { throw XCTSkip("The bars have a colour before iOS 26.") }
         let view = TitleSubtitleView.create()

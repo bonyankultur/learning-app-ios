@@ -63,19 +63,6 @@ public class TitleSubtitleView: UIView {
         }
     }
 
-    /// The bar measures a title view when it gets it. If the text comes later, the view keeps the width of the old text, and
-    /// without an old text that is no width at all: the title is then in its place, but nobody sees it. So the bar gets the view
-    /// only with a text, and again when the text changes.
-    public func show(title: String?, subtitle: String? = nil, in item: UINavigationItem) {
-        guard let title, !title.isEmpty else { return }
-        guard item.titleView !== self || title != self.title || (subtitle ?? "") != (self.subtitle ?? "") else { return }
-        self.title = title
-        self.subtitle = subtitle
-        frame.size = systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        item.titleView = nil
-        item.titleView = self
-    }
-
     public static func create() -> Self {
         let view = loadFromXib()
 
@@ -89,7 +76,8 @@ public class TitleSubtitleView: UIView {
         view.subtitleLabel.font = .scaledNamedFont(.regular14)
         view.titleLabel.accessibilityElementsHidden = true
         view.subtitleLabel.accessibilityElementsHidden = true
-        // The labels in the file are white, for the coloured bars before iOS 26.
+        // The labels in the file are white, for the coloured bars before iOS 26. The system does not always tell the view its colour:
+        // the title of a parent's course page, which opens from a page without a bar, stayed white on the white bar.
         view.tintColorDidChange()
         view.accessibilityTraits = [.header]
         view.showsLargeContentViewer = true
