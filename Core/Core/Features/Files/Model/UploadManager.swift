@@ -279,12 +279,14 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         context.performAndWait {
             guard let file = try? context.existingObject(with: objectID) as? File else { return }
             let taskID = file.taskID
+            let user = file.user
             backgroundSession.getAllTasks { tasks in
                 tasks.first { $0.taskID == taskID }?.cancel()
             }
             if let url = file.localFileURL { try? UnsentWorkFolder.shared.remove(url) }
             context.delete(file)
             try? context.save()
+            if let user { removeNoticeIfAllHasArrived(of: user) }
         }
     }
 

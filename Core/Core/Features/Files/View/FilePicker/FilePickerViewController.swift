@@ -23,6 +23,7 @@ import VisionKit
 import PDFKit
 import UniformTypeIdentifiers
 import PhotosUI
+import QuickLook
 
 public enum FilePickerSource: CaseIterable, Comparable {
     case audio, camera, library, files, documentScan
@@ -95,6 +96,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
     private var subscriptions = Set<AnyCancellable>()
     private var pickedFilesSourceMap: [URL: FilePickerSource] = [:]
+    /// The file that is open to look at or to play
+    private var openedFile: URL?
 
     public lazy var files = env.uploadManager.subscribe(batchID: batchID) { [weak self] in
         self?.update()
@@ -211,15 +214,20 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             navigationItem.leftBarButtonItems = []
             navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Done", bundle: .core), style: .plain, target: self, action: #selector(close))
             navigationItem.rightBarButtonItem?.accessibilityIdentifier = "FilePicker.closeButton"
-            let cancelButton = UIBarButtonItem(title: String(localized: "Cancel", bundle: .core), style: .plain, target: self, action: #selector(cancelClicked))
-            cancelButton.accessibilityIdentifier = "FilePicker.cancelButton"
-            let retryButton = UIBarButtonItem(title: String(localized: "Retry", bundle: .core), style: .plain, target: self, action: #selector(retry))
-            retryButton.accessibilityIdentifier = "FilePicker.retryButton"
-            let toolbarItems = [
-                cancelButton,
-                UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
-                retryButton
-            ]
+            // It takes the files off the phone, and they are perhaps the only copy.
+            let deleteButton = UIBarButtonItem(title: String(localized: "Delete", bundle: .core), style: .plain, target: self, action: #selector(deleteClicked))
+            deleteButton.accessibilityIdentifier = "FilePicker.cancelButton"
+            var toolbarItems = [deleteButton, UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)]
+
+            let reason = files.compactMap { KeptReason(uploadError: $0.uploadError) }.first
+            if reason != .closedAssignment {
+                let title = reason == .newerSubmission
+                    ? String(localized: "Submit anyway", bundle: .core)
+                    : String(localized: "Retry", bundle: .core)
+                let retryButton = UIBarButtonItem(title: title, style: .plain, target: self, action: #selector(retry))
+                retryButton.accessibilityIdentifier = "FilePicker.retryButton"
+                toolbarItems.append(retryButton)
+            }
 
             setToolbarItems(toolbarItems, animated: true)
         } else {
@@ -240,6 +248,20 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     @objc
     func cancelClicked() {
         delegate?.cancel(self)
+    }
+
+    @objc
+    func deleteClicked() {
+        let alert = UIAlertController(
+            title: nil,
+            message: String(localized: "Do you want to delete what is not handed in?", bundle: .core),
+            preferredStyle: .alert
+        )
+        alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
+        alert.addAction(AlertAction(String(localized: "Delete", bundle: .core), style: .destructive) { [weak self] _ in
+            self?.cancelClicked()
+        })
+        env.router.show(alert, from: self, options: .modal())
     }
 
     @objc
@@ -473,11 +495,40 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
     }
 
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        if let error = files[indexPath.row]?.uploadError {
-            // The upload reported this error when it happened.
-            showAlert(title: nil, message: error)
-        }
         tableView.deselectRow(at: indexPath, animated: true)
+        guard let file = files[indexPath.row] else { return }
+        let copy = file.localFileURL.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+
+        guard let error = file.uploadError, KeptReason(uploadError: error) == nil || copy == nil else {
+            if let copy { open(copy) }
+            return
+        }
+        // The upload reported this error when it happened.
+        let alert = UIAlertController(title: nil, message: error, preferredStyle: .alert)
+        if let copy {
+            alert.addAction(AlertAction(String(localized: "Open", bundle: .core), style: .default) { [weak self] _ in self?.open(copy) })
+        }
+        alert.addAction(AlertAction(String(localized: "OK", bundle: .core), style: .cancel))
+        env.router.show(alert, from: self, options: .modal())
+    }
+
+    /// Shows a document or a picture, and plays a recording.
+    private func open(_ url: URL) {
+        openedFile = url
+        let controller = QLPreviewController()
+        controller.dataSource = self
+        env.router.show(controller, from: self, options: .modal())
+    }
+}
+
+extension FilePickerViewController: QLPreviewControllerDataSource {
+
+    public func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+        openedFile == nil ? 0 : 1
+    }
+
+    public func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+        (openedFile ?? URL(fileURLWithPath: "")) as NSURL
     }
 }
 

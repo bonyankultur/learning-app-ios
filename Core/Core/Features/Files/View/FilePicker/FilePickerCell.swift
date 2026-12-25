@@ -39,7 +39,8 @@ class FilePickerCell: UITableViewCell {
             }
             if file?.uploadError != nil {
                 errorIcon.isHidden = false
-                subtitleLabel.text = String(localized: "Failed upload", bundle: .core)
+                subtitleLabel.text = KeptReason(uploadError: file?.uploadError)?.text ?? String(localized: "Failed upload", bundle: .core)
+                subtitleLabel.numberOfLines = 0
                 subtitleLabel.textColor = .textDanger
             } else {
                 errorIcon.isHidden = true

@@ -28,12 +28,32 @@ struct StoppedWork: Equatable {
     let fileIDs: Set<String>?
 }
 
+/// Why a hand-in did not go out by itself. The page of the hand-in shows it, and what the person can do about it.
+enum KeptReason: CaseIterable {
+    /// The assignment takes more, so the person can send this one too.
+    case newerSubmission
+    case closedAssignment
+
+    var text: String {
+        switch self {
+        case .newerSubmission: String(localized: "There is a newer submission for this assignment.", bundle: .core)
+        case .closedAssignment: String(localized: "This assignment takes no more submissions.", bundle: .core)
+        }
+    }
+
+    /// The database keeps only the text.
+    init?(uploadError: String?) {
+        guard let reason = Self.allCases.first(where: { $0.text == uploadError }) else { return nil }
+        self = reason
+    }
+}
+
 extension StoppedWork {
 
     enum Decision: Equatable {
         case send
         case hasArrived
-        case keep(reason: String)
+        case keep(KeptReason)
     }
 
     /// The person can have handed in something else since, for example on a computer. So the app asks the server before it sends.
@@ -45,6 +65,9 @@ extension StoppedWork {
             return .hasArrived
         }
 
+        // After the due date the server still takes the work and calls it late. This is no only if it takes nothing more.
+        if assignment.can_submit == false || assignment.locked_for_user == true { return .keep(.closedAssignment) }
+
         let isNewer: Bool
         if let attempt, let lastAttempt = submission?.attempt {
             isNewer = lastAttempt >= attempt
@@ -53,15 +76,7 @@ extension StoppedWork {
         } else {
             isNewer = false
         }
-        if isNewer {
-            return .keep(reason: String(localized: "There is a newer submission for this assignment.", bundle: .core))
-        }
-
-        // After the due date the server still takes the work and calls it late. This is no only if it takes nothing more.
-        if assignment.can_submit == false || assignment.locked_for_user == true {
-            return .keep(reason: String(localized: "This assignment takes no more submissions.", bundle: .core))
-        }
-        return .send
+        return isNewer ? .keep(.newerSubmission) : .send
     }
 }
 
@@ -111,11 +126,11 @@ extension UploadManager {
         }
     }
 
-    func keep(_ work: StoppedWork, of session: LoginSession, reason: String) {
+    func keep(_ work: StoppedWork, of session: LoginSession, reason: KeptReason) {
         let context = database.newBackgroundContext()
         context.performAndWait {
             let files: [File] = context.fetch(predicate(user: File.User(session: session), batchID: work.batchID))
-            files.forEach { $0.uploadError = reason }
+            files.forEach { $0.uploadError = reason.text }
             try? context.save()
         }
     }

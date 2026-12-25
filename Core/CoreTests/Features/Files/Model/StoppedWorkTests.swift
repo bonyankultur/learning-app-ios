@@ -26,9 +26,7 @@ final class StoppedWorkTests: CoreTestCase {
     private static let testData = (
         createdAt: Date.make(year: 2025, month: 9, day: 15),
         before: Date.make(year: 2025, month: 9, day: 10),
-        after: Date.make(year: 2025, month: 9, day: 20),
-        newer: "There is a newer submission for this assignment.",
-        closed: "This assignment takes no more submissions."
+        after: Date.make(year: 2025, month: 9, day: 20)
     )
     private lazy var testData = Self.testData
 
@@ -61,25 +59,28 @@ final class StoppedWorkTests: CoreTestCase {
     func test_decision_whenThereIsNewerSubmission_shouldKeep() {
         XCTAssertEqual(
             makeWork(attempt: 2).decision(for: makeAssignment(attempt: 2, submittedAt: testData.after)),
-            .keep(reason: testData.newer)
+            .keep(.newerSubmission)
         )
         XCTAssertEqual(
             makeWork(attempt: nil).decision(for: makeAssignment(attempt: 2, submittedAt: testData.after)),
-            .keep(reason: testData.newer)
+            .keep(.newerSubmission)
         )
     }
 
     func test_decision_whenAssignmentIsClosed_shouldKeep() {
-        XCTAssertEqual(makeWork(attempt: 1).decision(for: .make(can_submit: false, submission: nil)), .keep(reason: testData.closed))
-        XCTAssertEqual(makeWork(attempt: 1).decision(for: .make(locked_for_user: true, submission: nil)), .keep(reason: testData.closed))
+        XCTAssertEqual(makeWork(attempt: 1).decision(for: .make(can_submit: false, submission: nil)), .keep(.closedAssignment))
+        // also if there is a newer one, because then the person can not send this one too
+        let submission = APISubmission.make(attempt: 2, submitted_at: testData.after)
+        XCTAssertEqual(makeWork(attempt: 2).decision(for: .make(can_submit: false, submission: submission)), .keep(.closedAssignment))
+        XCTAssertEqual(makeWork(attempt: 1).decision(for: .make(locked_for_user: true, submission: nil)), .keep(.closedAssignment))
     }
 
     func test_decision_whenServerHasTheSameFiles_shouldBeArrived() {
         let assignment = makeAssignment(attempt: 2, submittedAt: testData.after, fileIDs: ["1", "2"])
 
         XCTAssertEqual(makeWork(attempt: 2, fileIDs: ["1", "2"]).decision(for: assignment), .hasArrived)
-        XCTAssertEqual(makeWork(attempt: 2, fileIDs: ["1"]).decision(for: assignment), .keep(reason: testData.newer))
-        XCTAssertEqual(makeWork(attempt: 2, fileIDs: nil).decision(for: assignment), .keep(reason: testData.newer))
+        XCTAssertEqual(makeWork(attempt: 2, fileIDs: ["1"]).decision(for: assignment), .keep(.newerSubmission))
+        XCTAssertEqual(makeWork(attempt: 2, fileIDs: nil).decision(for: assignment), .keep(.newerSubmission))
     }
 
     // MARK: - From the refusal to the hand-in
@@ -167,7 +168,7 @@ final class StoppedWorkTests: CoreTestCase {
         StoppedWorkSender(env: environment).send()
         waitUntil(10, shouldFail: true) { files.first?.uploadError != nil }
 
-        XCTAssertEqual(files.first?.uploadError, testData.newer)
+        XCTAssertEqual(files.first?.uploadError, "There is a newer submission for this assignment.")
         XCTAssertEqual(uploadManager.stoppedWork(of: currentSession), [])
     }
 
