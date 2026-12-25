@@ -20,10 +20,15 @@ import Combine
 import UIKit
 
 class LoginAgainViewModel {
+    /// The person who must log in. Several people can have an account on the same phone.
+    struct Owner: Equatable {
+        let name: String
+        let isOnScreen: Bool
+    }
 
     func askUserToLogin(
         host: String,
-        owner: String,
+        owner: Owner,
         wrongPerson: String?,
         rootViewController: UIViewController,
         router: Router
@@ -38,25 +43,24 @@ class LoginAgainViewModel {
                     router: router
                 )
             }
-            .flatMap { Self.showLoginWebViewController(host: host, rootViewController: rootViewController, router: router) }
+            .flatMap { Self.showLoginWebViewController(host: host, owner: owner, rootViewController: rootViewController, router: router) }
             .eraseToAnyPublisher()
     }
 
     // MARK: - Private
 
     /// - parameters:
-    ///   - owner: The name of the person who must log in. Several people can have an account on the same phone.
     ///   - wrongPerson: The name of the person who has logged in instead, or nil at the first question.
     internal static func showSessionExpiredDialog(
-        owner: String,
+        owner: Owner,
         wrongPerson: String?,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<Void, LoginAgainInteractor.LoginError> {
         Future { promise in
             let alert = UIAlertController(
-                title: owner.isEmpty ? nil : String(localized: "Log In Again", bundle: .core),
-                message: message(owner: owner, wrongPerson: wrongPerson),
+                title: owner.name.isEmpty ? nil : String(localized: "Log In Again", bundle: .core),
+                message: message(owner: owner.name, wrongPerson: wrongPerson),
                 preferredStyle: .alert
             )
             alert.addAction(AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
@@ -64,7 +68,7 @@ class LoginAgainViewModel {
             })
             if wrongPerson != nil {
                 // Without the right login, the account of the owner leaves the phone.
-                alert.addAction(AlertAction(String(localized: "Log Out", bundle: .core), style: .destructive) { _ in
+                alert.addAction(AlertAction(logoutTitle(owner: owner), style: .destructive) { _ in
                     promise(.failure(.canceledByUser))
                 })
             }
@@ -85,8 +89,15 @@ class LoginAgainViewModel {
         return String.localizedStringWithFormat(String(localized: "Log in as %@ to continue.", bundle: .core), owner)
     }
 
+    /// The person on the screen must not think that it is their own account.
+    private static func logoutTitle(owner: Owner) -> String {
+        guard !owner.isOnScreen, !owner.name.isEmpty else { return String(localized: "Log Out", bundle: .core) }
+        return String.localizedStringWithFormat(String(localized: "Log out %@", bundle: .core), owner.name)
+    }
+
     internal static func showLoginWebViewController(
         host: String,
+        owner: Owner,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
@@ -99,7 +110,7 @@ class LoginAgainViewModel {
             }
             let cancelButton = UIBarButtonItemWithCompletion(
                 // Without a login, the account leaves the phone.
-                title: String(localized: "Log Out", bundle: .core),
+                title: logoutTitle(owner: owner),
                 actionHandler: { [unowned controller] in
                     router.dismiss(controller) {
                         promise(.failure(.canceledByUser))

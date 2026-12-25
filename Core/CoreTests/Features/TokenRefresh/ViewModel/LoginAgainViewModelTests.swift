@@ -35,7 +35,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         testee
             .askUserToLogin(
                 host: "https://instructure.com",
-                owner: "some name",
+                owner: .init(name: "some name", isOnScreen: true),
                 wrongPerson: nil,
                 rootViewController: rootViewController,
                 router: router
@@ -81,7 +81,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         // WHEN - Asking for the dialog
         LoginAgainViewModel
             .showSessionExpiredDialog(
-                owner: "",
+                owner: .init(name: "", isOnScreen: true),
                 wrongPerson: nil,
                 rootViewController: rootViewController,
                 router: router
@@ -121,7 +121,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         var failure: LoginAgainInteractor.LoginError?
         LoginAgainViewModel
             .showSessionExpiredDialog(
-                owner: "name 1",
+                owner: .init(name: "name 1", isOnScreen: false),
                 wrongPerson: "name 2",
                 rootViewController: rootViewController,
                 router: router
@@ -136,7 +136,7 @@ class LoginAgainViewModelTests: CoreTestCase {
 
         let alert = try XCTUnwrap(router.presented as? UIAlertController)
         XCTAssertEqual(alert.message, "You logged in as name 2. Log in as name 1 to continue.")
-        XCTAssertEqual(alert.actions.map(\.title), ["Log In", "Log Out"])
+        XCTAssertEqual(alert.actions.map(\.title), ["Log In", "Log out name 1"])
 
         // WHEN
         let logoutAction = try XCTUnwrap(alert.actions.last as? AlertAction)
@@ -152,6 +152,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         LoginAgainViewModel
             .showLoginWebViewController(
                 host: "https://instructure.com",
+                owner: .init(name: "some name", isOnScreen: true),
                 rootViewController: rootViewController,
                 router: router
             )
@@ -197,6 +198,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         LoginAgainViewModel
             .showLoginWebViewController(
                 host: "https://instructure.com",
+                owner: .init(name: "some name", isOnScreen: true),
                 rootViewController: rootViewController,
                 router: router
             )

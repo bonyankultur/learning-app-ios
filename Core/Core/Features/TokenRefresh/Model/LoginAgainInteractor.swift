@@ -73,7 +73,7 @@ class LoginAgainInteractor {
     ) -> AnyPublisher<LoginSession, LoginError> {
         loginAgainViewModel.askUserToLogin(
             host: host,
-            owner: oldSession.userName,
+            owner: .init(name: oldSession.userName, isOnScreen: oldSession == AppEnvironment.shared.currentSession),
             wrongPerson: wrongPerson,
             rootViewController: rootViewController,
             router: AppEnvironment.shared.router
