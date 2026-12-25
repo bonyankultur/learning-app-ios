@@ -43,9 +43,14 @@ struct UnsentWorkFolder {
     var database: URL { databaseFolder.appendingPathComponent(Self.databaseParts[0], isDirectory: false) }
     private var databaseFolder: URL { root.appendingPathComponent("Database", isDirectory: true) }
 
+    /// True between a restart of the phone and its first unlock. Nothing here can be read then, and nothing must be deleted.
+    var isLocked: Bool {
+        [database, oldDatabaseFolder.appendingPathComponent(Self.databaseParts[0])].contains(where: NSPersistentContainer.isLocked)
+    }
+
     /// A folder for another kind of unsent things, with a part of its own for each account.
     /// - parameters:
-    ///   - name: Not "uploads" or "Database". The app takes files out of those by its own rules.
+    ///   - name: Not "uploads", "records" or "Database". The app takes files out of those by its own rules.
     func folder(named name: String, of session: LoginSession) throws -> URL {
         try createRoot()
         let folder = root
@@ -166,10 +171,16 @@ struct UnsentWorkFolder {
 
             let known = Set(files.filter { !$0.isDeleted }.compactMap { file in file.localFileURL.flatMap(folderName) })
             let folders = (try? FileManager.default.contentsOfDirectory(at: uploads, includingPropertiesForKeys: nil)) ?? []
-            for folder in folders where !known.contains(folder.lastPathComponent) {
+            for folder in folders where !known.contains(folder.lastPathComponent) && isOld(folder) {
                 try? FileManager.default.removeItem(at: folder)
             }
         }
+    }
+
+    /// A file without a record can also be a sign that the database has lost something. So the app does not delete it at once.
+    private func isOld(_ folder: URL) -> Bool {
+        guard let date = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate else { return false }
+        return Clock.now.timeIntervalSince(date) > 30 * 24 * 60 * 60
     }
 
     func folderName(of url: URL) -> String? {
