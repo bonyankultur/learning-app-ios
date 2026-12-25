@@ -91,6 +91,20 @@ class BrandTests: XCTestCase {
         XCTAssert(Brand.shared.headerImageView() is UILabel)
     }
 
+    // MARK: - Before the theme
+
+    func test_beforeTheme_shouldHaveTheColourOfTheSchool() {
+        let schoolColor = UIColor(red: 0.1, green: 0.4, blue: 0.4, alpha: 1)
+        let testee = Brand.beforeTheme(schoolColor: schoolColor)
+
+        XCTAssertEqual(testee.primary.hexString(for: .light), schoolColor.hexString(for: .light))
+        XCTAssertEqual(testee.linkColor.hexString(for: .light), schoolColor.hexString(for: .light))
+        XCTAssertEqual(testee.buttonPrimaryBackground.hexString(for: .light), schoolColor.hexString(for: .light))
+        // Dark mode has a lighter tone of the same colour.
+        let ground = UIColor.backgroundLightest.variantForDarkMode
+        XCTAssertGreaterThanOrEqual(testee.primary.variantForDarkMode.contrast(against: ground), 4.5)
+    }
+
     // MARK: - Private helpers
 
     private func makeImage(width: CGFloat, height: CGFloat) -> UIImage {
