@@ -127,7 +127,8 @@ public class PushNotificationsInteractor {
                 } else if error.isPushNotConfigured {
                     return
                 } else {
-                    return AppEnvironment.shared.reportError(error)
+                    // The person can do nothing about this, so it is not shown. The app tries again at its next start.
+                    return self.logger.error(error?.localizedDescription ?? "No push channel")
                 }
             }
             if let session = api.loginSession {
