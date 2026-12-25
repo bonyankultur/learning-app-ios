@@ -621,20 +621,18 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     private func account(of user: File.User) -> LoginSession {
         LoginSession.sessions.first { user == $0 }
             ?? environment.currentSession.flatMap { user == $0 ? $0 : nil }
+            // A child's view that is closed is not saved any more. Its work belongs to the parent, who can open the view again.
+            ?? LoginSession.sessions.first { user.belongs(to: $0) }
             ?? LoginSession(baseURL: user.baseURL, masquerader: user.masquerader, userID: user.id, userName: "")
     }
 
     func removeNoticeIfAllHasArrived(of user: File.User) {
         let owner = account(of: user)
         let hasFailedHandIn = context.performAndWait {
-            let files: [File] = context.fetch(NSPredicate(
-                format: "%K == %@ AND %K != nil",
-                #keyPath(File.userID), user.id,
-                #keyPath(File.uploadError)
-            ))
+            let files: [File] = context.fetch(NSPredicate(format: "%K != nil", #keyPath(File.uploadError)))
             return files.contains { file in
                 guard let fileUser = file.user, case .submission? = file.context else { return false }
-                return fileUser == owner
+                return account(of: fileUser) == owner
             }
         }
         if !hasFailedHandIn { localNotifications.removeFailedNotification(of: owner) }

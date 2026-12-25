@@ -269,6 +269,23 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Handed in"])
     }
 
+    func testNoticeForClosedChildViewShouldNameTheParent() throws {
+        let parent = LoginSession.make(accessToken: "some token 1", userID: "42", userName: "some name")
+        LoginSession.add(parent)
+        let file = try makeUploadedFile(of: parent.childView(of: .make(id: "7")))
+
+        // WHEN
+        manager.complete(file: file, error: NSError.internalError())
+        try context.save()
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some name has an assignment that is not handed in.")
+
+        // WHEN the parent's own work arrives, and the one from the child's view still waits
+        manager.removeNoticeIfAllHasArrived(of: File.User(session: parent))
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.count, 1)
+    }
+
     func testSubmissionWhenPersonWhoStartedUploadHasLoggedOutShouldFail() throws {
         let starter = LoginSession.make(accessToken: "some token 1", userID: "42")
         let file = try makeUploadedFile(of: starter)
