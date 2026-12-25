@@ -266,13 +266,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
                     propertiesView
-                        .disabled(model.isReadOnly)
-                    // Its button must work on a page that is only for reading too.
-                    if families.hasStatus {
-                        FamilyStatusView(model: families)
-                            .padding(.horizontal, defaultHorizontalPaddingValue)
-                            .padding(.vertical, defaultVerticalPaddingValue)
-                    }
                     separator
 
                     bodyView(geometry: geometry)
@@ -487,6 +480,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         VStack(spacing: 0) {
             if model.selectedContext != nil || model.alwaysShowRecipients {
                 toView
+                    .disabled(model.isReadOnly)
                 if let text = model.reachText {
                     Text(text)
                         .font(.regular14)
@@ -498,12 +492,20 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         // VoiceOver reads it with "To".
                         .accessibilityHidden(true)
                 }
+                // Its button must work on a page that is only for reading too.
+                if families.hasStatus {
+                    FamilyStatusView(model: families)
+                        .padding(.horizontal, defaultHorizontalPaddingValue)
+                        .padding(.bottom, defaultVerticalPaddingValue)
+                }
                 separator
             }
             subjectView
+                .disabled(model.isReadOnly)
             if !model.families.hasPupils && !model.isIndividualDisabled && !model.isBulkMessagingEnforcedBasedOnStudentAccessRestriction {
                 separator
                 individualView
+                    .disabled(model.isReadOnly)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

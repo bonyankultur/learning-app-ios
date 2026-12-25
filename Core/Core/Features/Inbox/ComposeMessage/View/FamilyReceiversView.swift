@@ -89,6 +89,13 @@ struct FamilyNamesView: View {
                             if model.removal(of: guardian, in: family) != .notPossible { removeButton(guardian) }
                         }
                     }
+                } header: {
+                    if !family.guardians.isEmpty {
+                        Text("Guardians", bundle: .core)
+                            .font(.regular14)
+                            .foregroundStyle(Color.textDark)
+                            .textCase(nil)
+                    }
                 } footer: {
                     footer
                 }
@@ -101,6 +108,8 @@ struct FamilyNamesView: View {
                         model.openedFamily = nil
                     } label: {
                         Text("Done", bundle: .core)
+                            .font(.regular16)
+                            .toolbarItemForegroundStyle(Color.accentColor)
                     }
                 }
             }
