@@ -94,14 +94,16 @@ struct UnsentWorkFolder {
     func markInterruptedWork(in context: NSManagedObjectContext) {
         context.performAndWait {
             let files: [File] = context.fetch(NSPredicate(
-                format: "%K != nil AND %K == nil AND %K == nil AND %K == nil",
+                format: "%K != nil AND (%K == nil OR %K == %@) AND %K == nil AND %K == nil",
                 #keyPath(File.contextRaw),
                 #keyPath(File.taskID),
+                #keyPath(File.taskID), UploadManager.handInTaskID,
                 #keyPath(File.id),
                 #keyPath(File.uploadError)
             ))
             for file in files where file.batchID != nil && file.isFoundAgain {
                 file.uploadError = String(localized: "There was an unexpected error. Please try again.", bundle: .core)
+                file.taskID = nil
             }
             if context.hasChanges { try? context.save() }
         }

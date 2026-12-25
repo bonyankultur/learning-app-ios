@@ -255,10 +255,16 @@ final class UnsentWorkFolderTests: CoreTestCase {
             $0.uploadError = "some error"
         }
         let onlyChosen = try makeWaitingFile(id: "id 5") { $0.batchID = "assignment-2" }
+        let handInWithoutAddress = try makeWaitingFile(id: "id 6") {
+            $0.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
+            $0.taskID = UploadManager.handInTaskID
+        }
 
         testee.markInterruptedWork(in: databaseClient)
 
         XCTAssertEqual(interrupted.uploadError, "There was an unexpected error. Please try again.")
+        XCTAssertEqual(handInWithoutAddress.uploadError, "There was an unexpected error. Please try again.")
+        XCTAssertEqual(handInWithoutAddress.isUploading, false)
         XCTAssertEqual(running.uploadError, nil)
         XCTAssertEqual(uploaded.uploadError, nil)
         XCTAssertEqual(failed.uploadError, "some error")

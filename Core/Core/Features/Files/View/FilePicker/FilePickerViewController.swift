@@ -90,7 +90,13 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     /// Opens the recorder at once, for an assignment that only takes sound.
     public var startsWithRecorder = false
 
-    private var isUploadInProgress = false
+    private enum Progress {
+        case uploading
+        /// The server has all files and gets the hand-in now. It arrives, so there is nothing to cancel any more.
+        case handingIn
+    }
+    /// The buttons that are on the page. Nil if nothing is on its way.
+    private var shownProgress: Progress?
 
     private var avPermissionViewModel: AVPermissionViewModel = .init()
 
@@ -196,14 +202,15 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
         if inProgress {
             // upload calls this method periodically and constantly updating the button causes tap events to get dropped
-            guard !isUploadInProgress else { return }
-            isUploadInProgress = true
+            let progress: Progress = files.allSatisfy { $0.isUploaded } ? .handingIn : .uploading
+            guard shownProgress != progress else { return }
+            shownProgress = progress
             navigationItem.leftBarButtonItems = []
             navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Dismiss", bundle: .core), style: .plain, target: self, action: #selector(close))
             navigationItem.rightBarButtonItem?.accessibilityIdentifier = "FilePicker.closeButton"
             let cancelButton = UIBarButtonItem(title: cancelButtonTitle, style: .plain, target: self, action: #selector(cancelClicked))
             cancelButton.accessibilityIdentifier = "FilePicker.cancelButton"
-            let toolbarItems = [
+            let toolbarItems: [UIBarButtonItem] = progress == .handingIn ? [] : [
                 UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
                 cancelButton,
                 UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
@@ -211,6 +218,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
             setToolbarItems(toolbarItems, animated: true)
         } else if failed {
+            shownProgress = nil
             navigationItem.leftBarButtonItems = []
             navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Done", bundle: .core), style: .plain, target: self, action: #selector(close))
             navigationItem.rightBarButtonItem?.accessibilityIdentifier = "FilePicker.closeButton"
@@ -231,6 +239,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
             setToolbarItems(toolbarItems, animated: true)
         } else {
+            shownProgress = nil
             navigationItem.leftBarButtonItem = UIBarButtonItem(title: String(localized: "Cancel", bundle: .core), style: .plain, target: self, action: #selector(cancelClicked))
             navigationItem.leftBarButtonItem?.accessibilityIdentifier = "FilePicker.cancelButton"
             let submitButton = UIBarButtonItem(title: submitButtonTitle, style: .done, target: self, action: #selector(submit))
@@ -259,7 +268,9 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         )
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(String(localized: "Delete", bundle: .core), style: .destructive) { [weak self] _ in
-            self?.cancelClicked()
+            // The app can have started to send the work while the question was open.
+            guard let self, files.contains(where: { $0.uploadError != nil }), !files.contains(where: { $0.isUploading }) else { return }
+            cancelClicked()
         })
         env.router.show(alert, from: self, options: .modal())
     }

@@ -37,6 +37,7 @@ class FilePickerCell: UITableViewCell {
             if let filename = file?.filename {
                 removeButton.accessibilityLabel = String.localizedStringWithFormat(String(localized: "Remove %@", bundle: .core), filename)
             }
+            removeButton.isHidden = file?.isUploading == true
             if file?.uploadError != nil {
                 errorIcon.isHidden = false
                 subtitleLabel.text = KeptReason(uploadError: file?.uploadError)?.text ?? String(localized: "Failed upload", bundle: .core)

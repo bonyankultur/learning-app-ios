@@ -42,6 +42,9 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     private var validSession: URLSession?
     private let submissionsStatus = FileSubmissionsStatus()
+    /// The `taskID` of a hand-in that is on its way while the system uploads no file of it: before the server has given the address, and
+    /// after the last file, until the server has answered. The page shows the work as on its way then, and nobody can send it a second time.
+    static let handInTaskID = "hand-in"
     private let submissionRetrialState = SubmissionRetrialState()
 
     public let didUploadFile = PassthroughSubject<Result<Void, Error>, Never>()
@@ -104,6 +107,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     public func retry(batchID: String) {
         context.performAndWait {
             let files: [File] = context.fetch(filesPredicate(batchID: batchID))
+            guard !isHandInOnItsWay(files) else { return }
             let nonCompletedFiles = files.filter { $0.id == nil }
             files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(false, for: $0) }
 
@@ -124,12 +128,24 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     open func upload(batch batchID: String, to uploadContext: FileUploadContext, callback: (() -> Void)? = nil) {
         context.performAndWait {
             let files: [File] = context.fetch(filesPredicate(batchID: batchID))
+            guard !isHandInOnItsWay(files) else {
+                callback?()
+                return
+            }
             if case .submission = uploadContext, let file = files.first {
                 SchoolTelemetry.handInStarted(file.handInKind, bytes: files.totalBytes)
             }
             for file in files {
                 upload(file: file, to: uploadContext, callback: callback)
             }
+        }
+    }
+
+    /// Each upload gives a file a new number, so the numbers can not tell that the server gets the same work twice.
+    private func isHandInOnItsWay(_ files: [File]) -> Bool {
+        files.contains { file in
+            guard case .submission? = file.context else { return false }
+            return file.isUploading
         }
     }
 
@@ -165,6 +181,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                 UnsentWorkFolder.shared.setStoppedByLogin(false, for: file)
                 file.id = nil
                 file.bytesSent = 0
+                if case .submission = uploadContext { file.taskID = Self.handInTaskID }
                 try context.save()
                 Analytics.shared.logEvent("submit_fileupload_info", parameters: ["size": file.size])
                 requestFileUpload(fileURL: url,
@@ -278,6 +295,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         let objectID = file.objectID
         context.performAndWait {
             guard let file = try? context.existingObject(with: objectID) as? File else { return }
+            guard !isServerTakingHandIn(of: [file]) else { return }
             let taskID = file.taskID
             let user = file.user
             backgroundSession.getAllTasks { tasks in
@@ -295,6 +313,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         guard let session = environment.currentSession else { return }
         context.performAndWait {
             let files: [File] = context.fetch(predicate(user: File.User(session: session), batchID: batchID))
+            guard !isServerTakingHandIn(of: files) else { return }
             let taskIDs = files.map { $0.taskID }
             backgroundSession.getAllTasks { tasks in
                 for task in tasks where taskIDs.contains(task.taskID) {
@@ -306,6 +325,11 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             try? context.save()
         }
         removeNoticeIfAllHasArrived(of: File.User(session: session))
+    }
+
+    /// The work arrives then, also if its files are gone from the phone. So it can not be deleted any more.
+    private func isServerTakingHandIn(of files: [File]) -> Bool {
+        submissionsStatus.isUploadInProgress(fileIDs: files.compactMap { $0.id })
     }
 
     /**
@@ -355,17 +379,31 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         if let batchID = file.batchID {
             files = context.fetch(predicate(user: user, batchID: batchID))
         }
-        guard files.allSatisfy({ $0.isUploaded }) else { return }
+        guard files.allSatisfy({ $0.isUploaded }) else {
+            // This upload is over. If another file fails, the work must not look like it is on its way because of this one.
+            file.taskID = nil
+            try? context.save()
+            return
+        }
+
+        let fileIDs = files.compactMap { $0.id }
+        let objectIDs = files.map { $0.objectID }
+        for file in files {
+            file.taskID = Self.handInTaskID
+            file.uploadError = nil
+        }
+        try? context.save()
+        submissionsStatus.addTasks(fileIDs: fileIDs)
 
         announceFileUploadStatus(files: files) { [weak self] in
             guard let self else { return }
 
             // Another person can have logged in since the start, and the work must not go out in their name.
             guard let api = self.api(of: user) else {
+                self.submissionsStatus.removeTasks(fileIDs: fileIDs)
                 return self.failAfterLogout(files: files, submittedFile: file)
             }
 
-            let fileIDs = files.compactMap { $0.id }
             let kind = file.handInKind
             let bytes = files.totalBytes
             let submission = CreateSubmissionRequest.Body.Submission(text_comment: comment, group_comment: nil, submission_type: .online_upload, file_ids: fileIDs)
@@ -381,7 +419,6 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                 if expired, let task {
                     return task.cancel()
                 }
-                self.submissionsStatus.addTasks(fileIDs: fileIDs)
                 self.submissionRetrialState.validate(for: requestable)
                 task = api.makeRequest(requestable) { [weak self] response, urlResponse, error in
                     guard let self else {
@@ -414,6 +451,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                         additionalParams: self.submissionRetrialState.params()
                                             .merging([.error: error?.localizedDescription ?? "unknown"], uniquingKeysWith: { $1 })
                                     )
+                                    // This saves the other files too.
+                                    objectIDs.compactMap { self.savedFile($0) }.forEach { $0.taskID = nil }
                                     self.complete(file: file, error: error, step: .submission)
                                     self.submissionRetrialState.report(.failed)
                                     return
@@ -471,7 +510,10 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         )
         let isSaved = context.performAndWait {
             let files = files.filter { savedFile($0.objectID) != nil }
-            files.forEach { $0.uploadError = error.localizedDescription }
+            for file in files {
+                file.uploadError = error.localizedDescription
+                file.taskID = nil
+            }
             return files.contains(submittedFile)
         }
         guard isSaved else { return }

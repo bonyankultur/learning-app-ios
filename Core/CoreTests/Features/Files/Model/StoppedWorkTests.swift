@@ -99,17 +99,13 @@ final class StoppedWorkTests: CoreTestCase {
         LoginSession.add(personOnScreen)
         LoginSession.add(owner)
         show(personOnScreen)
-        let manager = UploadManager(env: environment, identifier: "StoppedWorkTests")
-        manager.process = BackgroundProcess()
-        manager.localNotifications = LocalNotificationsInteractor(notificationCenter: notificationCenter)
+        let manager = makeManager()
         environment.uploadManager = manager
         try addUploadedFile(of: owner)
         let handInTokens = mockServer(refreshToken: "old refresh token")
 
         // WHEN the upload ends, and the login of the owner has ended
-        let task = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
-        task.taskID = "some task"
-        manager.urlSession(manager.backgroundSession, task: task, didCompleteWithError: nil)
+        endUpload(taskID: "some task", in: manager)
         waitUntil(10, shouldFail: true) { files.first?.uploadError != nil }
         // THEN nobody is asked, nothing is handed in and nothing is lost
         XCTAssertNil(router.presented)
@@ -172,7 +168,105 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(uploadManager.stoppedWork(of: currentSession), [])
     }
 
+    // MARK: - One time only
+
+    func test_handIn_whenItIsOnItsWay_shouldNotGoOutAgainAndNotBeDeleted() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, taskID: nil, uploadError: "some error")
+        let handIn = api.mock(makeHandInRequest(), value: .make())
+        handIn.suspend()
+        let address = api.mock(PostFileUploadTargetRequest(
+            context: handInContext,
+            body: .init(name: "name.txt", on_duplicate: .rename, parent_folder_path: nil, size: 42)
+        ))
+        address.suspend()
+
+        // WHEN the app sends the work by itself
+        manager.retry(batchID: "assignment-2")
+        waitUntil(10, shouldFail: true) { handIn.queue.count == 1 }
+        // THEN
+        XCTAssertEqual(files.map(\.isUploading), [true])
+        XCTAssertEqual(files.map(\.uploadError), [nil])
+
+        // WHEN the person sends it too, or deletes it
+        manager.upload(batch: "assignment-2", to: handInContext)
+        manager.retry(batchID: "assignment-2")
+        manager.cancel(batchID: "assignment-2")
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(address.queue.count, 0)
+        XCTAssertEqual(handIn.queue.count, 1)
+        XCTAssertEqual(files.count, 1)
+
+        // WHEN
+        handIn.resume()
+        // THEN
+        waitUntil(10, shouldFail: true) { files.isEmpty }
+    }
+
+    func test_handIn_whenAllUploadsEndTogether_shouldGoOutOnce() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, id: "5", taskID: "task 1")
+        try addUploadedFile(of: currentSession, id: "6", taskID: "task 2")
+        let handIn = api.mock(makeHandInRequest(), value: .make())
+        handIn.suspend()
+
+        endUpload(taskID: "task 1", in: manager)
+        waitUntil(10, shouldFail: true) { handIn.queue.count == 1 }
+        endUpload(taskID: "task 2", in: manager)
+        RunLoop.current.run(until: Date() + 0.5)
+
+        XCTAssertEqual(handIn.queue.count, 1)
+        handIn.resume()
+        waitUntil(10, shouldFail: true) { files.isEmpty }
+    }
+
+    func test_handIn_whenServerRefusesIt_shouldNotLookOnItsWay() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, id: "5", taskID: "task 1")
+        try addUploadedFile(of: currentSession, id: "6", taskID: "task 2")
+        api.mock(makeHandInRequest(), error: NSError.internalError())
+
+        endUpload(taskID: "task 1", in: manager)
+        waitUntil(10, shouldFail: true) { files.contains { $0.uploadError != nil } }
+
+        XCTAssertEqual(files.map(\.isUploading), [false, false])
+    }
+
+    func test_upload_whenAnotherFileHasFailed_shouldNotLookOnItsWay() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, id: "5", taskID: "task 1")
+        try addUploadedFile(of: currentSession, id: nil, taskID: nil, uploadError: "some error")
+
+        endUpload(taskID: "task 1", in: manager)
+
+        XCTAssertEqual(files.map(\.isUploading), [false, false])
+    }
+
     // MARK: - Private helpers
+
+    private let handInContext = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 1)
+
+    private func makeManager() -> UploadManager {
+        let manager = UploadManager(env: environment, identifier: "StoppedWorkTests")
+        manager.process = BackgroundProcess()
+        manager.localNotifications = LocalNotificationsInteractor(notificationCenter: notificationCenter)
+        return manager
+    }
+
+    private func endUpload(taskID: String, in manager: UploadManager) {
+        let task = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
+        task.taskID = taskID
+        manager.urlSession(manager.backgroundSession, task: task, didCompleteWithError: nil)
+    }
+
+    private func makeHandInRequest() -> CreateSubmissionRequest {
+        CreateSubmissionRequest(
+            context: .course("1"),
+            assignmentID: "2",
+            body: .init(submission: .init(text_comment: nil, group_comment: nil, submission_type: .online_upload, file_ids: ["5"]))
+        )
+    }
 
     private var files: [File] {
         databaseClient.refreshAllObjects()
@@ -200,16 +294,22 @@ final class StoppedWorkTests: CoreTestCase {
         )
     }
 
-    private func addUploadedFile(of session: LoginSession) throws {
+    private func addUploadedFile(
+        of session: LoginSession,
+        id: String? = "5",
+        taskID: String? = "some task",
+        uploadError: String? = nil
+    ) throws {
         let file: File = databaseClient.insert()
         file.filename = "name.txt"
         file.batchID = "assignment-2"
-        file.localFileURL = UnsentWorkFolder.shared.uploads.appendingPathComponent("StoppedWorkTests/name.txt")
-        file.id = "5"
-        file.taskID = "some task"
+        file.localFileURL = UnsentWorkFolder.shared.uploads.appendingPathComponent("StoppedWorkTests \(id ?? "")/name.txt")
+        file.id = id
+        file.taskID = taskID
+        file.uploadError = uploadError
         file.createdAt = testData.createdAt
         file.setUser(session: session)
-        file.context = .submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 1)
+        file.context = handInContext
         try databaseClient.save()
         UnsentWorkFolder.shared.setStoppedByLogin(false, for: file)
     }
@@ -218,12 +318,7 @@ final class StoppedWorkTests: CoreTestCase {
     private func mockServer(refreshToken: String) -> () -> [String?] {
         let lock = NSLock()
         var tokens: [String?] = []
-        let handIn = CreateSubmissionRequest(
-            context: .course("1"),
-            assignmentID: "2",
-            body: .init(submission: .init(text_comment: nil, group_comment: nil, submission_type: .online_upload, file_ids: ["5"]))
-        )
-        api.mock(handIn) { request in
+        api.mock(makeHandInRequest()) { request in
             let token = request.value(forHTTPHeaderField: HttpHeader.authorization)
             guard token == "Bearer new token" else {
                 return (nil, HTTPURLResponse(url: .make(), statusCode: 401, httpVersion: nil, headerFields: nil), NSError.internalError())
