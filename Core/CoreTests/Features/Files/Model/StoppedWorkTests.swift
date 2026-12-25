@@ -44,37 +44,58 @@ final class StoppedWorkTests: CoreTestCase {
         let file = File.make()
         file.context = handIn
         file.uploadError = nil
-        XCTAssertEqual(file.failureText, nil)
+        XCTAssertEqual(file.failureText(in: [file]), nil)
 
         // WHEN the file did not arrive
         file.id = nil
         file.localFileURL = URL(fileURLWithPath: "/some name.txt")
         file.uploadError = "some text of the server"
         // THEN
-        XCTAssertEqual(file.failureText, "The file could not be uploaded. It is still here.")
+        XCTAssertEqual(file.failureText(in: [file]), "The file could not be uploaded. It is still here.")
 
         // WHEN the server has the file, but not the hand-in
         file.id = "some id"
         // THEN
-        XCTAssertEqual(file.failureText, "The submission did not arrive. The file is still here.")
+        XCTAssertEqual(file.failureText(in: [file]), "The submission did not arrive. The file is still here.")
+
+        // WHEN there is another file
+        XCTAssertEqual(file.failureText(in: [file, File.make(from: .make(id: "some other id"))]), "The submission did not arrive. The files are still here.")
 
         // WHEN it is a recording
         file.localFileURL = URL(fileURLWithPath: "/some name.m4a")
         // THEN
-        XCTAssertEqual(file.failureText, "The submission did not arrive. The recording is still here.")
+        XCTAssertEqual(file.failureText(in: [file]), "The submission did not arrive. The recording is still here.")
         file.id = nil
-        XCTAssertEqual(file.failureText, "The recording could not be uploaded. It is still here.")
+        XCTAssertEqual(file.failureText(in: [file]), "The recording could not be uploaded. It is still here.")
 
         // WHEN the app gives the file no number, so that it goes out again
         file.uploadError = file.handInFailureText
         // THEN
-        XCTAssertEqual(file.failureText, "The submission did not arrive. The recording is still here.")
+        XCTAssertEqual(file.failureText(in: [file]), "The submission did not arrive. The recording is still here.")
 
         // WHEN the app knows the reason
         for reason in KeptReason.allCases {
             file.uploadError = reason.text
-            XCTAssertEqual(file.failureText, reason.text)
+            XCTAssertEqual(file.failureText(in: [file]), reason.text)
         }
+    }
+
+    func test_keptFiles_shouldHaveOneWordForPageAndCard() {
+        let file = File.make()
+        for (name, text) in [
+            ("name.m4a", "The recording is still here."),
+            ("name.MOV", "The recording is still here."),
+            ("name.pdf", "The file is still here."),
+            ("name.jpg", "The file is still here.")
+        ] {
+            file.localFileURL = URL(fileURLWithPath: "/\(name)")
+            XCTAssertEqual(KeptFiles([file]).stillHereText, text, name)
+            // The copy can be gone, and then only the name is left.
+            file.localFileURL = nil
+            file.filename = name
+            XCTAssertEqual(KeptFiles([file]).stillHereText, text, name)
+        }
+        XCTAssertEqual(KeptFiles([file, file]).stillHereText, "The files are still here.")
     }
 
     // MARK: - Decision

@@ -59,18 +59,53 @@ enum KeptReason: CaseIterable {
     }
 }
 
+/// The word for the files of one work that wait on the phone. The page of the failed work and the card of the assignment use the same.
+public enum KeptFiles {
+    /// Sound or film
+    case recording
+    case file
+    case files
+
+    public init(_ files: [File]) {
+        if files.count > 1 {
+            self = .files
+        } else {
+            self = files.first?.handInKind == .recording ? .recording : .file
+        }
+    }
+
+    public var stillHereText: String {
+        switch self {
+        case .recording: String(localized: "The recording is still here.", bundle: .core)
+        case .file: String(localized: "The file is still here.", bundle: .core)
+        case .files: String(localized: "The files are still here.", bundle: .core)
+        }
+    }
+
+    /// The server has the files, but not the hand-in.
+    var handInFailureText: String {
+        switch self {
+        case .recording: String(localized: "The submission did not arrive. The recording is still here.", bundle: .core)
+        case .file: String(localized: "The submission did not arrive. The file is still here.", bundle: .core)
+        case .files: String(localized: "The submission did not arrive. The files are still here.", bundle: .core)
+        }
+    }
+}
+
 extension File {
 
     /// What a page says about a file that did not arrive. `uploadError` can be the text of the server, in any language and with words that
     /// help nobody, so it never shows as it is.
-    var failureText: String? {
+    /// - parameters:
+    ///   - files: All files of the same work.
+    func failureText(in files: [File]) -> String? {
         guard let uploadError else { return nil }
         if let reason = KeptReason(uploadError: uploadError) { return reason.text }
         // The name stands only beside the file that is missing.
         if let missingFiles { return missingFiles.name == nameOnPhone ? missingFiles.text : missingFiles.countText }
         // Without its number, the file goes out again at the next try. Then only the text knows that the hand-in is missing.
-        if uploadError == handInFailureText { return uploadError }
-        if isUploaded, case .submission? = context { return handInFailureText }
+        if uploadError == handInFailureText { return KeptFiles(files).handInFailureText }
+        if isUploaded, case .submission? = context { return KeptFiles(files).handInFailureText }
         return handInKind == .recording
             ? String(localized: "The recording could not be uploaded. It is still here.", bundle: .core)
             : String(localized: "The file could not be uploaded. It is still here.", bundle: .core)
@@ -79,12 +114,8 @@ extension File {
     /// False if the assignment takes nothing more. The page of the failed work has no button to try again then.
     public var canBeSentAgain: Bool { KeptReason(uploadError: uploadError) != .closedAssignment }
 
-    /// The server has the file, but not the hand-in.
-    var handInFailureText: String {
-        handInKind == .recording
-            ? String(localized: "The submission did not arrive. The recording is still here.", bundle: .core)
-            : String(localized: "The submission did not arrive. The file is still here.", bundle: .core)
-    }
+    /// The database keeps this one, also if there are several files.
+    var handInFailureText: String { KeptFiles([self]).handInFailureText }
 }
 
 extension UploadManager {

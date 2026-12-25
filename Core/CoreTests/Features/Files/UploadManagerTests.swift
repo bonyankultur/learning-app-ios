@@ -227,7 +227,7 @@ class UploadManagerTests: CoreTestCase {
         // THEN
         for file in [file, otherFile] {
             XCTAssertEqual(file.missingFiles, MissingFiles(arrived: 1, sent: 2, name: nil))
-            XCTAssertEqual(file.failureText, "1 of 2 files arrived. All are still here.")
+            XCTAssertEqual(file.failureText(in: [file, otherFile]), "1 of 2 files arrived. All are still here.")
             XCTAssertEqual(file.isUploading, false)
             // So that the next try sends all of them
             XCTAssertEqual(file.id, nil)

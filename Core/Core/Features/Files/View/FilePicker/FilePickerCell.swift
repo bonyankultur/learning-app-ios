@@ -30,6 +30,9 @@ class FilePickerCell: UITableViewCell {
 
     weak var delegate: FilePickerCellDelegate?
 
+    /// All files of the same work. Set it before the file.
+    var filesOfWork: [File] = []
+
     var file: File? {
         didSet {
             backgroundColor = .backgroundLightest
@@ -42,7 +45,7 @@ class FilePickerCell: UITableViewCell {
                 errorIcon.isHidden = false
                 // A round one with an X looks like a button.
                 errorIcon.image = UIImage(systemName: "exclamationmark.triangle.fill")
-                subtitleLabel.text = file?.failureText
+                subtitleLabel.text = file?.failureText(in: filesOfWork)
                 subtitleLabel.numberOfLines = 0
                 subtitleLabel.textColor = .textDanger
             } else {
