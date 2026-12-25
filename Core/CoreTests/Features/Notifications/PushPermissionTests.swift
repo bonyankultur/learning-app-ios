@@ -139,6 +139,44 @@ final class PushPermissionTests: CoreTestCase {
         XCTAssertNil(defaults.object(forKey: PushPermission.firstDayKey))
     }
 
+    // MARK: - Our own question
+
+    func test_show_whenPersonIsStillThere_shouldAsk() {
+        let page = showPage(UIViewController())
+
+        testee.show(.start(.teacher), to: currentSession, triesLeft: 1)
+
+        XCTAssertEqual(page.presentedViewController is UIAlertController, true)
+        page.dismiss(animated: false)
+    }
+
+    func test_show_whenPersonHasLoggedOut_shouldGiveUpWithoutTrace() {
+        let page = showPage(UIViewController())
+
+        // WHEN nobody is logged in
+        environment.currentSession = nil
+        testee.show(.start(.teacher), to: currentSession, triesLeft: 1)
+        // THEN
+        XCTAssertNil(page.presentedViewController)
+
+        // WHEN another person is logged in
+        environment.currentSession = .make(userID: "42")
+        testee.show(.start(.teacher), to: currentSession, triesLeft: 1)
+        // THEN
+        XCTAssertNil(page.presentedViewController)
+
+        // iOS was not asked, so the question can come at the next moment.
+        XCTAssertNil(notificationCenter.authorizationRequestOptions)
+    }
+
+    func test_show_whenLoginPageIsOpen_shouldGiveUp() {
+        let page = showPage(LoginNavigationController.create(loginDelegate: login, app: .student))
+
+        testee.show(.start(.teacher), to: currentSession, triesLeft: 1)
+
+        XCTAssertNil(page.presentedViewController)
+    }
+
     // MARK: - System question
 
     func test_askSystem_shouldRegisterPhoneOnlyAfterYes() {
@@ -164,6 +202,12 @@ final class PushPermissionTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private func showPage(_ page: UIViewController) -> UIViewController {
+        window.rootViewController = page
+        window.layoutIfNeeded()
+        return page
+    }
 
     private func shouldAsk(at moment: PushPermission.Moment) -> Bool? {
         var result: Bool?

@@ -62,9 +62,10 @@ public final class PushPermission {
     public func ask(at moment: Moment) {
         let isTest = SchoolLogin.current?.isPushTest == true
         let moment = isTest && moment == .start(.student) ? .handIn : moment
+        guard let session = AppEnvironment.shared.currentSession else { return }
         shouldAsk(at: moment) { [weak self] shouldAsk in
             guard shouldAsk else { return }
-            DispatchQueue.main.async { self?.show(moment, triesLeft: 10) }
+            DispatchQueue.main.async { self?.show(moment, to: session, triesLeft: 10) }
         }
     }
 
@@ -88,12 +89,12 @@ public final class PushPermission {
     }
 
     /// Another message can be on the screen. The question waits for it, and gives up after a while: there will be a next moment.
-    private func show(_ moment: Moment, triesLeft: Int) {
-        guard let text = moment.text, triesLeft > 0 else { return }
+    func show(_ moment: Moment, to session: LoginSession, triesLeft: Int) {
+        guard let text = moment.text, triesLeft > 0, isStillThere(session) else { return }
         guard let top = AppEnvironment.shared.topViewController,
               !(top is UIAlertController), !top.isBeingPresented, !top.isBeingDismissed
         else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.show(moment, triesLeft: triesLeft - 1) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.show(moment, to: session, triesLeft: triesLeft - 1) }
             return
         }
         let alert = UIAlertController(title: text.title, message: text.message, preferredStyle: .alert)
@@ -101,6 +102,12 @@ public final class PushPermission {
             self?.askSystem()
         })
         top.present(alert, animated: true)
+    }
+
+    /// The person can log out or change user while the question waits. The words are for that person only.
+    private func isStillThere(_ session: LoginSession) -> Bool {
+        let environment = AppEnvironment.shared
+        return environment.currentSession == session && !(environment.window?.rootViewController is LoginNavigationController)
     }
 
     func askSystem() {
