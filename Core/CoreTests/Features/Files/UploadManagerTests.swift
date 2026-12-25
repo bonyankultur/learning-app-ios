@@ -438,6 +438,8 @@ class UploadManagerTests: CoreTestCase {
     }
 
     func testCompleteShouldKeepTheCopyOnlyOfTheFileOfAComment() throws {
+        // With the one ID of the other tests, both copies would be the same file.
+        UUID.reset()
         let batchID = Foundation.UUID().uuidString
         let file = try manager.add(url: url, batchID: batchID)
         file.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
