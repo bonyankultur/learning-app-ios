@@ -974,7 +974,9 @@ final class ComposeMessageViewModel: ObservableObject {
     private func sendToFamilies(_ parameters: MessageParameters, isAnyway: Bool = false) {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
         isSendFailed = true
-        sentContent = content
+        // The last open attempt went to other receivers, also if the content is the same. If that one has arrived, it must not stand for
+        // this message.
+        sentContent = nil
         let deliveries = deliveries ?? families.targets.map { MessageDelivery(target: $0) }
         let familySender = FamilySender(
             deliveries: deliveries,
