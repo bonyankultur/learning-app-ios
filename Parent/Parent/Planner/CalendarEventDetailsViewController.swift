@@ -138,9 +138,8 @@ class CalendarEventDetailsViewController: UIViewController, ColoredNavViewProtoc
         guard let event = events.first else { return }
         if let title = event.contextNameWithClass {
             navigationItem.title = title
-            navigationItem.titleView = titleSubtitleView
-            titleSubtitleView.title = title
             titleSubtitleView.keepsEndOfTitle = true
+            titleSubtitleView.show(title: title, in: navigationItem)
         }
 
         titleLabel.text = event.title

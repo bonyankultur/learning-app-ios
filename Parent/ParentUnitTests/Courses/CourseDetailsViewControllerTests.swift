@@ -64,6 +64,16 @@ class CourseDetailsViewControllerTests: ParentTestCase {
         XCTAssert(router.presented is CoreHostingController<ComposeMessageView>)
     }
 
+    func test_title_shouldHaveWidthWhenTheCourseIsThere() {
+        api.mock(GetCourseRequest(courseID: courseID), value: .make(name: "name 1"))
+
+        render()
+
+        XCTAssertEqual(vc.navigationItem.titleView, vc.titleSubtitleView)
+        XCTAssertEqual(vc.titleSubtitleView.title, "name 1")
+        XCTAssertGreaterThan(vc.titleSubtitleView.frame.width, 0)
+    }
+
     func test_nameInSubject_whenCourseHasMorePages() {
         api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID), default_view: .syllabus, syllabus_body: "body"))
         api.mock(vc.settings, value: .make())
