@@ -200,6 +200,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         // Loading
         scrollView?.isHidden = true
         scrollView?.backgroundColor = .backgroundLightest
+        scrollView?.contentInset.bottom = ActAsUserWindow.roomForButton
         loadingView.color = Brand.shared.primary
         loadingView.startAnimating()
         let refreshControl = UIRefreshControl()
@@ -508,6 +509,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         showDescription(!presenter.descriptionIsHidden())
 
         submitAssignmentButton.isHidden = presenter.submitAssignmentButtonIsHidden()
+        ActAsUserWindow.fixedBottomBarDidChange()
 
         lockedSubheaderWebView.loadHTMLString(presenter.lockExplanation)
         centerLockedIconContainerView()
@@ -611,6 +613,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
                 submitAssignmentButton.alpha = 1
             }
         }
+        ActAsUserWindow.fixedBottomBarDidChange()
     }
 
     private func updateDueDateSections(assignment: Assignment) {
@@ -832,4 +835,8 @@ extension StudentAssignmentDetailsViewController: HandInFaultPage {
         guard assignmentID == self.assignmentID, submittedView?.isHidden == false else { return false }
         return presenter?.onlineUploadState == .failed || presenter?.onlineUploadState == .reSubmissionFailed
     }
+}
+
+extension StudentAssignmentDetailsViewController: FixedBottomBarPage {
+    var fixedBottomBar: UIView? { submitAssignmentButton }
 }

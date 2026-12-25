@@ -60,6 +60,8 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
         XCTAssertEqual(details.itemID, "2")
         XCTAssertFalse(controller.previousButton.isHidden)
         XCTAssertFalse(controller.nextButton.isHidden)
+        XCTAssertEqual(controller.fixedBottomBar, controller.buttonsContainer)
+        XCTAssertEqual(controller.fixedBottomBar?.isHidden, false)
 
         controller.previousButton.sendActions(for: .primaryActionTriggered)
         details = controller.pages.currentPage as! ModuleItemDetailsViewController

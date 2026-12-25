@@ -1,0 +1,142 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+import TestsFoundation
+import XCTest
+
+final class ActAsUserWindowTests: CoreTestCase {
+
+    private static let testData = (
+        barTop: CGFloat(500),
+        higherBarTop: CGFloat(400),
+        gapAndButton: CGFloat(12 + 48)
+    )
+    private lazy var testData = Self.testData
+
+    private var testee: ActAsUserWindow!
+
+    override func setUp() {
+        super.setUp()
+        testee = ActAsUserWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800), loginDelegate: login)
+        environment.currentSession = LoginSession.make(userID: "7").childView(of: .make(id: "42"))
+        environment.window = testee
+    }
+
+    override func tearDown() {
+        testee.isHidden = true
+        testee.rootViewController = nil
+        testee = nil
+        super.tearDown()
+    }
+
+    // MARK: - Place of the button
+
+    func test_button_whenPageHasNoFixedBar_shouldStandAtTheBottom() {
+        show(UIViewController())
+
+        XCTAssertEqual(buttonFrame.maxY, testee.bounds.height - 10)
+        XCTAssertEqual(buttonFrame.maxX, testee.bounds.width - 10)
+    }
+
+    func test_button_whenPageHasFixedBar_shouldStandAboveIt() {
+        let page = BarPage(barTop: testData.barTop)
+        show(UINavigationController(rootViewController: page))
+
+        let barTop = page.bar.convert(page.bar.bounds, to: testee).minY
+        XCTAssertEqual(buttonFrame.minY, barTop - testData.gapAndButton)
+        XCTAssertEqual(buttonFrame.maxX, testee.bounds.width - 10)
+    }
+
+    func test_button_whenPageInsideHasFixedBarToo_shouldStandAboveTheHighest() {
+        let page = BarPage(barTop: testData.barTop)
+        page.loadViewIfNeeded()
+        page.embed(BarPage(barTop: testData.higherBarTop), in: page.view)
+        show(page)
+
+        XCTAssertEqual(buttonFrame.minY, testData.higherBarTop - testData.gapAndButton)
+    }
+
+    func test_button_whenBarGoesAway_shouldGoBackToTheBottom() {
+        let page = BarPage(barTop: testData.barTop)
+        show(page)
+
+        // WHEN the bar is hidden
+        page.bar.isHidden = true
+        ActAsUserWindow.fixedBottomBarDidChange()
+        testee.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(buttonFrame.maxY, testee.bounds.height - 10)
+
+        // WHEN the bar is there again
+        page.bar.isHidden = false
+        ActAsUserWindow.fixedBottomBarDidChange()
+        testee.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(buttonFrame.minY, testData.barTop - testData.gapAndButton)
+
+        // WHEN nobody can see the bar
+        page.bar.alpha = 0
+        ActAsUserWindow.fixedBottomBarDidChange()
+        testee.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(buttonFrame.maxY, testee.bounds.height - 10)
+    }
+
+    // MARK: - Room below the last row
+
+    func test_roomForButton_shouldBeThereOnlyInTheViewOfAnotherPerson() {
+        XCTAssertGreaterThan(ActAsUserWindow.roomForButton, testData.gapAndButton)
+
+        environment.currentSession = .make()
+        XCTAssertEqual(ActAsUserWindow.roomForButton, 0)
+    }
+
+    // MARK: - Private helpers
+
+    private var buttonFrame: CGRect { testee.overlay.buttonContainer.frame }
+
+    private func show(_ page: UIViewController) {
+        testee.rootViewController = page
+        testee.isHidden = false
+        testee.setNeedsLayout()
+        testee.layoutIfNeeded()
+        // The page has its place only now.
+        ActAsUserWindow.fixedBottomBarDidChange()
+        testee.layoutIfNeeded()
+    }
+
+    private final class BarPage: UIViewController, FixedBottomBarPage {
+        let bar = UIView()
+        var fixedBottomBar: UIView? { bar }
+
+        init(barTop: CGFloat) {
+            super.init(nibName: nil, bundle: nil)
+            bar.frame = CGRect(x: 0, y: barTop, width: 400, height: 56)
+        }
+
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.addSubview(bar)
+        }
+    }
+}

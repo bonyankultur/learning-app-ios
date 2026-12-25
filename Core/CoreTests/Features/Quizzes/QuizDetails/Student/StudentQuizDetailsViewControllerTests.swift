@@ -33,6 +33,16 @@ class StudentQuizDetailsViewControllerTests: CoreTestCase {
         ]))
     }
 
+    func test_scrollView_whenAnotherPersonIsShown_shouldLeaveRoomForRoundButton() {
+        environment.currentSession = .make(masquerader: URL(string: "https://some.domain.com/users/7"))
+
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.scrollView.contentInset.bottom, ActAsUserWindow.roomForButton)
+        XCTAssertNotEqual(controller.scrollView.contentInset.bottom, 0)
+        XCTAssertEqual(controller.fixedBottomBar, controller.takeButton)
+    }
+
     func testLayout() {
         let date = DateComponents(calendar: .current, year: 2020, month: 7, day: 20, hour: 9).date!
         let nav = UINavigationController(rootViewController: controller)

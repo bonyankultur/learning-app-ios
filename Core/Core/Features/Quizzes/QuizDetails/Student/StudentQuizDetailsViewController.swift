@@ -106,6 +106,7 @@ public class StudentQuizDetailsViewController: ScreenViewTrackableViewController
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
         scrollView.refreshControl = refreshControl
         scrollView.isHidden = true
+        scrollView.contentInset.bottom = ActAsUserWindow.roomForButton
         takeButton.isHidden = true
 
         NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: .quizRefresh, object: nil)
@@ -216,6 +217,7 @@ public class StudentQuizDetailsViewController: ScreenViewTrackableViewController
         takeButton.setTitle(title, for: .normal)
         takeButton.isHidden = title == nil
         takeButton.makeUnavailableInOfflineMode()
+        ActAsUserWindow.fixedBottomBarDidChange()
 
         if courses.requested && !courses.pending && quizzes.requested && !quizzes.pending && colors.requested && !colors.pending {
             UIAccessibility.post(notification: .screenChanged, argument: view)
@@ -252,4 +254,8 @@ public class StudentQuizDetailsViewController: ScreenViewTrackableViewController
             env.router.route(to: url, from: self, options: .modal(embedInNav: true))
         }
     }
+}
+
+extension StudentQuizDetailsViewController: FixedBottomBarPage {
+    public var fixedBottomBar: UIView? { takeButton }
 }

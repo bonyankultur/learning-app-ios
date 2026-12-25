@@ -549,6 +549,18 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         XCTAssertEqual(viewController.dueSection2?.subHeader.text, nil)
     }
 
+    // MARK: - Round button of a child's view
+
+    func test_scrollView_whenAnotherPersonIsShown_shouldLeaveRoomForRoundButton() {
+        env.currentSession = .make(masquerader: URL(string: "https://some.domain.com/users/7"))
+
+        load()
+
+        XCTAssertEqual(viewController.scrollView?.contentInset.bottom, ActAsUserWindow.roomForButton)
+        XCTAssertNotEqual(viewController.scrollView?.contentInset.bottom, 0)
+        XCTAssertEqual(viewController.fixedBottomBar, viewController.submitAssignmentButton)
+    }
+
     // MARK: - Fault of a hand-in
 
     func test_showsFault_shouldBeTrueOnlyForFailedHandInOfThisAssignment() {

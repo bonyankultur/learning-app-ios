@@ -170,3 +170,7 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
         show(item: next, direction: .forward)
     }
 }
+
+extension ModuleItemSequenceViewController: FixedBottomBarPage {
+    public var fixedBottomBar: UIView? { buttonsContainer }
+}

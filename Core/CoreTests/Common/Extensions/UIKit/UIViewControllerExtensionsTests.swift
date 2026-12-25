@@ -57,6 +57,48 @@ class UIViewControllerExtensionsTests: XCTestCase {
         XCTAssertEqual(vc.topMostViewController(), vc)
     }
 
+    func test_pagesOnScreen_shouldHaveOnlyWhatAPersonCanSee() {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let below = UIViewController()
+        let onTop = UIViewController()
+        let inside = UIViewController()
+        let navigation = UINavigationController()
+        navigation.viewControllers = [below, onTop]
+        let tabs = UITabBarController()
+        tabs.viewControllers = [navigation, UIViewController()]
+        onTop.embed(inside, in: onTop.view)
+
+        // WHEN it is not in a window
+        // THEN
+        XCTAssertEqual(tabs.pagesOnScreen, [tabs])
+
+        // WHEN it is in a window
+        window.rootViewController = tabs
+        window.isHidden = false
+        window.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(tabs.pagesOnScreen, [tabs, navigation, onTop, inside])
+
+        window.isHidden = true
+    }
+
+    func test_pagesOnScreen_whenPagesStandBesideEachOther_shouldHaveOnlyTheCurrentOne() {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let pages = PagesViewController()
+        let page1 = UIViewController()
+        let page2 = UIViewController()
+        window.rootViewController = pages
+        window.isHidden = false
+
+        pages.setCurrentPage(page1)
+        pages.setCurrentPage(page2, direction: .forward)
+
+        XCTAssertEqual(pages.children.contains(page1), true)
+        XCTAssertEqual(pages.pagesOnScreen, [pages, page2])
+
+        window.isHidden = true
+    }
+
     func testEmbed() {
         let parent = UIViewController()
         let child = UIViewController()

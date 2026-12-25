@@ -18,6 +18,11 @@
 
 import UIKit
 
+/// A page with a bar or a button that stays at the bottom while the rest of the page scrolls.
+public protocol FixedBottomBarPage: UIViewController {
+    var fixedBottomBar: UIView? { get }
+}
+
 public class ActAsUserWindow: UIWindow {
     weak var loginDelegate: LoginDelegate?
 
@@ -55,6 +60,17 @@ public class ActAsUserWindow: UIWindow {
 
     required public init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    /// The window does not notice it when a bar inside a page comes, goes or moves, so the page tells it.
+    public static func fixedBottomBarDidChange() {
+        guard let window = AppEnvironment.shared.window as? ActAsUserWindow, window.isActing else { return }
+        window.overlay.setNeedsLayout()
+    }
+
+    /// What a page with a fixed bar adds below its last row, so that the row can scroll free of the round button.
+    public static var roomForButton: CGFloat {
+        AppEnvironment.shared.currentSession?.actAsUserID == nil ? 0 : ActAsUserOverlay.roomForButton
     }
 
     var isActing = false {
@@ -100,6 +116,11 @@ public class ActAsUserWindow: UIWindow {
 }
 
 class ActAsUserOverlay: UIView {
+    private static let buttonSize: CGFloat = 48
+    private static let gapAboveBar: CGFloat = 12
+    /// The button and its gap, and some air, because a bar can lie a little over the end of the scrolling part.
+    static let roomForButton = gapAboveBar + buttonSize + 20
+
     weak var loginDelegate: LoginDelegate?
 
     convenience init(frame: CGRect, loginDelegate: LoginDelegate?) {
@@ -127,8 +148,8 @@ class ActAsUserOverlay: UIView {
         container.backgroundColor = UIColor.backgroundLightest
         container.layer.borderColor = UIColor.borderMasquerade.cgColor
         container.layer.borderWidth = 4
-        container.layer.cornerRadius = 48 / 2
-        container.frame = CGRect(x: bounds.width - 58, y: bounds.height - 58, width: 48, height: 48)
+        container.layer.cornerRadius = Self.buttonSize / 2
+        container.frame = CGRect(x: bounds.width - 58, y: bounds.height - 58, width: Self.buttonSize, height: Self.buttonSize)
 
         avatarView.frame = CGRect(x: 6, y: 6, width: 36, height: 36)
         container.addSubview(avatarView)
@@ -139,12 +160,29 @@ class ActAsUserOverlay: UIView {
         return container
     }()
 
-    var tabBarController: UITabBarController? {
+    private var topPage: UIViewController? {
         var top = window?.rootViewController
-        while let presented = top?.presentedViewController {
+        // The page stays visible behind an alert, so the button must not jump down onto its bar.
+        while let presented = top?.presentedViewController, !(presented is UIAlertController) {
             top = presented
         }
-        return top as? UITabBarController
+        return top
+    }
+
+    var tabBarController: UITabBarController? {
+        topPage as? UITabBarController
+    }
+
+    private var topOfFixedBars: CGFloat? {
+        topPage?.pagesOnScreen.compactMap { topOfFixedBar(on: $0) }.min()
+    }
+
+    private func topOfFixedBar(on page: UIViewController) -> CGFloat? {
+        let navigation = page as? UINavigationController
+        let toolbar: UIView? = navigation?.isToolbarHidden == false ? navigation?.toolbar : nil
+        let fixedBar = (page as? FixedBottomBarPage)?.fixedBottomBar ?? toolbar
+        guard let bar = fixedBar, bar.window != nil, !bar.isHidden, bar.alpha > 0, bar.bounds.height > 0 else { return nil }
+        return bar.convert(bar.bounds, to: self).minY
     }
 
     override func layoutSubviews() {
@@ -157,6 +195,9 @@ class ActAsUserOverlay: UIView {
         let previousY = frame.origin.y
         frame.origin.x = bounds.width - frame.width - 10
         frame.origin.y = bounds.height - frame.height - bottomMargin
+        if let topOfFixedBars {
+            frame.origin.y = min(frame.origin.y, topOfFixedBars - Self.gapAboveBar - frame.height)
+        }
         if previousY != frame.origin.y {
             UIView.animate(withDuration: 0.25) {
                 self.buttonContainer.frame = frame

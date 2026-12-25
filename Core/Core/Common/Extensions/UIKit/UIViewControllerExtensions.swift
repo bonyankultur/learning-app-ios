@@ -136,6 +136,22 @@ extension UIViewController {
         }
     }
 
+    /// This page and the pages inside it that a person can see now.
+    var pagesOnScreen: [UIViewController] {
+        let inside: [UIViewController?]
+        switch self {
+        case let tabs as UITabBarController: inside = [tabs.selectedViewController]
+        case let navigation as UINavigationController: inside = [navigation.topViewController]
+        // The page before this one stays loaded beside it.
+        case let pages as PagesViewController: inside = [pages.currentPage]
+        default: inside = children
+        }
+        return [self] + inside
+            .compactMap { $0 }
+            .filter { $0.viewIfLoaded?.window != nil }
+            .flatMap { $0.pagesOnScreen }
+    }
+
     public func unembed() {
         willMove(toParent: nil)
         removeFromParent()

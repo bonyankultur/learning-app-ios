@@ -46,6 +46,28 @@ open class ScreenViewTrackerViewController: UIViewController {
         guard tracker != nil else { return }
         tracker?.stopTrackingTimeOnViewController()
     }
+
+    // All pages with a fixed bar have this base class, so they need no calls of their own when they come, go or change size.
+
+    override open func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        fixedBottomBarDidChange()
+    }
+
+    override open func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        fixedBottomBarDidChange()
+    }
+
+    override open func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        fixedBottomBarDidChange()
+    }
+
+    private func fixedBottomBarDidChange() {
+        guard self is FixedBottomBarPage else { return }
+        ActAsUserWindow.fixedBottomBarDidChange()
+    }
 }
 
 /// If you need to track a screen time on a table view controller, don't inherit from this class directly. Use `ScreenViewTrackableTableViewController` instead
