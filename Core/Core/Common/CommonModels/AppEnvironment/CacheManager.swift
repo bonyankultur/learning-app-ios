@@ -44,6 +44,8 @@ public class CacheManager {
 
         clear()
         LoginSession.clearAll()
+        // Without the logins, nobody can send it any more.
+        try? FileManager.default.removeItem(at: UnsentWorkFolder.shared.root)
 
         // Also clear documents, which we normally keep around
         clearDirectory(URL.Directories.documents)
@@ -72,7 +74,8 @@ public class CacheManager {
     public static func clearCaches() {
         // The crash package keeps its waiting reports here. Each new version clears the caches at its first start,
         // and without this exception a crash of that first session is lost.
-        clearDirectory(URL.Directories.caches(appGroup: nil), excludingPaths: ["io.sentry", "SentryCrash"])
+        // The database of the unsent work is only here if it could not move to its new place yet.
+        clearDirectory(URL.Directories.caches(appGroup: nil), excludingPaths: ["io.sentry", "SentryCrash"] + UnsentWorkFolder.databaseParts)
         // Without an app group, the caches of the group are the same folder as above, and this would clear the reports too.
         guard let group = Bundle.main.appGroupID(), URL.Directories.sharedContainer(appGroup: group) != nil else { return }
         clearDirectory(URL.Directories.caches(appGroup: group))
@@ -80,7 +83,9 @@ public class CacheManager {
 
     public static func clearLibrary() {
         // The caches are inside this folder, and clearCaches() decides about them.
-        clearDirectory(URL.Directories.library, excludingPaths: ["Caches"])
+        clearDirectory(URL.Directories.library, excludingPaths: ["Caches", "Application Support"])
+        // What a person has not sent yet must live through an update.
+        clearDirectory(URL.Directories.applicationSupport, excludingPaths: [UnsentWorkFolder.shared.root.lastPathComponent])
     }
 
     public static func clearRNAsyncStorage() {
