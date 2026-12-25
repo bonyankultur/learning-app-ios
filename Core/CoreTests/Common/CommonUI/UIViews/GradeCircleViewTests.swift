@@ -166,6 +166,31 @@ class GradeCircleViewTests: CoreTestCase {
         XCTAssertTrue(view.finalGradeLabel.isHidden)
     }
 
+    func testItShowsNoPointsOfLatePenaltyWhenQuantitativeDataEnabled() {
+        Course.make(from: .make(settings: .make(restrict_quantitative_data: true)))
+        let a = Assignment.make(from: .make(grading_type: .letter_grade, points_possible: 10))
+        a.submission = Submission.make(from: .make(
+            entered_grade: "9",
+            entered_score: 9,
+            grade: "A",
+            late: true,
+            points_deducted: 1,
+            score: 8,
+            workflow_state: .graded
+        ))
+
+        view.update(a, submission: a.submission)
+
+        XCTAssertFalse(view.isHidden)
+        XCTAssertTrue(view.originalScoreLabel.isHidden)
+        XCTAssertTrue(view.latePenaltyLabel.isHidden)
+        XCTAssertTrue(view.finalGradeLabel.isHidden)
+        XCTAssertTrue(view.outOfLabel.isHidden)
+        XCTAssertTrue(view.circlePoints.isHidden)
+        XCTAssertFalse(view.displayGrade.isHidden)
+        XCTAssertEqual(view.displayGrade.text, "A")
+    }
+
     func testDisplayGrade() {
         let a = Assignment.make(from: .make(
             grading_type: .points,
@@ -273,7 +298,8 @@ class GradeCircleViewTests: CoreTestCase {
                                                               workflow_state: .graded)
         ))
         view.update(a, submission: a.submission)
-        XCTAssertFalse(view.isHidden)
+        // There is no grade in words or letters.
+        XCTAssertTrue(view.isHidden)
         XCTAssertTrue(view.circlePoints.isHidden)
         XCTAssertTrue(view.circleLabel.isHidden)
         XCTAssertFalse(view.circleComplete.isHidden)

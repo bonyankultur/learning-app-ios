@@ -142,11 +142,14 @@ public class GradeCircleView: UIView {
             displayGrade.isHidden = gradeText.isEmpty || gradeText == "-"
             latePenaltyLabel.isHidden = true
             finalGradeLabel.isHidden = true
+            originalScoreLabel.isHidden = true
             circleComplete.isHidden = false
             circlePoints.isHidden = true
             circleLabel.isHidden = true
             gradeCircle?.progress = 1
             gradeCircle.accessibilityLabel = gradeCircle.accessibilityLabel?.containsNumber == true ? nil : gradeCircle.accessibilityLabel
+            // Without a grade in words or letters, only a tick would be left, and it says nothing.
+            if gradeText.trimmingCharacters(in: CharacterSet(charactersIn: "- ")).isEmpty { isHidden = true }
         }
 
         let shouldCenterDisplayGradeWithCircleGrade = displayGrade.isHidden == false &&
