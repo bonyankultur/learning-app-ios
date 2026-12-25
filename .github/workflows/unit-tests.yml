@@ -1,4 +1,4 @@
-# Runs the unit tests of the shared Core code, or of the Student or Teacher app, on a simulator.
+# Runs the unit tests of the shared Core code, or of the Student, Teacher or Parent part, on a simulator.
 #
 # It is apart from the other runs, because building all test code takes long. Run it before a release, not for
 # each small change.
@@ -10,7 +10,7 @@ on:
       app:
         description: The code to test
         type: choice
-        options: [Core, Student, Teacher]
+        options: [Core, Student, Teacher, Parent]
         default: Core
       only:
         description: Test classes, separated by spaces. Empty runs all.

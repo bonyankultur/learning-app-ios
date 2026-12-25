@@ -12,13 +12,14 @@ This repository is a public, modified copy of `instructure/canvas-ios`. These ru
 
 ## Project Context
 
-- Canvas is a learning management system with multiple iOS and iPadOS apps (Student, Teacher, Parent)
+- Canvas is a learning management system. This copy builds ONE iOS app from it, for students, teachers and parents
 - The Canvas xcworkspace consists of multiple Xcode projects
-- There is a standalone Xcode project for each app (Student, Teacher, Parent)
-- The apps share a common Core project for shared code
-- The Student app includes two experiences, Canvas Academic and Canvas Career
-- Canvas Career has its own project called Horizon
-- The apps are written in Swift and use a mix of UIKit and SwiftUI
+- Our app is the app of the Student project. The role of the person decides the view after the login (`Student/Student/RoleView.swift`)
+- The teacher's and the parent's screens come from the Teacher and Parent projects, as the frameworks TeacherKit and ParentKit. Both projects also still have a separate app target, which we use for their unit tests only
+- All of them share the Core project
+- `Bundle.main` is always the Student app. Ask `AppEnvironment.shared.app` for the role of the person
+- Upstream's career product (the folder Horizon) is not in the workspace and not in our app. Do no work there
+- The code is written in Swift and uses a mix of UIKit and SwiftUI
 - The project follows MVVM (Model-View-ViewModel) architecture pattern
 - The workspace uses SwiftLint for code style and formatting
 - The workspace uses XcodeGen for generating the Xcode project files
@@ -28,11 +29,10 @@ This repository is a public, modified copy of `instructure/canvas-ios`. These ru
 
 The workspace root contains the following key projects:
 
-- **Student App**: `./Student` - Canvas Academic student experience
-- **Teacher App**: `./Teacher` - Teacher experience
-- **Parent App**: `./Parent` - Parent experience
-- **Core**: `./Core` - Shared framework used by all apps
-- **Horizon**: `./Horizon` - Canvas Career (Student app second experience)
+- **Our app**: `./Student` - the app itself and the student's view
+- **TeacherKit**: `./Teacher` - the teacher's view
+- **ParentKit**: `./Parent` - the parent's view
+- **Core**: `./Core` - Shared framework used by all views
 - **Main Workspace**: `./Canvas.xcworkspace`
 
 ### Key Directories
@@ -41,7 +41,6 @@ The workspace root contains the following key projects:
 - **Shared components**: `Core/Core/Common/CommonUI/`
 - **Shared models**: `Core/Core/Common/CommonModels/`
 - **AcademicUI Design System**: `Core/Core/Common/CommonUI/AcademicUI/` — see @Core/Core/Common/CommonUI/AcademicUI/CLAUDE.md for patterns
-- **HorizonUI Design System**: `Horizon/Horizon/Sources/Common/View/`
 
 ## Response Preferences
 
@@ -59,7 +58,7 @@ The workspace root contains the following key projects:
 - When given a ticket identifier (e.g., MBL-12345), use Atlassian MCP server to gather information about the task
 - When given a Figma link, use Figma MCP server to gather design details
 - When building the project prefer using XcodeBuildMCP, instead of invoking xcodebuild from command line
-- When building for test, use the `CITests` scheme
+- When building for test, use the scheme of the part: `Core`, `Student`, `Teacher` or `Parent`. Without a Mac, a person starts the workflow `unit-tests.yml`
 - Use the latest iOS Simulator available
 
 ## Code Style Preferences
@@ -69,7 +68,6 @@ The workspace root contains the following key projects:
 ## Implementation Preferences
 - Follow project's component structure and naming conventions
 - Use existing utility functions and shared components from the Key Directories listed above
-- If working inside the Horizon project, use the HorizonUI Design System to compose new UI components
 - When working on UI inside Core, Student, Parent or Teacher projects, use elements from AcademicUI and CommonUI helpers
 - Ensure the code compiles and runs without errors
 - After creating new files or modifying project settings, run `make sync` to update Xcode projects via XcodeGen

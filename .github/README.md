@@ -5,17 +5,16 @@
 
 # Canvas iOS Apps
 
-- [Student](https://itunes.apple.com/us/app/canvas-student/id480883488?mt=8)
-- [Teacher](https://itunes.apple.com/us/app/canvas-teacher/id1257834464?mt=8)
-- [Parent](https://itunes.apple.com/us/app/canvas-parent/id1097996698?mt=8)
-
+This copy builds one app, from the `Student` project. After the login, the person's role decides the view: student, teacher or
+parent. The teacher's and the parent's screens come from the projects `Teacher` and `Parent`, as the frameworks `TeacherKit` and
+`ParentKit`. `Core` holds the shared code. The folder `Horizon` is upstream's career product and is not in our app.
 
 ## Getting Started on Development
 
 1. Clone the repository
 
 ```sh
-git clone git@github.com:instructure/canvas-ios.git
+git clone "<the address of this repository>" learning-app-ios
 ```
 
 2. Install Homebrew
@@ -120,10 +119,18 @@ We don't do any manual QA of our products. We write code that tests our apps for
 
 ## Using the Canvas Apps
 
-### How to connect to a local canvas instance or a Portal instance
-https://instructure.atlassian.net/wiki/spaces/MOBILE/pages/563937366/Manual+Oauth+Login+Bypassing+mobile+verify
+### How to connect to a Canvas server
 
-If you are connecting to a portal instance you must be connected to the VPN. This requires Full VPN tunnel and not just the typical Employee VPN connection. After you hit connect in the Cisco VPN client to connect to vpn.instructure.com there will be a drop down where you can select Full Tunnel
+The app logs in to one school only. A signed build has the address and the key of that server in its `Info.plist`, see
+`Core/Core/Features/Login/SchoolLogin.swift`. The public code has none, so a build from it shows only the start page.
+
+A debug build takes other values from its launch arguments. In Xcode: `Scheme` > `Edit Scheme` > `Run` > `Arguments`.
+
+```
+-SchoolLogin '<dict><key>host</key><string>HOST</string><key>clientID</key><string>ID</string><key>clientSecret</key><string>KEY</string></dict>'
+```
+
+Do not save these values in a shared scheme, because this repository is public.
 
 ### Generating icons from [instructure.design](https://instructure.design/#iconography)
 
@@ -133,30 +140,17 @@ Most, if not all of the icons used in the Canvas apps can be found in instructur
 yarn build-icons
 ```
 
-### Generating code coverage report
+### Running the unit tests
 
-You can generate code coverage reports with `yarn coverage --scheme <SCHEME>`
+The schemes `Core`, `Student`, `Teacher` and `Parent` hold the tests. In Xcode, choose one and press Command-U.
 
-#### Student
-```bash
-yarn coverage --scheme Student
+On GitHub, start the workflow `Unit tests` by hand. It takes the part to test and, if you want, the names of test classes:
+
+```sh
+gh workflow run unit-tests.yml --ref next -f app=Parent -f only="ParentExperienceTests"
 ```
 
-#### Core
-```bash
-yarn coverage --scheme Core
-```
-
-To run tests first use `yarn test`
-```bash
-yarn test --scheme Core
-```
-
-| Option | Description |
-| ------ | ----------- |
-| scheme  | The scheme to run against  |
-| os  | Specify simulator os. Only available when running tests  |
-
+Without a Mac, `.github/workflows/scan.yml` shows how to check the style and the syntax of the Swift files on Linux.
 
 ## Open Source Licenses Used
 
@@ -185,24 +179,6 @@ GNU Affero General Public License for more details.
 You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
-
-## MDM Configurations
-
-MDM Profile settings are saved in `UserDefaults.standard` and keyed by
-`com.apple.configuration.managed`.
-These logins are added to the list of previous logins on the start screen.
-
-Use our `MDMManager` to observe changes such as managed logins.
-
-You can test this locally with command line arguments.
-
-`Scheme` > `Edit Scheme` > `Run` > `Arguments` > `Arguments Passed on Launch`
-
-```
--com.apple.configuration.managed '<dict><key>enableLogin</key><true/><key>users</key><array><dict><key>host</key><string>canvas.instructure.com</string><key>username</key><string>student</string><key>password</key><string>Canvas2019</string></dict></array></dict>'
-```
-
-Change the `username`, `password`, and `host` to your test credentials. You can also add `host` and `authenticationProvider` strings to the top level dict to skip the "Find my school" screen during login.
 
 ## Xcode Templates
 

@@ -2,12 +2,11 @@
 
 ## Project Context
 
-- Canvas is a learning management system with multiple iOS and iPadOS apps (Student, Teacher, Parent)
+- Canvas is a learning management system. This copy builds ONE iOS app from it, for students, teachers and parents
 - The Canvas xcworkspace consists of multiple Xcode projects
-- There is a standalone Xcode project for each app (Student, Teacher, Parent)
-- The apps share a common Core project for shared code
-- The Student app includes two experiences, Canvas Academic and Canvas Career
-- Canvas Career has its' own project called Horizon
+- Our app is the app of the Student project. The teacher's and the parent's screens come from the frameworks TeacherKit and ParentKit
+- All of them share the Core project. The folder Horizon is not in our app
+- The rules in CLAUDE.md win over this file
 - The apps are written in Swift and use a mix of UIKit and SwiftUI
 - The workspace uses SwiftLint for code style and formatting
 - The workspace uses XcodeGen for generating the Xcode project files 
@@ -34,12 +33,11 @@
 ## Implementation Preferences
 - Follow project's component structure and naming conventions
 - Use existing utility functions and shared components when possible
-- If you are working inside the Horizon project and you are taksed to create a new UI component, check the existing HorizonUI Design System to compose the new component if possible. If needed, create new components in the design system.
 - Ensure the code compiles and runs without errors
 - If you create a new file, ensure you call `make sync` in the terminal so the file is added to the Xcode project
 - When writing tests, make sure the tests pass
 - When you are asked to write tests, ensure they are written in the same manner as existing tests in the project
 
 ## Building and Testing Preferences
-- When you invoke xcodebuild to build for test, use the `CITests` scheme
+- When you invoke xcodebuild to build for test, use the scheme of the part: `Core`, `Student`, `Teacher` or `Parent`
 - When you invoke xcodebuild to build for run or test, use the latest iOS Simulator available

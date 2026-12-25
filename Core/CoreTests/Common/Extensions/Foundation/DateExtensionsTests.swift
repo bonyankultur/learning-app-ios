@@ -73,34 +73,39 @@ class DateExtensionsTests: XCTestCase {
         XCTAssertEqual(a.addMinutes(-1), c)
     }
 
+    // The dates of these tests are made in the time zone of the Mac, because a day starts at another moment in each zone.
+
     func testStartOfMonth() {
-        let a = Date(fromISOString: "2019-12-25T14:24:37Z")!
-        let b = Date(fromISOString: "2019-12-01T07:00:00Z")!
-        XCTAssertEqual(a.startOfMonth(), b)
+        let a = Date.make(year: 2019, month: 12, day: 25, hour: 14, minute: 24, second: 37)
+        XCTAssertEqual(a.startOfMonth(), Date.make(year: 2019, month: 12, day: 1))
     }
 
     func testEndOfMonth() {
-        let a = Date(fromISOString: "2019-12-25T14:24:37Z")!
-        let b = Date(fromISOString: "2019-12-31T07:00:00Z")!
-        XCTAssertEqual(a.endOfMonth(), b)
+        let a = Date.make(year: 2019, month: 12, day: 25, hour: 14, minute: 24, second: 37)
+        XCTAssertEqual(a.endOfMonth(), Date.make(year: 2019, month: 12, day: 31))
     }
 
     func testStartOfWeek() {
-        let a = Date(fromISOString: "2019-12-25T14:24:37Z")!
-        let b = Date(fromISOString: "2019-12-22T07:00:00Z")!
-        XCTAssertEqual(a.startOfWeek(), b)
+        let a = Date.make(year: 2019, month: 12, day: 25, hour: 14, minute: 24, second: 37)
+        XCTAssertEqual(a.startOfWeek(), firstDayOfChristmasWeek)
     }
 
     func testEndOfWeek() {
-        let a = Date(fromISOString: "2019-12-25T14:24:37Z")!
-        let b = Date(fromISOString: "2019-12-29T07:00:00Z")!
-        XCTAssertEqual(a.endOfWeek(), b)
+        let a = Date.make(year: 2019, month: 12, day: 25, hour: 14, minute: 24, second: 37)
+        XCTAssertEqual(a.endOfWeek(), firstDayOfChristmasWeek.addDays(7))
+    }
+
+    /// The week of Wednesday 25 December 2019. In the US it starts on Sunday the 22nd, and in Sweden on Monday the 23rd.
+    private var firstDayOfChristmasWeek: Date {
+        let sunday = 22
+        let wednesday = 4
+        let firstWeekday = Cal.currentCalendar.firstWeekday
+        return Date.make(year: 2019, month: 12, day: sunday + firstWeekday - 1 - (firstWeekday > wednesday ? 7 : 0))
     }
 
     func testStartOfDay() {
-        let a = Date(fromISOString: "2020-02-21T06:59:59Z")!
-        let b = Date(fromISOString: "2020-02-20T07:00:00Z")!
-        XCTAssertEqual(a.startOfDay(), b)
+        let a = Date.make(year: 2020, month: 2, day: 20, hour: 23, minute: 59, second: 59)
+        XCTAssertEqual(a.startOfDay(), Date.make(year: 2020, month: 2, day: 20))
     }
 
     func testAddSeconds() {
