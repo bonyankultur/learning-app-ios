@@ -243,6 +243,19 @@ class OfflineSyncBackgroundTaskTests: CoreTestCase {
         XCTAssertNil(AppEnvironment.shared.sessionOpenedByPerson)
     }
 
+    func test_end_whenPersonHasLoggedOutDuringTheDownload_shouldNotBringTheAccountBack() {
+        let account = LoginSession.make(userID: "id 1")
+        let testee = startDownloadWithoutPerson(lastAccount: account)
+
+        AppEnvironment.shared.userDidLogin(session: account)
+        LoginSession.remove(account)
+        AppEnvironment.shared.userDidLogout(session: account)
+        testee.cancel()
+
+        XCTAssertNil(AppEnvironment.shared.currentSession)
+        XCTAssertNil(AppEnvironment.shared.sessionOnScreen)
+    }
+
     /// The system has started the app, and nobody has opened it yet.
     private func startDownloadWithoutPerson(lastAccount: LoginSession) -> OfflineSyncBackgroundTask {
         LoginSession.clearAll()

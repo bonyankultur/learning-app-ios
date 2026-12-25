@@ -37,14 +37,15 @@ final class ChangeUserViewModel: ObservableObject {
 
     init(env: AppEnvironment, sessions: Set<LoginSession> = LoginSession.sessions) {
         self.env = env
-        self.shown = env.currentSession
+        self.shown = env.sessionOnScreen
         guard let shown else { return }
 
         let parent = shown.isChildView ? shown.original(in: sessions) : shown
         update(parent: parent, children: shown.isChildView ? [shown] : [])
 
         guard let parent else { return }
-        let api = shown.isChildView ? API(parent) : env.api
+        // The nightly download can have the login of another account in `env`.
+        let api = shown.isChildView || env.isBusyForAnotherAccount ? API(parent) : env.api
         subscription = OwnChildrenInteractor(api: api)
             .children()
             .sink { [weak self, api] children in

@@ -63,7 +63,7 @@ struct SideMenuBottomSection: View {
     /// The first one is only the title. One of the others can lead to a new message.
     var shownHelpLinks: [HelpLink] {
         helpLinks.dropFirst().filter { link in
-            link.route.map { env.currentSession?.canOpenPage(at: $0.path) != false } ?? true
+            link.route.map { env.sessionOnScreen?.canOpenPage(at: $0.path) != false } ?? true
         }
     }
 
@@ -94,7 +94,7 @@ struct SideMenuBottomSection: View {
                 .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
             }
 
-            if env.currentSession?.isFakeStudent != true {
+            if env.sessionOnScreen?.isFakeStudent != true {
                 Button {
                     let dashboard = dashboard
                     env.router.dismiss(controller) {
@@ -107,8 +107,8 @@ struct SideMenuBottomSection: View {
                 .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
             }
 
-            if env.currentSession?.actAsUserID != nil {
-                let isFakeStudent = env.currentSession?.isFakeStudent == true
+            if env.sessionOnScreen?.actAsUserID != nil {
+                let isFakeStudent = env.sessionOnScreen?.isFakeStudent == true
                 let leaveText = Text("Leave Student View", bundle: .core)
                 let stopText = Text("Stop Act as User", bundle: .core)
                 let logoutTitleText = isFakeStudent ? leaveText : stopText
@@ -147,7 +147,7 @@ struct SideMenuBottomSection: View {
 
     func handleLogout() {
         UploadManager.shared.isUploading { isUploading in
-            guard let session = self.env.currentSession else { return }
+            guard let session = self.env.sessionOnScreen else { return }
             performUIUpdate {
                 let logoutBlock = {
                     self.env.router.dismiss(controller) {
@@ -166,7 +166,7 @@ struct SideMenuBottomSection: View {
     }
 
     func stopActing() {
-        if let loginDelegate = env.loginDelegate, let session = AppEnvironment.shared.currentSession {
+        if let loginDelegate = env.loginDelegate, let session = AppEnvironment.shared.sessionOnScreen {
             loginDelegate.stopActing(as: session)
         }
     }

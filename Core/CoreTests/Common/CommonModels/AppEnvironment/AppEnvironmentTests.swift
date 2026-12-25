@@ -43,6 +43,32 @@ class AppEnvironmentTests: CoreTestCase {
         XCTAssertNil(env.currentSession)
     }
 
+    func test_sessionOnScreen_whenAnotherAccountWorksInTheBackground_shouldBeThePersonWhoHasOpenedTheApp() {
+        let person = LoginSession.make(userID: "id 1")
+        let otherAccount = LoginSession.make(userID: "id 2")
+        let testee = AppEnvironment()
+
+        // WHEN nobody has opened the app
+        testee.userDidLogin(session: otherAccount, isSilent: true)
+        // THEN
+        XCTAssertEqual(testee.sessionOnScreen, nil)
+        XCTAssertEqual(testee.isBusyForAnotherAccount, false)
+
+        // WHEN
+        testee.userDidLogin(session: person)
+        testee.userDidLogin(session: otherAccount, isSilent: true)
+        // THEN
+        XCTAssertEqual(testee.sessionOnScreen, person)
+        XCTAssertEqual(testee.isBusyForAnotherAccount, true)
+
+        // WHEN the person logs out
+        testee.userDidLogout(session: person)
+        // THEN the other account stays
+        XCTAssertEqual(testee.currentSession, otherAccount)
+        XCTAssertEqual(testee.sessionOnScreen, nil)
+        XCTAssertEqual(testee.isBusyForAnotherAccount, false)
+    }
+
     func test_keptForPerson_shouldGoWithThePerson() {
         let env = AppEnvironment()
         let person = LoginSession.make(accessToken: "token", userID: "42")

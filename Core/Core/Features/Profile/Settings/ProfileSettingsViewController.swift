@@ -39,7 +39,7 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
         get {
             let saved = LandingPage(rawValue: env.userDefaults?.landingPath ?? "/") ?? .dashboard
             // Without the messages, such a view starts with its first page.
-            return env.currentSession?.canOpenPage(at: saved.rawValue) == false ? .dashboard : saved
+            return env.sessionOnScreen?.canOpenPage(at: saved.rawValue) == false ? .dashboard : saved
         }
         set { env.userDefaults?.landingPath = newValue.rawValue }
     }
@@ -229,7 +229,7 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
             }
             var sections: [Section] = [preferencesSection]
 
-            if showInboxSignatureSettings, env.currentSession?.hasMessages != false {
+            if showInboxSignatureSettings, env.sessionOnScreen?.hasMessages != false {
                 sections.append(inboxSignatureSettingsSection)
             }
 
@@ -697,6 +697,6 @@ private enum LandingPage: String, OptionItemIdentifiable {
         let cases: [LandingPage] = AppEnvironment.shared.app == .teacher
             ? [ .dashboard, .todo, .inbox ]
             : [ .dashboard, .calendar, .todo, .notifications, .inbox ]
-        return cases.filter { AppEnvironment.shared.currentSession?.canOpenPage(at: $0.rawValue) != false }
+        return cases.filter { AppEnvironment.shared.sessionOnScreen?.canOpenPage(at: $0.rawValue) != false }
     }
 }
