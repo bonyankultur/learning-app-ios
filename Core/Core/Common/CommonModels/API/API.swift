@@ -48,7 +48,8 @@ public class API {
                 return nil
             }
 
-            let request = try requestable.urlRequest(relativeTo: baseURL, accessToken: loginSession?.accessToken, actAsUserID: loginSession?.actAsUserID)
+            let sentToken = loginSession?.accessToken
+            let request = try requestable.urlRequest(relativeTo: baseURL, accessToken: sentToken, actAsUserID: loginSession?.actAsUserID)
             let record = SchoolTelemetry.request(request)
             #if TEST_MENU
             let ownServer = loginSession?.baseURL ?? SchoolLogin.current?.baseURL
@@ -61,6 +62,12 @@ public class API {
                 #endif
                 if response?.isUnauthorized == true, refreshToken {
                     if let self {
+                        // Another request got a new token while this one was on its way. The server ends a token as soon as there is a
+                        // newer one, so one more renewal would refuse the requests that already use the new token.
+                        if sentToken != loginSession?.accessToken {
+                            makeRequest(requestable, callback: callback)
+                            return
+                        }
                         if refreshTokenInteractor.isTokenRefreshInProgress() == false {
                             refreshTokenInteractor.refreshToken()
                         }

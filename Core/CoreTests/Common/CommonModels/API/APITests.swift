@@ -273,6 +273,51 @@ class APITests: XCTestCase {
         Clock.reset()
     }
 
+    func test_makeRequest_whenTokenWasRenewedOnItsWay_shouldBeSentAgainWithoutAnotherRenewal() {
+        API.resetMocks()
+        let session = LoginSession.make(
+            accessToken: "expired-token",
+            refreshToken: "refresh-token",
+            clientID: "client-id",
+            clientSecret: "client-secret"
+        )
+        api.loginSession = session
+        var renewals = 0
+        api.mock(
+            PostLoginOAuthRequest(
+                client: APIVerifyClient(
+                    authorized: true,
+                    base_url: api.baseURL,
+                    client_id: "client-id",
+                    client_secret: "client-secret"
+                ),
+                refreshToken: "refresh-token"
+            )
+        ) { _ in
+            renewals += 1
+            return (.make(accessToken: "newest-token"), nil, nil)
+        }
+        let url = URL(string: "https://canvas.instructure.com/api/v1/courses")!
+        let slowRequest = api.mock(withData: url) { request in
+            let isExpired = request.value(forHTTPHeaderField: HttpHeader.authorization)?.contains("expired-token") == true
+            return (nil, HTTPURLResponse(url: url, statusCode: isExpired ? 401 : 200, httpVersion: nil, headerFields: nil), nil)
+        }
+        slowRequest.suspend()
+        var statusCode: Int?
+        api.makeRequest(url) { _, response, _ in
+            statusCode = (response as? HTTPURLResponse)?.statusCode
+        }
+
+        // WHEN another request has renewed the token before the answer comes
+        api.loginSession = session.refresh(accessToken: "new-token", expiresAt: nil)
+        slowRequest.resume()
+
+        // THEN
+        XCTAssertEqual(renewals, 0)
+        XCTAssertEqual(statusCode, 200)
+        XCTAssertEqual(api.loginSession?.accessToken, "new-token")
+    }
+
     func testRefreshTokenNotCurrentSession() {
         API.resetMocks()
         AppEnvironment.shared.currentSession = LoginSession.make(
