@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import CoreData
 import XCTest
 @testable import Core
 
@@ -62,6 +63,42 @@ class CacheManagerTests: CoreTestCase {
         XCTAssertNil(UserDefaults.standard.dictionaryRepresentation()["reset_cache_on_next_launch"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: doc.path))
         XCTAssert(LoginSession.sessions.isEmpty)
+    }
+
+    /// The app opens the database before this. If its file went, nothing could be saved until the next start.
+    func test_resetAppIfNecessary_shouldEmptyTheOpenDatabaseAndKeepItsFile() throws {
+        UserDefaults.standard.setValue(true, forKey: "reset_cache_on_next_launch")
+        let container = NSPersistentContainer.shared
+        UnsentWorkFolder.shared.removeAll(in: container)
+        let unsentWork = write("some work", in: UnsentWorkFolder.shared.uploads.appendingPathComponent("CacheManagerTests"))
+        try saveFile(in: container)
+        XCTAssertEqual(numberOfFiles(in: container), 1)
+
+        CacheManager.resetAppIfNecessary()
+
+        XCTAssertEqual(numberOfFiles(in: container), 0)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: unsentWork.path), false)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: UnsentWorkFolder.shared.database.path), true)
+
+        // WHEN a new file is added
+        try saveFile(in: container)
+        // THEN
+        XCTAssertEqual(numberOfFiles(in: container), 1)
+        UnsentWorkFolder.shared.removeAll(in: container)
+    }
+
+    private func saveFile(in container: NSPersistentContainer) throws {
+        let context = container.newBackgroundContext()
+        try context.performAndWait {
+            let file: File = context.insert()
+            file.filename = "some name"
+            try context.save()
+        }
+    }
+
+    private func numberOfFiles(in container: NSPersistentContainer) -> Int {
+        let context = container.newBackgroundContext()
+        return context.performAndWait { (context.fetch() as [File]).count }
     }
 
     func testClearNoNeeded() {
@@ -128,7 +165,7 @@ class CacheManagerTests: CoreTestCase {
         }
         let cache = write("some cache", in: URL.Directories.caches)
 
-        CacheManager.clear(unsentWork: folder)
+        CacheManager.clear { _ = folder.prepareDatabase() }
 
         for part in UnsentWorkFolder.databaseParts {
             let newURL = folder.database.deletingLastPathComponent().appendingPathComponent(part)

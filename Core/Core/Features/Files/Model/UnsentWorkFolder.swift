@@ -416,6 +416,27 @@ struct UnsentWorkFolder {
         try root.setResourceValues(values)
     }
 
+    /// Takes away the work of all accounts and empties the database.
+    ///
+    /// The app opens the database before it cleans, so the file of the database stays. Without it, nothing could be saved until the next
+    /// start, also no new hand-in.
+    func removeAll(in container: NSPersistentContainer) {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        for url in urls where url.lastPathComponent != databaseFolder.lastPathComponent {
+            try? FileManager.default.removeItem(at: url)
+        }
+
+        let context = container.newBackgroundContext()
+        context.performAndWait {
+            for name in container.managedObjectModel.entities.compactMap(\.name) {
+                let objects = (try? context.fetch(NSFetchRequest<NSManagedObject>(entityName: name))) ?? []
+                guard !objects.isEmpty else { continue }
+                context.delete(objects)
+                if (try? context.save()) == nil { context.rollback() }
+            }
+        }
+    }
+
     // MARK: - Address in the database
 
     /// The path of the app's folder can change with an update. So the database gets only the part of the path inside this folder.
