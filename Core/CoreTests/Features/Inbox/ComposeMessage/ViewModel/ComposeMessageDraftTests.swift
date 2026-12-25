@@ -781,6 +781,20 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.parameters?.recipientIDs, ["2", "5"])
     }
 
+    func test_group_whenAPupilHasJoinedAfterAnOlderTry_shouldNotTakeTheOlderOneForThisMessage() {
+        openPageOfTeacherWithAGroup(of: ["2"])
+        sendWithoutAnAnswer()
+
+        // WHEN the group is the same receiver, but has one more family
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["2", "3"])
+        sendAgainWithoutANetwork()
+
+        // THEN
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+        assertDraftStaysWhenTheOlderOneHasArrived()
+        assertDraftGoesTo([["2"], ["3"]])
+    }
+
     private func sendWithoutAnAnswer() {
         testee.didTapSend.accept(WeakViewController())
         interactor.answer(URLError(.timedOut))
@@ -818,6 +832,8 @@ final class ComposeMessageDraftTests: CoreTestCase {
         }
         XCTAssertEqual(interactor.sendCount, receiverIDs.count)
         XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
     func test_group_shouldBeReadAgainBeforeTheMessageGoesOut() {
         openPageOfTeacherWithAGroup(of: ["2", "3"])
 
