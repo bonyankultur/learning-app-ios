@@ -462,7 +462,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     private func assignmentName(id: String) -> String? {
         let context = environment.database.newBackgroundContext()
         return context.performAndWait {
-            let assignment: Assignment? = context.first(where: #keyPath(Assignment.id), equals: id)
+            let assignment: Assignment? = context.first(where: (\Assignment.id).string, equals: id)
             return assignment?.name
         }
     }
