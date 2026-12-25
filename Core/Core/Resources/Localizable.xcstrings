@@ -186967,6 +186967,16 @@
         }
       }
     },
+    "Guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vårdnadshavare"
+          }
+        }
+      }
+    },
     "Guardians do not get messages to a group." : {
       "localizations" : {
         "sv" : {
