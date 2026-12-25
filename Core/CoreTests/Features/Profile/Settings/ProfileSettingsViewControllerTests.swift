@@ -124,6 +124,39 @@ class ProfileSettingsViewControllerTests: CoreTestCase {
         XCTAssertEqual(mockInteractor.switchExperienceParam, .careerLearner)
     }
 
+    func testLoadErrorShouldStandWhereRowsAreMissing() {
+        api.mock(vc.profile, value: APIProfile.make())
+        api.mock(vc.channels, error: NSError.instructureError("some error"))
+        api.mock(GetAccountTermsOfServiceRequest(), value: .make())
+
+        // WHEN
+        load()
+        // THEN the rows of the phone itself are there too
+        waitUntil(5) { hasLoadErrorRow }
+        XCTAssertEqual(isCellExists(title: "Landing Page", section: 0), true)
+        XCTAssertEqual(isCellExists(title: "About", section: 0), true)
+
+        // WHEN the next try gives a good answer
+        api.mock(vc.channels, value: [ .make(address: "a", id: ID(1), position: 1, type: .email, workflow_state: .active) ])
+        vc.refresh(sender: self)
+        // THEN
+        waitUntil(5) { !hasLoadErrorRow }
+        XCTAssertEqual(isCellExists(title: "Email Notifications", section: 0), true)
+
+        // WHEN it is not known if the student can pair with a parent
+        api.mock(GetAccountTermsOfServiceRequest(), error: NSError.instructureError("some error"))
+        vc.refresh(sender: self)
+        // THEN
+        waitUntil(5) { hasLoadErrorRow }
+    }
+
+    private var hasLoadErrorRow: Bool {
+        guard vc.tableView.numberOfSections > 0 else { return false }
+        return (0 ..< vc.tableView.numberOfRows(inSection: 0)).contains { row in
+            vc.tableView(vc.tableView, cellForRowAt: IndexPath(row: row, section: 0)).contentConfiguration != nil
+        }
+    }
+
     func testRender() {
         let channels = [
             APICommunicationChannel.make(address: "a", id: ID(1), position: 1, type: .email, workflow_state: .active),

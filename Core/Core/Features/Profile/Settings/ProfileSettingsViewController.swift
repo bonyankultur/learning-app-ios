@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import SwiftUI
 import UIKit
 import Combine
 
@@ -26,7 +27,8 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
     private var sections: [Section] = []
     private var onElementaryViewToggleChanged: (() -> Void)?
     private var showInboxSignatureSettings = false
-    private var isInboxSignatureEnabled = false
+    /// Nil until the server has told it.
+    private var isInboxSignatureEnabled: Bool?
     private var isAnalyticsConsentRequired: Bool = false
     private var offlineModeInteractor = OfflineModeAssembly.make()
     private lazy var inboxSettingsInteractor = InboxSettingsInteractorLive(environment: env)
@@ -56,6 +58,12 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
         }
     }
     private var termsOfServiceRequest: APITask?
+    private var didFailToLoadPairing = false
+    /// The other rows of this page do not come from the server, so they stay, and the error stands where the missing rows would be.
+    private var hasMissingRows: Bool {
+        guard !offlineModeInteractor.isOfflineModeEnabled() else { return false }
+        return channels.hasOnlyError || didFailToLoadPairing || (env.app == .student && profile.hasOnlyError)
+    }
 
     private var channelTypeRows: [Row]?
 
@@ -254,9 +262,11 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
     }
 
     private var inboxSignatureSettingsSection: Section {
-        let detailLabel = isInboxSignatureEnabled
-            ? String(localized: "Enabled", bundle: .core)
-            : String(localized: "Not set", bundle: .core)
+        let detailLabel = isInboxSignatureEnabled.map { isEnabled in
+            isEnabled
+                ? String(localized: "Enabled", bundle: .core)
+                : String(localized: "Not set", bundle: .core)
+        }
 
         return Section(String(localized: "Inbox", bundle: .core), rows: [
                 Row(String(localized: "Inbox Signature", bundle: .core),
@@ -288,6 +298,10 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
                 self?.env.loginDelegate?.openExternalURL(url)
             }
             rows.append(contentsOf: [row])
+        }
+
+        if hasMissingRows {
+            rows.append(LoadErrorRow { [weak self] in self?.refresh(sender: self) })
         }
 
         rows.append(contentsOf: aboutRow)
@@ -419,13 +433,14 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
 
     private func refreshTermsOfService() {
         if AppEnvironment.shared.app == .teacher {
+            didFailToLoadPairing = false
             if isPairingWithObserverAllowed {
                 isPairingWithObserverAllowed = false
             }
             return
         }
 
-        termsOfServiceRequest = env.api.makeRequest(GetAccountTermsOfServiceRequest()) { [weak self] response, _, _ in
+        termsOfServiceRequest = env.api.makeRequest(GetAccountTermsOfServiceRequest()) { [weak self] response, _, error in
             self?.termsOfServiceRequest = nil
             let isPairingAllowed: Bool
 
@@ -436,7 +451,10 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
             }
 
             performUIUpdate {
-                self?.isPairingWithObserverAllowed = isPairingAllowed
+                guard let self else { return }
+                // A row that is there already stays, because the last good answer is better than none.
+                self.didFailToLoadPairing = error != nil && !self.isPairingWithObserverAllowed
+                self.isPairingWithObserverAllowed = error == nil ? isPairingAllowed : self.isPairingWithObserverAllowed
             }
         }
     }
@@ -530,6 +548,15 @@ extension ProfileSettingsViewController: UITableViewDataSource, UITableViewDeleg
             let isAvailable = !offlineModeInteractor.isOfflineModeEnabled() || switchRow.isSupportedOffline
             cell.contentView.alpha = isAvailable ? 1 : 0.5
             return cell
+        } else if let errorRow = row as? LoadErrorRow {
+            let cell = UITableViewCell()
+            cell.backgroundColor = .backgroundLightest
+            cell.selectionStyle = .none
+            cell.contentConfiguration = UIHostingConfiguration {
+                AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: errorRow.reload)
+                    .frame(maxWidth: .infinity)
+            }
+            return cell
         }
 
         return UITableViewCell()
@@ -595,6 +622,10 @@ private struct Row {
         self.accessibilityTraits = accessibilityTraits
         self.onSelect = onSelect
     }
+}
+
+private struct LoadErrorRow {
+    let reload: () -> Void
 }
 
 private class Switch {
