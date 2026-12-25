@@ -63,6 +63,10 @@ public class UploadFileComment {
 
     public func fetch(_ callback: @escaping (SubmissionComment?, Error?) -> Void) {
         self.callback = callback
+        guard !AppEnvironment.shared.isBusyForAnotherAccount else {
+            env.uploadManager.postponeComment(batchID: batchID, context: uploadContext)
+            return callback(nil, UnsentComment.notPossibleNow)
+        }
         isRetry = env.uploadManager.prepareCommentForRetry(batchID: batchID)
         files = env.uploadManager.subscribe(batchID: batchID) {
             guard let files = self.files, !files.isEmpty else { return }

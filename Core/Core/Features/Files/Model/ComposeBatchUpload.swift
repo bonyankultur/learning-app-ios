@@ -39,12 +39,12 @@ extension UploadManager {
     }
 
     /**
-     Creates a CoreData `File` in the database, assigns the given `url` to it and updates its size. If there's an active session then assigns a user object to the file.
+     Creates a CoreData `File` in the database, assigns the given `url` to it and updates its size. The file belongs to the person on the screen.
      */
     @discardableResult
     @objc
     public func add(url: URL, batchID: String) throws -> File {
-        try add(url: url, batchID: batchID, of: environment.currentSession)
+        try add(url: url, batchID: batchID, of: environment.sessionOnScreen)
     }
 
     /// - parameters:

@@ -121,6 +121,8 @@ class SubmissionCommentsViewController: UIViewController, ErrorViewController {
 
     @IBAction func addCommentButtonPressed(_ sender: UIButton) {
         guard let text = addCommentTextView.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+        // The text stays in the field, so that the person can send it later.
+        guard !AppEnvironment.shared.isBusyForAnotherAccount else { return showError(UnsentComment.notPossibleNow) }
         presenter?.addComment(text: text)
         addCommentTextView.text = ""
         textViewDidChange(addCommentTextView)

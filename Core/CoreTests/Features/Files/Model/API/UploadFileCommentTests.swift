@@ -112,6 +112,31 @@ class UploadFileCommentTests: CoreTestCase {
         wait(for: [called], timeout: 1)
     }
 
+    func test_fetch_whenNightlyDownloadIsRunning_shouldKeepTheCommentForThePersonOnTheScreen() throws {
+        let otherAccount = LoginSession.make(userID: "some other id")
+        environment.userDidLogin(session: currentSession)
+        environment.userDidLogin(session: otherAccount, isSilent: true)
+        let url = URL.Directories.temporary.appendingPathComponent("UploadFileCommentTests.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        try environment.uploadManager.add(url: url, batchID: "5")
+
+        // WHEN
+        upload.fetch(upload.callback)
+        // THEN
+        XCTAssertEqual(error?.localizedDescription, "This is not possible right now. Try again in a while.")
+        XCTAssertEqual((environment.uploadManager as? MockUploadManager)?.uploadWasCalled, false)
+        XCTAssertEqual(unsentComments, [])
+
+        // WHEN the download has ended
+        environment.userDidLogin(session: currentSession)
+        // THEN
+        XCTAssertEqual(unsentComments, [UnsentComment(batchID: "5", attempt: nil)])
+    }
+
+    private var unsentComments: [UnsentComment] {
+        environment.uploadManager.unsentComments(courseID: "1", assignmentID: "2", userID: "3")
+    }
+
     func testFailureOfLastRequestShouldRemovePlaceholderAndAllowRetry() throws {
         let context = UploadManager.shared.viewContext
         let file = File.make(batchID: "5", removeID: true, session: currentSession, in: context)

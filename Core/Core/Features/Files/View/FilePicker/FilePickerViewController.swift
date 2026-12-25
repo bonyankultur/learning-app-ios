@@ -107,8 +107,12 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     /// The file that is open to look at or to play
     private var openedFile: URL?
 
-    public lazy var files = env.uploadManager.subscribe(batchID: batchID) { [weak self] in
-        self?.update()
+    public lazy var files: UploadManager.Store = subscribeToFiles()
+
+    private func subscribeToFiles() -> UploadManager.Store {
+        let handler: UploadManager.Store.EventHandler = { [weak self] in self?.update() }
+        guard let owner else { return env.uploadManager.subscribe(batchID: batchID, eventHandler: handler) }
+        return env.uploadManager.subscribe(batchID: batchID, of: owner, eventHandler: handler)
     }
 
     public static func create(
@@ -118,7 +122,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     ) -> FilePickerViewController {
         let controller = loadFromStoryboard()
         controller.env = env
-        controller.owner = env.currentSession
+        controller.owner = env.sessionOnScreen
         controller.batchID = batchID
         controller.avPermissionViewModel = AVPermissionViewModel(interactor: avPermissionInteractor, env: env)
         return controller

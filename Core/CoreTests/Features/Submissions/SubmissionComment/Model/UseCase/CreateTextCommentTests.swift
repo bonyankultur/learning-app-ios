@@ -49,6 +49,17 @@ class CreateTextCommentTests: CoreTestCase {
         XCTAssert(create.env === environment)
     }
 
+    func test_fetch_whenNightlyDownloadIsRunning_shouldNotSendItForTheOtherAccount() {
+        environment.userDidLogin(session: currentSession)
+        environment.userDidLogin(session: .make(userID: "some other id"), isSilent: true)
+
+        create.fetch(create.callback)
+
+        XCTAssertEqual(error?.localizedDescription, "This is not possible right now. Try again in a while.")
+        XCTAssertNil(create.placeholderID)
+        XCTAssertNil(create.task)
+    }
+
     func testSavePlaceholderError() {
         environment.currentSession = nil
         create.savePlaceholder()

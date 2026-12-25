@@ -28,6 +28,10 @@ extension Notification.Name {
 public struct UnsentComment: Equatable {
     public static var title: String { String(localized: "A comment with a file was not sent.", bundle: .core) }
     public static var retryTitle: String { String(localized: "Retry", bundle: .core) }
+    /// For a comment that can not go out while the nightly download works for another account.
+    public static var notPossibleNow: Error {
+        NSError.instructureError(String(localized: "This is not possible right now. Try again in a while.", bundle: .core))
+    }
 
     public let batchID: String
     public let attempt: Int?
@@ -79,6 +83,17 @@ extension UploadManager {
             let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
             files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(true, for: $0) }
         }
+    }
+
+    /// Keeps a comment that can not go out now. Its page shows it with the button to try again.
+    func postponeComment(batchID: String, context uploadContext: FileUploadContext) {
+        let context = database.newBackgroundContext()
+        context.performAndWait {
+            let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+            files.forEach { $0.context = uploadContext }
+            try? context.save()
+        }
+        markCommentAsUnsent(batchID: batchID, error: UnsentComment.notPossibleNow)
     }
 
     /// The server has the comment, so the phone forgets it.
