@@ -113,24 +113,8 @@ public struct InboxMessageView: View {
     @ViewBuilder
     private var draftState: some View {
         if let state = model.draftState {
-            HStack(spacing: 4) {
-                if color(of: state) == .textDanger {
-                    Image.warningBorderlessSolid
-                        .scaledIcon(size: 16)
-                }
-                Text(state.title)
-                    .font(.semibold14)
-            }
-            .foregroundStyle(color(of: state))
-            .accessibilityIdentifier("Conversation.\(model.id).draftState")
-        }
-    }
-
-    private func color(of state: InboxMessageListItemViewModel.DraftState) -> Color {
-        switch state {
-        case .draft: .textDarkest
-        case .waiting, .maybeSent, .sending: .textDark
-        case .notSent, .partlySent: .textDanger
+            DraftStateLabel(state: state)
+                .accessibilityIdentifier("Conversation.\(model.id).draftState")
         }
     }
 
@@ -169,6 +153,31 @@ public struct InboxMessageView: View {
                     .padding(.top, 13)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+/// How far a message is that waits on this phone. The list and the conversation show it in the same way.
+struct DraftStateLabel: View {
+    let state: InboxMessageListItemViewModel.DraftState
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if color == .textDanger {
+                Image.warningBorderlessSolid
+                    .scaledIcon(size: 16)
+            }
+            Text(state.title)
+                .font(.semibold14)
+        }
+        .foregroundStyle(color)
+    }
+
+    private var color: Color {
+        switch state {
+        case .draft: .textDarkest
+        case .waiting, .maybeSent, .sending: .textDark
+        case .notSent, .partlySent: .textDanger
         }
     }
 }

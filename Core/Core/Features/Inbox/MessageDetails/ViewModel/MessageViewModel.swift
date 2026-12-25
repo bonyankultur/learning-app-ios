@@ -32,6 +32,8 @@ public class MessageViewModel: Identifiable {
     public let conversationMessage: ConversationMessage?
     /// The messages of another conversation that this one forwards, the oldest first.
     let forwarded: [MessageViewModel]
+    /// Set for an answer that did not go out. It stands in place of the date.
+    var failedState: InboxMessageListItemViewModel.DraftState?
 
     private let router: Router
     public var controller: WeakViewController?

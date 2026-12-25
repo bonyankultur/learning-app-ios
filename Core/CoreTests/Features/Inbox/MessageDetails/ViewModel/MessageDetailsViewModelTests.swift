@@ -171,6 +171,7 @@ class MessageDetailsViewModelTests: CoreTestCase {
         // THEN
         XCTAssertEqual(message.body, "some answer")
         XCTAssertEqual(message.date, "Not Sent")
+        XCTAssertEqual(message.failedState, .notSent)
         XCTAssertEqual(message.avatarName, "own name")
         XCTAssertEqual(message.author, "own name to name 2")
 
