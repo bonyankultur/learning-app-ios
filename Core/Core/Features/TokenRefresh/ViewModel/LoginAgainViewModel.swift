@@ -62,9 +62,12 @@ class LoginAgainViewModel {
                     message: message(owner: owner, wrongPerson: wrongPerson),
                     preferredStyle: .alert
                 )
-                alert.addAction(AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
+                let logIn = AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
                     promise(.success)
-                })
+                }
+                alert.addAction(logIn)
+                // The main way, so iOS fills it with the colour of the school, see `updateTintAppearance`.
+                alert.preferredAction = logIn
                 if let wrongPerson {
                     // Without the right login, the account of the owner leaves the phone.
                     alert.addAction(AlertAction(logoutTitle(owner: owner, wrongPerson: wrongPerson), style: .destructive) { _ in
