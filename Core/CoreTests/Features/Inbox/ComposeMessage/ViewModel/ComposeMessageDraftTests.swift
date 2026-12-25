@@ -890,6 +890,19 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
     }
 
+    func test_group_whenAnEarlierTryCanHaveArrived_shouldNotSayThatNothingWasSent() {
+        openPageOfTeacherWithAGroup(of: ["2"])
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        XCTAssertEqual(interactor.sendCount, 1)
+
+        familyInteractor.receivers = makeReceivers(ofGroupWith: [])
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(testee.families.emptyGroupText, "There are no students in the group right now.")
+    }
+
     func test_group_whenAllPupilsHaveLeftItAndAnotherPupilIsChosen_shouldGoToTheOther() {
         openPageOfTeacherWithAGroup(of: ["2", "3"])
 

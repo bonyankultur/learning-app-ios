@@ -768,7 +768,8 @@ final class ComposeMessageViewModel: ObservableObject {
     /// A conversation can belong to no course. Canvas needs none for an answer, and if it refuses a message, the person hears it.
     private func messageParameters() -> MessageParameters {
         let target = families.targets.count == 1 ? families.targets.first : nil
-        let recipientIDs = Array(Set(target?.receiverIDs ?? recipients.flatMap { $0.ids }))
+        // Who was in a group when the teacher chose it must never get the message. `families` has those of now.
+        let recipientIDs = Array(Set(target?.receiverIDs ?? recipients.filter { $0.groupID == nil }.flatMap { $0.ids }))
 
         // Canvas refuses a message without a text, also if it has a file, and spaces are no text for it. The button to send is active
         // without a text only for a forwarded message or if there is a file.
@@ -902,7 +903,7 @@ final class ComposeMessageViewModel: ObservableObject {
             }
             guard families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
             state = .data
-            families.didNotSendToEmptyGroup()
+            families.didNotSendToEmptyGroup(canHaveArrived: !openAttempts.isEmpty)
         }
         // It ends with the page, as the question about the files does.
         .store(in: &sending)
