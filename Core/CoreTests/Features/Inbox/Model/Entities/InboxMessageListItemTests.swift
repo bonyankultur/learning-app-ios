@@ -16,7 +16,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Core
+@testable import Core
+import TestsFoundation
 import XCTest
 
 class InboxMessageListItemTests: CoreTestCase {
@@ -89,5 +90,78 @@ class InboxMessageListItemTests: CoreTestCase {
         testee.avatarURLRaw = .make()
         XCTAssertEqual(testee.avatar, .individual(name: "testName",
                                                   profileImageURL: .make()))
+    }
+
+    // MARK: - Newest message
+
+    func test_save_whenSomebodyHasAnswered_shouldShowTheAnswerButNotUnderSent() {
+        let ownDate = Date.make(year: 2025, month: 9, day: 1)
+        let answerDate = Date.make(year: 2025, month: 9, day: 22)
+        let conversation = APIConversation.make(
+            last_message: "some answer",
+            last_message_at: answerDate,
+            last_authored_message: "own text",
+            last_authored_message_at: ownDate
+        )
+
+        for scope in [InboxMessageScope.inbox, .unread, .starred, .archived] {
+            let testee = save(conversation, scope: scope)
+            XCTAssertEqual(testee.message, "some answer")
+            XCTAssertEqual(testee.dateRaw, answerDate)
+        }
+
+        let testee = save(conversation, scope: .sent)
+        XCTAssertEqual(testee.message, "own text")
+        XCTAssertEqual(testee.dateRaw, ownDate)
+    }
+
+    func test_save_whenTheOwnDateIsTheLaterOne_shouldTakeIt() {
+        let ownDate = Date.make(year: 2025, month: 9, day: 22)
+
+        let testee = save(
+            .make(
+                last_message: "newest text",
+                last_message_at: Date.make(year: 2025, month: 9, day: 1),
+                last_authored_message: "own text",
+                last_authored_message_at: ownDate
+            ),
+            scope: .inbox
+        )
+
+        XCTAssertEqual(testee.message, "newest text")
+        XCTAssertEqual(testee.dateRaw, ownDate)
+    }
+
+    func test_save_whenOneOfTheTwoIsMissing_shouldTakeTheOther() {
+        let date = Date.make(year: 2025, month: 9, day: 15)
+
+        // WHEN nobody has answered
+        var testee = save(
+            .make(last_message: nil, last_message_at: nil, last_authored_message: "own text", last_authored_message_at: date),
+            scope: .inbox
+        )
+        // THEN
+        XCTAssertEqual(testee.message, "own text")
+        XCTAssertEqual(testee.dateRaw, date)
+
+        // WHEN the person has not written anything
+        testee = save(
+            .make(last_message: "some message", last_message_at: date, last_authored_message: nil, last_authored_message_at: nil),
+            scope: .sent
+        )
+        // THEN
+        XCTAssertEqual(testee.message, "some message")
+        XCTAssertEqual(testee.dateRaw, date)
+    }
+
+    private func save(_ conversation: APIConversation, scope: InboxMessageScope) -> InboxMessageListItem {
+        InboxMessageListItem.save(
+            conversation,
+            currentUserID: "7",
+            isSent: scope == .sent,
+            contextFilter: nil,
+            scopeFilter: scope,
+            in: databaseClient
+        )
     }
 }
