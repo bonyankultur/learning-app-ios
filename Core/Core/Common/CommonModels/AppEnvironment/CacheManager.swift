@@ -84,8 +84,9 @@ public class CacheManager {
     }
 
     public static func clearLibrary() {
-        // The caches are inside this folder, and clearCaches() decides about them.
-        clearDirectory(URL.Directories.library, excludingPaths: ["Caches", "Application Support"])
+        // The caches are inside this folder, and clearCaches() decides about them. The settings and the reports of testers that are not
+        // sent yet stay too.
+        clearDirectory(URL.Directories.library, excludingPaths: ["Caches", "Application Support", "Preferences", "FaultReports"])
         // What a person has not sent yet must live through an update.
         clearDirectory(URL.Directories.applicationSupport, excludingPaths: [UnsentWorkFolder.shared.root.lastPathComponent])
     }
