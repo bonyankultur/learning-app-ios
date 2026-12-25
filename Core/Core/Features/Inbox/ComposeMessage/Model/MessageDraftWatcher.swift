@@ -120,7 +120,8 @@ public final class MessageDraftWatcher {
     /// "Not Sent" must be true. So the app says it only if the server has a clear answer, and not before the waiting is over.
     private func didNotFind(_ draft: MessageDraft, outcome: SendAttempt.Outcome, of session: LoginSession) {
         guard let lastSentAt = draft.lastSentAt, Clock.now.timeIntervalSince(lastSentAt) >= MessageDraft.waitingTime else { return }
-        let isMissing = outcome != .unclear
+        // If only some receivers lack it, it was sent.
+        let isMissing = outcome == .notSent
         guard isMissing != (draft.isKnownMissing ?? false), isAsItWas(draft, of: session) else { return }
         var draft = draft
         draft.isKnownMissing = isMissing
@@ -133,6 +134,7 @@ public final class MessageDraftWatcher {
             $0.id == draft.id
                 && $0.lastSentAt == draft.lastSentAt
                 && $0.content == draft.content
+                && $0.isIndividual == draft.isIndividual
                 && $0.attachments == draft.attachments
                 && $0.attempts.count == draft.attempts.count
         }

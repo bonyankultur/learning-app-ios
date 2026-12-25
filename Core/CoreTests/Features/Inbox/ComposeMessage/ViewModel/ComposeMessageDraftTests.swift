@@ -326,6 +326,48 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.count, 0)
     }
 
+    func test_maybeSent_whenBothTextsAreThere_shouldNotSendAgain() {
+        addTeardownBlock { Clock.reset() }
+        write()
+        sendWithoutAnswer()
+        testee.bodyText = "other text"
+        sendWithoutAnswer()
+        Clock.mockNow(Date().addingTimeInterval(MessageDraft.waitingTime + 1))
+        openWaitingDraft()
+        interactor.outcomes = [.sent, .sent]
+
+        testee.sendAgainButtonDidTap(WeakViewController())
+
+        XCTAssertEqual(interactor.lookCount, 1)
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_maybeSent_whenItsFilesAreNotBackYet_shouldNotSendWithoutThem() throws {
+        addTeardownBlock { Clock.reset() }
+        let file = try makeFile()
+        file.id = "some id"
+        interactor.attachments.send([file])
+        write()
+        sendWithoutAnswer()
+        Clock.mockNow(Date().addingTimeInterval(MessageDraft.waitingTime + 1))
+        openWaitingDraft()
+        XCTAssertEqual(testee.isMaybeSent, true)
+
+        // WHEN
+        testee.sendAgainButtonDidTap(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.lookCount, 0)
+        XCTAssertEqual(interactor.sendCount, 0)
+
+        // WHEN they are
+        interactor.outcomes = [.unclear]
+        interactor.attachments.send([file])
+        testee.sendAgainButtonDidTap(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+    }
+
     func test_state_ofADraft() {
         addTeardownBlock { Clock.reset() }
         write()
