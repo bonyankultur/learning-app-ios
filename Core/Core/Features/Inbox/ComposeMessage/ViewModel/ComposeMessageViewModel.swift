@@ -102,6 +102,8 @@ final class ComposeMessageViewModel: ObservableObject {
         title: String(localized: "The file could not be saved", bundle: .core),
         message: String(localized: "The storage may be full. Your message is still here.", bundle: .core)
     )
+    @Published var isShowingNotSavedAlert = false
+    /// Only while the message is sent. The page must stay then, because nobody else would know of the message.
     @Published var isShowingSaveErrorAlert = false
     let saveErrorAlert = ErrorAlertViewModel(
         title: String(localized: "The draft could not be saved", bundle: .core),
@@ -1074,7 +1076,7 @@ final class ComposeMessageViewModel: ObservableObject {
                 if isTextSaved {
                     self?.isShowingFileNotSavedAlert = true
                 } else {
-                    self?.isShowingSaveErrorAlert = true
+                    self?.isShowingNotSavedAlert = true
                 }
             }
         }
@@ -1082,6 +1084,11 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// The draft keeps the name of the file, so the person sees later what is not there.
     func closeWithoutFileButtonDidTap(_ viewController: WeakViewController) {
+        close(viewController)
+    }
+
+    /// Nobody may be locked in, also if the phone stays full.
+    func closeWithoutSavingButtonDidTap(_ viewController: WeakViewController) {
         close(viewController)
     }
 

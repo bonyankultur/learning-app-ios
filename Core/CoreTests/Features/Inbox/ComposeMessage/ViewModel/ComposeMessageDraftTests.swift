@@ -401,7 +401,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         testee.didTapCancel.accept(WeakViewController())
         testee.saveDraftButtonDidTap(WeakViewController())
         // THEN
-        XCTAssertEqual(testee.isShowingSaveErrorAlert, true)
+        XCTAssertEqual(testee.isShowingNotSavedAlert, true)
         XCTAssertEqual(interactor.isReleased, false)
         XCTAssertEqual(testee.bodyText, testData.text)
         XCTAssertEqual(testee.sendButtonActive, true)
@@ -419,7 +419,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         testee.waitButtonDidTap(WeakViewController())
         // THEN the page must stay
         XCTAssertEqual(interactor.isReleased, false)
-        XCTAssertEqual(testee.isShowingSaveErrorAlert, true)
+        XCTAssertEqual(testee.isShowingNotSavedAlert, true)
         XCTAssertEqual(testee.bodyText, testData.text)
         interactor.outcomes = [.sent]
         testee.didTapSend.accept(WeakViewController())
@@ -433,7 +433,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
 
         testee.saveDraftButtonDidTap(WeakViewController())
 
-        XCTAssertEqual(testee.isShowingSaveErrorAlert, true)
+        XCTAssertEqual(testee.isShowingNotSavedAlert, true)
         XCTAssertEqual(interactor.isReleased, false)
         XCTAssertEqual(testee.bodyText, testData.text)
     }
@@ -476,6 +476,32 @@ final class ComposeMessageDraftTests: CoreTestCase {
 
         XCTAssertEqual(waitingDrafts.first?.owner.userID, currentSession.userID)
         XCTAssertEqual(testee.bodyText, testData.text)
+    }
+
+    func test_closeWithoutSaving_shouldBePossibleWhenTheSendHasEnded() throws {
+        for error in [URLError(.timedOut) as Error, NSError.instructureError("some error", code: HttpError.badRequest)] {
+            try fillThePhone()
+            write()
+
+            // WHEN the message is on its way
+            testee.didTapSend.accept(WeakViewController())
+            waitUntil(5) { testee.isSendSlow }
+            testee.didTapCancel.accept(WeakViewController())
+            // THEN the page stays
+            XCTAssertEqual(testee.isShowingSaveErrorAlert, true)
+            XCTAssertEqual(testee.isShowingNotSavedAlert, false)
+
+            // WHEN there is no answer, or a refusal
+            interactor.answer(error)
+            testee.didTapCancel.accept(WeakViewController())
+            XCTAssertEqual(testee.isShowingCancelDialog, true)
+            testee.saveDraftButtonDidTap(WeakViewController())
+            // THEN the person can leave
+            XCTAssertEqual(testee.isShowingNotSavedAlert, true)
+            XCTAssertEqual(interactor.isReleased, false)
+            testee.closeWithoutSavingButtonDidTap(WeakViewController())
+            XCTAssertEqual(interactor.isReleased, true)
+        }
     }
 
     // MARK: - Open
@@ -636,7 +662,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         testee.saveDraftButtonDidTap(WeakViewController())
         // THEN
         XCTAssertEqual(testee.isShowingFileNotSavedAlert, true)
-        XCTAssertEqual(testee.isShowingSaveErrorAlert, false)
+        XCTAssertEqual(testee.isShowingNotSavedAlert, false)
         XCTAssertEqual(interactor.isReleased, false)
         XCTAssertEqual(waitingDrafts.first?.content.text, testData.text)
 
