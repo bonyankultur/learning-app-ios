@@ -49,6 +49,13 @@ final class PDFViewerViewControllerTests: CoreTestCase {
         XCTAssertEqual(testee.pageLabel.accessibilityValue, "1 of 3")
     }
 
+    func test_scaleFactor_whenPageIsWiderThanScreen_shouldFitWidth() throws {
+        let testee = try makeViewer(pageCount: 2, pageSize: CGSize(width: 600, height: 800))
+
+        XCTAssertLessThanOrEqual(testee.pdfView.scaleFactor, 0.5)
+        XCTAssertEqual(testee.pdfView.scaleFactor, testee.pdfView.scaleFactorForSizeToFit, accuracy: 0.001)
+    }
+
     func test_link_shouldOpenThroughRouter() throws {
         let testee = try makeViewer(pageCount: 2)
         let link = try XCTUnwrap(URL(string: "https://some.host/courses/42"))
@@ -60,13 +67,12 @@ final class PDFViewerViewControllerTests: CoreTestCase {
 
     // MARK: - Private helpers
 
-    private func makeViewer(pageCount: Int) throws -> PDFViewerViewController {
-        let bounds = CGRect(x: 0, y: 0, width: 300, height: 400)
-        try UIGraphicsPDFRenderer(bounds: bounds).writePDF(to: url) { context in
+    private func makeViewer(pageCount: Int, pageSize: CGSize = CGSize(width: 300, height: 400)) throws -> PDFViewerViewController {
+        try UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: pageSize)).writePDF(to: url) { context in
             (0..<pageCount).forEach { _ in context.beginPage() }
         }
         let viewer = try XCTUnwrap(PDFViewerViewController(url: url, env: environment))
-        viewer.view.frame = bounds
+        viewer.view.frame = CGRect(x: 0, y: 0, width: 300, height: 400)
         viewer.view.layoutIfNeeded()
         return viewer
     }

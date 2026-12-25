@@ -21,17 +21,17 @@ import UIKit
 
 /// Shows a PDF with Apple's PDFKit. All PDFs in the app open here: files, module items, hand-ins and offline files.
 ///
-/// It only shows. Zoom, text selection, the search bar and the reading by VoiceOver all come from `PDFView`.
+/// It only shows. Zoom, text selection and the reading by VoiceOver come from `PDFView`, the search from `PDFFindSession`.
 /// The page number and the search button stand above the pages and not in the navigation bar, because the
 /// grading screen has no place there, and its drawer covers the bottom. The screen around it shares the file.
 final class PDFViewerViewController: UIViewController {
-    let pdfView = PDFView()
+    let pdfView: PDFView = WidthFittingPDFView()
     let pageLabel = UILabel()
     let searchButton = UIButton(type: .system)
 
     private let document: PDFDocument
     private let env: AppEnvironment
-    private var fittedWidth: CGFloat = 0
+    private lazy var findInteraction = UIFindInteraction(sessionDelegate: self)
 
     /// Gives nil if there is no PDF in the file, so that the caller can show it in another way.
     init?(url: URL, env: AppEnvironment) {
@@ -63,7 +63,7 @@ final class PDFViewerViewController: UIViewController {
         pdfView.backgroundColor = .backgroundMedium
         pdfView.accessibilityIdentifier = "PDFViewer.pdfView"
         pdfView.displayMode = .singlePageContinuous
-        pdfView.isFindInteractionEnabled = true
+        pdfView.addInteraction(findInteraction)
         pdfView.delegate = self
 
         let center = NotificationCenter.default
@@ -75,11 +75,6 @@ final class PDFViewerViewController: UIViewController {
 
         pdfView.document = document
         updatePageLabel()
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        fitWidth()
     }
 
     // MARK: - Private
@@ -110,22 +105,7 @@ final class PDFViewerViewController: UIViewController {
 
     private func search() {
         pdfView.becomeFirstResponder()
-        pdfView.findInteraction.presentFindNavigator(showingReplace: false)
-    }
-
-    /// The page fills the width, and after a turn of the phone it does so again. A person who zoomed in keeps the zoom.
-    private func fitWidth() {
-        let width = pdfView.bounds.width
-        let fit = pdfView.scaleFactorForSizeToFit
-        guard width > 0, fit > 0, width != fittedWidth else { return }
-
-        let isZoomedIn = fittedWidth > 0 && pdfView.scaleFactor > pdfView.minScaleFactor * 1.01
-        fittedWidth = width
-        pdfView.minScaleFactor = fit
-        pdfView.maxScaleFactor = fit * 8
-        if !isZoomedIn || pdfView.scaleFactor < fit {
-            pdfView.scaleFactor = fit
-        }
+        findInteraction.presentFindNavigator(showingReplace: false)
     }
 
     @objc private func updatePageLabel() {
@@ -155,5 +135,36 @@ extension PDFViewerViewController: PDFViewDelegate {
     /// Links go the same way as links in web pages, so that a link to the school opens in the app.
     func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
         env.router.route(to: url, from: self)
+    }
+}
+
+extension PDFViewerViewController: UIFindInteractionDelegate {
+    func findInteraction(_ interaction: UIFindInteraction, sessionFor view: UIView) -> UIFindSession? {
+        PDFFindSession(pdfView: pdfView) { [weak interaction] in interaction?.updateResultCount() }
+    }
+
+    func findInteraction(_ interaction: UIFindInteraction, didEnd session: UIFindSession) {
+        session.invalidateFoundResults()
+    }
+}
+
+/// The page fills the width, and after a turn of the phone it does so again. A person who zoomed in keeps the zoom.
+///
+/// The view does this itself, because the screen around it is laid out before this view has its size.
+private final class WidthFittingPDFView: PDFView {
+    private var fittedWidth: CGFloat = 0
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let fit = scaleFactorForSizeToFit
+        guard bounds.width > 0, fit > 0, bounds.width != fittedWidth else { return }
+
+        let isZoomedIn = fittedWidth > 0 && scaleFactor > minScaleFactor * 1.01
+        fittedWidth = bounds.width
+        minScaleFactor = fit
+        maxScaleFactor = fit * 8
+        if !isZoomedIn || scaleFactor < fit {
+            scaleFactor = fit
+        }
     }
 }
