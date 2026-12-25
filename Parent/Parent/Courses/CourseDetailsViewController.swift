@@ -228,11 +228,9 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         let pending = teachers.pending || student.pending
         if !pending && replyStarted {
             let name = student.first?.fullName ?? ""
-            var tabTitle = titleForSelectedTab() ?? ""
-            tabTitle = tabTitle.replacingOccurrences(of: String(localized: "Summary", bundle: .parent), with: syllabusTitle)
-            var template = String(localized: "Regarding: %@, %@", bundle: .parent, comment: "Regarding <John Doe>, <Grades | Syllabus>")
-            let subject = String.localizedStringWithFormat(template, name, tabTitle)
-            template = String(localized: "Regarding: %@, %@", bundle: .parent, comment: "Regarding <John Doe>, [link to grades or syllabus]")
+            let page = menuItems[safeIndex: selectedIndexPath.row].flatMap(nameInSubject)
+            let subject = MessageSubject.text(child: name, course: course, page: page)
+            let template = String(localized: "Regarding: %@, %@", bundle: .parent, comment: "Regarding <John Doe>, [link to grades or syllabus]")
             let options = ComposeMessageOptions(
                 disabledFields: .init(
                     contextDisabled: true
@@ -251,6 +249,16 @@ class CourseDetailsViewController: HorizontalMenuViewController {
             env.router.show(composeController, from: self, options: .modal(isDismissable: false, embedInNav: true), analyticsRoute: "/conversations/compose")
 
             replyButton?.isEnabled = true
+        }
+    }
+
+    /// Nil if the page is the course itself: its front page, or the only page, which then has no name on the screen.
+    func nameInSubject(of menuItem: MenuItem) -> String? {
+        guard menuItems.count > 1 else { return nil }
+        switch menuItem {
+        case .frontPage: return nil
+        case .grades: return String(localized: "Grades", bundle: .parent)
+        case .syllabus, .summary: return syllabusTitle
         }
     }
 

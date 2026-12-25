@@ -64,6 +64,28 @@ class CourseDetailsViewControllerTests: ParentTestCase {
         XCTAssert(router.presented is CoreHostingController<ComposeMessageView>)
     }
 
+    func test_nameInSubject_whenCourseHasMorePages() {
+        api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID), default_view: .syllabus, syllabus_body: "body"))
+        api.mock(vc.settings, value: .make())
+
+        render()
+
+        XCTAssertEqual(vc.nameInSubject(of: .grades), "Grades")
+        XCTAssertEqual(vc.nameInSubject(of: .syllabus), "Syllabus")
+        XCTAssertEqual(vc.nameInSubject(of: .summary), "Syllabus")
+        XCTAssertEqual(vc.nameInSubject(of: .frontPage), nil)
+    }
+
+    func test_nameInSubject_whenCourseHasOnePage_shouldBeNil() {
+        api.mock(GetFrontPageRequest(context: .course(courseID)), error: NSError.instructureError("not found"))
+        api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID)))
+
+        render()
+
+        XCTAssertEqual(vc.viewControllers.count, 1)
+        XCTAssertEqual(vc.nameInSubject(of: .grades), nil)
+    }
+
     func testHomeIsFrontPage() {
         api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID), default_view: .wiki))
         render()

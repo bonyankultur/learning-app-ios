@@ -1,0 +1,35 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Core
+import Foundation
+
+enum MessageSubject {
+
+    /// "Regarding: child, course · class, task". A list of messages cuts off the end. So the teacher sees first which child
+    /// and which class it is about.
+    /// - parameters:
+    ///   - page: The task, or the page of the course. Nil if the parent writes from the course itself.
+    static func text(child: String, course: Course, page: String? = nil) -> String {
+        String.localizedStringWithFormat(
+            String(localized: "Regarding: %@, %@", bundle: .parent),
+            child,
+            [course.nameWithClass, page].compactMap { $0?.nilIfEmpty }.joined(separator: ", ")
+        )
+    }
+}

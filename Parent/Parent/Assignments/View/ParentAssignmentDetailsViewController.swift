@@ -306,11 +306,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
               let course = course.first
         else { return }
 
-        let subject = String.localizedStringWithFormat(
-            String(localized: "Regarding: %@, Assignment - %@", bundle: .parent, comment: "Regarding <Name>, Assignment - <Assignment Name>"),
-            name,
-            assignment.name
-        )
+        let subject = MessageSubject.text(child: name, course: course, page: assignment.name)
         let hiddenMessage = String.localizedStringWithFormat(
             String(localized: "Regarding: %@, %@", bundle: .parent, comment: "Regarding <Name>, <URL>"),
             name,
