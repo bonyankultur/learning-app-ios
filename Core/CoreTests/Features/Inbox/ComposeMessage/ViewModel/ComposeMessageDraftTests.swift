@@ -1,0 +1,631 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Combine
+import CombineSchedulers
+@testable import Core
+import TestsFoundation
+import XCTest
+
+final class ComposeMessageDraftTests: CoreTestCase {
+
+    private static let testData = (
+        text: "some text",
+        subject: "some subject",
+        recipient: Recipient(id: "1", name: "name 1", avatarURL: nil)
+    )
+    private lazy var testData = Self.testData
+
+    private var testee: ComposeMessageViewModel!
+    private var interactor: DraftInteractorMock!
+    private var settings: DraftSettingsInteractorMock!
+    private var store: MessageDraftStore!
+    private var root: URL { workingDirectory.appendingPathComponent("ComposeMessageDraftTests", isDirectory: true) }
+
+    override func setUp() {
+        super.setUp()
+        store = .init(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        settings = .init()
+        open(.init(fromType: .new))
+    }
+
+    override func tearDown() {
+        testee = nil
+        interactor = nil
+        settings = nil
+        store = nil
+        try? FileManager.default.removeItem(at: root)
+        super.tearDown()
+    }
+
+    // MARK: - Save
+
+    func test_draft_whenThePersonHasWrittenNothing_shouldNotBeSaved() {
+        open(.init(fieldsContents: .init(selectedRecipients: [testData.recipient], subjectText: testData.subject)))
+
+        leaveTheApp()
+
+        XCTAssertEqual(waitingDrafts.count, 0)
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+    }
+
+    func test_draft_whenTheAppGoesToTheBackground_shouldBeSavedAsItIs() {
+        write()
+        testee.sendIndividual = true
+
+        leaveTheApp()
+
+        let draft = waitingDrafts.first
+        XCTAssertEqual(draft?.content.text, testData.text)
+        XCTAssertEqual(draft?.content.subject, testData.subject)
+        XCTAssertEqual(draft?.content.recipients, [testData.recipient])
+        XCTAssertEqual(draft?.isIndividual, true)
+        XCTAssertEqual(draft?.isSendFailed, false)
+    }
+
+    func test_draft_shouldBeSavedAShortTimeAfterTheLastChange() {
+        write()
+        XCTAssertEqual(waitingDrafts.count, 0)
+
+        waitUntil(5) { waitingDrafts.count == 1 }
+
+        XCTAssertEqual(waitingDrafts.first?.content.text, testData.text)
+    }
+
+    func test_draft_whenThePersonWritesWithoutAPause_shouldBeSavedNowAndThen() {
+        addTeardownBlock { Clock.reset() }
+        write()
+        Clock.mockNow(Date().addingTimeInterval(11))
+
+        testee.bodyText = "some more text"
+        waitUntil(0.9) { waitingDrafts.count == 1 }
+
+        XCTAssertEqual(waitingDrafts.first?.content.text, "some more text")
+    }
+
+    func test_draft_whenThePersonTakesAllAway_shouldBeDeleted() {
+        testee.bodyText = testData.text
+        leaveTheApp()
+        XCTAssertEqual(waitingDrafts.count, 1)
+
+        testee.bodyText = ""
+        leaveTheApp()
+
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_draft_afterALogout_shouldNotComeBack() {
+        write()
+        environment.currentSession = nil
+
+        leaveTheApp()
+
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    // MARK: - Send
+
+    func test_draft_whileTheMessageIsSent_shouldSayThatNobodyKnows() {
+        write()
+
+        // WHEN the server has not answered yet, as when the app is killed now
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.isSendFailed, true)
+        XCTAssertEqual(waitingDrafts.first?.attempts.count, 1)
+
+        // WHEN the server has taken it
+        interactor.answer(nil)
+        // THEN
+        XCTAssertEqual(waitingDrafts.count, 0)
+        XCTAssertEqual(store.drafts(of: currentSession).count, 0)
+    }
+
+    func test_draft_whenTheMessageNeverLeftThePhone_shouldHaveNoOpenAttempt() {
+        write()
+
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.cannotFindHost))
+
+        XCTAssertEqual(waitingDrafts.first?.isSendFailed, true)
+        XCTAssertEqual(waitingDrafts.first?.attempts.count, 0)
+    }
+
+    func test_openedDraft_whenItHasAnOpenAttempt_shouldAskTheServerFirst() {
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        openWaitingDraft()
+        interactor.outcomes = [.sent]
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(interactor.lookCount, 1)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    // MARK: - Close
+
+    func test_cancel_shouldAskAndDoWhatThePersonChooses() {
+        write()
+
+        // WHEN
+        testee.didTapCancel.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.isShowingCancelDialog, true)
+        XCTAssertEqual(testee.canCloseAtOnce, false)
+
+        // WHEN the person saves it
+        testee.saveDraftButtonDidTap(WeakViewController())
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).count, 1)
+        XCTAssertEqual(interactor.isReleased, true)
+        XCTAssertEqual(interactor.isCancelled, false)
+
+        // WHEN the person deletes it later
+        openWaitingDraft()
+        testee.deleteDraftButtonDidTap(WeakViewController())
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).count, 0)
+        XCTAssertEqual(interactor.isCancelled, true)
+    }
+
+    func test_delete_whenTheMessageCanHaveArrived_shouldLeaveItsFilesOnTheServer() {
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+
+        testee.deleteDraftButtonDidTap(WeakViewController())
+
+        XCTAssertEqual(store.drafts(of: currentSession).count, 0)
+        XCTAssertEqual(interactor.isCancelled, false)
+        XCTAssertEqual(interactor.isReleased, true)
+    }
+
+    func test_cancel_whenAnOpenedDraftIsNotChanged_shouldCloseAndKeepIt() {
+        write()
+        leaveTheApp()
+        openWaitingDraft()
+
+        testee.didTapCancel.accept(WeakViewController())
+
+        XCTAssertEqual(testee.isShowingCancelDialog, false)
+        XCTAssertEqual(store.drafts(of: currentSession).count, 1)
+    }
+
+    // MARK: - Full phone
+
+    func test_saveDraft_whenItCannotBeSaved_shouldKeepThePageOpenAndLetThePersonSend() throws {
+        try fillThePhone()
+        write()
+
+        // WHEN
+        testee.didTapCancel.accept(WeakViewController())
+        testee.saveDraftButtonDidTap(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.isShowingSaveErrorAlert, true)
+        XCTAssertEqual(interactor.isReleased, false)
+        XCTAssertEqual(testee.bodyText, testData.text)
+        XCTAssertEqual(testee.sendButtonActive, true)
+        XCTAssertEqual(testee.canCloseAtOnce, false)
+
+        // WHEN the person sends it, and no answer comes
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.sendCount, 1)
+        interactor.answer(URLError(.timedOut))
+        // THEN the page knows of the attempt, also without a draft
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.bodyText, testData.text)
+        interactor.outcomes = [.sent]
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.lookCount, 1)
+        XCTAssertEqual(interactor.sendCount, 1)
+    }
+
+    func test_saveDraft_whenAnotherAccountIsTheCurrentOne_shouldKeepThePageOpen() {
+        write()
+        environment.currentSession = .make(userID: "some other id")
+
+        testee.saveDraftButtonDidTap(WeakViewController())
+
+        XCTAssertEqual(testee.isShowingSaveErrorAlert, true)
+        XCTAssertEqual(interactor.isReleased, false)
+        XCTAssertEqual(testee.bodyText, testData.text)
+    }
+
+    // MARK: - Open
+
+    func test_openedDraft_shouldHaveAllThatWasWritten() {
+        settings.signature.send((true, "some signature"))
+        open(.init(fromType: .new))
+        waitUntil(5) { !testee.bodyText.isEmpty }
+        write()
+        let text = testee.bodyText
+        testee.sendIndividual = true
+        leaveTheApp()
+
+        openWaitingDraft()
+
+        // The signature comes only once
+        XCTAssertEqual(testee.bodyText, text)
+        XCTAssertEqual(text.hasSuffix("some signature"), true)
+        XCTAssertEqual(testee.subject, testData.subject)
+        XCTAssertEqual(testee.recipients, [testData.recipient])
+        XCTAssertEqual(testee.sendIndividual, true)
+    }
+
+    func test_openedDraft_ofAnAnswer_shouldAnswerTheSameConversation() {
+        let conversation = Conversation.make(from: .make(id: "42", messages: [.make(id: "7")]))
+        let options = ComposeMessageOptions(fromType: .reply(conversation: conversation, message: nil))
+        open(options)
+        testee.bodyText = testData.text
+        leaveTheApp()
+        testee = nil
+
+        // WHEN the person answers the same message again
+        let draft = store.draft(for: options, of: currentSession)
+        // THEN
+        XCTAssertNotNil(draft)
+        XCTAssertNil(store.draft(for: .init(fromType: .replyAll(conversation: conversation, message: nil)), of: currentSession))
+        XCTAssertNil(store.draft(for: .init(fromType: .new), of: currentSession))
+
+        // WHEN
+        openWaitingDraft()
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.answeredParameters?.conversationID, "42")
+        XCTAssertEqual(interactor.answeredParameters?.includedMessages, ["7"])
+    }
+
+    // MARK: - Files
+
+    func test_openedDraft_shouldKeepTheCopiesUntilTheFilesAreBack() throws {
+        let file = try makeFile()
+        write()
+        interactor.attachments.send([file])
+        leaveTheApp()
+        let copy = try XCTUnwrap(waitingDrafts.first?.attachments.first?.copy)
+
+        // WHEN the page saves before the files are in the list
+        openWaitingDraft()
+        testee.bodyText = "other text"
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(interactor.restored.map(\.name), ["some name.txt"])
+        XCTAssertEqual(waitingDrafts.first?.content.text, "other text")
+        XCTAssertEqual(waitingDrafts.first?.attachments.first?.copy, copy)
+
+        // WHEN they are, and the upload has come to its end
+        file.id = "some id"
+        interactor.attachments.send([file])
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.attachments.first?.id, "some id")
+        XCTAssertNil(waitingDrafts.first?.attachments.first?.copy)
+
+        // WHEN the person takes the file away
+        interactor.attachments.send([])
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.attachments.count, 0)
+    }
+
+    func test_send_shouldWaitUntilAFileFromCanvasIsCopied() {
+        let file: File = databaseClient.insert()
+        file.filename = "some name.txt"
+        file.id = "some id"
+        interactor.filesFromCanvas = [file]
+        write()
+
+        // WHEN the server has the file, but the copy for the message is not there yet
+        file.taskID = "some task"
+        interactor.attachments.send([file])
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+        XCTAssertEqual(waitingDrafts.first?.attachments.first?.needsCopy, true)
+
+        // WHEN the copy failed
+        file.taskID = nil
+        file.uploadError = "some error"
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN it is there
+        file.uploadError = nil
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, true)
+        XCTAssertEqual(waitingDrafts.first?.attachments.first?.needsCopy, false)
+    }
+
+    func test_openedDraft_whenItsFileCannotComeBack_shouldKeepTheOnlyCopy() throws {
+        interactor.attachments.send([try makeFile()])
+        write()
+        leaveTheApp()
+        let copy = try XCTUnwrap(waitingDrafts.first?.attachments.first?.copy)
+
+        // WHEN the phone is full, so the upload has no copy
+        let file: File = databaseClient.insert()
+        file.filename = "some name.txt"
+        file.uploadError = "some error"
+        openWaitingDraft(restoredFile: file)
+        interactor.attachments.send([file])
+        testee.bodyText = "other text"
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.content.text, "other text")
+        XCTAssertEqual(waitingDrafts.first?.attachments.first?.copy, copy)
+        XCTAssertEqual(copies, ["some name.txt"])
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN the person tries again
+        testee.didTapRetryFile.accept(file)
+        // THEN
+        XCTAssertEqual(interactor.retriedCopy?.path.hasSuffix(copy), true)
+
+        // WHEN the person takes the file away
+        interactor.attachments.send([])
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(copies, [])
+    }
+
+    func test_openedDraft_whenItHasOnlyAFileThatIsNotBackYet_shouldStay() throws {
+        interactor.attachments.send([try makeFile()])
+        leaveTheApp()
+
+        openWaitingDraft()
+        leaveTheApp()
+
+        XCTAssertEqual(waitingDrafts.first?.attachments.count, 1)
+        XCTAssertEqual(copies, ["some name.txt"])
+        XCTAssertEqual(testee.sendButtonActive, false)
+    }
+
+    func test_saveDraft_whenAFileCannotBeCopied_shouldSaveTheTextAndSayIt() {
+        interactor.attachments.send([makeFileThatCannotBeCopied()])
+        write()
+
+        // WHEN
+        testee.saveDraftButtonDidTap(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.isShowingFileNotSavedAlert, true)
+        XCTAssertEqual(testee.isShowingSaveErrorAlert, false)
+        XCTAssertEqual(interactor.isReleased, false)
+        XCTAssertEqual(waitingDrafts.first?.content.text, testData.text)
+
+        // WHEN the person closes without the file
+        testee.closeWithoutFileButtonDidTap(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.isReleased, true)
+        XCTAssertEqual(store.drafts(of: currentSession).first?.attachments.map(\.name), ["some name.txt"])
+    }
+
+    func test_openedDraft_whenAFileIsGone_shouldSayItAndNotSendWithoutIt() {
+        interactor.attachments.send([makeFileThatCannotBeCopied()])
+        write()
+        testee.saveDraftButtonDidTap(WeakViewController())
+        testee.closeWithoutFileButtonDidTap(WeakViewController())
+
+        // WHEN
+        let row: File = databaseClient.insert()
+        row.filename = "some name.txt"
+        row.uploadError = "some error"
+        openWaitingDraft(restoredFile: row)
+        interactor.attachments.send([row])
+        // THEN
+        XCTAssertEqual(interactor.restored.map(\.name), ["some name.txt"])
+        XCTAssertEqual(testee.isGone(row), true)
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN the person closes and opens it again
+        leaveTheApp()
+        // THEN the draft still knows the name
+        XCTAssertEqual(waitingDrafts.first?.attachments.map(\.name), ["some name.txt"])
+
+        // WHEN the person adds it again, and the phone is still full
+        interactor.addedFile = nil
+        testee.addFile(url: root.appendingPathComponent("some name.txt"))
+        // THEN the row stays, and the message does not go out without its file
+        XCTAssertEqual(interactor.removedFiles, [])
+        XCTAssertEqual(testee.sendButtonActive, false)
+        XCTAssertEqual(testee.isShowingFileNotAddedAlert, true)
+
+        // WHEN there is room, and the person adds another file, and then the same one again
+        interactor.addedFile = databaseClient.insert()
+        testee.addFile(url: root.appendingPathComponent("other name.txt"))
+        XCTAssertEqual(interactor.removedFiles, [])
+        testee.addFile(url: root.appendingPathComponent("some name.txt"))
+        // THEN
+        XCTAssertEqual(interactor.removedFiles, [row])
+
+        // WHEN the row is away
+        interactor.attachments.send([])
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, true)
+    }
+
+    func test_isGone_whenThereIsACopy_shouldBeFalse() throws {
+        let file = try makeFile()
+        XCTAssertEqual(testee.isGone(file), false)
+
+        // WHEN the server has it
+        file.localFileURL = nil
+        XCTAssertEqual(testee.isGone(file), true)
+        file.id = "some id"
+        // THEN
+        XCTAssertEqual(testee.isGone(file), false)
+    }
+
+    func test_draft_whenThePageHasClosed_shouldNotLoseItsFiles() throws {
+        interactor.attachments.send([try makeFile()])
+        testee.saveDraftButtonDidTap(WeakViewController())
+
+        // WHEN the uploads stop and their rows go away
+        interactor.attachments.send([])
+        leaveTheApp()
+
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.attachments.count, 1)
+    }
+
+    // MARK: - Private helpers
+
+    private func write() {
+        testee.selectedRecipients.send([testData.recipient])
+        testee.subject = testData.subject
+        testee.bodyText = testData.text + testee.bodyText
+    }
+
+    /// A file has the place of the folder, so nothing can be written there.
+    private func fillThePhone() throws {
+        let place = root.appendingPathComponent("full")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data().write(to: place)
+        store = .init(place: .init(root: place, oldDatabaseFolder: root, oldUploads: root))
+        open(.init(fromType: .new))
+    }
+
+    private func leaveTheApp() {
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
+    private func open(_ options: ComposeMessageOptions, restoredFile: File? = nil) {
+        testee = nil
+        interactor = .init()
+        interactor.restoredFile = restoredFile
+        testee = .init(
+            options: options,
+            interactor: interactor,
+            scheduler: .immediate,
+            recipientInteractor: RecipientInteractorMock(),
+            inboxSettingsInteractor: settings,
+            studentAccessInteractor: StudentAccessInteractorMock(),
+            env: environment,
+            draftStore: store,
+            playSuccess: {}
+        )
+    }
+
+    private func openWaitingDraft(restoredFile: File? = nil) {
+        testee = nil
+        guard let draft = store.drafts(of: currentSession).first else { return XCTFail("No draft") }
+        open(.init(draft: draft), restoredFile: restoredFile)
+    }
+
+    /// On the phone, also while the page has it open.
+    private var waitingDrafts: [MessageDraft] {
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+        return files
+            .filter { $0.lastPathComponent == "draft.json" }
+            .compactMap { try? JSONDecoder().decode(MessageDraft.self, from: Data(contentsOf: $0)) }
+    }
+
+    private var copies: [String] {
+        let files = FileManager.default.enumerator(at: root.appendingPathComponent("Drafts"), includingPropertiesForKeys: nil)
+        return (files?.allObjects as? [URL] ?? []).map(\.lastPathComponent).filter { $0.hasSuffix(".txt") }
+    }
+
+    private func makeFileThatCannotBeCopied() -> File {
+        let file: File = databaseClient.insert()
+        file.filename = "some name.txt"
+        file.localFileURL = root.appendingPathComponent("not there.txt")
+        return file
+    }
+
+    private func makeFile() throws -> File {
+        let url = root.appendingPathComponent("source/some name.txt")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("some data".utf8).write(to: url)
+        let file: File = databaseClient.insert()
+        file.filename = url.lastPathComponent
+        file.localFileURL = url
+        try databaseClient.save()
+        return file
+    }
+}
+
+private final class DraftInteractorMock: ComposeMessageInteractor {
+    let attachments = CurrentValueSubject<[File], Never>([])
+    let didUploadFiles = PassthroughSubject<Result<Void, Error>, Never>()
+
+    var outcomes: [SendAttempt.Outcome] = []
+    private(set) var sendCount = 0
+    private(set) var lookCount = 0
+    private(set) var answeredParameters: MessageParameters?
+    var restoredFile: File?
+    /// Nil if the phone is full.
+    var addedFile: File?
+    var filesFromCanvas: [File] = []
+    private(set) var retriedCopy: URL?
+    private(set) var removedFiles: [File] = []
+    private(set) var restored: [MessageDraft.Attachment] = []
+    private(set) var isReleased = false
+    private(set) var isCancelled = false
+    private var promise: ((Result<URLResponse?, Error>) -> Void)?
+
+    /// - parameters:
+    ///   - error: Nil if the server has taken the message.
+    func answer(_ error: Error?) {
+        promise?(error.map { .failure($0) } ?? .success(nil))
+    }
+
+    func createConversation(parameters: MessageParameters) -> Future<URLResponse?, Error> {
+        sendCount += 1
+        return Future { self.promise = $0 }
+    }
+
+    func addConversationMessage(parameters: MessageParameters) -> Future<URLResponse?, Error> {
+        answeredParameters = parameters
+        return createConversation(parameters: parameters)
+    }
+
+    func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {
+        lookCount += 1
+        return Just(outcomes).setFailureType(to: Error.self).eraseToAnyPublisher()
+    }
+
+    func restore(_ attachment: MessageDraft.Attachment, copy: URL?) -> File? {
+        restored.append(attachment)
+        return restoredFile
+    }
+
+    func isFromCanvas(_ file: File) -> Bool { filesFromCanvas.contains(file) }
+    func release() { isReleased = true }
+    func cancel() { isCancelled = true }
+    func addFile(url: URL) -> File? { addedFile }
+    func addFile(file: File) {}
+    func retry(file: File, copy: URL?) { retriedCopy = copy }
+    func removeFile(file: File) { removedFiles.append(file) }
+}
+
+private final class DraftSettingsInteractorMock: InboxSettingsInteractor {
+    let state = CurrentValueSubject<StoreState, Never>(.data)
+    let signature = CurrentValueSubject<(useSignature: Bool, String?), Never>((false, nil))
+    let settings = CurrentValueSubject<CDInboxSettings?, Never>(nil)
+    let environmentSettings = CurrentValueSubject<CDEnvironmentSettings?, Never>(nil)
+    let isFeatureEnabled = CurrentValueSubject<Bool, Never>(false)
+
+    func refresh() {}
+
+    func updateInboxSettings(inboxSettings: CDInboxSettings) -> AnyPublisher<Void, Error> {
+        Just(()).setFailureType(to: Error.self).eraseToAnyPublisher()
+    }
+}

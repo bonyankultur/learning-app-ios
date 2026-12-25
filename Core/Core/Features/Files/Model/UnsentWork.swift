@@ -35,7 +35,8 @@ enum UnsentWork {
     private static func keepers(env: AppEnvironment) -> [UnsentWorkKeeper] {
         [
             env.uploadManager,
-            SharedHandIns(env: env)
+            SharedHandIns(env: env),
+            MessageDraftStore()
         ]
     }
 

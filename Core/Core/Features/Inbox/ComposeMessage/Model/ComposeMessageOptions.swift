@@ -34,7 +34,7 @@ public struct DefaultMessageFieldContents {
     }
 }
 
-public struct DisabledMessageFieldOptions {
+public struct DisabledMessageFieldOptions: Codable {
     var contextDisabled: Bool
     var recipientsDisabled: Bool
     var subjectDisabled: Bool
@@ -78,6 +78,8 @@ public class ComposeMessageOptions {
     var fieldContents: DefaultMessageFieldContents
     var messageType: MessageType
     var extras: ExtraMessageOptions
+    /// Set if the page goes on with a message that waits on the phone.
+    private(set) var draft: MessageDraft?
 
     public init(
         disabledFields: DisabledMessageFieldOptions = DisabledMessageFieldOptions(),
@@ -163,6 +165,22 @@ public class ComposeMessageOptions {
 }
 
 extension ComposeMessageOptions {
+
+    convenience init(draft: MessageDraft) {
+        let content = draft.content
+        self.init(
+            disabledFields: draft.disabledFields,
+            fieldsContents: DefaultMessageFieldContents(
+                selectedContext: content.context.map { RecipientContext(name: content.contextName ?? "", context: $0) },
+                selectedRecipients: content.recipients,
+                subjectText: content.subject,
+                bodyText: content.text,
+                individualSend: draft.isIndividual
+            ),
+            extras: ExtraMessageOptions(alwaysShowRecipients: draft.alwaysShowRecipients, teacherOnly: draft.teacherOnly)
+        )
+        self.draft = draft
+    }
 
     public enum MessageType: Equatable {
         case new,

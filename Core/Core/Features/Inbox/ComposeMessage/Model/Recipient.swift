@@ -18,7 +18,7 @@
 
 import Foundation
 
-public struct Recipient: Equatable, Hashable {
+public struct Recipient: Codable, Equatable, Hashable {
 
     public let displayName: String
     public let avatarURL: URL?

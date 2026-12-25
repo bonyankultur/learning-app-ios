@@ -1434,7 +1434,13 @@ private class ComposeMessageInteractorMock: ComposeMessageInteractor {
         isAddFileWithFileCalled = true
     }
 
-    func retry(file: Core.File) {
+    func restore(_ attachment: MessageDraft.Attachment, copy: URL?) -> Core.File? { nil }
+
+    func isFromCanvas(_ file: Core.File) -> Bool { false }
+
+    func release() {}
+
+    func retry(file: Core.File, copy: URL?) {
         isRetryCalled = true
     }
 

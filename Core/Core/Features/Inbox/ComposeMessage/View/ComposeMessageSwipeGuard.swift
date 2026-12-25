@@ -21,15 +21,22 @@ import UIKit
 /// Stops a swipe that would close the page with a message that is not sent.
 final class ComposeMessageSwipeGuard: NSObject, UIAdaptivePresentationControllerDelegate {
     private let canClose: () -> Bool
+    private let didClose: () -> Void
     private let didTryToClose: () -> Void
 
-    init(canClose: @escaping () -> Bool, didTryToClose: @escaping () -> Void) {
+    init(canClose: @escaping () -> Bool, didClose: @escaping () -> Void, didTryToClose: @escaping () -> Void) {
         self.canClose = canClose
+        self.didClose = didClose
         self.didTryToClose = didTryToClose
     }
 
     func presentationControllerShouldDismiss(_ presentationController: UIPresentationController) -> Bool {
         canClose()
+    }
+
+    /// Only after a swipe, not when the app closes the page.
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        didClose()
     }
 
     func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) {

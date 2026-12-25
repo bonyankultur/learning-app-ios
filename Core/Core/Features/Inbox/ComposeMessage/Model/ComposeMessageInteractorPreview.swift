@@ -44,7 +44,7 @@ public class ComposeMessageInteractorPreview: ComposeMessageInteractor {
         addFileWithFileCalled = true
     }
 
-    public func retry(file: File) {
+    public func retry(file: File, copy: URL?) {
         retryCalled = true
     }
 
@@ -71,6 +71,12 @@ public class ComposeMessageInteractorPreview: ComposeMessageInteractor {
             promise(.success(nil))
         }
     }
+
+    func restore(_ attachment: MessageDraft.Attachment, copy: URL?) -> File? { nil }
+
+    func isFromCanvas(_ file: File) -> Bool { false }
+
+    func release() {}
 
     func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {
         Just(attempts.map { _ in .notSent }).setFailureType(to: Error.self).eraseToAnyPublisher()

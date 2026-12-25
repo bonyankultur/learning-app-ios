@@ -77519,6 +77519,16 @@
         }
       }
     },
+    "Close Without the File" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stäng utan filen"
+          }
+        }
+      }
+    },
     "Closed" : {
       "localizations" : {
         "ar" : {
@@ -118487,6 +118497,16 @@
         }
       }
     },
+    "Delete this message?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta bort meddelandet?"
+          }
+        }
+      }
+    },
     "Delete To Do?" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -131374,6 +131394,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下載 %@%@"
+          }
+        }
+      }
+    },
+    "Draft" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utkast"
           }
         }
       }
@@ -249270,6 +249300,16 @@
         }
       }
     },
+    "No recipients" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga mottagare"
+          }
+        }
+      }
+    },
     "No Results" : {
       "localizations" : {
         "ar" : {
@@ -252683,6 +252723,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未選取"
+          }
+        }
+      }
+    },
+    "Not Sent" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickades inte"
           }
         }
       }
@@ -311282,6 +311332,26 @@
         }
       }
     },
+    "Save Draft" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spara utkast"
+          }
+        }
+      }
+    },
+    "Save this message as a draft?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du spara meddelandet som utkast?"
+          }
+        }
+      }
+    },
     "Saving not completed" : {
       "localizations" : {
         "ar" : {
@@ -368038,6 +368108,16 @@
         }
       }
     },
+    "The draft could not be saved" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utkastet kunde inte sparas"
+          }
+        }
+      }
+    },
     "The Fifth %@" : {
       "comment" : "The Fifth Sunday",
       "localizations" : {
@@ -368301,6 +368381,16 @@
         }
       }
     },
+    "The file could not be saved" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen kunde inte sparas"
+          }
+        }
+      }
+    },
     "The file has been deleted by the author." : {
       "localizations" : {
         "ar" : {
@@ -368559,6 +368649,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "作者已刪除該檔案。"
+          }
+        }
+      }
+    },
+    "The file is no longer here. Add it again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen finns inte kvar. Lägg till den igen."
           }
         }
       }
@@ -369655,6 +369755,16 @@
         }
       }
     },
+    "The storage may be full. Your message is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minnet kan vara fullt. Ditt meddelande är kvar här."
+          }
+        }
+      }
+    },
     "The submission process was terminated by the operating system." : {
       "localizations" : {
         "ar" : {
@@ -369913,6 +370023,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提交程序由作業系統終止。"
+          }
+        }
+      }
+    },
+    "The text is saved as a draft, but the file is not included. The storage may be full." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texten är sparad som utkast, men filen följer inte med. Minnet kan vara fullt."
           }
         }
       }
@@ -431003,6 +431123,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du avbröt inlämningen."
+          }
+        }
+      }
+    },
+    "You cannot get it back." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det går inte att få tillbaka det."
           }
         }
       }

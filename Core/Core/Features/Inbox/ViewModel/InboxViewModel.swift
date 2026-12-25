@@ -23,6 +23,16 @@ public class InboxViewModel: ObservableObject {
     // MARK: - Outputs
     @Published public private(set) var state: StoreState = .loading
     @Published public private(set) var messages: [InboxMessageListItemViewModel] = []
+    /// The messages that wait on this phone. They stand above the others, whatever filter is chosen.
+    @Published private(set) var drafts: [InboxMessageListItemViewModel] = []
+    @Published var isShowingDeleteDraftDialog = false
+    let deleteDraftAlert = ConfirmationAlertViewModel(
+        title: String(localized: "Delete this message?", bundle: .core),
+        message: String(localized: "You cannot get it back.", bundle: .core),
+        cancelButtonTitle: String(localized: "Cancel", bundle: .core),
+        confirmButtonTitle: String(localized: "Delete", bundle: .core),
+        isDestructive: true
+    )
     @Published public private(set) var scope: InboxMessageScope = DefaultScope
     @Published public private(set) var course: String = String(localized: "All Courses", bundle: .core)
     @Published public private(set) var courses: [InboxCourse] = []
@@ -52,6 +62,8 @@ public class InboxViewModel: ObservableObject {
     public let courseDidChange = CurrentValueSubject<InboxCourse?, Never>(nil)
     public let updateState = PassthroughSubject<(messageId: String, state: ConversationWorkflowState), Never>()
     public let contentDidScrollToBottom = PassthroughSubject<Void, Never>()
+    let draftDidTap = PassthroughSubject<(id: String, controller: WeakViewController), Never>()
+    let deleteDraftDidTap = PassthroughSubject<String, Never>()
     public let didTapStar = PassthroughSubject<(Bool, String), Never>()
 
     // MARK: - Private State
@@ -62,14 +74,35 @@ public class InboxViewModel: ObservableObject {
     private var subscriptions = Set<AnyCancellable>()
     private var isLoadingNextPage = CurrentValueSubject<Bool, Never>(false)
     private let env: AppEnvironment
+    private let draftStore: MessageDraftStore
+    /// Whose list this is. The app can change to another account while the page is open, for example for a download at night.
+    private let session: LoginSession?
 
     // MARK: - Init
-    public init(
+    public convenience init(
         messageInteractor: InboxMessageInteractor,
         favouriteInteractor: InboxMessageFavouriteInteractor,
         inboxSettingsInteractor: InboxSettingsInteractor,
         env: AppEnvironment
     ) {
+        self.init(
+            messageInteractor: messageInteractor,
+            favouriteInteractor: favouriteInteractor,
+            inboxSettingsInteractor: inboxSettingsInteractor,
+            env: env,
+            draftStore: MessageDraftStore()
+        )
+    }
+
+    init(
+        messageInteractor: InboxMessageInteractor,
+        favouriteInteractor: InboxMessageFavouriteInteractor,
+        inboxSettingsInteractor: InboxSettingsInteractor,
+        env: AppEnvironment,
+        draftStore: MessageDraftStore
+    ) {
+        self.draftStore = draftStore
+        self.session = env.currentSession
         self.messageInteractor = messageInteractor
         self.favouriteInteractor = favouriteInteractor
         self.inboxSettingsInteractor = inboxSettingsInteractor
@@ -80,6 +113,63 @@ public class InboxViewModel: ObservableObject {
         bindDataSourceOutputsToSelf()
         bindUserActionsToOutputs()
         subscribeToTapEvents(router: env.router)
+        bindDrafts()
+    }
+
+    // MARK: - Drafts
+
+    private func bindDrafts() {
+        if let session { draftStore.removeUnfinished(of: session) }
+        showDrafts()
+        NotificationCenter.default
+            .publisher(for: MessageDraftStore.didChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.showDrafts() }
+            .store(in: &subscriptions)
+        // Before the first unlock of the phone they cannot be read.
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in self?.showDrafts() }
+            .store(in: &subscriptions)
+
+        draftDidTap
+            .sink { [weak self] id, controller in self?.open(draftID: id, from: controller) }
+            .store(in: &subscriptions)
+        deleteDraftDidTap
+            .handleEvents(receiveOutput: { [weak self] _ in self?.isShowingDeleteDraftDialog = true })
+            .map { [deleteDraftAlert] id in deleteDraftAlert.userConfirmation(value: id) }
+            .switchToLatest()
+            .sink { [weak self] id in self?.delete(draftID: id) }
+            .store(in: &subscriptions)
+    }
+
+    private var savedDrafts: [MessageDraft] {
+        session.map { draftStore.drafts(of: $0) } ?? []
+    }
+
+    private func showDrafts() {
+        let new = savedDrafts.map { InboxMessageListItemViewModel(draft: $0) }
+        if new != drafts { drafts = new }
+    }
+
+    private func open(draftID: String, from controller: WeakViewController) {
+        guard session == env.currentSession, let draft = savedDrafts.first(where: { $0.id == draftID }) else { return }
+        env.router.show(
+            ComposeMessageAssembly.makeComposeMessageViewController(options: ComposeMessageOptions(draft: draft), env: env),
+            from: controller,
+            options: .modal(.automatic, isDismissable: false, embedInNav: true, addDoneButton: false, animated: true)
+        )
+    }
+
+    private func delete(draftID: String) {
+        guard let session, let draft = savedDrafts.first(where: { $0.id == draftID }) else { return }
+        draftStore.remove(draftID, of: session)
+        // If the message has arrived all the same, its files must stay on the server.
+        guard draft.attempts.isEmpty, session == env.currentSession else { return }
+        draft.attachments
+            .filter { !$0.isFromCanvas }
+            .compactMap(\.id)
+            .forEach { DeleteFile(fileID: $0).fetch(environment: env) }
     }
 
     private func bindUserActionsToOutputs() {

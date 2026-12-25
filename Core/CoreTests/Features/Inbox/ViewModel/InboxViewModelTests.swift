@@ -17,7 +17,7 @@
 //
 
 import Combine
-import Core
+@testable import Core
 import CoreData
 import XCTest
 
@@ -139,6 +139,79 @@ class InboxViewModelTests: CoreTestCase {
         // Then
         wait(for: [router.showExpectation], timeout: 0.5)
         XCTAssertTrue(router.presented is CoreHostingController<ComposeMessageView>)
+    }
+
+    // MARK: - Drafts
+
+    func test_drafts_shouldFollowTheStoreInEveryFilter() throws {
+        let store = try makeStoreWithDraft()
+
+        // WHEN the page opens
+        XCTAssertEqual(testee.drafts.map(\.id), ["some id"])
+        testee.scopeDidChange.send(.sent)
+        XCTAssertEqual(testee.drafts.count, 1)
+
+        // WHEN the message has gone out
+        store.remove("some id", of: currentSession)
+        // THEN
+        waitUntil(5) { testee.drafts.isEmpty }
+    }
+
+    func test_draftDidTap_shouldOpenIt() throws {
+        _ = try makeStoreWithDraft()
+
+        testee.draftDidTap.send((id: "some id", controller: WeakViewController()))
+
+        wait(for: [router.showExpectation], timeout: 5)
+        XCTAssertTrue(router.presented is CoreHostingController<ComposeMessageView>)
+    }
+
+    func test_drafts_whenTheAppChangesToAnotherAccount_shouldBeThoseOfThePersonOnThePage() throws {
+        let store = try makeStoreWithDraft()
+        let other = LoginSession.make(userID: "some other id")
+        try store.save(.make(id: "some other draft", session: other), of: other)
+
+        // WHEN for example the download at night uses another account
+        environment.currentSession = other
+        testee.deleteDraftDidTap.send("some other draft")
+        testee.deleteDraftAlert.notifyCompletion(isConfirmed: true)
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(testee.drafts.map(\.id), ["some id"])
+        XCTAssertEqual(store.drafts(of: other).count, 1)
+    }
+
+    func test_deleteDraftDidTap_shouldAskFirst() throws {
+        let store = try makeStoreWithDraft()
+
+        // WHEN the person says no
+        testee.deleteDraftDidTap.send("some id")
+        XCTAssertEqual(testee.isShowingDeleteDraftDialog, true)
+        testee.deleteDraftAlert.notifyCompletion(isConfirmed: false)
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).count, 1)
+
+        // WHEN the person says yes
+        testee.deleteDraftDidTap.send("some id")
+        testee.deleteDraftAlert.notifyCompletion(isConfirmed: true)
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).count, 0)
+    }
+
+    private func makeStoreWithDraft() throws -> MessageDraftStore {
+        let root = workingDirectory.appendingPathComponent("InboxViewModelTests", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let store = MessageDraftStore(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        try store.save(.make(id: "some id", session: currentSession), of: currentSession)
+        testee = InboxViewModel(
+            messageInteractor: mockInteractor,
+            favouriteInteractor: messageInteractor,
+            inboxSettingsInteractor: inboxSettingsInteractor,
+            env: environment,
+            draftStore: store
+        )
+        return store
     }
 }
 

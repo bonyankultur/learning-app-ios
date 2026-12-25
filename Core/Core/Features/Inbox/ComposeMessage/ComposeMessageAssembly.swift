@@ -27,6 +27,10 @@ public enum ComposeMessageAssembly {
         env: AppEnvironment
     ) -> UIViewController {
 
+        let draftStore = MessageDraftStore()
+        // An answer that waits already is the one that the person wants to go on with.
+        let draft = env.currentSession.flatMap { draftStore.draft(for: options, of: $0) }
+        let options = draft.map { ComposeMessageOptions(draft: $0) } ?? options
         let batchId = UUID.string
         let interactor = ComposeMessageInteractorLive(
             env: env,
@@ -46,7 +50,8 @@ public enum ComposeMessageAssembly {
             recipientInteractor: recipientInteractor,
             inboxSettingsInteractor: settingsInteractor,
             studentAccessInteractor: studentAccessInteractor,
-            env: env
+            env: env,
+            draftStore: draftStore
         )
 
         let view = ComposeMessageView(model: viewModel)

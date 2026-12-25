@@ -22,6 +22,8 @@ struct ConversationAttachmentsCardView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let files: [File]
+    /// The file is not on the phone any more, so there is nothing to upload again.
+    private let isGone: (_ file: File) -> Bool
     private let removeHandler: (_ file: File) -> Void
     private let selectHandler: (_ file: File) -> Void
     private let retryHandler: (_ file: File) -> Void
@@ -31,11 +33,13 @@ struct ConversationAttachmentsCardView: View {
 
     init(
         files: [File],
+        isGone: @escaping (_ file: File) -> Bool = { _ in false },
         selectHandler: @escaping (_ file: File) -> Void,
         removeHandler: @escaping (_ file: File) -> Void,
         retryHandler: @escaping (_ file: File) -> Void
     ) {
         self.files = files
+        self.isGone = isGone
         self.retryHandler = retryHandler
         self.removeHandler = removeHandler
         self.selectHandler = selectHandler
@@ -100,7 +104,11 @@ struct ConversationAttachmentsCardView: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(4)
                         .truncationMode(.tail)
-                    if file.uploadError != nil {
+                    if isGone(file) {
+                        Text("The file is no longer here. Add it again.", bundle: .core)
+                            .multilineTextAlignment(.leading)
+                            .foregroundStyle(Color.textDanger)
+                    } else if file.uploadError != nil {
                         // The button to send waits for this file, so the person must see why and what to do.
                         Text("Failed to upload", bundle: .core)
                             .foregroundStyle(Color.textDanger)
@@ -136,7 +144,7 @@ struct ConversationAttachmentsCardView: View {
                 removeHandler(file)
             }
             .accessibilityActions {
-                if file.uploadError != nil {
+                if file.uploadError != nil, !isGone(file) {
                     Button {
                         retryHandler(file)
                     } label: {

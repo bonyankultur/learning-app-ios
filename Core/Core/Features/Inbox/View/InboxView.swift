@@ -39,11 +39,13 @@ public struct InboxView: View, ScreenViewTrackable {
             InboxFilterBarView(model: model)
             Color.borderMedium
                 .frame(height: 0.5)
-            if case .loading = model.state {
+            if case .loading = model.state, model.drafts.isEmpty {
                 loadingIndicator
             } else {
                 GeometryReader { geometry in
                     List {
+                        draftsList
+                            .listRowBackground(SwiftUI.EmptyView())
                         switch model.state {
                         case .data:
                             messagesList
@@ -57,12 +59,13 @@ public struct InboxView: View, ScreenViewTrackable {
                         case .error:
                             panda(geometry: geometry, data: model.errorState, reload: { model.refreshDidTrigger.send {} })
                         case .loading:
-                            SwiftUI.EmptyView()
+                            loadingIndicator
                         }
                     }
                     .refreshable(action: model.refreshDidTrigger.send)
                     .listStyle(PlainListStyle())
                     .animation(.default, value: model.messages)
+                    .animation(.default, value: model.drafts)
                 }
             }
         }
@@ -87,22 +90,53 @@ public struct InboxView: View, ScreenViewTrackable {
             }
         }
         .navigationBarStyle(.global)
+        .confirmationAlert(
+            isPresented: $model.isShowingDeleteDraftDialog,
+            presenting: model.deleteDraftAlert
+        )
+    }
+
+    private var draftsList: some View {
+        ForEach(model.drafts) { draft in
+            row(InboxMessageView(model: draft) { id in
+                model.draftDidTap.send((id: id, controller: controller))
+            })
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button {
+                    model.deleteDraftDidTap.send(draft.id)
+                } label: {
+                    Label {
+                        Text("Delete", bundle: .core)
+                    } icon: {
+                        Image.trashLine
+                            .foregroundColor(.textLightest)
+                    }
+                    .labelStyle(.iconOnly)
+                }
+                .tint(.backgroundDanger)
+            }
+        }
+    }
+
+    private func row(_ content: some View) -> some View {
+        VStack(spacing: 0) {
+            content
+            Color.borderMedium
+                .frame(height: 0.5)
+                .overlay(Color.backgroundLightest.frame(width: 64), alignment: .leading)
+        }
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
     }
 
     private var messagesList: some View {
         ForEach(model.messages) { message in
-            VStack(spacing: 0) {
+            row(
                 InboxMessageView(model: message) { messageID in
                     model.messageDidTap.send((messageID: messageID, controller: controller))
                 }
                 .selected(when: model.selectedMessageId == message.id)
-
-                Color.borderMedium
-                    .frame(height: 0.5)
-                    .overlay(Color.backgroundLightest.frame(width: 64), alignment: .leading)
-            }
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
+            )
             .swipeActions(edge: .trailing) {
                 if model.scopeDidChange.value == .archived {
                     unarchiveButton(message: message)
