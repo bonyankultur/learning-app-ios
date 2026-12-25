@@ -108,11 +108,19 @@ class SyllabusViewControllerTests: CoreTestCase {
         webView.webView(webView, didCommit: controller.textNavigation)
         // THEN
         XCTAssertEqual(controller.spinnerView.isHidden, false)
+        XCTAssertEqual(webView.alpha, 0)
 
         // WHEN
         webView.tellTextIsDrawn?()
         // THEN
         XCTAssertEqual(controller.spinnerView.isHidden, true)
+        XCTAssertEqual(webView.alpha, 1)
+    }
+
+    func test_spinner_shouldHaveTheColourOfTheSchool() {
+        controller.view.tintColor = .textDanger
+
+        XCTAssertEqual(controller.spinnerView.fill.strokeColor, Brand.shared.primary.cgColor)
     }
 
     func test_didCommit_whenItIsThePreparedPage_shouldNotCountAsTheText() {

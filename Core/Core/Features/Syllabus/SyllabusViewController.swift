@@ -92,8 +92,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     }
 
     private func addSpinner() {
-        spinnerView.color = nil
-        spinnerView.isHidden = true
+        showSpinner(false)
         spinnerView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(spinnerView)
         NSLayoutConstraint.activate([
@@ -114,13 +113,20 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
         guard isWaiting else {
             spinnerTimer?.cancel()
             spinnerTimer = nil
-            spinnerView.isHidden = true
+            showSpinner(false)
             return
         }
         guard spinnerTimer == nil else { return }
-        let timer = DispatchWorkItem { [weak self] in self?.spinnerView.isHidden = false }
+        let timer = DispatchWorkItem { [weak self] in self?.showSpinner(true) }
         spinnerTimer = timer
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.spinnerDelay, execute: timer)
+    }
+
+    /// The web view can draw the text before it tells so. It stays invisible under the spinner, so that the text comes and the spinner
+    /// goes in the same step.
+    private func showSpinner(_ isShown: Bool) {
+        spinnerView.isHidden = !isShown
+        webView.alpha = isShown ? 0 : 1
     }
 
     private func updateEmptyMessage() {

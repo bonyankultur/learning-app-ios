@@ -257,8 +257,9 @@ open class CoreWebView: WKWebView {
     func whenTextIsDrawn(_ completion: @escaping () -> Void) {
         let script = """
             const drawn = async () => {
-                if (document.readyState === 'loading') {
-                    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }))
+                const hasText = () => document.body !== null && document.body.innerText.trim() !== ''
+                while (document.readyState === 'loading' && !hasText()) {
+                    await new Promise(resolve => setTimeout(resolve, 16))
                 }
                 await document.fonts.load(getComputedStyle(document.body).font).catch(() => {})
                 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
