@@ -29,7 +29,7 @@ final class MessageDraftRecorder {
     struct FileNotSaved: Error {}
 
     private let store: MessageDraftStore
-    private var saved: MessageDraft?
+    private(set) var saved: MessageDraft?
     private var copies: [File: String] = [:]
     private var isEnded = false
 

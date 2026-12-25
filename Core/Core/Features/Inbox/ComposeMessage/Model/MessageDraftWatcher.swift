@@ -31,6 +31,7 @@ public final class MessageDraftWatcher {
     private var env: AppEnvironment?
     private var timer: Timer?
     private var asked: [String: AnyCancellable] = [:]
+    private var followed = Set<AnyCancellable>()
     private var subscriptions = Set<AnyCancellable>()
 
     init(
@@ -80,13 +81,37 @@ public final class MessageDraftWatcher {
         }
     }
 
+    /// The page of this message has closed before the server answered.
+    func follow(_ answer: Future<URLResponse?, Error>, of draft: MessageDraft, earlierAttempts: [SendAttempt], owner: LoginSession) {
+        let start = draft.lastSentAt ?? Clock.now
+        answer
+            .receive(on: DispatchQueue.main)
+            .sink(
+                receiveCompletion: { [weak self] completion in
+                    guard let self, case .failure(let error) = completion,
+                          !SendAttempt.canHaveArrived(after: error, seconds: Clock.now.timeIntervalSince(start)),
+                          isAsItWas(draft, of: owner)
+                    else { return }
+                    // The server has said no, so there is nothing to wait for.
+                    var refused = draft
+                    refused.attempts = earlierAttempts
+                    try? store.save(refused, of: owner)
+                },
+                receiveValue: { [weak self] _ in self?.didFind(draft, of: owner) }
+            )
+            .store(in: &followed)
+    }
+
     private func didFind(_ draft: MessageDraft, of session: LoginSession) {
-        // In the meantime the person can have opened it, sent it again or logged out.
-        guard let env, env.currentSession == session,
-              store.drafts(of: session).contains(where: { $0.id == draft.id && $0.lastSentAt == draft.lastSentAt })
-        else { return }
+        guard isAsItWas(draft, of: session) else { return }
         store.remove(draft.id, of: session)
+        guard let env, env.sessionOnScreen == session else { return }
         env.topViewController?.snackBarOnScreen().showSnack(String(localized: "Message sent", bundle: .core))
+    }
+
+    /// In the meantime the person can have opened it, sent it again or logged out.
+    private func isAsItWas(_ draft: MessageDraft, of session: LoginSession) -> Bool {
+        store.drafts(of: session).contains { $0.id == draft.id && $0.lastSentAt == draft.lastSentAt }
     }
 
     private func planNextLook() {

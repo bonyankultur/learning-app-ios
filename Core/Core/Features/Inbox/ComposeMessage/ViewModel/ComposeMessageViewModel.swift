@@ -40,8 +40,12 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published public var isShowingErrorDialog = false
     @Published var isShowingSendAgainDialog = false
     @Published var isShowingNoAnswerAlert = false
+    /// The server has needed long already. The person can close the page now, and the send goes on.
+    @Published private(set) var isSendSlow = false
+    var isSending: Bool { state == .loading }
     /// The message can still arrive, so the person can read it and send it again, but not change it.
     let isWaitingForAnswer: Bool
+    var isReadOnly: Bool { isSending || isWaitingForAnswer }
     @Published private(set) var searchedRecipients: [Recipient] = []
     @Published public private(set) var expandedIncludedMessageIds = [String]()
 
@@ -154,6 +158,12 @@ final class ComposeMessageViewModel: ObservableObject {
     private var openAttempts: [SendAttempt] = []
     private var lastSentAt: Date?
     private var sendAgainAnswer: AnyCancellable?
+    /// All that one send does. It ends with the page, so that no answer comes to a page that is gone.
+    private var sending: AnyCancellable?
+    private var slowTimer: AnyCancellable?
+    private var runningSend: (answer: Future<URLResponse?, Error>, earlierAttempts: [SendAttempt])?
+    private let timeUntilSlow: TimeInterval
+    private let draftWatcher: MessageDraftWatcher
     private var sentContent: MessageDraft.Content?
     /// What goes out if the person does not want to wait.
     private var waitingMessage: (parameters: MessageParameters, isRest: Bool)?
@@ -171,6 +181,8 @@ final class ComposeMessageViewModel: ObservableObject {
         studentAccessInteractor: StudentAccessInteractor,
         env: AppEnvironment,
         draftStore: MessageDraftStore? = nil,
+        draftWatcher: MessageDraftWatcher = .shared,
+        timeUntilSlow: TimeInterval = 10,
         playSuccess: @escaping () -> Void = { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     ) {
         self.interactor = interactor
@@ -192,6 +204,8 @@ final class ComposeMessageViewModel: ObservableObject {
             sender.map { MessageDraftRecorder(store: store, session: $0, opened: options.draft) }
         }
         self.playSuccess = playSuccess
+        self.draftWatcher = draftWatcher
+        self.timeUntilSlow = timeUntilSlow
         setIncludedMessages(messageType: options.messageType)
         setOptionItems(options: options)
         if let draft = options.draft { restore(draft) }
@@ -284,7 +298,12 @@ final class ComposeMessageViewModel: ObservableObject {
         page.presentationController?.delegate = swipeGuard
     }
 
-    var canCloseAtOnce: Bool { state == .data && (isDraftAsOpened || !didApplyChanges()) }
+    var canCloseAtOnce: Bool {
+        isSending ? canLeaveTheSend : isDraftAsOpened || !didApplyChanges()
+    }
+
+    /// Not on a full phone: without the draft, nobody would know of the message any more.
+    private var canLeaveTheSend: Bool { isSendSlow && (try? saveDraft()) != nil }
 
     // This func to hide the filer list recipients when tap on any place
     func clearSearchedRecipients() {
@@ -611,7 +630,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
         didRemoveFile
             .sink { [weak self] file in
-                guard let self, !isWaitingForAnswer else { return }
+                guard let self, !isReadOnly else { return }
                 interactor.removeFile(file: file)
             }
             .store(in: &subscriptions)
@@ -662,12 +681,34 @@ final class ComposeMessageViewModel: ObservableObject {
     private func sendOnce(from viewController: WeakViewController) {
         let parameters = messageParameters()
         self.viewController = viewController
-        state = .loading
+        startSending()
         if openAttempts.isEmpty {
             send(parameters)
         } else {
             look(for: parameters)
         }
+    }
+
+    private func startSending() {
+        state = .loading
+        isSendSlow = false
+        slowTimer = Just(())
+            .delay(for: .seconds(timeUntilSlow), scheduler: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self, isSending else { return }
+                isSendSlow = true
+            }
+    }
+
+    /// The draft is on the phone with its open attempt, and the row in the list waits for the answer from now on.
+    private func leaveTheSendToTheWatcher() {
+        sending = nil
+        slowTimer = nil
+        draftRecorder?.end()
+        if let runningSend, let draft = draftRecorder?.saved, let sender {
+            draftWatcher.follow(runningSend.answer, of: draft, earlierAttempts: runningSend.earlierAttempts, owner: sender)
+        }
+        runningSend = nil
     }
 
     /// - parameters:
@@ -676,7 +717,7 @@ final class ComposeMessageViewModel: ObservableObject {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
 
         let attempts = openAttempts
-        interactor
+        sending = interactor
             .outcomes(of: attempts)
             .map { Result<[SendAttempt.Outcome], Error>.success($0) }
             .catch { Just(.failure($0)) }
@@ -697,7 +738,6 @@ final class ComposeMessageViewModel: ObservableObject {
                     }
                 }
             }
-            .store(in: &subscriptions)
     }
 
     private func sendAgain(
@@ -748,15 +788,14 @@ final class ComposeMessageViewModel: ObservableObject {
 
     func sendAnywayButtonDidTap() {
         guard let waitingMessage else { return }
-        state = .loading
+        startSending()
         send(waitingMessage.parameters, isRest: waitingMessage.isRest)
     }
 
     private func lookAgainLater(for parameters: MessageParameters) {
-        Just(())
+        sending = Just(())
             .delay(for: .seconds(5), scheduler: scheduler)
             .sink { [weak self] in self?.look(for: parameters, isSecondLook: true) }
-            .store(in: &subscriptions)
     }
 
     private func askToSendAgain(_ parameters: MessageParameters, isRest: Bool = false) {
@@ -765,7 +804,7 @@ final class ComposeMessageViewModel: ObservableObject {
         sendAgainAnswer = sendAgainAlert
             .userConfirmation()
             .sink { [weak self] in
-                self?.state = .loading
+                self?.startSending()
                 self?.send(parameters, isRest: isRest)
             }
         sendAgainAlert.message = isRest
@@ -799,11 +838,13 @@ final class ComposeMessageViewModel: ObservableObject {
             ? interactor.addConversationMessage(parameters: parameters)
             : interactor.createConversation(parameters: parameters)
 
-        request
+        runningSend = (request, earlierAttempts)
+        sending = request
             .receive(on: scheduler)
             .sink(
                 receiveCompletion: { [weak self] completion in
                     guard let self, case .failure(let error) = completion else { return }
+                    runningSend = nil
                     // For the others the message is there already. So a new try would only get the same answer again.
                     if isRest, error.isBadRequest { return showNotReached(parameters.recipientIDs) }
 
@@ -822,7 +863,6 @@ final class ComposeMessageViewModel: ObservableObject {
                     didSendMessage(viewController: viewController)
                 }
             )
-            .store(in: &subscriptions)
     }
 
     private var isSenderLoggedIn: Bool { sender == env.currentSession }
@@ -996,6 +1036,12 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func closeOrAsk(_ viewController: WeakViewController) {
+        if isSending {
+            guard isSendSlow else { return }
+            guard canLeaveTheSend else { return isShowingSaveErrorAlert = true }
+            leaveTheSendToTheWatcher()
+            return close(viewController)
+        }
         if isDraftAsOpened {
             // An upload can have come to its end in the meantime.
             try? saveDraft()
@@ -1058,7 +1104,9 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func didCloseBySwipe() {
-        if isDraftAsOpened {
+        if isSending {
+            leaveTheSendToTheWatcher()
+        } else if isDraftAsOpened {
             try? saveDraft()
         } else if !didApplyChanges() {
             draftRecorder?.remove()

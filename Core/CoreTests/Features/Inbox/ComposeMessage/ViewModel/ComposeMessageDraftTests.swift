@@ -35,11 +35,13 @@ final class ComposeMessageDraftTests: CoreTestCase {
     private var interactor: DraftInteractorMock!
     private var settings: DraftSettingsInteractorMock!
     private var store: MessageDraftStore!
+    private var watcher: MessageDraftWatcher!
     private var root: URL { workingDirectory.appendingPathComponent("ComposeMessageDraftTests", isDirectory: true) }
 
     override func setUp() {
         super.setUp()
         store = .init(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        watcher = .init(store: store) { _, _, _ in Empty().eraseToAnyPublisher() }
         settings = .init()
         open(.init(fromType: .new))
     }
@@ -49,6 +51,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         interactor = nil
         settings = nil
         store = nil
+        watcher = nil
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
     }
@@ -158,6 +161,91 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.sendCount, 0)
         XCTAssertEqual(interactor.lookCount, 1)
         XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    // MARK: - Page while a message is sent
+
+    func test_sending_shouldKeepThePageForReading() {
+        write()
+
+        testee.didTapSend.accept(WeakViewController())
+        testee.didTapCancel.accept(WeakViewController())
+
+        XCTAssertEqual(testee.isSending, true)
+        XCTAssertEqual(testee.isReadOnly, true)
+        XCTAssertEqual(testee.isSendSlow, false)
+        XCTAssertEqual(testee.canCloseAtOnce, false)
+        XCTAssertEqual(testee.isShowingCancelDialog, false)
+        XCTAssertEqual(interactor.isReleased, false)
+    }
+
+    func test_sending_whenThePageHasClosedAndTheMessageArrives_shouldTakeTheDraftAway() {
+        sendAndCloseThePage()
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting])
+
+        interactor.answer(nil)
+
+        waitUntil(5) { store.drafts(of: currentSession).isEmpty }
+    }
+
+    func test_sending_whenThePageHasClosedAndTheServerRefuses_shouldSayNotSent() {
+        sendAndCloseThePage()
+
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+
+        waitUntil(5) { store.drafts(of: currentSession).map(\.state) == [.notSent] }
+        XCTAssertEqual(store.drafts(of: currentSession).first?.attempts.count, 0)
+        XCTAssertEqual(store.drafts(of: currentSession).first?.content.text, testData.text)
+        // Nothing comes to a page that is gone
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+    }
+
+    func test_sending_whenThePageHasClosedAndNoAnswerComes_shouldWait() {
+        sendAndCloseThePage()
+
+        interactor.answer(URLError(.timedOut))
+        drainMainQueue()
+
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting])
+        XCTAssertEqual(interactor.lookCount, 0)
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, false)
+    }
+
+    func test_sending_whenThePersonHasOpenedTheDraftAgain_shouldNotTakeItAway() {
+        sendAndCloseThePage()
+        let firstInteractor = interactor
+        openWaitingDraft()
+
+        firstInteractor?.answer(nil)
+        drainMainQueue()
+
+        XCTAssertEqual(waitingDrafts.count, 1)
+    }
+
+    func test_sending_whenNothingCanBeSaved_shouldNotLetThePersonClose() throws {
+        try fillThePhone()
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isSendSlow }
+
+        testee.didTapCancel.accept(WeakViewController())
+
+        XCTAssertEqual(testee.canCloseAtOnce, false)
+        XCTAssertEqual(testee.isShowingSaveErrorAlert, true)
+        XCTAssertEqual(interactor.isReleased, false)
+    }
+
+    /// The server has not answered yet.
+    private func sendAndCloseThePage() {
+        open(.init(fromType: .new), timeUntilSlow: 0)
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isSendSlow }
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+
+        testee.didTapCancel.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.isReleased, true)
     }
 
     // MARK: - Wait
@@ -607,14 +695,14 @@ final class ComposeMessageDraftTests: CoreTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try Data().write(to: place)
         store = .init(place: .init(root: place, oldDatabaseFolder: root, oldUploads: root))
-        open(.init(fromType: .new))
+        open(.init(fromType: .new), timeUntilSlow: 0)
     }
 
     private func leaveTheApp() {
         NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
 
-    private func open(_ options: ComposeMessageOptions, restoredFile: File? = nil) {
+    private func open(_ options: ComposeMessageOptions, restoredFile: File? = nil, timeUntilSlow: TimeInterval = 10) {
         testee = nil
         interactor = .init()
         interactor.restoredFile = restoredFile
@@ -627,6 +715,8 @@ final class ComposeMessageDraftTests: CoreTestCase {
             studentAccessInteractor: StudentAccessInteractorMock(),
             env: environment,
             draftStore: store,
+            draftWatcher: watcher,
+            timeUntilSlow: timeUntilSlow,
             playSuccess: {}
         )
     }

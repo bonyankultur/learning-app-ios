@@ -328973,6 +328973,16 @@
         }
       }
     },
+    "Sending…" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickar …"
+          }
+        }
+      }
+    },
     "Sent" : {
       "localizations" : {
         "ar" : {
@@ -380673,6 +380683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det går inte just nu. Försök igen om en stund."
+          }
+        }
+      }
+    },
+    "This is taking longer than usual." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det tar längre tid än vanligt."
           }
         }
       }

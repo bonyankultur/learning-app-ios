@@ -46,7 +46,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     }
 
     public var body: some View {
-        BaseScreen(state: model.state, config: .notRefreshable) { geometry in
+        // Also while the message is sent: the person can read it then.
+        BaseScreen(state: .data, config: .notRefreshable) { geometry in
             baseScreenView(geometry)
                 .font(.regular12)
                 .foregroundColor(.textDarkest)
@@ -68,7 +69,15 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                     }
                 }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.isSending, model.isSendSlow { slowLine }
+        }
         .background(Color.backgroundLightest)
+        .navigationTitle(model.isSending ? Text("Sending…", bundle: .core) : Text(verbatim: ""))
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: model.isSending) { _, isSending in
+            if isSending { focusedInput = nil }
+        }
         .onAppear { model.pageDidAppear(controller) }
         .fileImporter(
             isPresented: $model.isFilePickerVisible,
@@ -187,18 +196,19 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             separator
             if model.isCourseVisible {
                 courseView
-                    .disabled(model.isWaitingForAnswer)
+                    .disabled(model.isReadOnly)
                 separator
             }
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
                     propertiesView
-                        .disabled(model.isWaitingForAnswer)
+                        .disabled(model.isReadOnly)
                     separator
 
                     bodyView(geometry: geometry)
-                        .disabled(model.isWaitingForAnswer)
+                        .disabled(model.isReadOnly)
                     attachmentsView
+                        .disabled(model.isSending)
                     if !model.includedMessages.isEmpty {
                         includedMessages
                     }
@@ -229,7 +239,11 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     /// The only button to send. It stays in the bar, because the keyboard and a long page push everything else off the screen.
     private var sendButton: some View {
         SwiftUI.Group {
-            if model.isWaitingForAnswer {
+            if model.isSending {
+                ProgressView()
+                    .accessibilityLabel(Text("Sending…", bundle: .core))
+                    .accessibilityIdentifier("ComposeMessage.sending")
+            } else if model.isWaitingForAnswer {
                 Button {
                     model.didTapSend.accept(controller)
                 } label: {
@@ -257,7 +271,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 .accessibilityIdentifier("ComposeMessage.send")
             }
         }
-        .disabled(!model.sendButtonActive)
+        .disabled(!model.sendButtonActive && !model.isSending)
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
@@ -283,11 +297,25 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         Button {
             model.didTapCancel.accept(controller)
         } label: {
-            Text("Cancel", bundle: .core)
+            (model.isSending && model.isSendSlow ? Text("Close", bundle: .core) : Text("Cancel", bundle: .core))
                 .font(.regular16)
                 .toolbarItemForegroundStyle(Color.accentColor)
                 .accessibilityIdentifier("ComposeMessage.cancel")
         }
+        // The message is on its way, and nothing can take it back.
+        .disabled(model.isSending && !model.isSendSlow)
+    }
+
+    private var slowLine: some View {
+        Text("This is taking longer than usual.", bundle: .core)
+            .font(.regular14)
+            .foregroundStyle(Color.textDark)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, defaultHorizontalPaddingValue)
+            .padding(.vertical, 8)
+            .background(Color.backgroundLightest)
+            .accessibilityIdentifier("ComposeMessage.slow")
     }
 
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")
