@@ -860,9 +860,7 @@ class ComposeMessageViewModelTests: CoreTestCase {
     }
 
     private func makeFile(isUploaded: Bool) -> File {
-        let file = File(context: databaseClient)
-        file.id = isUploaded ? "42" : nil
-        return file
+        File.make(from: .make(id: "42"), removeID: !isUploaded, in: databaseClient)
     }
 
     private func makeViewModel(options: ComposeMessageOptions) -> ComposeMessageViewModel {
