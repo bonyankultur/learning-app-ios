@@ -57,6 +57,28 @@ final class LoginSessionChildViewTests: XCTestCase {
         XCTAssertEqual(LoginSession.sessions, [parent, otherParent, otherChildView])
     }
 
+    // MARK: - Messages
+
+    func test_canOpenPage_whenItIsChildView_shouldBeFalseOnlyForMessages() {
+        let testee = LoginSession.make(userID: "7").childView(of: .make(id: "42"))
+
+        XCTAssertEqual(testee.hasMessages, false)
+        for path in ["/conversations", "/conversations/1", "/conversations/compose?a=b", "/conversations?a=b", "/inbox"] {
+            XCTAssertEqual(testee.canOpenPage(at: path), false, path)
+        }
+        for path in ["", "/", "/calendar", "/courses/1/assignments/2", "/courses/1/conversations"] {
+            XCTAssertEqual(testee.canOpenPage(at: path), true, path)
+        }
+    }
+
+    func test_canOpenPage_whenPersonHasOwnLogin_shouldBeTrue() {
+        let testee = LoginSession.make(userID: "42")
+
+        XCTAssertEqual(testee.hasMessages, true)
+        XCTAssertEqual(testee.canOpenPage(at: "/conversations/1"), true)
+        XCTAssertEqual(testee.canOpenPage(at: "/inbox"), true)
+    }
+
     func test_isChildView_whenNobodyActs_shouldBeFalse() {
         XCTAssertEqual(LoginSession.make().isChildView, false)
         XCTAssertEqual(LoginSession.make().original(in: [.make()]), nil)

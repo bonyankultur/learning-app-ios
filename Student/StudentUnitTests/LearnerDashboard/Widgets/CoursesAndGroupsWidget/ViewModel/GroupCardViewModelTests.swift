@@ -84,6 +84,15 @@ final class GroupCardViewModelTests: StudentTestCase {
         XCTAssertEqual(router.lastShownOptions, .modal(isDismissable: false, embedInNav: true))
     }
 
+    func test_hasMessageButton_shouldBeFalseOnlyInChildView() {
+        testee = makeViewModel()
+        XCTAssertEqual(testee.hasMessageButton, true)
+
+        env.currentSession = currentSession.childView(of: .make(id: "42"))
+
+        XCTAssertEqual(testee.hasMessageButton, false)
+    }
+
     // MARK: - Equatability
 
     func test_equatable_withSameModel_shouldBeEqual() {

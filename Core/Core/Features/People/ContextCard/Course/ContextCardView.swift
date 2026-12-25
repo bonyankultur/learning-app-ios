@@ -49,7 +49,7 @@ public struct ContextCardView: View {
     @available(iOS, introduced: 26, message: "Legacy version exists")
     @ViewBuilder
     var emailButton: some View {
-        if model.permissions.first?.sendMessages == true, model.isViewingAnotherUser {
+        if model.shouldShowMessageButton {
             Button { model.openNewMessageComposer(controller: controller.value) } label: {
                 Image.emailLine
             }
@@ -61,7 +61,7 @@ public struct ContextCardView: View {
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")
     @ViewBuilder
     var legacyEmailButton: some View {
-        if model.permissions.first?.sendMessages == true, model.isViewingAnotherUser {
+        if model.shouldShowMessageButton {
             Button(action: { model.openNewMessageComposer(controller: controller.value) }, label: {
                 let color = model.isModal ? Brand.shared.buttonPrimaryBackground : Brand.shared.buttonPrimaryText
                 Image.emailLine.foregroundColor(Color(color))

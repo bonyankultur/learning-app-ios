@@ -27,26 +27,38 @@ public struct K5ResourcesContactInfoView: View {
         self.model = model
     }
 
+    private var hasMessages: Bool { env.currentSession?.hasMessages != false }
+
     public var body: some View {
-        Button(action: {
-            model.contactTapped(router: env.router, viewController: viewController)
-        }, label: {
-            HStack(spacing: 7) {
-                Avatar(name: model.name, url: model.image, size: 48, isAccessible: false)
-                    .padding(.vertical, 9)
+        if hasMessages {
+            Button(action: {
+                model.contactTapped(router: env.router, viewController: viewController)
+            }, label: {
+                contact
+            })
+            .accessibility(label: Text(verbatim: "\(model.role), \(model.name)"))
+            .accessibility(hint: Text("Send message", bundle: .core))
+        } else {
+            contact
+                .accessibilityElement(children: .ignore)
+                .accessibility(label: Text(verbatim: "\(model.role), \(model.name)"))
+        }
+    }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.name).font(.bold15)
-                    Text(model.role).font(.regular13)
-                }
+    private var contact: some View {
+        HStack(spacing: 7) {
+            Avatar(name: model.name, url: model.image, size: 48, isAccessible: false)
+                .padding(.vertical, 9)
 
-                Spacer()
-                Image.emailLine
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.name).font(.bold15)
+                Text(model.role).font(.regular13)
             }
-            .foregroundColor(.textDarkest)
-        })
-        .accessibility(label: Text(verbatim: "\(model.role), \(model.name)"))
-        .accessibility(hint: Text("Send message", bundle: .core))
+
+            Spacer()
+            if hasMessages { Image.emailLine }
+        }
+        .foregroundColor(.textDarkest)
     }
 }
 

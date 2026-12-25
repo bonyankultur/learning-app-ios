@@ -37,6 +37,9 @@ public class ContextCardViewModel: ObservableObject {
     public let isLastActivityVisible: Bool
     public let isModal: Bool
     public var enrollment: Enrollment?
+    public var shouldShowMessageButton: Bool {
+        isViewingAnotherUser && permissions.first?.sendMessages == true && env.currentSession?.hasMessages != false
+    }
     public var hideQuantitativeData: Bool {
         course.first?.hideQuantitativeData == true
     }

@@ -685,6 +685,8 @@ extension StudentAppDelegate {
         let tabRoutes = [["/", "", "/courses", "/groups"], ["/calendar"], ["/to-do"], ["/notifications"], ["/conversations", "/inbox"]]
         environment.performAfterStartup {
             let path = url.path
+            // The child's view has no messages. A notice for the parent has changed to the parent's own view before this.
+            if self.environment.currentSession?.canOpenPage(at: path) == false { return }
             if let i = tabRoutes.firstIndex(where: { $0.contains(path) }) {
                 guard let tabBarController = self.window?.rootViewController as? UITabBarController else { return }
 

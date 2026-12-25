@@ -65,6 +65,15 @@ class SideMenuViewTests: CoreTestCase {
         XCTAssertNotNil(tree.find(id: "Profile.logOutButton"))
     }
 
+    func test_help_whenItOnlyLeadsToMessage_shouldNotShowInChildView() throws {
+        api.mock(GetAccountHelpLinks(for: .student), value: .make(default_help_links: [.instructorQuestion]))
+        XCTAssertNotNil(try XCTUnwrap(controller(.student).testTree).find(id: "Profile.helpButton"))
+
+        environment.currentSession = currentSession.childView(of: .make(id: "42"))
+
+        XCTAssertNil(try XCTUnwrap(controller(.student).testTree).find(id: "Profile.helpButton"))
+    }
+
     func testTeacherItems() throws {
         let tree = try XCTUnwrap(controller(.teacher).testTree)
 

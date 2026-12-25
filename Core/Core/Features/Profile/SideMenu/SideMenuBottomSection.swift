@@ -60,6 +60,13 @@ struct SideMenuBottomSection: View {
         permissions = env.subscribe(GetContextPermissions(context: .account("self"), permissions: [.becomeUser]))
     }
 
+    /// The first one is only the title. One of the others can lead to a new message.
+    var shownHelpLinks: [HelpLink] {
+        helpLinks.dropFirst().filter { link in
+            link.route.map { env.currentSession?.canOpenPage(at: $0.path) != false } ?? true
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if showDevMenu {
@@ -69,7 +76,7 @@ struct SideMenuBottomSection: View {
                 Divider()
             }
 
-            if let root = helpLinks.first, helpLinks.count > 1 {
+            if let root = helpLinks.first, !shownHelpLinks.isEmpty {
                 PrimaryButton(isAvailable: !$offlineModeViewModel.isOffline) {
                     showHelpMenu()
                 } label: {
@@ -183,9 +190,9 @@ struct SideMenuBottomSection: View {
     }
 
     public func showHelpMenu() {
-        guard let root = helpLinks.first, helpLinks.count > 1 else { return }
+        guard let root = helpLinks.first, !shownHelpLinks.isEmpty else { return }
 
-        let helpView = HelpView(helpLinks: Array(helpLinks.dropFirst()), tapAction: { helpLink in
+        let helpView = HelpView(helpLinks: shownHelpLinks, tapAction: { helpLink in
             guard let route = helpLink.route else { return }
             self.env.router.dismiss(controller) {
                 self.route(to: route.path, options: route.options)

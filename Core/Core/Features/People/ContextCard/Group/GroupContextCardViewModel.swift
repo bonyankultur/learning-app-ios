@@ -26,7 +26,9 @@ public class GroupContextCardViewModel: ObservableObject {
     public lazy var group = env.subscribe(GetGroup(groupID: groupID)) { [weak self] in self?.updateLoadingState() }
     public lazy var colors = env.subscribe(GetCustomColors()) { [weak self] in self?.updateLoadingState() }
     public lazy var permissions = env.subscribe(GetContextPermissions(context: context, permissions: [ .sendMessages ])) { [weak self] in self?.updateLoadingState() }
-    public var shouldShowMessageButton: Bool { isViewingAnotherUser && permissions.first?.sendMessages == true }
+    public var shouldShowMessageButton: Bool {
+        isViewingAnotherUser && permissions.first?.sendMessages == true && env.currentSession?.hasMessages != false
+    }
     public let context: Context
 
     private let env = AppEnvironment.shared
