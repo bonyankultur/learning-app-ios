@@ -57,6 +57,8 @@ public class SubmissionCompletedNotificationsSender {
                     courseID: courseID,
                     assignmentID: assignmentID,
                     assignmentName: submission.assignmentName,
+                    missingFiles: MissingFiles(answer: apiSubmission, fileIDs: submission.files.compactMap { $0.apiID }),
+                    areFilesHere: false,
                     of: account()
                 )
                 let handIns: [FileSubmission] = context.fetch()

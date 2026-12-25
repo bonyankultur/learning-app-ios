@@ -74,6 +74,31 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
         subscription.cancel()
     }
 
+    func test_sendSuccessNotifications_whenServerLeavesOutAFile_shouldSayIt() {
+        let testee = SubmissionCompletedNotificationsSender(
+            context: databaseClient,
+            localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
+        )
+        let submission: FileSubmission = databaseClient.insert()
+        submission.courseID = "1"
+        submission.assignmentID = "2"
+        submission.assignmentName = "some name"
+        for id in ["5", "6"] {
+            let item: FileUploadItem = databaseClient.insert()
+            item.apiID = id
+            item.fileSubmission = submission
+        }
+
+        let subscription = testee
+            .sendSuccessNofitications(fileSubmissionID: submission.objectID, apiSubmission: .make(attachments: [.make(id: "5")]))
+            .sink { _ in }
+        waitUntil(5, shouldFail: true) { !notificationCenter.requests.isEmpty }
+
+        XCTAssertEqual(notificationCenter.requests.last?.content.title, "Handed in, but one file is missing")
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some name: 1 of 2 files arrived.")
+        subscription.cancel()
+    }
+
     func testFailedNotificationBeingSent() {
         // MARK: - GIVEN
 

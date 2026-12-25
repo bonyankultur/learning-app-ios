@@ -24427,6 +24427,16 @@
         }
       }
     },
+    "%1$lld of %2$lld files arrived." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld av %2$lld filer kom fram."
+          }
+        }
+      }
+    },
     "A comment with a file was not sent." : {
       "localizations" : {
         "sv" : {

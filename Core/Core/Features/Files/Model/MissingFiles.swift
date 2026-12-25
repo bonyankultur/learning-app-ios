@@ -31,6 +31,11 @@ public struct MissingFiles: Equatable {
         return countText
     }
 
+    /// For a hand-in from another app. Its files are still there, and not here.
+    var shortCountText: String {
+        String.localizedStringWithFormat(String(localized: "%1$lld of %2$lld files arrived.", bundle: .core), arrived, sent)
+    }
+
     var countText: String {
         String.localizedStringWithFormat(String(localized: "%1$lld of %2$lld files arrived. All are still here.", bundle: .core), arrived, sent)
     }
@@ -63,13 +68,18 @@ extension MissingFiles {
     /// - returns: Nil if all files are there. The server leaves a file that it does not take out of the hand-in, and says yes. Only the
     /// number of files shows it: a file that is a part of another hand-in already comes back as a copy with a new ID.
     init?(answer: APISubmission, files: [File]) {
+        guard let count = MissingFiles(answer: answer, fileIDs: files.compactMap { $0.id }) else { return nil }
+        let missing = files.filter { file in answer.attachments?.contains { $0.id.value == file.id } != true }
+        let isKnown = missing.count == 1 && count.arrived == count.sent - 1
+        self.init(arrived: count.arrived, sent: count.sent, name: isKnown ? missing.first?.nameOnPhone : nil)
+    }
+
+    init?(answer: APISubmission, fileIDs: [String]) {
         // Without any file, the server would have refused the hand-in. So such an answer only does not name them.
-        guard let attachments = answer.attachments, !attachments.isEmpty else { return nil }
-        let sentIDs = Set(files.compactMap { $0.id })
-        guard attachments.count < sentIDs.count else { return nil }
-        let missing = files.filter { file in !attachments.contains { $0.id.value == file.id } }
-        let isKnown = missing.count == 1 && attachments.count == sentIDs.count - 1
-        self.init(arrived: attachments.count, sent: sentIDs.count, name: isKnown ? missing.first?.nameOnPhone : nil)
+        guard let arrived = answer.attachments?.count, arrived > 0 else { return nil }
+        let sent = Set(fileIDs).count
+        guard arrived < sent else { return nil }
+        self.init(arrived: arrived, sent: sent, name: nil)
     }
 }
 
