@@ -152,7 +152,7 @@ public struct InboxView: View, ScreenViewTrackable {
             }
             .swipeActions(edge: .leading) {
                 // This also takes a message out of the archive.
-                if !model.isReadOnly || message.state != .archived {
+                if !message.isUnansweredUnderAll, !model.isReadOnly || message.state != .archived {
                     readStatusToggleButton(message: message)
                 }
             }

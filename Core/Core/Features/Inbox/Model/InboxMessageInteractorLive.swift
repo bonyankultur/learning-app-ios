@@ -38,11 +38,15 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
     private let courseListStore: Store<GetInboxCourseList>
     private let tabBarCountUpdater: TabBarMessageCountUpdater
     private let messageListStateUpdater: MessageListStateUpdater
+    /// Whose list this is. The download at night can have another account open.
+    private let session: LoginSession?
+    private let isLoadingNextPage = CurrentValueSubject<Bool, Never>(false)
 
     public init(env: AppEnvironment,
                 tabBarCountUpdater: TabBarMessageCountUpdater,
                 messageListStateUpdater: MessageListStateUpdater) {
         let currentUserId = env.currentSession?.userID ?? ""
+        self.session = env.currentSession
         self.env = env
         self.tabBarCountUpdater = tabBarCountUpdater
         self.messageListStateUpdater = messageListStateUpdater
@@ -53,6 +57,12 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
 
         messageListStore
             .allObjects
+            .combineLatest(
+                messageListStore.hasNextPagePublisher.removeDuplicates(),
+                // In the same order as the pages, or a row could show for a moment.
+                isLoadingNextPage.receive(on: DispatchQueue.main).removeDuplicates()
+            )
+            .map { rows, hasNextPage, isLoading in Self.rowsToShow(rows, hasOlderRows: hasNextPage || isLoading) }
             .subscribe(messages)
             .store(in: &subscriptions)
 
@@ -80,8 +90,32 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
             .subscribe(courses)
             .store(in: &subscriptions)
 
+        NotificationCenter.default
+            .publisher(for: GetUnansweredSentMessages.didSend)
+            // The page and the sender can both say it.
+            .debounce(for: .seconds(0.5), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in self?.loadUnansweredMessages(force: true) }
+            .store(in: &subscriptions)
+
         messageListStore.refresh()
+        loadUnansweredMessages()
         courseListStore.exhaust()
+    }
+
+    // MARK: - Sent messages without an answer
+
+    /// If this fails, the rows stay as they are. The list itself says when the server does not answer.
+    private func loadUnansweredMessages(force: Bool = false) {
+        // The child's view shows only what the server gives for it.
+        guard messageListUseCase.messageScope == .inbox, let session, session == env.currentSession, session.canWriteMessages else { return }
+        GetUnansweredSentMessages(context: messageListUseCase.context, currentUserID: session.userID)
+            .fetch(environment: env, force: force)
+    }
+
+    /// Older rows of others can still come. So a sent message waits until the list has come to its date, and nothing jumps.
+    static func rowsToShow(_ rows: [InboxMessageListItem], hasOlderRows: Bool) -> [InboxMessageListItem] {
+        guard hasOlderRows, let oldestDate = rows.filter({ !$0.isUnansweredUnderAll }).compactMap(\.dateRaw).min() else { return rows }
+        return rows.filter { !$0.isUnansweredUnderAll || $0.dateRaw.map { $0 >= oldestDate } == true }
     }
 
     // MARK: - Inputs
@@ -89,6 +123,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
     public func refresh() -> Future<Void, Never> {
         Future<Void, Never> { [self] promise in
             self.courseListStore.exhaust(force: true)
+            self.loadUnansweredMessages(force: true)
             self.messageListStore.refreshWithFuture(force: true)
                 .sink { _ in promise(.success(())) }
                 .store(in: &self.subscriptions)
@@ -96,7 +131,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
     }
 
     public func setContext(_ context: Context?) -> Future<Void, Never> {
-        Future<Void, Never> { [messageListUseCase, messageListStore, messages, state] promise in
+        Future<Void, Never> { [self, messageListUseCase, messageListStore, messages, state] promise in
             messageListUseCase.context = context
             messageListStore.resetNextPage()
             messageListStore.setScope(messageListUseCase.scope)
@@ -107,12 +142,13 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
             }
 
             messageListStore.refresh()
+            loadUnansweredMessages()
             promise(.success(()))
         }
     }
 
     public func setScope(_ scope: InboxMessageScope) -> Future<Void, Never> {
-        Future<Void, Never> { [messageListUseCase, messageListStore, messages, state] promise in
+        Future<Void, Never> { [self, messageListUseCase, messageListStore, messages, state] promise in
             messageListUseCase.messageScope = scope
             messageListStore.resetNextPage()
             messageListStore.setScope(messageListUseCase.scope)
@@ -123,6 +159,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
             }
 
             messageListStore.refresh()
+            loadUnansweredMessages()
             promise(.success(()))
         }
     }
@@ -139,7 +176,9 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
 
     public func loadNextPage() -> Future<Void, Never> {
         Future<Void, Never> { promise in
+            self.isLoadingNextPage.send(true)
             self.messageListStore.getNextPage { _ in
+                self.isLoadingNextPage.send(false)
                 promise(.success(()))
             }
         }

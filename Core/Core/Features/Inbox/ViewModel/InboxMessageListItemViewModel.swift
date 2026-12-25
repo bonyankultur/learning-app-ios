@@ -29,6 +29,8 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
     public let state: ConversationWorkflowState
     public let isMarkAsReadActionAvailable: Bool
     public let isArchiveActionAvailable: Bool
+    /// The page of the message has no button for the archive then.
+    let isUnansweredUnderAll: Bool
     public let hasAttachment: Bool
     public let a11yLabel: String
     /// Set for a message that waits on this phone. The others come from the server.
@@ -71,6 +73,7 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
         self.state = message.state
         self.isMarkAsReadActionAvailable = message.isMarkAsReadActionAvailable
         self.isArchiveActionAvailable = message.isArchiveActionAvailable
+        self.isUnansweredUnderAll = message.isUnansweredUnderAll
         self.hasAttachment = message.hasAttachment
         self.draftState = nil
         self.a11yLabel = {
@@ -120,6 +123,7 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
         self.state = .read
         isMarkAsReadActionAvailable = false
         isArchiveActionAvailable = false
+        isUnansweredUnderAll = false
         hasAttachment = !draft.attachments.isEmpty
         draftState = state
         a11yLabel = [

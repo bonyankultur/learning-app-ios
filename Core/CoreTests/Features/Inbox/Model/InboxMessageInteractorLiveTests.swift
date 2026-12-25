@@ -18,6 +18,7 @@
 
 import Combine
 @testable import Core
+import TestsFoundation
 import XCTest
 
 class InboxMessageInteractorLiveTests: CoreTestCase {
@@ -198,6 +199,61 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
 
         // Then
         waitForState(.error)
+    }
+
+    // MARK: - Sent messages without an answer
+
+    func test_unansweredMessages_shouldStandUnderAllAndNotCountAsUnread() {
+        mockMessageList(entities: [.make(id: "1", workflow_state: .unread)], scope: .inbox, context: nil)
+        api.mock(
+            GetUnansweredSentMessages(context: nil, currentUserID: "1"),
+            value: [.make(id: "7", workflow_state: .unread, last_message: nil, last_message_at: nil)]
+        )
+
+        testee.refresh().sink().store(in: &subscriptions)
+        waitUntil(5) { testee.messages.value.count == 2 }
+
+        XCTAssertEqual(Set(testee.messages.value.map(\.id)), ["1", "7"])
+        XCTAssertEqual(TabBarBadgeCounts.unreadMessageCount, 1)
+    }
+
+    func test_unansweredMessages_inTheChildsView_shouldNotBeAskedFor() {
+        environment.currentSession = currentSession.childView(of: .make(id: "42"))
+        api.mock(GetUnansweredSentMessages(context: nil, currentUserID: "42").request) { _ in
+            XCTFail("The child's view asks for sent messages")
+            return (nil, nil, nil)
+        }
+
+        testee = InboxMessageInteractorLive(
+            env: environment,
+            tabBarCountUpdater: tabBarUpdaterMock,
+            messageListStateUpdater: messageListStateUpdaterMock
+        )
+        testee.refresh().sink().store(in: &subscriptions)
+        drainMainQueue()
+    }
+
+    func test_rowsToShow_shouldLetAnOldSentMessageWaitForItsPage() {
+        let rows = [
+            makeRow("1", daysAgo: 1, isSent: true),
+            makeRow("2", daysAgo: 2),
+            makeRow("3", daysAgo: 3, isSent: true)
+        ]
+
+        // WHEN the server has older messages
+        XCTAssertEqual(InboxMessageInteractorLive.rowsToShow(rows, hasOlderRows: true).map(\.messageId), ["1", "2"])
+        // WHEN all are there
+        XCTAssertEqual(InboxMessageInteractorLive.rowsToShow(rows, hasOlderRows: false).map(\.messageId), ["1", "2", "3"])
+        // WHEN there is no other message
+        XCTAssertEqual(InboxMessageInteractorLive.rowsToShow([rows[2]], hasOlderRows: true).map(\.messageId), ["3"])
+    }
+
+    private func makeRow(_ id: String, daysAgo: Int, isSent: Bool = false) -> InboxMessageListItem {
+        let row = InboxMessageListItem.make(id: id, in: databaseClient)
+        row.dateRaw = Date.make(year: 2025, month: 9, day: 15 - daysAgo)
+        row.isSent = isSent
+        row.scopeFilter = InboxMessageScope.inbox.rawValue
+        return row
     }
 
     private func waitForState(_ expectedState: StoreState = .data) {

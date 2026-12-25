@@ -24407,6 +24407,16 @@
         }
       }
     },
+    "%@. You can find it under %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Du hittar det under %2$@."
+          }
+        }
+      }
+    },
     "%1$lld of %2$lld files arrived. All are still here." : {
       "localizations" : {
         "sv" : {

@@ -75,9 +75,20 @@ extension FamilySender {
 
     static func textOfSuccess(_ deliveries: [MessageDelivery]) -> String {
         let count = deliveries.filter { $0.target.isFamily }.count
-        return count < 2
+        let text = count < 2
             ? String(localized: "Message sent", bundle: .core)
             : String(localized: "The message was sent to \(count) students and their guardians", bundle: .core)
+        return textOfSuccess(text, conversationCount: deliveries.count)
+    }
+
+    /// So many messages are not under "All", see `UnansweredMessages`. Without a word, they would seem to be lost.
+    static func textOfSuccess(
+        _ text: String = String(localized: "Message sent", bundle: .core),
+        conversationCount: Int
+    ) -> String {
+        guard conversationCount >= UnansweredMessages.countOfMany else { return text }
+        let filter = InboxMessageScope.sent.localizedName
+        return String(localized: "\(text). You can find it under \(filter).", bundle: .core, comment: "A message was sent, and the name of the list")
     }
 }
 

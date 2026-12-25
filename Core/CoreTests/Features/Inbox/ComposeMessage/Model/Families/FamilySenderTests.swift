@@ -211,6 +211,20 @@ final class FamilySenderTests: CoreTestCase {
         XCTAssertNil(outcome)
     }
 
+    // MARK: - Line after the send
+
+    func test_textOfSuccess_whenItWentToMany_shouldSayWhereItIs() {
+        let deliveries = (1...25).map { MessageDelivery(target: MessageTarget(name: "name \($0)", receiverIDs: ["\($0)"], isFamily: true)) }
+
+        XCTAssertEqual(FamilySender.textOfSuccess(Array(deliveries.prefix(1))), "Message sent")
+        XCTAssertEqual(FamilySender.textOfSuccess(Array(deliveries.prefix(3))), "The message was sent to 3 students and their guardians")
+        XCTAssertEqual(
+            FamilySender.textOfSuccess(deliveries),
+            "The message was sent to 25 students and their guardians. You can find it under Sent."
+        )
+        XCTAssertEqual(FamilySender.textOfSuccess(conversationCount: 4), "Message sent. You can find it under Sent.")
+    }
+
     // MARK: - Private helpers
 
     @discardableResult

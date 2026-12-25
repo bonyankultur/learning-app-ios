@@ -37,6 +37,11 @@ struct SendAttempt: Codable, Equatable {
         case unclear
     }
 
+    /// How many conversations it makes. A receiver can also be a whole group, and then nobody knows.
+    var conversationCount: Int {
+        !isAnswer && parameters.bulkMessage ? Set(parameters.recipientIDs).count : 1
+    }
+
     mutating func countOneMore() {
         sendCount = (sendCount ?? 1) + 1
     }

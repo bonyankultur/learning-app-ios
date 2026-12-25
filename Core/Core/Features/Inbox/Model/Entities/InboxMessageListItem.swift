@@ -54,6 +54,8 @@ public final class InboxMessageListItem: NSManagedObject {
     }
     public var isMarkAsReadActionAvailable: Bool { state == .unread || state == .archived }
     public var isArchiveActionAvailable: Bool { state != .archived && !isSent }
+    /// The person's own message. Canvas has it only in the list "Sent" until somebody answers.
+    var isUnansweredUnderAll: Bool { isSent && scopeFilter == InboxMessageScope.inbox.rawValue }
     public var date: String { dateRaw?.relativeDateOnlyString ?? "" }
     public var avatar: InboxMessageAvatar {
         if let name = avatarNameRaw {
