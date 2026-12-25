@@ -30,8 +30,10 @@ extension LoginSession {
     /// - parameters:
     ///   - path: With or without a query.
     public func canOpenPage(at path: String) -> Bool {
-        let place = path.split(separator: "?").first?.split(separator: "/").first
-        return hasMessages || (place != "conversations" && place != "inbox")
+        var places = path.split(separator: "?").first?.split(separator: "/") ?? []
+        // The router leaves these out too.
+        if places.starts(with: ["api", "v1"]) { places.removeFirst(2) }
+        return hasMessages || (places.first != "conversations" && places.first != "inbox")
     }
 
     /// The parent's own login on this phone.

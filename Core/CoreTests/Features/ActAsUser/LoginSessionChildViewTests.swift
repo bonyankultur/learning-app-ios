@@ -63,10 +63,10 @@ final class LoginSessionChildViewTests: XCTestCase {
         let testee = LoginSession.make(userID: "7").childView(of: .make(id: "42"))
 
         XCTAssertEqual(testee.hasMessages, false)
-        for path in ["/conversations", "/conversations/1", "/conversations/compose?a=b", "/conversations?a=b", "/inbox"] {
+        for path in ["/conversations", "/conversations/1", "/conversations/compose?a=b", "/conversations?a=b", "/inbox", "/api/v1/conversations/7"] {
             XCTAssertEqual(testee.canOpenPage(at: path), false, path)
         }
-        for path in ["", "/", "/calendar", "/courses/1/assignments/2", "/courses/1/conversations"] {
+        for path in ["", "/", "/calendar", "/courses/1/assignments/2", "/courses/1/conversations", "/api/v1/courses/1"] {
             XCTAssertEqual(testee.canOpenPage(at: path), true, path)
         }
     }
