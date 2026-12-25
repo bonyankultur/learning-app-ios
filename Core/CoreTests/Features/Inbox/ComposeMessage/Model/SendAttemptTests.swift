@@ -103,6 +103,16 @@ final class SendAttemptTests: XCTestCase {
         )
     }
 
+    func test_outcome_whenThePersonHasSentItTwoTimes_shouldKnowBoth() {
+        var testee = makeAttempt()
+        testee.countOneMore()
+        let one = makeConversation(audience: ["1"])
+
+        XCTAssertEqual(outcome(of: testee, in: [one]), .sent)
+        XCTAssertEqual(outcome(of: testee, in: [one, one]), .sent)
+        XCTAssertEqual(outcome(of: testee, in: [one, one, one]), .unclear)
+    }
+
     func test_outcome_whenClockOfPhoneIsWrong_shouldUseTheOneOfTheServer() {
         let testee = makeAttempt(isAnswer: true)
         let conversation = APIConversation.make(messages: [makeMessage(at: -600)])

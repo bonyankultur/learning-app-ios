@@ -327633,6 +327633,16 @@
         }
       }
     },
+    "Send Anyway" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka ändå"
+          }
+        }
+      }
+    },
     "Send comment" : {
       "localizations" : {
         "ar" : {
@@ -369482,6 +369492,16 @@
         }
       }
     },
+    "The message can still arrive. If you send it again, it can come two times." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet kan fortfarande komma fram. Om du skickar igen kan det komma två gånger."
+          }
+        }
+      }
+    },
     "The message may already have been sent." : {
       "localizations" : {
         "sv" : {
@@ -369771,6 +369791,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第二個 %@"
+          }
+        }
+      }
+    },
+    "The server did not answer" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servern har inte svarat"
           }
         }
       }
@@ -417942,6 +417972,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可見項目"
+          }
+        }
+      }
+    },
+    "Wait" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vänta"
+          }
+        }
+      }
+    },
+    "Waiting for an answer" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Väntar på svar"
           }
         }
       }

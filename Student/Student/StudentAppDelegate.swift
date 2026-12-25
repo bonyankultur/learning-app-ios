@@ -182,6 +182,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
                 receiveValue: { experience, role in
                     SchoolTelemetry.appStarted(role: role)
                     StoppedWorkSender(env: unownedSelf.environment).send()
+                    MessageDraftWatcher.shared.start(env: unownedSelf.environment)
                     unownedSelf.refreshNotificationTab()
                     Analytics.shared.logSession(session)
                     switch role {

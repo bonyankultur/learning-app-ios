@@ -39,6 +39,9 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published public private(set) var isBulkMessagingEnforcedBasedOnStudentAccessRestriction: Bool = false
     @Published public var isShowingErrorDialog = false
     @Published var isShowingSendAgainDialog = false
+    @Published var isShowingNoAnswerAlert = false
+    /// The message can still arrive, so the person can read it and send it again, but not change it.
+    let isWaitingForAnswer: Bool
     @Published private(set) var searchedRecipients: [Recipient] = []
     @Published public private(set) var expandedIncludedMessageIds = [String]()
 
@@ -151,6 +154,9 @@ final class ComposeMessageViewModel: ObservableObject {
     private var openAttempts: [SendAttempt] = []
     private var lastSentAt: Date?
     private var sendAgainAnswer: AnyCancellable?
+    private var sentContent: MessageDraft.Content?
+    /// What goes out if the person does not want to wait.
+    private var waitingMessage: (parameters: MessageParameters, isRest: Bool)?
     /// The app can change to another account while this page is open, for example for a download at night.
     private let sender: LoginSession?
     private var swipeGuard: ComposeMessageSwipeGuard?
@@ -169,6 +175,7 @@ final class ComposeMessageViewModel: ObservableObject {
     ) {
         self.interactor = interactor
         self.scheduler = scheduler
+        self.isWaitingForAnswer = options.draft?.state == .waiting
         self.kind = options.draft?.kind ?? MessageDraft.Kind(options.messageType)
         self.messageID = switch options.messageType {
         case .new: nil
@@ -604,7 +611,8 @@ final class ComposeMessageViewModel: ObservableObject {
 
         didRemoveFile
             .sink { [weak self] file in
-                self?.interactor.removeFile(file: file)
+                guard let self, !isWaitingForAnswer else { return }
+                interactor.removeFile(file: file)
             }
             .store(in: &subscriptions)
 
@@ -658,11 +666,13 @@ final class ComposeMessageViewModel: ObservableObject {
         if openAttempts.isEmpty {
             send(parameters)
         } else {
-            look(for: parameters, isSecondLook: false)
+            look(for: parameters)
         }
     }
 
-    private func look(for parameters: MessageParameters, isSecondLook: Bool) {
+    /// - parameters:
+    ///   - isAfterSend: The app asks by itself, because the send has just ended without an answer.
+    private func look(for parameters: MessageParameters, isAfterSend: Bool = false, isSecondLook: Bool = false) {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
 
         let attempts = openAttempts
@@ -672,14 +682,19 @@ final class ComposeMessageViewModel: ObservableObject {
             .catch { Just(.failure($0)) }
             .receive(on: scheduler)
             .sink { [weak self] result in
+                guard let self else { return }
                 switch result {
                 case .success(let outcomes) where outcomes.count == attempts.count:
-                    self?.sendAgain(parameters, after: zip(attempts, outcomes).map { ($0, $1) }, isSecondLook: isSecondLook)
-                case .failure(let error) where SendAttempt.neverLeft(error, seconds: 0):
+                    sendAgain(parameters, after: zip(attempts, outcomes).map { ($0, $1) }, isSecondLook: isSecondLook)
+                case .failure(let error) where !isAfterSend && SendAttempt.neverLeft(error, seconds: 0):
                     // Without a network nothing can be sent either.
-                    self?.didFailSendingMessage()
+                    didFailSendingMessage()
                 default:
-                    self?.askToSendAgain(parameters)
+                    if canStillArrive(parameters) {
+                        askToWait(parameters)
+                    } else {
+                        askToSendAgain(parameters)
+                    }
                 }
             }
             .store(in: &subscriptions)
@@ -690,35 +705,51 @@ final class ComposeMessageViewModel: ObservableObject {
         after attempts: [(attempt: SendAttempt, outcome: SendAttempt.Outcome)],
         isSecondLook: Bool
     ) {
-        // The server can still be at work after the phone has lost the connection, longest on a message to each of many receivers.
-        let isServerDone = lastSentAt.map { Clock.now.timeIntervalSince($0) > 120 } ?? true
-        let notThere = attempts.filter { $0.outcome == .notSent }
-        if !isServerDone, notThere.isNotEmpty {
-            if notThere.contains(where: { $0.attempt.parameters.bulkMessage }) { return askToSendAgain(parameters) }
-            if !isSecondLook { return lookAgainLater(for: parameters) }
+        let others = attempts.filter { !$0.attempt.isSame(as: parameters, isAnswer: isAnswer) }
+        if others.contains(where: { $0.outcome != .notSent }) {
+            // The person has changed the message since then, and the older one has arrived.
+            return askToSendAgain(parameters)
         }
-
-        var outcomeOfSame: SendAttempt.Outcome = .notSent
-        for (attempt, outcome) in attempts {
-            if attempt.isSame(as: parameters, isAnswer: isAnswer) {
-                outcomeOfSame = outcome
-            } else if outcome != .notSent {
-                // The person has changed the message since then, and the older one has arrived.
-                return askToSendAgain(parameters)
-            }
+        guard let same = attempts.first(where: { $0.attempt.isSame(as: parameters, isAnswer: isAnswer) }) else {
+            // This text was never sent, so it cannot come two times. But the older one can be on its way.
+            let isServerDone = lastSentAt.map { Clock.now.timeIntervalSince($0) > 120 } ?? true
+            if isServerDone || isSecondLook { return send(parameters) }
+            return others.contains { $0.attempt.parameters.bulkMessage } ? askToSendAgain(parameters) : lookAgainLater(for: parameters)
         }
-        switch outcomeOfSame {
-        case .notSent: send(parameters)
+        let canWait = canStillArrive(parameters)
+        switch same.outcome {
         case .sent: didSendMessage(viewController: viewController)
-        case .missing(let recipientIDs):
-            let rest = parameters.to(recipientIDs)
-            if isServerDone {
-                send(rest, isRest: true)
-            } else {
-                askToSendAgain(rest, isRest: true)
-            }
         case .unclear: askToSendAgain(parameters)
+        case .notSent where canWait: askToWait(parameters)
+        case .notSent: send(parameters)
+        // The server can still be at work on the others.
+        case .missing(let recipientIDs) where canWait: askToWait(parameters.to(recipientIDs), isRest: true)
+        case .missing(let recipientIDs): send(parameters.to(recipientIDs), isRest: true)
         }
+    }
+
+    /// The server can still be at work after the phone has lost the connection. No question to it can see that.
+    private func canStillArrive(_ parameters: MessageParameters) -> Bool {
+        guard let lastSentAt, openAttempts.contains(where: { $0.isSame(as: parameters, isAnswer: isAnswer) }) else { return false }
+        return (0..<MessageDraft.waitingTime).contains(Clock.now.timeIntervalSince(lastSentAt))
+    }
+
+    private func askToWait(_ parameters: MessageParameters, isRest: Bool = false) {
+        state = .data
+        waitingMessage = (parameters, isRest)
+        isShowingNoAnswerAlert = false
+        scheduler.schedule { [weak self] in self?.isShowingNoAnswerAlert = true }
+    }
+
+    /// The draft waits, and `MessageDraftWatcher` finds out if the message has arrived.
+    func waitButtonDidTap(_ viewController: WeakViewController) {
+        saveDraftButtonDidTap(viewController)
+    }
+
+    func sendAnywayButtonDidTap() {
+        guard let waitingMessage else { return }
+        state = .loading
+        send(waitingMessage.parameters, isRest: waitingMessage.isRest)
     }
 
     private func lookAgainLater(for parameters: MessageParameters) {
@@ -753,10 +784,14 @@ final class ComposeMessageViewModel: ObservableObject {
         let attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
         lastSentAt = attempt.startedAt
         isSendFailed = true
-        let isKnown = openAttempts.contains { $0.isSame(as: parameters, isAnswer: attempt.isAnswer) }
         let earlierAttempts = openAttempts
         // If the app ends now, nobody knows whether the server has the message. So the draft must say it before.
-        if !isRest, !isKnown { openAttempts.append(attempt) }
+        if let index = openAttempts.firstIndex(where: { $0.isSame(as: parameters, isAnswer: attempt.isAnswer) }) {
+            openAttempts[index].countOneMore()
+        } else if !isRest {
+            openAttempts.append(attempt)
+        }
+        sentContent = content
         // On a full phone this fails, and the message must go out all the same.
         try? saveDraft()
 
@@ -773,9 +808,14 @@ final class ComposeMessageViewModel: ObservableObject {
                     if isRest, error.isBadRequest { return showNotReached(parameters.recipientIDs) }
 
                     let seconds = Clock.now.timeIntervalSince(attempt.startedAt)
-                    if !SendAttempt.canHaveArrived(after: error, seconds: seconds) { openAttempts = earlierAttempts }
+                    let isAnswerMissing = SendAttempt.canHaveArrived(after: error, seconds: seconds)
+                    if !isAnswerMissing { openAttempts = earlierAttempts }
                     try? saveDraft()
-                    didFailSendingMessage()
+                    if isAnswerMissing {
+                        look(for: messageParameters(), isAfterSend: true)
+                    } else {
+                        didFailSendingMessage()
+                    }
                 },
                 receiveValue: { [weak self] _ in
                     guard let self else { return }
@@ -870,6 +910,7 @@ final class ComposeMessageViewModel: ObservableObject {
         isSendFailed = draft.isSendFailed
         openAttempts = draft.attempts
         lastSentAt = draft.lastSentAt
+        sentContent = draft.sentContent
         missingFileCount = draft.attachments.count
         for attachment in draft.attachments {
             let file = interactor.restore(attachment, copy: attachment.copy.flatMap { draftRecorder?.url(ofCopy: $0) })
@@ -947,7 +988,8 @@ final class ComposeMessageViewModel: ObservableObject {
             isIndividual: sendIndividual,
             attachments: files.attachments,
             attempts: openAttempts,
-            lastSentAt: lastSentAt
+            lastSentAt: lastSentAt,
+            sentContent: sentContent
         ))
         // The text is safe now. The person must still hear that a file is not.
         if !files.isComplete { throw MessageDraftRecorder.FileNotSaved() }

@@ -143,6 +143,11 @@ public class InboxViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
+    /// A message without an answer can have arrived since.
+    func pageDidAppear() {
+        MessageDraftWatcher.shared.look()
+    }
+
     private var savedDrafts: [MessageDraft] {
         session.map { draftStore.drafts(of: $0) } ?? []
     }

@@ -69,6 +69,19 @@ class InboxMessageListItemViewModelTests: CoreTestCase {
         // THEN
         XCTAssertEqual(testee.draftState, .notSent)
         XCTAssertEqual(testee.draftState?.title, "Not Sent")
+
+        // WHEN it can still arrive
+        draft.sentContent = draft.content
+        draft.lastSentAt = Clock.now
+        draft.attempts = [SendAttempt(
+            parameters: .init(subject: "some subject", body: "some text", recipientIDs: ["1", "2"], bulkMessage: false),
+            isAnswer: false,
+            startedAt: Clock.now
+        )]
+        testee = InboxMessageListItemViewModel(draft: draft)
+        // THEN
+        XCTAssertEqual(testee.draftState, .waiting)
+        XCTAssertEqual(testee.draftState?.title, "Waiting for an answer")
     }
 
     func test_draft_whenItHasOnlyAText_shouldSayWhatIsMissing() {

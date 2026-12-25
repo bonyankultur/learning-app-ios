@@ -1,0 +1,141 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Combine
+@testable import Core
+import TestsFoundation
+import XCTest
+
+final class MessageDraftWatcherTests: CoreTestCase {
+
+    private var testee: MessageDraftWatcher!
+    private var store: MessageDraftStore!
+    private var outcomes: [SendAttempt.Outcome] = []
+    private var askedOwners: [String] = []
+    private var root: URL { workingDirectory.appendingPathComponent("MessageDraftWatcherTests", isDirectory: true) }
+
+    override func setUp() {
+        super.setUp()
+        outcomes = [.notSent]
+        askedOwners = []
+        store = .init(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        testee = .init(store: store) { [weak self] _, owner, _ in
+            self?.askedOwners.append(owner.userID)
+            return Just(self?.outcomes ?? []).setFailureType(to: Error.self).eraseToAnyPublisher()
+        }
+    }
+
+    override func tearDown() {
+        testee = nil
+        store = nil
+        try? FileManager.default.removeItem(at: root)
+        super.tearDown()
+    }
+
+    func test_start_whenTheMessageHasArrived_shouldTakeTheDraftAway() throws {
+        try store.save(makeDraft(id: "1", secondsAgo: 90), of: currentSession)
+        // Also one that was no longer expected
+        try store.save(makeDraft(id: "2", secondsAgo: 9000), of: currentSession)
+        outcomes = [.sent]
+
+        testee.start(env: environment)
+
+        waitUntil(5) { store.drafts(of: currentSession).isEmpty }
+    }
+
+    func test_look_whenTheMessageIsNotThere_shouldKeepTheDraft() throws {
+        try store.save(makeDraft(id: "1", secondsAgo: 90), of: currentSession)
+
+        testee.start(env: environment)
+        waitUntil(5) { askedOwners.count == 1 }
+        drainMainQueue()
+
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting])
+    }
+
+    func test_look_shouldAskOnlyForMessagesThatWereSentAsTheyAre() throws {
+        // Never sent, and changed since
+        try store.save(.make(id: "1", session: currentSession), of: currentSession)
+        var changed = makeDraft(id: "2", secondsAgo: 90)
+        changed.content.text = "other text"
+        try store.save(changed, of: currentSession)
+
+        testee.start(env: environment)
+
+        XCTAssertEqual(askedOwners, [])
+    }
+
+    func test_look_shouldAskOnlyWithTheLoginOfTheOwner() throws {
+        environment.userDidLogin(session: currentSession)
+        try store.save(makeDraft(id: "1", secondsAgo: 90), of: currentSession)
+
+        // WHEN another account works in the background, or another person has opened the app
+        let other = LoginSession.make(userID: "some other id")
+        environment.userDidLogin(session: other, isSilent: true)
+        testee.start(env: environment)
+        environment.userDidLogin(session: other)
+        testee.look()
+        // THEN
+        XCTAssertEqual(askedOwners, [])
+
+        // WHEN
+        environment.userDidLogin(session: currentSession)
+        testee.look()
+        // THEN
+        XCTAssertEqual(askedOwners, [currentSession.userID])
+    }
+
+    func test_look_whenThePersonHasOpenedItInTheMeantime_shouldNotTakeItAway() throws {
+        try store.save(makeDraft(id: "1", secondsAgo: 90), of: currentSession)
+        let answer = PassthroughSubject<[SendAttempt.Outcome], Error>()
+        testee = .init(store: store) { _, _, _ in answer.eraseToAnyPublisher() }
+        testee.start(env: environment)
+
+        store.setOpen(true, "1")
+        answer.send([.sent])
+        drainMainQueue()
+        store.setOpen(false, "1")
+
+        XCTAssertEqual(store.drafts(of: currentSession).count, 1)
+    }
+
+    func test_watcher_shouldLookAgainAtTheNextMoment() throws {
+        try store.save(makeDraft(id: "1", secondsAgo: 59), of: currentSession)
+
+        testee.start(env: environment)
+        XCTAssertEqual(askedOwners.count, 1)
+
+        waitUntil(5) { askedOwners.count == 2 }
+    }
+
+    // MARK: - Private helpers
+
+    private func makeDraft(id: String, secondsAgo: TimeInterval) -> MessageDraft {
+        let sentAt = Date().addingTimeInterval(-secondsAgo)
+        var draft = MessageDraft.make(id: id, session: currentSession)
+        draft.isSendFailed = true
+        draft.lastSentAt = sentAt
+        draft.sentContent = draft.content
+        draft.attempts = [SendAttempt(
+            parameters: .init(subject: "", body: draft.content.text, recipientIDs: ["1"], bulkMessage: false),
+            isAnswer: false,
+            startedAt: sentAt
+        )]
+        return draft
+    }
+}
