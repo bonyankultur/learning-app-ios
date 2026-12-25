@@ -234,6 +234,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             // It takes the files off the phone, and they are perhaps the only copy.
             let deleteButton = UIBarButtonItem(title: String(localized: "Delete", bundle: .core), style: .plain, target: self, action: #selector(deleteClicked))
             deleteButton.accessibilityIdentifier = "FilePicker.cancelButton"
+            deleteButton.tintColor = .textDanger
             var toolbarItems = [deleteButton, UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)]
 
             let reason = files.compactMap { KeptReason(uploadError: $0.uploadError) }.first
@@ -241,9 +242,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
                 let title = reason == .newerSubmission
                     ? String(localized: "Submit anyway", bundle: .core)
                     : String(localized: "Retry", bundle: .core)
-                let retryButton = UIBarButtonItem(title: title, style: .plain, target: self, action: #selector(retry))
-                retryButton.accessibilityIdentifier = "FilePicker.retryButton"
-                toolbarItems.append(retryButton)
+                toolbarItems.append(makeRetryItem(title: title))
             }
 
             setToolbarItems(toolbarItems, animated: true)
@@ -256,6 +255,26 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             submitButton.accessibilityIdentifier = "FilePicker.submitButton"
             navigationItem.rightBarButtonItem = submitButton
         }
+    }
+
+    /// The main button, in the colour of the button that hands in.
+    private func makeRetryItem(title: String) -> UIBarButtonItem {
+        var configuration = UIButton.Configuration.filled()
+        configuration.title = title
+        configuration.cornerStyle = .capsule
+        configuration.baseBackgroundColor = Brand.shared.buttonPrimaryBackground
+        configuration.baseForegroundColor = Brand.shared.buttonPrimaryText
+        configuration.titleTextAttributesTransformer = .init { attributes in
+            var result = attributes
+            result.font = UIFont.scaledNamedFont(.semibold16)
+            return result
+        }
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in self?.retry() })
+        button.accessibilityIdentifier = "FilePicker.retryButton"
+        let item = UIBarButtonItem(customView: button)
+        item.title = title
+        if #available(iOS 26, *) { item.hidesSharedBackground = true }
+        return item
     }
 
     private func makeProgressItem() -> UIBarButtonItem {
@@ -535,6 +554,8 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
         let cell: FilePickerCell = tableView.dequeue(for: indexPath)
         cell.backgroundColor = .backgroundLightest
         cell.file = files[indexPath.row]
+        // The button below deletes the only file of a failed work.
+        if files.count == 1, files.containsError { cell.removeButton.isHidden = true }
         cell.accessibilityIdentifier = "FilePickerListItem.\(indexPath.row)"
         cell.delegate = self
         return cell

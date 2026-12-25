@@ -74,6 +74,9 @@ extension File {
             : String(localized: "The file could not be uploaded. It is still here.", bundle: .core)
     }
 
+    /// False if the assignment takes nothing more. The page of the failed work has no button to try again then.
+    public var canBeSentAgain: Bool { KeptReason(uploadError: uploadError) != .closedAssignment }
+
     /// The server has the file, but not the hand-in.
     var handInFailureText: String {
         handInKind == .recording

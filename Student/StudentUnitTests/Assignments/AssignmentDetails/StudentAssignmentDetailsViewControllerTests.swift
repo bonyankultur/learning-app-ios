@@ -222,7 +222,7 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         setupFileForSubmittedLabel(uploadError: "error", apiAssignment: aa)
         load()
 
-        XCTAssertEqual(viewController.submittedLabel?.text, "Resubmission Failed")
+        XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
         XCTAssertEqual(viewController.gradeSection?.isHidden, false)
         XCTAssertEqual(viewController.gradedView?.isHidden, true)
         XCTAssertEqual(viewController.gradeStatisticGraphView?.isHidden, true)
@@ -242,7 +242,9 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         setupFileForSubmittedLabel(uploadError: "error", apiAssignment: aa)
         load()
 
-        XCTAssertEqual(viewController.submittedLabel?.text, "Submission Failed")
+        XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
+        XCTAssertEqual(viewController.submissionRubricButtonSection?.isHidden, false)
+        XCTAssertEqual(viewController.submissionButton?.isHidden, true)
         XCTAssertEqual(viewController.gradeSection?.isHidden, false)
         XCTAssertEqual(viewController.gradedView?.isHidden, true)
         XCTAssertEqual(viewController.gradeStatisticGraphView?.isHidden, true)
@@ -271,7 +273,23 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         setupFileForSubmittedLabel(uploadError: "error")
         load()
 
-        XCTAssertEqual(viewController.submittedLabel?.text, "Resubmission Failed")
+        XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
+        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The file is still here. Tap to try again.")
+    }
+
+    func testUpdateSubmissionLabelsWhenAssignmentTakesNothingMore() {
+        setupFileForSubmittedLabel(
+            uploadError: "This assignment takes no more submissions.",
+            apiAssignment: .make(
+                course_id: ID(courseID),
+                id: ID(assignmentID),
+                lock_at: Clock.now - 60,
+                submission: .make(submission_type: .online_upload, workflow_state: .submitted)
+            )
+        )
+        load()
+
+        XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
         XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "Tap to view details")
     }
 

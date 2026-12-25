@@ -229,6 +229,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         submittedLabel?.text = String(localized: "Successfully submitted!", bundle: .student)
         submittedDetailsLabel?.text = String(localized: "Your submission is now waiting to be graded.", bundle: .student)
         submissionButton?.setTitle(String(localized: "Submission & Feedback", bundle: .student), for: .normal)
+        fileSubmissionButton?.configuration = makeFileSubmissionButtonConfiguration()
         attemptsHeadingLabel.text = String(localized: "Attempts", bundle: .student)
         attemptsAllowedLabel.text = String(localized: "Attempts Allowed:", bundle: .student)
         attemptsUsedLabel.text = String(localized: "Attempts Used:", bundle: .student)
@@ -409,20 +410,31 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         submittedView?.isHidden = presenter?.onlineUploadState == nil
     }
 
+    /// With this, a long text goes on in the next line.
+    private func makeFileSubmissionButtonConfiguration() -> UIButton.Configuration {
+        var configuration = UIButton.Configuration.plain()
+        configuration.baseForegroundColor = Brand.shared.linkColor
+        configuration.titleAlignment = .center
+        configuration.titleLineBreakMode = .byWordWrapping
+        configuration.titleTextAttributesTransformer = .init { attributes in
+            var result = attributes
+            result.font = UIFont.scaledNamedFont(.semibold16)
+            return result
+        }
+        return configuration
+    }
+
     func updateSubmissionLabels(state: OnlineUploadState) {
         switch state {
-        case .reSubmissionFailed:
-            submittedLabel?.text = String(localized: "Resubmission Failed", bundle: .student)
+        case .reSubmissionFailed, .failed:
+            submittedLabel?.text = String(localized: "The submission did not arrive", bundle: .student)
             submittedLabel?.textColor = UIColor.textDanger.ensureContrast(against: .textLightest.variantForLightMode)
             submittedDetailsLabel?.isHidden = true
-            fileSubmissionButton?.setTitle(String(localized: "Tap to view details", bundle: .student), for: .normal)
-            changeSubmittedIconVisibility(to: false)
-            return
-        case .failed:
-            submittedLabel?.text = String(localized: "Submission Failed", bundle: .student)
-            submittedLabel?.textColor = UIColor.textDanger.ensureContrast(against: .textLightest.variantForLightMode)
-            submittedDetailsLabel?.isHidden = true
-            fileSubmissionButton?.setTitle(String(localized: "Tap to view details", bundle: .student), for: .normal)
+            let canBeSentAgain = presenter?.onlineUpload.allSatisfy { $0.canBeSentAgain } != false
+            let title = canBeSentAgain
+                ? String(localized: "The file is still here. Tap to try again.", bundle: .student)
+                : String(localized: "Tap to view details", bundle: .student)
+            fileSubmissionButton?.setTitle(title, for: .normal)
             changeSubmittedIconVisibility(to: false)
             return
         case .uploading:
@@ -515,7 +527,8 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         attemptsView.isHidden = presenter.attemptsIsHidden()
         gradeSection?.isHidden = !showGradeSection
         gradeSectionBottomSpacer?.isHidden = !showGradeSection
-        submissionButton?.isHidden = presenter.viewSubmissionButtonSectionIsHidden()
+        // The same button can stand above the card already.
+        submissionButton?.isHidden = presenter.viewSubmissionButtonSectionIsHidden() || submissionRubricButtonSection?.isHidden == false
         showDescription(!presenter.descriptionIsHidden())
 
         submitAssignmentButton.isHidden = presenter.submitAssignmentButtonIsHidden()

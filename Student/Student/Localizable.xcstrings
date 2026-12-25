@@ -161607,6 +161607,16 @@
         }
       }
     },
+    "The file is still here. Tap to try again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen finns kvar. Tryck för att försöka igen."
+          }
+        }
+      }
+    },
     "The future isn't built in a day — but you're on the way." : {
       "localizations" : {
         "ar" : {
@@ -162936,6 +162946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您輸入的伺服器未獲得使用該應用程式的授權。"
+          }
+        }
+      }
+    },
+    "The submission did not arrive" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inlämningen kom inte fram"
           }
         }
       }
