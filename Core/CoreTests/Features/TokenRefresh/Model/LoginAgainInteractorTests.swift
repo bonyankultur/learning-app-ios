@@ -136,11 +136,11 @@ class LoginAgainInteractorTests: CoreTestCase {
     }
 
     func test_login_whenWrongPersonLogsIn_shouldAskAgainForTheOwner() throws {
-        // The API belongs to another account than the one on the screen.
-        let personOnScreen = try XCTUnwrap(AppEnvironment.shared.currentSession)
-        let owner = LoginSession.mock(baseURL: personOnScreen.baseURL, userID: "some other id", userName: "some owner")
+        let owner = LoginSession.mock(userID: "id 1", userName: "some owner")
+        let otherPerson = LoginSession.mock(userID: "id 2", userName: "some other name")
         api.loginSession = owner
         LoginSession.add(owner)
+        AppEnvironment.shared.currentSession = owner
         var result: Result<LoginSession, LoginAgainInteractor.LoginError>?
 
         // WHEN
@@ -156,15 +156,15 @@ class LoginAgainInteractorTests: CoreTestCase {
         )
         .store(in: &subscriptions)
         // THEN
-        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, .init(name: "some owner", isOnScreen: false))
+        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, .init(name: "some owner", isOnScreen: true))
         XCTAssertEqual(mockLoginAgainViewModel.receivedWrongPerson, nil)
 
-        // WHEN the person on the screen logs in
-        mockLoginAgainViewModel.mockResultPublisher.send(personOnScreen)
+        // WHEN another person logs in
+        mockLoginAgainViewModel.mockResultPublisher.send(otherPerson)
         // THEN
         XCTAssertEqual(result, nil)
-        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, .init(name: "some owner", isOnScreen: false))
-        XCTAssertEqual(mockLoginAgainViewModel.receivedWrongPerson, personOnScreen.userName)
+        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, .init(name: "some owner", isOnScreen: true))
+        XCTAssertEqual(mockLoginAgainViewModel.receivedWrongPerson, "some other name")
 
         // WHEN the owner logs in
         mockLoginAgainViewModel.mockResultPublisher.send(owner)
@@ -172,46 +172,34 @@ class LoginAgainInteractorTests: CoreTestCase {
         XCTAssertEqual(result, .success(owner))
     }
 
-    func test_login_whenOwnerIsNotOnTheScreen_shouldNotBecomeTheMainAccount() throws {
-        let personOnScreen = LoginSession.mock(lastUsedAt: Date.make(year: 2025, month: 9, day: 20), userID: "id 1")
-        let owner = LoginSession.mock(
-            lastUsedAt: Date.make(year: 2025, month: 9, day: 15),
-            userAvatarURL: URL(string: "https://instructure.com/picture"),
-            userID: "id 2"
-        )
-        LoginSession.clearAll()
-        LoginSession.add(personOnScreen)
-        LoginSession.add(owner)
-        AppEnvironment.shared.currentSession = personOnScreen
-        api.loginSession = owner
-        var result: LoginSession?
+    // MARK: - Account in the background
 
-        try testee.loginAgainOnExpiredRefreshToken(
-            tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
-            api: api
-        )
-        .sink(receiveCompletion: { _ in }, receiveValue: { result = $0 })
-        .store(in: &subscriptions)
-        mockLoginAgainViewModel.mockResultPublisher.send(.mock(
-            accessToken: "new token",
-            expiresAt: Date.make(year: 2025, month: 9, day: 25),
-            lastUsedAt: Date.make(year: 2025, month: 9, day: 25),
-            refreshToken: "new refresh token",
-            userAvatarURL: nil,
-            userID: "id 2",
-            clientID: "new client id",
-            clientSecret: "new client secret"
-        ))
+    func test_login_whenSomeoneElseIsOnTheScreen_shouldNotAsk() {
+        let personInBackground = LoginSession.mock(userID: "id 1")
+        LoginSession.add(personInBackground)
+        api.loginSession = personInBackground
+        AppEnvironment.shared.currentSession = .mock(userID: "id 2")
 
-        let newLogin = try XCTUnwrap(result)
-        XCTAssertEqual(newLogin.accessToken, "new token")
-        XCTAssertEqual(newLogin.refreshToken, "new refresh token")
-        XCTAssertEqual(newLogin.expiresAt, Date.make(year: 2025, month: 9, day: 25))
-        XCTAssertEqual(newLogin.clientID, "new client id")
-        XCTAssertEqual(newLogin.clientSecret, "new client secret")
-        XCTAssertEqual(newLogin.userAvatarURL, owner.userAvatarURL)
-        LoginSession.add(newLogin)
-        XCTAssertEqual(LoginSession.mostRecent, personOnScreen)
+        assertRequestFailsWithoutAsking()
+        XCTAssertEqual(LoginSession.sessions.contains(personInBackground), true)
+    }
+
+    func test_login_whenNobodySeesTheAccount_shouldNotAsk() {
+        let env = AppEnvironment()
+        env.window = window
+        AppEnvironment.shared = env
+        let session = LoginSession.mock(userID: "id 1")
+        LoginSession.add(session)
+        env.userDidLogin(session: session, isSilent: true)
+        env.api.loginSession = session
+
+        XCTAssertThrowsError(
+            try testee.loginAgainOnExpiredRefreshToken(
+                tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
+                api: env.api
+            )
+        )
+        XCTAssertNil(mockLoginAgainViewModel.receivedRootViewController)
     }
 
     // MARK: - Child's view
