@@ -136,7 +136,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
             config.imagePadding = 3
             config.imagePlacement = .trailing
             config.attributedTitle = AttributedString(
-                String(localized: "Submission & Feedback", bundle: .core),
+                String(localized: "Submission & Feedback", bundle: .parent),
                 attributes: AttributeContainer(
                     [.font: UIFont.scaledNamedFont(.regular16)]
                 )
