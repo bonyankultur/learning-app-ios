@@ -294,6 +294,21 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(retried, true)
     }
 
+    func test_keptHandIn_whenAssignmentDoesNotTakeThisKindOfFile_shouldNameTheKindsThatItTakes() throws {
+        // WHEN the kinds are not known
+        try showFailedFile(error: KeptReason.wrongKindOfFile.text)
+        // THEN
+        XCTAssertEqual(cell?.subtitleLabel.text, "The assignment does not take this kind of file.")
+
+        // WHEN they are known
+        controller.allowedExtensions = { ["m4a", "mp3"] }
+        controller.update()
+        controller.tableView.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(cell?.subtitleLabel.text, "The assignment takes m4a or mp3.")
+        XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete"])
+    }
+
     func test_keptHandIn_whenFileIsTooLarge_shouldNotOfferToSendIt() throws {
         try showFailedFile(error: KeptReason.tooLarge.text)
 

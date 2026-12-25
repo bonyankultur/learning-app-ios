@@ -94,6 +94,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
     /// Asked again each time, as the assignment can change while the page is open.
     public var nextAttempt: () -> NextAttempt = { .free }
+    /// The endings that the assignment takes, for the text of a file that it refuses. Asked again each time for the same reason.
+    public var allowedExtensions: () -> [String] = { [] }
     private var hasMissingFiles: Bool { files.contains { $0.missingFiles != nil } }
 
     private enum Progress {
@@ -604,6 +606,7 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
         let cell: FilePickerCell = tableView.dequeue(for: indexPath)
         cell.backgroundColor = .backgroundLightest
         cell.filesOfWork = files.all
+        cell.allowedExtensions = allowedExtensions()
         cell.file = files[indexPath.row]
         if hasMissingFiles, nextAttempt() == .notPossible {
             cell.subtitleLabel.text = [cell.subtitleLabel.text, MissingFiles.writeToTeacher].compactMap { $0 }.joined(separator: " ")

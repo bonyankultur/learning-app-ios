@@ -52,6 +52,13 @@ enum KeptReason: CaseIterable {
         }
     }
 
+    /// The database keeps only `text`, so the page adds the kinds of files that it knows of the assignment.
+    func text(allowedExtensions: [String]) -> String {
+        guard self == .wrongKindOfFile, !allowedExtensions.isEmpty else { return text }
+        let list = ListFormatter.localizedString(from: allowedExtensions, conjunction: .or)
+        return String.localizedStringWithFormat(String(localized: "The assignment takes %@.", bundle: .core), list)
+    }
+
     /// False if a new try gives the same answer.
     var canBeSentAgain: Bool {
         switch self {
@@ -106,9 +113,10 @@ extension File {
     /// help nobody, so it never shows as it is.
     /// - parameters:
     ///   - files: All files of the same work.
-    func failureText(in files: [File]) -> String? {
+    ///   - allowedExtensions: What the assignment takes. Empty if the page does not know it.
+    func failureText(in files: [File], allowedExtensions: [String] = []) -> String? {
         guard let uploadError else { return nil }
-        if let reason = KeptReason(uploadError: uploadError) { return reason.text }
+        if let reason = KeptReason(uploadError: uploadError) { return reason.text(allowedExtensions: allowedExtensions) }
         // The name stands only beside the file that is missing.
         if let missingFiles { return missingFiles.name == nameOnPhone ? missingFiles.text : missingFiles.countText }
         // Without its number, the file goes out again at the next try. Then only the text knows that the hand-in is missing.
@@ -139,9 +147,9 @@ extension File {
     public var canBeSentAgain: Bool { KeptReason(uploadError: uploadError)?.canBeSentAgain != false }
 
     /// Why no server takes this file. Nil if the fault is not in the file.
-    public var unusableFileText: String? {
+    public func unusableFileText(allowedExtensions: [String]) -> String? {
         let reason = KeptReason(uploadError: uploadError)
-        return reason == .tooLarge || reason == .wrongKindOfFile ? reason?.text : nil
+        return reason == .tooLarge || reason == .wrongKindOfFile ? reason?.text(allowedExtensions: allowedExtensions) : nil
     }
 
     /// The database keeps this one, also if there are several files.

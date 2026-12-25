@@ -32,6 +32,8 @@ class FilePickerCell: UITableViewCell {
 
     /// All files of the same work. Set it before the file.
     var filesOfWork: [File] = []
+    /// What the assignment takes. Set it before the file.
+    var allowedExtensions: [String] = []
 
     var file: File? {
         didSet {
@@ -45,7 +47,7 @@ class FilePickerCell: UITableViewCell {
                 errorIcon.isHidden = false
                 // A round one with an X looks like a button.
                 errorIcon.image = UIImage(systemName: "exclamationmark.triangle.fill")
-                subtitleLabel.text = file?.failureText(in: filesOfWork)
+                subtitleLabel.text = file?.failureText(in: filesOfWork, allowedExtensions: allowedExtensions)
                 subtitleLabel.numberOfLines = 0
                 subtitleLabel.textColor = .textDanger
             } else {

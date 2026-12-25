@@ -315,6 +315,21 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The file is too large. The file is still here.")
     }
 
+    func test_updateSubmissionLabels_whenAssignmentDoesNotTakeThisKindOfFile_shouldNameTheKindsThatItTakes() {
+        setupFileForSubmittedLabel(
+            uploadError: "The assignment does not take this kind of file.",
+            apiAssignment: .make(
+                allowed_extensions: ["m4a", "mp3"],
+                course_id: ID(courseID),
+                id: ID(assignmentID),
+                submission: .make(submission_type: .online_upload, workflow_state: .submitted)
+            )
+        )
+        load()
+
+        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The assignment takes m4a or mp3. The file is still here.")
+    }
+
     func testUpdateSubmissionLabelsWhenAssignmentTakesNothingMore() {
         setupFileForSubmittedLabel(
             uploadError: "This assignment takes no more submissions.",
