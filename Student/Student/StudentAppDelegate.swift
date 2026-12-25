@@ -52,7 +52,8 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     private var backgroundFileSubmissionAssembly: FileSubmissionAssembly?
 
     private var isSavedDataReady = false
-    private var backgroundUploadManager: UploadManager?
+    /// By the name of their session. A message has another name than a hand-in, and both can end while the app is closed.
+    private var backgroundUploadManagers: [String: UploadManager] = [:]
     private var isLearnerDashboardEnabledOnInstance: Bool = false
 
     private lazy var todoWidgetRouter = WidgetRouter.createTodoRouter()
@@ -249,7 +250,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
             }
             manager.createSession()
             // The system lets the session go when it has told all. The hand-in comes after that, and the manager must live until its answer.
-            backgroundUploadManager = manager
+            backgroundUploadManagers[identifier] = manager
         }
     }
 
