@@ -158140,6 +158140,16 @@
         }
       }
     },
+    "Tap to try again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tryck för att försöka igen."
+          }
+        }
+      }
+    },
     "Tap to view details" : {
       "localizations" : {
         "ar" : {
@@ -161607,12 +161617,32 @@
         }
       }
     },
-    "The file is still here. Tap to try again." : {
+    "The assignment is closed." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Filen finns kvar. Tryck för att försöka igen."
+            "value" : "Uppgiften är stängd."
+          }
+        }
+      }
+    },
+    "The file is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen finns kvar."
+          }
+        }
+      }
+    },
+    "The files are still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filerna finns kvar."
           }
         }
       }
