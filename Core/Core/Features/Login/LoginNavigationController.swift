@@ -53,7 +53,7 @@ public class LoginNavigationController: UINavigationController, UINavigationCont
     }
 
     /// The web page takes its server from `SchoolLogin`, so it cannot open another one.
-    private func logIn() {
+    public func logIn() {
         if OfflineModeAssembly.make().isNetworkOffline() {
             return UIAlertController.showItemNotAvailableInOfflineAlert()
         }

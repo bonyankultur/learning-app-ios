@@ -31,6 +31,10 @@ struct TestMenuScreen: View {
     var body: some View {
         ScrollView {
             AccountGroup {
+                TestMenuRow(title: "Byt person") {
+                    open(ChangePersonScreen(viewModel: ChangePersonViewModel(env: env)))
+                }
+                Divider().padding(.leading, 16)
                 TestMenuRow(title: "Rapportera fel") {
                     open(FaultReportScreen(picture: picture))
                 }

@@ -21,7 +21,6 @@ import UIKit
 
 final class SchoolStartViewModel: ObservableObject {
 
-    /// The people who have logged in on this phone, the last one first. A child's view is not a login, so it is not here.
     @Published private(set) var accounts: [LoginSession]
 
     private let env: AppEnvironment
@@ -34,9 +33,7 @@ final class SchoolStartViewModel: ObservableObject {
     ) {
         self.loginDelegate = loginDelegate
         self.env = env
-        accounts = sessions
-            .filter { $0.masquerader == nil }
-            .sorted { $0.lastUsedAt > $1.lastUsedAt }
+        accounts = LoginSession.savedAccounts(in: sessions)
     }
 
     func open(_ account: LoginSession) {

@@ -33,4 +33,11 @@ extension LoginSession {
     public static var openedAtStart: LoginSession? {
         startsWithStartPage ? nil : mostRecent
     }
+
+    /// The people who have logged in on this phone, the last one first. A child's view is not a login, so it is not here.
+    public static func savedAccounts(in sessions: Set<LoginSession> = LoginSession.sessions) -> [LoginSession] {
+        sessions
+            .filter { $0.masquerader == nil }
+            .sorted { $0.lastUsedAt > $1.lastUsedAt }
+    }
 }
