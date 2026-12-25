@@ -310,10 +310,27 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     }
 
     open func cancel(batchID: String) {
-        Logger.shared.log()
         guard let session = environment.currentSession else { return }
+        cancel(batchID: batchID, of: File.User(session: session))
+    }
+
+    /// Cancels the work that this file is a part of. The person of the file counts: the nightly download changes the account for some time,
+    /// and a page can be open then.
+    public func cancel(workOf file: File) {
+        guard let batchID = file.batchID, let user = file.user else { return }
+        cancel(batchID: batchID, of: user)
+    }
+
+    /// False while the nightly download works for another account.
+    public func isOfOpenAccount(_ file: File) -> Bool {
+        guard let session = environment.currentSession, let user = file.user else { return false }
+        return user == session
+    }
+
+    private func cancel(batchID: String, of user: File.User) {
+        Logger.shared.log()
         context.performAndWait {
-            let files: [File] = context.fetch(predicate(user: File.User(session: session), batchID: batchID))
+            let files: [File] = context.fetch(predicate(user: user, batchID: batchID))
             guard !isServerTakingHandIn(of: files) else { return }
             let taskIDs = files.map { $0.taskID }
             backgroundSession.getAllTasks { tasks in
@@ -325,7 +342,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             context.delete(files)
             try? context.save()
         }
-        removeNoticeIfAllHasArrived(of: File.User(session: session))
+        removeNoticeIfAllHasArrived(of: user)
     }
 
     /// The work arrives then, also if its files are gone from the phone. So it can not be deleted any more.

@@ -290,6 +290,26 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertNoThrow(presenter.retry(filePicker))
     }
 
+    func test_submit_whenAnotherAccountIsOpen_shouldNotSendItsFiles() throws {
+        let url = URL.Directories.temporary.appendingPathComponent("SubmissionButtonPresenterTests-other-account.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        _ = try uploadManager.add(url: url, batchID: presenter.batchID)
+        filePicker.files.refresh()
+        let session = env.currentSession
+
+        // WHEN
+        env.currentSession = .make(userID: "some other id")
+        presenter.submit(filePicker)
+        // THEN
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+
+        // WHEN
+        env.currentSession = session
+        presenter.submit(filePicker)
+        // THEN
+        XCTAssertEqual(uploadManager.uploadWasCalled, true)
+    }
+
     func testCancelFileUpload() {
         presenter.cancel(filePicker)
         XCTAssertTrue(uploadManager.cancelWasCalled)

@@ -329,6 +329,19 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(files.filter { $0.batchID == "some batch" }, [])
     }
 
+    func testCancelWorkShouldDeleteOnlyTheFilesOfItsPerson() throws {
+        let owner = LoginSession.make(accessToken: "some token 1", userID: "42")
+        let file = try makeUploadedFile(of: owner)
+        showOtherPerson()
+        let otherFile = try makeUploadedFile(of: XCTUnwrap(environment.currentSession))
+        XCTAssertEqual(manager.isOfOpenAccount(file), false)
+        XCTAssertEqual(manager.isOfOpenAccount(otherFile), true)
+
+        manager.cancel(workOf: file)
+
+        XCTAssertEqual(context.fetch() as [File], [otherFile])
+    }
+
     func testCancelBatchID() throws {
         let batchID = "1"
         let one = context.insert() as File
