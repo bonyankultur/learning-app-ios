@@ -18,6 +18,7 @@
 
 import Combine
 @testable import Core
+import TestsFoundation
 import XCTest
 
 class ComposeMessageInteractorLiveTests: CoreTestCase {
