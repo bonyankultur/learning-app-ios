@@ -94,6 +94,9 @@ class BrandTests: XCTestCase {
     // MARK: - Private helpers
 
     private func makeImage(width: CGFloat, height: CGFloat) -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: width, height: height)).image { _ in }
+        // A picture from the server has one pixel for each point, whatever the screen has.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { _ in }
     }
 }
