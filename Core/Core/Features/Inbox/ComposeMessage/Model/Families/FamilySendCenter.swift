@@ -35,11 +35,14 @@ final class FamilySendCenter {
     ///   - draft: As it is on the phone. Nobody can change it while it is here.
     func take(_ sender: FamilySender, of draft: MessageDraft, owner: LoginSession, store: MessageDraftStore, env: AppEnvironment) {
         running[draft.id] = sender
-        let save = { (deliveries: [MessageDelivery]) in
+        let save = { [weak self] (deliveries: [MessageDelivery]) in
             var draft = draft
             draft.deliveries = deliveries
             // After a logout, or after "Delete", the draft must not come back.
-            guard store.drafts(of: owner).contains(where: { $0.id == draft.id }) else { return sender.stop() }
+            guard store.drafts(of: owner).contains(where: { $0.id == draft.id }) else {
+                self?.stop(draft.id)
+                return
+            }
             try? store.save(draft, of: owner)
         }
         sender.report(

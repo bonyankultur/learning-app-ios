@@ -507,6 +507,9 @@ final class ComposeMessageDraftTests: CoreTestCase {
 
         XCTAssertEqual(testee.families.state, .failed)
         XCTAssertEqual(testee.sendButtonActive, false)
+        // The teacher can leave the page at once
+        waitUntil(0.9) { waitingDrafts.count == 1 }
+        XCTAssertEqual(waitingDrafts.first?.content.text, testData.text)
     }
 
     func test_guardians_shouldStayAwayWhenTheTeacherOpensTheDraftAgain() {
@@ -638,6 +641,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
 
         // WHEN the teacher opens it
         openWaitingDraft()
+        testee.pageDidAppear(WeakViewController())
         // THEN the page goes on with it, and nothing goes out a second time
         XCTAssertEqual(sendCenter.isRunning(id), false)
         XCTAssertEqual(testee.isSending, true)
@@ -646,6 +650,51 @@ final class ComposeMessageDraftTests: CoreTestCase {
         firstInteractor?.answer(nil)
         XCTAssertEqual(testee.isSending, false)
         XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_severalFamilies_whenThePageHasClosedAndNobodyHasGotIt_shouldGoToTheNewReceivers() {
+        openPageOfTeacherWithTwoFamilies(timeUntilSlow: 0)
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isSendSlow }
+        testee.didTapCancel.accept(WeakViewController())
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        XCTAssertEqual(store.drafts(of: currentSession).first?.state, .notSent)
+
+        // WHEN the teacher opens it and chooses somebody else
+        openWaitingDraft()
+        XCTAssertNil(testee.deliveries)
+        familyInteractor.receivers = FamilyReceivers(
+            families: [PupilFamily(pupil: .init(id: "3", name: "name 3", avatarURL: nil), guardians: [], hasLogin: true)],
+            teachers: [],
+            others: []
+        )
+        testee.families.retry()
+        testee.didTapSend.accept(WeakViewController())
+
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["3"])
+    }
+
+    func test_severalFamilies_whenTheOpenedPageGetsTheLastAnswer_shouldClose() {
+        for isAnswerFirst in [true, false] {
+            openPageOfTeacherWithTwoFamilies(timeUntilSlow: 0)
+            let firstInteractor = interactor
+            testee.didTapSend.accept(WeakViewController())
+            waitUntil(5) { testee.isSendSlow }
+            testee.didTapCancel.accept(WeakViewController())
+            firstInteractor?.answer(nil)
+            openWaitingDraft()
+            let page = UIViewController()
+
+            if isAnswerFirst { firstInteractor?.answer(nil) }
+            testee.pageDidAppear(WeakViewController(page))
+            if !isAnswerFirst { firstInteractor?.answer(nil) }
+
+            XCTAssertEqual(router.dismissed, page)
+            XCTAssertEqual(waitingDrafts.count, 0)
+        }
     }
 
     func test_severalFamilies_whenThePageHasClosed_shouldTakeTheDraftAwayAtTheEnd() {
@@ -668,12 +717,14 @@ final class ComposeMessageDraftTests: CoreTestCase {
         testee.didTapCancel.accept(WeakViewController())
 
         // WHEN for example the person has logged out
-        store.remove(waitingDrafts.first?.id ?? "", of: currentSession)
+        let id = waitingDrafts.first?.id ?? ""
+        store.remove(id, of: currentSession)
         interactor.answer(nil)
 
         // THEN
         XCTAssertEqual(interactor.sendCount, 1)
         XCTAssertEqual(waitingDrafts.count, 0)
+        XCTAssertEqual(sendCenter.isRunning(id), false)
     }
 
     private func openPageOfTeacherWithTwoFamilies(timeUntilSlow: TimeInterval = 10) {

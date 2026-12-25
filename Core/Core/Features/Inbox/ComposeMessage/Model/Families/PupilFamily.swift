@@ -51,6 +51,8 @@ struct FamilyReceivers: Codable, Equatable {
     var others: [Recipient]
     /// Canvas leaves a guardian out without a word if the message belongs to a group. So it belongs to the course of the group.
     var course: Context?
+    /// Canvas knows no guardians there, so the pupils get the message alone.
+    var isOutsideCourse = false
 
     /// One conversation for each of these. Two families are never in the same one.
     var targets: [MessageTarget] {

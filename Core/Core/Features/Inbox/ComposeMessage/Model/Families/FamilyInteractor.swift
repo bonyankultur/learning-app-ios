@@ -31,9 +31,11 @@ struct FamilyInteractorLive: FamilyInteractor {
 
     func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error> {
         course(of: context)
+            // The answer about a group comes on a queue of the network, and the address book belongs to the main one.
+            .receive(on: DispatchQueue.main)
             .flatMap { course -> AnyPublisher<FamilyReceivers, Error> in
                 guard let course else {
-                    return Just(FamilyReceivers(families: [], teachers: [], others: recipients))
+                    return Just(FamilyReceivers(families: [], teachers: [], others: recipients, isOutsideCourse: true))
                         .setFailureType(to: Error.self)
                         .eraseToAnyPublisher()
                 }
@@ -96,11 +98,19 @@ struct FamilyInteractorLive: FamilyInteractor {
     }
 
     /// The address book has the roles already. So a message to teachers or guardians does not wait for lists that it does not need.
+    ///
+    /// Who has a role that the app does not know can be a pupil. One question too many is right, and a guardian forgotten is not.
     private func areKnownAsNoPupils(_ ids: Set<String>, in course: Context) -> Bool {
         let predicate = NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids)
         let people: [SearchRecipient] = env.database.viewContext.fetch(predicate)
-        let known = people.filter { person in person.commonCourses.contains { $0.courseID == course.id } }
-        return Set(known.map(\.id)) == ids && !known.contains { $0.hasRole(.student, in: course) }
+        var roles = [String: Set<String>]()
+        for person in people {
+            roles[person.id, default: []].formUnion(person.commonCourses.filter { $0.courseID == course.id }.map(\.role))
+        }
+        let otherRoles = Set([Role.teacher, .ta, .designer, .observer].map(\.rawValue))
+        return ids.allSatisfy { id in
+            roles[id].map { !$0.isEmpty && $0.isSubset(of: otherRoles) } ?? false
+        }
     }
 
     static func receivers(

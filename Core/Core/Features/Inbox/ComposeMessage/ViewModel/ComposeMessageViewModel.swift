@@ -147,7 +147,12 @@ final class ComposeMessageViewModel: ObservableObject {
     /// What the app has filled in by itself.
     private var untouched = MessageDraft.Content()
     public let didTapRetry = PassthroughRelay<WeakViewController>()
-    private var viewController  = WeakViewController()
+    private var viewController = WeakViewController() {
+        didSet { hasPage = true }
+    }
+    private var hasPage = false
+    /// The last family got the message after the draft was opened, but before its page was there to close.
+    private var isSentBeforePage = false
     private var subscriptions = Set<AnyCancellable>()
     private let interactor: ComposeMessageInteractor
     private let recipientInteractor: RecipientInteractor
@@ -335,6 +340,13 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// A swipe closes the page as "Cancel" does: at once if nothing is written, and else after the same question.
     func pageDidAppear(_ viewController: WeakViewController) {
+        // The page can go on with a message that was sent from an earlier page. Nobody has pressed a button on this one.
+        self.viewController = viewController
+        if isSentBeforePage {
+            isSentBeforePage = false
+            return didSendMessage(viewController: viewController, text: FamilySender.textOfSuccess(deliveries ?? []))
+        }
+
         let page = viewController.value.navigationController ?? viewController.value
         guard page.presentingViewController != nil else { return }
         // The way that opened the page can have forbidden the swipe, and then nobody would ask either.
@@ -768,6 +780,9 @@ final class ComposeMessageViewModel: ObservableObject {
         return String(localized: "Sent to \(count) of \(deliveries.count)", bundle: .core, comment: "How many of the receivers have got a message")
     }
 
+    /// False if the only ones that are not free are those without an answer. Then nobody knows that they have it.
+    var hasSomebodyGotIt: Bool { deliveries?.contains { $0.state == .sent } == true }
+
     /// One family can have got the message before the teacher added the others. This one would get it a second time.
     private func lookBeforeFamilies(_ parameters: MessageParameters) {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
@@ -779,6 +794,8 @@ final class ComposeMessageViewModel: ObservableObject {
             .receive(on: scheduler)
             .sink { [weak self] outcomes in
                 guard let self else { return }
+                // This page cannot be changed, so the last attempt has its text and all its receivers.
+                if isSendAgainConfirmed, outcomes.last == .sent { return didSendMessage(viewController: viewController) }
                 if !canStillArrive, outcomes.allSatisfy({ $0 == .notSent }) {
                     sendToFamilies(parameters)
                 } else {
@@ -821,6 +838,10 @@ final class ComposeMessageViewModel: ObservableObject {
     private func didSendToFamilies(_ outcome: FamilySender.Outcome) {
         familySender = nil
         if case .all = outcome {
+            guard hasPage else {
+                draftRecorder?.remove()
+                return isSentBeforePage = true
+            }
             return didSendMessage(viewController: viewController, text: FamilySender.textOfSuccess(deliveries ?? []))
         }
         // Nobody has got it, so the teacher can still change everything.
@@ -1133,7 +1154,8 @@ final class ComposeMessageViewModel: ObservableObject {
         insertedSignature = draft.signature
         isSendFailed = draft.isSendFailed
         openAttempts = draft.attempts
-        deliveries = draft.deliveries
+        // If nobody can have it, the person can still change the receivers. The old list would go to those of before.
+        deliveries = draft.deliveries?.contains(where: \.canBeOnServer) == true ? draft.deliveries : nil
         lastSentAt = draft.lastSentAt
         sentContent = draft.sentContent
         isKnownMissing = draft.isKnownMissing
@@ -1171,6 +1193,12 @@ final class ComposeMessageViewModel: ObservableObject {
         objectWillChange
             .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
             .sink { [weak self] in try? self?.saveDraft() }
+            .store(in: &subscriptions)
+        // The teacher cannot send now, and perhaps goes away.
+        families.$state
+            .filter { $0 == .failed }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in try? self?.saveDraft() }
             .store(in: &subscriptions)
         NotificationCenter.default
             .publisher(for: UIApplication.didEnterBackgroundNotification)

@@ -26,7 +26,10 @@ struct FamilyStatusView: View {
         SwiftUI.Group {
             switch model.state {
             case .notNeeded:
-                SwiftUI.EmptyView()
+                if model.isOutsideCourse {
+                    Text("Guardians do not get messages to a group.", bundle: .core)
+                        .foregroundStyle(Color.textDark)
+                }
             case .loading:
                 Text("Finding the guardians…", bundle: .core)
                     .foregroundStyle(Color.textDark)
@@ -98,16 +101,18 @@ struct FamilyNamesView: View {
                 }
             }
             .alert(
-                Text("The student may have no login of their own.", bundle: .core),
+                Text("Remove the guardian?", bundle: .core),
                 isPresented: Binding { model.guardianToConfirm != nil } set: { if !$0 { model.guardianToConfirm = nil } },
                 presenting: model.guardianToConfirm
             ) { guardian in
-                Button(role: .cancel) {} label: { Text("Cancel", bundle: .core) }
+                Button(role: .cancel) {} label: { Text("Keep", bundle: .core) }
                 Button(role: .destructive) {
                     model.remove(guardian)
                 } label: {
-                    Text("Remove", bundle: .core)
+                    Text("Remove Anyway", bundle: .core)
                 }
+            } message: { _ in
+                Text("The student may have no login of their own. Then nobody can read the message.", bundle: .core)
             }
         }
         .presentationDetents([.medium, .large])

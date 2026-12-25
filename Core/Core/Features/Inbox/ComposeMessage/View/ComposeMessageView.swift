@@ -217,13 +217,20 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         VStack(spacing: 0) {
             if model.isMaybeSent, !model.isSending { maybeSentView }
             if let text = model.partlySentText {
-                Text(text)
-                    .font(.semibold14)
-                    .foregroundStyle(Color.textDark)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, defaultHorizontalPaddingValue)
-                    .padding(.top, defaultVerticalPaddingValue)
-                    .accessibilityIdentifier("ComposeMessage.partlySent")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(text)
+                        .font(.semibold14)
+                    if model.hasSomebodyGotIt {
+                        Text("Some people have the message already, so the text cannot be changed.", bundle: .core)
+                            .font(.regular14)
+                    }
+                }
+                .foregroundStyle(Color.textDark)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, defaultHorizontalPaddingValue)
+                .padding(.top, defaultVerticalPaddingValue)
+                .accessibilityIdentifier("ComposeMessage.partlySent")
             }
             if model.isWaitingForAnswer {
                 Text("Waiting for an answer", bundle: .core)

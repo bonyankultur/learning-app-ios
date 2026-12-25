@@ -157,6 +157,10 @@ final class FamilySender {
     }
 
     private func end() {
+        // The one who asked holds this sender, and these would hold the one who asked.
+        let didEnd = didEnd
+        report(didChange: { _ in }, didEnd: { _ in })
+
         let missing = deliveries.filter { $0.state != .sent }
         if missing.isEmpty {
             didEnd(.all)

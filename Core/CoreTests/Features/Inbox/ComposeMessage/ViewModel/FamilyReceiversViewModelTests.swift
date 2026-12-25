@@ -96,6 +96,17 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.targets, [])
     }
 
+    func test_state_whenTheGroupHasNoCourse_shouldSayThatTheGuardiansDoNotGetIt() {
+        interactor.result = .success(FamilyReceivers(families: [], teachers: [], others: [testData.pupil1], isOutsideCourse: true))
+
+        recipients.send([testData.pupil1])
+
+        XCTAssertEqual(testee.isOutsideCourse, true)
+        XCTAssertEqual(testee.hasStatus, true)
+        XCTAssertEqual(testee.isReadyToSend, true)
+        XCTAssertEqual(testee.targets, [])
+    }
+
     // MARK: - Guardians
 
     func test_remove_whenThePupilHasALogin() {
@@ -124,6 +135,22 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         // THEN
         XCTAssertNil(testee.guardianToConfirm)
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
+    }
+
+    func test_remove_whenTheLoginIsNotKnownButAnotherGuardianIsLeft_shouldNotAsk() {
+        open(makeFamily(guardians: [testData.guardian4, testData.guardian5], hasLogin: nil))
+
+        // WHEN
+        testee.removeButtonDidTap(testData.guardian4)
+        // THEN
+        XCTAssertNil(testee.guardianToConfirm)
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "5"]])
+
+        // WHEN it is the last one
+        testee.removeButtonDidTap(testData.guardian5)
+        // THEN
+        XCTAssertEqual(testee.guardianToConfirm, testData.guardian5)
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "5"]])
     }
 
     func test_remove_whenThePupilHasNoLogin_shouldNotBePossible() {
@@ -194,7 +221,7 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         ]))
         recipients.send([testData.pupil1, testData.pupil2])
         // THEN
-        XCTAssertEqual(testee.unreachableText, "There is no guardian for pupil 1. The student does not get the message.")
+        XCTAssertEqual(testee.unreachableText, "There is no guardian for pupil 1. Nobody can read the message.")
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["2"]])
 
         // WHEN it is so for all
@@ -204,7 +231,7 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         ]))
         testee.retry()
         // THEN
-        XCTAssertEqual(testee.unreachableText, "There are no guardians for pupil 1 and pupil 2. They do not get the message.")
+        XCTAssertEqual(testee.unreachableText, "There are no guardians for pupil 1 and pupil 2. Nobody can read the message to them.")
         XCTAssertEqual(testee.isReadyToSend, false)
     }
 
