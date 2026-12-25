@@ -171,6 +171,19 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(router.viewControllerCalls.count, 1)
     }
 
+    func test_add_whenAnotherAccountIsOpenSince_shouldGiveTheFileToThePersonOfThePage() throws {
+        let url = URL.Directories.temporary.appendingPathComponent("FilePickerViewControllerTests-owner.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        controller.view.layoutIfNeeded()
+
+        environment.currentSession = .make(userID: "some other id")
+        controller.add(url, source: .files)
+
+        let files: [File] = UploadManager.shared.viewContext.fetch()
+        XCTAssertEqual(files.map(\.userID), [currentSession.userID])
+        XCTAssertEqual(controller.files.count, 1)
+    }
+
     func testRemoveFile() {
         let url = URL.Directories.temporary.appendingPathComponent("FilePickerViewControllerTests-document.txt")
         controller.view.layoutIfNeeded()

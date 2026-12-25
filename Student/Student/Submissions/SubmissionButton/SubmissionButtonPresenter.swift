@@ -230,6 +230,10 @@ class SubmissionButtonPresenter: NSObject {
 
 extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     func pickFiles(for assignment: Assignment, selectedSubmissionTypes: [SubmissionType]) {
+        // The page belongs to the open account, and that is not the person who looks at it then.
+        if AppEnvironment.shared.isLoggedInSilently, let view = view as? UIViewController {
+            return sayNotPossibleNow(on: view)
+        }
         self.assignment = assignment
         self.selectedSubmissionTypes = selectedSubmissionTypes
         let filePicker = FilePickerViewController.create(env: env, batchID: isMediaRecording ? UUID.string : batchID)
@@ -265,10 +269,7 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         guard let assignment = assignment else { return }
         // The upload takes the files of the open account, and those are not the ones on this page then.
         if let file = controller.files.first, !uploadManager.isOfOpenAccount(file) {
-            return controller.snackBarOnScreen().showSnack(
-                String(localized: "This is not possible right now. Try again in a while.", bundle: .student),
-                swallowDuplicatedSnacks: true
-            )
+            return sayNotPossibleNow(on: controller)
         }
         if isMediaRecording {
             submitMediaRecording(controller)
@@ -282,6 +283,14 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
                 )
             uploadManager.upload(batch: self.batchID, to: context)
         }
+    }
+
+    /// The nightly download works for another account at the moment.
+    private func sayNotPossibleNow(on page: UIViewController) {
+        page.snackBarOnScreen().showSnack(
+            String(localized: "This is not possible right now. Try again in a while.", bundle: .student),
+            swallowDuplicatedSnacks: true
+        )
     }
 
     func submitMediaRecording(_ controller: FilePickerViewController) {
