@@ -22,6 +22,7 @@ import SwiftUI
 public class AssignmentSubmissionBreakdownViewModel: SubmissionBreakdownViewModelProtocol {
 
     @Published public var isReady: Bool = false
+    @Published public private(set) var didFailToLoad = false
     @Published public var graded: Int = 0
     @Published public var ungraded: Int = 0
     @Published public var unsubmitted: Int = 0
@@ -69,21 +70,25 @@ public class AssignmentSubmissionBreakdownViewModel: SubmissionBreakdownViewMode
     }
 
     public func viewDidAppear() {
+        // Without an answer, the saved numbers count.
         let summaryPublisher = summaryStore
             .getEntities(ignoreCache: true)
+            .catch { [summaryStore] _ in summaryStore.getEntitiesFromDatabase() }
             .map(\.first)
-            .ignoreFailure()
+            .replaceError(with: nil)
         let submissionsPublisher = submissionsStore
             .getEntities(
                 ignoreCache: true,
                 loadAllPages: true,
                 keepObservingDatabaseChanges: true
             )
-            .ignoreFailure()
+            .catch { [submissionsStore] _ in submissionsStore.getEntitiesFromDatabase(keepObservingDatabaseChanges: true) }
+            .replaceError(with: [])
 
         submissionsObservation = Publishers.CombineLatest(summaryPublisher, submissionsPublisher)
             .sink { [weak self] summary, _ in
                 self?.summary = summary
+                self?.didFailToLoad = summary == nil
                 self?.update()
             }
     }

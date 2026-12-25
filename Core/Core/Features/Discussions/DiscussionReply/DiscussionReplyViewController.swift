@@ -201,6 +201,8 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
             group.refresh()
         }
         replyToEntry?.refresh()
+        // The discussion page has saved this text already. A new load during the writing would replace what the person wrote.
+        if editEntry?.isEmpty == true { editEntry?.refresh(force: true) }
         topic.refresh()
     }
 
@@ -225,6 +227,9 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
 
     func update() {
         loadViewIfNeeded()
+        // Without the old text, a person who changes it would send only the new part, and the rest would be lost.
+        let hasOnlyError = topic.hasOnlyError || replyToEntry?.hasOnlyError == true || editEntry?.hasOnlyError == true
+        LoadErrorView.update(in: view, isShown: hasOnlyError) { [weak self] in self?.refreshAfterViewIsReady() }
         guard let topic = topic.first else { return }
         loadingView.isHidden = replyToEntry?.pending != true || replyToEntry?.isEmpty != false
         navigationItem.rightBarButtonItems = topic.canAttach && editEntryID == nil

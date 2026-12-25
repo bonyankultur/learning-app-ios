@@ -73,13 +73,18 @@ struct AssignmentAssigneePicker: View {
                     editorRow(assignee)
                 }
             } }
-            EditorSection { ButtonRow(action: add, content: {
+            if groups.hasOnlyError || sections.hasOnlyError || students.hasOnlyError {
+                // The next page reads the saved lists only, and would offer nobody but "Everyone".
+                AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: reload)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+            } else { EditorSection { ButtonRow(action: add, content: {
                 Image.addSolid.size(18)
                     .padding(.trailing, 12)
                 Text("Add Assignee", bundle: .core)
                 Spacer()
                 AUI.DisclosureIndicator()
-            }) }
+            }) } }
         } }
     }
 
@@ -121,6 +126,10 @@ struct AssignmentAssigneePicker: View {
 
     func load() {
         guard !students.requested else { return }
+        reload()
+    }
+
+    func reload() {
         groups.exhaust()
         sections.exhaust()
         students.exhaust()

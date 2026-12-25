@@ -21,6 +21,7 @@ import SwiftUI
 public class TeacherQuizSubmissionBreakdownViewModelLive: SubmissionBreakdownViewModelProtocol {
 
     @Published public var isReady: Bool = false
+    @Published public private(set) var didFailToLoad = false
     @Published public var graded: Int = 0
     @Published public var ungraded: Int = 0
     @Published public var unsubmitted: Int = 0
@@ -76,6 +77,7 @@ public class TeacherQuizSubmissionBreakdownViewModelLive: SubmissionBreakdownVie
 
     private func didUpdate() {
         if submissions.requested, submissions.pending, submissions.hasNextPage, enrollments.requested, enrollments.pending, enrollments.hasNextPage { return }
+        didFailToLoad = submissions.hasOnlyError || enrollments.hasOnlyError
         submissionCount = enrollments.count
         graded = submissions.filter { $0.workflowState == .complete }.count
         ungraded = submissions.filter { $0.workflowState == .pending_review }.count

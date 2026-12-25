@@ -74,6 +74,24 @@ class DiscussionReplyViewControllerTests: CoreTestCase {
         ))
     }
 
+    func testLoadErrorOfOldTextShouldOfferToLoadAgain() {
+        let request = GetDiscussionEntry(context: context, topicID: "1", entryID: "42")
+        api.mock(request, error: NSError.instructureError("some error"))
+        controller.editEntryID = "42"
+        controller.view.layoutIfNeeded()
+        let errorView = controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView
+        XCTAssertNotNil(errorView)
+
+        // WHEN the next try gives a good answer
+        api.mock(request, value: .make(participants: [], unread_entries: [], forced_entries: [], view: [
+            .make(id: 42, user_id: 2, message: "some old text", replies: [])
+        ], new_entries: []))
+        errorView?.didTapRetry()
+        // THEN
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
+        XCTAssertEqual(controller.editEntry?.first?.message, "some old text")
+    }
+
     func testLayout() {
         let nav = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()

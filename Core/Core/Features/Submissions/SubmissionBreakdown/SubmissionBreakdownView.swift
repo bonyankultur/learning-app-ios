@@ -36,6 +36,9 @@ struct SubmissionBreakdownView<ViewModel: SubmissionBreakdownViewModelProtocol>:
                     if viewModel.noSubmissionTypes {
                         Text("Tap to view submissions list.", bundle: .core)
                             .font(.regular16).foregroundColor(.textDarkest)
+                    } else if viewModel.didFailToLoad {
+                        AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: { viewModel.viewDidAppear() })
+                            .frame(maxWidth: .infinity)
                     } else if viewModel.paperSubmissionTypes {
                         HStack(alignment: .top, spacing: 0) {
                             Graph(

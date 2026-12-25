@@ -20,6 +20,8 @@ import SwiftUI
 
 public protocol SubmissionBreakdownViewModelProtocol: ObservableObject {
     var isReady: Bool { get }
+    /// The numbers are not known. The page must say so, because zeros mean that nobody has handed in.
+    var didFailToLoad: Bool { get }
     var graded: Int { get }
     var ungraded: Int { get }
     var unsubmitted: Int { get }
@@ -38,4 +40,5 @@ public protocol SubmissionBreakdownViewModelProtocol: ObservableObject {
 
 public extension SubmissionBreakdownViewModelProtocol {
     var color: Color { .accentColor }
+    var didFailToLoad: Bool { false }
 }

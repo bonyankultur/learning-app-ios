@@ -36,6 +36,22 @@ class QuizSubmissionBreakdownViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.submissionCount, 5)
     }
 
+    func testLoadErrorShouldNotLookLikeNoSubmissions() {
+        mockEnrollments()
+        api.mock(GetAllQuizSubmissions(courseID: courseID, quizID: quizID), error: NSError.instructureError("some error"))
+        let testee = TeacherQuizSubmissionBreakdownViewModelLive(courseID: courseID, quizID: quizID, env: environment)
+
+        testee.viewDidAppear()
+        XCTAssertEqual(testee.didFailToLoad, true)
+
+        // WHEN the next try gives a good answer
+        mockSubmissions()
+        testee.viewDidAppear()
+        // THEN
+        XCTAssertEqual(testee.didFailToLoad, false)
+        XCTAssertEqual(testee.graded, 2)
+    }
+
     func testRouting() {
         let testee = TeacherQuizSubmissionBreakdownViewModelLive(courseID: courseID, quizID: quizID, env: environment)
 

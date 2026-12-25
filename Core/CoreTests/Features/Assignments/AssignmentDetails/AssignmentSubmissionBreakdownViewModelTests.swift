@@ -36,6 +36,30 @@ class AssignmentSubmissionBreakdownViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.submissionCount, 6)
     }
 
+    func testLoadErrorShouldNotLookLikeNoSubmissions() {
+        let useCase = GetSubmissionSummary(context: .course("1"), assignmentID: "2")
+        api.mock(useCase, error: NSError.instructureError("some error"))
+        let testee = AssignmentSubmissionBreakdownViewModel(courseID: "1", assignmentID: "2", submissionTypes: [], env: environment)
+
+        testee.viewDidAppear()
+        waitUntil(5) { testee.didFailToLoad }
+
+        // WHEN the next try gives a good answer
+        api.mock(useCase, value: .make(graded: 1, ungraded: 2, not_submitted: 3))
+        testee.viewDidAppear()
+        // THEN
+        waitUntil(5) { !testee.didFailToLoad }
+        XCTAssertEqual(testee.submissionCount, 6)
+
+        // WHEN it fails again, but the numbers are saved
+        api.mock(useCase, error: NSError.instructureError("some error"))
+        testee.viewDidAppear()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.didFailToLoad, false)
+        XCTAssertEqual(testee.submissionCount, 6)
+    }
+
     func testSubmissionTypes() {
         var testee = AssignmentSubmissionBreakdownViewModel(courseID: "1", assignmentID: "2", submissionTypes: [.online_upload, .basic_lti_launch], env: environment)
         XCTAssertFalse(testee.noSubmissionTypes)
