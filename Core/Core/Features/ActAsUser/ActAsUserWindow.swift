@@ -135,6 +135,8 @@ class ActAsUserOverlay: UIView {
 
     weak var loginDelegate: LoginDelegate?
     private let pagesWithRoom = NSHashTable<UIViewController>.weakObjects()
+    /// From the lower edge of the screen to the button, as it was when nothing lay over the page.
+    private var marginOnRoot: CGFloat?
 
     convenience init(frame: CGRect, loginDelegate: LoginDelegate?) {
         self.init(frame: frame)
@@ -174,21 +176,19 @@ class ActAsUserOverlay: UIView {
         return container
     }()
 
-    private var topPage: UIViewController? {
-        var top = window?.rootViewController
-        // The page stays visible behind an alert, so the button must not jump down onto its bar.
-        while let presented = top?.presentedViewController, !(presented is UIAlertController) {
-            top = presented
+    /// The menus and sheets over the page, the highest one last. A message has no pages of its own, so it does not count.
+    private var pagesOverRoot: [UIViewController] {
+        var pages: [UIViewController] = []
+        var next = window?.rootViewController?.presentedViewController
+        while let page = next, !(page is UIAlertController) {
+            pages.append(page)
+            next = page.presentedViewController
         }
-        return top
+        return pages
     }
 
-    var tabBarController: UITabBarController? {
-        topPage as? UITabBarController
-    }
-
-    private var topOfFixedBars: CGFloat? {
-        topPage?.pagesOnScreen.compactMap { topOfFixedBar(on: $0) }.min()
+    private func topOfFixedBars(on page: UIViewController?) -> CGFloat? {
+        page?.pagesOnScreen.compactMap { topOfFixedBar(on: $0) }.min()
     }
 
     private func topOfFixedBar(on page: UIViewController) -> CGFloat? {
@@ -203,7 +203,7 @@ class ActAsUserOverlay: UIView {
     }
 
     /// Moves the end of each page up by the place that the button takes, so that the last row can scroll free of it.
-    private func makeRoom(for button: CGRect, above topOfFixedBars: CGFloat?) {
+    private func makeRoom(on topPage: UIViewController?, for button: CGRect, above topOfFixedBars: CGFloat?) {
         let pages = (topPage?.pagesOnScreen ?? []).filter { !$0.isPartOfScrollingPage }
         for page in pages {
             // Only the innermost page gets room. A page can also get its inner page later, and then it gives its room back.
@@ -231,15 +231,23 @@ class ActAsUserOverlay: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        var bottomMargin: CGFloat = 10
-        if let tabBarController = tabBarController {
-            bottomMargin += tabBarController.tabBar.frame.height
+        let root = window?.rootViewController
+        let topPage = pagesOverRoot.last ?? root
+        let topOfFixedBars = self.topOfFixedBars(on: topPage)
+
+        // The button keeps its place while a menu or a sheet lies over the page. It also cannot be measured then: such a page has no
+        // tab bar, and the page under it can be moved or made smaller.
+        if topPage === root || marginOnRoot == nil {
+            let tabBarHeight = (root as? UITabBarController)?.tabBar.frame.height ?? 0
+            let marginAboveBars = topOfFixedBars.map { bounds.height - $0 + Self.gapAboveBar } ?? 0
+            marginOnRoot = max(10 + tabBarHeight, topPage === root ? marginAboveBars : 0)
         }
+
         var frame = buttonContainer.frame
         let previousY = frame.origin.y
         frame.origin.x = bounds.width - frame.width - 10
-        frame.origin.y = bounds.height - frame.height - bottomMargin
-        let topOfFixedBars = self.topOfFixedBars
+        frame.origin.y = bounds.height - frame.height - (marginOnRoot ?? 10)
+        // Only a bar of the sheet itself can move the button.
         if let topOfFixedBars {
             frame.origin.y = min(frame.origin.y, topOfFixedBars - Self.gapAboveBar - frame.height)
         }
@@ -250,7 +258,7 @@ class ActAsUserOverlay: UIView {
         } else {
             buttonContainer.frame = frame
         }
-        makeRoom(for: frame, above: topOfFixedBars)
+        makeRoom(on: topPage, for: frame, above: topOfFixedBars)
     }
 
     @objc func stopActing() {

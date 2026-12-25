@@ -23,7 +23,8 @@ import SafariServices
 import UIKit
 import WebKit
 
-/// The page as it was before the test menu came over it. The picture stays in memory, and it goes away with the menu.
+/// The page as it was before the test menu came over it. The picture stays in memory, and it goes away with the menu. From the side
+/// menu it is taken when that has closed, and the round button of a child's view has kept its place in the meantime.
 ///
 /// It must never show a login. So there is no picture of the start page and the login page, and none while a password field is on
 /// the screen. If the app cannot know that, there is no picture either.

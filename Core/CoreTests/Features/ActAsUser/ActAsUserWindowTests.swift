@@ -104,6 +104,63 @@ final class ActAsUserWindowTests: CoreTestCase {
         XCTAssertEqual(buttonFrame.maxY, testee.bounds.height - 10)
     }
 
+    func test_button_whenSheetOpensAndCloses_shouldKeepItsPlace() {
+        let tabs = UITabBarController()
+        tabs.viewControllers = [UINavigationController(rootViewController: UIViewController())]
+        show(tabs)
+        let place = buttonFrame
+        XCTAssertEqual(place.maxY, testee.bounds.height - tabs.tabBar.frame.height - 10)
+
+        // WHEN a sheet lies over the page
+        let sheet = UIViewController()
+        tabs.present(sheet, animated: false)
+        layOutAgain()
+        // THEN
+        XCTAssertEqual(tabs.presentedViewController, sheet)
+        XCTAssertEqual(buttonFrame, place)
+
+        // WHEN the page under it moves, as it does for the side menu
+        tabs.view.frame.origin.y += 50
+        layOutAgain()
+        // THEN
+        XCTAssertEqual(buttonFrame, place)
+
+        // WHEN the sheet is closed
+        tabs.view.frame.origin.y -= 50
+        tabs.dismiss(animated: false)
+        layOutAgain()
+        // THEN
+        XCTAssertEqual(buttonFrame, place)
+    }
+
+    func test_button_whenSheetOpensOverPageWithFixedBar_shouldKeepItsPlace() {
+        let page = BarPage(barTop: testData.barTop)
+        show(page)
+        let place = buttonFrame
+
+        page.present(UIViewController(), animated: false)
+        layOutAgain()
+        XCTAssertEqual(buttonFrame, place)
+
+        page.dismiss(animated: false)
+        layOutAgain()
+        XCTAssertEqual(buttonFrame, place)
+    }
+
+    func test_button_whenSheetHasFixedBar_shouldStandAboveIt() {
+        let page = UIViewController()
+        show(page)
+        let sheet = BarPage(barTop: testData.higherBarTop)
+        sheet.modalPresentationStyle = .fullScreen
+
+        page.present(sheet, animated: false)
+        layOutAgain()
+
+        let barTop = sheet.bar.convert(sheet.bar.bounds, to: testee).minY
+        XCTAssertEqual(buttonFrame.minY, barTop - testData.gapAndButton)
+        page.dismiss(animated: false)
+    }
+
     // MARK: - Look of the button
 
     func test_button_shouldShowOnlyItsOwnRing() {
@@ -193,6 +250,10 @@ final class ActAsUserWindowTests: CoreTestCase {
         testee.setNeedsLayout()
         testee.layoutIfNeeded()
         // The page has its place only now.
+        layOutAgain()
+    }
+
+    private func layOutAgain() {
         ActAsUserWindow.fixedBottomBarDidChange()
         testee.layoutIfNeeded()
     }
