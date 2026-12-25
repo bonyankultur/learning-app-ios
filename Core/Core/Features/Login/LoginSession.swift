@@ -159,6 +159,27 @@ public struct LoginSession: Codable, Hashable {
         )
     }
 
+    /// The same account after its person has logged in again. It is not used more than before: the account that was used last opens at
+    /// the start of the app and gives the widgets their data, and that can be another person's.
+    func loggedInAgain(with newLogin: LoginSession) -> LoginSession {
+        LoginSession(
+            accessToken: newLogin.accessToken,
+            baseURL: baseURL,
+            expiresAt: newLogin.expiresAt,
+            lastUsedAt: lastUsedAt,
+            locale: locale,
+            masquerader: masquerader,
+            refreshToken: newLogin.refreshToken,
+            userAvatarURL: userAvatarURL,
+            userID: userID,
+            userName: userName,
+            userEmail: userEmail,
+            clientID: newLogin.clientID,
+            clientSecret: newLogin.clientSecret,
+            canvasRegion: canvasRegion
+        )
+    }
+
     // MARK: - Persistence into keychain
 
     public enum Key: String, CaseIterable {

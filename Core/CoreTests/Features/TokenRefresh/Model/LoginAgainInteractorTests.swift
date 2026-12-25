@@ -172,6 +172,48 @@ class LoginAgainInteractorTests: CoreTestCase {
         XCTAssertEqual(result, .success(owner))
     }
 
+    func test_login_whenOwnerIsNotOnTheScreen_shouldNotBecomeTheMainAccount() throws {
+        let personOnScreen = LoginSession.mock(lastUsedAt: Date.make(year: 2025, month: 9, day: 20), userID: "id 1")
+        let owner = LoginSession.mock(
+            lastUsedAt: Date.make(year: 2025, month: 9, day: 15),
+            userAvatarURL: URL(string: "https://instructure.com/picture"),
+            userID: "id 2"
+        )
+        LoginSession.clearAll()
+        LoginSession.add(personOnScreen)
+        LoginSession.add(owner)
+        AppEnvironment.shared.currentSession = personOnScreen
+        api.loginSession = owner
+        var result: LoginSession?
+
+        try testee.loginAgainOnExpiredRefreshToken(
+            tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
+            api: api
+        )
+        .sink(receiveCompletion: { _ in }, receiveValue: { result = $0 })
+        .store(in: &subscriptions)
+        mockLoginAgainViewModel.mockResultPublisher.send(.mock(
+            accessToken: "new token",
+            expiresAt: Date.make(year: 2025, month: 9, day: 25),
+            lastUsedAt: Date.make(year: 2025, month: 9, day: 25),
+            refreshToken: "new refresh token",
+            userAvatarURL: nil,
+            userID: "id 2",
+            clientID: "new client id",
+            clientSecret: "new client secret"
+        ))
+
+        let newLogin = try XCTUnwrap(result)
+        XCTAssertEqual(newLogin.accessToken, "new token")
+        XCTAssertEqual(newLogin.refreshToken, "new refresh token")
+        XCTAssertEqual(newLogin.expiresAt, Date.make(year: 2025, month: 9, day: 25))
+        XCTAssertEqual(newLogin.clientID, "new client id")
+        XCTAssertEqual(newLogin.clientSecret, "new client secret")
+        XCTAssertEqual(newLogin.userAvatarURL, owner.userAvatarURL)
+        LoginSession.add(newLogin)
+        XCTAssertEqual(LoginSession.mostRecent, personOnScreen)
+    }
+
     func test_login_whenApiBelongsToChildView_shouldEndTheViewWithoutAsking() throws {
         let childView = LoginSession.mock(masquerader: URL(string: "https://instructure.com/users/42"))
         api.loginSession = childView

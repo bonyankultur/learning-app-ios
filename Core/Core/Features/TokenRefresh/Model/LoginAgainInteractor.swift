@@ -84,7 +84,7 @@ class LoginAgainInteractor {
                     rootViewController: rootViewController
                 )
             }
-            return Just(newSession)
+            return Just(oldSession.loggedInAgain(with: newSession))
                 .setFailureType(to: LoginError.self)
                 .eraseToAnyPublisher()
         }
