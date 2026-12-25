@@ -109,10 +109,13 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         }
     }
 
-    public func retry(batchID: String) {
+    /// - parameters:
+    ///   - uploadContext: The new one, if the person sends the work again.
+    public func retry(batchID: String, to uploadContext: FileUploadContext? = nil) {
         context.performAndWait {
             let files: [File] = context.fetch(filesPredicate(batchID: batchID))
             guard !isHandInOnItsWay(files) else { return }
+            if let uploadContext { files.forEach { $0.context = uploadContext } }
             let nonCompletedFiles = files.filter { $0.id == nil }
             files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(false, for: $0) }
 

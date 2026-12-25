@@ -428,6 +428,31 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.count, 1)
     }
 
+    func test_hasServerAllFiles_shouldBeTrueOnlyIfEachFileIsThere() throws {
+        try addUploadedFile(of: currentSession, id: "5", taskID: nil, uploadError: "some error")
+        try addUploadedFile(of: currentSession, id: "6", taskID: nil)
+        let file = try XCTUnwrap(files.first)
+        var answers: [Bool] = []
+
+        // WHEN one of them is gone
+        api.mock(GetFileRequest(context: nil, fileID: "5", include: []), value: .make(id: "5"))
+        api.mock(GetFileRequest(context: nil, fileID: "6", include: []), error: NSError.internalError())
+        uploadManager.hasServerAllFiles(ofWorkOf: file) { answers.append($0) }
+        waitUntil(5, shouldFail: true) { answers.count == 1 }
+
+        // WHEN both are there
+        api.mock(GetFileRequest(context: nil, fileID: "6", include: []), value: .make(id: "6"))
+        uploadManager.hasServerAllFiles(ofWorkOf: file) { answers.append($0) }
+        waitUntil(5, shouldFail: true) { answers.count == 2 }
+
+        // WHEN one has no number yet
+        files.first { $0.id == "6" }?.id = nil
+        uploadManager.hasServerAllFiles(ofWorkOf: file) { answers.append($0) }
+
+        // THEN
+        XCTAssertEqual(answers, [false, true, false])
+    }
+
     // MARK: - Private helpers
 
     private let handInContext = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 1)
