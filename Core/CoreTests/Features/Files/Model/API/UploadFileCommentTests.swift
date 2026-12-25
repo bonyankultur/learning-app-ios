@@ -245,6 +245,32 @@ class UploadFileCommentTests: CoreTestCase {
         XCTAssertEqual((UploadManager.shared.viewContext.fetch() as [File]).filter { $0.batchID == "5" }, [])
     }
 
+    func test_fetch_whenServerLeavesOutTheOnlyFile_shouldKeepIt() throws {
+        let file = try addFile(name: "name 1")
+        api.mock(makeRequest(fileIDs: ["name 1"]), value: .make(submission_comments: [.make(id: "42", attachments: nil)]))
+
+        fetchAndUpload([file])
+
+        XCTAssertEqual(comment?.id, "42")
+        XCTAssertEqual(unsentComments.map(\.missingFileNames), [["name 1.txt"]])
+        XCTAssertEqual(file.localFileURL.map { FileManager.default.fileExists(atPath: $0.path) }, true)
+    }
+
+    func test_fetch_whenLastCommentIsOfAnotherPerson_shouldFindTheOwnOne() throws {
+        let file = try addFile(name: "name 1")
+        let url = try XCTUnwrap(file.localFileURL)
+        api.mock(makeRequest(fileIDs: ["name 1"]), value: .make(submission_comments: [
+            .make(id: "42", attachments: [.make(id: "name 1")]),
+            .make(id: "43", attachments: nil)
+        ]))
+
+        fetchAndUpload([file])
+
+        XCTAssertEqual(comment?.id, "42")
+        XCTAssertEqual(unsentComments, [])
+        XCTAssertEqual(FileManager.default.fileExists(atPath: url.path), false)
+    }
+
     func test_askToRemove_shouldDeleteTheFilesOnlyAfterTheAnswer() throws {
         let file = try addFile(name: "name 1")
         file.uploadError = MissingFiles(arrived: 1, sent: 2, name: "name 1.txt").uploadError

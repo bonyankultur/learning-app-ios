@@ -161,7 +161,10 @@ public class UploadFileComment {
         let body = PutSubmissionGradeRequest.Body(comment: .init(fileIDs: fileIDs, text: text, forGroup: isGroup, attempt: attempt))
         task = api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, response, error in
             self.task = nil
-            guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
+            let comments = data?.submission_comments ?? []
+            // The last one can be of another person.
+            let ownComment = comments.last { comment in comment.attachments?.contains { fileIDs.contains($0.id.value) } == true }
+            guard error == nil, let submission = data, let comment = ownComment ?? comments.last else {
                 return self.fail(error, isStoppedByLogin: api.refreshTokenInteractor.isStoppedByLogin(response))
             }
             self.finish(with: comment, for: submission)
@@ -169,7 +172,7 @@ public class UploadFileComment {
     }
 
     private func finish(with comment: APISubmissionComment, for submission: APISubmission) {
-        env.uploadManager.finishComment(batchID: batchID, answer: comment)
+        env.uploadManager.finishComment(batchID: batchID, answer: submission)
         context.performAndWait {
             let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: self.context)
             var e: Error?
