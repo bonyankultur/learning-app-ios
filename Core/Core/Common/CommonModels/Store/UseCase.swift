@@ -149,11 +149,14 @@ public extension UseCase {
 
     /// Reactive `fetch()`, used by the `ReactiveStore` and directly from other places.
     /// Returns the URLResponse after writing to the database.
-    func fetchWithFuture(environment: AppEnvironment = .shared) -> Future<URLResponse?, Error> {
+    /// - parameters:
+    ///   - didAnswer: Called on the main thread with the answer itself, before the future ends.
+    func fetchWithFuture(environment: AppEnvironment = .shared, didAnswer: ((Response?) -> Void)? = nil) -> Future<URLResponse?, Error> {
         Future<URLResponse?, Error> { promise in
             self.executeFetch(environment: environment) { result in
                 switch result {
-                case .success((_, let urlResponse)):
+                case .success((let response, let urlResponse)):
+                    didAnswer?(response)
                     promise(.success(urlResponse))
                 case .failure(let error):
                     promise(.failure(error))

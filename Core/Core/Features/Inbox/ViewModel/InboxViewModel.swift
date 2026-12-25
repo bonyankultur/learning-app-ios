@@ -158,7 +158,8 @@ public class InboxViewModel: ObservableObject {
     }
 
     private var savedDrafts: [MessageDraft] {
-        session.map { draftStore.drafts(of: $0) } ?? []
+        // Files that did not arrive with a message wait at that message.
+        session.map { draftStore.drafts(of: $0).filter { $0.hasOnlyLeftOutFiles != true } } ?? []
     }
 
     private func showDrafts() {

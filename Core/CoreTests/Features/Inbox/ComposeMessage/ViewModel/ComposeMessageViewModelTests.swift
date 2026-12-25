@@ -1436,6 +1436,7 @@ private final class PresentedPage: UIViewController {
 }
 
 private class ComposeMessageInteractorMock: ComposeMessageInteractor {
+    var didAnswer: ((APIConversation, MessageParameters) -> Void)?
     var didUploadFiles = PassthroughSubject<Result<Void, Error>, Never>()
 
     var attachments = CurrentValueSubject<[Core.File], Never>([])

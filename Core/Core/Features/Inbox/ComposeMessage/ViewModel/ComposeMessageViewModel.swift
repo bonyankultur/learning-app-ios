@@ -50,7 +50,10 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The page of such a message has its own button, beside the reason.
     var isSendButtonVisible: Bool { !isMaybeSent || isSending }
     @Published var isShowingDeleteDialog = false
-    var isReadOnly: Bool { isSending || isWaitingForAnswer || isMaybeSent || isPartlySent }
+    var isReadOnly: Bool { isSending || isWaitingForAnswer || isMaybeSent || isPartlySent || hasOnlyLeftOutFiles }
+    /// The person has pressed the button to send these files at their message. So the page sends by itself as soon as they are ready.
+    private let hasOnlyLeftOutFiles: Bool
+    private var hasPressedSend = false
     /// Set as soon as the message goes to several families.
     @Published private(set) var deliveries: [MessageDelivery]?
     /// Some families have the message, so the others must get the same one.
@@ -148,9 +151,9 @@ final class ComposeMessageViewModel: ObservableObject {
     private var untouched = MessageDraft.Content()
     public let didTapRetry = PassthroughRelay<WeakViewController>()
     private var viewController = WeakViewController() {
-        didSet { hasPage = true }
+        didSet { if !hasPage { hasPage = true } }
     }
-    private var hasPage = false
+    @Published private var hasPage = false
     /// The last family got the message after the draft was opened, but before its page was there to close.
     private var isSentBeforePage = false
     private var subscriptions = Set<AnyCancellable>()
@@ -221,6 +224,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.scheduler = scheduler
         self.isWaitingForAnswer = options.draft?.state == .waiting
         self.isMaybeSent = options.draft?.state == .maybeSent
+        self.hasOnlyLeftOutFiles = options.draft?.hasOnlyLeftOutFiles == true
         self.kind = options.draft?.kind ?? MessageDraft.Kind(options.messageType)
         self.messageID = switch options.messageType {
         case .new: nil
@@ -260,6 +264,21 @@ final class ComposeMessageViewModel: ObservableObject {
             startSending()
             follow(familySender)
         }
+        if hasOnlyLeftOutFiles, openAttempts.isEmpty { sendWhenReady() }
+    }
+
+    private func sendWhenReady() {
+        $attachments.map { _ in }
+            .merge(with: $hasPage.map { _ in })
+            // The values come after these signals.
+            .receive(on: DispatchQueue.main)
+            .filter { [weak self] in self.map { $0.hasPage && !$0.hasPressedSend && $0.sendButtonActive } ?? false }
+            .first()
+            .sink { [weak self] in
+                guard let self else { return }
+                didTapSend.accept(viewController)
+            }
+            .store(in: &subscriptions)
     }
 
     private func makeFamilies() -> FamilyReceiversViewModel {
@@ -449,7 +468,10 @@ final class ComposeMessageViewModel: ObservableObject {
         isAudioRecordVisible = false
 
         let gone = goneFile(named: url.lastPathComponent)
-        guard interactor.addFile(url: url) != nil else {
+        let file = interactor.addFile(url: url)
+        // On a full phone the draft says it at its next save.
+        if let file { try? draftRecorder?.keepCopy(of: file) }
+        guard file != nil else {
             // The page for the choice must close first, or this does not appear.
             return Just(())
                 .delay(for: .seconds(1), scheduler: scheduler)
@@ -782,9 +804,11 @@ final class ComposeMessageViewModel: ObservableObject {
     private func sendOnce(from viewController: WeakViewController) {
         let parameters = messageParameters()
         self.viewController = viewController
+        hasPressedSend = true
         // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
         guard deliveries != nil || families.isReadyToSend else { return didFailSendingMessage() }
         startSending()
+        countFilesOfAnswer()
         if deliveries != nil || families.targets.count > 1 {
             if deliveries == nil, !openAttempts.isEmpty {
                 lookBeforeFamilies(parameters)
@@ -795,6 +819,22 @@ final class ComposeMessageViewModel: ObservableObject {
             send(parameters)
         } else {
             look(for: parameters)
+        }
+    }
+
+    /// The answer can come after the page has closed, so nothing here may need the page.
+    private func countFilesOfAnswer() {
+        guard let draftRecorder, let sender, !attachments.isEmpty else { return interactor.didAnswer = nil }
+        let files = LeftOutFiles(
+            draftID: draftRecorder.id,
+            attachments: draftRecorder.attachments(for: attachments, isFromCanvas: interactor.isFromCanvas).attachments,
+            owner: sender,
+            store: draftStore ?? MessageDraftStore()
+        )
+        interactor.didAnswer = { [env] conversation, parameters in
+            // After a logout, nothing of this person may stay on the phone.
+            guard sender == env.root.sessionOnScreen || LoginSession.sessions.contains(sender) else { return }
+            files.keep(after: conversation, to: parameters)
         }
     }
 
@@ -1004,10 +1044,12 @@ final class ComposeMessageViewModel: ObservableObject {
     func sendAnywayButtonDidTap() {
         if deliveries != nil {
             startSending()
+            countFilesOfAnswer()
             return sendToFamilies(messageParameters(), isAnyway: true)
         }
         guard let waitingMessage else { return }
         startSending()
+        countFilesOfAnswer()
         send(waitingMessage.parameters, isRest: waitingMessage.isRest)
     }
 
@@ -1283,7 +1325,8 @@ final class ComposeMessageViewModel: ObservableObject {
             deliveries: deliveries,
             lastSentAt: lastSentAt,
             sentContent: sentContent,
-            isKnownMissing: isKnownMissing
+            isKnownMissing: isKnownMissing,
+            hasOnlyLeftOutFiles: opened?.hasOnlyLeftOutFiles
         ))
         // The text is safe now. The person must still hear that a file is not.
         if !files.isComplete { throw MessageDraftRecorder.FileNotSaved() }

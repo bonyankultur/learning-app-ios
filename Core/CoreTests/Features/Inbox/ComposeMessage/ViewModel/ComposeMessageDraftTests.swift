@@ -953,13 +953,62 @@ final class ComposeMessageDraftTests: CoreTestCase {
         leaveTheApp()
         // THEN
         XCTAssertEqual(waitingDrafts.first?.attachments.first?.id, "some id")
-        XCTAssertNil(waitingDrafts.first?.attachments.first?.copy)
+        // The server can still leave it out of the message
+        XCTAssertNotNil(waitingDrafts.first?.attachments.first?.copy)
 
         // WHEN the person takes the file away
         interactor.attachments.send([])
         leaveTheApp()
         // THEN
         XCTAssertEqual(waitingDrafts.first?.attachments.count, 0)
+    }
+
+    func test_leftOutFile_shouldWaitAndGoOutByItselfWhenThePersonOpensIt() throws {
+        let file = try makeFile()
+        write()
+        interactor.attachments.send([file])
+        leaveTheApp()
+        file.id = "41"
+        interactor.attachments.send([file])
+
+        // WHEN the server takes the message without its file
+        testee.didTapSend.accept(WeakViewController())
+        let parameters = try XCTUnwrap(interactor.parameters)
+        interactor.didAnswer?(makeAnswerWithoutFiles(), parameters)
+        interactor.answer(nil)
+        // THEN only the file waits
+        XCTAssertEqual(waitingDrafts.count, 1)
+        XCTAssertEqual(waitingDrafts.first?.hasOnlyLeftOutFiles, true)
+        XCTAssertEqual(waitingDrafts.first?.attachments.map(\.name), ["some name.txt"])
+
+        // WHEN the person sends the file again
+        openWaitingDraft()
+        XCTAssertEqual(testee.isReadOnly, true)
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+        testee.pageDidAppear(WeakViewController())
+        drainMainQueue()
+        // THEN it waits for the upload
+        XCTAssertEqual(interactor.sendCount, 0)
+        interactor.attachments.send([file])
+        waitUntil(5) { interactor.sendCount == 1 }
+        XCTAssertEqual(interactor.answeredParameters?.conversationID, "42")
+        XCTAssertEqual(interactor.answeredParameters?.recipientIDs, ["1"])
+        XCTAssertEqual(interactor.answeredParameters?.attachmentIDs, ["41"])
+        XCTAssertEqual(interactor.answeredParameters?.body, "[Attached file]")
+
+        // WHEN it does not arrive
+        interactor.answer(URLError(.cannotFindHost))
+        interactor.attachments.send([file])
+        drainMainQueue()
+        // THEN the page does not try again by itself
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(waitingDrafts.first?.hasOnlyLeftOutFiles, true)
+
+        // WHEN it does
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(nil)
+        // THEN
+        XCTAssertEqual(waitingDrafts.count, 0)
     }
 
     func test_send_shouldWaitUntilAFileFromCanvasIsCopied() {
@@ -1140,6 +1189,15 @@ final class ComposeMessageDraftTests: CoreTestCase {
         open(.init(fromType: .new), timeUntilSlow: 0)
     }
 
+    private func makeAnswerWithoutFiles() -> APIConversation {
+        .make(
+            id: "42",
+            participants: [.make(id: "1")],
+            audience: ["1"],
+            messages: [.make(id: "8", author_id: currentSession.userID, attachments: [], participating_user_ids: ["1", ID(currentSession.userID)])]
+        )
+    }
+
     private func leaveTheApp() {
         NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
     }
@@ -1206,6 +1264,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
 private final class DraftInteractorMock: ComposeMessageInteractor {
     let attachments = CurrentValueSubject<[File], Never>([])
     let didUploadFiles = PassthroughSubject<Result<Void, Error>, Never>()
+    var didAnswer: ((APIConversation, MessageParameters) -> Void)?
 
     var outcomes: [SendAttempt.Outcome] = []
     private(set) var sendCount = 0

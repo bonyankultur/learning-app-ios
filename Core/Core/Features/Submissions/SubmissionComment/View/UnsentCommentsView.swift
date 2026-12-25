@@ -22,6 +22,12 @@ extension UnsentComment {
 
     /// The phone can have the only copy of the file, so this asks first.
     public func askToRemove(env: AppEnvironment, from controller: UIViewController) {
+        askToRemove(env: env, from: controller) { env.uploadManager.removeUnsentComment(self) }
+    }
+
+    /// - parameters:
+    ///   - remove: For the files of a message, which wait in another place.
+    func askToRemove(env: AppEnvironment, from controller: UIViewController, remove: @escaping () -> Void) {
         let alert = UIAlertController(
             title: String(localized: "Remove File", bundle: .core),
             message: String(localized: "Are you sure you want to remove this file?", bundle: .core),
@@ -29,13 +35,13 @@ extension UnsentComment {
         )
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(String(localized: "Remove", bundle: .core), style: .destructive) { _ in
-            env.uploadManager.removeUnsentComment(self)
+            remove()
         })
         env.router.show(alert, from: controller, options: .modal())
     }
 }
 
-/// The comments that did not arrive, or not with all their files. Only the sender sees them, on this phone.
+/// The comments that did not arrive, or not with all their files. A message uses it for its files too. Only the sender sees them, on this phone.
 public struct UnsentCommentsView: View {
     private let comments: [UnsentComment]
     private let buttonColor: Color

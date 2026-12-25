@@ -26,6 +26,7 @@ public class ComposeMessageInteractorPreview: ComposeMessageInteractor {
     public var attachments = CurrentValueSubject<[File], Never>([])
     public var conversationAttachmentsFolder = CurrentValueSubject<[Folder], Never>([])
     public var didUploadFiles = PassthroughSubject<Result<Void, any Error>, Never>()
+    var didAnswer: ((APIConversation, MessageParameters) -> Void)?
 
     private var addFileWithURLCalled = false
     private var addFileWithFileCalled = false

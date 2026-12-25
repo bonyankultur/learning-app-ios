@@ -135,6 +135,47 @@ class MessageDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.messages.count, 1)
     }
 
+    // MARK: - Files that did not arrive
+
+    func test_leftOutFiles_shouldBeAtTheirMessageUntilThePersonRemovesThem() throws {
+        let root = workingDirectory.appendingPathComponent("MessageDetailsViewModelTests", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let store = MessageDraftStore(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        testee = MessageDetailsViewModel(
+            interactor: mockInteractor,
+            studentAccessInteractor: mockStudentAccessInteractor,
+            myID: "1",
+            allowArchive: true,
+            env: environment,
+            draftStore: store
+        )
+        let file = MessageDraft.Attachment(name: "name 1.txt", size: 7, mimeClass: nil, contentType: nil, isFromCanvas: true)
+        let answer = APIConversation.make(
+            id: "7",
+            messages: [.make(id: "42", author_id: currentSession.userID, attachments: [])]
+        )
+
+        // WHEN another draft waits, and the server leaves a file out of a message
+        try store.save(.make(session: currentSession), of: currentSession)
+        var sent = file
+        sent.id = "41"
+        LeftOutFiles(draftID: "some id", attachments: [sent], owner: currentSession, store: store)
+            .keep(after: answer, to: .init(subject: "some subject", body: "some text", recipientIDs: ["2"], attachmentIDs: ["41"], bulkMessage: false))
+        waitUntil { testee.leftOutFiles.isEmpty == false }
+        // THEN
+        XCTAssertEqual(testee.leftOutFiles.keys.sorted(), ["42"])
+        let files = try XCTUnwrap(testee.leftOutFiles["42"])
+        XCTAssertEqual(files.text, "One file was not included: name 1.txt.")
+
+        // WHEN
+        testee.askToRemoveLeftOutFiles(files, from: WeakViewController(UIViewController()))
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        (alert.actions.last as? AlertAction)?.handler?(AlertAction())
+        waitUntil { testee.leftOutFiles.isEmpty }
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).count, 1)
+    }
+
     func testForward() {
         let viewController = WeakViewController(UIViewController())
         testee.forwardTapped(viewController: viewController)

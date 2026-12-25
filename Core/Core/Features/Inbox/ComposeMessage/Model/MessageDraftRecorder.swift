@@ -75,12 +75,11 @@ final class MessageDraftRecorder {
     func attachments(for files: [File], isFromCanvas: (File) -> Bool) -> (attachments: [MessageDraft.Attachment], isComplete: Bool) {
         var isComplete = true
         let attachments = files.map { file in
-            if !file.isUploaded, copies[file] == nil, let url = file.localFileURL {
-                do {
-                    copies[file] = try store.addCopy(of: url, to: id, of: session)
-                } catch {
-                    isComplete = false
-                }
+            do {
+                try keepCopy(of: file)
+            } catch {
+                // If the server has the file already, the message does not need the copy.
+                if !file.isUploaded { isComplete = false }
             }
             let isCanvasFile = isFromCanvas(file)
             return MessageDraft.Attachment(
@@ -88,7 +87,7 @@ final class MessageDraftRecorder {
                 size: file.size,
                 mimeClass: file.mimeClass,
                 contentType: file.contentType,
-                copy: file.isUploaded ? nil : copies[file],
+                copy: copies[file],
                 id: file.id,
                 url: file.url,
                 thumbnailURL: file.thumbnailURL,
@@ -97,6 +96,14 @@ final class MessageDraftRecorder {
             )
         }
         return (attachments, isComplete)
+    }
+
+    /// The copy of the upload goes away as soon as the server has the file, and Canvas can still leave the file out of the message.
+    func keepCopy(of file: File) throws {
+        guard copies[file] == nil, let url = file.localFileURL else { return }
+        // After the upload only the address is left.
+        if file.isUploaded, !FileManager.default.fileExists(atPath: url.path) { return }
+        copies[file] = try store.addCopy(of: url, to: id, of: session)
     }
 
     /// A file of an opened draft has its copy already.
