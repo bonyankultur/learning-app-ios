@@ -179,7 +179,7 @@ public class InboxViewModel: ObservableObject {
         guard let session, let draft = savedDrafts.first(where: { $0.id == draftID }) else { return }
         draftStore.remove(draftID, of: session)
         // If the message has arrived all the same, its files must stay on the server.
-        guard draft.attempts.isEmpty, session == env.currentSession else { return }
+        guard !draft.canBeOnServer, session == env.currentSession else { return }
         draft.attachments
             .filter { !$0.isFromCanvas }
             .compactMap(\.id)

@@ -525,6 +525,69 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.canCloseAtOnce, true)
     }
 
+    func test_severalFamilies_shouldGetSeparateMessagesAndTheDraftKnowsWhoHasGotIt() {
+        openPageOfTeacherWithTwoFamilies()
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["1", "4"])
+        XCTAssertEqual(testee.sendProgress?.number, 1)
+        XCTAssertEqual(testee.sendProgress?.count, 2)
+
+        // WHEN the first one has arrived
+        interactor.answer(nil)
+        // THEN
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["2", "5"])
+        XCTAssertEqual(testee.sendProgress?.number, 2)
+        XCTAssertEqual(waitingDrafts.first?.deliveries?.map(\.state), [.sent, .open])
+
+        // WHEN the server refuses the second one
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        // THEN
+        XCTAssertEqual(testee.isShowingNotAllAlert, true)
+        XCTAssertEqual(testee.notAllText, "It was not possible to send it to name 2.")
+        XCTAssertEqual(testee.partlySentText, "Sent to 1 of 2")
+        XCTAssertEqual(testee.isReadOnly, true)
+        XCTAssertEqual(waitingDrafts.first?.state, .notSent)
+
+        // WHEN the teacher closes the app and opens the draft
+        openWaitingDraft()
+        testee.didTapSend.accept(WeakViewController())
+        // THEN only the second family gets it
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["2", "5"])
+        interactor.answer(nil)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_severalFamilies_whenNobodyHasGotIt_shouldLetTheTeacherChangeTheMessage() {
+        openPageOfTeacherWithTwoFamilies()
+
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.cannotFindHost))
+
+        XCTAssertEqual(testee.isShowingNotAllAlert, true)
+        XCTAssertEqual(testee.isReadOnly, false)
+        XCTAssertNil(testee.deliveries)
+        XCTAssertEqual(waitingDrafts.first?.state, .notSent)
+    }
+
+    private func openPageOfTeacherWithTwoFamilies() {
+        environment.app = .teacher
+        let pupil2 = Recipient(id: "2", name: "name 2", avatarURL: nil)
+        familyInteractor.receivers = FamilyReceivers(
+            families: [
+                PupilFamily(pupil: testData.recipient, guardians: [.init(id: "4", name: "guardian 4", avatarURL: nil)], hasLogin: true),
+                PupilFamily(pupil: pupil2, guardians: [.init(id: "5", name: "guardian 5", avatarURL: nil)], hasLogin: true)
+            ],
+            teachers: [],
+            others: []
+        )
+        open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
+        write()
+    }
+
     // MARK: - Full phone
 
     func test_saveDraft_whenItCannotBeSaved_shouldKeepThePageOpenAndLetThePersonSend() throws {

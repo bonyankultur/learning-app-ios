@@ -77,7 +77,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             if model.isSending, model.isSendSlow { slowLine }
         }
         .background(Color.backgroundLightest)
-        .navigationTitle(model.isSending ? Text("Sending…", bundle: .core) : Text(verbatim: ""))
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: model.isSending) { _, isSending in
             if isSending { focusedInput = nil }
@@ -186,6 +186,24 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         } message: {
             Text("The message can still arrive. If you send it again, it can come two times.", bundle: .core)
         }
+        .alert(
+            Text("The message was not sent to everybody", bundle: .core),
+            isPresented: $model.isShowingNotAllAlert
+        ) {
+            Button {
+                model.didTapSend.accept(controller)
+            } label: {
+                Text("Retry", bundle: .core)
+            }
+            .keyboardShortcut(.defaultAction)
+            Button {
+                model.saveDraftButtonDidTap(controller)
+            } label: {
+                Text("Save Draft", bundle: .core)
+            }
+        } message: {
+            Text(model.notAllText)
+        }
         .errorAlert(
             isPresented: $model.isShowingNotReachedAlert,
             presenting: model.notReachedAlert,
@@ -197,6 +215,15 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     private func baseScreenView(_ geometry: GeometryProxy) -> some View {
         VStack(spacing: 0) {
             if model.isMaybeSent, !model.isSending { maybeSentView }
+            if let text = model.partlySentText {
+                Text(text)
+                    .font(.semibold14)
+                    .foregroundStyle(Color.textDark)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, defaultHorizontalPaddingValue)
+                    .padding(.top, defaultVerticalPaddingValue)
+                    .accessibilityIdentifier("ComposeMessage.partlySent")
+            }
             if model.isWaitingForAnswer {
                 Text("Waiting for an answer", bundle: .core)
                     .font(.semibold14)
@@ -322,6 +349,16 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         }
         // The message is on its way, and nothing can take it back.
         .disabled(model.isSending && !model.isSendSlow)
+    }
+
+    private var title: Text {
+        if let progress = model.sendProgress {
+            Text("Sending \(progress.number) of \(progress.count)…", bundle: .core)
+        } else if model.isSending {
+            Text("Sending…", bundle: .core)
+        } else {
+            Text(verbatim: "")
+        }
     }
 
     private var maybeSentView: some View {
