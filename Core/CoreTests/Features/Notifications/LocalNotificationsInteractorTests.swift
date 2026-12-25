@@ -109,8 +109,8 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         let account = LoginSession.make(userID: "id 1", userName: "some name")
         LoginSession.add(account)
         LoginSession.add(.make(userID: "id 2"))
-        let send = { [testee] (missingFiles: MissingFiles?) -> Void in
-            testee?.sendCompletedNotification(
+        let send = { (missingFiles: MissingFiles?) in
+            self.testee.sendCompletedNotification(
                 courseID: "7",
                 assignmentID: "42",
                 assignmentName: "some task",

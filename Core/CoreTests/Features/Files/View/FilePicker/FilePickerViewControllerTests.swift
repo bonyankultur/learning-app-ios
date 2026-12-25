@@ -317,6 +317,20 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(retried, true)
     }
 
+    func test_missingFiles_whenItWasTheLastAttempt_shouldNotSendItAgain() throws {
+        controller.nextAttempt = { .counts }
+        try showFailedFile(error: MissingFiles(arrived: 1, sent: 2, name: nil).uploadError)
+
+        // WHEN the phone hears it while the button is on the page
+        controller.nextAttempt = { .notPossible }
+        try tap(toolbarItem: 2, title: "Submit all again")
+        // THEN
+        XCTAssertEqual(retried, false)
+        XCTAssertNil(router.presented)
+        XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete"])
+        XCTAssertEqual(cell?.subtitleLabel.text, "1 of 2 files arrived. All are still here. Write to your teacher.")
+    }
+
     func test_missingFiles_whenThereIsNoNextAttempt_shouldLeadToTheTeacher() throws {
         controller.nextAttempt = { .notPossible }
         try showFailedFile(error: MissingFiles(arrived: 1, sent: 2, name: nil).uploadError)

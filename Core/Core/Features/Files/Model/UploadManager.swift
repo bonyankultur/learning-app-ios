@@ -618,7 +618,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
               case let .submission(courseID, assignmentID, _, attempt)? = files.first?.context
         else { return false }
 
-        Logger.shared.error(missingFiles.uploadError)
+        Logger.shared.error("The server has taken \(missingFiles.arrived) of \(missingFiles.sent) files.")
         if let file = files.first { SchoolTelemetry.handInFailed(file.handInKind, step: .confirmation, error: nil, bytes: files.totalBytes) }
         Analytics.shared.logSubmission(.phase(.failed, .fileUpload, attempt), additionalParams: submissionRetrialState.params())
         submissionRetrialState.report(.failed)
@@ -628,6 +628,9 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             file.uploadError = missingFiles.uploadError
         }
         try? context.save()
+        if let session = environment.currentSession, user == session {
+            NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)
+        }
         removeNoticeIfAllHasArrived(of: user)
         localNotifications.sendCompletedNotification(
             courseID: courseID,

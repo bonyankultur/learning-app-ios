@@ -123,8 +123,10 @@ public class LocalNotificationsInteractor {
             body = String.localizedStringWithFormat(String(localized: "%1$@: %2$@", bundle: .core), name, body)
         }
         let key = "\(account?.uniqueID ?? "")-\(courseID)-\(assignmentID)"
-        notificationCenter.removePendingNotificationRequests(withIdentifiers: [Self.incompletePrefix + key])
-        notificationCenter.removeDeliveredNotifications(withIdentifiers: [Self.incompletePrefix + key])
+        if missingFiles == nil {
+            notificationCenter.removePendingNotificationRequests(withIdentifiers: [Self.incompletePrefix + key])
+            notificationCenter.removeDeliveredNotifications(withIdentifiers: [Self.incompletePrefix + key])
+        }
         notify(
             identifier: (missingFiles == nil ? Self.handedInPrefix : Self.incompletePrefix) + key,
             title: missingFiles?.noticeTitle ?? String(localized: "Handed in", bundle: .core),
