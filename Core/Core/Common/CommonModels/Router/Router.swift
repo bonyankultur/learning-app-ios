@@ -198,7 +198,9 @@ open class Router {
         #endif
 
         // A link to a message in the child's view opens nothing, and also not the browser.
-        if AppEnvironment.shared.currentSession?.canOpenPage(at: url.path) == false { return }
+        if AppEnvironment.shared.currentSession?.canOpenPage(at: url.path) == false {
+            return from.snackBarOnScreen().showSnack(LoginSession.messagesAreInOwnView, swallowDuplicatedSnacks: true)
+        }
 
         // block disabled course tab urls
         if env.app == .student,
