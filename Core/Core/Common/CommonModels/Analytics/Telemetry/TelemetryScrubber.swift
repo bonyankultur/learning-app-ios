@@ -102,6 +102,29 @@ public enum TelemetryScrubber {
         text.range(of: #"^[A-Za-z_][A-Za-z0-9_<>., ]{0,120}$"#, options: .regularExpression) == nil ? "Unknown" : text
     }
 
+    // MARK: - Pictures of the screen
+
+    /// A replay is a row of pictures of the screen from the seconds before an error, with all contents covered.
+    /// Only the few adults who test the app may send one. Take this out before real pupils use the app: their screens
+    /// must never be recorded, covered or not. Any other environment, an unknown one and none at all say no.
+    ///
+    /// The package knows some texts by the names that Apple gives to its own types, and those change. So a new iOS says no
+    /// too, until the proof ran on it: see "crash report" in ios-simulator-run.yml.
+    public static func mayRecordTheScreen(environment: String?, system: Int) -> Bool {
+        environment == "owner-test" && provenSystems.contains(system)
+    }
+
+    private static let provenSystems: Set<Int> = [26]
+
+    /// Each view with one of these words in the name of its type is covered as a whole, with all that is in it. So all
+    /// screens of SwiftUI are one covered area, and no text can come through when Apple gives its parts new names.
+    /// What is left to see is where the bars, the rows and the buttons were.
+    public static let coveredViews = [
+        "HostingView", "HostingCell", "Web", "PDF", "Player", "Camera", "Capture", "Scanner", "Record", "Editor", "Login",
+        "Label", "Text", "Image", "Field", "Button", "Bar", "Cell", "HeaderFooter", "Segment", "Picker", "Alert", "Menu",
+        "Chart", "Canvas", "Lottie", "Snapshot", "Replicant", "Portal", "Badge", "Avatar", "Remote", "Keyboard"
+    ]
+
     // MARK: - Texts of the system, for example why the app crashed
 
     /// The system's own sentence about a crash, or "Other error". Any code can write such a text, and it can hold the name

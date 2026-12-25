@@ -58,13 +58,35 @@ def parts(data):
         at += size + 1
 
 
+# A replay may also tell the size of its pictures, that the app came to the front, and the battery and network state.
+REPLAY_EVENTS = {"options", "video", "app.foreground", "app.background", "device.battery", "device.connectivity", "device.orientation"}
+# That the keyboard came or went, or that somebody took a picture of the screen. Not what was typed.
+DEVICE_EVENTS = {"UIKeyboardDidShowNotification", "UIKeyboardDidHideNotification", "UIApplicationUserDidTakeScreenshotNotification"}
+
+
+def unpack(data):
+    """A replay is a small map: each name has one byte for its length, and each content has four."""
+    at, result = 1, {}
+    for _ in range(data[0] & 15):
+        size = data[at + 1]
+        name, at = data[at + 2:at + 2 + size].decode(), at + 2 + size
+        size = int.from_bytes(data[at + 1:at + 5], "big")
+        result[name], at = data[at + 5:at + 5 + size], at + 5 + size
+    return result
+
+
 def check(folder):
     faults, errors, crashes, kinds = [], [], 0, {}
     found = {"log": {}, "trace_metric": {}}
+    films = os.path.join(os.path.dirname(os.path.abspath(folder)), "replay")
+    os.makedirs(films + "/frames", exist_ok=True)
     for name in sorted(os.listdir(folder)):
         with open(f"{folder}/{name}", "rb") as f:
             data = f.read()
-        for word in {m.group().decode() for m in PRIVATE.finditer(data)}:
+        # The film itself is no text. read-pictures.swift looks at it.
+        replays = [unpack(part) for kind, part in parts(data) if kind == "replay_video"]
+        texts = data if not replays else b"".join(value for replay in replays for key, value in replay.items() if key != "replay_video")
+        for word in {m.group().decode() for m in PRIVATE.finditer(texts)}:
             faults.append(f"{name} holds the private text {word!r}")
         for kind, part in parts(data):
             kinds[kind] = kinds.get(kind, 0) + 1
@@ -88,8 +110,21 @@ def check(folder):
                                             "some": functions[:6], "threads": profile["thread_metadata"],
                                             "numbers": sorted(chunk.get("measurements") or {}),
                                             "programs": sorted({os.path.basename(image.get("code_file") or "") for image in chunk["debug_meta"]["images"]})[:6]})[:3000])
-            elif kind and "replay" in kind:
-                faults.append(f"{name} holds a recording of the screen")
+        for replay in replays:
+            with open(f"{films}/{name.split('.')[0]}.mp4", "wb") as f:
+                f.write(replay["replay_video"])
+            event = json.loads(replay["replay_event"])
+            events = json.loads(replay["replay_recording"].split(b"\n", 1)[1])
+            print("REPLAY", json.dumps({key: event.get(key) for key in ("replay_type", "segment_id", "urls", "tags", "user", "environment")}))
+            for one in events:
+                payload = one["data"].get("payload") or {}
+                title = one["data"].get("tag") if one["data"].get("tag") != "breadcrumb" else payload.get("category")
+                print("REPLAY PART", one["type"], title, json.dumps(payload)[:1500])
+                keyboard = title == "device.event" and set(payload["data"]) == {"action"} and payload["data"]["action"] in DEVICE_EVENTS
+                if one["type"] not in (4, 5) or (one["type"] == 5 and title not in REPLAY_EVENTS and not keyboard):
+                    faults.append(f"{name} holds a part of a replay that is not on the list: {one['type']} {title}")
+            if event.get("urls"):
+                faults.append(f"{name} holds names of screens")
 
     print("WHAT ARRIVED:", ", ".join(f"{count} x {kind}" for kind, count in sorted(kinds.items(), key=str)))
     for title, fingerprint, tags in errors:

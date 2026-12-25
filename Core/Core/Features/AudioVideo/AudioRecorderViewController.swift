@@ -55,6 +55,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        SchoolTelemetry.cover(view)
         borderView?.layer.borderColor = UIColor.borderMedium.cgColor
         cancelButton?.accessibilityLabel = String(localized: "Cancel", bundle: .core)
         clearButton?.setTitle(String(localized: "Record Again", bundle: .core), for: .normal)

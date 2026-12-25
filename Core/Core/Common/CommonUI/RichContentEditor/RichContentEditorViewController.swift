@@ -82,6 +82,7 @@ public class RichContentEditorViewController: UIViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        SchoolTelemetry.cover(view)
         setupScriptMessaging()
         toolbar.controller = self
         webView.isOpaque = false

@@ -42,6 +42,7 @@ public class FileViewerWebViewController: UIViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        SchoolTelemetry.cover(view)
         setupUI()
         loadURL()
     }

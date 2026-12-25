@@ -90,6 +90,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .textLightest.variantForLightMode
+        SchoolTelemetry.cover(view)
         setupNavigateBackInWebViewToolbar()
         setupWebView()
         setupProgressView()

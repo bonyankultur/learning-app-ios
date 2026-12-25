@@ -61,6 +61,16 @@ final class TelemetryScrubberTests: XCTestCase {
         }
     }
 
+    // MARK: - Pictures of the screen
+
+    func test_mayRecordTheScreen_shouldBeTrueOnlyForTheTestersOnAProvenSystem() {
+        XCTAssertEqual(TelemetryScrubber.mayRecordTheScreen(environment: "owner-test", system: 26), true)
+        XCTAssertEqual(TelemetryScrubber.mayRecordTheScreen(environment: "owner-test", system: 99), false)
+        for environment in ["development", "production", "some text", "", nil] {
+            XCTAssertEqual(TelemetryScrubber.mayRecordTheScreen(environment: environment, system: 26), false)
+        }
+    }
+
     // MARK: - Codes
 
     func test_code() {

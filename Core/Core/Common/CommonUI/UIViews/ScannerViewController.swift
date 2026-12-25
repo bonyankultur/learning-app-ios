@@ -30,6 +30,7 @@ public class ScannerViewController: UIViewController, AVCaptureMetadataOutputObj
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        SchoolTelemetry.cover(view)
 
         view.backgroundColor = UIColor.black
         captureSession = AVCaptureSession()

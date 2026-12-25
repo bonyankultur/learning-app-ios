@@ -78,6 +78,7 @@ public class AudioPlayerViewController: UIViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        SchoolTelemetry.cover(view)
         backgroundColor = .backgroundDarkest
         playPauseButton?.accessibilityLabel = String(localized: "Play", bundle: .core)
         currentTimeLabel?.accessibilityLabel = String(localized: "Time elapsed", bundle: .core)

@@ -131,6 +131,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
 
     public override func viewDidLoad() {
         super.viewDidLoad()
+        SchoolTelemetry.cover(view)
         view.backgroundColor = .backgroundLightest
         contentView.backgroundColor = .backgroundLightest
 

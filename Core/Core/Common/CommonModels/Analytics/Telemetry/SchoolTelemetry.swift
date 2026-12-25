@@ -16,8 +16,10 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Foundation
+import PDFKit
 import Sentry
+import UIKit
+import WebKit
 
 /// Crash and error reports of the school, in its own project at Sentry.
 ///
@@ -28,14 +30,15 @@ import Sentry
 /// by its place and code, the time of an app start and of a screen, each request as its pattern with its result and
 /// time, and the few log lines and numbers that `TelemetryScrubber` has on its list.
 /// Never sent: names, accounts, ids of people, classes or courses, texts, file names, request contents, headers, query
-/// strings, pictures of the screen, and session recordings. `TelemetryScrubber` decides what a text may say.
+/// strings, touches, and what a screen shows. `TelemetryScrubber` decides what a text may say, and that only the few
+/// adults who test the app may send pictures of the screen after an error, with all contents covered.
 /// Sentry knows a phone only by a random number that it makes at the first start.
 public enum SchoolTelemetry {
 
     /// These have their own price at Sentry when a month is above the plan. So each one is switched on here, one by one,
     /// and only after somebody looked at the plan and its budget for more.
     enum Extra: CaseIterable {
-        case logs, metrics, profiles
+        case logs, metrics, profiles, replays
 
         var isOn: Bool {
             if isProof { return true }
@@ -43,6 +46,7 @@ public enum SchoolTelemetry {
             case .logs: false
             case .metrics: false
             case .profiles: false
+            case .replays: false
             }
         }
     }
@@ -70,6 +74,8 @@ public enum SchoolTelemetry {
         isStarted = true
         RemoteLogger.shared.handler = logHandler
         receiver = SentryReceiver()
+        // Where a finger touches the keyboard tells what is typed, also a password.
+        SentrySDK.replay.pauseTouchTracking()
         #if DEBUG
         runTestIfAsked()
         #endif
@@ -80,13 +86,14 @@ public enum SchoolTelemetry {
         options.environment = environment
         options.debug = false
 
-        // Nothing about the person or the screen. A screen holds names, pictures and texts of children, so there is no
-        // picture or recording of it in any environment.
+        // Nothing about the person or the screen.
         options.sendDefaultPii = false
         options.attachScreenshot = false
         options.attachViewHierarchy = false
+        coverTheScreen(options.sessionReplay)
+        let mayRecord = TelemetryScrubber.mayRecordTheScreen(environment: environment, system: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
         options.sessionReplay.sessionSampleRate = 0
-        options.sessionReplay.onErrorSampleRate = 0
+        options.sessionReplay.onErrorSampleRate = Extra.replays.isOn && mayRecord ? 1 : 0
 
         options.enableMetricKit = true
         options.enableWatchdogTerminationTracking = true
@@ -122,6 +129,26 @@ public enum SchoolTelemetry {
         options.beforeSendSpan = { scrub($0) }
     }
 
+    /// Covers a whole screen in a replay, for screens that hold more than single texts and pictures.
+    static func cover(_ view: UIView) {
+        guard isStarted else { return }
+        SentrySDK.replay.maskView(view)
+    }
+
+    private static func coverTheScreen(_ replay: SentryReplayOptions) {
+        replay.maskAllText = true
+        replay.maskAllImages = true
+        replay.maskedViewClasses = [UILabel.self, UITextView.self, UITextField.self, UIImageView.self, WKWebView.self, PDFView.self]
+        replay.unmaskedViewClasses = []
+        // "Exclude" means that the package does not look into the view, and covers all of it instead.
+        TelemetryScrubber.coveredViews.forEach(replay.excludeViewTypeFromSubtreeTraversal)
+        replay.networkDetailAllowUrls = []
+        replay.networkCaptureBodies = false
+        replay.networkRequestHeaders = []
+        replay.networkResponseHeaders = []
+        replay.quality = .low
+    }
+
     // MARK: - The last check before something is sent
 
     /// Only our own route lines and the state of the app stay.
@@ -145,6 +172,10 @@ public enum SchoolTelemetry {
         event.serverName = nil
         event.extra = nil
         event.user = event.user?.userId.map { Sentry.User(userId: $0) }
+        event.exceptions?.forEach { exception in
+            exception.value = exception.value.map { TelemetryScrubber.crashReason($0) }
+            exception.mechanism?.data = nil
+        }
         let tags = event.tags ?? [:]
         event.tags = nil
         if let place = tags[placeTag], let fields = TelemetryScrubber.allowed(place, tags, as: .error) {
@@ -153,11 +184,11 @@ public enum SchoolTelemetry {
             let text: String? = message.formatted
             event.message = SentryMessage(formatted: TelemetryScrubber.errorName(text ?? ""))
         }
-        event.exceptions?.forEach { exception in
-            exception.value = exception.value.map { TelemetryScrubber.crashReason($0) }
-            exception.mechanism?.data = nil
-        }
         event.breadcrumbs = event.breadcrumbs?.compactMap { scrub($0) }
+        // The names of the screens in a replay. The package does not show this field to an app, so it is set by its name.
+        if event.type == "replay_video", event.responds(to: NSSelectorFromString("setUrls:")) {
+            event.setValue([String](), forKey: "urls")
+        }
         return event
     }
 
@@ -185,6 +216,8 @@ public enum SchoolTelemetry {
         event.tags = fields.merging([placeTag: place]) { _, place in place }
         event.message = SentryMessage(formatted: TelemetryScrubber.title(place, fields))
         event.fingerprint = TelemetryScrubber.fingerprint(place, fields)
+        // The package keeps the pictures of the screen only for an error with this part.
+        event.exceptions = [Exception(value: TelemetryScrubber.title(place, fields), type: place)]
     }
 
     /// Requests are described by our own code. The names of other parts of a trace are types in the code.
@@ -568,6 +601,11 @@ public enum SchoolTelemetry {
             receiver?.metric(name, number: number, secret)
         }
         screen("/courses/4711/pages/secret-diary-of-anna")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            TelemetryProofScreens.show(from: AppEnvironment.shared.window) {
+                handInFailed(.recording, step: .fileUpload, error: words)
+            }
+        }
 
         // The package sends lines and numbers after five seconds, and a profile only once a minute.
         DispatchQueue.main.asyncAfter(deadline: .now() + 75) {
