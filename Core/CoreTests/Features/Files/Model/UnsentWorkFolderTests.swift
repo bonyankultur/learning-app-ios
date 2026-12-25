@@ -198,6 +198,31 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(asideFolders(), [])
     }
 
+    func test_takeBackWork_whenAnotherFileCanNotMove_shouldWaitWithTheCommentWithoutCopy() throws {
+        let comment = FileUploadContext.submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        LoginSession.add(currentSession)
+        try makeDatabase(files: [("id 1", comment, currentSession), ("id 2", comment, currentSession)]) { file in
+            guard file.localFileURL?.path.contains("id 1") == true else { return }
+            file.id = "some id"
+            file.uploadError = "some error"
+        }
+        try write("some text", to: testee.oldUploads.appendingPathComponent("id 2/name.txt"))
+        XCTAssertEqual(testee.setAsideDatabase(at: testee.database), true)
+
+        // WHEN a file has the name of the folder
+        try write("", to: testee.uploads)
+        testee.takeBackWork(in: databaseClient)
+        // THEN
+        XCTAssertEqual(databaseClient.fetch() as [File], [])
+
+        // WHEN
+        try FileManager.default.removeItem(at: testee.uploads)
+        testee.takeBackWork(in: databaseClient)
+        // THEN
+        XCTAssertEqual((databaseClient.fetch() as [File]).count, 2)
+        XCTAssertEqual(asideFolders(), [])
+    }
+
     func test_takeBackWork_whenLastTryHasEndedTheApp_shouldNotTryAgain() throws {
         let handIn = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 3)
         LoginSession.add(currentSession)

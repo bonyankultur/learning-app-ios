@@ -231,6 +231,7 @@ struct UnsentWorkFolder {
             guard let files = try? context.fetch(request) else { return false }
             let known = Set(files.compactMap { $0.localFileURL.map(folderAndName) })
             var isComplete = true
+            var recordsWithoutCopy: [(record: UnsentFileRecord, url: URL)] = []
             for (record, oldURL) in waiting where !known.contains(folderAndName(of: oldURL)) {
                 let path = folderAndName(of: oldURL).joined(separator: "/")
                 if let url = [moveOldUpload(oldURL), oldURL].compactMap({ $0 }).first(where: exists) {
@@ -239,9 +240,13 @@ struct UnsentWorkFolder {
                     isComplete = false
                 } else if record.fileID != nil, record.uploadError != nil {
                     // The server has the file, but not the comment that it belongs to. The copy goes after the upload.
-                    record.write(to: context.insert(), url: uploads.appendingPathComponent(path, isDirectory: false))
+                    recordsWithoutCopy.append((record, uploads.appendingPathComponent(path, isDirectory: false)))
                 }
                 // All others have arrived, or the person has deleted them.
+            }
+            // Without a copy, nothing tells later that the comment has arrived since. So they come back only in the last pass.
+            if isComplete {
+                recordsWithoutCopy.forEach { $0.record.write(to: context.insert(), url: $0.url) }
             }
             guard context.hasChanges else { return isComplete }
             do {
