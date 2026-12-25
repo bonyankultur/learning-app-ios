@@ -22,10 +22,18 @@ struct SnackBarView: View {
     public let text: String
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.horizontalSizeClass) private var horizontalSize
     private let padding: CGFloat = 16
     private var maxWidth: CGFloat? {
         horizontalSize == .compact ? .infinity : nil
+    }
+
+    /// The dark box of light mode would be white in dark mode, and the brightest thing on the page.
+    private var isDark: Bool { colorScheme == .dark }
+    private var box: RoundedRectangle {
+        let radius: CGFloat = isDark ? 12 : 6
+        return RoundedRectangle(cornerSize: CGSize(width: radius, height: radius))
     }
 
     public var body: some View {
@@ -34,10 +42,14 @@ struct SnackBarView: View {
             .frame(minWidth: 300, maxWidth: maxWidth, alignment: .leading)
             .font(.regular14, lineHeight: .fit)
             .padding(padding)
-            .foregroundColor(.textLightest)
+            .foregroundColor(isDark ? .textDarkest : .textLightest)
             .background {
-                RoundedRectangle(cornerSize: CGSize(width: 6, height: 6))
-                    .foregroundColor(.backgroundDarkest)
+                box.foregroundColor(isDark ? .backgroundLightestElevated : .backgroundDarkest)
+            }
+            .overlay {
+                if isDark {
+                    box.strokeBorder(Color.borderMedium, lineWidth: 1 / displayScale)
+                }
             }
             .padding(.horizontal, padding)
             .frame(minHeight: 48)
