@@ -807,7 +807,7 @@ extension [File] {
 extension File {
 
     var handInKind: TelemetryScrubber.HandInKind {
-        .init(fileExtension: localFileURL?.pathExtension ?? "")
+        .init(fileExtension: localFileURL?.pathExtension ?? (filename as NSString).pathExtension)
     }
 }
 

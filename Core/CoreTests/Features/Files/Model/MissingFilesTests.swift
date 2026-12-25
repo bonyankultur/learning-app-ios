@@ -58,7 +58,7 @@ final class MissingFilesTests: CoreTestCase {
         files.forEach { $0.uploadError = missingFiles.uploadError }
 
         XCTAssertEqual(missingFiles.text, "name 6.txt did not arrive.")
-        XCTAssertEqual(files.map(\.failureText), ["1 of 2 files arrived. All are still here.", "name 6.txt did not arrive."])
+        XCTAssertEqual(files.map { $0.failureText(in: files) }, ["1 of 2 files arrived. All are still here.", "name 6.txt did not arrive."])
     }
 
     // MARK: - Next attempt

@@ -574,6 +574,7 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
     public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell: FilePickerCell = tableView.dequeue(for: indexPath)
         cell.backgroundColor = .backgroundLightest
+        cell.filesOfWork = files.all
         cell.file = files[indexPath.row]
         if hasMissingFiles, nextAttempt() == .notPossible {
             cell.subtitleLabel.text = [cell.subtitleLabel.text, MissingFiles.writeToTeacher].compactMap { $0 }.joined(separator: " ")

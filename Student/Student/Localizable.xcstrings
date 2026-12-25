@@ -161627,26 +161627,6 @@
         }
       }
     },
-    "The file is still here." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filen finns kvar."
-          }
-        }
-      }
-    },
-    "The files are still here." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filerna finns kvar."
-          }
-        }
-      }
-    },
     "The future isn't built in a day — but you're on the way." : {
       "localizations" : {
         "ar" : {

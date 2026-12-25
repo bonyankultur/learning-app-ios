@@ -369053,6 +369053,16 @@
         }
       }
     },
+    "The file is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen finns kvar."
+          }
+        }
+      }
+    },
     "The file is too large." : {
       "localizations" : {
         "sv" : {
@@ -369089,6 +369099,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filerna är klara. Tryck på Skicka."
+          }
+        }
+      }
+    },
+    "The files are still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filerna finns kvar."
           }
         }
       }
@@ -369982,6 +370002,16 @@
         }
       }
     },
+    "The recording is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen finns kvar."
+          }
+        }
+      }
+    },
     "The recording stopped after %lld minutes." : {
       "localizations" : {
         "sv" : {
@@ -370301,6 +370331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inlämningen kom inte fram. Filen finns kvar här."
+          }
+        }
+      }
+    },
+    "The submission did not arrive. The files are still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inlämningen kom inte fram. Filerna finns kvar här."
           }
         }
       }
