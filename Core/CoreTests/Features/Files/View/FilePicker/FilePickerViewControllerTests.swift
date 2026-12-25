@@ -186,6 +186,7 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
     func test_showsFault_shouldBeTrueOnlyForFailedFilesOfThisAssignment() {
         let testee = FilePickerViewController
             .create(env: environment, batchID: "assignment-42", avPermissionInteractor: AVPermissionInteractorAlwaysGranted())
+        testee.loadViewIfNeeded()
         let context = UploadManager.shared.viewContext
         let file: File = context.insert()
         file.filename = "some file"
