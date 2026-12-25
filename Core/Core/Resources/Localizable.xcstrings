@@ -252937,6 +252937,26 @@
         }
       }
     },
+    "Not sent yet. %lld files are being uploaded again. Tap Send when they are ready." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inte skickat än. %lld filer laddas upp igen. Tryck på Skicka när de är klara."
+          }
+        }
+      }
+    },
+    "Not sent yet. One file is being uploaded again. Tap Send when it is ready." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inte skickat än. En fil laddas upp igen. Tryck på Skicka när den är klar."
+          }
+        }
+      }
+    },
     "Not set" : {
       "localizations" : {
         "ar" : {
@@ -369023,6 +369043,16 @@
         }
       }
     },
+    "The file is ready. Tap Send." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen är klar. Tryck på Skicka."
+          }
+        }
+      }
+    },
     "The file is too large." : {
       "localizations" : {
         "sv" : {
@@ -369049,6 +369079,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filerna tas bort härifrån. Det som är inlämnat finns kvar."
+          }
+        }
+      }
+    },
+    "The files are ready. Tap Send." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filerna är klara. Tryck på Skicka."
           }
         }
       }

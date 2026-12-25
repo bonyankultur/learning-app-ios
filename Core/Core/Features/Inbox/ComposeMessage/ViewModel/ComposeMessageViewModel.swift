@@ -177,6 +177,10 @@ final class ComposeMessageViewModel: ObservableObject {
     private static let filesStayKnownFor: TimeInterval = 600
     /// Two questions can find the same one.
     private var replacedFiles = Set<File>()
+    /// The ones in the place of those.
+    private var newFiles = Set<File>()
+    /// The person has pressed the button to send, and the message did not go out.
+    @Published private var isHeldForFiles = false
     private var allRecipients = CurrentValueSubject<[Recipient], Never>([])
     private var autoTeacherSelect: Bool = false
     private var teachersOfStudentID: String?
@@ -822,12 +826,17 @@ final class ComposeMessageViewModel: ObservableObject {
         lookForDeletedFiles { [weak self] areAllThere in
             guard let self, isSending else { return }
             // The row of the file shows its new upload, or that it is gone. The person sends when it is ready.
-            if areAllThere, sendButtonActive { sendNow() } else { state = .data }
+            if areAllThere, sendButtonActive { return sendNow() }
+            isHeldForFiles = true
+            state = .data
         }
+        // It ends with the page. A message that goes out after that would not be in the draft, and the person could send it a second time.
+        .store(in: &sending)
     }
 
     private func sendNow() {
         let parameters = messageParameters()
+        isHeldForFiles = false
         startSending()
         countFilesOfAnswer()
         if deliveries != nil || families.targets.count > 1 {
@@ -843,6 +852,21 @@ final class ComposeMessageViewModel: ObservableObject {
         }
     }
 
+    /// For the person who has pressed the button and still sees the page. If an upload has failed, the row of the file says what to do.
+    var heldText: String? {
+        let files = attachments.filter(newFiles.contains)
+        guard isHeldForFiles, !isSending, !files.isEmpty, files.allSatisfy({ $0.uploadError == nil }) else { return nil }
+        let isOne = files.count == 1
+        if files.allSatisfy(\.isReadyToSend) {
+            return isOne
+                ? String(localized: "The file is ready. Tap Send.", bundle: .core)
+                : String(localized: "The files are ready. Tap Send.", bundle: .core)
+        }
+        return isOne
+            ? String(localized: "Not sent yet. One file is being uploaded again. Tap Send when it is ready.", bundle: .core)
+            : String(localized: "Not sent yet. \(files.count) files are being uploaded again. Tap Send when they are ready.", bundle: .core)
+    }
+
     private func lookForDeletedFilesOfDraft() {
         $attachments
             // The values come after this signal.
@@ -851,12 +875,12 @@ final class ComposeMessageViewModel: ObservableObject {
             .first()
             .sink { [weak self] _ in
                 guard let self, !isReadOnly else { return }
-                lookForDeletedFiles { _ in }
+                lookForDeletedFiles { _ in }.store(in: &subscriptions)
             }
             .store(in: &subscriptions)
     }
 
-    private func lookForDeletedFiles(then next: @escaping (_ areAllThere: Bool) -> Void) {
+    private func lookForDeletedFiles(then next: @escaping (_ areAllThere: Bool) -> Void) -> AnyCancellable {
         interactor
             .deletedFiles(among: attachments.filter(\.isReadyToSend))
             .receive(on: scheduler)
@@ -866,11 +890,11 @@ final class ComposeMessageViewModel: ObservableObject {
                 // The person can have taken one away in the meantime.
                 for file in deleted.files where attachments.contains(file) && replacedFiles.insert(file).inserted {
                     guard let newFile = interactor.replaceDeleted(file: file, copy: draftRecorder?.copyURL(of: file)) else { continue }
+                    newFiles.insert(newFile)
                     draftRecorder?.giveCopy(of: file, to: newFile)
                 }
                 next(deleted.files.isEmpty)
             }
-            .store(in: &subscriptions)
     }
 
     /// The answer can come after the page has closed, so nothing here may need the page.
