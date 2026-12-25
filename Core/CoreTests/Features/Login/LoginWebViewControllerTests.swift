@@ -49,6 +49,55 @@ class LoginWebViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.webView.configuration.websiteDataStore.isPersistent, false)
     }
 
+    // MARK: - Load error
+
+    func test_loadError_whenNoPageHasLoaded_shouldOfferToLoadAgain() {
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(loadErrorView, nil)
+
+        // WHEN the server does not answer
+        controller.webView(controller.webView, didFailProvisionalNavigation: nil, withError: URLError(.cannotConnectToHost))
+        // THEN
+        XCTAssertNotNil(loadErrorView)
+        XCTAssertEqual(router.presented, nil)
+
+        // WHEN the person loads again
+        loadErrorView?.didTapRetry()
+        // THEN
+        XCTAssertEqual(loadErrorView, nil)
+        XCTAssertEqual(controller.webView.url?.path, "/login/oauth2/auth")
+
+        // WHEN it fails again, and then a page comes
+        controller.webView(controller.webView, didFailProvisionalNavigation: nil, withError: URLError(.timedOut))
+        XCTAssertNotNil(loadErrorView)
+        controller.webView(controller.webView, didCommit: nil)
+        // THEN
+        XCTAssertEqual(loadErrorView, nil)
+    }
+
+    func test_loadError_whenLoginPageHasLoaded_shouldNotCoverIt() {
+        controller.view.layoutIfNeeded()
+        controller.webView(controller.webView, didCommit: nil)
+
+        controller.webView(controller.webView, didFailProvisionalNavigation: nil, withError: URLError(.cannotConnectToHost))
+
+        XCTAssertEqual(loadErrorView, nil)
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "There was an unexpected error. Please try again.")
+    }
+
+    func test_loadError_whenLoadWasCancelled_shouldNotShow() {
+        controller.view.layoutIfNeeded()
+
+        controller.webView(controller.webView, didFailProvisionalNavigation: nil, withError: URLError(.cancelled))
+
+        XCTAssertEqual(loadErrorView, nil)
+        XCTAssertEqual(router.presented, nil)
+    }
+
+    private var loadErrorView: LoadErrorView? {
+        controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView
+    }
+
     func testPreloaded() {
         controller.mdmLogin = MDMLogin(host: "localhost", username: "u", password: "p")
         controller.mobileVerifyModel = APIVerifyClient(authorized: true, base_url: url, client_id: "1", client_secret: "s")

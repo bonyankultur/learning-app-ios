@@ -17,7 +17,6 @@
 //
 
 import UIKit
-import SwiftUI
 @preconcurrency import WebKit
 
 public enum AuthenticationMethod {
@@ -28,15 +27,6 @@ public enum AuthenticationMethod {
 }
 
 public class LoginWebViewController: UIViewController, ErrorViewController {
-    private enum FailureReason {
-        case invalidDomain
-        case timeout
-
-        public var text: Text {
-            Text("There was an unexpected error. Please try again.", bundle: .core)
-        }
-    }
-
     var mobileVerifyModel: APIVerifyClient?
     var mdmLogin: MDMLogin?
     var host = ""
@@ -59,6 +49,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     private let env = AppEnvironment.shared
     private weak var loginDelegate: LoginDelegate?
     private var task: APITask?
+    private var hasLoadedPage = false
     private var canGoBackObservation: NSKeyValueObservation?
     private var loadObservation: NSKeyValueObservation?
 
@@ -181,7 +172,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     private func loadLoginWebRequest() {
         guard let verify = mobileVerifyModel, let url = verify.base_url, let clientID = verify.client_id else {
             SchoolTelemetry.loginFailed(.loginPage)
-            showFailedPanda(reason: .invalidDomain)
+            showLoadError()
             return
         }
 
@@ -224,18 +215,16 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         """)
     }
 
-    private func showFailedPanda(reason: FailureReason) {
-        let panda = InteractivePanda(scene: NoResultsPanda(),
-                                     title: Text("Failed to Load Login Page", bundle: .core),
-                                     subtitle: reason.text)
-        let hostVC = CoreHostingController(panda)
-        addChild(hostVC)
-        view.addSubview(hostVC.view)
-        hostVC.view.pin(inside: view)
-
-        hostVC.view.alpha = 0
-        UIView.animate(withDuration: 0.3) {
-            hostVC.view.alpha = 1
+    private func showLoadError() {
+        hideIndeterminateLoadingIndicator()
+        guard !hasLoadedPage else {
+            // The login page stays, with what the person has typed.
+            return showError(message: String(localized: "There was an unexpected error. Please try again.", bundle: .core))
+        }
+        LoadErrorView.update(in: view, isShown: true) { [weak self] in
+            self?.indeterminateLoadingIndicator.alpha = 1
+            self?.indeterminateLoadingIndicator.startAnimating()
+            self?.loadLoginWebRequest()
         }
     }
 }
@@ -305,15 +294,20 @@ extension LoginWebViewController: WKNavigationDelegate {
     /** A navigation inside the main frame failed. */
     public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         // In case we cancel a navigation we receive a "Frame load interrupted" error, we can ignore that.
-        if error.isFrameLoadInterrupted {
+        // A new load ends the one before it, and that is no fault either.
+        if error.isFrameLoadInterrupted || (error as NSError).code == NSURLErrorCancelled {
             return
         }
 
+        // Only the code of the error goes to the school, never the address.
         SchoolTelemetry.loginFailed(.loginPage, error: error)
-        let nsError = error as NSError
-        let reason: FailureReason = nsError.code == NSURLErrorTimedOut ? .timeout : .invalidDomain
-        showFailedPanda(reason: reason)
-        hideIndeterminateLoadingIndicator()
+        showLoadError()
+    }
+
+    /// From here on, the person sees a page.
+    public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        hasLoadedPage = true
+        LoadErrorView.update(in: view, isShown: false) {}
     }
 
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
