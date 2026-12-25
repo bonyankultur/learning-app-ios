@@ -587,7 +587,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         let options = { ComposeMessageOptions(fromType: .reply(conversation: conversation), reader: .teacher) }
 
         // WHEN 6 belongs to another family
-        familyInteractor.guardianIDs = ["4", "5"]
+        familyInteractor.guardianIDs = ["1": ["4", "5"]]
         open(options())
         // THEN
         XCTAssertEqual(testee.recipients.flatMap(\.ids), ["1", "4", "5"])
@@ -598,6 +598,71 @@ final class ComposeMessageDraftTests: CoreTestCase {
         open(options())
         // THEN
         XCTAssertEqual(testee.recipients.flatMap(\.ids), ["1", "4"])
+    }
+
+    // MARK: - How far an answer goes
+
+    func test_reachText_whenATeacherAnswersTwoFamilies_shouldFollowTheReceivers() {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        let conversation = makeConversationOfTwoFamilies()
+
+        // WHEN
+        open(.init(fromType: .replyAll(conversation: conversation), reader: .teacher))
+        // THEN
+        XCTAssertEqual(testee.reachText, "The answer goes to 2 families, 4 people.")
+
+        // WHEN the teacher takes one pupil out, the guardian still gets it
+        testee.recipients.first { $0.ids == ["3"] }.map(testee.didRemoveRecipient.accept)
+        // THEN
+        XCTAssertEqual(testee.reachText, "The answer goes to 2 families, 3 people.")
+
+        // WHEN
+        testee.recipients.first { $0.ids == ["5"] }.map(testee.didRemoveRecipient.accept)
+        // THEN
+        XCTAssertNil(testee.reachText)
+    }
+
+    func test_reachText_whenThePersonIsNoTeacher_shouldCountOnlyTheReceivers() {
+        environment.app = .parent
+        let conversation = makeConversationOfTwoFamilies()
+
+        // WHEN
+        open(.init(fromType: .replyAll(conversation: conversation), reader: .parent))
+        // THEN
+        XCTAssertEqual(testee.reachText, "The answer goes to 4 people.")
+
+        // WHEN two are left
+        for id in ["3", "5"] {
+            testee.recipients.first { $0.ids == [id] }.map(testee.didRemoveRecipient.accept)
+        }
+        // THEN
+        XCTAssertNil(testee.reachText)
+    }
+
+    func test_reachText_withANewMessage_shouldBeNil() {
+        for app in [AppEnvironment.App.teacher, .student, .parent] {
+            environment.app = app
+            open(.init(fromType: .new))
+            testee.selectedRecipients.send(["2", "3", "4"].map { Recipient(id: $0, name: "name", avatarURL: nil) })
+
+            XCTAssertNil(testee.reachText)
+        }
+    }
+
+    private func makeConversationOfTwoFamilies() -> Conversation {
+        .make(from: .make(
+            id: "42",
+            participants: [
+                .make(id: "2", common_courses: ["42": ["StudentEnrollment"]]),
+                .make(id: "3", common_courses: ["42": ["StudentEnrollment"]]),
+                .make(id: "4", common_courses: ["42": ["ObserverEnrollment"]]),
+                .make(id: "5", common_courses: ["42": ["ObserverEnrollment"]])
+            ],
+            audience: ["2", "3", "4", "5"],
+            context_code: "course_42",
+            messages: [.make(author_id: "2", participating_user_ids: ["1", "2", "3", "4", "5"])]
+        ))
     }
 
     func test_severalFamilies_shouldGetSeparateMessagesAndTheDraftKnowsWhoHasGotIt() {
@@ -1817,9 +1882,9 @@ private final class FamilyInteractorStub: FamilyInteractor {
     }
 
     /// Nil if the server does not answer.
-    var guardianIDs: Set<String>?
+    var guardianIDs: [String: Set<String>]?
 
-    func guardianIDs(ofPupil pupilID: String, in course: Context) -> AnyPublisher<Set<String>, Error> {
+    func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error> {
         guard let guardianIDs else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
         return Just(guardianIDs).setFailureType(to: Error.self).eraseToAnyPublisher()
     }

@@ -185,6 +185,9 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The person has pressed the button to send, and the message did not go out.
     @Published private var isHeldForFiles = false
     private var allRecipients = CurrentValueSubject<[Recipient], Never>([])
+    private let isAnswerToAll: Bool
+    @Published private var reach: AnswerReach?
+    private var reachSubscription: AnyCancellable?
     private let groupInteractor: GroupReceiversInteractor
     /// For the search. They cost some requests, so they come only when the teacher searches.
     private let groups = CurrentValueSubject<[Recipient], Never>([])
@@ -242,7 +245,10 @@ final class ComposeMessageViewModel: ObservableObject {
         self.isWaitingForAnswer = options.draft?.state == .waiting
         self.isMaybeSent = options.draft?.state == .maybeSent
         self.hasOnlyLeftOutFiles = options.draft?.hasOnlyLeftOutFiles == true
-        self.kind = options.draft?.kind ?? MessageDraft.Kind(options.messageType)
+        let kind = options.draft?.kind ?? MessageDraft.Kind(options.messageType)
+        self.kind = kind
+        // "Reply" to an own message goes to all of them too.
+        self.isAnswerToAll = kind == .replyAll || kind == .reply && options.draft == nil && options.familyAnswer == nil
         self.messageID = switch options.messageType {
         case .new: nil
         case .reply(_, let message), .replyAll(_, let message), .forward(_, let message): message?.id
@@ -276,7 +282,10 @@ final class ComposeMessageViewModel: ObservableObject {
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &subscriptions)
         bindDraft()
-        if options.draft == nil, let familyAnswer = options.familyAnswer { addOwnGuardians(of: familyAnswer) }
+        if options.draft == nil {
+            if let familyAnswer = options.familyAnswer { addOwnGuardians(of: familyAnswer) }
+            if let conversation { findReach(in: conversation) }
+        }
 
         if let id = options.draft?.id, let familySender = sendCenter.giveBack(id) {
             startSending()
@@ -322,11 +331,11 @@ final class ComposeMessageViewModel: ObservableObject {
     private func addOwnGuardians(of answer: FamilyAnswer) {
         guard let pupilID = answer.pupilID, !answer.guardiansToCheck.isEmpty else { return }
         familyInteractor
-            .guardianIDs(ofPupil: pupilID, in: answer.course)
-            .replaceError(with: [])
+            .guardianIDs(ofPupils: [pupilID], in: answer.course)
+            .replaceError(with: [:])
             .receive(on: scheduler)
-            .sink { [weak self] ids in
-                guard let self, !isReadOnly else { return }
+            .sink { [weak self] found in
+                guard let self, !isReadOnly, let ids = found[pupilID] else { return }
                 let guardians = answer.guardiansToCheck
                     .filter { ids.contains($0.id) }
                     .map { Recipient(conversationParticipant: $0) }
@@ -337,6 +346,31 @@ final class ComposeMessageViewModel: ObservableObject {
                 selectedRecipients.value += guardians
             }
             .store(in: &subscriptions)
+    }
+
+    private func findReach(in conversation: Conversation) {
+        guard isAnswer, env.app == .teacher else { return }
+        let reach = AnswerReach(of: conversation)
+        self.reach = reach
+        guard case .loading = reach.guardians, let course = reach.course else { return }
+        reachSubscription = familyInteractor
+            .guardianIDs(ofPupils: reach.pupilIDs, in: course)
+            .map { AnswerReach.Guardians.known($0) }
+            .replaceError(with: .notKnown)
+            .receive(on: scheduler)
+            .sink { [weak self] in self?.reach?.guardians = $0 }
+    }
+
+    /// The person answers in a conversation that can have more people than the last message shows.
+    var reachText: String? {
+        var receiverIDs = Set(recipients.flatMap(\.ids))
+        if let id = sender?.userID { receiverIDs.remove(id) }
+        return switch env.app {
+        case .teacher: reach?.textForTeacher(receiverIDs: receiverIDs)
+        // Canvas does not tell a pupil or a guardian who belongs together.
+        case .student, .parent: isAnswerToAll && receiverIDs.count > 2 ? AnswerReach.text(receiverIDs.count) : nil
+        case .horizon, nil: nil
+        }
     }
 
     /// An answer stays in its one conversation, and a group has more than one family.
@@ -1397,6 +1431,7 @@ final class ComposeMessageViewModel: ObservableObject {
         let didFind = { [weak self] (conversation: Conversation) in
             self?.conversation = conversation
             self?.includedMessages = conversation.messages.filter { draft.includedMessageIDs.contains($0.id) }
+            self?.findReach(in: conversation)
         }
         // The person can press the button to send before the server answers.
         let saved: Conversation? = env.database.viewContext.first(where: #keyPath(Conversation.id), equals: id)

@@ -355,7 +355,7 @@ private final class FamilyInteractorMock: FamilyInteractor {
         return result?.publisher.eraseToAnyPublisher() ?? Empty(completeImmediately: false).eraseToAnyPublisher()
     }
 
-    func guardianIDs(ofPupil pupilID: String, in course: Context) -> AnyPublisher<Set<String>, Error> {
+    func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error> {
         Empty().eraseToAnyPublisher()
     }
 }
