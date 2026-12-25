@@ -209,6 +209,15 @@ public struct LoginSession: Codable, Hashable {
         set { setSessions(newValue) }
     }
 
+    /// The same as `sessions`, for work that must not take a list that nobody can read for an empty one.
+    /// - returns: Nil if the list cannot be read, for example before the first unlock of the phone, or if there has never been one.
+    static func savedSessions(in keychain: Keychain = .app) -> Set<LoginSession>? {
+        guard let users: Set<LoginSession> = keychain.getJSON(for: Key.users.rawValue) else { return nil }
+        guard keychain.getData(for: Key.fakeStudents.rawValue) != nil else { return users }
+        guard let fakeStudents: Set<LoginSession> = keychain.getJSON(for: Key.fakeStudents.rawValue) else { return nil }
+        return users.union(fakeStudents)
+    }
+
     public static var mostRecent: LoginSession? {
         return mostRecent(in: .app, forKey: .users)
     }
