@@ -344,14 +344,26 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
     @objc
     func retry() {
-        guard hasMissingFiles, nextAttempt() == .counts else { return sendAgain() }
+        guard hasMissingFiles else { return sendAgain() }
+        switch nextAttempt() {
+        case .free: sendAgain()
+        case .counts: askBeforeNextAttempt()
+        // The phone has heard since that this was the last attempt. The server would refuse another one.
+        case .notPossible: update()
+        }
+    }
+
+    private func askBeforeNextAttempt() {
         let alert = UIAlertController(
             title: nil,
             message: String(localized: "It counts as a new attempt.", bundle: .core),
             preferredStyle: .alert
         )
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
-        alert.addAction(AlertAction(submitAllAgainTitle, style: .default) { [weak self] _ in self?.sendAgain() })
+        alert.addAction(AlertAction(submitAllAgainTitle, style: .default) { [weak self] _ in
+            guard let self else { return }
+            nextAttempt() == .notPossible ? update() : sendAgain()
+        })
         env.router.show(alert, from: self, options: .modal())
     }
 
