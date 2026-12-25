@@ -63,9 +63,9 @@ class LoginAgainViewModel {
                 alert.addAction(AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
                     promise(.success)
                 })
-                if wrongPerson != nil {
+                if let wrongPerson {
                     // Without the right login, the account of the owner leaves the phone.
-                    alert.addAction(AlertAction(String(localized: "Log Out", bundle: .core), style: .destructive) { _ in
+                    alert.addAction(AlertAction(logoutTitle(owner: owner, wrongPerson: wrongPerson), style: .destructive) { _ in
                         confirmLogout(from: rootViewController, cancel: ask) { promise(.failure(.canceledByUser)) }
                     })
                 }
@@ -96,6 +96,12 @@ class LoginAgainViewModel {
             )
         }
         return String.localizedStringWithFormat(String(localized: "Log in as %@ to continue.", bundle: .core), owner)
+    }
+
+    /// With two names in the text, "Log Out" alone does not say which account leaves the phone.
+    private static func logoutTitle(owner: String, wrongPerson: String) -> String {
+        guard !owner.isEmpty, !wrongPerson.isEmpty else { return String(localized: "Log Out", bundle: .core) }
+        return String.localizedStringWithFormat(String(localized: "Log out %@", bundle: .core), owner)
     }
 
     internal static func showLoginWebViewController(

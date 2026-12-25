@@ -136,13 +136,30 @@ class LoginAgainViewModelTests: CoreTestCase {
 
         let alert = try XCTUnwrap(router.presented as? UIAlertController)
         XCTAssertEqual(alert.message, "You logged in as name 2. Log in as name 1 to continue.")
-        XCTAssertEqual(alert.actions.map(\.title), ["Log In", "Log Out"])
+        XCTAssertEqual(alert.actions.map(\.title), ["Log In", "Log out name 1"])
 
         // WHEN
         let logoutAction = try XCTUnwrap(alert.actions.last as? AlertAction)
         logoutAction.handler?(logoutAction)
         // THEN
         XCTAssertEqual(failure, .canceledByUser)
+    }
+
+    func test_dialog_whenOneNameIsUnknown_shouldOfferLogoutWithoutName() throws {
+        for (owner, wrongPerson) in [("name 1", ""), ("", "name 2")] {
+            LoginAgainViewModel
+                .showSessionExpiredDialog(
+                    owner: owner,
+                    wrongPerson: wrongPerson,
+                    rootViewController: rootViewController,
+                    router: router
+                )
+                .sink(receiveCompletion: { _ in }, receiveValue: { _ in })
+                .store(in: &subscriptions)
+
+            let alert = try XCTUnwrap(router.presented as? UIAlertController)
+            XCTAssertEqual(alert.actions.map(\.title), ["Log In", "Log Out"])
+        }
     }
 
     func test_webViewLogin_successful() throws {

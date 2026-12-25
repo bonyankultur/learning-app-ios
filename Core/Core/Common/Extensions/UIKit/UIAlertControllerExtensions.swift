@@ -23,26 +23,20 @@ extension UIAlertController {
         cancelAction: @escaping () -> Void,
         retryAction: @escaping () -> Void
     ) -> UIAlertController {
-        let title = String(localized: "Oops, something went wrong", bundle: .core)
-        let message = String(
-            localized: "There was an error while logging you in. You can try again, or come back a bit later.",
-            bundle: .core
+        let alert = UIAlertController(
+            title: String(localized: "Could not connect", bundle: .core),
+            message: String(localized: "Your account is still here. Try again, or come back a bit later.", bundle: .core),
+            preferredStyle: .alert
         )
-        let logoutTitle = String(localized: "Logout", bundle: .core)
-        let retryTitle = String(localized: "Retry", bundle: .core)
-
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-
-        let cancelAlertAction = AlertAction(logoutTitle, style: .cancel) { _ in
-            cancelAction()
-        }
-
-        let retryAlertAction = AlertAction(retryTitle, style: .default) { _ in
+        // The same places and colours as in the question to log in again, so that nobody logs out by habit.
+        let retry = AlertAction(String(localized: "Retry", bundle: .core), style: .default) { _ in
             retryAction()
         }
-
-        alert.addAction(cancelAlertAction)
-        alert.addAction(retryAlertAction)
+        alert.addAction(retry)
+        alert.addAction(AlertAction(String(localized: "Log Out", bundle: .core), style: .destructive) { _ in
+            cancelAction()
+        })
+        alert.preferredAction = retry
 
         return alert
     }
