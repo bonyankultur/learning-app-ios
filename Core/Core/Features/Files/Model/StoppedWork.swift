@@ -265,7 +265,8 @@ extension UploadManager {
             group.enter()
             environment.api.makeRequest(GetFileRequest(context: nil, fileID: fileID, include: [])) { answer, _, error in
                 performUIUpdate {
-                    if answer == nil || error != nil { isComplete = false }
+                    // The server can also answer with a file that has taken the place of this one.
+                    if answer?.id.value != fileID || error != nil { isComplete = false }
                     group.leave()
                 }
             }

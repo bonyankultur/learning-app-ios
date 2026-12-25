@@ -293,7 +293,8 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         guard let assignment, !isMediaRecording else { return submit(controller) }
         uploadManager.hasServerAllFiles(ofWorkOf: file) { [weak self, weak controller] hasAllFiles in
             guard let self, let controller else { return }
-            guard hasAllFiles else { return submit(controller) }
+            // The app can have another account open since the question, and that one can have files for the same assignment.
+            guard hasAllFiles, let file = controller.files.first, uploadManager.isOfOpenAccount(file) else { return submit(controller) }
             uploadManager.retry(batchID: batchID, to: uploadContext(for: assignment))
         }
     }
