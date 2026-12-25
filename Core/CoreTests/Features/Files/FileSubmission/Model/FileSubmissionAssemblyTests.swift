@@ -38,10 +38,14 @@ class FileSubmissionAssemblyTests: CoreTestCase {
         super.tearDown()
     }
 
-    func testSubmission() {
+    func testSubmission() throws {
         // MARK: - GIVEN
 
-        let testee = FileSubmissionAssembly.makeShareExtensionAssembly()
+        // A background session has a name that all tests share. While iOS closes the one of an earlier test, a new one with the same name
+        // is closed too and has no delegate. This session is the test's own, and its upload waits for the answer below.
+        let testee = FileSubmissionAssembly.makeShareExtensionAssembly(
+            sessionConfigurationProtocolClasses: [URLProtocolSilentMock.self]
+        )
         let submissionID = testee.composer.makeNewSubmission(
             courseId: "testCourse",
             assignmentId: "testAssignment",
@@ -50,7 +54,8 @@ class FileSubmissionAssemblyTests: CoreTestCase {
             isGroupComment: nil,
             files: [testFileURL]
         )
-        let submission = try! databaseClient.existingObject(with: submissionID) as! FileSubmission
+        let savedObject = try databaseClient.existingObject(with: submissionID)
+        let submission = try XCTUnwrap(savedObject as? FileSubmission)
         XCTAssertEqual(databaseClient.registeredObjects.count, 2) // submission + item
 
         // MARK: File target request API mock
@@ -66,9 +71,9 @@ class FileSubmissionAssemblyTests: CoreTestCase {
 
         let session = testee.backgroundURLSessionProvider.session
         let mockDataTask = session.dataTask(with: .make())
-        mockDataTask.taskID = submission.files.first!.objectID.uriRepresentation().absoluteString
-        let uploadResponse = try! encoder.encode(APIFile.make(id: "apiID"))
-        let urlSessionDelegate = session.delegate as! URLSessionDataDelegate
+        mockDataTask.taskID = try XCTUnwrap(submission.files.first).objectID.uriRepresentation().absoluteString
+        let uploadResponse = try encoder.encode(APIFile.make(id: "apiID"))
+        let urlSessionDelegate = try XCTUnwrap(session.delegate as? URLSessionDataDelegate)
 
         // MARK: Submission mock
 
@@ -141,7 +146,9 @@ class FileSubmissionAssemblyTests: CoreTestCase {
     }
 
     func testCancelDeletesSubmission() {
-        let testee = FileSubmissionAssembly.makeShareExtensionAssembly()
+        let testee = FileSubmissionAssembly.makeShareExtensionAssembly(
+            sessionConfigurationProtocolClasses: [URLProtocolSilentMock.self]
+        )
         let submissionID = testee.composer.makeNewSubmission(courseId: "testCourse", assignmentId: "testAssignment", assignmentName: "testName", comment: "testComment", isGroupComment: nil, files: [])
         XCTAssertEqual(databaseClient.registeredObjects.count, 1)
         testee.cancel(submissionID: submissionID)
@@ -191,6 +198,20 @@ private class URLProtocolLoadingMock: URLProtocol {
     override func startLoading() {
         client?.urlProtocol(self, didLoad: Data("test".utf8))
     }
+
+    override func stopLoading() {}
+}
+
+private class URLProtocolSilentMock: URLProtocol {
+    override class func canInit(with _: URLRequest) -> Bool {
+        return true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        return request
+    }
+
+    override func startLoading() {}
 
     override func stopLoading() {}
 }

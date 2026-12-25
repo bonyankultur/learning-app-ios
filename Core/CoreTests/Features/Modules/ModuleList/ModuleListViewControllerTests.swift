@@ -341,7 +341,9 @@ class ModuleListViewControllerTests: CoreTestCase {
         let viewController = ModuleListViewController.create(env: environment, courseID: "1")
         viewController.view.layoutIfNeeded()
         drainMainQueue()
-        let later = viewController.tableView.headerView(forSection: 0) as! ModuleSectionHeaderView
+        // The new answer has reloaded the table, and the headers come with the next layout.
+        viewController.view.layoutIfNeeded()
+        let later = try XCTUnwrap(viewController.tableView.headerView(forSection: 0) as? ModuleSectionHeaderView)
         XCTAssertFalse(later.isExpanded)
         header(forSection: 0).handleTap()
         XCTAssertTrue(header(forSection: 0).isExpanded)
