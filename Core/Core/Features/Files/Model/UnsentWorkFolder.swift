@@ -103,11 +103,27 @@ struct UnsentWorkFolder {
                 #keyPath(File.id),
                 #keyPath(File.taskID), UploadManager.handInTaskID
             ))
-            for file in files where file.batchID != nil && file.isFoundAgain {
+            for file in files.filter({ $0.batchID != nil && $0.isFoundAgain }) + commentsWithoutAnswer(in: context) {
                 file.uploadError = String(localized: "There was an unexpected error. Please try again.", bundle: .core)
                 file.taskID = nil
             }
             if context.hasChanges { try? context.save() }
+        }
+    }
+
+    /// The server has the files of these comments, but perhaps not the comments. A comment that has arrived leaves no file here. Only the
+    /// files of older versions stayed, and those have no record beside them.
+    private func commentsWithoutAnswer(in context: NSManagedObjectContext) -> [File] {
+        let files: [File] = context.fetch(NSPredicate(
+            format: "%K != nil AND %K == nil AND %K == nil AND %K != nil",
+            #keyPath(File.batchID),
+            #keyPath(File.uploadError),
+            #keyPath(File.taskID),
+            #keyPath(File.id)
+        ))
+        return files.filter { file in
+            guard case .submissionComment? = file.context else { return false }
+            return hasRecord(of: file)
         }
     }
 

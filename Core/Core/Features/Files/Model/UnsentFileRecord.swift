@@ -83,6 +83,10 @@ extension UnsentWorkFolder {
         try? data.write(to: url, options: .atomic)
     }
 
+    func hasRecord(of file: File) -> Bool {
+        recordURL(of: file).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
     func removeRecord(of file: File) {
         guard let url = recordURL(of: file) else { return }
         setStoppedByLogin(false, for: file)
