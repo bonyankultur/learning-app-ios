@@ -218,6 +218,42 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(cancelled, true)
     }
 
+    func test_failedFiles_whenOneIsOnTheServer_shouldMarkOnlyTheOther() throws {
+        let file = try showFailedFile(error: "some error")
+        file.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
+        let otherFile = try showFailedFile(error: "some error")
+        otherFile.context = file.context
+        otherFile.uploadError = nil
+        otherFile.id = "42"
+        try UploadManager.shared.viewContext.save()
+
+        let failed = try row(of: file)
+        XCTAssertEqual(failed.subtitleLabel.text, "The file could not be uploaded. It is still here.")
+        XCTAssertEqual(failed.errorIcon.isHidden, false)
+        let ready = try row(of: otherFile)
+        XCTAssertEqual(ready.subtitleLabel.text, "Ready to hand in.")
+        XCTAssertEqual(ready.errorIcon.isHidden, true)
+        XCTAssertEqual(headline, nil)
+
+        // WHEN both are there, and only the hand-in has failed
+        file.id = "7"
+        try UploadManager.shared.viewContext.save()
+        // THEN
+        XCTAssertEqual(headline, "The submission did not arrive. The files are still here.")
+        XCTAssertEqual(try row(of: file).errorIcon.isHidden, true)
+        XCTAssertEqual(try row(of: file).subtitleLabel.text, "Ready to hand in.")
+    }
+
+    private var headline: String? {
+        let header = controller.tableView(controller.tableView, viewForHeaderInSection: 0) as? UITableViewHeaderFooterView
+        return (header?.contentConfiguration as? UIListContentConfiguration)?.text
+    }
+
+    private func row(of file: File) throws -> FilePickerCell {
+        let index = try XCTUnwrap(controller.files.all.firstIndex(of: file))
+        return try XCTUnwrap(controller.tableView(controller.tableView, cellForRowAt: IndexPath(row: index, section: 0)) as? FilePickerCell)
+    }
+
     func test_deletedFile_whenItMustBeReplaced_shouldLeaveThePageOpenForAnotherOne() throws {
         for reason in [KeptReason.tooLarge, .wrongKindOfFile] {
             controller.canChooseOtherFile = true

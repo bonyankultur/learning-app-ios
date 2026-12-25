@@ -646,6 +646,23 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertNil(file.id)
     }
 
+    func test_cleanup_whenAnotherFileHasFailed_shouldLeaveTheUploadedOneAsItIs() throws {
+        let assignment = Assignment.save(.make(id: ID("2")), in: context, updateSubmission: false, updateScoreStatistics: false)
+        let uploaded = try makeUploadedFile(of: currentSession)
+        uploaded.taskID = nil
+        let failed = try makeUploadedFile(of: currentSession)
+        failed.taskID = nil
+        failed.id = nil
+        failed.uploadError = "some error"
+        try context.save()
+
+        manager.cleanupDanglingFiles(assignment: assignment)
+
+        XCTAssertEqual(uploaded.uploadError, nil)
+        XCTAssertEqual(uploaded.id, "1")
+        XCTAssertEqual(failed.uploadError, "some error")
+    }
+
     func testDeleteAlreadyUploadedFiles() {
         // Setup assignment received from the API
         let apiFile = APIFile.make(id: "uploadedID")

@@ -296439,6 +296439,16 @@
         }
       }
     },
+    "Ready to hand in." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klar att lämnas in."
+          }
+        }
+      }
+    },
     "Recent Activity" : {
       "localizations" : {
         "ar" : {
