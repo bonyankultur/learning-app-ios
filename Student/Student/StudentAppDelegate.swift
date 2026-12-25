@@ -242,7 +242,8 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         if identifier == FileSubmissionAssembly.ShareExtensionSessionID {
             setupFileSubmissionAssemblyForBackgroundUploads(completion: completionHandler)
         } else {
-            let manager = UploadManager(env: environment, identifier: identifier)
+            // The one from before can still wait for the answer to a hand-in, so it must not be replaced.
+            let manager = backgroundUploadManagers[identifier] ?? UploadManager(env: environment, identifier: identifier)
             manager.completionHandler = {
                 DispatchQueue.main.async {
                     completionHandler()
