@@ -28,6 +28,11 @@ class SyllabusViewControllerTests: CoreTestCase {
             html = string
             return super.loadHTMLString(string, baseURL: baseURL)
         }
+
+        var tellTextIsDrawn: (() -> Void)?
+        override func whenTextIsDrawn(_ completion: @escaping () -> Void) {
+            tellTextIsDrawn = completion
+        }
     }
 
     lazy var controller = SyllabusViewController.create(courseID: "1", env: environment)
@@ -69,17 +74,22 @@ class SyllabusViewControllerTests: CoreTestCase {
     // MARK: - Spinner
 
     func test_spinner_whenWaitIsShort_shouldNotShow() {
+        let webView = MockWebView(features: [])
+        controller.webView = webView
         api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
 
         controller.view.layoutIfNeeded()
         XCTAssertEqual(controller.spinnerView.isHidden, true)
-        controller.webView.webView(controller.webView, didCommit: nil)
+        webView.webView(webView, didCommit: controller.textNavigation)
+        webView.tellTextIsDrawn?()
         RunLoop.current.run(until: Date() + SyllabusViewController.spinnerDelay + 0.1)
 
         XCTAssertEqual(controller.spinnerView.isHidden, true)
     }
 
-    func test_spinner_whenWaitIsLong_shouldShowUntilTheWebViewDraws() {
+    func test_spinner_whenWaitIsLong_shouldShowUntilTheTextIsDrawn() {
+        let webView = MockWebView(features: [])
+        controller.webView = webView
         let request = api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
         request.suspend()
 
@@ -94,8 +104,13 @@ class SyllabusViewControllerTests: CoreTestCase {
         // THEN
         XCTAssertEqual(controller.spinnerView.isHidden, false)
 
+        // WHEN the page has arrived but its text is not drawn
+        webView.webView(webView, didCommit: controller.textNavigation)
+        // THEN
+        XCTAssertEqual(controller.spinnerView.isHidden, false)
+
         // WHEN
-        controller.webView.webView(controller.webView, didCommit: nil)
+        webView.tellTextIsDrawn?()
         // THEN
         XCTAssertEqual(controller.spinnerView.isHidden, true)
     }

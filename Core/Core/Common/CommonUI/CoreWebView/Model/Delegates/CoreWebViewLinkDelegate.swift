@@ -24,7 +24,7 @@ public protocol CoreWebViewLinkDelegate: AnyObject {
     func handleLink(_ url: URL) -> Bool
     func finishedNavigation()
     func coreWebView(_ webView: CoreWebView, didStartProvisionalNavigation navigation: WKNavigation!)
-    /// The content arrives and shows. Large pictures in it can still load, and `finishedNavigation` waits for them.
+    /// The content arrives. It is not on the screen yet, see `CoreWebView.whenTextIsDrawn`.
     func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!)
 
     func coreWebView(_ webView: CoreWebView, didStartDownloadAttachment attachment: CoreWebAttachment)

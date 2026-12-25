@@ -244,6 +244,24 @@ open class CoreWebView: WKWebView {
         return super.loadHTMLString(html(for: string), baseURL: baseURL)
     }
 
+    /// The page arrives before its text can be seen: the font comes after it, and the text is invisible until then. So the page itself
+    /// tells when the font is there and two frames are drawn, as the first one can still be on its way. It does not wait for pictures,
+    /// and it answers after three seconds at the latest, so that nothing in the page can hold the answer.
+    func whenTextIsDrawn(_ completion: @escaping () -> Void) {
+        let script = """
+            const drawn = async () => {
+                if (document.readyState === 'loading') {
+                    await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, { once: true }))
+                }
+                await document.fonts.load(getComputedStyle(document.body).font).catch(() => {})
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+            }
+            await Promise.race([drawn(), new Promise(resolve => setTimeout(resolve, 3000))])
+            return true
+            """
+        callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { _ in completion() }
+    }
+
     func loadFrame(src: String) {
         let url = URL(string: src)
         let request = GetWebSessionRequest(to: url)

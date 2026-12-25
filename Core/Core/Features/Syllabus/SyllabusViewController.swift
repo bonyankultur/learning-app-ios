@@ -29,6 +29,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     public var webView = CoreWebView(features: [])
     /// The text on the screen. The same text again would only move a person who reads back to the top.
     private var shownHTML: String?
+    private(set) var textNavigation: WKNavigation?
     let spinnerView = CircleProgressView()
     /// The web view needs a moment to draw, also for a saved text. Until then it is only white.
     private var hasDrawnText = false
@@ -142,8 +143,13 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     }
 
     public func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!) {
-        hasDrawnText = true
-        updateSpinner()
+        guard navigation == textNavigation else { return }
+        webView.whenTextIsDrawn { [weak self] in
+            // Another text can have come in the meantime.
+            guard let self, navigation == textNavigation else { return }
+            hasDrawnText = true
+            updateSpinner()
+        }
     }
 
     private func refreshAfterViewIsReady() {
@@ -160,7 +166,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
         LoadErrorView.update(in: view, isShown: hasOnlyError) { [weak self] in self?.refresh() }
         if let html = courses.first?.syllabusBody, !html.isEmpty, html != shownHTML {
             shownHTML = html
-            webView.loadHTMLString(html)
+            textNavigation = webView.loadHTMLString(html)
             webView.accessibilityIdentifier = "syllabusBody"
         }
         updateSpinner()
