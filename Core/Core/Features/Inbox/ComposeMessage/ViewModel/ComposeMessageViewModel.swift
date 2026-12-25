@@ -915,6 +915,19 @@ final class ComposeMessageViewModel: ObservableObject {
 
     // MARK: Several families
 
+    /// The page has a title only while it sends.
+    var barTitle: String? {
+        guard isSending else { return nil }
+        guard let progress = sendProgress else { return String(localized: "Sending…", bundle: .core) }
+        return String(localized: "Sending \(progress.number) of \(progress.count)…", bundle: .core)
+    }
+
+    /// It stands under the title, so that nothing on the page moves. With many families the title counts, and that says more.
+    var barSubtitle: String? {
+        guard isSending, isSendSlow, sendProgress == nil else { return nil }
+        return String(localized: "This is taking longer than usual.", bundle: .core)
+    }
+
     /// For the title: which one goes out now, and of how many.
     var sendProgress: (number: Int, count: Int)? {
         guard familySender != nil, let deliveries, deliveries.count > 1 else { return nil }
