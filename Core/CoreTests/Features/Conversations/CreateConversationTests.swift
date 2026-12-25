@@ -39,6 +39,37 @@ class CreateConversationTests: CoreTestCase {
         XCTAssertEqual(useCase.request.body?.attachment_ids, ["1"])
     }
 
+    func test_request_shouldNameForwardedMessagesOnlyIfThereAreSome() throws {
+        // WHEN messages are forwarded
+        var useCase = CreateConversation(subject: "", body: "", recipientIDs: [], forwardedMessageIDs: ["7", "42"])
+        // THEN
+        XCTAssertEqual(try json(of: useCase.request)["forwarded_message_ids"] as? [String], ["7", "42"])
+
+        // WHEN the message is new
+        useCase = CreateConversation(subject: "", body: "", recipientIDs: [], forwardedMessageIDs: [])
+        // THEN
+        XCTAssertNil(try json(of: useCase.request)["forwarded_message_ids"])
+    }
+
+    func test_write_whenMessageIsForwarded_shouldNotNameItsAuthorInTheList() {
+        let course = Course.make()
+        let useCase = CreateConversation(subject: "", body: "", recipientIDs: ["7"], canvasContextID: course.canvasContextID)
+        let response = APIConversation.make(
+            participants: [
+                .make(id: "7", name: "some receiver"),
+                .make(id: "42", name: "some author")
+            ],
+            audience: ["7"],
+            context_name: nil,
+            messages: [.make(forwarded_messages: [.make(id: "2", author_id: "42")])]
+        )
+
+        useCase.write(response: [response], urlResponse: nil, to: databaseClient)
+
+        let items: [InboxMessageListItem] = databaseClient.fetch()
+        XCTAssertEqual(items.first?.participantName, "some receiver")
+    }
+
     func testWritesData() {
         let useCase = CreateConversation(subject: "subject", body: "body", recipientIDs: ["1"])
         api.mock(useCase.request, value: [APIConversation.make(subject: "subject", context_name: nil, context_code: nil)])
@@ -74,5 +105,13 @@ class CreateConversationTests: CoreTestCase {
         )
         let groupConversation = useCase.request.body?.group_conversation ?? false
         XCTAssertTrue(groupConversation)
+    }
+
+    // MARK: - Private helpers
+
+    private func json(of request: PostConversationRequest) throws -> [String: Any] {
+        let url = try request.urlRequest(relativeTo: .make(), accessToken: nil, actAsUserID: nil)
+        let data = try XCTUnwrap(url.httpBody)
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 }

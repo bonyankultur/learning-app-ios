@@ -136,7 +136,8 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             recipientIDs: parameters.recipientIDs,
             canvasContextID: parameters.context?.canvasContextID,
             attachmentIDs: parameters.attachmentIDs,
-            bulkMessage: parameters.bulkMessage
+            bulkMessage: parameters.bulkMessage,
+            forwardedMessageIDs: parameters.includedMessages
         )
         .fetchWithFuture(environment: env)
     }

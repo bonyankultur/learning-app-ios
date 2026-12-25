@@ -539,14 +539,15 @@ final class ComposeMessageViewModel: ObservableObject {
             })
             .flatMap { [interactor] (viewController, params, type) in
                 switch type {
-                case .new:
+                // In the old conversation Canvas gives a forwarded message to nobody, or it lets the new person into the conversation.
+                case .new, .forward:
                     return interactor
                         .createConversation(parameters: params)
                         .map { _ in
                             viewController
                         }
                         .replaceError(with: nil) // Replace the error to nil to avoid stop the pipeline(Publisher) in case error occurred for API so can make retry
-                case .forward, .reply, .replyAll:
+                case .reply, .replyAll:
                     return interactor
                         .addConversationMessage(parameters: params)
                         .map { _ in

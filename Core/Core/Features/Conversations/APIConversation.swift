@@ -315,6 +315,8 @@ public struct PostConversationRequest: APIRequestable {
         public let group_conversation: Bool
         public let force_new: Bool? = nil // Setting this seems to cause the api to ignore group_conversation
         public let bulk_message: Bool
+        /// Messages of one other conversation. Canvas shows them inside the new message.
+        public var forwarded_message_ids: [String]?
     }
 
     public let body: Body?

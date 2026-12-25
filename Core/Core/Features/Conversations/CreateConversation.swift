@@ -30,6 +30,7 @@ public class CreateConversation: APIUseCase {
     let attachmentIDs: [String]?
     let bulkMessage: Bool
     let canvasContextID: String?
+    let forwardedMessageIDs: [String]?
 
     public init(
         subject: String,
@@ -39,7 +40,8 @@ public class CreateConversation: APIUseCase {
         mediaCommentID: String? = nil,
         mediaCommentType: MediaCommentType? = nil,
         attachmentIDs: [String]? = nil,
-        bulkMessage: Bool = false
+        bulkMessage: Bool = false,
+        forwardedMessageIDs: [String]? = nil
     ) {
         self.subject = subject
         self.body = body
@@ -49,6 +51,7 @@ public class CreateConversation: APIUseCase {
         self.mediaCommentType = mediaCommentType
         self.attachmentIDs = attachmentIDs
         self.bulkMessage = bulkMessage
+        self.forwardedMessageIDs = forwardedMessageIDs
     }
 
     public let cacheKey: String? = nil
@@ -63,7 +66,8 @@ public class CreateConversation: APIUseCase {
             media_comment_type: mediaCommentType,
             attachment_ids: attachmentIDs,
             group_conversation: true, /// `group_conversation` is always true
-            bulk_message: bulkMessage
+            bulk_message: bulkMessage,
+            forwarded_message_ids: forwardedMessageIDs?.nilIfEmpty
         ))
     }
 

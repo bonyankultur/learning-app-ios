@@ -310,8 +310,8 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.sendButtonActive, true)
         testee.didTapSend.accept(WeakViewController())
 
-        XCTAssertEqual(mockInteractor.isAddConversationMessageCalled, true)
-        XCTAssertEqual(mockInteractor.parameters?.conversationID, "7")
+        XCTAssertEqual(mockInteractor.isCreateConversationCalled, true)
+        XCTAssertEqual(mockInteractor.parameters?.context, .course("1"))
     }
 
     func testValidationForRecipients() {
@@ -424,10 +424,60 @@ class ComposeMessageViewModelTests: CoreTestCase {
     func testSuccessfulForwardSend() {
         setupForForward()
         testee.selectedContext = RecipientContext(course: Course.make())
-        let sourceView = UIViewController()
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(mockInteractor.isCreateConversationCalled, true)
         XCTAssertEqual(mockInteractor.isAddConversationMessageCalled, false)
-        testee.didTapSend.accept(WeakViewController(sourceView))
-        XCTAssertEqual(mockInteractor.isAddConversationMessageCalled, true)
+    }
+
+    func test_forward_shouldSendTheRightRequest() throws {
+        let conversation = Conversation.make(from: .make(id: "7", subject: "some subject", context_code: "course_100"))
+        conversation.messages = [
+            .make(from: .make(id: "42", author_id: "1")),
+            .make(from: .make(id: "43", author_id: "2"))
+        ]
+        var sent: URLRequest?
+        api.mock(PostConversationRequest(body: nil)) {
+            sent = $0
+            return ([APIConversation.make(id: "8")], nil, nil)
+        }
+        var isOldConversationAsked = false
+        api.mock(PostAddMessageRequest(conversationID: "7", body: nil)) { _ in
+            isOldConversationAsked = true
+            return (nil, nil, nil)
+        }
+        testee = makeViewModel(
+            options: .init(fromType: .forward(conversation: conversation, message: nil)),
+            interactor: ComposeMessageInteractorLive(env: environment, batchId: "some batch", uploadManager: uploadManager)
+        )
+        testee.selectedRecipients.send([Recipient(id: "3", name: "some name", avatarURL: nil)])
+
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { sent != nil }
+
+        XCTAssertEqual(sent?.url?.path, "/api/v1/conversations")
+        let data = try XCTUnwrap(sent?.httpBody)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(body["recipients"] as? [String], ["3"])
+        XCTAssertEqual(body["group_conversation"] as? Bool, true)
+        XCTAssertEqual(body["context_code"] as? String, "course_100")
+        XCTAssertEqual(body["subject"] as? String, "Fw: some subject")
+        XCTAssertEqual(body["body"] as? String, "[Forwarded message]")
+        XCTAssertEqual(body["forwarded_message_ids"] as? [String], ["42", "43"])
+        XCTAssertEqual(isOldConversationAsked, false)
+    }
+
+    func test_forward_whenCanvasRefuses_shouldTellThePerson() {
+        mockInteractor.isSuccessfulMockFuture = false
+        setupForForward()
+        testee.bodyText = "some text"
+
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isShowingErrorDialog }
+
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.bodyText, "some text")
     }
 
     func testFailedSend() {

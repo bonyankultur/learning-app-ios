@@ -75,10 +75,15 @@ public final class InboxMessageListItem: NSManagedObject {
                             in context: NSManagedObjectContext)
     -> InboxMessageListItem {
         let participants: [APIConversationParticipant] = {
-            if apiEntity.participants.count > 1 {
-                return apiEntity.participants.filter { $0.id.value != currentUserID }
+            // The people who only wrote a forwarded message are not in the conversation.
+            let audience = apiEntity.audience ?? []
+            let authors = Set(apiEntity.messages?.flatMap(\.forwardedAuthorIDs) ?? []).subtracting(audience)
+            let participants = apiEntity.participants.filter { $0.id.value == currentUserID || !authors.contains($0.id) }
+
+            if participants.count > 1 {
+                return participants.filter { $0.id.value != currentUserID }
             } else {
-                return Array(apiEntity.participants)
+                return participants
             }
         }()
         let avatar = InboxMessageAvatar(participants: participants)
@@ -114,6 +119,13 @@ public final class InboxMessageListItem: NSManagedObject {
         }
 
         return dbEntity
+    }
+}
+
+private extension APIConversationMessage {
+
+    var forwardedAuthorIDs: [ID] {
+        (forwarded_messages ?? []).flatMap { [$0.author_id] + $0.forwardedAuthorIDs }
     }
 }
 
