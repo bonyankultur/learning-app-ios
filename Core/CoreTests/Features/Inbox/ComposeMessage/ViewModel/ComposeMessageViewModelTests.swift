@@ -123,6 +123,78 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.sendButtonActive, true)
     }
 
+    func test_sendButtonActive_whenMessageIsForwarded_shouldNeedOnlyAReceiver() {
+        setupForForward()
+
+        // WHEN there is no receiver
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN there is a receiver and no text
+        testee.didSelectRecipient.accept(Recipient(searchRecipient: .make()))
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, true)
+
+        // WHEN a file is not uploaded yet
+        mockInteractor.attachments.send([makeFile(isUploaded: false)])
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+    }
+
+    func test_sendButtonActive_whenReplyIncludesMessages_shouldNeedAText() {
+        let conversation = Conversation.make()
+        conversation.messages = [.make(from: .make(id: "7"))]
+        let types: [ComposeMessageOptions.MessageType] = [
+            .reply(conversation: conversation, message: nil),
+            .replyAll(conversation: conversation, message: nil)
+        ]
+
+        for type in types {
+            testee = makeViewModel(options: .init(fromType: type))
+            testee.selectedRecipients.send([Recipient(searchRecipient: .make())])
+            XCTAssertEqual(testee.includedMessages.count, 1)
+
+            // WHEN there is no text
+            // THEN
+            XCTAssertEqual(testee.sendButtonActive, false)
+
+            // WHEN there is a text
+            testee.bodyText = "some text"
+            // THEN
+            XCTAssertEqual(testee.sendButtonActive, true)
+        }
+    }
+
+    func test_body_whenMessageIsForwarded() {
+        setupForForward()
+        testee.selectedContext = RecipientContext(course: Course.make())
+
+        // WHEN there is no text
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Forwarded message]")
+
+        // WHEN there is only a file
+        mockInteractor.attachments.send([makeFile(isUploaded: true)])
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Forwarded message]")
+        XCTAssertEqual(mockInteractor.parameters?.attachmentIDs, ["42"])
+
+        // WHEN the app adds the signature
+        inboxSettingsInteractor.signature.send((true, "some signature"))
+        waitUntil(5) { !testee.bodyText.isEmpty }
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "[Forwarded message]\n\n---\nsome signature")
+
+        // WHEN there is a text
+        testee.bodyText = "some text"
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.body, "some text")
+    }
+
     func test_body_whenThereIsOnlyAFile_shouldNameTheFile() {
         testee.selectedContext = RecipientContext(course: Course.make())
         mockInteractor.attachments.send([makeFile(isUploaded: true)])

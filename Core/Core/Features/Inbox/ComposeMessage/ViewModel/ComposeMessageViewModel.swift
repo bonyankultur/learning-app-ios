@@ -45,8 +45,12 @@ final class ComposeMessageViewModel: ObservableObject {
     public let title = String(localized: "[No Subject]", bundle: .core)
     public var sendButtonActive: Bool {
         !recipients.isEmpty
-        && (hasText || !attachments.isEmpty)
+        && (hasText || !attachments.isEmpty || isForward)
         && attachments.allSatisfy { $0.isUploaded }
+    }
+    /// The forwarded message is the reason to write, so it needs no text of the person. A reply includes messages too, but it needs one.
+    private var isForward: Bool {
+        if case .forward = messageType { true } else { false }
     }
     /// The app puts the signature into the text by itself. So a text with only the signature is not written yet.
     private var hasText: Bool {
@@ -464,11 +468,14 @@ final class ComposeMessageViewModel: ObservableObject {
         let recipientIDs = Array(Set(recipients.flatMap { $0.ids }))
 
         // Canvas refuses a message without a text, also if it has a file, and spaces are no text for it. The button to send is active
-        // without a text only if there is a file.
+        // without a text only for a forwarded message or if there is a file.
         var body = bodyText
         if !hasText {
+            let content = isForward
+                ? String(localized: "[Forwarded message]", bundle: .core)
+                : String(localized: "[Attached file]", bundle: .core)
             let signature = bodyText.trimmed().nilIfEmpty
-            body = [String(localized: "[Attached file]", bundle: .core), signature].compactMap { $0 }.joined(separator: "\n\n")
+            body = [content, signature].compactMap { $0 }.joined(separator: "\n\n")
         }
         if !hiddenMessage.isEmpty {
             body += "\n\(hiddenMessage)"

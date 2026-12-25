@@ -2114,6 +2114,16 @@
         }
       }
     },
+    "[Forwarded message]" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[Vidarebefordrat meddelande]"
+          }
+        }
+      }
+    },
     "[No Subject]" : {
       "localizations" : {
         "ar" : {
