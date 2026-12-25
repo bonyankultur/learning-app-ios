@@ -93,7 +93,7 @@ class LoginAgainViewModel {
         if let wrongPerson, !wrongPerson.isEmpty {
             return String.localizedStringWithFormat(
                 String(localized: "You logged in as %1$@. Log in as %2$@ to continue.", bundle: .core),
-                wrongPerson,
+                wrongPerson.withoutFullStop,
                 owner
             )
         }

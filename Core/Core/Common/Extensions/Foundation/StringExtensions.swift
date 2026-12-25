@@ -188,6 +188,11 @@ extension String {
         return components.string ?? self
     }
 
+    /// For a name directly before the full stop of a sentence. "Hamza G." has one of its own, and two look like a fault.
+    public var withoutFullStop: String {
+        hasSuffix(".") ? String(dropLast()) : self
+    }
+
     public func replacingPathComponent(of value: String, with newValue: String) -> String {
         var components = components(separatedBy: "/")
         for i in components.indices where components[i] == value {
