@@ -87,6 +87,10 @@ public class PushNotificationsInteractor {
     }
 
     public func unsubscribeFromCanvasPushNotifications() {
+        if SchoolLogin.current?.hasPush == true {
+            // The next person on this phone must not read the notices of the one who has logged out.
+            notificationCenter.removeAllDeliveredNotifications()
+        }
         guard let deviceToken, let api else {
             return
         }
@@ -125,6 +129,9 @@ public class PushNotificationsInteractor {
                 } else {
                     return AppEnvironment.shared.reportError(error)
                 }
+            }
+            if let session = api.loginSession {
+                PushNoticeOwner.remember(channel: channelID, of: session)
             }
             api.makeRequest(GetNotificationDefaultsFlagRequest()) { data, _, error in
                 guard data == nil || error != nil else { return } // already set up defaults

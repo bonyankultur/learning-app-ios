@@ -31,7 +31,9 @@ public struct SchoolLogin {
     let color: UIColor
     let name: String
     /// Only a build that is signed for push can register for it. Without this, iOS shows an error to the person.
-    let hasPush: Bool
+    public let hasPush: Bool
+    /// While the school tests push, everybody is asked for permission at the first start after the login.
+    let isPushTest: Bool
 
     /// Pages and tools of the school. Without an address, the app shows no button for them.
     public let privacyURL: URL?
@@ -62,6 +64,7 @@ public struct SchoolLogin {
         self.privacyURL = (values?["privacy"] as? String).flatMap { URL(string: $0) }
         self.attendanceURL = (values?["attendance"] as? String).flatMap { URL(string: $0) }
         self.hasPush = values?["push"] as? Bool ?? false
+        self.isPushTest = values?["pushTest"] as? Bool ?? false
         self.name = Bundle.main.displayName
         self.client = APIVerifyClient(authorized: true, base_url: URL(string: "https://\(host)"), client_id: id, client_secret: secret)
     }

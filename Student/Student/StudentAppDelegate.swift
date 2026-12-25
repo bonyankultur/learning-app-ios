@@ -46,6 +46,9 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     }()
 
     private var shouldSetK5StudentView = false
+    /// A tapped push of another account: its page opens when that person's view is there.
+    private var openAfterLogin: (session: LoginSession, open: () -> Void)?
+    private var pushNoticeAddress: PushNoticeAddress?
     private var backgroundFileSubmissionAssembly: FileSubmissionAssembly?
 
     private var isLearnerDashboardEnabledOnInstance: Bool = false
@@ -77,6 +80,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         DocViewerViewController.setup(.studentPSPDFKitLicense)
         setupDefaultErrorHandling()
         PushNotificationsInteractor.shared.notificationCenter.delegate = self
+        PushPermission.shared.start { UIApplication.shared.registerForPushNotifications() }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         UITableView.setupDefaultSectionHeaderTopPadding()
         Appearance.update()
@@ -431,8 +435,7 @@ extension StudentAppDelegate {
         UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
             window.rootViewController = controller
         }, completion: { [weak self] _ in
-            self?.environment.startupDidComplete()
-            UIApplication.shared.registerForPushNotifications()
+            self?.startupDidFinish()
         })
     }
 
@@ -454,10 +457,20 @@ extension StudentAppDelegate {
             window.rootViewController = controller
         }, completion: { [weak self] _ in
             if isStartup {
-                self?.environment.startupDidComplete()
-                UIApplication.shared.registerForPushNotifications()
+                self?.startupDidFinish()
             }
         })
+    }
+
+    private func startupDidFinish() {
+        environment.startupDidComplete()
+        UIApplication.shared.registerForPushNotifications()
+        PushPermission.shared.ask(at: .start(environment.app ?? .student))
+        // The other account can fail to log in. Then the page must not open for the person who logs in instead.
+        if let waiting = openAfterLogin, waiting.session == environment.currentSession {
+            waiting.open()
+        }
+        openAfterLogin = nil
     }
 }
 
@@ -493,12 +506,77 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         if let url = response.notification.request.routeURL {
-            openURL(url, userInfo: [
+            let userInfo: [String: Any] = [
                 "forceRefresh": true,
                 "pushNotification": response.notification.request.content.userInfo["aps"] ?? [:]
-            ])
+            ]
+            let open: () -> Void = { [weak self] in
+                self?.openNotice(url, userInfo: userInfo)
+            }
+            switch owner(of: response) {
+            case .shownPerson: open()
+            case .otherAccount(let session): changeAccount(to: session, then: open)
+            case .notOnThisPhone: break
+            }
         }
         completionHandler()
+    }
+
+    private func openNotice(_ url: URL, userInfo: [String: Any]) {
+        guard SchoolLogin.current?.hasPush == true else {
+            openURL(url, userInfo: userInfo)
+            return
+        }
+        environment.performAfterStartup { [weak self] in
+            guard let self else { return }
+            let address = PushNoticeAddress(env: environment)
+            pushNoticeAddress = address
+            address.resolve(url) { [weak self] page in
+                guard let page else { return }
+                self?.openURL(page, userInfo: userInfo)
+            }
+        }
+    }
+
+    /// A tap on a push has started the app. It then starts with the account of that push, see StudentSceneDelegate.
+    func chooseAccount(for response: UNNotificationResponse) {
+        if case .otherAccount(let session) = owner(of: response) {
+            LoginSession.add(session.bumpLastUsedAt())
+        }
+    }
+
+    private func owner(of response: UNNotificationResponse) -> PushNoticeOwner {
+        let isLoginPage = window?.rootViewController is LoginNavigationController
+        return PushNoticeOwner(
+            userInfo: response.notification.request.content.userInfo,
+            shown: isLoginPage ? nil : environment.currentSession ?? .mostRecent
+        )
+    }
+
+    private func changeAccount(to session: LoginSession, then open: @escaping () -> Void) {
+        let change = { [weak self] in
+            guard let self, let window else { return }
+            analyticsHandler.endTracking()
+            prepareForNextPerson()
+            openAfterLogin = (session, open)
+            window.rootViewController?.dismiss(animated: false)
+            window.rootViewController = LoadingViewController.create()
+            userDidLogin(session: session.bumpLastUsedAt())
+        }
+        if window?.rootViewController is LoginNavigationController { return change() }
+
+        environment.performAfterStartup { [weak self] in
+            // A page on top can hold a text or a recording that is not sent yet.
+            guard let self, window?.rootViewController?.presentedViewController != nil else { return change() }
+            let alert = UIAlertController(
+                title: String(localized: "This notice belongs to another account", bundle: .core),
+                message: String(localized: "Do you want to change to \(session.userName)? Anything that you have not sent or saved is lost.", bundle: .core),
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel", bundle: .core), style: .cancel))
+            alert.addAction(UIAlertAction(title: String(localized: "Change account", bundle: .core), style: .default) { _ in change() })
+            environment.topViewController?.present(alert, animated: true)
+        }
     }
 }
 
@@ -592,14 +670,18 @@ extension StudentAppDelegate {
 
 extension StudentAppDelegate: LoginDelegate {
     func changeUser() {
+        prepareForNextPerson()
+        guard let window, window.isShowingLoginStartViewController == false else { return }
+        analyticsHandler.endTracking()
+        LoginViewModel().showLoginView(on: window, loginDelegate: self, app: .student)
+    }
+
+    private func prepareForNextPerson() {
         shouldSetK5StudentView = false
         environment.k5.userDidLogout()
         // The next person can have another role.
         environment.app = .student
         environment.router = academicRouter
-        guard let window, window.isShowingLoginStartViewController == false else { return }
-        analyticsHandler.endTracking()
-        LoginViewModel().showLoginView(on: window, loginDelegate: self, app: .student)
     }
 
     func stopActing() {

@@ -27,6 +27,10 @@ public class MockUserNotificationCenter: UserNotificationCenterProtocol {
     public var authError: Error?
     public var badgeCount: Int?
     public var mockBadgeError: (any Error)?
+    public var authorizationStatus = UNAuthorizationStatus.notDetermined
+    public private(set) var authorizationStatusCallsCount = 0
+    public private(set) var categories: Set<UNNotificationCategory> = []
+    public private(set) var removeAllDeliveredCallsCount = 0
     public weak var delegate: UNUserNotificationCenterDelegate?
 
     public private(set) var authorizationRequestOptions: UNAuthorizationOptions?
@@ -55,5 +59,18 @@ public class MockUserNotificationCenter: UserNotificationCenterProtocol {
     public func setBadgeCount(_ newBadgeCount: Int, withCompletionHandler completionHandler: (((any Error)?) -> Void)?) {
         badgeCount = newBadgeCount
         completionHandler?(mockBadgeError)
+    }
+
+    public func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        self.categories = categories
+    }
+
+    public func removeAllDeliveredNotifications() {
+        removeAllDeliveredCallsCount += 1
+    }
+
+    public func getAuthorizationStatus(completionHandler: @escaping (UNAuthorizationStatus) -> Void) {
+        authorizationStatusCallsCount += 1
+        completionHandler(authorizationStatus)
     }
 }

@@ -30,6 +30,10 @@ public protocol UserNotificationCenterProtocol: AnyObject {
     func getPendingNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void)
     func removePendingNotificationRequests(withIdentifiers identifiers: [String])
     func setBadgeCount(_ newBadgeCount: Int, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)?)
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
+    func removeAllDeliveredNotifications()
+    /// The settings of iOS cannot be made in a test, so only the one value that the app needs is here.
+    func getAuthorizationStatus(completionHandler: @escaping @Sendable (UNAuthorizationStatus) -> Void)
 }
 
 public enum NotificationCenterError: Error, Equatable {
@@ -80,4 +84,9 @@ public extension UserNotificationCenterProtocol {
     }
 }
 
-extension UNUserNotificationCenter: UserNotificationCenterProtocol {}
+extension UNUserNotificationCenter: UserNotificationCenterProtocol {
+
+    public func getAuthorizationStatus(completionHandler: @escaping @Sendable (UNAuthorizationStatus) -> Void) {
+        getNotificationSettings { completionHandler($0.authorizationStatus) }
+    }
+}

@@ -27,11 +27,11 @@ class PushNotificationRegistrationTests: CoreTestCase {
         super.tearDown()
     }
 
-    func test_registerForPushNotifications_shouldAskOnlyInAppWithPush() {
+    func test_registerForPushNotifications_shouldLookOnlyInAppWithPush_andNeverAsk() {
         // WHEN the app is not signed for push
         UIApplication.shared.registerForPushNotifications(notificationCenter: notificationCenter)
         // THEN
-        XCTAssertEqual(notificationCenter.authorizationRequestOptions, nil)
+        XCTAssertEqual(notificationCenter.authorizationStatusCallsCount, 0)
 
         // WHEN the app is signed for push
         UserDefaults.standard.set(
@@ -40,6 +40,7 @@ class PushNotificationRegistrationTests: CoreTestCase {
         )
         UIApplication.shared.registerForPushNotifications(notificationCenter: notificationCenter)
         // THEN
-        XCTAssertEqual(notificationCenter.authorizationRequestOptions, [.badge, .sound, .alert])
+        XCTAssertEqual(notificationCenter.authorizationStatusCallsCount, 1)
+        XCTAssertEqual(notificationCenter.authorizationRequestOptions, nil)
     }
 }

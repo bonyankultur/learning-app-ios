@@ -1,0 +1,174 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+import TestsFoundation
+import UserNotifications
+import XCTest
+
+final class PushPermissionTests: CoreTestCase {
+
+    private static let testData = (
+        suite: "PushPermissionTests",
+        firstDay: Date.make(year: 2025, month: 9, day: 15, hour: 10),
+        sameDay: Date.make(year: 2025, month: 9, day: 15, hour: 20),
+        nextDay: Date.make(year: 2025, month: 9, day: 16, hour: 8)
+    )
+    private lazy var testData = Self.testData
+
+    private var testee: PushPermission!
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        defaults = UserDefaults(suiteName: testData.suite)
+        testee = PushPermission(notificationCenter: notificationCenter, defaults: defaults)
+        setSchool(hasPush: true)
+        Clock.mockNow(testData.firstDay)
+    }
+
+    override func tearDown() {
+        Clock.reset()
+        UserDefaults.standard.removeObject(forKey: SchoolLogin.key)
+        defaults.removePersistentDomain(forName: testData.suite)
+        defaults = nil
+        testee = nil
+        super.tearDown()
+    }
+
+    // MARK: - Start
+
+    func test_start_shouldRegisterCategoriesOnlyInAppWithPush() {
+        // WHEN the app is not signed for push
+        setSchool(hasPush: false)
+        testee.start(register: {})
+        // THEN
+        XCTAssertEqual(notificationCenter.categories, [])
+
+        // WHEN the app is signed for push
+        setSchool(hasPush: true)
+        testee.start(register: {})
+        // THEN
+        XCTAssertEqual(notificationCenter.categories.count, PushNotice.allCases.count)
+    }
+
+    // MARK: - Moment
+
+    func test_shouldAsk_whenStudentHasHandedIn() {
+        XCTAssertEqual(shouldAsk(at: .handIn), true)
+    }
+
+    func test_shouldAsk_whenTeacherOrParentStartsApp_shouldWaitForNextDay() {
+        for app in [AppEnvironment.App.teacher, .parent] {
+            defaults.removePersistentDomain(forName: testData.suite)
+
+            Clock.mockNow(testData.firstDay)
+            XCTAssertEqual(shouldAsk(at: .start(app)), false)
+
+            Clock.mockNow(testData.sameDay)
+            XCTAssertEqual(shouldAsk(at: .start(app)), false)
+
+            Clock.mockNow(testData.nextDay)
+            XCTAssertEqual(shouldAsk(at: .start(app)), true)
+        }
+    }
+
+    func test_shouldAsk_whenStudentStartsApp_shouldBeFalse() {
+        XCTAssertEqual(shouldAsk(at: .start(.student)), false)
+
+        Clock.mockNow(testData.nextDay)
+        XCTAssertEqual(shouldAsk(at: .start(.student)), false)
+    }
+
+    func test_shouldAsk_whenSchoolTestsPush_shouldNotWaitForNextDay() {
+        setSchool(hasPush: true, isPushTest: true)
+
+        XCTAssertEqual(shouldAsk(at: .start(.teacher)), true)
+        XCTAssertEqual(shouldAsk(at: .start(.parent)), true)
+
+        // WHEN the person has answered
+        notificationCenter.authorizationStatus = .denied
+        // THEN
+        XCTAssertEqual(shouldAsk(at: .start(.parent)), false)
+    }
+
+    func test_ask_whenStudentStartsApp_shouldLookForAnswerOnlyInTest() {
+        testee.ask(at: .start(.student))
+        XCTAssertEqual(notificationCenter.authorizationStatusCallsCount, 0)
+
+        notificationCenter.authorizationStatus = .denied
+        setSchool(hasPush: true, isPushTest: true)
+        testee.ask(at: .start(.student))
+        XCTAssertEqual(notificationCenter.authorizationStatusCallsCount, 1)
+    }
+
+    func test_shouldAsk_whenPersonHasAnswered_shouldBeFalse() {
+        for status in [UNAuthorizationStatus.denied, .authorized, .provisional] {
+            notificationCenter.authorizationStatus = status
+            XCTAssertEqual(shouldAsk(at: .handIn), false)
+        }
+    }
+
+    func test_shouldAsk_whenAppIsNotSignedForPush_shouldBeFalseAndLeaveNoTrace() {
+        setSchool(hasPush: false)
+
+        XCTAssertEqual(shouldAsk(at: .handIn), false)
+        XCTAssertEqual(shouldAsk(at: .start(.parent)), false)
+        XCTAssertEqual(notificationCenter.authorizationStatusCallsCount, 0)
+        XCTAssertNil(defaults.object(forKey: PushPermission.firstDayKey))
+    }
+
+    // MARK: - System question
+
+    func test_askSystem_shouldRegisterPhoneOnlyAfterYes() {
+        let noRegistration = expectation(description: "not registered")
+        noRegistration.isInverted = true
+        testee.start { noRegistration.fulfill() }
+
+        // WHEN the person says no
+        notificationCenter.authorized = false
+        testee.askSystem()
+        // THEN
+        XCTAssertEqual(notificationCenter.authorizationRequestOptions, [.badge, .sound, .alert])
+        wait(for: [noRegistration], timeout: 0.1)
+
+        // WHEN the person says yes
+        let registration = expectation(description: "registered")
+        testee = PushPermission(notificationCenter: notificationCenter, defaults: defaults)
+        testee.start { registration.fulfill() }
+        notificationCenter.authorized = true
+        testee.askSystem()
+        // THEN
+        wait(for: [registration], timeout: 1)
+    }
+
+    // MARK: - Private helpers
+
+    private func shouldAsk(at moment: PushPermission.Moment) -> Bool? {
+        var result: Bool?
+        testee.shouldAsk(at: moment) { result = $0 }
+        return result
+    }
+
+    private func setSchool(hasPush: Bool, isPushTest: Bool = false) {
+        UserDefaults.standard.set(
+            ["host": "some.domain.com", "clientID": "some id", "clientSecret": "some secret", "push": hasPush, "pushTest": isPushTest],
+            forKey: SchoolLogin.key
+        )
+    }
+}

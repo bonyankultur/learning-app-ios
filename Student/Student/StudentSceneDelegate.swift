@@ -17,6 +17,7 @@
 //
 
 import UIKit
+import UserNotifications
 
 /// iOS 27 stops an app at its start if it was built with Xcode 27 and has no scene.
 /// The app has one window, and `StudentAppDelegate` owns it. This class only tells the app delegate what happens to it.
@@ -31,6 +32,9 @@ class StudentSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         // The system can take the scene away in the background and give it back later. The person then continues where they were.
         if window.rootViewController == nil {
+            if let response = connectionOptions.notificationResponse {
+                appDelegate.chooseAccount(for: response)
+            }
             appDelegate.showFirstScreen()
         } else {
             window.makeKeyAndVisible()

@@ -20,13 +20,14 @@ import UIKit
 
 public extension UIApplication {
 
+    /// Gets the phone its address for push, if the person has said yes before. It asks nothing: `PushPermission` does that.
     func registerForPushNotifications(
         notificationCenter: UserNotificationCenterProtocol = UNUserNotificationCenter.current()
     ) {
         guard !ProcessInfo.isUITest, SchoolLogin.current?.hasPush == true else { return }
 
-        notificationCenter.requestAuthorization(options: [.badge, .sound, .alert]) { granted, error in
-            guard granted, error == nil else { return }
+        notificationCenter.getAuthorizationStatus { status in
+            guard status == .authorized || status == .provisional else { return }
             #if !targetEnvironment(simulator) // Can't register on simulator
             Task { @MainActor in
                 self.registerForRemoteNotifications()

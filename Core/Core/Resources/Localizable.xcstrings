@@ -25348,6 +25348,26 @@
         }
       }
     },
+    "A student has commented on their assignment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En elev har kommenterat sin uppgift."
+          }
+        }
+      }
+    },
+    "A student has handed in an assignment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En elev har lämnat in en uppgift."
+          }
+        }
+      }
+    },
     "a teacher" : {
       "comment" : "Embedded in 'enrolled in any courses as %@'",
       "localizations" : {
@@ -71536,6 +71556,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隨意的問題或建議"
+          }
+        }
+      }
+    },
+    "Change account" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byt konto"
           }
         }
       }
@@ -127697,6 +127727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請勿給我發送任何訊息"
+          }
+        }
+      }
+    },
+    "Do you want to change to %@? Anything that you have not sent or saved is lost." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du byta till %@? Det som du inte har skickat eller sparat försvinner."
           }
         }
       }
@@ -187511,6 +187551,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "難以找到內容"
+          }
+        }
+      }
+    },
+    "Has assessed your assignment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Har bedömt din uppgift."
+          }
+        }
+      }
+    },
+    "Has commented on your assignment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Har kommenterat din uppgift."
+          }
+        }
+      }
+    },
+    "Has posted a new announcement." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Har lagt ut ett nytt meddelande."
+          }
+        }
+      }
+    },
+    "Has sent you a message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Har skickat ett meddelande till dig."
           }
         }
       }
@@ -371222,6 +371302,26 @@
         }
       }
     },
+    "There is a new announcement to read." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det finns ett nytt meddelande att läsa."
+          }
+        }
+      }
+    },
+    "There is a new result for your child." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ett nytt resultat finns för ditt barn."
+          }
+        }
+      }
+    },
     "There is no syllabus to display." : {
       "localizations" : {
         "ar" : {
@@ -381173,6 +381273,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此單元為空。"
+          }
+        }
+      }
+    },
+    "This notice belongs to another account" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notisen hör till ett annat konto"
           }
         }
       }
@@ -427432,6 +427542,36 @@
         }
       }
     },
+    "Would you like to follow your child's school work?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du följa ditt barns skolarbete?"
+          }
+        }
+      }
+    },
+    "Would you like to know when a student hands in?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du veta när en elev lämnar in?"
+          }
+        }
+      }
+    },
+    "Would you like to know when your teacher answers?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du veta när din lärare svarar?"
+          }
+        }
+      }
+    },
     "Write to the Teacher" : {
       "localizations" : {
         "sv" : {
@@ -430599,6 +430739,56 @@
         }
       }
     },
+    "You get a notice about hand-ins, comments and messages. A student's name is never shown in the notice." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du får en notis om inlämningar, kommentarer och meddelanden. Elevens namn visas aldrig i notisen."
+          }
+        }
+      }
+    },
+    "You get a notice about new results, assignments and messages. Your child's name and results are never shown in the notice." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du får en notis om nya resultat, uppgifter och meddelanden. Barnets namn och resultat visas aldrig i notisen."
+          }
+        }
+      }
+    },
+    "You get a notice when there is an answer. Your result is never shown in the notice." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du får en notis när det finns ett svar. Ditt resultat visas aldrig i notisen."
+          }
+        }
+      }
+    },
+    "You have a new assignment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har fått en ny uppgift."
+          }
+        }
+      }
+    },
+    "You have a new message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har fått ett nytt meddelande."
+          }
+        }
+      }
+    },
     "You have been invited" : {
       "localizations" : {
         "ar" : {
@@ -433740,6 +433930,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您已將其標示為完成。"
+          }
+        }
+      }
+    },
+    "Your assignment has a new comment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din uppgift har fått en ny kommentar."
+          }
+        }
+      }
+    },
+    "Your assignment has been assessed." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din uppgift är bedömd."
+          }
+        }
+      }
+    },
+    "Your child has a new assignment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditt barn har fått en ny uppgift."
+          }
+        }
+      }
+    },
+    "Your child's assignment has a new comment." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditt barns uppgift har fått en ny kommentar."
           }
         }
       }
