@@ -282,11 +282,16 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         let mediaSource = controller.pickerSource(for: url)
         let mediaType: MediaCommentType = uti.isAudio ? .audio : .video
         let objectID = file.objectID
+        if let assignment {
+            // Without it, the app would take the recording for a lost file at the next start.
+            file.context = .submission(courseID: assignment.courseID, assignmentID: assignment.id, comment: nil, attempt: assignment.upcomingAttempt)
+            try? uploadManager.viewContext.save()
+        }
         env.router.dismiss(controller) { [weak self] in
-            self?.submitMediaType(mediaType, source: mediaSource, url: url, callback: { [weak self] error in
+            self?.submitMediaType(mediaType, source: mediaSource, url: url, handedIn: { [weak self] in
                 guard let self else { return }
                 guard let file = try? uploadManager.viewContext.existingObject(with: objectID) as? File else { return }
-                uploadManager.complete(file: file, error: error)
+                uploadManager.cancel(file: file)
             })
         }
     }
@@ -314,7 +319,9 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
 
 extension SubmissionButtonPresenter {
 
-    func submitMediaType(_ type: MediaCommentType, source: FilePickerSource?, url: URL, callback: @escaping (Error?) -> Void = { _ in }) {
+    /// - parameters:
+    ///   - handedIn: Called when the server has the recording.
+    func submitMediaType(_ type: MediaCommentType, source: FilePickerSource?, url: URL, handedIn: @escaping () -> Void = {}) {
         guard let assignment = assignment, let userID = assignment.submission?.userID else { return }
         let env = self.env
         SchoolTelemetry.handInStarted(.recording)
@@ -323,7 +330,7 @@ extension SubmissionButtonPresenter {
         let reportError = { [weak self] (error: Error) in
             let failure = UIAlertController(title: String(localized: "Submission Failed", bundle: .student), message: error.localizedDescription, preferredStyle: .alert)
             failure.addAction(UIAlertAction(title: String(localized: "Retry", bundle: .student), style: .default) { _ in
-                self?.submitMediaType(type, source: source, url: url, callback: callback)
+                self?.submitMediaType(type, source: source, url: url, handedIn: handedIn)
             })
             failure.addAction(UIAlertAction(title: String(localized: "Cancel", bundle: .student), style: .cancel))
             self?.show(failure)
@@ -339,6 +346,7 @@ extension SubmissionButtonPresenter {
         let doneUploading = { [weak self] (error: Error?) in
             performUIUpdate { self?.env.router.dismiss(uploading) {
                 if let error = error { return reportError(error) }
+                handedIn()
                 reportSuccess()
             } }
         }

@@ -59,12 +59,14 @@ final class RecordingFileTests: CoreTestCase {
     // MARK: - Recorded comment
 
     func test_addRecordedComment_shouldAddOneNamedFileToANewBatch() throws {
-        let batchID = try environment.uploadManager.addRecordedComment(type: .audio, url: makeRecording())
+        let context = FileUploadContext.submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: 4)
+        let batchID = try environment.uploadManager.addRecordedComment(type: .audio, url: makeRecording(), context: context)
 
         let files = environment.uploadManager.subscribe(batchID: batchID) {}
         files.refresh()
         XCTAssertEqual(files.count, 1)
         XCTAssertEqual(files.first?.filename, "Audio.m4a")
+        XCTAssertEqual(files.first?.context, context)
     }
 
     // MARK: - Private helpers

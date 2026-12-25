@@ -68,10 +68,15 @@ extension MediaCommentType {
 public extension UploadManager {
 
     /// Puts a recorded comment in a batch of its own, ready for `UploadFileComment`.
+    /// - parameters:
+    ///   - context: The comment that the recording belongs to.
     /// - returns: The ID of the batch.
-    func addRecordedComment(type: MediaCommentType, url: URL) throws -> String {
+    func addRecordedComment(type: MediaCommentType, url: URL, context: FileUploadContext) throws -> String {
         let batchID = UUID.string
-        try add(url: RecordingFile.rename(url, to: type.fileName), batchID: batchID)
+        let file = try add(url: RecordingFile.rename(url, to: type.fileName), batchID: batchID)
+        // Without it, the app would take the recording for a lost file if it ends before the upload starts.
+        file.context = context
+        try viewContext.save()
         return batchID
     }
 }
