@@ -224,6 +224,49 @@ class TokenRefreshInteractorTests: CoreTestCase {
         XCTAssertEqual(login.session, otherAccount)
     }
 
+    func test_mark_whenServerHasEndedTheLogin_shouldBeThereBeforeTheQuestionIsAnswered() {
+        let loginAgainViewModel = askWithRealQuestion()
+        AppEnvironment.shared.currentSession = expiredSession
+
+        // WHEN
+        _ = failRefresh()
+        // THEN
+        XCTAssertEqual(testee.isTokenRefreshInProgress(), true)
+        XCTAssertEqual(savedMark(of: expiredSession), true)
+        XCTAssertEqual(savedMark(of: otherAccount), nil)
+
+        // WHEN the person logs in
+        loginAgainViewModel.mockResultPublisher.send(refreshedSession)
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() }
+        // THEN
+        XCTAssertEqual(savedMark(of: expiredSession), nil)
+    }
+
+    func test_mark_whenAccountIsNotOnTheScreen_shouldBeThere() {
+        _ = askWithRealQuestion()
+        AppEnvironment.shared.currentSession = otherAccount
+
+        _ = failRefresh()
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() }
+
+        XCTAssertEqual(savedMark(of: expiredSession), true)
+        XCTAssertEqual(savedMark(of: otherAccount), nil)
+    }
+
+    func test_mark_whenRenewalFailsForAnotherReason_shouldNotBeThere() {
+        _ = askWithRealQuestion()
+
+        startRefresh()
+        mockAccessTokenRefreshInteractor.mockResultPublisher.send(completion: .failure(.unknownError))
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() }
+
+        XCTAssertEqual(savedMark(of: expiredSession), nil)
+    }
+
+    private func savedMark(of account: LoginSession) -> Bool? {
+        LoginSession.sessions.first { $0 == account }?.needsLogin
+    }
+
     private let otherAccount = LoginSession.mock(accessToken: "token 1", refreshToken: "refresh token 1", userID: "id 1")
 
     private func askWithRealQuestion() -> LoginAgainViewModelMock {

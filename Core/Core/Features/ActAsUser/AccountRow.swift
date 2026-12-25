@@ -19,6 +19,9 @@
 import SwiftUI
 
 /// One person in a list of accounts: the picture and the name. "Change user" and the start page show the same row.
+///
+/// If the server has ended the login of this person, a quiet line says it. The app asks only the person on the screen to log in again,
+/// so for all others this line is the only sign.
 public struct AccountRow<Trailing: View>: View {
 
     let session: LoginSession
@@ -32,16 +35,33 @@ public struct AccountRow<Trailing: View>: View {
     public var body: some View {
         HStack(spacing: 12) {
             Avatar(name: session.userName, url: session.userAvatarURL, size: 40)
-            Text(session.userName)
-                .font(.semibold16)
-                .foregroundStyle(Color.textDarkest)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(session.userName)
+                    .font(.semibold16)
+                    .foregroundStyle(Color.textDarkest)
+                if let loginLine {
+                    Text(loginLine)
+                        .font(.regular13)
+                        .foregroundStyle(Color.textDark)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(spokenText))
             trailing()
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
+    }
+
+    var loginLine: String? {
+        session.needsLogin == true ? String(localized: "Log In Again", bundle: .core) : nil
+    }
+
+    var spokenText: String {
+        [session.userName, loginLine].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

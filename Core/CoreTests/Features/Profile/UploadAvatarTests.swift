@@ -110,8 +110,10 @@ class UploadAvatarTests: CoreTestCase {
         api.mock(PostFileUploadRequest(fileURL: url, target: .make()), value: .make())
         api.mock(GetFileRequest(context: .currentUser, fileID: "1", include: [.avatar]), value: .make(avatar: .init(token: "t")))
         api.mock(PutUserAvatarRequest(token: "t"), value: .make(avatar_url: url))
+        environment.currentSession = .make(needsLogin: true)
         XCTAssertEqual(try result().get(), url)
         XCTAssertEqual(environment.currentSession?.userAvatarURL, url)
+        XCTAssertEqual(environment.currentSession?.needsLogin, true)
 
         XCTAssertNoThrow(UploadAvatar(url: url).callback(.success(url)))
         XCTAssertNoThrow(UploadAvatar(url: url).callback(.failure(error)))
