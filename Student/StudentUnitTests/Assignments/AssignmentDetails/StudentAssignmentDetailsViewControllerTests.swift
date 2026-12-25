@@ -416,6 +416,27 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         XCTAssertTrue(viewController.gradedView!.isHidden)
     }
 
+    func testGraded_RestrictQuantitativeData_On_whenNewSubmissionHasFailed_shouldShowOnlyTheFailure() {
+        setupFileForSubmittedLabel(uploadError: "error", apiAssignment: .make(
+            course_id: ID(courseID),
+            id: ID(assignmentID),
+            score_statistics: .init(mean: 7, min: 6, max: 9),
+            submission: .make(grade: "", score: 0.93, submission_type: .online_upload, workflow_state: .graded)
+        ))
+        api.mock(
+            viewController.presenter!.courses,
+            value: .make(id: ID(courseID), settings: .make(restrict_quantitative_data: true))
+        )
+        load()
+        drainMainQueue()
+
+        XCTAssertEqual(viewController.gradeSection?.isHidden, false)
+        XCTAssertEqual(viewController.submittedView?.isHidden, false)
+        XCTAssertEqual(viewController.submittedLabel?.text, "Your new submission did not arrive")
+        XCTAssertEqual(viewController.gradedView?.isHidden, true)
+        XCTAssertEqual(viewController.gradeStatisticGraphView?.isHidden, true)
+    }
+
     func testGraded_RestrictQuantitativeData_On() {
         let course = APICourse.make(
             id: ID(courseID),
