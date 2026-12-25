@@ -27,10 +27,16 @@ extension AUI {
 
         private let text: Text?
         private let reload: (() -> Void)?
+        private let reportsError: Bool
+        private let file: StaticString
 
-        public init(_ text: Text?, reload: (() -> Void)? = nil) {
+        /// - Parameters:
+        ///   - reportsError: The school hears of each error that a person sees. False if the caller tells it with a better name.
+        public init(_ text: Text?, reload: (() -> Void)? = nil, reportsError: Bool = true, file: StaticString = #fileID) {
             self.text = text
             self.reload = reload
+            self.reportsError = reportsError
+            self.file = file
         }
 
         public var body: some View {
@@ -54,6 +60,10 @@ extension AUI {
                 }
             }
             .paddingStyle(.horizontal, .standard)
+            .onAppear {
+                // Only a screen that could not load has a button to load again.
+                if reload != nil, reportsError { SchoolTelemetry.seen(.screen, file: file) }
+            }
         }
     }
 }

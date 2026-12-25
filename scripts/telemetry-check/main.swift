@@ -120,6 +120,7 @@ expect(S.source("Core/PageEditorView.swift"), "PageEditorView")
 expect(S.source("Core/AnnasDiary.swift"), nil)
 expect(S.pushKind(route: "/courses/4711/assignments/12/submissions/3"), "submission")
 expect(S.pushKind(route: "/anna"), "other")
+expect(allowed("screen.failed", ["step": "attendance login", "source": "AttendanceViewModel", "code": "HTTP 500"], as: .error), "code=HTTP 500 source=AttendanceViewModel step=attendance login")
 expect(S.length(seconds: 29).name + " " + S.size(bytes: 47_114_711), "5 to 30 10 to 100 MB")
 
 // Lines, numbers and profiles come from the testers only. Pictures of the screen: only for the adults who test, and only on an iOS that the proof ran on.

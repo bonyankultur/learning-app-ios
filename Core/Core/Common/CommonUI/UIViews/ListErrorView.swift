@@ -25,8 +25,7 @@ public class ListErrorView: UIView {
     public override var isHidden: Bool {
         didSet {
             guard oldValue, !isHidden else { return }
-            let screen = sequence(first: self as UIResponder, next: \.next).first { $0 is UIViewController }
-            SchoolTelemetry.seen(.screen, on: screen)
+            reportFailedPage()
         }
     }
 
@@ -44,5 +43,14 @@ public class ListErrorView: UIView {
         loadFromXib()
         retryButton.setTitle(String(localized: "Load Again", bundle: .core), for: .normal)
         retryButton.layer.borderColor = UIColor.borderDark.cgColor
+    }
+}
+
+extension UIView {
+
+    /// Tells the school that a person saw a page that could not load. The name of the page is the place.
+    func reportFailedPage() {
+        let page = sequence(first: self as UIResponder, next: \.next).first { $0 is UIViewController }
+        SchoolTelemetry.seen(.screen, on: page)
     }
 }

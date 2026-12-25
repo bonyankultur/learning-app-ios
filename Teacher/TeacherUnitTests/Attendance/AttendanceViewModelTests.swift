@@ -337,6 +337,21 @@ final class AttendanceViewModelTests: TeacherTestCase {
         assertLastError(step: "attendance right", code: "HTTP 403", source: "AttendanceViewModel")
     }
 
+    func test_telemetry_whenTheToolDoesNotOpen_shouldReportTheStepWithoutTheRequest() {
+        session.finishOpening(.failure(.failed))
+        api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_42"]), value: [])
+
+        testee.viewDidAppear()
+        waitUntil(5, shouldFail: true) { testee.state == .failed }
+
+        XCTAssertEqual(receiver.errors.count, 1)
+        let fields = receiver.errors.last?.fields ?? [:]
+        XCTAssertEqual(fields["step"]?.hasPrefix("attendance "), true)
+        XCTAssertNotEqual(fields["step"], "attendance list")
+        XCTAssertEqual(fields["request"], nil)
+        XCTAssertEqual(fields["method"], nil)
+    }
+
     func test_telemetry_whenAMarkIsNotSaved_shouldReportItOnce() {
         appear()
         mock("/statuses/91", method: "PUT", data: nil, code: 500)

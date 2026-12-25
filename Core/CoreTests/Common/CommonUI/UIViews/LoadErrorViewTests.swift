@@ -48,6 +48,25 @@ final class LoadErrorViewTests: CoreTestCase {
         XCTAssertEqual(retryCount, 1)
     }
 
+    // MARK: - Telemetry
+
+    func test_update_whenShownTwice_shouldReportTheFailedPageOnce() {
+        let receiver = TelemetryReceiverMock()
+        SchoolTelemetry.receiver = receiver
+        SchoolTelemetry.forgetWhatHappened()
+        defer {
+            SchoolTelemetry.receiver = nil
+            SchoolTelemetry.forgetWhatHappened()
+        }
+        let page = UIView()
+
+        LoadErrorView.update(in: page, isShown: false) {}
+        LoadErrorView.update(in: page, isShown: true) {}
+        LoadErrorView.update(in: page, isShown: true) {}
+
+        XCTAssertEqual(receiver.errors.map(\.name), ["screen.failed"])
+    }
+
     // MARK: - Store
 
     func test_hasOnlyError_whenDataIsSaved_shouldBeFalse() {

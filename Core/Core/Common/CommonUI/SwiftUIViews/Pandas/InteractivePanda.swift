@@ -47,7 +47,7 @@ public struct InteractivePanda: View {
     }
 
     public var body: some View {
-        AUI.StateMessage(title ?? subtitle, reload: reload)
+        AUI.StateMessage(title ?? subtitle, reload: reload, reportsError: false)
             .onAppear { if isError { SchoolTelemetry.seen(.screen) } }
     }
 }

@@ -350,10 +350,15 @@ extension TelemetryScrubber {
 
     /// The files and screens in the code that show errors.
     private static let knownSources: Set<String> = Set("""
-        AddStudentController AnnouncementListViewController ArcSubmissionViewController AssignmentEditorView \
+        AccountNotificationDetailsViewController ActivityStreamViewController AddStudentController \
+        AnnouncementListViewController ArcSubmissionViewController AssignmentAssigneePicker AssignmentEditorView \
+        AssignmentListScreen ContextCardView GroupContextCardView ProfileSettingsViewController SubmissionBreakdownView \
+        TeacherSubmissionBreakdownView \
         AssignmentRemindersViewModel AttendanceRowViewModel AttendanceViewModel AudioPickerViewModel \
-        AudioPlayerViewController AudioRecorderViewController CalendarEventDetailsScreen CalendarToDoDetailsScreen ComposeMessageViewModel \
-        ConferenceListViewController CoreWebViewContentErrorView CourseInvitationCardView CourseListViewController \
+        AudioPlayerViewController AudioRecorderViewController CalendarEventDetailsScreen \
+        CalendarEventDetailsViewController CalendarToDoDetailsScreen ComposeMessageViewModel \
+        ConferenceListViewController CoreWebViewContentErrorView CourseDetailsViewController \
+        CourseInvitationCardView CourseListViewController \
         CourseNavigationViewController CustomizeCourseView DashboardViewController DiscussionDetailsViewController \
         DiscussionListViewController DiscussionReplyViewController EditCalendarEventScreen EditCalendarToDoScreen \
         FileDetailsViewController FileEditorView FileListViewController FilePickerViewController \
@@ -362,11 +367,12 @@ extension TelemetryScrubber {
         ModuleFilePermissionEditorView ModuleItemDetailsViewController ModuleListViewController \
         NotificationCategoriesViewController ObserverAlertListViewController PDFViewerViewController \
         PageDetailsViewController PageEditorView PageListViewController PairWithObserverViewController \
+        ParentAssignmentDetailsViewController \
         ParentSubmissionViewController ParentSubmissionViewModel PeopleListViewController PlannerListViewController \
         PostGradesViewController PrivacySettingsViewModel QuizListViewController RubricViewController RubricsViewModel \
         SideMenuHeaderView SpeedGraderSubmissionGradesView StudentAssignmentDetailsViewController \
         StudentDetailsViewController StudentListViewController SubmissionCommentListView \
-        SubmissionCommentsViewController SubmissionDetailsViewController SyllabusEditorView \
+        SubmissionCommentsViewController SubmissionDetailsViewController SyllabusEditorView SyllabusViewController \
         TeacherQuizEditorView TeacherQuizEditorViewModelLive TextSubmissionViewController ToDoWidgetListViewModel \
         TodoListViewController TodoListViewModel UrlSubmissionViewController
         """.split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init))

@@ -178,7 +178,7 @@ private final class ErrorScreen: ErrorViewController {
     func showAlert(title: String?, message: String?) {}
 }
 
-private final class TelemetryReceiverMock: TelemetryReceiver {
+final class TelemetryReceiverMock: TelemetryReceiver {
     var errors: [(name: String, fields: [String: String])] = []
     var lines: [(name: String, fields: [String: String])] = []
     var numbers: [(name: String, number: Double?, fields: [String: String])] = []

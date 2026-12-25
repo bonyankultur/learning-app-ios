@@ -35,6 +35,7 @@ public final class LoadErrorView: UIView {
             return
         }
         guard current == nil else { return }
+        view.reportFailedPage()
 
         // In a scroll view, the edges are those of its content. The error belongs to the part that is on the screen.
         let frame = area == nil ? (view as? UIScrollView)?.frameLayoutGuide : nil
@@ -56,7 +57,7 @@ public final class LoadErrorView: UIView {
         backgroundColor = .backgroundLightest
 
         let content = UIHostingConfiguration {
-            AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: { [weak self] in self?.didTapRetry() })
+            AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: { [weak self] in self?.didTapRetry() }, reportsError: false)
         }
         .margins(.all, 0)
         .makeContentView()

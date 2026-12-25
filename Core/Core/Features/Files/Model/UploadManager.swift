@@ -463,7 +463,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             files.forEach { $0.uploadError = error.localizedDescription }
         }
         // This saves the other files too, and sends one notice for all of them.
-        complete(file: submittedFile, error: error)
+        complete(file: submittedFile, error: error, step: .submission)
     }
 
     private func announceFileUploadStatus(
