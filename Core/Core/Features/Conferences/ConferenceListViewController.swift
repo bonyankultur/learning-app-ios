@@ -179,7 +179,7 @@ class ConferenceListCell: UITableViewCell {
     func update(_ conference: Conference?, color: UIColor?) {
         backgroundColor = .backgroundLightest
         iconView.icon = .conferences
-        if Bundle.main.isTeacherApp {
+        if AppEnvironment.shared.app == .teacher {
             iconView.state = conference?.isConcluded == true ? .unpublished : .published
         }
         titleLabel.setText(conference?.title, style: .textCellTitle)

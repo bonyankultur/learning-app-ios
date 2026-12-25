@@ -41,6 +41,30 @@ class AnnouncementListViewControllerTests: CoreTestCase {
         super.tearDown()
     }
 
+    func testPublishedMarkIsForTeachersOnly() {
+        api.mock(GetCourse(courseID: "1"), value: .make(enrollments: [
+            .make(id: nil, enrollment_state: .active, type: "TeacherEnrollment", user_id: environment.currentSession?.userID ?? "12")
+        ]))
+        api.mock(controller.topics, value: [ .make(html_url: URL(string: "/courses/1/announcements/2"), id: "2", title: "some title") ])
+        controller.view.layoutIfNeeded()
+        controller.viewWillAppear(false)
+        let firstCell: () -> AnnouncementListCell? = { [controller] in
+            controller.tableView.reloadData()
+            controller.tableView.layoutIfNeeded()
+            return controller.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? AnnouncementListCell
+        }
+
+        // WHEN
+        environment.app = .teacher
+        // THEN
+        XCTAssertEqual(firstCell()?.iconImageView.statusIconView.isHidden, false)
+
+        // WHEN the next person on the phone is a student
+        environment.app = .student
+        // THEN
+        XCTAssertEqual(firstCell()?.iconImageView.statusIconView.isHidden, true)
+    }
+
     func testCourseAnnouncements() {
         api.mock(GetCourse(courseID: "1"), value: .make(enrollments: [
             .make(

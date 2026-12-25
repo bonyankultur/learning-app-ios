@@ -37,7 +37,6 @@ class ModuleListViewControllerTests: CoreTestCase {
 
     override func setUp() {
         super.setUp()
-        PublishedIconView.isAutohideEnabled = false
         api.mock(viewController.courses, value: .make(id: "1", name: "Course 1", default_view: .modules))
         api.mock(viewController.tabs, value: [.make(id: "modules")])
         UIView.setAnimationsEnabled(false)

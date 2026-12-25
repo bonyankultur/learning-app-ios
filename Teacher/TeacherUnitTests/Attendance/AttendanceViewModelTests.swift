@@ -132,6 +132,22 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.subtitle.hasPrefix("group 2 · "), true)
     }
 
+    func test_selectDate_whenOldAnswerComesLate_shouldKeepTheListOfTheChosenDay() {
+        let oldList = mockList(section: "14", [.make(id: "91", studentID: "1", attendance: .present)])
+        mockList(section: "14", day: "2026-10-04", [.make(id: "92", studentID: "1", attendance: .late)])
+        oldList.suspend()
+        testee.viewDidAppear()
+        waitUntil(5, shouldFail: true) { !oldList.queue.isEmpty }
+
+        testee.select(testData.yesterday)
+        drainMainQueue()
+        oldList.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(testee.date, testData.yesterday)
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.late])
+    }
+
     func test_didBecomeActive_onTheNextDay() {
         mockList(section: "14", day: "2026-10-06", [.make(id: nil, studentID: "1")])
         appear()
@@ -286,7 +302,8 @@ final class AttendanceViewModelTests: TeacherTestCase {
         "/statuses?section_id=\(section)&class_date=\(day)"
     }
 
-    private func mockList(section: String, day: String = "2026-10-05", _ statuses: [Status]) {
+    @discardableResult
+    private func mockList(section: String, day: String = "2026-10-05", _ statuses: [Status]) -> APIMock {
         mock(listPath(section: section, day: day), data: encoded(statuses))
     }
 
@@ -296,9 +313,10 @@ final class AttendanceViewModelTests: TeacherTestCase {
         return request
     }
 
-    private func mock(_ path: String, method: String = "GET", data: Data?, code: Int = 200) {
+    @discardableResult
+    private func mock(_ path: String, method: String = "GET", data: Data?, code: Int = 200) -> APIMock {
         let request = request(path, method: method)
-        api.mock(request, data: data, response: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil))
+        return api.mock(request, data: data, response: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil))
     }
 
     private func encoded<T: Encodable>(_ value: T) -> Data? {

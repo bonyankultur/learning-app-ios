@@ -19,7 +19,8 @@
 import UIKit
 
 public class PublishedIconView: UIImageView {
-    static var isAutohideEnabled = !Bundle.main.isTeacherApp
+    /// Only a teacher sees what the students can see. It is asked each time, because the next person in this one app can have another role.
+    static var isAutohideEnabled: Bool { AppEnvironment.shared.app != .teacher }
 
     public override func awakeFromNib() {
         super.awakeFromNib()

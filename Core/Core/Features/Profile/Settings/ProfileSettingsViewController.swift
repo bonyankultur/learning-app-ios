@@ -643,7 +643,7 @@ private enum LandingPage: String, OptionItemIdentifiable {
     var name: String {
         switch self {
         case .dashboard:
-            if Bundle.main.isTeacherApp {
+            if AppEnvironment.shared.app == .teacher {
                 return String(localized: "Courses", bundle: .core)
             }
             return String(localized: "Dashboard", bundle: .core)
@@ -658,9 +658,9 @@ private enum LandingPage: String, OptionItemIdentifiable {
         }
     }
 
-    static var appCases: [LandingPage] = {
-        return Bundle.main.isTeacherApp
+    static var appCases: [LandingPage] {
+        AppEnvironment.shared.app == .teacher
             ? [ .dashboard, .todo, .inbox ]
             : [ .dashboard, .calendar, .todo, .notifications, .inbox ]
-    }()
+    }
 }

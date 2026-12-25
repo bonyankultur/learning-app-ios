@@ -39,6 +39,7 @@ public enum UserAgent: CustomStringConvertible {
         let version = UIDevice.current.systemVersion
         switch self {
         case .default:
+            // This names the program and not the role of the person, so it does not change with `AppEnvironment.app`.
             let product = productNameForBundle(Bundle.main.bundleIdentifier)
             let shortVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? ""
             let bundleVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") ?? ""
