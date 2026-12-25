@@ -48,29 +48,32 @@ class RouterTests: CoreTestCase {
         }
     }
 
-    func test_message_whenItIsChildView_shouldOpenNothing() {
+    func test_message_whenItIsChildView_shouldOpenButNotANewOne() {
         var fallbacks = 0
         let testee = Router(routes: [
+            RouteHandler("/conversations/compose") { _, _, _ in UIViewController() },
             RouteHandler("/conversations/:conversationID") { _, _, _ in UIViewController() }
         ]) { _, _, _, _ in fallbacks += 1 }
         let page = MockViewController()
 
         // WHEN
         environment.currentSession = currentSession.childView(of: .make(id: "42"))
-        testee.route(to: "/conversations/1", from: page)
-        testee.route(to: "/inbox", from: page)
+        testee.route(to: "/conversations/compose?a=b", from: page)
         // THEN
         XCTAssertNil(page.shown)
-        XCTAssertNil(testee.match("/conversations/1"))
+        XCTAssertNil(testee.match("/conversations/compose"))
         XCTAssertEqual(fallbacks, 0)
-        XCTAssertEqual(page.snackBarOnScreen().visibleSnack, "Your messages are in your own account.")
 
-        // WHEN the person has an own login
-        environment.currentSession = currentSession
+        // WHEN
         testee.route(to: "/conversations/1", from: page)
         // THEN
         XCTAssertNotNil(page.shown)
         XCTAssertNotNil(testee.match("/conversations/1"))
+
+        // WHEN the person has an own login
+        environment.currentSession = currentSession
+        // THEN
+        XCTAssertNotNil(testee.match("/conversations/compose"))
     }
 
     func testRouter() {

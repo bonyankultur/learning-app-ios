@@ -29,6 +29,8 @@ class MessageDetailsViewModel: ObservableObject {
     @Published public private(set) var isReplyButtonVisible: Bool = false
     @Published public private(set) var isStudentAccessRestricted: Bool = false
     public let allowArchive: Bool
+    /// True in the child's view. It has no buttons to answer, forward, delete or archive a message.
+    let isReadOnly: Bool
 
     public let snackBarViewModel = SnackBarViewModel()
 
@@ -62,6 +64,7 @@ class MessageDetailsViewModel: ObservableObject {
         self.studentAccessInteractor = studentAccessInteractor
         self.myID = myID
         self.allowArchive = allowArchive
+        self.isReadOnly = env.sessionOfNewPage?.canWriteMessages == false
         self.env = env
 
         setupOutputBindings()
@@ -266,7 +269,7 @@ class MessageDetailsViewModel: ObservableObject {
 
         interactor.conversation
             .map { [weak self] in
-                self?.isReplyButtonVisible = !($0.first?.cannotReply ?? false)
+                self?.isReplyButtonVisible = self?.isReadOnly == false && !($0.first?.cannotReply ?? false)
                 return $0
             }
             .assign(to: &$conversations)

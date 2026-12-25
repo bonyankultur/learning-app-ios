@@ -24,8 +24,8 @@ extension LoginSession {
 
     public var isChildView: Bool { actAsUserID != nil && !isFakeStudent }
 
-    /// The server lets nobody read or write messages for someone else. So the child's view has no page for them, and no button to one.
-    public var hasMessages: Bool { !isChildView }
+    /// The child's view shows the messages, but nobody writes there in the name of the child: it has no page and no button for that.
+    public var canWriteMessages: Bool { !isChildView }
 
     /// - parameters:
     ///   - path: With or without a query.
@@ -33,11 +33,10 @@ extension LoginSession {
         var places = path.split(separator: "?").first?.split(separator: "/") ?? []
         // The router leaves these out too.
         if places.starts(with: ["api", "v1"]) { places.removeFirst(2) }
-        return hasMessages || (places.first != "conversations" && places.first != "inbox")
+        guard !canWriteMessages, places.first == "conversations", places.count > 1 else { return true }
+        // The settings are only for the signature below a new message.
+        return !["compose", "new_message", "settings"].contains(places[1])
     }
-
-    /// For a person who taps a link to a message in the child's view.
-    public static var messagesAreInOwnAccount: String { String(localized: "Your messages are in your own account.", bundle: .core) }
 
     /// The parent's own login on this phone.
     public func original(in sessions: Set<LoginSession> = LoginSession.sessions) -> LoginSession? {

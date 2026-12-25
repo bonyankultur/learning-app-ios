@@ -197,10 +197,8 @@ open class Router {
         DeveloperMenuViewController.recordRouteInHistory(url.url?.absoluteString)
         #endif
 
-        // A link to a message in the child's view opens nothing, and also not the browser.
-        if AppEnvironment.shared.sessionOnScreen?.canOpenPage(at: url.path) == false {
-            return from.snackBarOnScreen().showSnack(LoginSession.messagesAreInOwnAccount, swallowDuplicatedSnacks: true)
-        }
+        // A link to a new message in the child's view opens nothing, and also not the browser.
+        if AppEnvironment.shared.sessionOnScreen?.canOpenPage(at: url.path) == false { return }
 
         // block disabled course tab urls
         if env.app == .student,

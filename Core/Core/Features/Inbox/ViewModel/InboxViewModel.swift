@@ -45,9 +45,9 @@ public class InboxViewModel: ObservableObject {
     @Published public var selectedMessageId: String?
     public let snackBarViewModel = SnackBarViewModel()
     public let scopes = InboxMessageScope.allCases
-    public let emptyState = (scene: SpacePanda() as PandaScene,
-                             title: String(localized: "No Messages", bundle: .core),
-                             text: String(localized: "Tap the \"+\" to create a new conversation", bundle: .core))
+    public let emptyState: (scene: PandaScene, title: String, text: String)
+    /// True in the child's view. It shows the messages, but it has no buttons to write, delete or archive one, and no drafts.
+    let isReadOnly: Bool
 
     public let errorState = (scene: NoResultsPanda() as PandaScene,
                              title: String(localized: "Could Not Load", bundle: .core),
@@ -102,7 +102,15 @@ public class InboxViewModel: ObservableObject {
         draftStore: MessageDraftStore
     ) {
         self.draftStore = draftStore
-        self.session = env.sessionOfNewPage
+        let session = env.sessionOfNewPage
+        let isReadOnly = session?.canWriteMessages == false
+        self.session = session
+        self.isReadOnly = isReadOnly
+        self.emptyState = (
+            scene: SpacePanda(),
+            title: String(localized: "No Messages", bundle: .core),
+            text: isReadOnly ? "" : String(localized: "Tap the \"+\" to create a new conversation", bundle: .core)
+        )
         self.messageInteractor = messageInteractor
         self.favouriteInteractor = favouriteInteractor
         self.inboxSettingsInteractor = inboxSettingsInteractor
@@ -119,6 +127,7 @@ public class InboxViewModel: ObservableObject {
     // MARK: - Drafts
 
     private func bindDrafts() {
+        guard !isReadOnly else { return }
         if let session { draftStore.removeUnfinished(of: session) }
         showDrafts()
         NotificationCenter.default

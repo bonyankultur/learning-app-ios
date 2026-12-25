@@ -37,24 +37,27 @@ final class StudentTabBarControllerTests: StudentTestCase {
         XCTAssertEqual(identifiers(of: testee).contains(Self.messages), true)
     }
 
-    func test_tabs_whenItIsChildView_shouldHaveNoMessages() {
-        TabBarBadgeCounts.unreadMessageCount = 7
+    func test_tabs_whenItIsChildView_shouldHaveMessages() {
+        env.userDefaults?.landingPath = "/conversations"
         env.currentSession = currentSession.childView(of: .make(id: "42"))
 
         let testee = makeController()
 
-        XCTAssertEqual(testee.viewControllers?.count, 4)
-        XCTAssertEqual(identifiers(of: testee).contains(Self.messages), false)
-        XCTAssertEqual(TabBarBadgeCounts.unreadMessageCount, 0)
+        XCTAssertEqual(testee.viewControllers?.count, 5)
+        XCTAssertEqual(identifiers(of: testee).contains(Self.messages), true)
+        XCTAssertEqual(testee.selectedIndex, 4)
     }
 
-    func test_firstTab_whenItIsMessages_shouldBeTheFirstPageInChildView() {
+    func test_tabs_whenItIsTheTestStudent_shouldHaveNoMessages() {
+        TabBarBadgeCounts.unreadMessageCount = 7
         env.userDefaults?.landingPath = "/conversations"
-        XCTAssertEqual(makeController().selectedIndex, 4)
+        env.currentSession = .make(masquerader: URL(string: "https://canvas.instructure.com/fake-students/1"))
 
-        env.currentSession = currentSession.childView(of: .make(id: "42"))
+        let testee = makeController()
 
-        XCTAssertEqual(makeController().selectedIndex, 0)
+        XCTAssertEqual(identifiers(of: testee).contains(Self.messages), false)
+        XCTAssertEqual(TabBarBadgeCounts.unreadMessageCount, 0)
+        XCTAssertEqual(testee.selectedIndex, 0)
     }
 
     // MARK: - Private helpers

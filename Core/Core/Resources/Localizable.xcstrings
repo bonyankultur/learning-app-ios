@@ -436760,16 +436760,6 @@
         }
       }
     },
-    "Your messages are in your own account." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dina meddelanden finns på ditt eget konto."
-          }
-        }
-      }
-    },
     "Your to do list is empty. Time to recharge." : {
       "extractionState" : "stale",
       "localizations" : {

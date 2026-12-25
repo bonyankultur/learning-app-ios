@@ -27,10 +27,10 @@ public struct K5ResourcesContactInfoView: View {
         self.model = model
     }
 
-    private var hasMessages: Bool { env.currentSession?.hasMessages != false }
+    private var canWrite: Bool { env.currentSession?.canWriteMessages != false }
 
     public var body: some View {
-        if hasMessages {
+        if canWrite {
             Button(action: {
                 model.contactTapped(router: env.router, viewController: viewController)
             }, label: {
@@ -56,7 +56,7 @@ public struct K5ResourcesContactInfoView: View {
             }
 
             Spacer()
-            if hasMessages { Image.emailLine }
+            if canWrite { Image.emailLine }
         }
         .foregroundColor(.textDarkest)
     }
