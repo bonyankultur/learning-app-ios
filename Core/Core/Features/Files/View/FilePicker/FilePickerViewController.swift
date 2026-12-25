@@ -469,7 +469,7 @@ extension FilePickerViewController: PHPickerViewControllerDelegate {
             if let image = image as? UIImage {
                 DispatchQueue.main.async {
                     do {
-                        self.add(try image.normalize().write(), source: .library)
+                        self.add(try PickedMedia.save(image.normalize()), source: .library)
                     } catch {
                         self.showError(error)
                     }
@@ -495,15 +495,9 @@ extension FilePickerViewController: PHPickerViewControllerDelegate {
             }
 
             do {
-                let destination = URL
-                    .Directories
-                    .temporary
-                    .appendingPathComponent("videos", isDirectory: true)
-                    .appendingPathComponent(String(Clock.now.timeIntervalSince1970), isDirectory: true)
-                    .appendingPathExtension(url.pathExtension)
-                try url.copy(to: destination)
+                let film = try PickedMedia.save(filmAt: url)
                 DispatchQueue.main.async {
-                    self.add(destination, source: .library)
+                    self.add(film, source: .library)
                 }
             } catch {
                 DispatchQueue.main.async {
@@ -528,16 +522,9 @@ extension FilePickerViewController: UIImagePickerControllerDelegate, UINavigatio
         let source: FilePickerSource = picker.sourceType == .camera ? .camera : .library
         do {
             if let image = info[.editedImage] as? UIImage ?? info[.originalImage] as? UIImage {
-                add(try image.normalize().write(), source: source)
+                add(try PickedMedia.save(image.normalize()), source: source)
             } else if let videoURL = info[.mediaURL] as? URL {
-                let destination = URL
-                    .Directories
-                    .temporary
-                    .appendingPathComponent("videos", isDirectory: true)
-                    .appendingPathComponent(String(Clock.now.timeIntervalSince1970), isDirectory: true)
-                    .appendingPathExtension(videoURL.pathExtension)
-                try videoURL.copy(to: destination)
-                add(destination, source: source)
+                add(try PickedMedia.save(filmAt: videoURL), source: source)
             }
         } catch {
             showError(error)
@@ -640,7 +627,7 @@ extension FilePickerViewController: VNDocumentCameraViewControllerDelegate {
             for i in 0 ..< scan.pageCount {
                 do {
                     let image = scan.imageOfPage(at: i)
-                    add(try image.write(), source: .documentScan)
+                    add(try PickedMedia.save(image), source: .documentScan)
                 } catch {
                     showError(error)
                 }
