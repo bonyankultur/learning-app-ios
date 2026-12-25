@@ -49,7 +49,7 @@ struct CourseCardView: View {
             var announcementsLabel: String?
             if viewModel.shouldShowAnnouncementsButton {
                 let count = String(viewModel.unreadAnnouncementCount)
-                announcementsLabel = [String(localized: "New Announcements", bundle: .core), count]
+                announcementsLabel = [String(localized: "New Announcements", bundle: .student), count]
                     .accessibilityJoined()
             }
 

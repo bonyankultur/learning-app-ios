@@ -68,7 +68,7 @@ public class InboxHelper: BaseHelper {
         public static func course(course: DSCourse) -> XCUIElement { app.find(label: course.name, type: .button) }
 
         // Filter by type
-        public static var inbox: XCUIElement { app.find(label: "Inbox", type: .button) }
+        public static var inbox: XCUIElement { app.find(label: "All", type: .button) }
         public static var unread: XCUIElement { app.find(label: "Unread", type: .button) }
         public static var starred: XCUIElement { app.find(label: "Starred", type: .button) }
         public static var sent: XCUIElement { app.find(label: "Sent", type: .button) }

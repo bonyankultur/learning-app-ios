@@ -112,7 +112,7 @@ class NotificationCategoriesViewController: UIViewController, ErrorViewControlle
         let alerts = String(localized: "Alerts", bundle: .core)
 
         var map = [
-            "announcement": (0, String(localized: "Announcement", bundle: .core), courseActivities),
+            "announcement": (0, String(localized: "Announcements", bundle: .core), courseActivities),
             "appointment_availability": (3, String(localized: "Appointment Availability", bundle: .core), scheduling),
             "appointment_cancelations": (3, String(localized: "Appointment Cancellations", bundle: .core), scheduling),
             "calendar": (3, String(localized: "Calendar", bundle: .core), scheduling),

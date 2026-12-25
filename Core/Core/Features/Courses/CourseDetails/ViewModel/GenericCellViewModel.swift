@@ -47,7 +47,8 @@ class GenericCellViewModel: CourseDetailsCellViewModel {
         self.route = route
         super.init(courseColor: course.color,
                    iconImage: tab.icon,
-                   label: tab.label,
+                   // The server can still have another name for the news, and in the app "Meddelanden" are private.
+                   label: tab.name == .announcements ? String(localized: "Announcements", bundle: .core) : tab.label,
                    subtitle: nil,
                    accessoryIconType: isInternalURL ? .disclosure : .externalLink,
                    tabID: tab.id,

@@ -75,4 +75,26 @@ class GenericCellViewModelTests: CoreTestCase {
 
         XCTAssertTrue(router.lastRoutedTo(URL(string: "/website")!))
     }
+
+    // MARK: - Label
+
+    func test_label_shouldBeTheNameFromTheServerExceptForAnnouncements() {
+        // WHEN
+        var testee = makeViewModel(tab: .make(id: "pages", label: "some label"))
+        // THEN
+        XCTAssertEqual(testee.label, "some label")
+
+        // WHEN
+        testee = makeViewModel(tab: .make(id: "announcements", label: "some label"))
+        // THEN
+        XCTAssertEqual(testee.label, "Announcements")
+    }
+
+    // MARK: - Private helpers
+
+    private func makeViewModel(tab apiTab: APITab) -> GenericCellViewModel {
+        let tab: Tab = databaseClient.insert()
+        tab.save(apiTab, in: databaseClient, context: .course("1"))
+        return GenericCellViewModel(tab: tab, course: Course.save(.make(), in: databaseClient), selectedCallback: {})
+    }
 }
