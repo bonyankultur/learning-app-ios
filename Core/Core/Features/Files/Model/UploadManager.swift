@@ -227,6 +227,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             self.context.performAndWait {
                 defer { callback?() }
                 guard let file = self.savedFile(fileObjectID) else { return }
+                // The person can have stopped the hand-in before the server gave the address.
+                if case .submission = uploadContext, file.taskID != Self.handInTaskID { return }
                 guard let target = response, error == nil else {
                     UnsentWorkFolder.shared.setStoppedByLogin(api.refreshTokenInteractor.isStoppedByLogin(urlResponse), for: file)
                     return self.complete(file: file, error: error, step: .uploadAddress)
@@ -323,6 +325,28 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     public func cancel(workOf file: File) {
         guard let batchID = file.batchID, let user = file.user else { return }
         cancel(batchID: batchID, of: user)
+    }
+
+    /// Stops the upload of the work that this file is a part of, and keeps all its files, so that the person can send it later. It does
+    /// nothing if the server gets the hand-in already, as the work arrives then.
+    public func stop(workOf file: File) {
+        guard let batchID = file.batchID, let user = file.user else { return }
+        Logger.shared.log()
+        context.performAndWait {
+            let files: [File] = context.fetch(predicate(user: user, batchID: batchID))
+            guard files.containsUploading, !isServerTakingHandIn(of: files) else { return }
+            let taskIDs = Set(files.compactMap { $0.taskID })
+            for file in files {
+                // Without its task, no late answer finds the file any more.
+                file.taskID = nil
+                file.uploadError = KeptReason.stoppedByPerson.text
+                UnsentWorkFolder.shared.setStoppedByLogin(false, for: file)
+            }
+            try? context.save()
+            backgroundSession.getAllTasks { tasks in
+                tasks.filter { $0.taskID.map(taskIDs.contains) == true }.forEach { $0.cancel() }
+            }
+        }
     }
 
     /// False while the nightly download works for another account.

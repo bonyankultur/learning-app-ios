@@ -59,7 +59,7 @@ extension UIViewController {
 
     /// For a line that must be on the page that the person sees. `findSnackBarViewModel()` also finds a bar that lies under a sheet, where
     /// nobody sees the line. A sheet without a bar of its own gets one here.
-    func snackBarOnScreen() -> SnackBarViewModel {
+    public func snackBarOnScreen() -> SnackBarViewModel {
         if let provider = self as? SnackBarProvider { return provider.snackBarViewModel }
         if let parent { return parent.snackBarOnScreen() }
         if let added = objc_getAssociatedObject(self, &addedSnackBarKey) as? SnackBarViewModel { return added }

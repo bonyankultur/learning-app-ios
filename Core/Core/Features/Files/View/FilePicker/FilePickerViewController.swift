@@ -213,7 +213,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
                 toolbarItems.insert(UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil), at: 0)
             } else {
                 // Without a network, the system waits a long time with the upload of a file. So there must be a way out.
-                let cancelButton = UIBarButtonItem(title: cancelButtonTitle, style: .plain, target: self, action: #selector(deleteClicked))
+                let cancelButton = UIBarButtonItem(title: cancelButtonTitle, style: .plain, target: self, action: #selector(stopClicked))
                 cancelButton.accessibilityIdentifier = "FilePicker.cancelButton"
                 toolbarItems.append(cancelButton)
             }
@@ -280,9 +280,15 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         delegate?.cancel(self)
     }
 
+    /// Deletes nothing, so it asks nothing. The page shows the work as not handed in then, with its buttons.
+    @objc
+    func stopClicked() {
+        guard let file = files.first else { return }
+        env.uploadManager.stop(workOf: file)
+    }
+
     @objc
     func deleteClicked() {
-        let wasUploading = shownProgress == .uploading
         let alert = UIAlertController(
             title: nil,
             message: String(localized: "Do you want to delete what is not handed in?", bundle: .core),
@@ -291,7 +297,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(String(localized: "Delete", bundle: .core), style: .destructive) { [weak self] _ in
             // While the question was open, the app can have started to send the work, or the server can have got it.
-            guard let self, !files.isEmpty, shownProgress == nil || (wasUploading && shownProgress == .uploading) else { return }
+            guard let self, !files.isEmpty, shownProgress == nil else { return }
             cancelClicked()
         })
         env.router.show(alert, from: self, options: .modal())

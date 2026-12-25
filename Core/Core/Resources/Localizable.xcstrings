@@ -430987,6 +430987,16 @@
         }
       }
     },
+    "You canceled the submission." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du avbröt inlämningen."
+          }
+        }
+      }
+    },
     "You get a notice about hand-ins and messages. You choose in the phone's settings if the text shows on a locked screen." : {
       "localizations" : {
         "sv" : {

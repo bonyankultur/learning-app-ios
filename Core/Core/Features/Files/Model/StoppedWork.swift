@@ -33,11 +33,14 @@ enum KeptReason: CaseIterable {
     /// The assignment takes more, so the person can send this one too.
     case newerSubmission
     case closedAssignment
+    /// The person has stopped the upload. The app does not start it again by itself.
+    case stoppedByPerson
 
     var text: String {
         switch self {
         case .newerSubmission: String(localized: "There is a newer submission for this assignment.", bundle: .core)
         case .closedAssignment: String(localized: "This assignment takes no more submissions.", bundle: .core)
+        case .stoppedByPerson: String(localized: "You canceled the submission.", bundle: .core)
         }
     }
 

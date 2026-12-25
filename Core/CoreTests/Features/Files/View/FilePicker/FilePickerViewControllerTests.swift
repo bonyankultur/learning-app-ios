@@ -90,10 +90,13 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(cancelItem?.title, controller.cancelButtonTitle)
 
         _ = cancelItem?.target?.perform(cancelItem?.action)
+        waitUntil(5, shouldFail: true) { controller.files.first?.uploadError != nil }
         XCTAssertFalse(cancelled)
-        let question = (router.presented as? UIAlertController)?.actions.last as? AlertAction
-        question?.handler?(AlertAction())
-        XCTAssertTrue(cancelled)
+        XCTAssertFalse(router.presented is UIAlertController)
+        XCTAssertEqual(controller.files.count, 1)
+        row = controller.tableView.cellForRow(at: index) as? FilePickerCell
+        XCTAssertEqual(row?.subtitleLabel.text, "You canceled the submission.")
+        XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete", "Retry"])
 
         // Error
         UploadManager.shared.viewContext.performAndWait {
