@@ -89,4 +89,24 @@ class LoginSessionTests: CoreTestCase {
         LoginSession.clearAll()
         XCTAssertEqual(LoginSession.sessions.count, 0)
     }
+
+    // MARK: - End of a login
+
+    func test_isEnded_whenTokenCanBeRenewed_shouldBeFalse() {
+        let testee = LoginSession.make(refreshToken: "some refresh token")
+
+        // The renewal has failed, and the server has refused the old token.
+        XCTAssertEqual(testee.isEnded(by: APIError.unauthorized(localizedMessage: "")), false)
+        XCTAssertEqual(testee.isEnded(by: NSError.instructureError("", code: HttpError.unauthorized)), false)
+        XCTAssertEqual(testee.isEnded(by: URLError(.notConnectedToInternet)), false)
+    }
+
+    func test_isEnded_whenTokenCanNotBeRenewed_shouldBeTrueOnlyForRefusal() {
+        let testee = LoginSession.make(refreshToken: nil)
+
+        XCTAssertEqual(testee.isEnded(by: APIError.unauthorized(localizedMessage: "")), true)
+        XCTAssertEqual(testee.isEnded(by: NSError.instructureError("", code: HttpError.unauthorized)), true)
+        XCTAssertEqual(testee.isEnded(by: NSError.instructureError("", code: HttpError.unexpected)), false)
+        XCTAssertEqual(testee.isEnded(by: URLError(.notConnectedToInternet)), false)
+    }
 }

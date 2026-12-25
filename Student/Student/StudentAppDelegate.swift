@@ -341,16 +341,9 @@ extension StudentAppDelegate {
             if err.domain == NSError.Constants.domain, err.code == HttpError.unauthorized { return LoginError.childViewRefused }
             return error
         }
-        if err.domain == NSError.Constants.domain,
-           err.code == HttpError.unauthorized, !session.isFakeStudent {
-            userDidLogout(session: session)
-            return LoginError.unauthorized
-        } else if let apiError = error as? APIError, case .unauthorized = apiError {
-            userDidLogout(session: session)
-            return LoginError.unauthorized
-        } else {
-            return error
-        }
+        guard session.isEnded(by: error) else { return error }
+        userDidLogout(session: session)
+        return LoginError.unauthorized
     }
 
     private func showErrorAlert(error: Error, session: LoginSession) {
