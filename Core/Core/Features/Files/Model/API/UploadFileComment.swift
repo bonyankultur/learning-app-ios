@@ -138,6 +138,7 @@ public class UploadFileComment {
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
                 return self.fail(error)
             }
+            self.env.uploadManager.removeSentComment(batchID: self.batchID)
             self.context.performAndWait {
                 let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: self.context)
                 var e: Error?
