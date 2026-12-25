@@ -56,7 +56,7 @@ class CoreTestCase: XCTestCase {
         isDirectory: true
     )
 
-    let window = UIWindow()
+    private(set) lazy var window = UIWindow()
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -103,6 +103,9 @@ class CoreTestCase: XCTestCase {
         super.tearDown()
         LoginSession.clearAll()
         window.rootViewController = mainViewController
+        // XCTest keeps each test until all have run. Thousands of visible windows made every test slower, and at the end work in the
+        // background got no turn for seconds.
+        window.isHidden = true
     }
 
     override func tearDownWithError() throws {

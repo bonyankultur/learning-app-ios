@@ -117,6 +117,8 @@ class PlannerListViewControllerTests: CoreTestCase, PlannerListDelegate {
         environment.app = .parent
         userID = "1"
         contextCodes = ["course_1"]
+        // Both at the same time, so that the title decides the order. Two readings of the clock can be in two different seconds.
+        let date = start.addMinutes(60)
         api.mock(GetCoursesRequest(
             enrollmentState: .active,
             enrollmentType: .observer,
@@ -131,7 +133,7 @@ class PlannerListViewControllerTests: CoreTestCase, PlannerListDelegate {
             include: [.submission],
             allEvents: false,
             userID: userID
-        ), value: [.make(id: "1", title: "Event", start_at: Clock.now, type: .event)])
+        ), value: [.make(id: "1", title: "Event", start_at: date, type: .event)])
         api.mock(GetCalendarEventsRequest(
             contexts: [Context(.course, id: "1")],
             startDate: start,
@@ -140,7 +142,7 @@ class PlannerListViewControllerTests: CoreTestCase, PlannerListDelegate {
             include: [.submission],
             allEvents: false,
             userID: userID
-        ), value: [.make(id: "2", title: "Assignment", start_at: Clock.now, type: .assignment)])
+        ), value: [.make(id: "2", title: "Assignment", start_at: date, type: .assignment)])
         api.mock(GetCalendarEventsRequest(
             contexts: [Context(.course, id: "1")],
             startDate: start,
