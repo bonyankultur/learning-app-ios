@@ -102,18 +102,44 @@ private struct CourseTile: View {
 
     @ObservedObject var card: DashboardCard
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private let pictureWidth: CGFloat = 108
+
     var body: some View {
+        let font = UIFont.scaledNamedFont(.regular14)
+        let fit = CourseNameFit(name: card.shortName, font: font, pictureWidth: pictureWidth)
         VStack(alignment: .leading, spacing: 4) {
-            CardImage(card: card, width: 108, height: 56)
+            CardImage(card: card, width: pictureWidth, height: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(alignment: .topLeading) { ResultMark(card: card) }
             Text(card.shortName)
-                .font(.regular14)
+                .font(Font(font.withSize(font.pointSize * fit.scale)))
                 .foregroundStyle(Color.textDarkest)
-                .lineLimit(1)
+                .multilineTextAlignment(.leading)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(width: 108, alignment: .leading)
+        .frame(width: fit.width, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// Room for the name of a course under its picture. SwiftUI cuts a word that is wider than its place, also when smaller letters would fit.
+/// So the letters get smaller first, but not below 80 %, and after that the place gets wider.
+struct CourseNameFit: Equatable {
+    let scale: CGFloat
+    let width: CGFloat
+
+    init(name: String, font: UIFont, pictureWidth: CGFloat) {
+        let widestWord = name
+            .split(whereSeparator: \.isWhitespace)
+            .map { String($0).size(withAttributes: [.font: font]).width }
+            .max() ?? 0
+        // One point is for rounding.
+        let room = pictureWidth - 1
+        scale = widestWord > room ? max(0.8, room / widestWord) : 1
+        width = max(pictureWidth, (widestWord * scale).rounded(.up) + 1)
     }
 }
 
