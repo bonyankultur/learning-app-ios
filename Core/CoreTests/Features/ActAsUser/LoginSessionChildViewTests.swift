@@ -44,6 +44,11 @@ final class LoginSessionChildViewTests: XCTestCase {
         XCTAssertEqual(title("firstz last"), "Leave firstz’ view?")
     }
 
+    func test_leaveChildViewMenuTitle_shouldHaveTheSameNameWithoutTheQuestionMark() {
+        XCTAssertEqual(LoginSession.make(userName: "firsta last").leaveChildViewMenuTitle, "Leave firsta’s view")
+        XCTAssertEqual(LoginSession.make(userName: "firsts last").leaveChildViewMenuTitle, "Leave firsts’ view")
+    }
+
     func test_original_whenServerHasPort_shouldFindTheParent() throws {
         let baseURL = try XCTUnwrap(URL(string: "https://school.example.com:8443"))
         let parent = LoginSession.make(baseURL: baseURL, userID: "7")

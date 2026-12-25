@@ -212408,12 +212408,32 @@
         }
       }
     },
+    "Leave %@’ view" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lämna %@ vy"
+          }
+        }
+      }
+    },
     "Leave %@’ view?" : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lämna %@ vy?"
+          }
+        }
+      }
+    },
+    "Leave %@’s view" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lämna %@s vy"
           }
         }
       }

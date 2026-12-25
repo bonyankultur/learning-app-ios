@@ -264,6 +264,11 @@ class ActAsUserOverlay: UIView {
     @objc func stopActing() {
         guard let viewController = window?.rootViewController?.topMostViewController() else { return }
         guard let session = AppEnvironment.shared.sessionOnScreen else { return }
+        viewController.present(Self.leaveQuestion(for: session, loginDelegate: loginDelegate), animated: true)
+    }
+
+    /// The round button and the menu ask the same.
+    static func leaveQuestion(for session: LoginSession, loginDelegate: LoginDelegate?) -> UIAlertController {
         let title: String
         let message: String
         let leaveTitle: String
@@ -277,16 +282,13 @@ class ActAsUserOverlay: UIView {
             leaveTitle = String(localized: "Leave", bundle: .core)
         }
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        let leave = UIAlertAction(title: leaveTitle, style: .default) { _ in
-            if let loginDelegate = self.loginDelegate, let session = AppEnvironment.shared.sessionOnScreen {
-                loginDelegate.stopActing(as: session)
+        alert.addAction(AlertAction(leaveTitle, style: .default) { [weak loginDelegate] _ in
+            if let session = AppEnvironment.shared.sessionOnScreen {
+                loginDelegate?.stopActing(as: session)
             }
-        }
-        let cancelTitle = String(localized: "Cancel", bundle: .core)
-        let cancel = UIAlertAction(title: cancelTitle, style: .cancel, handler: nil)
-        alert.addAction(leave)
-        alert.addAction(cancel)
-        viewController.present(alert, animated: true)
+        })
+        alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
+        return alert
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
