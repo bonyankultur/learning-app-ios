@@ -140,25 +140,23 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
     }
 
     func testAddFileWithURL() {
-        XCTAssertFalse(uploadManager.addWasCalled)
         XCTAssertFalse(uploadManager.uploadWasCalled)
 
         let url = URL.Directories.temporary.appendingPathComponent("upload-manager-add-test.txt")
         FileManager.default.createFile(atPath: url.path, contents: "hello".data(using: .utf8), attributes: nil)
-        testee.addFile(url: url)
+        let file = testee.addFile(url: url)
 
-        XCTAssertTrue(uploadManager.addWasCalled)
+        XCTAssertNotNil(file)
         XCTAssertTrue(uploadManager.uploadWasCalled)
     }
 
     func testFailedToAddFileWithURL() {
-        XCTAssertFalse(uploadManager.addWasCalled)
         XCTAssertFalse(uploadManager.uploadWasCalled)
 
         let url = URL(string: "https://instructure.com")!
-        testee.addFile(url: url)
+        let file = testee.addFile(url: url)
 
-        XCTAssertTrue(uploadManager.addWasCalled)
+        XCTAssertNil(file)
         XCTAssertFalse(uploadManager.uploadWasCalled)
     }
 
@@ -462,6 +460,17 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         testee.retry(file: file, copy: nil)
         // THEN
         XCTAssertEqual(uploadManager.uploadWasCalled, true)
+    }
+
+    func test_addFile_whenAnotherPersonIsOnTheScreen_shouldBelongToThePersonOfThePage() throws {
+        let owner = LoginSession.make(userID: "some id")
+        environment.userDidLogin(session: owner)
+        makeTesteeWithDownload()
+        environment.userDidLogin(session: .make(userID: "some other id"))
+
+        let file = try XCTUnwrap(testee.addFile(url: makeCopy()))
+
+        XCTAssertEqual(file.user?.id, owner.userID)
     }
 
     // MARK: - Drafts
