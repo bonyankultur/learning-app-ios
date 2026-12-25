@@ -81,6 +81,27 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.subtitle, "")
     }
 
+    func test_viewDidAppear_whenTheSessionKnowsTheGroups_shouldNotWaitForThem() {
+        appear()
+        let groups = mock("/courses/42/sections", data: Data("[{\"id\": \"13\", \"name\": \"new name\"}]".utf8))
+        groups.suspend()
+        mockList(section: "13", [.make(id: nil, studentID: "3", student: .make(name: "name 3"))])
+        testee = .init(session: session)
+
+        // WHEN the groups are on their way
+        appear()
+        // THEN
+        XCTAssertEqual(testee.className, "some class")
+        XCTAssertEqual(testee.rows.map(\.name), ["name 1", "name 2"])
+
+        // WHEN the group of the list is gone
+        groups.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.group?.name, "new name")
+        XCTAssertEqual(testee.rows.map(\.name), ["name 3"])
+    }
+
     func test_state_whenGroupsDoNotCome() {
         // WHEN the server has a fault
         mock("/courses/42/sections", data: nil, code: 500)

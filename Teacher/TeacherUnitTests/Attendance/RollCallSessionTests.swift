@@ -53,26 +53,107 @@ final class RollCallSessionTests: TeacherTestCase {
     }
 
     func test_open_whenCanvasGivesNoLaunchURL_shouldFail() {
-        mockTools([
-            .init(id: testData.toolID, context_name: nil, context_id: nil, course_navigation: nil, name: nil, url: .make("https://some.domain.com:8443/launch"))
-        ])
+        mockTools([tool])
 
         XCTAssertEqual(fetchGroups(), .failure(.failed))
-        XCTAssertEqual(testee.baseURL, .make("https://some.domain.com:8443"))
         XCTAssertEqual(isClosed, true)
     }
 
-    func test_launch_whenPageHasSecurityCode_shouldUseItForTheRequests() {
-        launch(page: "<meta name=\"csrf-token\" content=\"some code\">")
+    func test_open_shouldSendTheFormOfCanvasAndUseTheSecurityCode() {
+        mockTools([tool])
+        mockLaunch()
+        var form: String?
+        api.mock(withData: formRequest) { [securityPage, firstPage] request in
+            form = request.httpBody.map { String(decoding: $0, as: UTF8.self) }
+            return (securityPage, firstPage, nil)
+        }
+        testee.baseURL = nil
 
-        waitUntil(30, shouldFail: true) { openAPI != nil }
+        testee.fetchGroups { _ in }
+        waitUntil(5, shouldFail: true) { openAPI != nil }
+
+        XCTAssertEqual(form, "some_field=a%26b")
+        XCTAssertEqual(testee.baseURL, .make("https://some.domain.com:8443"))
         XCTAssertEqual(openAPI?.urlSession.configuration.httpAdditionalHeaders?["X-CSRF-Token"] as? String, "some code")
     }
 
-    func test_launch_whenPageHasNoSecurityCode_shouldFail() {
-        launch(page: "<pre>some error</pre>")
+    func test_open_whenFormIsForAnotherServer_shouldNotSendIt() {
+        mockTools([tool])
+        mockLaunch(action: "https://another.domain.com/launch")
 
-        waitUntil(30, shouldFail: true) { isClosed }
+        XCTAssertEqual(fetchGroups(), .failure(.failed))
+        XCTAssertEqual(isClosed, true)
+    }
+
+    func test_open_whenToolDoesNotOpen_shouldFail() {
+        mockTools([tool])
+        mockLaunch()
+
+        // WHEN its page has no security code
+        api.mock(formRequest, data: Data("<pre>some error</pre>".utf8), response: firstPage)
+        // THEN
+        XCTAssertEqual(fetchGroups(), .failure(.failed))
+        XCTAssertEqual(isClosed, true)
+
+        // WHEN the way ends on another server
+        api.mock(formRequest, data: securityPage, response: response(url: "https://another.domain.com/login"))
+        // THEN
+        XCTAssertEqual(fetchGroups(), .failure(.failed))
+        XCTAssertEqual(isClosed, true)
+    }
+
+    // MARK: - Kept session
+
+    func test_kept_shouldGiveTheSameSessionForTheSameClassOnly() {
+        testee = kept()
+
+        XCTAssertEqual(kept() === testee, true)
+        XCTAssertEqual(kept(courseID: "43") === testee, false)
+    }
+
+    func test_kept_whenPersonChanges_shouldBeDropped() {
+        // WHEN another person logs in
+        testee = kept()
+        environment.currentSession = .make(userID: "77")
+        // THEN
+        XCTAssertEqual(kept() === testee, false)
+
+        // WHEN the server is another one
+        testee = kept()
+        environment.currentSession = .make(baseURL: .make("https://another.domain.com"), userID: "77")
+        // THEN
+        XCTAssertEqual(kept() === testee, false)
+
+        // WHEN the person leaves, and comes back
+        testee = kept()
+        let person = environment.currentSession
+        environment.currentSession = nil
+        environment.currentSession = person
+        // THEN
+        XCTAssertEqual(kept() === testee, false)
+    }
+
+    func test_open_whenPersonChanged_shouldFail() {
+        mockTools([tool])
+        mockLaunch()
+        api.mock(formRequest, data: securityPage, response: firstPage)
+
+        environment.currentSession = .make(userID: "77")
+
+        XCTAssertEqual(fetchGroups(), .failure(.failed))
+        XCTAssertEqual(isClosed, true)
+    }
+
+    func test_prepare_shouldOpenWithTheGivenAddressAndKnowTheGroups() {
+        mockLaunch()
+        api.mock(formRequest, data: securityPage, response: firstPage)
+        let groups = URL(string: "https://some.domain.com:8443/courses/42/sections")!
+        api.mock(URLRequest(url: groups), data: Data("[{\"id\": \"13\", \"name\": \"some group\"}]".utf8))
+
+        testee.prepare(toolURL: tool.url)
+        waitUntil(5, shouldFail: true) { testee.knownGroups != nil }
+
+        XCTAssertEqual(testee.knownGroups, [.init(id: "13", name: "some group")])
     }
 
     // MARK: - Answers of the server
@@ -205,8 +286,29 @@ final class RollCallSessionTests: TeacherTestCase {
         testee.finishOpening(.success(API()))
     }
 
-    private func launch(page: String) {
-        let page = URL(string: "data:text/html;base64,\(Data(page.utf8).base64EncodedString())")!
+    private var tool: CourseNavigationTool {
+        .init(id: testData.toolID, context_name: nil, context_id: nil, course_navigation: nil, name: nil, url: .make("https://some.domain.com:8443/launch"))
+    }
+
+    private var formRequest: URLRequest {
+        var request = URLRequest(url: .make("https://some.domain.com:8443/launch"))
+        request.httpMethod = "POST"
+        return request
+    }
+
+    private var securityPage: Data { Data("<meta name=\"csrf-token\" content=\"some code\" />".utf8) }
+    private var firstPage: URLResponse? { response(url: "https://some.domain.com:8443/sections/13") }
+
+    private func response(url: String) -> URLResponse? {
+        HTTPURLResponse(url: .make(url), statusCode: 200, httpVersion: nil, headerFields: nil)
+    }
+
+    private func kept(courseID: String = RollCallSessionTests.testData.courseID) -> RollCallSession {
+        .kept(context: .course(courseID), toolID: testData.toolID, env: environment)
+    }
+
+    private func mockLaunch(action: String = "https://some.domain.com:8443/launch") {
+        let page = URL.make("https://canvas.domain.com/launch-page")
         let request = GetSessionlessLaunchURLRequest(
             context: .course(testData.courseID),
             id: testData.toolID,
@@ -217,7 +319,8 @@ final class RollCallSessionTests: TeacherTestCase {
             resourceLinkLookupUUID: nil
         )
         api.mock(request, value: .make(url: page))
-        testee.fetchLaunchURL(address: URL(string: "data:text/plain,")!)
+        let form = "<form action=\"\(action)\" method=\"POST\"><input type=\"hidden\" name=\"some_field\" value=\"a&amp;b\" /></form>"
+        api.mock(URLRequest(url: page), data: Data(form.utf8))
     }
 
     private func mockTools(_ tools: [CourseNavigationTool]) {

@@ -45,7 +45,14 @@ open class AppEnvironment {
     public var globalDatabase: NSPersistentContainer = NSPersistentContainer.shared
     public var logger: LoggerProtocol
     public var router: Router
-    public var currentSession: LoginSession?
+    public var currentSession: LoginSession? {
+        didSet {
+            if currentSession?.uniqueID != oldValue?.uniqueID { keptForPerson.removeAll() }
+        }
+    }
+    /// Open connections that a screen can use again, by a name that the screen chooses. They belong to the person who is logged in,
+    /// so they go when that person changes or leaves, and they are never written to the phone.
+    public var keptForPerson: [String: Any] = [:]
     public var userDefaults: SessionDefaults? {
         didSet {
             k5.sessionDefaults = userDefaults

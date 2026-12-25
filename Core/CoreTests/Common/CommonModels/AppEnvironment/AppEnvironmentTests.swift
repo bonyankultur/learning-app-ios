@@ -43,6 +43,30 @@ class AppEnvironmentTests: CoreTestCase {
         XCTAssertNil(env.currentSession)
     }
 
+    func test_keptForPerson_shouldGoWithThePerson() {
+        let env = AppEnvironment()
+        let person = LoginSession.make(accessToken: "token", userID: "42")
+        env.userDidLogin(session: person)
+
+        // WHEN the same person gets a new token
+        env.keptForPerson["some name"] = "some value"
+        env.currentSession = .make(accessToken: "new token", userID: "42")
+        // THEN
+        XCTAssertEqual(env.keptForPerson.count, 1)
+
+        // WHEN the role changes
+        env.widgetUserDidLogout()
+        // THEN
+        XCTAssertEqual(env.keptForPerson.isEmpty, true)
+
+        // WHEN the person logs out
+        env.userDidLogin(session: person)
+        env.keptForPerson["some name"] = "some value"
+        env.userDidLogout(session: person)
+        // THEN
+        XCTAssertEqual(env.keptForPerson.isEmpty, true)
+    }
+
     func testStartup() {
         let env = AppEnvironment()
         var count = 0

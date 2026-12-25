@@ -80,6 +80,8 @@ final class AttendanceViewModel: ObservableObject {
     func viewDidAppear() {
         guard !hasStarted else { return didBecomeActive() }
         hasStarted = true
+        // The name is known from the page before, so it does not wait for an answer.
+        update()
         course.refresh()
         loadGroups()
     }
@@ -135,25 +137,32 @@ final class AttendanceViewModel: ObservableObject {
 
     private func loadGroups() {
         state = .loading
+        // The list does not wait for the groups if the session knows them. They are asked again all the same, because they can change.
+        if let groups = session.knownGroups { show(groups) }
         session.fetchGroups { [weak self] result in
             guard let self else { return }
             switch result {
-            case .success(let groups):
-                self.groups = groups
-                if groups.isEmpty { state = .refused }
-                update()
-            case .failure(let error):
-                state = error == .refused ? .refused : .failed
+            case .success(let groups): show(groups)
+            case .failure(.refused): state = .refused
+            case .failure: if groups.isEmpty { state = .failed }
             }
         }
     }
 
+    private func show(_ groups: [AttendanceGroup]) {
+        self.groups = groups
+        if groups.isEmpty { state = .refused }
+        if let group { self.group = groups.first { $0.id == group.id } }
+        update()
+    }
+
     private func update() {
         if let name = course.first?.name { className = name }
-        guard group == nil, !groups.isEmpty, course.requested, !course.pending else { return }
-
         // A teacher can mark all groups of the class, but the group that the teacher belongs to opens first.
         let ownIDs = Set(course.first?.sections.map { $0.id } ?? [])
+        let hasAnswer = course.requested && !course.pending
+        guard group == nil, !groups.isEmpty, hasAnswer || !ownIDs.isEmpty else { return }
+
         show(group: groups.first { ownIDs.contains($0.id) } ?? groups.first, date: date)
     }
 

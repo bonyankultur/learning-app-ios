@@ -30,7 +30,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     let screenViewTrackingParameters: ScreenViewTrackingParameters
 
     init(context: Context, toolID: String) {
-        _viewModel = StateObject(wrappedValue: AttendanceViewModel(session: RollCallSession(context: context, toolID: toolID)))
+        _viewModel = StateObject(wrappedValue: AttendanceViewModel(session: .kept(context: context, toolID: toolID)))
         screenViewTrackingParameters = ScreenViewTrackingParameters(eventName: "/\(context.pathComponent)/attendance")
     }
 

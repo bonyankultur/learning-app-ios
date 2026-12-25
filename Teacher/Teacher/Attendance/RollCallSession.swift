@@ -16,9 +16,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import UIKit
-import WebKit
 import Core
+import Foundation
 
 enum RollCallError: Error, Equatable {
     /// The teacher has no right to mark this group. Asking again does not help.
@@ -29,14 +28,14 @@ enum RollCallError: Error, Equatable {
     case failed
 }
 
-/// The way to the attendance server. Canvas opens the tool in a hidden browser, and its login is then used for the requests.
+/// The way to the attendance server. Canvas opens the tool for this person, and the login of the tool is then used for the requests.
 ///
 /// The session opens at the first request, and once again when the server has forgotten it. All answers come on the main thread.
-class RollCallSession: NSObject, WKNavigationDelegate {
+final class RollCallSession {
     enum State {
         case closed
-        case fetchingLaunchURL
-        case launchingTool(WKWebView)
+        /// The API has its own cookies, as a browser would have.
+        case opening(API)
         case active(API)
     }
 
@@ -54,13 +53,16 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         return encoder
     }()
 
-    /// Comes from the tool in Canvas, see `open()`.
+    /// Comes from the tool in Canvas. So the app does not need to know the address of the server.
     var baseURL: URL?
+    /// The answer of `fetchGroups`, for the next time that the teacher opens the screen.
+    private(set) var knownGroups: [AttendanceGroup]?
     let context: Context
     let env: AppEnvironment
     let toolID: String
 
-    /// The hidden browser gives no sign when a page never comes.
+    /// A session never opens for another person than the one it was made for.
+    private let personID: String?
     private let launchTimeLimit: TimeInterval = 30
     private var launchTimer: Timer?
     private var waitingForLaunch: [(Result<API, RollCallError>) -> Void] = []
@@ -69,15 +71,33 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         self.context = context
         self.toolID = toolID
         self.env = env
-        super.init()
+        personID = env.currentSession?.uniqueID
+    }
+
+    /// The same session each time that this person opens this class. The server keeps it for hours, and to open a new one takes seconds.
+    static func kept(context: Context, toolID: String, env: AppEnvironment = .shared) -> RollCallSession {
+        let name = "attendance/\(context.canvasContextID)/\(toolID)"
+        if let session = env.keptForPerson[name] as? RollCallSession { return session }
+        let session = RollCallSession(context: context, toolID: toolID, env: env)
+        env.keptForPerson[name] = session
+        return session
+    }
+
+    /// Does the slow part while the teacher is still on the page of the class. If it fails, the screen tries again.
+    func prepare(toolURL: URL?) {
+        guard case .closed = state, knownGroups == nil else { return }
+        baseURL = toolURL.flatMap(Self.serverAddress)
+        fetchGroups { _ in }
     }
 
     // MARK: - Requests
 
     /// Only the groups of the class that this teacher may mark.
     func fetchGroups(completed: @escaping (Result<[AttendanceGroup], RollCallError>) -> Void) {
-        send(path: "/courses/\(context.id)/sections") { [decoder] result in
-            completed(result.decoded(by: decoder))
+        send(path: "/courses/\(context.id)/sections") { [self] result in
+            let groups: Result<[AttendanceGroup], RollCallError> = result.decoded(by: decoder)
+            if case .success(let groups) = groups { knownGroups = groups }
+            completed(groups)
         }
     }
 
@@ -170,7 +190,7 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         switch state {
         case .active(let api):
             action(.success(api))
-        case .fetchingLaunchURL, .launchingTool:
+        case .opening:
             waitingForLaunch.append(action)
         case .closed:
             waitingForLaunch.append(action)
@@ -179,14 +199,32 @@ class RollCallSession: NSObject, WKNavigationDelegate {
     }
 
     private func open() {
-        state = .fetchingLaunchURL
-        // The address of the server is in Canvas only. So the app does not need to know it.
-        let request = GetCourseNavigationToolsRequest(courseContextsCodes: [context.canvasContextID])
-        env.api.makeRequest(request) { [self] tools, _, _ in performUIUpdate { [self] in
-            guard let address = tools?.first(where: { $0.id == toolID })?.url.flatMap(Self.serverAddress) else {
-                return finishOpening(.failure(.failed))
-            }
-            fetchLaunchURL(address: address)
+        // The API of the environment belongs to the person who is logged in now.
+        guard env.currentSession?.uniqueID == personID else { return finishOpening(.failure(.failed)) }
+
+        let browser = API(urlSession: URLSession(configuration: .ephemeral))
+        state = .opening(browser)
+        launchTimer = Timer.scheduledTimer(withTimeInterval: launchTimeLimit, repeats: false) { [weak self] _ in
+            self?.finishOpening(.failure(.failed))
+        }
+
+        // The two questions do not need each other, so they go at the same time.
+        var launchURL: URL?
+        if baseURL == nil {
+            let request = GetCourseNavigationToolsRequest(courseContextsCodes: [context.canvasContextID])
+            env.api.makeRequest(request) { [self] tools, _, _ in performUIUpdate { [self] in
+                guard isOpening(browser) else { return }
+                baseURL = tools?.first { $0.id == toolID }?.url.flatMap(Self.serverAddress)
+                guard baseURL != nil else { return finishOpening(.failure(.failed)) }
+                if let launchURL { launch(url: launchURL, in: browser) }
+            } }
+        }
+        let tools = LTITools(context: context, id: toolID, launchType: .course_navigation, isQuizLTI: false, env: env)
+        tools.getSessionlessLaunchURL { [self] url in performUIUpdate { [self] in
+            guard isOpening(browser) else { return }
+            guard let url else { return finishOpening(.failure(.failed)) }
+            launchURL = url
+            if baseURL != nil { launch(url: url, in: browser) }
         } }
     }
 
@@ -198,26 +236,41 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         return components.url
     }
 
-    func fetchLaunchURL(address: URL) {
-        baseURL = address
-        state = .fetchingLaunchURL
-        let tools = LTITools(context: context, id: toolID, launchType: .course_navigation, isQuizLTI: false, env: env)
-        tools.getSessionlessLaunchURL { [self] url in performUIUpdate { [self] in
-            guard let url else { return finishOpening(.failure(.failed)) }
-            launch(url: url)
-        } }
+    private func isOpening(_ browser: API) -> Bool {
+        guard case .opening(let current) = state else { return false }
+        return current === browser
     }
 
-    private func launch(url: URL) {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        let webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = self
-        state = .launchingTool(webView)
-        launchTimer = Timer.scheduledTimer(withTimeInterval: launchTimeLimit, repeats: false) { [self] _ in
-            finishOpening(.failure(.failed))
+    /// The page of Canvas is one form, and it loads megabytes of programs only to send it. So the app reads the form and sends it itself.
+    private func launch(url: URL, in browser: API) {
+        load(URLRequest(url: url), in: browser) { [self] page, _ in
+            guard let host = baseURL?.host(), let form = page.launchForm(toHost: host) else {
+                return finishOpening(.failure(.failed))
+            }
+            load(form, in: browser) { [self] page, url in
+                guard url?.host() == host, let code = page.securityCode else {
+                    return finishOpening(.failure(.failed))
+                }
+                let config = URLSessionConfiguration.ephemeral
+                config.httpAdditionalHeaders = [ "X-CSRF-Token": code ]
+                for cookie in browser.urlSession.configuration.httpCookieStorage?.cookies ?? [] {
+                    config.httpCookieStorage?.setCookie(cookie)
+                }
+                finishOpening(.success(API(urlSession: URLSession(configuration: config))))
+            }
         }
-        webView.load(URLRequest(url: url))
+    }
+
+    private func load(_ request: URLRequest, in browser: API, completed: @escaping (LaunchPage, URL?) -> Void) {
+        var request = request
+        // Without this the attendance server answers as it does to an app, and does not open.
+        request.setValue("text/html", forHTTPHeaderField: "Accept")
+        browser.makeRequest(request, refreshToken: false) { [self] data, response, error in performUIUpdate { [self] in
+            guard isOpening(browser) else { return }
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 200
+            guard let data, error == nil, code < 400 else { return finishOpening(.failure(.failed)) }
+            completed(LaunchPage(data: data), response?.url)
+        } }
     }
 
     func finishOpening(_ result: Result<API, RollCallError>) {
@@ -227,48 +280,12 @@ class RollCallSession: NSObject, WKNavigationDelegate {
             state = .active(api)
         } else {
             state = .closed
+            // The tool can have a new address, so the next try asks Canvas for it.
+            baseURL = nil
         }
         let actions = waitingForLaunch
         waitingForLaunch = []
         actions.forEach { $0(result) }
-    }
-
-    private func isLaunching(_ webView: WKWebView) -> Bool {
-        guard case .launchingTool(let current) = state else { return false }
-        return current === webView
-    }
-
-    func webView(_ webView: WKWebView, didFinish: WKNavigation!) {
-        guard isLaunching(webView), webView.url?.host == baseURL?.host else { return }
-
-        // Force cookies to flush. Only works on device. Simulator is flaky.
-        webView.evaluateJavaScript("(document.querySelector('meta[name=\"csrf-token\"]') || {}).content || ''") { [self] value, _ in
-            guard isLaunching(webView) else { return }
-            guard let csrf = value as? String, !csrf.isEmpty else { return finishOpening(.failure(.failed)) }
-            webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { [self] cookies in
-                guard isLaunching(webView) else { return }
-                let config = URLSessionConfiguration.ephemeral
-                config.httpAdditionalHeaders = [ "X-CSRF-Token": csrf ]
-                for cookie in cookies {
-                    config.httpCookieStorage?.setCookie(cookie)
-                }
-                finishOpening(.success(API(urlSession: URLSession(configuration: config))))
-            }
-        }
-    }
-
-    func webView(_ webView: WKWebView, didFail: WKNavigation!, withError error: Error) {
-        launchDidFail(in: webView, error: error)
-    }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation: WKNavigation!, withError error: Error) {
-        launchDidFail(in: webView, error: error)
-    }
-
-    private func launchDidFail(in webView: WKWebView, error: Error) {
-        // A page that sends the browser on to the next page is cancelled, and that is not a fault.
-        guard isLaunching(webView), (error as NSError).code != NSURLErrorCancelled else { return }
-        finishOpening(.failure(.failed))
     }
 }
 

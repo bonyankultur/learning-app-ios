@@ -40,6 +40,22 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(cells?.map(\.label), ["some people", "Student View"])
     }
 
+    func test_attendanceIsNear_whenThereIsARow_shouldBeCalled() {
+        XCTAssertEqual(toolsThatAreNear(isClass: true).last, "2")
+    }
+
+    func test_attendanceIsNear_whenThereIsNoRow_shouldNotBeCalled() {
+        XCTAssertEqual(toolsThatAreNear(isClass: false), [])
+    }
+
+    private func toolsThatAreNear(isClass: Bool) -> [String?] {
+        var tools: [String?] = []
+        CourseDetailsViewModel.attendanceIsNear = { _, tool in tools.append(tool.id) }
+        defer { CourseDetailsViewModel.attendanceIsNear = nil }
+        _ = cellsWithAttendanceTool(app: .teacher, isClass: isClass)
+        return tools
+    }
+
     func test_state_whenStudentOpensClass_shouldHaveNoAttendanceRow() {
         let cells = cellsWithAttendanceTool(app: .student, isClass: true)
 

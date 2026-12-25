@@ -26,6 +26,10 @@ class TeacherTabBarController: UITabBarController, SnackBarProvider {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        CourseDetailsViewModel.attendanceIsNear = { context, tool in
+            guard let id = tool.id else { return }
+            RollCallSession.kept(context: context, toolID: id).prepare(toolURL: tool.url)
+        }
         delegate = self
         viewControllers = [coursesTab(), calendarTab(), toDoTab(), inboxTab()]
         let paths = [ "/", "/calendar", "/to-do", "/conversations" ]

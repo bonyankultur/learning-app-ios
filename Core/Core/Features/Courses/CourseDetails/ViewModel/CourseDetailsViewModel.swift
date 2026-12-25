@@ -26,6 +26,9 @@ public class CourseDetailsViewModel: ObservableObject {
         case data(T)
     }
 
+    /// Tells the teacher's view that the attendance of this class is one tap away. Its server needs a moment to open.
+    public static var attendanceIsNear: ((Context, CourseNavigationTool) -> Void)?
+
     public lazy var selectionViewModel = ListSelectionViewModel(defaultSelection: (showHome ? 0 : nil))
     public let splitModeObserver = SplitViewModeObserver()
     public let headerViewModel = CourseDetailsHeaderViewModel()
@@ -63,7 +66,8 @@ public class CourseDetailsViewModel: ObservableObject {
     private let env = AppEnvironment.shared
     private var isTeacher: Bool { env.app == .teacher }
     private let context: Context
-    private var attendanceToolID: String?
+    private var attendanceTool: CourseNavigationTool?
+    private var attendanceToolID: String? { attendanceTool?.id }
     private var attendanceToolRequest: APITask?
     private lazy var customGradeStatuses = env.subscribe(GetCustomGradeStatuses(courseID: context.id))
     private lazy var colors = env.subscribe(GetCustomColors())
@@ -279,6 +283,10 @@ public class CourseDetailsViewModel: ObservableObject {
         updateCellSelectionStates(on: cellViewModels, selectedIndex: selectionViewModel.selectedIndex)
         updateCellOfflineSupport(on: cellViewModels)
         state = .data(cellViewModels)
+
+        if let attendanceTool, cellViewModels.contains(where: { $0 is AttendanceCellViewModel }) {
+            Self.attendanceIsNear?(context, attendanceTool)
+        }
     }
 
     /// If a course opens with its modules, they are the first row and have their own name, because nobody looks for files behind "Home".
@@ -320,7 +328,7 @@ public class CourseDetailsViewModel: ObservableObject {
 
     private func handleAttendanceToolResponse(_ tools: [CourseNavigationTool]) {
         attendanceToolRequest = nil
-        attendanceToolID = tools.first { $0.isAttendance }?.id
+        attendanceTool = tools.first { $0.isAttendance }
         performUIUpdate {
             self.updateTabs()
         }
