@@ -127,7 +127,9 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         // A saved course can be without its text, as the list of courses does not have it. So only a saved text does not wait for the answer.
         let hasSavedText = course.first?.syllabusBody?.isEmpty == false && settings.first != nil
         let isPending = colors.pending || course.pending || permissions.pending || settings.pending
-        guard !isPending || hasSavedText else { return }
+        // An answer can come before the page has asked for the rest, and then "no syllabus" would be a guess.
+        let isAsked = colors.requested && course.requested && permissions.requested && settings.requested
+        guard (isAsked && !isPending) || hasSavedText else { return }
 
         // Only the settings tell if there is a summary. Without them, a course without a syllabus text looks empty.
         let isSummaryUnknown = settings.hasOnlyError && course.first?.syllabusBody?.isEmpty != false

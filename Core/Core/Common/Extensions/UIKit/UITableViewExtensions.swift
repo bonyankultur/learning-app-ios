@@ -58,8 +58,10 @@ extension UITableView {
     ///   - rowID: The id of a row that the table has now.
     ///   - update: Changes the ids to those of the new rows.
     ///   - newPath: The place of a row after the update. Nil if it is gone.
-    func reloadData<RowID>(rowID: (IndexPath) -> RowID?, update: () -> Void, newPath: (RowID) -> IndexPath?) {
-        let selectedRow = indexPathForSelectedRow.flatMap(rowID)
+    ///   - lostRow: The marked row while it is gone. A load can take rows away and bring them back, for example with the next page of a long list.
+    ///     The caller sets it to nil when the load has ended.
+    func reloadData<RowID>(rowID: (IndexPath) -> RowID?, update: () -> Void, newPath: (RowID) -> IndexPath?, lostRow: inout RowID?) {
+        let selectedRow = indexPathForSelectedRow.flatMap(rowID) ?? lostRow
         var visibleRows: [(id: RowID, distance: CGFloat)] = []
         // At the top of the list, new rows can come into view.
         if contentOffset.y > -adjustedContentInset.top {
@@ -74,6 +76,9 @@ extension UITableView {
 
         if let selectedRow, let selectedPath = newPath(selectedRow) {
             selectRow(at: selectedPath, animated: false, scrollPosition: .none)
+            lostRow = nil
+        } else {
+            lostRow = selectedRow
         }
         for row in visibleRows {
             guard let path = newPath(row.id) else { continue }

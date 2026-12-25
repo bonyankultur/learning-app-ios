@@ -57,6 +57,7 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
     }
     /// The rows that the table has now. The modules can change before the table does, so they cannot tell which row was where.
     private var shownRows: [[RowID]] = []
+    private var lostRow: RowID?
     private lazy var collapsedIDs: [String: [String]] = env.userDefaults?.collapsedModules ?? [:] {
         didSet {
             env.userDefaults?.collapsedModules = collapsedIDs
@@ -128,6 +129,7 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
         if let selectedIndexPath = tableView.indexPathForSelectedRow {
             tableView.deselectRow(at: selectedIndexPath, animated: false)
         }
+        lostRow = nil
         refreshIfOld()
         if #unavailable(iOS 26) {
             navigationController?.navigationBar.useContextColor(color)
@@ -227,8 +229,10 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
                     return itemIDs.map { RowID(moduleID: module.id, itemID: $0) }
                 }
             },
-            newPath: { indexPath(of: $0) }
+            newPath: { indexPath(of: $0) },
+            lostRow: &lostRow
         )
+        if !modules.pending { lostRow = nil }
     }
 
     private func shownRow(at indexPath: IndexPath) -> RowID? {

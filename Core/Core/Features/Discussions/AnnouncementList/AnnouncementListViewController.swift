@@ -37,6 +37,7 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
 
     var selectedFirstTopic: Bool = false
     private var shownIDs: [String] = []
+    private var lostID: String?
     private var subscriptions = Set<AnyCancellable>()
 
     lazy var colors = env.subscribe(GetCustomColors()) { [weak self] in
@@ -107,6 +108,7 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         tableView.selectRow(at: nil, animated: false, scrollPosition: .none)
+        lostID = nil
         navigationController?.navigationBar.useContextColor(color)
         refreshIfOld()
     }
@@ -154,8 +156,10 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
         tableView.reloadData(
             rowID: { shownIDs[safeIndex: $0.row] },
             update: { shownIDs = topics.all.map { $0.id } },
-            newPath: { id in shownIDs.firstIndex(of: id).map { IndexPath(row: $0, section: 0) } }
+            newPath: { id in shownIDs.firstIndex(of: id).map { IndexPath(row: $0, section: 0) } },
+            lostRow: &lostID
         )
+        if !topics.pending, !topics.hasNextPage { lostID = nil }
 
         if !selectedFirstTopic, topics.state != .loading, let id = topics.first?.id {
             let url = "/\(context.pathComponent)/announcements/\(id)"

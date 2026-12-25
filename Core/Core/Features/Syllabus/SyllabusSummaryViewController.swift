@@ -31,6 +31,7 @@ public class SyllabusSummaryViewController: UITableViewController {
     public weak var colorDelegate: ColorDelegate?
     public var titleSubtitleView: TitleSubtitleView = TitleSubtitleView.create()
     private var shownIDs: [String] = []
+    private var lostID: String?
     private var subscriptions = Set<AnyCancellable>()
 
     public lazy var summary = env.subscribe(GetSyllabusSummary(context: context)) { [weak self] in
@@ -134,8 +135,10 @@ public class SyllabusSummaryViewController: UITableViewController {
         tableView.reloadData(
             rowID: { shownIDs[safeIndex: $0.row] },
             update: { shownIDs = summary.all.map { $0.id } },
-            newPath: { id in shownIDs.firstIndex(of: id).map { IndexPath(row: $0, section: 0) } }
+            newPath: { id in shownIDs.firstIndex(of: id).map { IndexPath(row: $0, section: 0) } },
+            lostRow: &lostID
         )
+        if !summary.pending { lostID = nil }
     }
 
     @objc func refresh(_ sender: UIRefreshControl) {
