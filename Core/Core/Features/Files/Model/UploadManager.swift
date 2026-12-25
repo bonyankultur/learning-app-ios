@@ -285,7 +285,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                 try self.context.save()
             } catch {
                 SchoolTelemetry.requestFailed(dataTask, error: error)
-                self.complete(file: file, error: error)
+                let isTooLarge = (dataTask.response as? HTTPURLResponse)?.statusCode == 413
+                self.complete(file: file, error: isTooLarge ? NSError.instructureError(error.localizedDescription, code: HttpError.tooLarge) : error)
             }
         }
     }
@@ -412,7 +413,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             }
             for file in successfullyUploadedFiles {
                 file.id = nil
-                file.uploadError = String(localized: "File upload failed. Please cancel your submission and try uploading again.", bundle: .core)
+                file.uploadError = file.handInFailureText
             }
         }
         try? viewContext.save()
@@ -593,9 +594,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     /// The person finds the fault at the assignment after the next login, and can hand in the same files again.
     private func failAfterLogout(files: [File], submittedFile: File) {
-        let error = NSError.instructureError(
-            String(localized: "You logged out before your work was handed in. Hand it in again.", bundle: .core)
-        )
+        let error = NSError.instructureError(KeptReason.loggedOut.text)
         let isSaved = context.performAndWait {
             let files = files.filter { savedFile($0.objectID) != nil }
             for file in files {
@@ -704,7 +703,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     SchoolTelemetry.uploadFailed(step: step, error: error)
                 }
             }
-            file.uploadError = error?.localizedDescription
+            file.uploadError = error.map { reason(for: $0, step: step, of: file)?.text ?? $0.localizedDescription }
             file.taskID = nil
             if error == nil, let url = file.localFileURL, (try? UnsentWorkFolder.shared.remove(url)) == nil {
                 // Without the address, nobody finds the record beside the file any more, and a new database would show the work as failed.
@@ -751,7 +750,7 @@ extension [File] {
     }
 }
 
-private extension File {
+extension File {
 
     var handInKind: TelemetryScrubber.HandInKind {
         .init(fileExtension: localFileURL?.pathExtension ?? "")

@@ -28,19 +28,27 @@ struct StoppedWork: Equatable {
     let fileIDs: Set<String>?
 }
 
-/// Why a hand-in did not go out by itself. The page of the hand-in shows it, and what the person can do about it.
+/// Why a hand-in did not arrive, if the app knows it. The page of the hand-in shows it, and what the person can do about it.
 enum KeptReason: CaseIterable {
     /// The assignment takes more, so the person can send this one too.
     case newerSubmission
     case closedAssignment
     /// The person has stopped the upload. The app does not start it again by itself.
     case stoppedByPerson
+    case loggedOut
+    case noAttemptsLeft
+    case tooLarge
+    case wrongKindOfFile
 
     var text: String {
         switch self {
         case .newerSubmission: String(localized: "There is a newer submission for this assignment.", bundle: .core)
         case .closedAssignment: String(localized: "This assignment takes no more submissions.", bundle: .core)
         case .stoppedByPerson: String(localized: "You canceled the submission.", bundle: .core)
+        case .loggedOut: String(localized: "You logged out before your work was handed in. Hand it in again.", bundle: .core)
+        case .noAttemptsLeft: String(localized: "You have no attempts left.", bundle: .core)
+        case .tooLarge: String(localized: "The file is too large.", bundle: .core)
+        case .wrongKindOfFile: String(localized: "The assignment does not take this kind of file.", bundle: .core)
         }
     }
 
@@ -48,6 +56,60 @@ enum KeptReason: CaseIterable {
     init?(uploadError: String?) {
         guard let reason = Self.allCases.first(where: { $0.text == uploadError }) else { return nil }
         self = reason
+    }
+}
+
+extension File {
+
+    /// What a page says about a file that did not arrive. `uploadError` can be the text of the server, in any language and with words that
+    /// help nobody, so it never shows as it is.
+    var failureText: String? {
+        guard let uploadError else { return nil }
+        if let reason = KeptReason(uploadError: uploadError) { return reason.text }
+        // Without its number, the file goes out again at the next try. Then only the text knows that the hand-in is missing.
+        if uploadError == handInFailureText { return uploadError }
+        if isUploaded, case .submission? = context { return handInFailureText }
+        return handInKind == .recording
+            ? String(localized: "The recording could not be uploaded. It is still here.", bundle: .core)
+            : String(localized: "The file could not be uploaded. It is still here.", bundle: .core)
+    }
+
+    /// The server has the file, but not the hand-in.
+    var handInFailureText: String {
+        handInKind == .recording
+            ? String(localized: "The submission did not arrive. The recording is still here.", bundle: .core)
+            : String(localized: "The submission did not arrive. The file is still here.", bundle: .core)
+    }
+}
+
+extension UploadManager {
+
+    /// The server says only in its own words why it takes no hand-in. So the app looks at the number of the fault and at what it knows
+    /// about the assignment. Without a clear answer there is no reason.
+    func reason(for error: Error, step: TelemetryScrubber.Step, of file: File) -> KeptReason? {
+        guard case let .submission(_, assignmentID, _, _)? = file.context else { return nil }
+        let nsError = error as NSError
+        let code = nsError.domain == NSError.Constants.domain ? nsError.code : nil
+        if code == HttpError.tooLarge { return .tooLarge }
+
+        var isRefused = code == HttpError.forbidden || code == HttpError.unauthorized
+        if case APIError.unauthorized = error { isRefused = true }
+        let canBeWrongKind = code == HttpError.badRequest && step == .uploadAddress
+        // The database with the assignment is the one of the open account.
+        guard isRefused || canBeWrongKind, let session = environment.currentSession, let user = file.user, user == session else { return nil }
+
+        let fileExtension = file.localFileURL?.pathExtension.lowercased() ?? ""
+        let context = environment.database.newBackgroundContext()
+        return context.performAndWait { () -> KeptReason? in
+            let assignment: Assignment? = context.first(where: (\Assignment.id).string, equals: assignmentID)
+            guard let assignment else { return nil }
+            if canBeWrongKind {
+                let allowed = assignment.allowedExtensions.map { $0.lowercased() }
+                return allowed.isEmpty || allowed.contains(fileExtension) ? nil : .wrongKindOfFile
+            }
+            if !assignment.hasAttemptsLeft { return .noAttemptsLeft }
+            return assignment.lockAt.map { $0 <= Clock.now } == true ? .closedAssignment : nil
+        }
     }
 }
 

@@ -367866,6 +367866,16 @@
         }
       }
     },
+    "The assignment does not take this kind of file." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppgiften tar inte emot den här sortens fil."
+          }
+        }
+      }
+    },
     "The course content will be listed here, and then you can make them available for offline usage." : {
       "localizations" : {
         "ar" : {
@@ -368411,6 +368421,16 @@
         }
       }
     },
+    "The file could not be uploaded. It is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen kunde inte laddas upp. Den finns kvar här."
+          }
+        }
+      }
+    },
     "The file has been deleted by the author." : {
       "localizations" : {
         "ar" : {
@@ -368679,6 +368699,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filen finns inte kvar. Lägg till den igen."
+          }
+        }
+      }
+    },
+    "The file is too large." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen är för stor."
           }
         }
       }
@@ -369502,6 +369532,16 @@
         }
       }
     },
+    "The recording could not be uploaded. It is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen kunde inte laddas upp. Den finns kvar här."
+          }
+        }
+      }
+    },
     "The recording stopped after %lld minutes." : {
       "localizations" : {
         "sv" : {
@@ -369781,6 +369821,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minnet kan vara fullt. Ditt meddelande är kvar här."
+          }
+        }
+      }
+    },
+    "The submission did not arrive. The file is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inlämningen kom inte fram. Filen finns kvar här."
+          }
+        }
+      }
+    },
+    "The submission did not arrive. The recording is still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inlämningen kom inte fram. Inspelningen finns kvar här."
           }
         }
       }
@@ -431465,6 +431525,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您已被邀請"
+          }
+        }
+      }
+    },
+    "You have no attempts left." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har inga försök kvar."
           }
         }
       }

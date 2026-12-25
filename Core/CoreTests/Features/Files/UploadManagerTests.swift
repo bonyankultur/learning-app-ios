@@ -322,6 +322,52 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(notification?.routeURL?.absoluteString, "/courses/1/assignments/2")
     }
 
+    func testReasonShouldComeFromTheNumberOfTheFaultAndTheAssignment() throws {
+        let file = try makeUploadedFile(of: currentSession)
+        file.localFileURL = URL(fileURLWithPath: "/some name.TXT")
+        let assignment = Assignment.make(from: .make(id: "2", submission: .make(attempt: 2, user_id: "1")), in: databaseClient)
+        let reason = { [manager] (code: Int, step: TelemetryScrubber.Step) in
+            manager.reason(for: NSError.instructureError("some text of the server", code: code), step: step, of: file)
+        }
+
+        // WHEN nothing is known about the assignment
+        XCTAssertEqual(reason(HttpError.tooLarge, .fileUpload), .tooLarge)
+        XCTAssertEqual(reason(HttpError.forbidden, .submission), nil)
+        XCTAssertEqual(reason(HttpError.badRequest, .uploadAddress), nil)
+
+        // WHEN it takes only other files
+        assignment.allowedExtensions = ["pdf"]
+        try databaseClient.save()
+        XCTAssertEqual(reason(HttpError.badRequest, .uploadAddress), .wrongKindOfFile)
+        XCTAssertEqual(reason(HttpError.unexpected, .uploadAddress), nil)
+        assignment.allowedExtensions = ["pdf", "txt"]
+        try databaseClient.save()
+        XCTAssertEqual(reason(HttpError.badRequest, .uploadAddress), nil)
+
+        // WHEN it is closed
+        assignment.lockAt = Clock.now - 60
+        try databaseClient.save()
+        XCTAssertEqual(reason(HttpError.forbidden, .submission), .closedAssignment)
+        XCTAssertEqual(reason(HttpError.unexpected, .submission), nil)
+
+        // WHEN all attempts are used
+        assignment.allowedAttempts = 2
+        try databaseClient.save()
+        XCTAssertEqual(reason(HttpError.forbidden, .uploadAddress), .noAttemptsLeft)
+
+        // WHEN another account is open
+        showOtherPerson()
+        XCTAssertEqual(reason(HttpError.forbidden, .uploadAddress), nil)
+    }
+
+    func testCompleteShouldSaveTheReasonThatTheAppKnows() throws {
+        let file = try makeUploadedFile(of: currentSession)
+
+        manager.complete(file: file, error: NSError.instructureError("some text of the server", code: HttpError.tooLarge))
+
+        XCTAssertEqual(file.uploadError, "The file is too large.")
+    }
+
     func testFailedNotification() throws {
         manager.localNotifications.sendFailedNotification()
         let notification = notificationCenter.requests.last
