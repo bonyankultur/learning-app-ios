@@ -67,6 +67,7 @@ extension NSPersistentContainer {
             let context = container.newBackgroundContext()
             UnsentWorkFolder.shared.moveOldUploads(in: context)
             UnsentWorkFolder.shared.restoreLostRecords(in: context)
+            UnsentWorkFolder.shared.takeBackWork(in: context)
             UnsentWorkFolder.shared.removeLostFiles(in: context)
             UnsentWorkFolder.shared.markInterruptedWork(in: context)
         }
