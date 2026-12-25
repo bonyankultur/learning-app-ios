@@ -181,8 +181,9 @@ struct UnsentWorkFolder {
     }
 
     func remove(_ url: URL) throws {
-        let isHere = path(of: url) != nil
-        try FileManager.default.removeItem(at: isHere ? url.deletingLastPathComponent() : url)
+        // Each file has a folder of its own here. A shorter path would lead to the folder of all.
+        let hasOwnFolder = path(of: url)?.split(separator: "/").count == 2
+        try FileManager.default.removeItem(at: hasOwnFolder ? url.deletingLastPathComponent() : url)
     }
 
     /// Takes away what nobody can send any more. The system does not empty this folder, so the app must.
