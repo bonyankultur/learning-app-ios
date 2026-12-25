@@ -115,7 +115,7 @@ class CacheManagerTests: CoreTestCase {
         try? FileManager.default.removeItem(at: oldDatabase)
     }
 
-    /// Versions up to 0.51 had the database in the caches, and the first start of a new version empties them.
+    /// Older versions had the database in the caches, and the first start of a new version empties them.
     func test_clear_shouldMoveTheOldDatabaseBeforeItEmptiesTheCaches() throws {
         let folder = UnsentWorkFolder(
             root: UnsentWorkFolder.shared.root.appendingPathComponent("CacheManagerTests", isDirectory: true),

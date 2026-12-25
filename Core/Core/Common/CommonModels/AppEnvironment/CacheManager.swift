@@ -65,7 +65,7 @@ public class CacheManager {
     }
 
     static func clear(unsentWork: UnsentWorkFolder) {
-        // First the move: up to version 0.51, the database of the unsent work was in the caches, and the lines below empty those.
+        // First the move: older versions had the database of the unsent work in the caches, and the lines below empty those.
         _ = unsentWork.prepareDatabase()
         URLCache.shared.removeAllCachedResponses()
         clearAppGroup("group.com.instructure.Contexts") // LocalStoreAppGroupName
