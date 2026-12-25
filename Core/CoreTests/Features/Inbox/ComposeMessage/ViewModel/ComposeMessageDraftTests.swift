@@ -1125,7 +1125,49 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.heldText, "The files are ready. Tap Send.")
     }
 
-    func test_send_whenThePageClosesBeforeTheFilesAreKnown_shouldNotSend() throws {
+    func test_send_whenThePageClosesBeforeTheFilesAreKnown_shouldSayThatNothingWasSent() throws {
+        let answer = try sendWithFilesThatAreNotKnown()
+
+        // WHEN
+        testee.didTapCancel.accept(WeakViewController())
+        answer.send((files: [], isComplete: true))
+
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+    }
+
+    func test_send_whenASwipeClosesThePageBeforeTheFilesAreKnown_shouldSayThatNothingWasSent() throws {
+        _ = try sendWithFilesThatAreNotKnown()
+
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+    }
+
+    func test_send_whenTheAppStopsBeforeTheFilesAreKnown_shouldSayThatNothingWasSent() throws {
+        _ = try sendWithFilesThatAreNotKnown()
+
+        leaveTheApp()
+
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+    }
+
+    func test_send_whenTheFilesAreKnownAfterALongTime_shouldSendAndTakeTheDraftAway() throws {
+        let answer = try sendWithFilesThatAreNotKnown()
+        leaveTheApp()
+
+        // WHEN the person has kept the page open
+        answer.send((files: [], isComplete: true))
+        interactor.answer(nil)
+
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    private func sendWithFilesThatAreNotKnown() throws -> PassthroughSubject<(files: [File], isComplete: Bool), Never> {
         addTeardownBlock { Clock.reset() }
         open(.init(fromType: .new), timeUntilSlow: 0)
         let file = try makeFile()
@@ -1137,14 +1179,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         Clock.mockNow(Date().addingTimeInterval(601))
         testee.didTapSend.accept(WeakViewController())
         waitUntil(5) { testee.isSendSlow }
-
-        // WHEN
-        testee.didTapCancel.accept(WeakViewController())
-        answer.send((files: [], isComplete: true))
-
-        // THEN the message waits as a draft
-        XCTAssertEqual(interactor.sendCount, 0)
-        XCTAssertEqual(waitingDrafts.count, 1)
+        return answer
     }
 
     func test_leftOutFile_shouldWaitAndGoOutByItselfWhenThePersonOpensIt() throws {
