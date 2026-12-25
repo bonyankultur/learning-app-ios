@@ -437,6 +437,31 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         XCTAssertEqual(viewController.gradeStatisticGraphView?.isHidden, true)
     }
 
+    func testGraded_RestrictQuantitativeData_On_whenNewSubmissionHasArrived_shouldSayOnlyThat() {
+        api.mock(
+            viewController.presenter!.courses,
+            value: .make(id: ID(courseID), settings: .make(restrict_quantitative_data: true))
+        )
+        api.mock(viewController.presenter!.assignments, value: .make(
+            course_id: ID(courseID),
+            id: ID(assignmentID),
+            submission: .make(
+                grade: "",
+                grade_matches_current_submission: false,
+                score: 0.93,
+                submission_type: .online_upload,
+                workflow_state: .submitted
+            )
+        ))
+        load()
+        drainMainQueue()
+
+        XCTAssertEqual(viewController.gradeSection?.isHidden, false)
+        XCTAssertEqual(viewController.gradedView?.isHidden, true)
+        XCTAssertEqual(viewController.submittedView?.isHidden, false)
+        XCTAssertEqual(viewController.submittedLabel?.text, "Successfully submitted!")
+    }
+
     func testGraded_RestrictQuantitativeData_On() {
         let course = APICourse.make(
             id: ID(courseID),

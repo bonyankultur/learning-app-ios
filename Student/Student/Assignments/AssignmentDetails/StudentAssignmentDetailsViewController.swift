@@ -403,7 +403,8 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
             return
         }
 
-        if status.needsGrading && submission.score == nil {
+        // A course that hides the points can have no earlier result to show.
+        if status.needsGrading && (submission.score == nil || gradedView?.isHidden == true) {
             submittedView?.isHidden = false
             return
         }
@@ -539,7 +540,6 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         if status.isGraded, assignment.hideQuantitativeData, gradeText.isBlankGrade {
             // The course shows no points, and there is no other result. But the card also tells about a new hand-in.
             showGradeSection = presenter.onlineUploadState != nil
-            gradedView?.isHidden = true
         }
 
         attemptsView.isHidden = presenter.attemptsIsHidden()

@@ -290,10 +290,10 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         var configuration = configuration
         configuration.title = title
         configuration.cornerStyle = .capsule
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 18)
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
         // With the largest text sizes, two buttons are wider than the phone. So the text stops growing, and a long press shows it large, as
         // with the buttons of the system.
-        let maximumFontSize: CGFloat = 22
+        let maximumFontSize: CGFloat = 19
         configuration.titleTextAttributesTransformer = .init { attributes in
             let font = UIFont.scaledNamedFont(.semibold16)
             var result = attributes
