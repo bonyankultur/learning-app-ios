@@ -232,7 +232,12 @@ struct UnsentWorkFolder {
     /// start finds the file here and only changes the record.
     func moveOldUploads(in context: NSManagedObjectContext) {
         context.performAndWait {
-            let files: [File] = context.fetch(NSPredicate(format: "%K != nil", #keyPath(File.localFileURL)))
+            // A comment whose file has arrived has no address any more, but it still belongs to a person.
+            let files: [File] = context.fetch(NSPredicate(
+                format: "%K != nil OR %K != nil",
+                #keyPath(File.localFileURL),
+                #keyPath(File.batchID)
+            ))
             for file in files {
                 // Older versions saved the person in another order, and the database compares it now.
                 if let user = file.user, user.savedForm != file.userRaw { file.user = user }
