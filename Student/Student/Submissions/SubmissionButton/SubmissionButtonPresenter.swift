@@ -156,8 +156,10 @@ class SubmissionButtonPresenter: NSObject {
     }
 
     func submitType(_ type: SubmissionType, for assignment: Assignment, button: UIView) {
-        Analytics.shared.logSubmission(.start)
         guard let view = view as? UIViewController else { return }
+        // Each page would open and send with the login of the other account.
+        guard !AppEnvironment.shared.isBusyForAnotherAccount else { return sayNotPossibleNow(on: view) }
+        Analytics.shared.logSubmission(.start)
         let courseID = assignment.courseID
         let attempt = assignment.upcomingAttempt
 
@@ -215,6 +217,9 @@ class SubmissionButtonPresenter: NSObject {
 
     // MARK: - arc
     func submitArc(assignment: Assignment) {
+        if AppEnvironment.shared.isBusyForAnotherAccount, let view = view as? UIViewController {
+            return sayNotPossibleNow(on: view)
+        }
         Analytics.shared.logSubmission(.phase(.selected, .studio, assignment.upcomingAttempt))
         guard case let .some(arcID) = arcID, let userID = assignment.submission?.userID else { return }
         let arc = ArcSubmissionViewController.create(environment: env, courseID: assignment.courseID, assignmentID: assignment.id, userID: userID, arcID: arcID)
@@ -230,10 +235,6 @@ class SubmissionButtonPresenter: NSObject {
 
 extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     func pickFiles(for assignment: Assignment, selectedSubmissionTypes: [SubmissionType]) {
-        // Nothing can go out for the person on the screen then.
-        if AppEnvironment.shared.isBusyForAnotherAccount, let view = view as? UIViewController {
-            return sayNotPossibleNow(on: view)
-        }
         self.assignment = assignment
         self.selectedSubmissionTypes = selectedSubmissionTypes
         let filePicker = FilePickerViewController.create(env: env, batchID: isMediaRecording ? UUID.string : batchID)

@@ -29,6 +29,8 @@ public class CreateTextComment {
     let attempt: Int?
     let userID: String
     var task: APITask?
+    /// The login of the person who has written the comment. The account can change before the request goes out.
+    private lazy var api: API = env.api
 
     private static var placeholderSuffix = 1
 
@@ -58,6 +60,7 @@ public class CreateTextComment {
         self.callback = callback
         // It would go out in the name of the other account.
         guard !AppEnvironment.shared.isBusyForAnotherAccount else { return callback(nil, UnsentComment.notPossibleNow) }
+        _ = api
         savePlaceholder()
     }
 
@@ -91,7 +94,7 @@ public class CreateTextComment {
 
     func putComment() {
         let body = PutSubmissionGradeRequest.Body(comment: .init(text: text, forGroup: isGroup, attempt: attempt))
-        task = env.api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, _, error in
+        task = api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, _, error in
             self.task = nil
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
                 return self.callback(nil, error)
