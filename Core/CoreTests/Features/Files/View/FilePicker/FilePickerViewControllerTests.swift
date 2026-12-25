@@ -106,10 +106,7 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
             try? UploadManager.shared.viewContext.save()
         }
         row = controller.tableView.cellForRow(at: index) as? FilePickerCell
-        XCTAssertEqual(row?.subtitleLabel.text, "Failed upload")
-
-        controller.tableView.delegate?.tableView?(controller.tableView, didSelectRowAt: index)
-        XCTAssertEqual((router.presented as? UIAlertController)?.message, "Oops")
+        XCTAssertEqual(row?.subtitleLabel.text, "The file could not be uploaded. It is still here.")
 
         // Retry
         let retryItem = controller.toolbarItems?[2]
@@ -281,8 +278,8 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete"])
     }
 
-    func test_keptHandIn_whenPersonTapsTheFile_shouldOpenIt() throws {
-        let file = try showFailedFile(error: KeptReason.closedAssignment.text)
+    func test_failedFile_whenPersonTapsIt_shouldOpenAtOnce() throws {
+        let file = try showFailedFile(error: "some text of the server")
 
         controller.tableView(controller.tableView, didSelectRowAt: IndexPath(row: 0, section: 0))
 

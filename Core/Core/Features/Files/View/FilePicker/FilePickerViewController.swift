@@ -542,20 +542,9 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
 
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        guard let file = files[indexPath.row] else { return }
-        let copy = file.localFileURL.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
-
-        guard let error = file.uploadError, KeptReason(uploadError: error) == nil || copy == nil else {
-            if let copy { open(copy) }
-            return
-        }
-        // The upload reported this error when it happened.
-        let alert = UIAlertController(title: nil, message: error, preferredStyle: .alert)
-        if let copy {
-            alert.addAction(AlertAction(String(localized: "Open", bundle: .core), style: .default) { [weak self] _ in self?.open(copy) })
-        }
-        alert.addAction(AlertAction(String(localized: "OK", bundle: .core), style: .cancel))
-        env.router.show(alert, from: self, options: .modal())
+        // The row says already what went wrong.
+        guard let url = files[indexPath.row]?.localFileURL, FileManager.default.fileExists(atPath: url.path) else { return }
+        open(url)
     }
 
     /// Shows a document or a picture, and plays a recording.
