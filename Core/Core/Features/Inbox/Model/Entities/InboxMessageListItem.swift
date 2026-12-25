@@ -102,9 +102,16 @@ public final class InboxMessageListItem: NSManagedObject {
         dbEntity.messageId = apiEntity.id.rawValue
         dbEntity.participantName = participants.names
         dbEntity.title = apiEntity.subject ?? ""
-        dbEntity.message = apiEntity.last_authored_message ?? apiEntity.last_message ?? ""
+        // "Authored" is only what this person has written. An answer of somebody else belongs into every list but the one of the sent messages.
+        let isOwnTextFirst = isSent || scopeFilter == .sent
+        dbEntity.message = (isOwnTextFirst
+            ? apiEntity.last_authored_message ?? apiEntity.last_message
+            : apiEntity.last_message ?? apiEntity.last_authored_message) ?? ""
         dbEntity.isStarred = apiEntity.starred
-        dbEntity.dateRaw = apiEntity.last_authored_message_at ?? apiEntity.last_message_at
+        // Canvas does not always update both of them, so the later one is right.
+        dbEntity.dateRaw = isOwnTextFirst
+            ? apiEntity.last_authored_message_at ?? apiEntity.last_message_at
+            : [apiEntity.last_message_at, apiEntity.last_authored_message_at].compactMap { $0 }.max()
         dbEntity.stateRaw = apiEntity.workflow_state.rawValue
         dbEntity.isSent = isSent
         dbEntity.contextFilter = contextFilter?.canvasContextID
