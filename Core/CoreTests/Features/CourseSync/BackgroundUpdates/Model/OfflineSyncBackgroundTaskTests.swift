@@ -210,9 +210,42 @@ class OfflineSyncBackgroundTaskTests: CoreTestCase {
         XCTAssertEqual(AppEnvironment.shared.isLoggedInSilently, true)
     }
 
-    func test_cancel_whenPersonHasOpenedTheAppDuringTheDownload_shouldLeaveThisAccountOpen() {
-        let lastAccount = LoginSession.make(userID: "id 1")
+    func test_end_whenPersonHasOpenedTheLastAccountDuringTheDownload_shouldLeaveItOpen() {
+        let account = LoginSession.make(accessToken: "old token", userID: "id 1")
+        let testee = startDownloadWithoutPerson(lastAccount: account)
+
+        // WHEN the login is renewed after the person has opened the account
+        AppEnvironment.shared.userDidLogin(session: account)
+        LoginSession.add(.make(accessToken: "new token", userID: "id 1"))
+        mockFinishedDownload()
+        waitUntil(10, shouldFail: true) { AppEnvironment.shared.currentSession?.accessToken == "new token" }
+
+        // THEN
+        XCTAssertEqual(AppEnvironment.shared.currentSession, account)
+        XCTAssertEqual(AppEnvironment.shared.isLoggedInSilently, false)
+        testee.cancel()
+    }
+
+    func test_end_whenPersonHasOpenedAnotherAccountDuringTheDownload_shouldLeaveThisOneOpen() {
         let openedAccount = LoginSession.make(userID: "id 2")
+        let testee = startDownloadWithoutPerson(lastAccount: .make(userID: "id 1"))
+
+        // WHEN
+        AppEnvironment.shared.userDidLogin(session: openedAccount)
+        testee.cancel()
+        // THEN
+        XCTAssertEqual(AppEnvironment.shared.currentSession, openedAccount)
+        XCTAssertEqual(AppEnvironment.shared.isLoggedInSilently, false)
+
+        // WHEN the person leaves the account
+        AppEnvironment.shared.userDidLogout(session: openedAccount)
+        // THEN
+        XCTAssertNil(AppEnvironment.shared.sessionOpenedByPerson)
+    }
+
+    /// The system has started the app, and nobody has opened it yet.
+    private func startDownloadWithoutPerson(lastAccount: LoginSession) -> OfflineSyncBackgroundTask {
+        LoginSession.clearAll()
         LoginSession.add(lastAccount)
         AppEnvironment.shared.currentSession = nil
         mockSyncAccountsCalculator.accounts = [lastAccount]
@@ -227,18 +260,7 @@ class OfflineSyncBackgroundTaskTests: CoreTestCase {
         )
         testee.start {}
         waitUntil(10, shouldFail: true) { mockSyncInteractor.downloadContentInvocationCount == 1 }
-
-        // WHEN
-        AppEnvironment.shared.userDidLogin(session: openedAccount)
-        testee.cancel()
-        // THEN
-        XCTAssertEqual(AppEnvironment.shared.currentSession, openedAccount)
-        XCTAssertEqual(AppEnvironment.shared.isLoggedInSilently, false)
-
-        // WHEN the person leaves the account
-        AppEnvironment.shared.userDidLogout(session: openedAccount)
-        // THEN
-        XCTAssertNil(AppEnvironment.shared.sessionOpenedByPerson)
+        return testee
     }
 
     func testSkipsSyncIfWifiOnlySelectedButNoWifiAvailable() {
