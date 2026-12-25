@@ -30,6 +30,13 @@ import CoreData
         return Store(env: environment, database: database, useCase: useCase, eventHandler: eventHandler)
     }
 
+    /// The files of the person who has opened a page. The nightly download can have another account open.
+    func subscribe(batchID: String, of owner: LoginSession, eventHandler: @escaping Store.EventHandler) -> Store {
+        let filesOfOwner = predicate(user: File.User(session: owner), batchID: batchID)
+        let scope = Scope(predicate: filesOfOwner, order: [NSSortDescriptor(key: #keyPath(File.size), ascending: true)])
+        return Store(env: environment, database: database, useCase: LocalUseCase<File>(scope: scope), eventHandler: eventHandler)
+    }
+
     /**
      - returns: A predicate that filters files of the user currently logged in, where `batchID` matches the one received in parameter.
      */

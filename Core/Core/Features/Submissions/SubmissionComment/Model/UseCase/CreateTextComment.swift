@@ -56,6 +56,8 @@ public class CreateTextComment {
 
     public func fetch(_ callback: @escaping (SubmissionComment?, Error?) -> Void) {
         self.callback = callback
+        // It would go out in the name of the other account.
+        guard !AppEnvironment.shared.isBusyForAnotherAccount else { return callback(nil, UnsentComment.notPossibleNow) }
         savePlaceholder()
     }
 

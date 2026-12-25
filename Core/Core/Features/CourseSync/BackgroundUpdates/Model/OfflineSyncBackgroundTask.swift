@@ -186,6 +186,8 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
         // and it is on the screen now.
         if let opened = AppEnvironment.shared.sessionOpenedByPerson {
             AppEnvironment.shared.userDidLogin(session: LoginSession.sessions.first { $0 == opened } ?? opened)
+            // The open page can have a comment that had to wait.
+            NotificationCenter.default.post(name: .unsentCommentsDidChange, object: nil)
         } else if let lastLoggedInUser {
             Logger.shared.log("Offline: Restoring last logged in user \(lastLoggedInUser.uniqueID).")
             // If the system has started the app only for this work, nobody sees the last account either. It logs in when a person opens the app.

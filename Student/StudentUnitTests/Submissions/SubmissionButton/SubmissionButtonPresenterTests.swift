@@ -265,6 +265,7 @@ class SubmissionButtonPresenterTests: StudentTestCase {
 
     func test_pickFiles_whenNightlyDownloadIsRunning_shouldNotOpen() throws {
         let assignment = try XCTUnwrap(presenter.assignment)
+        env.userDidLogin(session: currentSession)
         env.userDidLogin(session: .make(userID: "some other id"), isSilent: true)
 
         presenter.pickFiles(for: assignment, selectedSubmissionTypes: [ .online_upload ])

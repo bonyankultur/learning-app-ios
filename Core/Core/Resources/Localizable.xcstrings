@@ -380437,6 +380437,16 @@
         }
       }
     },
+    "This is not possible right now. Try again in a while." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det går inte just nu. Försök igen om en stund."
+          }
+        }
+      }
+    },
     "This is your personal color setting. Only you will see this color for the course." : {
       "localizations" : {
         "ar" : {

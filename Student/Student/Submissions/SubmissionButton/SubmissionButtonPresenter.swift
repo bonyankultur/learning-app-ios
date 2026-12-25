@@ -230,8 +230,8 @@ class SubmissionButtonPresenter: NSObject {
 
 extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     func pickFiles(for assignment: Assignment, selectedSubmissionTypes: [SubmissionType]) {
-        // The page belongs to the open account, and that is not the person who looks at it then.
-        if AppEnvironment.shared.isLoggedInSilently, let view = view as? UIViewController {
+        // Nothing can go out for the person on the screen then.
+        if AppEnvironment.shared.isBusyForAnotherAccount, let view = view as? UIViewController {
             return sayNotPossibleNow(on: view)
         }
         self.assignment = assignment
