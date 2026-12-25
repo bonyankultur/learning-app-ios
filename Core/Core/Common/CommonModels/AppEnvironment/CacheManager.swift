@@ -31,6 +31,13 @@ public class CacheManager {
         return 0
     }()
 
+    // The reports of testers that are not sent yet. The name must not be in an app without the test menu.
+    #if TEST_MENU
+    private static let testerFolders = ["FaultReports"]
+    #else
+    private static let testerFolders: [String] = []
+    #endif
+
     public static func resetAppIfNecessary() {
         // Before the first unlock of the phone, the settings look empty. Then each start would look like the first one of a new version.
         guard !UnsentWorkFolder.shared.isLocked else { return }
@@ -48,7 +55,7 @@ public class CacheManager {
         LoginSession.clearAll()
         // Without the logins, nobody can send it any more.
         try? FileManager.default.removeItem(at: UnsentWorkFolder.shared.root)
-        try? FileManager.default.removeItem(at: URL.Directories.library.appendingPathComponent("FaultReports"))
+        testerFolders.forEach { try? FileManager.default.removeItem(at: URL.Directories.library.appendingPathComponent($0)) }
 
         // Also clear documents, which we normally keep around
         clearDirectory(URL.Directories.documents)
@@ -93,7 +100,7 @@ public class CacheManager {
     public static func clearLibrary() {
         // The caches are inside this folder, and clearCaches() decides about them. The settings and the reports of testers that are not
         // sent yet stay too.
-        clearDirectory(URL.Directories.library, excludingPaths: ["Caches", "Application Support", "Preferences", "FaultReports"])
+        clearDirectory(URL.Directories.library, excludingPaths: ["Caches", "Application Support", "Preferences"] + testerFolders)
         // What a person has not sent yet must live through an update.
         clearDirectory(URL.Directories.applicationSupport, excludingPaths: [UnsentWorkFolder.shared.root.lastPathComponent])
     }
