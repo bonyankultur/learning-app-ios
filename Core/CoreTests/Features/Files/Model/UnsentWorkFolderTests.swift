@@ -194,6 +194,11 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(copy.path.hasPrefix(testee.uploads.path + "/"), true)
         XCTAssertEqual(try testee.root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
 
+        // WHEN a path has no folder of its own
+        try? testee.remove(testee.uploads.appendingPathComponent("not there.txt"))
+        // THEN
+        XCTAssertEqual(text(at: copy), "some text")
+
         // WHEN
         try testee.remove(copy)
         // THEN

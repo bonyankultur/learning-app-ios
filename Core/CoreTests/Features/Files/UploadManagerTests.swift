@@ -227,6 +227,26 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertTrue(context.isObjectDeleted(file))
     }
 
+    func testUploadAddressThatComesAfterLogoutShouldNotSaveTheFileAgain() throws {
+        let file = try manager.add(url: url, batchID: "assignment-2")
+        let request = api.mock(
+            PostFileUploadTargetRequest(
+                context: .submission(courseID: "1", assignmentID: "2", comment: nil),
+                body: .init(name: url.lastPathComponent, on_duplicate: .rename, parent_folder_path: nil, size: file.size)
+            ),
+            error: NSError.internalError()
+        )
+        request.suspend()
+        manager.upload(batch: "assignment-2", to: .submission(courseID: "1", assignmentID: "2", comment: nil))
+
+        // WHEN
+        UnsentWork.remove(of: currentSession, env: environment)
+        request.resume()
+        // THEN
+        XCTAssertEqual(context.fetch() as [File], [])
+        XCTAssertEqual(notificationCenter.requests, [])
+    }
+
     func testNoticeOfFailedSubmissionShouldGoWhenItHasArrived() throws {
         let starter = LoginSession.make(accessToken: "some token 1", userID: "42", userName: "some name")
         LoginSession.add(starter)

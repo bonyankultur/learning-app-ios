@@ -152,7 +152,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         Logger.shared.log()
         let objectID = file.objectID
         context.performAndWait {
-            guard let file = try? context.existingObject(with: objectID) as? File, let url = file.localFileURL else {
+            guard let file = savedFile(objectID), let url = file.localFileURL else {
                 callback?()
                 return
             }
@@ -204,9 +204,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         api.makeRequest(request) { [didUploadFile] response, urlResponse, error in
             self.context.performAndWait {
                 defer { callback?() }
-                guard let file = try? self.context.existingObject(with: fileObjectID) as? File else {
-                    return self.localNotifications.sendFailedNotification()
-                }
+                guard let file = self.savedFile(fileObjectID) else { return }
                 guard let target = response, error == nil else {
                     UnsentWorkFolder.shared.setStoppedByLogin(api.refreshTokenInteractor.isStoppedByLogin(urlResponse), for: file)
                     return self.complete(file: file, error: error, step: .uploadAddress)
@@ -405,7 +403,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                     self.submissionsStatus.removeTasks(fileIDs: fileIDs)
                                     semaphore.signal()
                                 }
-                                guard let file = try? self.context.existingObject(with: objectID) as? File else { return }
+                                guard let file = self.savedFile(objectID) else { return }
                                 guard let submission = response, error == nil else {
                                     let isStopped = api.refreshTokenInteractor.isStoppedByLogin(urlResponse)
                                     UnsentWorkFolder.shared.setStoppedByLogin(isStopped, for: file)
@@ -469,9 +467,12 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         let error = NSError.instructureError(
             String(localized: "You logged out before your work was handed in. Hand it in again.", bundle: .core)
         )
-        context.performAndWait {
+        let isSaved = context.performAndWait {
+            let files = files.filter { savedFile($0.objectID) != nil }
             files.forEach { $0.uploadError = error.localizedDescription }
+            return files.contains(submittedFile)
         }
+        guard isSaved else { return }
         // This saves the other files too, and sends one notice for all of them.
         complete(file: submittedFile, error: error, step: .submission)
     }
@@ -527,6 +528,12 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         Logger.shared.log()
         session.finishTasksAndInvalidate()
         completionHandler?()
+    }
+
+    /// Asks the database. This context still knows a file that a logout has deleted since, and would write it again.
+    private func savedFile(_ id: NSManagedObjectID) -> File? {
+        let files: [File] = context.fetch(NSPredicate(format: "SELF == %@", id))
+        return files.first
     }
 
     func file(taskID: String?) -> File? {
