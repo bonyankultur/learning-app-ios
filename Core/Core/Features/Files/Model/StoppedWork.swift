@@ -104,7 +104,7 @@ extension UploadManager {
     func claim(_ work: StoppedWork, of session: LoginSession) -> Bool {
         let context = database.newBackgroundContext()
         return context.performAndWait {
-            let files: [File] = context.fetch(predicate(userID: session.userID, batchID: work.batchID))
+            let files: [File] = context.fetch(predicate(user: File.User(session: session), batchID: work.batchID))
             guard files.contains(where: UnsentWorkFolder.shared.isStoppedByLogin) else { return false }
             files.forEach { UnsentWorkFolder.shared.setStoppedByLogin(false, for: $0) }
             return true
@@ -114,7 +114,7 @@ extension UploadManager {
     func keep(_ work: StoppedWork, of session: LoginSession, reason: String) {
         let context = database.newBackgroundContext()
         context.performAndWait {
-            let files: [File] = context.fetch(predicate(userID: session.userID, batchID: work.batchID))
+            let files: [File] = context.fetch(predicate(user: File.User(session: session), batchID: work.batchID))
             files.forEach { $0.uploadError = reason }
             try? context.save()
         }

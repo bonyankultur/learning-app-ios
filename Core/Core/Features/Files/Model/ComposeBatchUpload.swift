@@ -53,7 +53,7 @@ extension UploadManager {
         file.size = uploadURL.lookupFileSize()
         file.createdAt = Date()
         if let session = environment.currentSession {
-            file.user = File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader)
+            file.user = File.User(session: session)
         }
         do {
             try viewContext.save()
@@ -68,9 +68,9 @@ extension UploadManager {
     /**
      Removes the matching `File` from the context and tries to delete the assigned file from the local storage.
      */
-    func delete(userID: String, batchID: String, in context: NSManagedObjectContext) {
+    func delete(user: File.User, batchID: String, in context: NSManagedObjectContext) {
         context.performAndWait {
-            let files: [File] = context.fetch(predicate(userID: userID, batchID: batchID))
+            let files: [File] = context.fetch(predicate(user: user, batchID: batchID))
             for file in files {
                 guard let url = file.localFileURL else { continue }
                 try? UnsentWorkFolder.shared.remove(url)

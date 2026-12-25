@@ -135,6 +135,17 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(databaseClient.hasChanges, false)
     }
 
+    func test_moveOldUploads_shouldSaveThePersonInTheNewForm() throws {
+        let file = makeFile(url: testee.oldUploads.appendingPathComponent("id 1/name 1.txt"))
+        let user = File.User(session: currentSession)
+        file.userRaw = Data(#"{ "id": "\#(user.id)", "baseURL": "\#(user.baseURL.absoluteString)" }"#.utf8)
+        try databaseClient.save()
+
+        testee.moveOldUploads(in: databaseClient)
+
+        XCTAssertEqual(file.userRaw, user.savedForm)
+    }
+
     func test_moveOldUploads_whenAppEndedBeforeTheRecordChanged_shouldFindTheFile() throws {
         let newURL = testee.uploads.appendingPathComponent("id 1/name 1.txt")
         try write("some text", to: newURL)
