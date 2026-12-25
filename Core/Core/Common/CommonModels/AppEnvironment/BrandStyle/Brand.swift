@@ -206,25 +206,31 @@ public struct Brand: Equatable {
         )
     }
 
-    public static var shared = Brand(
-        buttonPrimaryBackground: nil,
-        buttonPrimaryText: nil,
-        buttonSecondaryBackground: nil,
-        buttonSecondaryText: nil,
-        fontColorDark: nil,
-        headerImageBackground: nil,
-        headerImage: nil,
-        linkColor: nil,
-        navBackground: nil,
-        navBadgeBackground: nil,
-        navBadgeText: nil,
-        navIconFill: nil,
-        navIconFillActive: nil,
-        navTextColor: nil,
-        navTextColorActive: nil,
-        primary: nil,
-        institutionLogo: nil
-    )
+    /// The theme of the server comes at the end of the login. Until then the school's own colour stands in for it, so that a page or a
+    /// question before that is not blue.
+    public static var shared = beforeTheme(schoolColor: SchoolLogin.current?.color)
+
+    static func beforeTheme(schoolColor: UIColor?) -> Brand {
+        Brand(
+            buttonPrimaryBackground: schoolColor,
+            buttonPrimaryText: nil,
+            buttonSecondaryBackground: nil,
+            buttonSecondaryText: nil,
+            fontColorDark: nil,
+            headerImageBackground: nil,
+            headerImage: nil,
+            linkColor: schoolColor,
+            navBackground: nil,
+            navBadgeBackground: nil,
+            navBadgeText: nil,
+            navIconFill: nil,
+            navIconFillActive: nil,
+            navTextColor: nil,
+            navTextColorActive: nil,
+            primary: schoolColor,
+            institutionLogo: nil
+        )
+    }
 
     public func color(_ name: String) -> UIColor? {
         switch name {

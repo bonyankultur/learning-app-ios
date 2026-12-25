@@ -24,5 +24,6 @@ public struct Appearance {
         UIBarButtonItem.updateFontAppearance()
         UISegmentedControl.updateFontAppearance()
         UISearchTextField.updateAppearance()
+        UIAlertController.updateTintAppearance()
     }
 }

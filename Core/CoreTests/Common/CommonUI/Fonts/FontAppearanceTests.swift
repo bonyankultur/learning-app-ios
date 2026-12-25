@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Core
+@testable import Core
 import XCTest
 
 class FontAppearanceTests: XCTestCase {
@@ -30,5 +30,17 @@ class FontAppearanceTests: XCTestCase {
         Appearance.update()
         XCTAssertEqual(UISegmentedControl.appearance().titleTextAttributes(for: .normal)![.font] as! UIFont, UIFont.scaledNamedFont(.regular13))
         XCTAssertEqual(UISegmentedControl.appearance().titleTextAttributes(for: .selected)![.font] as! UIFont, UIFont.scaledNamedFont(.bold13))
+    }
+
+    func test_update_shouldGiveQuestionsTheColourOfTheThemeAlsoWhenItComesLater() {
+        let oldBrand = Brand.shared
+        defer { Brand.shared = oldBrand }
+
+        Appearance.update()
+        Brand.shared = .beforeTheme(schoolColor: UIColor(hexString: "#0F5F63"))
+
+        let tint = UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor
+        XCTAssertEqual(tint?.hexString(for: .light), Brand.shared.primary.hexString(for: .light))
+        XCTAssertEqual(tint?.hexString(for: .dark), Brand.shared.primary.hexString(for: .dark))
     }
 }
