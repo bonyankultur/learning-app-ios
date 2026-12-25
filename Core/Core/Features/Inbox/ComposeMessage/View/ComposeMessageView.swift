@@ -64,8 +64,10 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         cancelButton
                     }
 
-                    ToolbarItem(placement: .topBarTrailing) {
-                        sendButton
+                    if model.isSendButtonVisible {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            sendButton
+                        }
                     }
                 }
         }
@@ -257,9 +259,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 ProgressView()
                     .accessibilityLabel(Text("Sending…", bundle: .core))
                     .accessibilityIdentifier("ComposeMessage.sending")
-            } else if model.isMaybeSent {
-                // Its button is on the page, beside the reason.
-                SwiftUI.EmptyView()
             } else if model.isWaitingForAnswer {
                 Button {
                     model.didTapSend.accept(controller)
@@ -367,6 +366,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 .foregroundStyle(Color.accentColor)
                 .frame(minHeight: 44)
         }
+        .disabled(!model.sendButtonActive)
         .accessibilityIdentifier("ComposeMessage.sendAgain")
         Button {
             model.isShowingDeleteDialog = true

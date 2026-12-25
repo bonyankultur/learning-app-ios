@@ -131,6 +131,14 @@ final class MessageDraftWatcherTests: CoreTestCase {
         // THEN
         XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.maybeSent])
 
+        // WHEN some receivers have it
+        outcomes = [.missing(recipientIDs: ["2"])]
+        testee.look()
+        waitUntil(5) { askedOwners.count == 2 }
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.maybeSent])
+
         // WHEN the server does not have it
         outcomes = [.notSent]
         testee.look()

@@ -47,6 +47,8 @@ final class ComposeMessageViewModel: ObservableObject {
     let isWaitingForAnswer: Bool
     /// Nobody knows whether the message is there. The person can only send it again or delete it.
     let isMaybeSent: Bool
+    /// The page of such a message has its own button, beside the reason.
+    var isSendButtonVisible: Bool { !isMaybeSent || isSending }
     @Published var isShowingDeleteDialog = false
     var isReadOnly: Bool { isSending || isWaitingForAnswer || isMaybeSent }
     @Published private(set) var searchedRecipients: [Recipient] = []
@@ -757,6 +759,9 @@ final class ComposeMessageViewModel: ObservableObject {
         after attempts: [(attempt: SendAttempt, outcome: SendAttempt.Outcome)],
         isSecondLook: Bool
     ) {
+        // This page cannot be changed, so the last attempt has its text. The questions below would send it now without asking.
+        if isSendAgainConfirmed, attempts.last?.outcome == .sent { return didSendMessage(viewController: viewController) }
+
         let others = attempts.filter { !$0.attempt.isSame(as: parameters, isAnswer: isAnswer) }
         if others.contains(where: { $0.outcome != .notSent }) {
             // The person has changed the message since then, and the older one has arrived.
@@ -813,6 +818,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// The app still asks the server first. If the message is there, the page closes as after a send.
     func sendAgainButtonDidTap(_ viewController: WeakViewController) {
+        guard sendButtonActive else { return }
         isSendAgainConfirmed = true
         sendOnce(from: viewController)
     }
