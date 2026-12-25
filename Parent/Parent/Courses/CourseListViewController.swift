@@ -72,6 +72,7 @@ class CourseListViewController: UIViewController {
         spinnerView.color = nil
         tableView.backgroundColor = .backgroundLightest
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        tableView.estimatedSectionFooterHeight = 50
         tableView.refreshControl = refreshControl
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: Self.homeroomCellID)
     }
@@ -91,7 +92,7 @@ class CourseListViewController: UIViewController {
     func update() {
         spinnerView.isHidden = !courses.pending || !courses.isEmpty || courses.error != nil || refreshControl.isRefreshing
         emptyView.isHidden = courses.pending || !courses.isEmpty || courses.error != nil
-        errorView.isHidden = courses.error == nil
+        errorView.isHidden = courses.error == nil || !courses.isEmpty
         updateRows()
         tableView.reloadData()
     }
@@ -158,8 +159,29 @@ extension CourseListViewController: UITableViewDataSource, UITableViewDelegate {
         }
     }
 
+    /// The saved courses stay when the server gives no answer. They can still be right, so there is a quiet line and not the big error.
+    private func isNotUpdated(section: Int) -> Bool {
+        sections[section] == .courses && courses.error != nil && !courses.isEmpty
+    }
+
     public func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
-        0
+        isNotUpdated(section: section) ? UITableView.automaticDimension : 0
+    }
+
+    public func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
+        guard isNotUpdated(section: section) else { return nil }
+        let footer = UITableViewHeaderFooterView()
+        var content = UIListContentConfiguration.plainFooter()
+        content.text = String(localized: "Could not update. Pull down to try again.", bundle: .parent)
+        content.textProperties.font = .scaledNamedFont(.regular14)
+        content.textProperties.color = .textDark
+        content.textProperties.alignment = .center
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
+        footer.contentConfiguration = content
+        // The line stays at the bottom of the screen while the courses go past behind it.
+        footer.backgroundConfiguration = .clear()
+        footer.backgroundConfiguration?.backgroundColor = .backgroundLightest
+        return footer
     }
 
     public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {

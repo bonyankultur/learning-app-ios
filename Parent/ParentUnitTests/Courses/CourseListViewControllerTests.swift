@@ -154,17 +154,43 @@ class CourseListViewControllerTests: ParentTestCase {
         controller.viewWillAppear(false)
         XCTAssertNil(controller.tableView.indexPathForSelectedRow)
 
-        api.mock(controller.courses, error: NSError.internalError())
-        controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
-        XCTAssertEqual(controller.errorView.isHidden, false)
-        XCTAssertEqual(controller.errorView.messageLabel.text, "There was an error loading courses. Pull to refresh to try again.")
-
         api.mock(controller.courses, value: [])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(controller.errorView.isHidden, true)
         XCTAssertEqual(controller.emptyView.isHidden, false)
         XCTAssertEqual(controller.emptyTitleLabel.text, "No Courses")
         XCTAssertEqual(controller.emptyMessageLabel.text, "Your child’s courses might not be published yet.")
+    }
+
+    func test_update_whenServerGivesNoAnswer_shouldShowTheBigErrorOnlyWithoutSavedCourses() {
+        // WHEN nothing is saved
+        api.mock(controller.courses, error: NSError.internalError())
+        controller.view.layoutIfNeeded()
+        controller.viewWillAppear(false)
+        // THEN
+        XCTAssertEqual(controller.errorView.isHidden, false)
+        XCTAssertEqual(controller.errorView.messageLabel.text, "There was an error loading courses. Pull to refresh to try again.")
+        XCTAssertEqual(quietLine, nil)
+
+        // WHEN the server answers
+        api.mock(controller.courses, value: [.make(id: "1", enrollments: [.make(id: nil, course_id: "1")])])
+        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        // THEN
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(quietLine, nil)
+
+        // WHEN the courses are saved, and the server gives no answer
+        api.mock(controller.courses, error: NSError.internalError())
+        controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
+        // THEN
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(quietLine, "Could not update. Pull down to try again.")
+    }
+
+    private var quietLine: String? {
+        let footer = controller.tableView(controller.tableView, viewForFooterInSection: 0) as? UITableViewHeaderFooterView
+        return (footer?.contentConfiguration as? UIListContentConfiguration)?.text
     }
 
     func test_rows_shouldHaveTheOrderOfTheSchool() {
