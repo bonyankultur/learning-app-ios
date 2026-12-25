@@ -49,6 +49,11 @@ class CourseListViewController: UIViewController {
         self?.update()
     }
 
+    /// They have the places that the school gave the courses.
+    private lazy var cards = env.subscribe(GetDashboardCards()) { [weak self] in
+        self?.update()
+    }
+
     static func create(studentID: String) -> CourseListViewController {
         let controller = loadFromStoryboard()
         controller.studentID = studentID
@@ -79,6 +84,7 @@ class CourseListViewController: UIViewController {
         }
 
         courses.exhaust()
+        cards.refresh(force: true)
         loadHomework()
     }
 
@@ -91,7 +97,7 @@ class CourseListViewController: UIViewController {
     }
 
     private func updateRows() {
-        let allCourses = courses.all
+        let allCourses = courses.all.inSchoolOrder
         let homerooms = allCourses.filter { $0.isForSmallChildren && $0.homeroom(in: allCourses) == nil }
         homeroomCards = homerooms.map { homeroom in
             // The same card stays, so that it does not load its message and teachers again.
@@ -130,6 +136,7 @@ class CourseListViewController: UIViewController {
     @objc func refresh() {
         homeroomCards.forEach { $0.refresh() }
         loadHomework()
+        cards.refresh(force: true)
         courses.exhaust(force: true) { [weak self] _ in
             if self?.courses.hasNextPage == false {
                 self?.refreshControl.endRefreshing()

@@ -52,6 +52,15 @@ struct SchoolOrder {
     }
 }
 
+extension [Course] {
+
+    /// For a list that the server gives by name, such as the courses of a parent's child.
+    public var inSchoolOrder: [Course] {
+        guard let database = first?.managedObjectContext else { return self }
+        return SchoolOrder(savedIn: database).sort(self) { ($0.id, $0.courseCode ?? "") }
+    }
+}
+
 private struct Place {
     let id: String
     let code: String

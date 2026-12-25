@@ -166,6 +166,37 @@ class CourseListViewControllerTests: ParentTestCase {
         XCTAssertEqual(controller.emptyTitleLabel.text, "No Courses")
         XCTAssertEqual(controller.emptyMessageLabel.text, "Your child’s courses might not be published yet.")
     }
+
+    func test_rows_shouldHaveTheOrderOfTheSchool() {
+        api.mock(controller.courses, value: [
+            .make(id: "3", name: "name a", course_code: "code 1/a", enrollments: [.make(id: nil, course_id: "3")]),
+            .make(id: "2", name: "name b", course_code: "code 1/b", enrollments: [.make(id: nil, course_id: "2")]),
+            .make(id: "1", name: "name c", course_code: "code 1", enrollments: [.make(id: nil, course_id: "1")])
+        ])
+
+        // WHEN the parent has no places
+        controller.view.layoutIfNeeded()
+        controller.viewWillAppear(false)
+        // THEN the courses come after their class, in the order in which the school made them
+        XCTAssertEqual(rowNames, ["name c", "name b", "name a"])
+
+        // WHEN the school gave places
+        api.mock(GetDashboardCards(), value: [
+            .make(id: "1", position: 0),
+            .make(id: "3", position: 1),
+            .make(id: "2", position: 2)
+        ])
+        controller.viewWillAppear(false)
+        // THEN
+        XCTAssertEqual(rowNames, ["name c", "name a", "name b"])
+    }
+
+    private var rowNames: [String?] {
+        (0..<controller.tableView.numberOfRows(inSection: 0)).map { row in
+            (controller.tableView.cellForRow(at: IndexPath(row: row, section: 0)) as? Parent.CourseListCell)?.nameLabel.text
+        }
+    }
+
     func test_rows_whenCourseBelongsToClass_shouldShowNamesInsteadOfCodes() {
         api.mock(controller.courses, value: [
             .make(id: "1", name: "name 1", course_code: "code 1", enrollments: [.make(id: nil, course_id: "1")], public_description: "some time"),
