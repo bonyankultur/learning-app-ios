@@ -57,7 +57,7 @@ public final class LoadErrorView: UIView {
         backgroundColor = .backgroundLightest
 
         let content = UIHostingConfiguration {
-            AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: { [weak self] in self?.didTapRetry() }, reportsError: false)
+            AUI.StateMessage.failedPage(reportsError: false) { [weak self] in self?.didTapRetry() }
         }
         .margins(.all, 0)
         .makeContentView()

@@ -26,6 +26,7 @@ extension AUI {
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         private let text: Text?
+        private let advice: Text?
         private let reload: (() -> Void)?
         private let reportsError: Bool
         private let file: StaticString
@@ -33,23 +34,50 @@ extension AUI {
         /// - Parameters:
         ///   - reportsError: The school hears of each error that a person sees. False if the caller tells it with a better name.
         public init(_ text: Text?, reload: (() -> Void)? = nil, reportsError: Bool = true, file: StaticString = #fileID) {
+            self.init(text, advice: nil, reload: reload, reportsError: reportsError, file: file)
+        }
+
+        private init(_ text: Text?, advice: Text?, reload: (() -> Void)?, reportsError: Bool, file: StaticString) {
             self.text = text
+            self.advice = advice
             self.reload = reload
             self.reportsError = reportsError
             self.file = file
         }
 
+        /// For a whole page that could not load and has nothing saved. It has room to say what the person can do.
+        public static func failedPage(
+            reportsError: Bool = true,
+            file: StaticString = #fileID,
+            reload: @escaping () -> Void
+        ) -> StateMessage {
+            StateMessage(
+                Text("Could Not Load", bundle: .core),
+                advice: Text("Check the network and try again.", bundle: .core),
+                reload: reload,
+                reportsError: reportsError,
+                file: file
+            )
+        }
+
         public var body: some View {
             VStack(spacing: 16) {
-                text?
-                    .font(.semibold17)
-                    .foregroundStyle(.textDarkest)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                    .identifier("StateMessage.text")
+                VStack(spacing: 4) {
+                    text?
+                        .font(.semibold17)
+                        .foregroundStyle(.textDarkest)
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                        .identifier("StateMessage.text")
+                    advice?
+                        .font(.regular16)
+                        .foregroundStyle(.textDark)
+                        .multilineTextAlignment(.center)
+                        .identifier("StateMessage.advice")
+                }
                 if let reload {
                     Button(action: reload) {
-                        Text("Load Again", bundle: .core)
+                        (advice == nil ? Text("Load Again", bundle: .core) : Text("Retry", bundle: .core))
                             .font(.semibold16)
                             .multilineTextAlignment(.center)
                             .frame(minWidth: 44, minHeight: 44)
@@ -76,6 +104,10 @@ extension AUI {
 
 #Preview("Failed") {
     AUI.StateMessage(Text(verbatim: "Could Not Load"), reload: {})
+}
+
+#Preview("Failed page") {
+    AUI.StateMessage.failedPage {}
 }
 
 #endif

@@ -72,7 +72,7 @@ public struct GradeListScreen: View, ScreenViewTrackable {
             ScrollView(showsIndicators: false) {
                 contentView
             }
-            .background(Color.backgroundLight)
+            .background(pageColor)
             .accessibilityHidden(isScoreEditorPresented)
             .refreshable(action: viewModel.pullToRefreshDidTrigger.accept)
 
@@ -109,6 +109,14 @@ public struct GradeListScreen: View, ScreenViewTrackable {
             isPresented: $viewModel.isShowingRevertDialog,
             presenting: viewModel.confirmRevertAlertViewModel
         )
+    }
+
+    /// The results stand on a darker ground, as cards. Without results there is only one colour.
+    private var pageColor: Color {
+        switch viewModel.state {
+        case .data, .empty: .backgroundLight
+        case .initialLoading, .error: .backgroundLightest
+        }
     }
 
     @ViewBuilder
@@ -179,16 +187,8 @@ public struct GradeListScreen: View, ScreenViewTrackable {
 
     @ViewBuilder
     private var errorView: some View {
-        InteractivePanda(
-            scene: NoResultsPanda(),
-            title: String(localized: "Could Not Load", bundle: .core),
-            subtitle: String(localized: "Pull to refresh to try again.", bundle: .core)
-        )
-        .padding(.horizontal, 16)
-        .listSectionSeparator(.hidden)
-        .listSectionSeparatorTint(Color.clear)
-        .listRowBackground(Color.clear)
-        .containerRelativeFrame([.horizontal, .vertical])
+        AUI.StateMessage.failedPage(reload: viewModel.retry)
+            .containerRelativeFrame([.horizontal, .vertical])
     }
 
     @ViewBuilder

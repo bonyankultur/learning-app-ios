@@ -73373,6 +73373,16 @@
         }
       }
     },
+    "Check the network and try again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollera nätet och försök igen."
+          }
+        }
+      }
+    },
     "Choose a course to message" : {
       "extractionState" : "stale",
       "localizations" : {
