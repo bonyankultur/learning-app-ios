@@ -221127,16 +221127,6 @@
         }
       }
     },
-    "Log out %@" : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Logga ut %@"
-          }
-        }
-      }
-    },
     "Logging you in" : {
       "localizations" : {
         "ar" : {
