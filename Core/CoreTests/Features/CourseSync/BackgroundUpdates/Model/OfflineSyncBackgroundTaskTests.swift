@@ -243,6 +243,36 @@ class OfflineSyncBackgroundTaskTests: CoreTestCase {
         XCTAssertNil(AppEnvironment.shared.sessionOpenedByPerson)
     }
 
+    func test_cancel_whenDownloadHasJustStartedInTheBackground_shouldNotChangeTheAccountLater() {
+        let person = LoginSession.make(userID: "id 1")
+        AppEnvironment.shared.userDidLogin(session: person)
+        mockSyncAccountsCalculator.accounts = [.make(userID: "id 2")]
+        let mockSelectedItems = MockSelectedItemsFactory(mockSyncEntries: Just([mockSyncEntry]).eraseToAnyPublisher())
+        let mockSyncInteractor = MockCourseSyncInteractor()
+        let testee = OfflineSyncBackgroundTask(
+            syncableAccounts: mockSyncAccountsCalculator,
+            sessions: [person],
+            networkAvailabilityService: networkAvailabilityMock(.connected(.wifi)),
+            selectedItemsInteractorFactory: { _ in mockSelectedItems },
+            syncInteractorFactory: { mockSyncInteractor }
+        )
+
+        // WHEN the system starts it on another thread, and the app stops it at once
+        let isStarted = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            testee.start {}
+            isStarted.signal()
+        }
+        isStarted.wait()
+        testee.cancel()
+        RunLoop.current.run(until: Date() + 0.3)
+
+        // THEN
+        XCTAssertEqual(mockSyncInteractor.downloadContentInvocationCount, 0)
+        XCTAssertEqual(AppEnvironment.shared.currentSession, person)
+        XCTAssertEqual(AppEnvironment.shared.isLoggedInSilently, false)
+    }
+
     func test_end_whenPersonHasLoggedOutDuringTheDownload_shouldNotBringTheAccountBack() {
         let account = LoginSession.make(userID: "id 1")
         let testee = startDownloadWithoutPerson(lastAccount: account)
