@@ -19,6 +19,7 @@
 import Combine
 import CombineSchedulers
 import CoreData
+import TestsFoundation
 import XCTest
 @testable import Core
 @testable import Teacher
