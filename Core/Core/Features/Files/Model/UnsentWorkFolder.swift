@@ -88,6 +88,7 @@ struct UnsentWorkFolder {
     }
 
     private static let asidePrefix = "Database.aside-"
+    private static let tryingMark = "trying"
 
     /// If the app ended before an upload had started, nothing tells the person. With an error, the page of the task shows the work and the
     /// button to try again.
@@ -152,12 +153,24 @@ struct UnsentWorkFolder {
             // Only the old database knows whose files these are. The system can empty their old place before it opens.
             moveAllOldUploads()
             // Without an account, nobody could get the work now.
-            guard !accounts.isEmpty, let container = openDatabase(in: folder) else { continue }
-            let isDone = takeBackWork(of: accounts, from: container.newBackgroundContext(), to: context)
+            guard !accounts.isEmpty else { continue }
+
+            // A broken database can also end the app. The mark stays then, and the next start leaves this database alone. Else the app
+            // would never open again.
+            let mark = folder.appendingPathComponent(Self.tryingMark, isDirectory: false)
+            guard !exists(mark), (try? Data().write(to: mark)) != nil else { continue }
+            let isDone = takeBackWork(of: accounts, fromDatabaseIn: folder, to: context)
+            try? FileManager.default.removeItem(at: isDone ? folder : mark)
+        }
+    }
+
+    private func takeBackWork(of accounts: Set<LoginSession>, fromDatabaseIn folder: URL, to context: NSManagedObjectContext) -> Bool {
+        guard let container = openDatabase(in: folder) else { return false }
+        defer {
             let coordinator = container.persistentStoreCoordinator
             coordinator.persistentStores.forEach { try? coordinator.remove($0) }
-            if isDone { try? FileManager.default.removeItem(at: folder) }
         }
+        return takeBackWork(of: accounts, from: container.newBackgroundContext(), to: context)
     }
 
     private func openDatabase(in folder: URL) -> NSPersistentContainer? {
@@ -173,7 +186,7 @@ struct UnsentWorkFolder {
 
     /// - parameters:
     ///   - accounts: A logout deletes the unsent work of an account, so the work of all others does not come back.
-    /// - returns: False if one of the two databases did not answer.
+    /// - returns: False if one of the two databases did not answer, or if a file could not move. The old database must stay then.
     private func takeBackWork(
         of accounts: Set<LoginSession>,
         from oldContext: NSManagedObjectContext,
@@ -197,16 +210,23 @@ struct UnsentWorkFolder {
         return context.performAndWait { () -> Bool in
             guard let files = try? context.fetch(request) else { return false }
             let known = Set(files.compactMap { $0.localFileURL.map(folderAndName) })
-            for (record, oldURL) in waiting {
-                let url = moveOldUpload(oldURL) ?? oldURL
-                // Without its copy, the work has arrived or the person has deleted it.
-                guard exists(url), !known.contains(folderAndName(of: url)) else { continue }
-                record.write(to: context.insert(), url: url)
+            var isComplete = true
+            for (record, oldURL) in waiting where !known.contains(folderAndName(of: oldURL)) {
+                let path = folderAndName(of: oldURL).joined(separator: "/")
+                if let url = [moveOldUpload(oldURL), oldURL].compactMap({ $0 }).first(where: exists) {
+                    record.write(to: context.insert(), url: url)
+                } else if exists(oldUploads.appendingPathComponent(path, isDirectory: false)) {
+                    isComplete = false
+                } else if record.fileID != nil, record.uploadError != nil {
+                    // The server has the file, but not the comment that it belongs to. The copy goes after the upload.
+                    record.write(to: context.insert(), url: uploads.appendingPathComponent(path, isDirectory: false))
+                }
+                // All others have arrived, or the person has deleted them.
             }
-            guard context.hasChanges else { return true }
+            guard context.hasChanges else { return isComplete }
             do {
                 try context.save()
-                return true
+                return isComplete
             } catch {
                 context.rollback()
                 return false
