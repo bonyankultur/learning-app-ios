@@ -71,6 +71,17 @@ public class ContextCardViewModel: ObservableObject {
     public func viewAppeared() {
         guard isFirstAppear else { return }
         isFirstAppear = false
+        load()
+    }
+
+    public func reload() {
+        pending = true
+        userAPICallResponsePending = true
+        enrollmentsAPICallResponsePending = true
+        load()
+    }
+
+    private func load() {
         user.refresh(force: true) { [weak self] response in
             self?.apiUser = response
             self?.userAPICallResponsePending = false

@@ -109,6 +109,27 @@ class ConferenceDetailsViewControllerTests: CoreTestCase {
         XCTAssertNil(controller.tableView.indexPathForSelectedRow)
     }
 
+    func testConferenceThatIsNotInTheListShouldOfferToLoadAgain() {
+        // WHEN
+        api.mock(controller.conferences, error: NSError.instructureError("some error"))
+        controller.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, true)
+
+        // WHEN the list comes, but without this conference
+        api.mock(controller.conferences, value: .init(conferences: [ .make(id: "42") ]))
+        (controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView)?.didTapRetry()
+        // THEN
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, true)
+
+        // WHEN
+        api.mock(controller.conferences, value: .init(conferences: [ .make(id: conferenceID, title: "some title") ]))
+        (controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView)?.didTapRetry()
+        // THEN
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
+        XCTAssertEqual(controller.titleLabel.text, "some title")
+    }
+
     func testConferenceWithStatistics() {
         api.mock(controller.conferences, value: .init(conferences: [
             .make(id: conferenceID, recordings: [

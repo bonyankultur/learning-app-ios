@@ -16,9 +16,11 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import SwiftUI
 import UIKit
 
 /// Covers a page that could not load and has nothing saved. Without this, the page looks empty, or as if it still loads.
+/// It brings `AUI.StateMessage` to the pages that are not made with SwiftUI.
 public final class LoadErrorView: UIView {
     private let retry: () -> Void
 
@@ -34,15 +36,17 @@ public final class LoadErrorView: UIView {
         }
         guard current == nil else { return }
 
+        // In a scroll view, the edges are those of its content. The error belongs to the part that is on the screen.
+        let frame = area == nil ? (view as? UIScrollView)?.frameLayoutGuide : nil
         let area = area ?? view
         let errorView = LoadErrorView(retry: retry)
         errorView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(errorView)
         NSLayoutConstraint.activate([
-            errorView.topAnchor.constraint(equalTo: area.topAnchor),
-            errorView.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-            errorView.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            errorView.trailingAnchor.constraint(equalTo: area.trailingAnchor)
+            errorView.topAnchor.constraint(equalTo: frame?.topAnchor ?? area.topAnchor),
+            errorView.bottomAnchor.constraint(equalTo: frame?.bottomAnchor ?? area.bottomAnchor),
+            errorView.leadingAnchor.constraint(equalTo: frame?.leadingAnchor ?? area.leadingAnchor),
+            errorView.trailingAnchor.constraint(equalTo: frame?.trailingAnchor ?? area.trailingAnchor)
         ])
     }
 
@@ -51,9 +55,11 @@ public final class LoadErrorView: UIView {
         super.init(frame: .zero)
         backgroundColor = .backgroundLightest
 
-        let content = ListErrorView()
-        content.messageLabel.text = String(localized: "The page could not be loaded.", bundle: .core)
-        content.retryButton.addTarget(self, action: #selector(didTapRetry), for: .primaryActionTriggered)
+        let content = UIHostingConfiguration {
+            AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: { [weak self] in self?.didTapRetry() })
+        }
+        .margins(.all, 0)
+        .makeContentView()
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
         NSLayoutConstraint.activate([
@@ -67,7 +73,7 @@ public final class LoadErrorView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    @objc func didTapRetry() {
+    func didTapRetry() {
         // The page itself shows that it loads.
         removeFromSuperview()
         retry()

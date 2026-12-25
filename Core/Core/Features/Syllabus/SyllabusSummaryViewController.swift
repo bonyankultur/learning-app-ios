@@ -90,7 +90,11 @@ public class SyllabusSummaryViewController: UITableViewController {
             tableView.refreshControl?.endRefreshing()
         }
 
-        if summary.isEmpty {
+        LoadErrorView.update(in: view, isShown: summary.hasOnlyError) { [weak self] in
+            self?.course.refresh()
+            self?.summary.exhaust(force: true)
+        }
+        if summary.isEmpty, !summary.hasOnlyError {
             tableView.backgroundColor = .clear
             addChild(emptyPandaViewController)
             emptyPandaViewController.didMove(toParent: self)

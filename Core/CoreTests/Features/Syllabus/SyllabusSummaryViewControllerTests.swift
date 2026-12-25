@@ -25,6 +25,23 @@ class SyllabusSummaryViewControllerTests: CoreTestCase {
     let courseID = "1"
     lazy var controller = SyllabusSummaryViewController.create(courseID: courseID, env: environment)
 
+    func testLoadErrorShouldNotLookLikeNoSummary() {
+        api.mock(controller.course, value: .make(id: ID(courseID)))
+        api.mock(controller.summary.useCase.assignmentsRequest, error: NSError.instructureError("some error"))
+        controller.view.layoutIfNeeded()
+        waitUntil(5) { controller.view.subviews.contains { $0 is LoadErrorView } }
+
+        // WHEN the next try gives a good answer
+        api.mock(controller.summary.useCase.assignmentsRequest, value: [ .make(id: "1", type: .assignment, context_code: "course_\(courseID)") ])
+        api.mock(controller.summary.useCase.subAssignmentsRequest, value: [])
+        api.mock(controller.summary.useCase.eventsRequest, value: [])
+        api.mock(controller.summary.useCase.ungradedItemsRequest, value: [])
+        (controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView)?.didTapRetry()
+        // THEN
+        waitUntil(5) { controller.summary.count == 1 }
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
+    }
+
     func testLayout() {
         let date = Date.make(year: 2020, month: 2, day: 12)
         let assignment = APICalendarEvent.make(

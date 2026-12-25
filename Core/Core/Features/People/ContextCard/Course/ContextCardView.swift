@@ -108,9 +108,8 @@ public struct ContextCardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal)
             } else {
-                EmptyPanda(.Unsupported, title: Text("Something went wrong", bundle: .core), message: Text("There was an error while communicating with the server", bundle: .core))
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal)
+                AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: { model.reload() })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }

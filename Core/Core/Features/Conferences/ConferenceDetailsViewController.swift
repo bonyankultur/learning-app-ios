@@ -122,6 +122,9 @@ public class ConferenceDetailsViewController: ScreenViewTrackableViewController,
     func update() {
         spinnerView.isHidden = !conferences.pending || refreshControl.isRefreshing
         let conference = self.conference
+        // The page searches in the list of all conferences. A new one can be missing in the saved list, and then a new load finds it.
+        let isMissing = conference == nil && conferences.requested && !conferences.pending && !conferences.hasNextPage
+        LoadErrorView.update(in: view, isShown: isMissing) { [weak self] in self?.refresh(self?.refreshControl) }
         titleLabel.text = conference?.title
         statusLabel.attributedText = conference?.statusLongText
         if let description = conference?.details, !description.isEmpty {

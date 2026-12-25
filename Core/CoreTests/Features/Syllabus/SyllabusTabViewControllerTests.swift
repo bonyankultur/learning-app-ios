@@ -51,6 +51,38 @@ class SyllabusTabViewControllerTests: CoreTestCase {
         XCTAssertEqual(cell?.title?.text, "Summary")
     }
 
+    func testLoadErrorShouldNotLookLikeNoSyllabus() {
+        api.mock(controller.course, error: NSError.instructureError("some error"))
+        api.mock(controller.settings, value: .make())
+        controller.view.layoutIfNeeded()
+        XCTAssertNotNil(loadErrorView)
+
+        // WHEN the next try gives a good answer
+        api.mock(controller.course, value: .make())
+        loadErrorView?.didTapRetry()
+        // THEN
+        XCTAssertNil(loadErrorView)
+        XCTAssertEqual(controller.menu?.numberOfItems(inSection: 0), 1)
+    }
+
+    func testLoadErrorOfSettingsWhenCourseHasNoSyllabusText() {
+        api.mock(controller.course, value: .make())
+        api.mock(controller.settings, error: NSError.instructureError("some error"))
+        controller.view.layoutIfNeeded()
+        XCTAssertNotNil(loadErrorView)
+
+        // WHEN the next try gives a good answer
+        api.mock(controller.settings, value: .make())
+        loadErrorView?.didTapRetry()
+        // THEN
+        XCTAssertNil(loadErrorView)
+        XCTAssertEqual(controller.menu?.numberOfItems(inSection: 0), 1)
+    }
+
+    private var loadErrorView: LoadErrorView? {
+        controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView
+    }
+
     func testNoSyllabus() {
         api.mock(controller.course, value: .make())
         api.mock(controller.settings, value: .make())

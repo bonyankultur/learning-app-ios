@@ -33,6 +33,18 @@ class StudentDetailsViewControllerTests: ParentTestCase {
         ])
     }
 
+    func testLoadErrorShouldNotLookLikeNoAlerts() {
+        api.mock(controller.thresholds, error: NSError.instructureError("some error"))
+        controller.view.layoutIfNeeded()
+        let errorView = controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView
+        XCTAssertNotNil(errorView)
+
+        api.mock(controller.thresholds, value: [ .make(id: "2", user_id: "1", alert_type: .assignmentMissing, threshold: nil) ])
+        errorView?.didTapRetry()
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
+        XCTAssertEqual(controller.alertSwitches.first { $0.tag == 2 }?.isOn, true)
+    }
+
     func testLayout() throws {
         let nav = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()

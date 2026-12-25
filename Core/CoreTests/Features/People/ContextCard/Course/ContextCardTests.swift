@@ -74,6 +74,22 @@ class ContextCardTests: CoreTestCase {
         XCTAssertNotNil(tree?.find(id: "ContextCard.submissionCell(1)"))
     }
 
+    func testReloadAfterFailedLoad() {
+        api.mock(GetCourseSingleUser(context: .course("1"), userID: "1"), error: NSError.instructureError("some error"))
+        let testee = ContextCardViewModel(courseID: "1", userID: "1", currentUserID: "0", env: environment)
+        testee.viewAppeared()
+        waitUntil(5) { testee.pending == false }
+        XCTAssertNil(testee.apiUser)
+
+        // WHEN the next try gives a good answer
+        mockApiCalls()
+        testee.reload()
+        // THEN
+        waitUntil(5) { testee.pending == false }
+        XCTAssertEqual(testee.apiUser?.name, "Test User")
+        XCTAssertNotNil(testee.enrollment)
+    }
+
     func testGradesViewWhenQuantitativeDataEnabled() {
         // Given
         let testee = ContextCardViewModel(courseID: "1", userID: "1", currentUserID: "1", env: environment)

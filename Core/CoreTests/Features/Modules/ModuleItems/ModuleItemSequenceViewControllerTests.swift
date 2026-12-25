@@ -130,6 +130,22 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
         XCTAssertTrue(controller.buttonsContainer.isHidden)
     }
 
+    func testLoadErrorShouldNotLookLikeUnsupportedItem() {
+        let request = GetModuleItemSequenceRequest(courseID: "1", assetType: .moduleItem, assetID: "2")
+        api.mock(request, error: NSError.instructureError("some error"))
+        controller.view.layoutIfNeeded()
+        XCTAssertNil(controller.pages.currentPage as? ExternalURLViewController)
+        let errorView = controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView
+        XCTAssertNotNil(errorView)
+
+        // WHEN the next try gives a good answer
+        api.mock(request, value: .make(items: [.make(current: .make(id: "2", module_id: "1"))]))
+        errorView?.didTapRetry()
+        // THEN
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
+        XCTAssertEqual((controller.pages.currentPage as? ModuleItemDetailsViewController)?.itemID, "2")
+    }
+
     func testUnsupportedItem() {
         api.mock(
             GetModuleItemSequenceRequest(courseID: "1", assetType: .moduleItem, assetID: "1"),

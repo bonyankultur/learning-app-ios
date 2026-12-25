@@ -45,6 +45,15 @@ public class GroupContextCardViewModel: ObservableObject {
     public func viewAppeared() {
         guard isFirstAppear else { return }
         isFirstAppear = false
+        load()
+    }
+
+    public func reload() {
+        pending = true
+        load()
+    }
+
+    private func load() {
         colors.refresh()
         group.refresh()
         permissions.refresh()

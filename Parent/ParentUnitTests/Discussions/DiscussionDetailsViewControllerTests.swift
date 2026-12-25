@@ -33,6 +33,18 @@ class DiscussionDetailsViewControllerTests: ParentTestCase {
         ))
     }
 
+    func testLoadErrorShouldOfferToLoadAgain() {
+        api.mock(controller.topic, error: NSError.instructureError("some error"))
+        controller.view.layoutIfNeeded()
+        let errorView = controller.view.subviews.first { $0 is LoadErrorView } as? LoadErrorView
+        XCTAssertNotNil(errorView)
+
+        api.mock(controller.topic, value: .make(title: "some title"))
+        errorView?.didTapRetry()
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
+        XCTAssertEqual(controller.titleLabel.text, "some title")
+    }
+
     func testLayout() {
         let nav = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()

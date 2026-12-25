@@ -87,6 +87,10 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         }
         view.backgroundColor = UIColor.backgroundLightest
         emptyPandaViewController.view.backgroundColor = .backgroundLightest
+        load()
+    }
+
+    private func load() {
         settings.refresh()
         colors.refresh()
         course.refresh()
@@ -104,9 +108,14 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         guard !colors.pending,
               !course.pending,
               !permissions.pending,
-              !settings.pending,
-              let course = course.first
+              !settings.pending
         else { return }
+
+        // Only the settings tell if there is a summary. Without them, a course without a syllabus text looks empty.
+        let isSummaryUnknown = settings.hasOnlyError && course.first?.syllabusBody?.isEmpty != false
+        let hasOnlyError = course.hasOnlyError || isSummaryUnknown
+        LoadErrorView.update(in: view, isShown: hasOnlyError) { [weak self] in self?.load() }
+        guard !hasOnlyError, let course = course.first else { return }
 
         if #available(iOS 26, *) {
             navigationItem.subtitle = course.name

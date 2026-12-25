@@ -109,8 +109,12 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
         if store.requested, store.pending {
             return
         }
-        if embed, let viewController = createCurrentViewController() {
-            setCurrentPage(viewController)
+        if embed {
+            let viewController = createCurrentViewController()
+            if let viewController { setCurrentPage(viewController) }
+            LoadErrorView.update(in: view, isShown: viewController == nil && store.hasOnlyError) { [weak self] in
+                self?.store.refresh(force: true)
+            }
         }
         showSequenceButtons(prev: sequence?.prev != nil, next: sequence?.next != nil)
     }
@@ -122,6 +126,9 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
         } else if assetType != .moduleItem,
                   let match = env.router.match(url.appendingOrigin("module_item_details")) {
             return match
+        } else if store.hasOnlyError {
+            // The app does not know what this item is, and that is not the same as an item that it cannot show.
+            return nil
         } else {
             let external = ExternalURLViewController.create(
                 env: env,
