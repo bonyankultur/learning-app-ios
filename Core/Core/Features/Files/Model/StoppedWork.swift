@@ -146,6 +146,9 @@ extension File {
     /// False if the assignment takes nothing more, or not this file. The page of the failed work has no button to try again then.
     public var canBeSentAgain: Bool { KeptReason(uploadError: uploadError)?.canBeSentAgain != false }
 
+    /// True if the hand-in can only go out with another file in the place of this one.
+    var mustBeReplaced: Bool { unusableFileText(allowedExtensions: []) != nil }
+
     /// Why no server takes this file. Nil if the fault is not in the file.
     public func unusableFileText(allowedExtensions: [String]) -> String? {
         let reason = KeptReason(uploadError: uploadError)

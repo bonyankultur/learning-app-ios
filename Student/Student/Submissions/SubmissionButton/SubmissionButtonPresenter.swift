@@ -256,6 +256,7 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         if isMediaRecording || takesSound { filePicker.sources.append(.audio) }
         filePicker.recordingName = assignment.name
         filePicker.startsWithRecorder = takesOnlySound
+        filePicker.canChooseOtherFile = !isMediaRecording && !takesOnlySound
         filePicker.utis = allowedUTIs
         filePicker.mediaTypes = mediaTypes
         filePicker.delegate = self

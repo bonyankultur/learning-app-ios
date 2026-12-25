@@ -250,6 +250,7 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         let filePicker = (router.presented as? UINavigationController)?.viewControllers.first as? FilePickerViewController
         XCTAssertEqual(filePicker?.sources, [.files, .audio])
         XCTAssertEqual(filePicker?.startsWithRecorder, true)
+        XCTAssertEqual(filePicker?.canChooseOtherFile, false)
         XCTAssertEqual(filePicker?.maxFileCount, 1)
         XCTAssertEqual(filePicker?.recordingName, "some name")
     }
@@ -260,6 +261,7 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         let filePicker = (router.presented as? UINavigationController)?.viewControllers.first as? FilePickerViewController
         XCTAssertEqual(filePicker?.sources, [.files, .audio])
         XCTAssertEqual(filePicker?.startsWithRecorder, false)
+        XCTAssertEqual(filePicker?.canChooseOtherFile, true)
         XCTAssertEqual(filePicker?.maxFileCount, .max)
     }
 

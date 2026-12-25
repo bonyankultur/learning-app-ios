@@ -218,6 +218,68 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(cancelled, true)
     }
 
+    func test_deletedFile_whenItMustBeReplaced_shouldLeaveThePageOpenForAnotherOne() throws {
+        for reason in [KeptReason.tooLarge, .wrongKindOfFile] {
+            controller.canChooseOtherFile = true
+            controller.sources = [.files, .library]
+            let file = try showFailedFile(error: reason.text)
+            XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete"])
+
+            // WHEN
+            try deleteAfterQuestion(message: "Do you want to delete what is not handed in?")
+            // The upload manager of the tests deletes nothing itself.
+            UploadManager.shared.viewContext.delete(file)
+            try UploadManager.shared.viewContext.save()
+
+            // THEN
+            XCTAssertEqual((UploadManager.shared as? MockUploadManager)?.cancelWasCalled, true)
+            XCTAssertEqual(cancelled, false)
+            XCTAssertEqual(controller.emptyView.isHidden, false)
+            XCTAssertEqual(controller.toolbarItems?.compactMap(\.title).filter { !$0.isEmpty }, ["Library", "Files"])
+        }
+    }
+
+    func test_deletedFile_whenThereAreOthers_shouldKeepThemAsChosenFiles() throws {
+        controller.canChooseOtherFile = true
+        let file = try showFailedFile(error: KeptReason.tooLarge.text)
+        let otherFile = try showFailedFile(error: "some error")
+        otherFile.id = "some id"
+        try UploadManager.shared.viewContext.save()
+
+        try deleteAfterQuestion(message: "Are you sure you want to remove this file?")
+        UploadManager.shared.viewContext.delete(file)
+        try UploadManager.shared.viewContext.save()
+
+        XCTAssertEqual(controller.files.all, [otherFile])
+        XCTAssertEqual(otherFile.uploadError, nil)
+        XCTAssertEqual(otherFile.id, nil)
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Submit")
+        // It can be the only copy, so "Cancel" asks.
+        let shownPages = router.viewControllerCalls.count
+        let cancelButton = try XCTUnwrap(controller.navigationItem.leftBarButtonItem)
+        _ = cancelButton.target?.perform(cancelButton.action)
+        XCTAssertEqual(router.viewControllerCalls.count, shownPages + 1)
+        XCTAssertEqual(router.presented is UIAlertController, true)
+        XCTAssertEqual(cancelled, false)
+    }
+
+    func test_deletedFile_whenThePageCannotTakeAnotherOne_shouldCloseThePage() throws {
+        controller.canChooseOtherFile = false
+        try showFailedFile(error: KeptReason.tooLarge.text)
+
+        try deleteAfterQuestion(message: "Do you want to delete what is not handed in?")
+
+        XCTAssertEqual(cancelled, true)
+    }
+
+    private func deleteAfterQuestion(message: String) throws {
+        try tap(toolbarItem: 0, title: "Delete")
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.message, message)
+        let action = try XCTUnwrap(alert.actions.last as? AlertAction)
+        action.handler?(action)
+    }
+
     func test_failedFiles_whenAppSendsThemDuringTheQuestion_shouldNotBeDeleted() throws {
         let file = try showFailedFile(error: "some error")
         try tap(toolbarItem: 0, title: "Delete")
