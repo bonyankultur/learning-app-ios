@@ -27,9 +27,12 @@ class InboxViewModelTests: CoreTestCase {
     private var messageInteractor: InboxMessageFavouriteInteractorMock!
     private var inboxSettingsInteractor: InboxSettingsInteractor!
     var testee: InboxViewModel!
+    /// How often the watcher has asked for a waiting message.
+    private var askedCount = 0
 
     override func setUp() {
         super.setUp()
+        askedCount = 0
         messageInteractor = InboxMessageFavouriteInteractorMock()
         mockInteractor = InboxMessageInteractorMock(context: databaseClient)
         inboxSettingsInteractor = InboxSettingsInteractorPreview()
@@ -215,6 +218,37 @@ class InboxViewModelTests: CoreTestCase {
     }
 
     func test_refresh_whenAMessageWaitsForAnAnswer_shouldAskForItAgain() throws {
+        try openWithWaitingMessage()
+
+        testee.refreshDidTrigger.send {}
+
+        XCTAssertEqual(askedCount, 2)
+    }
+
+    func test_changeOfTheFilter_whenAMessageWaitsForAnAnswer_shouldAskForItAgain() throws {
+        try openWithWaitingMessage()
+        XCTAssertEqual(askedCount, 1)
+
+        // WHEN
+        testee.scopeDidChange.send(.sent)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(askedCount, 2)
+
+        // WHEN it is the same one
+        testee.scopeDidChange.send(.sent)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(askedCount, 2)
+
+        // WHEN
+        testee.courseDidChange.send(InboxCourse.save(.make(id: "42"), in: databaseClient))
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(askedCount, 3)
+    }
+
+    private func openWithWaitingMessage() throws {
         let store = try makeStoreWithDraft()
         var draft = MessageDraft.make(id: "waiting", session: currentSession)
         draft.isSendFailed = true
@@ -226,9 +260,8 @@ class InboxViewModelTests: CoreTestCase {
             startedAt: Date().addingTimeInterval(-90)
         )]
         try store.save(draft, of: currentSession)
-        var askedCount = 0
-        let watcher = MessageDraftWatcher(store: store) { _, _, _ in
-            askedCount += 1
+        let watcher = MessageDraftWatcher(store: store) { [weak self] _, _, _ in
+            self?.askedCount += 1
             return Just([.notSent]).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
         watcher.start(env: environment)
@@ -242,10 +275,6 @@ class InboxViewModelTests: CoreTestCase {
             draftStore: store,
             draftWatcher: watcher
         )
-
-        testee.refreshDidTrigger.send {}
-
-        XCTAssertEqual(askedCount, 2)
     }
 
     private func makeStoreWithDraft() throws -> MessageDraftStore {
