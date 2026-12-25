@@ -172,7 +172,7 @@ struct UnsentWorkFolder {
         }
     }
 
-    private func folderName(of url: URL) -> String? {
+    func folderName(of url: URL) -> String? {
         path(of: url)?.split(separator: "/").first.map(String.init)
     }
 
@@ -205,7 +205,7 @@ struct UnsentWorkFolder {
     }
 
     /// - returns: The path inside the folder of the uploads, or nil for a file in another place.
-    private func path(of url: URL) -> String? {
+    func path(of url: URL) -> String? {
         let folder = uploads.path + "/"
         guard url.isFileURL, url.path.hasPrefix(folder) else { return nil }
         return String(url.path.dropFirst(folder.count))

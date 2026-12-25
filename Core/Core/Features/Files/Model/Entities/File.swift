@@ -80,6 +80,12 @@ final public class File: NSManagedObject {
             setPrimitiveValue(UnsentWorkFolder.shared.saved(newValue), forKey: key)
         }
     }
+
+    public override func willSave() {
+        super.willSave()
+        UnsentWorkFolder.shared.saveRecord(of: self)
+    }
+
     @NSManaged public var discussionTopic: DiscussionTopic?
     /** In case of a group assignment multiple students can have the same file submitted. */
     @NSManaged public var submissions: Set<Submission>?
