@@ -369912,6 +369912,26 @@
         }
       }
     },
+    "The message was sent, but %lld files are missing" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet har skickats, men %lld filer saknas"
+          }
+        }
+      }
+    },
+    "The message was sent, but one file is missing" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet har skickats, men en fil saknas"
+          }
+        }
+      }
+    },
     "The recording could not be uploaded. It is still here." : {
       "localizations" : {
         "sv" : {

@@ -114,7 +114,10 @@ public final class MessageDraftWatcher {
         guard isAsItWas(draft, of: session) else { return }
         store.remove(draft.id, of: session)
         guard let env, env.sessionOnScreen == session else { return }
-        env.topViewController?.snackBarOnScreen().showSnack(String(localized: "Message sent", bundle: .core))
+        env.topViewController?.snackBarOnScreen().showSent(
+            String(localized: "Message sent", bundle: .core),
+            leftOutCount: store.leftOutCount(ofDraft: draft.id, of: session)
+        )
     }
 
     /// "Not Sent" must be true. So the app says it only if the server has a clear answer, and not before the waiting is over.

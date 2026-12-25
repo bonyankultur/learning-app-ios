@@ -52,7 +52,10 @@ final class FamilySendCenter {
                 guard outcome == .all else { return NotificationCenter.default.post(name: MessageDraftStore.didChange, object: nil) }
                 store.remove(draft.id, of: owner)
                 guard env.sessionOnScreen == owner else { return }
-                env.topViewController?.snackBarOnScreen().showSnack(FamilySender.textOfSuccess(sender.deliveries))
+                env.topViewController?.snackBarOnScreen().showSent(
+                    FamilySender.textOfSuccess(sender.deliveries),
+                    leftOutCount: store.leftOutCount(ofDraft: draft.id, of: owner)
+                )
             }
         )
         NotificationCenter.default.post(name: MessageDraftStore.didChange, object: nil)
