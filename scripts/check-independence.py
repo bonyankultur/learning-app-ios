@@ -35,7 +35,7 @@ NOT_A_SERVICE = {b"pandata": b"spandata"}  # "span data" is a word of the crash 
 FRAMEWORK = re.compile(r"(Pendo|Firebase|FBL|GoogleDataTransport|GoogleUtilities|GUL|nanopb|Promises|NewRelic|Sentry)[^/]*\.(framework|bundle)")
 LOOK = re.compile(rb"[\w-]*(?:panda|canvas[-_ ]?logo|instructure|logomark|wordmark)[\w-]*", re.I)
 # Words that the school does not use. Our own words are in texts/sv.json.
-OLD_WORDS = re.compile(r"lärosät|student|omdöm|modul|anslag|kursöversikt|betyg(?!sätt)", re.I)  # "betygsätt" is about the App Store
+OLD_WORDS = re.compile(r"lärosät|student|omdöm|modul|anslag|inkorg|kursöversikt|betyg(?!sätt)", re.I)  # "betygsätt" is about the App Store
 PRINTABLE = re.compile(rb"[\x21-\x7e]{4,}")
 # The school's own crash service. Its address is put into the signed app, and it may stand only in the app's own list.
 # The address holds a key, so this check never prints it.
