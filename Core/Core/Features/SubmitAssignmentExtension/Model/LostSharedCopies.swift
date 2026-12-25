@@ -60,17 +60,19 @@ public struct LostSharedCopies {
         self.queue = queue
     }
 
-    /// Call it at the start, before an account opens. The work is done in the background.
+    /// Call it at the start, before an account opens. Then no other part of the app has a database of an account open at the same time. Only
+    /// the deletion is done in the background.
     public func delete() {
-        guard let root, let sessions = savedSessions() else { return }
-        queue.async {
-            let folders = oldFolders(in: root)
-            // Most starts end here and open no database.
-            guard !folders.isEmpty, let names = namesInUse(by: sessions) else { return }
-            for folder in folders where !names.contains(folder.lastPathComponent) {
-                try? FileManager.default.removeItem(at: folder)
-            }
+        guard let root else { return }
+        let folders = Dictionary(grouping: oldFolders(in: root), by: hasFiles)
+        // A finished hand-in deletes only the file. Its database still knows the address, but nobody needs an empty folder.
+        var lostFolders = folders[false] ?? []
+        // Most starts have no old file and open no database.
+        if let folders = folders[true], let sessions = savedSessions(), let names = namesInUse(by: sessions) {
+            lostFolders += folders.filter { !names.contains($0.lastPathComponent) }
         }
+        guard !lostFolders.isEmpty else { return }
+        queue.async { [lostFolders] in lostFolders.forEach { try? FileManager.default.removeItem(at: $0) } }
     }
 
     // MARK: - Private helpers
@@ -82,6 +84,20 @@ public struct LostSharedCopies {
             guard let date = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate else { return false }
             return Clock.now.timeIntervalSince(date) > Self.minimumAge
         }
+    }
+
+    /// - returns: True also if the folder can not be read.
+    private func hasFiles(_ folder: URL) -> Bool {
+        var isReadable = true
+        let content = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isDirectoryKey]) { _, _ in
+            isReadable = false
+            return false
+        }
+        guard let content else { return true }
+        for case let url as URL in content where (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true {
+            return true
+        }
+        return !isReadable
     }
 
     /// - returns: Nil if one of the databases does not answer. It can know any of the copies.
@@ -101,7 +117,8 @@ public struct LostSharedCopies {
         url.pathComponents.drop { $0 != Self.folderName }.dropFirst().first
     }
 
-    /// The usual way to open the database of an account makes a new one if the old one does not open. This one changes nothing.
+    /// The usual way to open the database of an account makes a new one if the old one does not open. This one changes nothing. After an
+    /// update with another model it does not open the old databases, so nothing is deleted until each account has been open once.
     private func sharedURLs(inDatabaseAt url: URL) -> [URL]? {
         NSPersistentContainer.registerCoreTransformers()
         let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)

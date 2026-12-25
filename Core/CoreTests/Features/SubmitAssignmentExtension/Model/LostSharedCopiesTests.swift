@@ -50,6 +50,22 @@ final class LostSharedCopiesTests: CoreTestCase {
         XCTAssertEqual(try copies(), ["known", "known by other", "new"])
     }
 
+    func test_delete_whenHandInIsFinished_shouldDeleteTheEmptyFolders() throws {
+        try makeCopies(["empty", "empty photo", "known"], age: testData.day + 60)
+        try makeCopies(["new"], age: testData.day - 60)
+        for name in ["empty", "empty photo", "new"] {
+            try FileManager.default.removeItem(at: root.appendingPathComponent("\(name)/name.txt"))
+        }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("empty photo/picked"), withIntermediateDirectories: false)
+        try makeDatabase(of: testData.account, urls: ["empty/name.txt", "empty photo/picked/name.txt", "known/name.txt"].map {
+            root.appendingPathComponent($0)
+        })
+
+        delete(saved: [testData.account])
+
+        XCTAssertEqual(try copies(), ["known", "new"])
+    }
+
     func test_delete_whenAccountHasLeftThePhone_shouldDeleteItsCopies() throws {
         try makeCopies(["known", "lost"], age: testData.day + 60)
         try makeDatabase(of: testData.account, urls: [root.appendingPathComponent("known/name.txt")])
@@ -86,7 +102,8 @@ final class LostSharedCopiesTests: CoreTestCase {
     }
 
     func test_delete_whenADatabaseCannotBeRead_shouldDeleteNothingAndLeaveItAlone() throws {
-        try makeCopies(["lost"], age: testData.day + 60)
+        try makeCopies(["empty", "lost"], age: testData.day + 60)
+        try FileManager.default.removeItem(at: root.appendingPathComponent("empty/name.txt"))
         try makeDatabase(of: testData.account, urls: [])
         let brokenURL = databaseURL(of: testData.other)
         try FileManager.default.createDirectory(at: brokenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
