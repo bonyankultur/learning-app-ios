@@ -87,28 +87,27 @@ extension File {
 
 extension UploadManager {
 
-    /// The server says only in its own words why it takes no hand-in. So the app looks at the number of the fault and at what it knows
-    /// about the assignment. Without a clear answer there is no reason.
+    /// The server says only in its own words why it takes no hand-in, and a closed assignment only leads to another page. So after each
+    /// answer that is no success, the app looks at what it knows about the assignment. Without a clear answer there is no reason.
     func reason(for error: Error, step: TelemetryScrubber.Step, of file: File) -> KeptReason? {
         guard case let .submission(_, assignmentID, _, _)? = file.context else { return nil }
         let nsError = error as NSError
         let code = nsError.domain == NSError.Constants.domain ? nsError.code : nil
         if code == HttpError.tooLarge { return .tooLarge }
 
-        var isRefused = code == HttpError.forbidden || code == HttpError.unauthorized
-        if case APIError.unauthorized = error { isRefused = true }
-        let canBeWrongKind = code == HttpError.badRequest && step == .uploadAddress
+        // Without an answer of the server, for example without a network, there is no number.
+        guard code.map({ $0 != 0 }) == true || error is APIError else { return nil }
         // The database with the assignment is the one of the open account.
-        guard isRefused || canBeWrongKind, let session = environment.currentSession, let user = file.user, user == session else { return nil }
+        guard let session = environment.currentSession, let user = file.user, user == session else { return nil }
 
         let fileExtension = file.localFileURL?.pathExtension.lowercased() ?? ""
         let context = environment.database.newBackgroundContext()
         return context.performAndWait { () -> KeptReason? in
             let assignment: Assignment? = context.first(where: (\Assignment.id).string, equals: assignmentID)
             guard let assignment else { return nil }
-            if canBeWrongKind {
-                let allowed = assignment.allowedExtensions.map { $0.lowercased() }
-                return allowed.isEmpty || allowed.contains(fileExtension) ? nil : .wrongKindOfFile
+            let allowed = assignment.allowedExtensions.map { $0.lowercased() }
+            if code == HttpError.badRequest, step == .uploadAddress, !allowed.isEmpty, !allowed.contains(fileExtension) {
+                return .wrongKindOfFile
             }
             if !assignment.hasAttemptsLeft { return .noAttemptsLeft }
             return assignment.lockAt.map { $0 <= Clock.now } == true ? .closedAssignment : nil
@@ -268,8 +267,9 @@ extension UploadManager {
             group.enter()
             environment.api.makeRequest(GetFileRequest(context: nil, fileID: fileID, include: [])) { answer, _, error in
                 performUIUpdate {
-                    // The server can also answer with a file that has taken the place of this one.
-                    if answer?.id.value != fileID || error != nil { isComplete = false }
+                    // The server can also answer with a file that has taken the place of this one. And it leaves a hidden file out of the
+                    // hand-in without a word.
+                    if answer?.id.value != fileID || answer?.hidden == true || error != nil { isComplete = false }
                     group.leave()
                 }
             }

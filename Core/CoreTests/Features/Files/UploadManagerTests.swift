@@ -348,12 +348,14 @@ class UploadManagerTests: CoreTestCase {
         assignment.lockAt = Clock.now - 60
         try databaseClient.save()
         XCTAssertEqual(reason(HttpError.forbidden, .submission), .closedAssignment)
-        XCTAssertEqual(reason(HttpError.unexpected, .submission), nil)
+        // The server leads to another page then, and that is no answer that the app can read.
+        XCTAssertEqual(reason(HttpError.unexpected, .submission), .closedAssignment)
+        XCTAssertEqual(manager.reason(for: NSError(domain: NSURLErrorDomain, code: 42), step: .submission, of: file), nil)
 
         // WHEN all attempts are used
         assignment.allowedAttempts = 2
         try databaseClient.save()
-        XCTAssertEqual(reason(HttpError.forbidden, .uploadAddress), .noAttemptsLeft)
+        XCTAssertEqual(reason(HttpError.badRequest, .submission), .noAttemptsLeft)
 
         // WHEN another account is open
         showOtherPerson()
