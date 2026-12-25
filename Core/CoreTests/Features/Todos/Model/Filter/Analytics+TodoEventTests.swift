@@ -62,7 +62,6 @@ class AnalyticsTodoEventTests: CoreTestCase {
         XCTAssertNotNil(analytics.handleEventInput?.parameters?["filter_personal_todos"] as? Bool)
         XCTAssertNotNil(analytics.handleEventInput?.parameters?["filter_calendar_events"] as? Bool)
         XCTAssertNotNil(analytics.handleEventInput?.parameters?["filter_show_completed"] as? Bool)
-        XCTAssertNotNil(analytics.handleEventInput?.parameters?["filter_favourite_courses"] as? Bool)
         XCTAssertNotNil(analytics.handleEventInput?.parameters?["filter_selected_date_range_past"] as? String)
         XCTAssertNotNil(analytics.handleEventInput?.parameters?["filter_selected_date_range_future"] as? String)
     }
@@ -155,36 +154,6 @@ class AnalyticsTodoEventTests: CoreTestCase {
 
         // THEN
         XCTAssertEqual(analytics.handleEventInput?.parameters?["filter_show_completed"] as? Bool, true)
-    }
-
-    func test_logsFavouriteCourses_asFalse_whenNotIncluded() {
-        // GIVEN
-        let filterOptions = TodoFilterOptions(
-            visibilityOptions: [],
-            dateRangeStart: .today,
-            dateRangeEnd: .thisWeek
-        )
-
-        // WHEN
-        Analytics.shared.logTodoEvent(.filterApplied(filterOptions))
-
-        // THEN
-        XCTAssertEqual(analytics.handleEventInput?.parameters?["filter_favourite_courses"] as? Bool, false)
-    }
-
-    func test_logsFavouriteCourses_asTrue_whenIncluded() {
-        // GIVEN
-        let filterOptions = TodoFilterOptions(
-            visibilityOptions: [.favouriteCoursesOnly],
-            dateRangeStart: .today,
-            dateRangeEnd: .thisWeek
-        )
-
-        // WHEN
-        Analytics.shared.logTodoEvent(.filterApplied(filterOptions))
-
-        // THEN
-        XCTAssertEqual(analytics.handleEventInput?.parameters?["filter_favourite_courses"] as? Bool, true)
     }
 
     func test_logsDateRangeStart() {

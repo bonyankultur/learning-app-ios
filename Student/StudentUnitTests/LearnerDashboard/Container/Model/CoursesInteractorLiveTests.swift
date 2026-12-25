@@ -463,8 +463,8 @@ final class CoursesInteractorLiveTests: StudentTestCase {
         error: Error? = nil,
         onActiveCalled: (() -> Void)? = nil
     ) -> (active: APIMock, completed: APIMock, invited: APIMock) {
-        api.mock(GetDashboardCardsRequest(), value: dashboardCards)
-        api.mock(GetFavoriteGroupsRequest(context: .currentUser), value: favoriteGroups)
+        api.mock(GetDashboardCards(), value: dashboardCards)
+        api.mock(GetDashboardGroups(), value: favoriteGroups)
         let activeMock = api.mock(testee.coursesUseCase.activeRequest) { _ in
             onActiveCalled?()
             if let error {

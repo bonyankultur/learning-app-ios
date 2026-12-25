@@ -157,12 +157,11 @@ class K5HomeroomViewModelTests: CoreTestCase {
     }
 
     private func mockDashboardCards() {
-        let mockRequest = GetDashboardCardsRequest()
         let mockResponse = [
             APIDashboardCard.make(color: "#DEAD00", id: "1", image: "https://instructure.com", isHomeroom: false),
             APIDashboardCard.make(id: "2", isHomeroom: true, shortName: "course2 name")
         ]
-        api.mock(mockRequest, value: mockResponse)
+        api.mock(GetDashboardCards(), value: mockResponse)
     }
 
     private func mockDueItems() {

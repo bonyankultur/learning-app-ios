@@ -1,6 +1,6 @@
 //
-// This file is part of Canvas.
-// Copyright (C) 2016-present  Instructure, Inc.
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as
@@ -16,14 +16,11 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import XCTest
-@testable import Core
+import Foundation
 
-class APIFavoriteTests: XCTestCase {
-    func testMarkFavoriteRequest() {
-        XCTAssertEqual(MarkFavoriteRequest(context: .course("2"), markAsFavorite: true).method, .post)
-        XCTAssertEqual(MarkFavoriteRequest(context: .course("2"), markAsFavorite: true).path, "users/self/favorites/courses/2")
-        XCTAssertEqual(MarkFavoriteRequest(context: .course("2"), markAsFavorite: false).method, .delete)
-        XCTAssertEqual(MarkFavoriteRequest(context: .course("2"), markAsFavorite: false).path, "users/self/favorites/courses/2")
-    }
+// https://canvas.instructure.com/doc/api/users.html#method.users.get_dashboard_positions
+struct GetDashboardCardPositionsRequest: APIRequestable {
+    typealias Response = APIDashboardCardPositions
+
+    var path: String { "users/self/dashboard_positions" }
 }

@@ -79,9 +79,7 @@ class GradeListWidgetProvider: TimelineProvider {
     private func handleFetchFinished(_ completion: @escaping (Timeline<GradeListWidgetEntry>) -> Void) {
         guard let dashboardCards = self.dashboardCards, !dashboardCards.pending else { return }
         guard let allCourses = self.allCourses, !allCourses.pending else { return }
-        let publishedCourses = allCourses.filter(\.isPublished)
-        let favCourses = publishedCourses.filter(\.isFavorite)
-        let courses = favCourses.isEmpty ? publishedCourses : favCourses
+        let courses = allCourses.filter(\.isPublished)
 
         var orderedCourses: [Course] = []
         dashboardCards.all.forEach { card in

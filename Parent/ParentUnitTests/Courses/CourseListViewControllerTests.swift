@@ -115,37 +115,37 @@ class CourseListViewControllerTests: ParentTestCase {
         var index = IndexPath(row: 0, section: 0)
         var cell = controller.tableView.cellForRow(at: index) as? Parent.CourseListCell
         XCTAssertEqual(cell?.nameLabel.text, "Course A")
-        XCTAssertEqual(cell?.codeLabel.text, "CRS-1")
+        XCTAssertEqual(cell?.codeLabel.text, nil)
         XCTAssertEqual(cell?.gradeLabel.text, "No Grade")
 
         index = IndexPath(row: 1, section: 0)
         cell = controller.tableView.cellForRow(at: index) as? Parent.CourseListCell
         XCTAssertEqual(cell?.nameLabel.text, "Course B")
-        XCTAssertEqual(cell?.codeLabel.text, "CRS-2")
+        XCTAssertEqual(cell?.codeLabel.text, nil)
         XCTAssertEqual(cell?.gradeLabel.text, "A   95%")
 
         index = IndexPath(row: 2, section: 0)
         cell = controller.tableView.cellForRow(at: index) as? Parent.CourseListCell
         XCTAssertEqual(cell?.nameLabel.text, "Course C")
-        XCTAssertEqual(cell?.codeLabel.text, "CRS-3")
+        XCTAssertEqual(cell?.codeLabel.text, nil)
         XCTAssertEqual(cell?.gradeLabel.text, "85%")
 
         index = IndexPath(row: 3, section: 0)
         cell = controller.tableView.cellForRow(at: index) as? Parent.CourseListCell
         XCTAssertEqual(cell?.nameLabel.text, "Course D")
-        XCTAssertEqual(cell?.codeLabel.text, "CRS-4")
+        XCTAssertEqual(cell?.codeLabel.text, nil)
         XCTAssertEqual(cell?.gradeLabel.text, "C")
 
         index = IndexPath(row: 4, section: 0)
         cell = controller.tableView.cellForRow(at: index) as? Parent.CourseListCell
         XCTAssertEqual(cell?.nameLabel.text, "Course E")
-        XCTAssertEqual(cell?.codeLabel.text, "CRS-5")
+        XCTAssertEqual(cell?.codeLabel.text, nil)
         XCTAssertEqual(cell?.gradeLabel.text, "N/A")
 
         index = IndexPath(row: 5, section: 0)
         cell = controller.tableView.cellForRow(at: index) as? Parent.CourseListCell
         XCTAssertEqual(cell?.nameLabel.text, "Course F (graded but hidden)")
-        XCTAssertEqual(cell?.codeLabel.text, "CRS-6")
+        XCTAssertEqual(cell?.codeLabel.text, nil)
         XCTAssertEqual(cell?.gradeLabel.text, "")
 
         controller.tableView.selectRow(at: index, animated: false, scrollPosition: .none)

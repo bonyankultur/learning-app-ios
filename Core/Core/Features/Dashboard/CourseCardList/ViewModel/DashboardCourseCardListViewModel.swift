@@ -30,22 +30,10 @@ public class DashboardCourseCardListViewModel: ObservableObject {
     @Published public private(set) var courseCardList = [DashboardCard]()
     @Published public private(set) var state = StoreState.loading
 
-    // MARK: - Private properties
-
-    private var subscriptions = Set<AnyCancellable>()
-
     // MARK: - Init
 
     public init(_ interactor: DashboardCourseCardListInteractor) {
         self.interactor = interactor
-
-        NotificationCenter.default.publisher(for: .favoritesDidChange)
-            .receive(on: DispatchQueue.main)
-            .flatMap { [weak self] _ in
-                self?.refresh() ?? Publishers.typedJust()
-            }
-            .sink()
-            .store(in: &subscriptions)
 
         interactor.state
             .assign(to: &$state)
@@ -61,21 +49,5 @@ public class DashboardCourseCardListViewModel: ObservableObject {
     public func refresh() -> AnyPublisher<Void, Never> {
         interactor.refresh()
             .eraseToAnyPublisher()
-    }
-}
-
-extension DashboardCourseCardListViewModel: CourseCardOrderChangeDelegate {
-
-    public func orderDidChange(_ newOrder: [CourseCardDropToReorderDelegate.CardID]) {
-        for card in courseCardList {
-            guard let newIndex = newOrder.firstIndex(of: card.id) else {
-                continue
-            }
-            card.position = newIndex
-        }
-    }
-
-    public func reorderDidFinish() {
-        interactor.uploadCardPositions()
     }
 }

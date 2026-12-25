@@ -35,12 +35,7 @@ class InboxCoursePickerInteractorLiveTests: CoreTestCase {
     func testPopulatesListItems() {
         XCTAssertEqual(testee.state.value, .data)
 
-        XCTAssertEqual(testee.moreCourses.value.count, 2)
-        XCTAssertEqual(testee.favoriteCourses.value.count, 1)
-        XCTAssertEqual(testee.groups.value.count, 1)
-
-        XCTAssertEqual(testee.moreCourses.value.first?.name, "Course 1")
-        XCTAssertEqual(testee.favoriteCourses.value.first?.name, "Course 3 (favorite)")
+        XCTAssertEqual(testee.courses.value.map(\.name), ["Course 1", "Course 2", "Course 3 (favorite)"])
         XCTAssertEqual(testee.groups.value.first?.name, "Group 1")
     }
 

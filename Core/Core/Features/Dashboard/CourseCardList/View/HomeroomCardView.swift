@@ -58,9 +58,8 @@ struct HomeroomCardView: View {
                     Text(homeroom.shortName)
                         .font(.semibold18)
                         .foregroundStyle(Color.textDarkest)
-                    // The school writes the day and the time in the course's own description.
-                    if let description = homeroom.course?.publicDescription?.nilIfEmpty ?? homeroom.term {
-                        Text(description)
+                    if let timeText = homeroom.timeText {
+                        Text(timeText)
                             .font(.regular14)
                             .foregroundStyle(Color.textDark)
                     }

@@ -23,14 +23,12 @@ public enum TodoVisibilityOption: String, CaseIterable, Codable, Hashable {
     case showPersonalTodos
     case showCalendarEvents
     case showCompleted
-    case favouriteCoursesOnly
 
     var title: String {
         switch self {
         case .showPersonalTodos: String(localized: "Show Personal To-dos", bundle: .core)
         case .showCalendarEvents: String(localized: "Show Calendar Events", bundle: .core)
         case .showCompleted: String(localized: "Show Completed", bundle: .core)
-        case .favouriteCoursesOnly: String(localized: "Favorite Courses Only", bundle: .core)
         }
     }
 }
@@ -70,13 +68,6 @@ extension Set where Element == TodoVisibilityOption {
     func shouldInclude(isCompleted: Bool) -> Bool {
         if isCompleted {
             return contains(.showCompleted)
-        }
-        return true
-    }
-
-    func shouldInclude(isFavorite: Bool?, hasNoCourse: Bool) -> Bool {
-        if contains(.favouriteCoursesOnly) {
-            return hasNoCourse || (isFavorite == true)
         }
         return true
     }

@@ -24,9 +24,7 @@ public final class CDAllCoursesCourseItem: NSManagedObject {
     @NSManaged public var courseCode: String
     /** The enrollment state which was passed to the API when this entity was returned. Used to group courses into past, current and future sections. */
     @NSManaged public var enrollmentState: String
-    @NSManaged public var isFavorite: Bool
     @NSManaged public var isPublished: Bool
-    @NSManaged public var isFavoriteButtonVisible: Bool
     /** Indicates if tapping on this course should load course details or the cell should be disabled. */
     @NSManaged public var isCourseDetailsAvailable: Bool
     @NSManaged public var name: String
@@ -45,32 +43,12 @@ public final class CDAllCoursesCourseItem: NSManagedObject {
         dbEntity.courseId = apiEntity.id.value
         dbEntity.courseCode = apiEntity.course_code ?? ""
         dbEntity.enrollmentState = enrollmentState.rawValue
-        dbEntity.isFavorite = apiEntity.is_favorite ?? false
         dbEntity.isPublished = apiEntity.workflow_state == .available || apiEntity.workflow_state == .completed
         dbEntity.name = apiEntity.name ?? apiEntity.course_code ?? ""
         dbEntity.roles = apiEntity.enrollments.roles
         dbEntity.termName = apiEntity.term?.name
-        dbEntity.isFavoriteButtonVisible = isFavoriteButtonVisible(enrollmentState: enrollmentState,
-                                                                   app: app,
-                                                                   workflowState: apiEntity.workflow_state)
         dbEntity.isCourseDetailsAvailable = !(app == .student && apiEntity.workflow_state == .unpublished)
         return dbEntity
-    }
-
-    public static func isFavoriteButtonVisible(enrollmentState: GetCoursesRequest.EnrollmentState,
-                                               app: AppEnvironment.App?,
-                                               workflowState: CourseWorkflowState?) -> Bool {
-        guard enrollmentState == .active else {
-            return false
-        }
-
-        if app == .teacher {
-            return workflowState == .unpublished || workflowState == .available
-        } else if app == .student {
-            return workflowState == .available
-        }
-
-        return false
     }
 }
 

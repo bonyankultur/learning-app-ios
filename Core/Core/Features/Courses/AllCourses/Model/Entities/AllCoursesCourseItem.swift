@@ -22,9 +22,7 @@ public struct AllCoursesCourseItem: Equatable, Hashable {
     public let courseId: String
     public let courseCode: String
     public let enrollmentState: String
-    public let isFavorite: Bool
     public let isPublished: Bool
-    public let isFavoriteButtonVisible: Bool
     public let isCourseDetailsAvailable: Bool
     public let name: String
     public let roles: String
@@ -34,9 +32,7 @@ public struct AllCoursesCourseItem: Equatable, Hashable {
         courseId: String,
         courseCode: String,
         enrollmentState: String,
-        isFavorite: Bool,
         isPublished: Bool,
-        isFavoriteButtonVisible: Bool,
         isCourseDetailsAvailable: Bool,
         name: String,
         roles: String,
@@ -45,9 +41,7 @@ public struct AllCoursesCourseItem: Equatable, Hashable {
         self.courseId = courseId
         self.courseCode = courseCode
         self.enrollmentState = enrollmentState
-        self.isFavorite = isFavorite
         self.isPublished = isPublished
-        self.isFavoriteButtonVisible = isFavoriteButtonVisible
         self.isCourseDetailsAvailable = isCourseDetailsAvailable
         self.name = name
         self.roles = roles
@@ -58,9 +52,7 @@ public struct AllCoursesCourseItem: Equatable, Hashable {
         courseId = entity.courseId
         courseCode = entity.courseCode
         enrollmentState = entity.enrollmentState
-        isFavorite = entity.isFavorite
         isPublished = entity.isPublished
-        isFavoriteButtonVisible = entity.isFavoriteButtonVisible
         isCourseDetailsAvailable = entity.isCourseDetailsAvailable
         name = Course.nameWithClass(entity.name, courseCode: entity.courseCode, in: entity.managedObjectContext)
         roles = entity.roles
@@ -75,9 +67,7 @@ public extension AllCoursesCourseItem {
         courseId: String = "1",
         courseCode: String = "1",
         enrollmentState: String = "active",
-        isFavorite: Bool = true,
         isPublished: Bool = true,
-        isFavoriteButtonVisible: Bool = true,
         isCourseDetailsAvailable: Bool = true,
         name: String = "course-1",
         roles: String = "",
@@ -87,9 +77,7 @@ public extension AllCoursesCourseItem {
             courseId: courseId,
             courseCode: courseCode,
             enrollmentState: enrollmentState,
-            isFavorite: isFavorite,
             isPublished: isPublished,
-            isFavoriteButtonVisible: isFavoriteButtonVisible,
             isCourseDetailsAvailable: isCourseDetailsAvailable,
             name: name,
             roles: roles,

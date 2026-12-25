@@ -54,7 +54,7 @@ struct DashboardCourseCardView: View {
             }
         }
         .buttonStyle(ScaleButtonStyle(scale: 1))
-        .accessibility(label: Text(verbatim: "\(courseCard.shortName) \(courseCard.courseCode) \(a11yGrade)".trimmingCharacters(in: .whitespacesAndNewlines)))
+        .accessibility(label: Text(verbatim: "\(courseCard.shortName) \(courseCard.timeText ?? "") \(a11yGrade)".trimmingCharacters(in: .whitespacesAndNewlines)))
         .identifier("Dashboard.CourseCard.cardButton")
     }
 
@@ -104,9 +104,11 @@ struct DashboardCourseCardView: View {
                 .font(.semibold18).foregroundColor(Color(courseCard.color))
                 .fixedSize(horizontal: false, vertical: true)
                 .lineLimit(2)
-            Text(courseCard.courseCode)
-                .font(.semibold12).foregroundColor(.textDark)
-                .lineLimit(2)
+            if let timeText = courseCard.timeText {
+                Text(timeText)
+                    .font(.semibold12).foregroundColor(.textDark)
+                    .lineLimit(2)
+            }
             Spacer()
         }
         .padding(.horizontal, 10).padding(.top, 8)

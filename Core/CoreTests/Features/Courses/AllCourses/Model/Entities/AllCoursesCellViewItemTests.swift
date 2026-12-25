@@ -35,12 +35,10 @@ class AllCoursesCellViewItemTests: CoreTestCase {
 
         XCTAssertEqual(testee.id, course.courseId)
         XCTAssertEqual(testee.name, course.name)
-        XCTAssertEqual(testee.isFavourite, course.isFavorite)
         XCTAssertEqual(testee.path, "/courses/\(course.courseId)")
         XCTAssertEqual(testee.termName, course.termName)
         XCTAssertEqual(testee.roles, course.roles)
         XCTAssertEqual(testee.isPublished, course.isPublished)
-        XCTAssertEqual(testee.isFavoriteButtonVisible, course.isFavoriteButtonVisible)
         XCTAssertEqual(testee.isDetailsAvailable, course.isCourseDetailsAvailable)
     }
 
@@ -50,12 +48,10 @@ class AllCoursesCellViewItemTests: CoreTestCase {
 
         XCTAssertEqual(testee.id, group.id)
         XCTAssertEqual(testee.name, group.name)
-        XCTAssertEqual(testee.isFavourite, group.isFavorite)
         XCTAssertEqual(testee.path, "/groups/\(group.id)")
         XCTAssertEqual(testee.termName, group.courseTermName)
         XCTAssertEqual(testee.roles, group.courseRoles)
         XCTAssertEqual(testee.isPublished, true)
-        XCTAssertEqual(testee.isFavoriteButtonVisible, true)
         XCTAssertEqual(testee.isDetailsAvailable, true)
     }
 }

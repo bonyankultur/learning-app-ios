@@ -41,7 +41,6 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
     @State private var isShowingKebabDialog = false
     @State var showGrade = AppEnvironment.shared.userDefaults?.showGradesOnDashboard == true
     @StateObject private var offlineSyncCardViewModel = DashboardOfflineSyncProgressCardAssembly.makeViewModel()
-    @State private var draggedCourseCardId: String?
     @State private var refreshCancellable: AnyCancellable?
 
     private var activeGroups: [Group] { viewModel.groups.filter { $0.isActive } }
@@ -296,17 +295,6 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
                     }
                 }
                 .frame(minHeight: layoutInfo.cardMinHeight)
-                .onDrag {
-                    // To pass the ID in the item field the app needs to export a custom type identifier via the
-                    // Info.plist file, an easy workaround is just to save it to a variable outside the card view
-                    draggedCourseCardId = card.id
-                    return NSItemProvider(item: nil, typeIdentifier: CourseCardDropToReorderDelegate.DropID)
-                }
-                .onDrop(of: [CourseCardDropToReorderDelegate.DropID],
-                        delegate: CourseCardDropToReorderDelegate(receiverCardId: card.id,
-                                                                  draggedCourseCardId: $draggedCourseCardId,
-                                                                  order: courseCardList.map { $0.id },
-                                                                  delegate: courseCardListViewModel))
                 .accessibilityElement(children: .contain)
                 .identifier("Dashboard.CourseCard.Id.\(card.id)")
             }

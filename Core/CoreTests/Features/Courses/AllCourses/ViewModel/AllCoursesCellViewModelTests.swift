@@ -74,48 +74,6 @@ class AllCoursesCellViewModelTests: CoreTestCase {
         XCTAssertFalse(testee.isOfflineIndicatorVisible)
     }
 
-    func testCourseFavoriteStarVisibility() {
-        // GIVEN
-        let testee = AllCoursesCellViewModel(item: .course(.make(courseId: "1")),
-                                             offlineModeInteractor: mockOfflineModeInteractor,
-                                             sessionDefaults: sessionDefaults,
-                                             app: environment.app,
-                                             router: environment.router)
-
-        // WHEN
-        mockOfflineModeInteractor.mockIsInOfflineMode.accept(false)
-
-        // THEN
-        XCTAssertFalse(testee.isFavoriteStarDisabled)
-
-        // WHEN
-        mockOfflineModeInteractor.mockIsInOfflineMode.accept(true)
-
-        // THEN
-        XCTAssertTrue(testee.isFavoriteStarDisabled)
-    }
-
-    func testGroupFavoriteStarVisibility() {
-        // GIVEN
-        let testee = AllCoursesCellViewModel(item: .group(.make(id: "1")),
-                                             offlineModeInteractor: mockOfflineModeInteractor,
-                                             sessionDefaults: sessionDefaults,
-                                             app: environment.app,
-                                             router: environment.router)
-
-        // WHEN
-        mockOfflineModeInteractor.mockIsInOfflineMode.accept(false)
-
-        // THEN
-        XCTAssertFalse(testee.isFavoriteStarDisabled)
-
-        // WHEN
-        mockOfflineModeInteractor.mockIsInOfflineMode.accept(true)
-
-        // THEN
-        XCTAssertTrue(testee.isFavoriteStarDisabled)
-    }
-
     func testCourseEnabledStatesWhenCourseIsAvailableInOffline() {
         // GIVEN
         sessionDefaults.offlineSyncSelections = ["courses/1"]
@@ -208,17 +166,6 @@ class AllCoursesCellViewModelTests: CoreTestCase {
                                              scheduler: .immediate)
 
         XCTAssertEqual(testee.cellAccessibilityLabelText, "course-1, ")
-    }
-
-    func testFavoritButtonAccessilibtyText() {
-        let testee = AllCoursesCellViewModel(item: .course(.make(courseId: "1")),
-                                             offlineModeInteractor: mockOfflineModeInteractor,
-                                             sessionDefaults: sessionDefaults,
-                                             app: environment.app,
-                                             router: environment.router,
-                                             scheduler: .immediate)
-
-        XCTAssertEqual(testee.favoriteButtonAccessibilityText, String(localized: "Favorite", bundle: .core))
     }
 
     func testDetailsRoute() {

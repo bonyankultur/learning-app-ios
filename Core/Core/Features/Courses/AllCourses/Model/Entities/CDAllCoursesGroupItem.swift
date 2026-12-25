@@ -33,7 +33,6 @@ public final class CDAllCoursesGroupItem: NSManagedObject, WriteableModel {
     @NSManaged public var courseRoles: String?
 
     @NSManaged public var concluded: Bool
-    @NSManaged public var isFavorite: Bool
     @NSManaged public var isAccessible: Bool
 
     public var context: Context? {
@@ -60,7 +59,6 @@ public final class CDAllCoursesGroupItem: NSManagedObject, WriteableModel {
         }
 
         model.concluded = item.concluded
-        model.isFavorite = item.is_favorite ?? true
         model.isAccessible = item.can_access ?? false
 
         return model

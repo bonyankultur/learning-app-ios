@@ -27,7 +27,6 @@ public protocol DashboardCourseCardListInteractor {
     // MARK: - Inputs
 
     func refresh() -> Future<Void, Never>
-    func uploadCardPositions()
 
     // MARK: - Init
 
@@ -96,10 +95,5 @@ public class DashboardCourseCardListInteractorLive: DashboardCourseCardListInter
                 }
                 .store(in: &self.subscriptions)
         }
-    }
-
-    public func uploadCardPositions() {
-        guard case .data = state.value else { return }
-        PutDashboardCardPositions(cards: courseCardList.value).fetch()
     }
 }

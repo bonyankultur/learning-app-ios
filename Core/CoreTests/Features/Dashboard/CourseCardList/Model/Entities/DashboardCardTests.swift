@@ -28,7 +28,6 @@ class DashboardCardTests: CoreTestCase {
             assetString: "course_1",
             courseCode: "CRS1",
             id: "1",
-            isK5Subject: true,
             shortName: "Course One"
         ) ])
         useCase.fetch()
@@ -36,7 +35,6 @@ class DashboardCardTests: CoreTestCase {
         XCTAssertEqual(card?.color.hexString, UIColor.red.ensureContrast(against: .backgroundLightest).hexString)
         XCTAssertEqual(card?.course?.id, "1")
         XCTAssertEqual(card?.shortName, "Course One")
-        XCTAssertEqual(card?.isK5Subject, true)
     }
 
     func testTeacherEnrollment() {
@@ -65,22 +63,46 @@ class DashboardCardTests: CoreTestCase {
     }
 
     func testUseCaseDoesntDeleteUpdatedObjects() {
-        let card1 = DashboardCard.save(.make(id: "1", longName: "original name"), position: 0, in: databaseClient)
+        let card1 = DashboardCard.save(.make(id: "1", shortName: "original name"), position: 0, in: databaseClient)
         let card2 = DashboardCard.save(.make(id: "2"), position: 0, in: databaseClient)
         try! databaseClient.save()
         let useCase = GetDashboardCards()
         api.mock(useCase, value: [
-            .make(id: "1", longName: "updated name")
+            .make(id: "1", shortName: "updated name")
         ])
 
         XCTAssertFalse(card1.isFault)
-        XCTAssertEqual(card1.longName, "original name")
+        XCTAssertEqual(card1.shortName, "original name")
         XCTAssertFalse(card2.isFault)
 
         useCase.fetch()
 
         XCTAssertFalse(card1.isFault)
-        XCTAssertEqual(card1.longName, "updated name")
+        XCTAssertEqual(card1.shortName, "updated name")
         XCTAssertTrue(card2.isFault)
+    }
+
+    // MARK: - Time
+
+    func test_timeText_shouldBeTheTimeOrTermAndNeverTheCode() {
+        // WHEN the course has a description
+        var card = saveCard(id: "7", courseDescription: "some time", term: "some term")
+        // THEN
+        XCTAssertEqual(card.timeText, "some time")
+
+        // WHEN it has only a term
+        card = saveCard(id: "8", courseDescription: nil, term: "some term")
+        // THEN
+        XCTAssertEqual(card.timeText, "some term")
+
+        // WHEN it has nothing
+        card = saveCard(id: "9", courseDescription: "", term: nil)
+        // THEN
+        XCTAssertEqual(card.timeText, nil)
+    }
+
+    private func saveCard(id: ID, courseDescription: String?, term: String?) -> DashboardCard {
+        Course.make(from: .make(id: id, course_code: "some code", public_description: courseDescription))
+        return DashboardCard.save(.make(courseCode: "some code", id: id, term: term), position: 0, in: databaseClient)
     }
 }

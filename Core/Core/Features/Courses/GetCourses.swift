@@ -233,43 +233,6 @@ public class GetCourseSettings: APIUseCase {
     }
 }
 
-public class MarkFavoriteCourse: APIUseCase {
-    let courseID: String
-    let markAsFavorite: Bool
-
-    public var cacheKey: String? { nil }
-    public var request: MarkFavoriteRequest {
-        MarkFavoriteRequest(context: .course(courseID), markAsFavorite: markAsFavorite)
-    }
-
-    public init(courseID: String, markAsFavorite: Bool) {
-        self.courseID = courseID
-        self.markAsFavorite = markAsFavorite
-    }
-
-    public var scope: Scope {
-        .where(#keyPath(Course.id), equals: courseID)
-    }
-
-    public func write(response: APIFavorite?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
-        guard let item = response else {
-            return
-        }
-
-        if let course: Course = client.first(where: #keyPath(Course.id),
-                                             equals: item.context_id.value) {
-            course.isFavorite = markAsFavorite
-        }
-
-        if let course: CDAllCoursesCourseItem = client.first(where: #keyPath(CDAllCoursesCourseItem.courseId),
-                                                             equals: item.context_id.value) {
-            course.isFavorite = markAsFavorite
-        }
-
-        NotificationCenter.default.post(name: .favoritesDidChange, object: nil, userInfo: [:])
-    }
-}
-
 struct UpdateCourse: APIUseCase {
     typealias Model = Course
 

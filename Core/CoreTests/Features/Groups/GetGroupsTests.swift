@@ -75,7 +75,7 @@ class GetGroupTests: CoreTestCase {
 
 class GetDashboardGroupsTest: CoreTestCase {
     func testItSavesUserGroups() {
-        let request = GetFavoriteGroupsRequest(context: .currentUser)
+        let request = GetGroupsRequest(context: .currentUser)
         let group = APIGroup.make(id: "1", name: "Group One", members_count: 2)
         api.mock(request, value: [group])
 
@@ -88,9 +88,39 @@ class GetDashboardGroupsTest: CoreTestCase {
         XCTAssertEqual(groups.first?.showOnDashboard, true)
     }
 
-    func testItDeletesOldUserGroups() {
+    func test_scope_shouldHaveGroupsWithoutAStar() {
+        let testee = GetDashboardGroups()
+
+        testee.write(
+            response: [.make(id: "7", is_favorite: true), .make(id: "8", is_favorite: false), .make(id: "9", concluded: true)],
+            urlResponse: nil,
+            to: databaseClient
+        )
+
+        let groups: [Group] = databaseClient.fetch(scope: testee.scope)
+        XCTAssertEqual(groups.map(\.id), ["7", "8"])
+    }
+
+    func test_groupsOfACourse_whenTheyLoadTwice_shouldKeepTheOwnGroupAndAddNoOther() {
+        let testee = GetDashboardGroups()
+        testee.write(response: [.make(id: "7")], urlResponse: nil, to: databaseClient)
+        api.mock(GetGroups(context: .course("1")), value: [.make(id: "7"), .make(id: "8")])
+
+        for _ in 0..<2 {
+            let fetched = expectation(description: "fetched")
+            GetGroups(context: .course("1")).fetch(environment: environment, force: true) { _, _, _ in
+                fetched.fulfill()
+            }
+            wait(for: [fetched], timeout: 5)
+        }
+
+        let groups: [Group] = databaseClient.fetch(scope: testee.scope)
+        XCTAssertEqual(groups.map(\.id), ["7"])
+    }
+
+    func testItTakesOldUserGroupsOffTheDashboard() {
         let old = Group.make(showOnDashboard: true)
-        let request = GetFavoriteGroupsRequest(context: .currentUser)
+        let request = GetGroupsRequest(context: .currentUser)
         api.mock(request, value: [])
 
         let expectation = XCTestExpectation(description: "fetch")
@@ -101,14 +131,12 @@ class GetDashboardGroupsTest: CoreTestCase {
 
         wait(for: [expectation], timeout: 1)
 
-        databaseClient.refresh()
-        let groups: [Group] = databaseClient.fetch()
-        XCTAssertFalse(groups.contains(old))
+        XCTAssertEqual(old.showOnDashboard, false)
     }
 
     func testItDoesNotDeleteNonUserGroups() {
         let notMember = Group.make(showOnDashboard: false)
-        let request = GetFavoriteGroupsRequest(context: .currentUser)
+        let request = GetGroupsRequest(context: .currentUser)
         api.mock(request, value: [])
 
         let expectation = XCTestExpectation(description: "fetch")
@@ -141,26 +169,5 @@ class GetDashboardGroupsTest: CoreTestCase {
         XCTAssertEqual(groups.count, 1)
         XCTAssertEqual(groups.first, group)
         XCTAssertNil(groups.first?.course)
-    }
-}
-
-class MarkFavoriteGroupTests: CoreTestCase {
-    func testCacheKey() {
-        XCTAssertEqual(MarkFavoriteGroup(groupID: "1", markAsFavorite: true).cacheKey, nil)
-    }
-
-    func testScope() {
-        XCTAssertEqual(MarkFavoriteGroup(groupID: "1", markAsFavorite: true).scope, .where(#keyPath(Group.id), equals: "1"))
-    }
-
-    func testItWritesData() {
-        let group = Group.make()
-        let groupItem = CDAllCoursesGroupItem.save(.make(), in: databaseClient)
-
-        let testee = MarkFavoriteGroup(groupID: "1", markAsFavorite: true)
-        testee.write(response: APIFavorite(context_id: ID("1"), context_type: "group"), urlResponse: nil, to: databaseClient)
-
-        XCTAssertTrue(group.isFavorite)
-        XCTAssertTrue(groupItem.isFavorite)
     }
 }

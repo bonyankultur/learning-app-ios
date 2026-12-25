@@ -37,48 +37,25 @@ struct AllCoursesCellView: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 0) {
-            favoriteButton
-                .identifier(identifierGroup, "favoriteButton")
-
-            Button {
-                viewModel.cellDidTap.accept(controller)
-            } label: {
-                HStack(spacing: 0) {
-                    itemDetailsView
-                    Spacer()
-                    offlineButton
-                    disclosureView
-                }
+        Button {
+            viewModel.cellDidTap.accept(controller)
+        } label: {
+            HStack(spacing: 0) {
+                itemDetailsView
+                Spacer()
+                offlineButton
+                disclosureView
             }
-            .accessibilityElement(children: .ignore)
-            .accessibility(label: Text(viewModel.cellAccessibilityLabelText))
-            .identifier(identifierGroup, "cellButton")
-            .disabled(viewModel.isCellDisabled)
+            .padding(.leading, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 14)
+            .frame(minHeight: 72)
+            .contentShape(Rectangle())
         }
-        .padding(.leading, 22)
-        .padding(.top, 12)
-        .padding(.bottom, 14)
-        .frame(minHeight: 72)
-    }
-
-    @ViewBuilder
-    var favoriteButton: some View {
-        Button(action: {
-            viewModel.toggleFavoriteDidTap.accept(())
-        }) {
-            let icon = viewModel.pending ? Image.starSolid.foregroundColor(.textDark) :
-                viewModel.item.isFavourite ? Image.starSolid.foregroundColor(.textInfo) :
-                Image.starLine.foregroundColor(.textDark)
-            icon
-                .frame(width: 20, height: 20)
-                .padding(.trailing, 18)
-        }
-        .buttonStyle(PlainButtonStyle())
-        .accessibility(label: Text(viewModel.favoriteButtonAccessibilityText))
-        .accessibility(addTraits: viewModel.favoriteButtonTraits)
-        .hidden(!viewModel.item.isFavoriteButtonVisible)
-        .disabled(viewModel.isFavoriteStarDisabled)
+        .accessibilityElement(children: .ignore)
+        .accessibility(label: Text(viewModel.cellAccessibilityLabelText))
+        .identifier(identifierGroup, "cellButton")
+        .disabled(viewModel.isCellDisabled)
     }
 
     @ViewBuilder
@@ -154,17 +131,7 @@ struct CourseListCell_Previews: PreviewProvider {
             Divider()
             AllCoursesCellView(
                 viewModel: AllCoursesCellViewModel(
-                    item: .course(.make(isFavorite: false)),
-                    offlineModeInteractor: OfflineModeInteractorMock(),
-                    sessionDefaults: env.userDefaults ?? .fallback,
-                    app: env.app,
-                    router: env.router
-                )
-            )
-            Divider()
-            AllCoursesCellView(
-                viewModel: AllCoursesCellViewModel(
-                    item: .course(.make(isFavorite: false, isCourseDetailsAvailable: false)),
+                    item: .course(.make(isCourseDetailsAvailable: false)),
                     offlineModeInteractor: OfflineModeInteractorMock(),
                     sessionDefaults: env.userDefaults ?? .fallback,
                     app: env.app,

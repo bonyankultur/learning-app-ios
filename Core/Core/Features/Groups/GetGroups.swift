@@ -33,6 +33,10 @@ class GetGroups: CollectionUseCase {
         scope = .where(#keyPath(Group.contextRaw), equals: context.canvasContextID)
     }
 
+    func reset(context client: NSManagedObjectContext) {
+        Group.delete(in: scope, client: client)
+    }
+
     func write(response: [APIGroup]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         response?.forEach { item in
             let group = Group.save(item, in: client)
@@ -62,15 +66,15 @@ public class GetGroup: APIUseCase {
     }
 }
 
-public class GetDashboardGroups: CollectionUseCase {
+/// All current groups of the person. Canvas's list of favorite groups would leave out the others after the first star.
+public class GetDashboardGroups: APIUseCase {
     public typealias Model = Group
     public typealias Response = Request.Response
 
-    public var cacheKey: String? { "users/self/favorites/groups" }
-    public var request: GetFavoriteGroupsRequest { GetFavoriteGroupsRequest(context: .currentUser) }
+    public var cacheKey: String? { "users/self/groups/dashboard" }
+    public var request: GetGroupsRequest { GetGroupsRequest(context: .currentUser) }
     public var scope: Scope {
         let showOnDashboard = NSPredicate(key: #keyPath(Group.showOnDashboard), equals: true)
-        let isFavorite = NSPredicate(key: #keyPath(Group.isFavorite), equals: true)
         let accessRestrictedByDate = NSCompoundPredicate(orPredicateWithSubpredicates: [
             NSPredicate(key: #keyPath(Group.course.accessRestrictedByDate), equals: false),
             NSPredicate(format: "%K == nil", #keyPath(Group.course))
@@ -78,7 +82,6 @@ public class GetDashboardGroups: CollectionUseCase {
         let predicate = NSCompoundPredicate(
             andPredicateWithSubpredicates: [
                 showOnDashboard,
-                isFavorite,
                 accessRestrictedByDate
             ]
         )
@@ -93,6 +96,27 @@ public class GetDashboardGroups: CollectionUseCase {
     }
 
     public init() {}
+
+    public func reset(context: NSManagedObjectContext) {
+        // Other pages save these groups too, so they only leave the dashboard.
+        let groups: [Group] = context.fetch(NSPredicate(key: #keyPath(Group.showOnDashboard), equals: true))
+        groups.forEach { $0.showOnDashboard = false }
+    }
+
+    public func write(response: [APIGroup]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
+        response?.forEach { item in
+            Group.save(item, in: client).showOnDashboard = !item.concluded && item.can_access != false
+        }
+    }
+}
+
+private extension Group {
+
+    /// The list of a course has the groups of the person and those of others. A new load of it must not take the person's own off the dashboard.
+    static func delete(in scope: Scope, client: NSManagedObjectContext) {
+        let groups: [Group] = client.fetch(scope: scope)
+        client.delete(groups.filter { !$0.showOnDashboard })
+    }
 }
 
 public class GetGroupsInCategory: CollectionUseCase {
@@ -117,41 +141,13 @@ public class GetGroupsInCategory: CollectionUseCase {
         environment.api.makeRequest(request, callback: completionHandler)
     }
 
+    public func reset(context client: NSManagedObjectContext) {
+        Group.delete(in: scope, client: client)
+    }
+
     public func write(response: [APIGroup]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         response?.forEach { item in
             Group.save(item, in: client)
         }
-    }
-}
-
-public class MarkFavoriteGroup: APIUseCase {
-    let groupID: String
-    let markAsFavorite: Bool
-
-    public var cacheKey: String? { nil }
-    public var request: MarkFavoriteRequest {
-        MarkFavoriteRequest(context: .group(groupID), markAsFavorite: markAsFavorite)
-    }
-
-    public init(groupID: String, markAsFavorite: Bool) {
-        self.groupID = groupID
-        self.markAsFavorite = markAsFavorite
-    }
-
-    public var scope: Scope {
-        .where(#keyPath(Group.id), equals: groupID)
-    }
-
-    public func write(response: APIFavorite?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
-        guard let item = response else {
-            return
-        }
-
-        if let group: CDAllCoursesGroupItem = client.first(where: #keyPath(CDAllCoursesGroupItem.id),
-                                                     equals: item.context_id.value) {
-            group.isFavorite = markAsFavorite
-        }
-
-        NotificationCenter.default.post(name: .favoritesDidChange, object: nil, userInfo: [:])
     }
 }

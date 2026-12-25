@@ -63,12 +63,6 @@ public struct TodoFilterOptions: Codable, Equatable {
         let completionMatches = visibilityOptions.shouldInclude(isCompleted: plannable.isCompleted)
         guard completionMatches else { return false }
 
-        let favoriteMatches = visibilityOptions.shouldInclude(
-            isFavorite: course?.isFavorite,
-            hasNoCourse: course == nil
-        )
-        guard favoriteMatches else { return false }
-
         return true
     }
 }

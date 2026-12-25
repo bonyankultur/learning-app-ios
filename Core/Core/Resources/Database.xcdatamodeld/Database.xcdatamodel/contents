@@ -161,8 +161,6 @@
         <attribute name="courseId" attributeType="String"/>
         <attribute name="enrollmentState" attributeType="String"/>
         <attribute name="isCourseDetailsAvailable" attributeType="Boolean" usesScalarValueType="YES"/>
-        <attribute name="isFavorite" attributeType="Boolean" usesScalarValueType="YES"/>
-        <attribute name="isFavoriteButtonVisible" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="isPublished" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="name" attributeType="String"/>
         <attribute name="roles" attributeType="String"/>
@@ -177,7 +175,6 @@
         <attribute name="courseTermName" optional="YES" attributeType="String"/>
         <attribute name="id" attributeType="String"/>
         <attribute name="isAccessible" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
-        <attribute name="isFavorite" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="name" attributeType="String"/>
     </entity>
     <entity name="CDAssignmentCheckpoint" representedClassName="Core.CDAssignmentCheckpoint" syncable="YES">

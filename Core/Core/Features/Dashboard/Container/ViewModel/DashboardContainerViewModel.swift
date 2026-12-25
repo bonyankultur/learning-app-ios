@@ -78,13 +78,6 @@ public class DashboardContainerViewModel: ObservableObject {
         groupListStore.getEntities(keepObservingDatabaseChanges: true)
             .replaceError(with: [])
             .assign(to: &$groups)
-
-        NotificationCenter.default.publisher(for: .favoritesDidChange)
-            .flatMap { [weak self] _ in
-                self?.refreshGroups() ?? Publishers.typedJust()
-            }
-            .sink()
-            .store(in: &subscriptions)
     }
 
     public func refreshGroups() -> AnyPublisher<Void, Never> {

@@ -57,7 +57,7 @@ public struct InboxCoursePickerView: View {
             }
         case .data:
             VStack(spacing: 0) {
-                courses(favorites: viewModel.favoriteCourses, more: viewModel.moreCourses)
+                courses(viewModel.courses)
                 groups(viewModel.groups)
             }
         case .empty, .error:
@@ -67,28 +67,14 @@ public struct InboxCoursePickerView: View {
         }
     }
 
-    private func courses(favorites: [Course], more: [Course]) -> some View {
+    private func courses(_ courses: [Course]) -> some View {
         VStack(spacing: 0) {
-            switch (favorites.isNotEmpty, more.isNotEmpty) {
-            case (true, true):
-                courseSection(with: favorites, title: String(localized: "Favorite Courses", bundle: .core))
-                courseSection(with: more, title: String(localized: "More Courses", bundle: .core))
-            case (true, false):
-                courseSection(with: favorites, title: String(localized: "Courses", bundle: .core))
-            case (false, true):
-                courseSection(with: more, title: String(localized: "Courses", bundle: .core))
-            case (false, false):
-                SwiftUI.EmptyView()
-            }
-        }
-    }
-
-    private func courseSection(with courses: [Course], title: String) -> some View {
-        VStack(spacing: 0) {
-            Section {
-                ForEach(courses, id: \.id) { courseRow($0) }
-            } header: {
-                AUI.ListSectionHeader(title: title, itemCount: courses.count)
+            if courses.isNotEmpty {
+                Section {
+                    ForEach(courses, id: \.id) { courseRow($0) }
+                } header: {
+                    AUI.ListSectionHeader(title: String(localized: "Courses", bundle: .core), itemCount: courses.count)
+                }
             }
         }
     }

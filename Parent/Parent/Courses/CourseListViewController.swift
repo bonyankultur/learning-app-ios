@@ -235,7 +235,7 @@ class CourseListCell: UITableViewCell {
         codeLabel.accessibilityIdentifier = "course_code_\(id)"
         // The code of a class and its courses is a grouping key, not a text for people.
         let homeroom = course?.homeroom(in: allCourses)
-        let subtitle = homeroom?.name ?? course?.publicDescription?.nilIfEmpty ?? course?.courseCode
+        let subtitle = homeroom?.name ?? course?.publicDescription?.nilIfEmpty
         codeLabel.setText(subtitle, style: .textCellSupportingTextBold)
 
         gradeLabel.accessibilityIdentifier = "course_grade_\(id)"

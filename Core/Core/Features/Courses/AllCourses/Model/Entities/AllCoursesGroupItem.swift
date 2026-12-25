@@ -28,7 +28,6 @@ public struct AllCoursesGroupItem: Equatable {
     public let courseRoles: String?
 
     public let concluded: Bool
-    public let isFavorite: Bool
 
     init(
         id: String,
@@ -37,8 +36,7 @@ public struct AllCoursesGroupItem: Equatable {
         courseName: String?,
         courseTermName: String?,
         courseRoles: String?,
-        concluded: Bool,
-        isFavorite: Bool
+        concluded: Bool
     ) {
         self.id = id
         self.name = name
@@ -47,7 +45,6 @@ public struct AllCoursesGroupItem: Equatable {
         self.courseTermName = courseTermName
         self.courseRoles = courseRoles
         self.concluded = concluded
-        self.isFavorite = isFavorite
     }
 
     init(from entity: CDAllCoursesGroupItem) {
@@ -58,7 +55,6 @@ public struct AllCoursesGroupItem: Equatable {
         courseTermName = entity.courseTermName
         courseRoles = entity.courseRoles
         concluded = entity.concluded
-        isFavorite = entity.isFavorite
     }
 }
 
@@ -72,8 +68,7 @@ public extension AllCoursesGroupItem {
         courseName: String? = "course-name",
         courseTermName: String? = "course-term",
         courseRoles: String? = "student",
-        concluded: Bool = false,
-        isFavorite: Bool = true
+        concluded: Bool = false
     ) -> AllCoursesGroupItem {
         AllCoursesGroupItem(
             id: id,
@@ -82,8 +77,7 @@ public extension AllCoursesGroupItem {
             courseName: courseName,
             courseTermName: courseTermName,
             courseRoles: courseRoles,
-            concluded: concluded,
-            isFavorite: isFavorite
+            concluded: concluded
         )
     }
 }

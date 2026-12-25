@@ -131,13 +131,6 @@ public struct AllCoursesView: View, ScreenViewTrackable {
                 .padding(.trailing, 16)
             Spacer(minLength: 16)
             Divider()
-            Spacer()
-            Text("Select courses for Dashboard or navigate to course details.", bundle: .core)
-                .font(.regular16).foregroundColor(.textDarkest)
-                .accessibility(addTraits: .isHeader)
-                .padding(.leading, 16)
-                .padding(.trailing, 16)
-            Spacer()
             courseSection(
                 header: Text("Current Enrollments", bundle: .core),
                 courses: sections.courses.current
@@ -161,14 +154,6 @@ public struct AllCoursesView: View, ScreenViewTrackable {
                 .padding(.leading, 16)
                 .padding(.trailing, 16)
             Spacer(minLength: 16)
-            Divider()
-            Spacer()
-            Text("Select groups for Dashboard or navigate to group details.", bundle: .core)
-                .font(.regular16).foregroundColor(.textDarkest)
-                .accessibility(addTraits: .isHeader)
-                .padding(.leading, 16)
-                .padding(.trailing, 16)
-            Spacer()
             Divider()
             groupSection(sections.groups)
             Divider()

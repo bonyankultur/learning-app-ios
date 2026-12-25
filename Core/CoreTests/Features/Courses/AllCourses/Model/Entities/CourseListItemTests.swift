@@ -40,41 +40,4 @@ class CourseListItemTests: CoreTestCase {
                                                  in: databaseClient)
         XCTAssertFalse(testee.isCourseDetailsAvailable)
     }
-
-    func testFavoriteButtonVisibility() {
-        XCTAssertTrue(visibility(.active, .student, .available))
-        XCTAssertFalse(visibility(.active, .student, .completed))
-        XCTAssertFalse(visibility(.active, .student, .unpublished))
-        XCTAssertFalse(visibility(.active, .student, .deleted))
-        XCTAssertTrue(visibility(.active, .teacher, .available))
-        XCTAssertFalse(visibility(.active, .teacher, .completed))
-        XCTAssertTrue(visibility(.active, .teacher, .unpublished))
-        XCTAssertFalse(visibility(.active, .teacher, .deleted))
-
-        XCTAssertFalse(visibility(.invited_or_pending, .student, .available))
-        XCTAssertFalse(visibility(.invited_or_pending, .student, .completed))
-        XCTAssertFalse(visibility(.invited_or_pending, .student, .unpublished))
-        XCTAssertFalse(visibility(.invited_or_pending, .student, .deleted))
-        XCTAssertFalse(visibility(.invited_or_pending, .teacher, .available))
-        XCTAssertFalse(visibility(.invited_or_pending, .teacher, .completed))
-        XCTAssertFalse(visibility(.invited_or_pending, .teacher, .unpublished))
-        XCTAssertFalse(visibility(.invited_or_pending, .teacher, .deleted))
-
-        XCTAssertFalse(visibility(.completed, .student, .available))
-        XCTAssertFalse(visibility(.completed, .student, .completed))
-        XCTAssertFalse(visibility(.completed, .student, .unpublished))
-        XCTAssertFalse(visibility(.completed, .student, .deleted))
-        XCTAssertFalse(visibility(.completed, .teacher, .available))
-        XCTAssertFalse(visibility(.completed, .teacher, .completed))
-        XCTAssertFalse(visibility(.completed, .teacher, .unpublished))
-        XCTAssertFalse(visibility(.completed, .teacher, .deleted))
-    }
-
-    private func visibility(_ enrollmentState: GetCoursesRequest.EnrollmentState,
-                            _ app: AppEnvironment.App?,
-                            _ workflowState: CourseWorkflowState?) -> Bool {
-        CDAllCoursesCourseItem.isFavoriteButtonVisible(enrollmentState: enrollmentState,
-                                                       app: app,
-                                                       workflowState: workflowState)
-    }
 }

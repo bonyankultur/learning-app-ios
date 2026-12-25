@@ -25,7 +25,6 @@ class TodoVisibilityOptionTests: XCTestCase {
         XCTAssertEqual(TodoVisibilityOption.showPersonalTodos.title, "Show Personal To-dos")
         XCTAssertEqual(TodoVisibilityOption.showCalendarEvents.title, "Show Calendar Events")
         XCTAssertEqual(TodoVisibilityOption.showCompleted.title, "Show Completed")
-        XCTAssertEqual(TodoVisibilityOption.favouriteCoursesOnly.title, "Favorite Courses Only")
     }
 
     func testToOptionItem() {
@@ -39,11 +38,10 @@ class TodoVisibilityOptionTests: XCTestCase {
     func testAllOptionItems() {
         let optionItems = TodoVisibilityOption.allOptionItems
 
-        XCTAssertEqual(optionItems.count, 4)
+        XCTAssertEqual(optionItems.count, 3)
         XCTAssertEqual(optionItems[0].id, "showPersonalTodos")
         XCTAssertEqual(optionItems[1].id, "showCalendarEvents")
         XCTAssertEqual(optionItems[2].id, "showCompleted")
-        XCTAssertEqual(optionItems[3].id, "favouriteCoursesOnly")
     }
 
     func testShouldInclude_completedItems_whenShowCompletedEnabled() {

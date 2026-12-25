@@ -43,6 +43,12 @@ public final class DashboardCard: NSManagedObject {
     public var context: Context { Context(.course, id: id) }
     public var color: UIColor { contextColor?.color ?? .textDark }
 
+    /// The line below the name. The school writes the day and the time in the course's own description.
+    /// The code of a course is a grouping key, not a text for people, so it is never there.
+    var timeText: String? {
+        course?.publicDescription?.nilIfEmpty ?? term?.nilIfEmpty
+    }
+
     public var isTeacherEnrollment: Bool {
         let teacherRoles = ["teacher", "ta"]
         return teacherRoles.contains(where: enrollmentType.lowercased().contains)

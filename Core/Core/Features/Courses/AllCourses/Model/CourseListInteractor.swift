@@ -81,15 +81,15 @@ public class CourseListInteractorLive: CourseListInteractor {
             activeCoursesStore
                 .getEntities(keepObservingDatabaseChanges: true)
                 .filter(with: searchQuery)
-                .map { $0.map { AllCoursesCourseItem.init(from: $0)}},
+                .map { $0.itemsInSchoolOrder },
             pastCoursesStore
                 .getEntities(keepObservingDatabaseChanges: true)
                 .filter(with: searchQuery)
-                .map { $0.map { AllCoursesCourseItem.init(from: $0)}},
+                .map { $0.itemsInSchoolOrder },
             futureCoursesStore
                 .getEntities(keepObservingDatabaseChanges: true)
                 .filter(with: searchQuery)
-                .map { $0.map { AllCoursesCourseItem.init(from: $0)}}
+                .map { $0.itemsInSchoolOrder }
         )
         .map { ($0.0, $0.1, $0.2) }
         .eraseToAnyPublisher()
@@ -125,5 +125,15 @@ public class CourseListInteractorLive: CourseListInteractor {
     public func setFilter(_ filter: String) -> AnyPublisher<Void, Never> {
         searchQuery.send(filter)
         return Just(()).eraseToAnyPublisher()
+    }
+}
+
+private extension [CDAllCoursesCourseItem] {
+
+    var itemsInSchoolOrder: [AllCoursesCourseItem] {
+        guard let database = first?.managedObjectContext else { return [] }
+        return SchoolOrder(savedIn: database)
+            .sort(self) { ($0.courseId, $0.courseCode, $0.name) }
+            .map { AllCoursesCourseItem(from: $0) }
     }
 }

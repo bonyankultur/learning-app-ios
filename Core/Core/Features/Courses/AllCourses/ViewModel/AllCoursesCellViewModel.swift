@@ -38,10 +38,6 @@ public class AllCoursesCellViewModel: ObservableObject {
 
     @Published public private(set) var item: Item
     @Published public private(set) var isCellDisabled = false
-    @Published public private(set) var isFavoriteStarDisabled: Bool = false
-    @Published public private(set) var pending = false
-    @Published public private(set) var favoriteButtonAccessibilityText: String = ""
-    @Published public private(set) var favoriteButtonTraits: AccessibilityTraits = []
 
     public private(set) var isOfflineIndicatorVisible: Bool = false
     public private(set) var cellAccessibilityLabelText: String = ""
@@ -54,7 +50,6 @@ public class AllCoursesCellViewModel: ObservableObject {
     // MARK: - Inputs
 
     let cellDidTap = PassthroughRelay<WeakViewController>()
-    let toggleFavoriteDidTap = PassthroughRelay<Void>()
 
     init(
         item: Item,
@@ -86,7 +81,6 @@ public class AllCoursesCellViewModel: ObservableObject {
     private func setupProperties() {
         isCellDisabled = !item.isDetailsAvailable || !calculateIsCourseEnabled(offlineModeInteractor.isOfflineModeEnabled())
         isOfflineIndicatorVisible = isItemAvailableOffline
-        isFavoriteStarDisabled = offlineModeInteractor.isOfflineModeEnabled()
 
         let offlineText = isOfflineIndicatorVisible ? String(localized: "Available offline", bundle: .core) : nil
         let publishedText = !(app == .teacher) ? nil : item.isPublished ?
@@ -100,26 +94,14 @@ public class AllCoursesCellViewModel: ObservableObject {
             publishedText
         ]
         .joined(separator: ", ")
-
-        favoriteButtonAccessibilityText = pending ? String(localized: "Updating", bundle: .core) : String(localized: "Favorite", bundle: .core)
-        favoriteButtonTraits = (item.isFavourite && !pending) ? .isSelected : []
     }
 
     private func setupBindings() {
         unowned let unownedSelf = self
 
-        toggleFavoriteDidTap
-            .receive(on: scheduler)
-            .sink { [weak self] in self?.toggleFavorite() }
-            .store(in: &subscriptions)
-
         cellDidTap
             .sink { unownedSelf.router.route(to: unownedSelf.item.path, from: $0) }
             .store(in: &subscriptions)
-
-        offlineModeInteractor
-            .observeIsOfflineMode()
-            .assign(to: &$isFavoriteStarDisabled)
 
         offlineModeInteractor
             .observeIsOfflineMode()
@@ -131,35 +113,6 @@ public class AllCoursesCellViewModel: ObservableObject {
 
     private func calculateIsCourseEnabled(_ isInOfflineMode: Bool) -> Bool {
         isInOfflineMode ? isItemAvailableOffline : true
-    }
-
-    private func toggleFavorite() {
-        guard !pending else { return }
-        withAnimation { pending = true }
-        switch item {
-        case .group:
-            MarkFavoriteGroup(
-                groupID: item.id,
-                markAsFavorite: !item.isFavourite
-            ).fetch { _, _, _ in
-                performUIUpdate {
-                    withAnimation { [weak self] in
-                        self?.pending = false
-                    }
-                }
-            }
-        case .course:
-            MarkFavoriteCourse(
-                courseID: item.id, markAsFavorite:
-                !item.isFavourite
-            ).fetch { _, _, _ in
-                performUIUpdate {
-                    withAnimation { [weak self] in
-                        self?.pending = false
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -175,13 +128,6 @@ extension AllCoursesCellViewModel.Item {
         switch self {
         case let .course(course): return course.name
         case let .group(group): return group.name
-        }
-    }
-
-    var isFavourite: Bool {
-        switch self {
-        case let .course(course): return course.isFavorite
-        case let .group(group): return group.isFavorite
         }
     }
 
@@ -209,13 +155,6 @@ extension AllCoursesCellViewModel.Item {
     var isPublished: Bool {
         switch self {
         case let .course(course): return course.isPublished
-        case .group: return true
-        }
-    }
-
-    var isFavoriteButtonVisible: Bool {
-        switch self {
-        case let .course(course): return course.isFavoriteButtonVisible
         case .group: return true
         }
     }

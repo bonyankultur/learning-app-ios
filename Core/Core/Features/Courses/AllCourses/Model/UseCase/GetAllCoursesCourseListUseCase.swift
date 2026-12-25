@@ -31,7 +31,6 @@ public class GetAllCoursesCourseListUseCase: CollectionUseCase {
         self.request = GetCurrentUserCoursesRequest(enrollmentState: enrollmentState,
                                                     state: [.current_and_concluded],
                                                     includes: [
-                                                        .favorites,
                                                         .term
                                                     ])
         self.scope = {

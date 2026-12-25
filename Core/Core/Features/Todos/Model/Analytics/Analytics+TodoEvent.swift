@@ -47,7 +47,6 @@ extension Analytics.TodoEvent {
         case filter_personal_todos
         case filter_calendar_events
         case filter_show_completed
-        case filter_favourite_courses
         case filter_selected_date_range_past
         case filter_selected_date_range_future
     }
@@ -73,7 +72,6 @@ private extension Analytics.TodoEvent {
                 .filter_personal_todos: filterOptions.visibilityOptions.contains(.showPersonalTodos),
                 .filter_calendar_events: filterOptions.visibilityOptions.contains(.showCalendarEvents),
                 .filter_show_completed: filterOptions.visibilityOptions.contains(.showCompleted),
-                .filter_favourite_courses: filterOptions.visibilityOptions.contains(.favouriteCoursesOnly),
                 .filter_selected_date_range_past: filterOptions.dateRangeStart.analyticsValue,
                 .filter_selected_date_range_future: filterOptions.dateRangeEnd.analyticsValue
             ]

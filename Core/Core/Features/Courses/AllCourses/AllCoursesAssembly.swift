@@ -57,7 +57,7 @@ public enum AllCoursesAssembly {
     private static let viewContext = environment.database.viewContext
 
     static func makePreview() -> AllCoursesView {
-        let currentAPICourse = APICourse.make(id: "1", term: .make(name: "Fall 2020"), is_favorite: true)
+        let currentAPICourse = APICourse.make(id: "1", term: .make(name: "Fall 2020"))
         let pastAPICourse = APICourse.make(
             id: "3",
             enrollments: [

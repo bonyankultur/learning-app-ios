@@ -94,6 +94,34 @@ class CourseListInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(list.future.map { $0.courseId }, ["3"])
     }
 
+    func test_getCourses_shouldHaveTheOrderOfTheFirstPage() {
+        DashboardCard.save(.make(id: "8"), position: 0, in: databaseClient)
+        DashboardCard.save(.make(id: "7"), position: 1, in: databaseClient)
+        try? databaseClient.save()
+        api.mock(GetAllCoursesCourseListUseCase(enrollmentState: .active), value: [
+            .make(id: "7", name: "name a", course_code: "code a"),
+            .make(id: "8", name: "name b", course_code: "code b")
+        ])
+        // These have no card, so the code decides
+        api.mock(GetAllCoursesCourseListUseCase(enrollmentState: .completed), value: [
+            .make(id: "9", name: "name c", course_code: "code 1/a"),
+            .make(id: "10", name: "name d", course_code: "code 1")
+        ])
+        var active: [String] = []
+        var past: [String] = []
+
+        testee.getCourses()
+            .sink { _ in } receiveValue: { courses in
+                active = courses.active.map(\.courseId)
+                past = courses.past.map(\.courseId)
+            }
+            .store(in: &subscriptions)
+        drainMainQueue()
+
+        XCTAssertEqual(active, ["8", "7"])
+        XCTAssertEqual(past, ["10", "9"])
+    }
+
     func testFutureUnpublishedCoursesAreShownForStudents() {
         let futureCourseRequest = GetAllCoursesCourseListUseCase(enrollmentState: .invited_or_pending)
         api.mock(futureCourseRequest, value: [

@@ -22,8 +22,7 @@ import CombineExt
 
 class InboxCoursePickerViewModel: ObservableObject {
     // MARK: - Outputs
-    @Published public private(set) var favoriteCourses: [Course] = []
-    @Published public private(set) var moreCourses: [Course] = []
+    @Published public private(set) var courses: [Course] = []
     @Published public private(set) var groups: [Group] = []
     @Published public private(set) var state: StoreState = .loading
     public let snackbarViewModel = SnackBarViewModel()
@@ -84,10 +83,8 @@ class InboxCoursePickerViewModel: ObservableObject {
     private func setupOutputBindings() {
         interactor.state
             .assign(to: &$state)
-        interactor.favoriteCourses
-            .assign(to: &$favoriteCourses)
-        interactor.moreCourses
-            .assign(to: &$moreCourses)
+        interactor.courses
+            .assign(to: &$courses)
         interactor.groups
             .assign(to: &$groups)
     }

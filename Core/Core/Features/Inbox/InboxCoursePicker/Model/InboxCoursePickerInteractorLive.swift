@@ -23,8 +23,7 @@ import CombineExt
 class InboxCoursePickerInteractorLive: InboxCoursePickerInteractor {
     // MARK: - Outputs
     public var state = CurrentValueSubject<StoreState, Never>(.loading)
-    public var favoriteCourses = CurrentValueSubject<[Course], Never>([])
-    public var moreCourses = CurrentValueSubject<[Course], Never>([])
+    public var courses = CurrentValueSubject<[Course], Never>([])
     public var groups = CurrentValueSubject<[Group], Never>([])
 
     // MARK: - Private
@@ -40,16 +39,9 @@ class InboxCoursePickerInteractorLive: InboxCoursePickerInteractor {
             .subscribe(state)
             .store(in: &subscriptions)
 
-        let courseObjects = courseListStore.allObjects
-
-        courseObjects
-            .filterMany { $0.isFavorite }
-            .subscribe(favoriteCourses)
-            .store(in: &subscriptions)
-
-        courseObjects
-            .filterMany { !$0.isFavorite }
-            .subscribe(moreCourses)
+        courseListStore
+            .allObjects
+            .subscribe(courses)
             .store(in: &subscriptions)
         courseListStore.exhaust()
 
