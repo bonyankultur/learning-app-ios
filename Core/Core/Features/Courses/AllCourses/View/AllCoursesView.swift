@@ -49,7 +49,7 @@ public struct AllCoursesView: View, ScreenViewTrackable {
             .refreshable(action: viewModel.refresh)
         }
         .background(Color.backgroundLightest.edgesIgnoringSafeArea(.all))
-        .navigationTitle(String(localized: "All Courses", bundle: .core), style: .global)
+        .navigationTitle(String(localized: "Classes and Courses", bundle: .core), style: .global)
     }
 
     @ViewBuilder
@@ -123,13 +123,6 @@ public struct AllCoursesView: View, ScreenViewTrackable {
     @ViewBuilder
     func courseAndGroupList(sections: AllCoursesSections) -> some View {
         if !sections.courses.isEmpty {
-            Spacer(minLength: 16)
-            Text("Courses", bundle: .core)
-                .font(.heavy24).foregroundColor(.textDarkest)
-                .accessibility(addTraits: .isHeader)
-                .padding(.leading, 16)
-                .padding(.trailing, 16)
-            Spacer(minLength: 16)
             Divider()
             courseSection(
                 header: Text("Current Enrollments", bundle: .core),

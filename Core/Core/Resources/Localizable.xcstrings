@@ -75271,6 +75271,16 @@
         }
       }
     },
+    "Classes and Courses" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasser och kurser"
+          }
+        }
+      }
+    },
     "Clear Course" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -330447,6 +330457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一次顯示一個月"
+          }
+        }
+      }
+    },
+    "Show All" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa alla"
           }
         }
       }

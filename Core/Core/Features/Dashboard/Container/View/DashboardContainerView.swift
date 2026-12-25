@@ -324,7 +324,7 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
                 .accessibility(addTraits: .isHeader)
             Spacer()
             Button(action: showAllCourses) {
-                (hasHomerooms ? Text("All Classes", bundle: .core) : Text("All Courses", bundle: .core))
+                Text("Show All", bundle: .core)
                     .font(.semibold16).foregroundColor(Color(Brand.shared.linkColor))
             }
             .identifier("Dashboard.allCoursesButton")
