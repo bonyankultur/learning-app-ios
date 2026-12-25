@@ -94,6 +94,23 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
         XCTAssertTrue(controller.navigationItem.leftItemsSupplementBackButton)
     }
 
+    func test_subtitle_shouldComeFromTheItem() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("There is no subtitle before iOS 26.") }
+        controller.view.layoutIfNeeded()
+        let item = try XCTUnwrap(controller.pages.currentPage?.navigationItem)
+
+        // WHEN the item has a line under its title
+        item.subtitle = "some course"
+        item.title = "some file"
+        // THEN
+        XCTAssertEqual(controller.navigationItem.subtitle, "some course")
+
+        // WHEN the item brings a title view, which has its own second line
+        item.titleView = UIView()
+        // THEN
+        XCTAssertEqual(controller.navigationItem.subtitle, nil)
+    }
+
     func test_openedAddress_whenPersonGoesToNextItem_shouldBeForgotten() {
         controller.openedAddress = URL(string: "/courses/1/assignments/2")
         controller.view.layoutIfNeeded()

@@ -69,6 +69,16 @@ class FileDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.title, file.display_name)
     }
 
+    func test_subtitle_shouldNameCourseAndClass() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("There is no subtitle before iOS 26.") }
+        Course.make(from: .make(id: "7", name: "class 1", course_code: "code 1"))
+        Course.make(from: .make(id: "2", name: "name 1", course_code: "code 1/some subject"))
+
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.navigationItem.subtitle, "name 1 · class 1")
+    }
+
     func testLastCourseAssignment() {
         controller.view.layoutIfNeeded()
         controller.viewWillAppear(false)

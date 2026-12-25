@@ -174,6 +174,7 @@ extension UIViewController {
         title = viewController.title
         navigationItem.title = viewController.title
         navigationItem.titleView = viewController.navigationItem.titleView
+        syncSubtitle(with: viewController)
         let right = navigationItem.rightBarButtonItems ?? []
         let left = navigationItem.leftBarButtonItems ?? []
         let leftItemsSupplementBackButton = navigationItem.leftItemsSupplementBackButton
@@ -181,15 +182,17 @@ extension UIViewController {
         navigationItem.leftBarButtonItems = (viewController.navigationItem.leftBarButtonItems ?? []) + left
         navigationItem.leftItemsSupplementBackButton = viewController.navigationItem.leftItemsSupplementBackButton || leftItemsSupplementBackButton
 
-        let observations = [
+        var observations = [
             viewController.observe(\.title) { [weak self] item, _ in
                 self?.title = item.title
             },
-            viewController.navigationItem.observe(\.title) { [weak self] item, _ in
+            viewController.navigationItem.observe(\.title) { [weak self, weak viewController] item, _ in
                 self?.navigationItem.title = item.title
+                viewController.map { self?.syncSubtitle(with: $0) }
             },
-            viewController.navigationItem.observe(\.titleView) { [weak self] item, _ in
+            viewController.navigationItem.observe(\.titleView) { [weak self, weak viewController] item, _ in
                 self?.navigationItem.titleView = item.titleView
+                viewController.map { self?.syncSubtitle(with: $0) }
             },
             viewController.navigationItem.observe(\.rightBarButtonItems) { [weak self] item, _ in
                 self?.navigationItem.rightBarButtonItems = ((item.rightBarButtonItems ?? []) + right).removeDuplicates()
@@ -207,8 +210,25 @@ extension UIViewController {
                 self?.navigationItem.rightBarButtonItems = groupButtons + right
             }
         ]
+        if #available(iOS 26, *) {
+            observations.append(viewController.navigationItem.observe(\.subtitle) { [weak self, weak viewController] _, _ in
+                viewController.map { self?.syncSubtitle(with: $0) }
+            })
+        }
 
         return observations
+    }
+
+    /// The line with the course under the title. A title view has its own second line. An inner page without such a line, for
+    /// example an offline film, must not take away the line of the page around it.
+    private func syncSubtitle(with viewController: UIViewController) {
+        guard #available(iOS 26, *) else { return }
+        let item = viewController.navigationItem
+        if item.titleView != nil {
+            navigationItem.subtitle = nil
+        } else if let subtitle = item.subtitle {
+            navigationItem.subtitle = subtitle
+        }
     }
 
     public func showNotificationsPermissionError() {

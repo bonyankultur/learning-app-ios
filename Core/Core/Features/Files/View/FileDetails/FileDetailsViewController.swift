@@ -251,6 +251,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
 
         RemoteLogger.shared.logBreadcrumb(route: fileRoute)
 
+        updateSubtitle()
         title = file.displayName
         lockLabel.text = file.lockExplanation
         lockView.isHidden = !file.lockedForUser
@@ -261,6 +262,13 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
             remoteURL = url
             downloadFile(at: url)
         }
+    }
+
+    /// A file can also be of a person or a submission. Then it has no course here.
+    private func updateSubtitle() {
+        guard #available(iOS 26, *), let context, context.contextType == .course else { return }
+        let course: Course? = env.database.viewContext.first(where: #keyPath(Course.id), equals: context.id)
+        navigationItem.subtitle = course?.nameWithClass
     }
 
     private func handleOfflineFileLoad() {
