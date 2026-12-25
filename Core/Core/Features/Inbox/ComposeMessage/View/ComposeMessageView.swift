@@ -69,6 +69,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 }
         }
         .background(Color.backgroundLightest)
+        .onAppear { model.pageDidAppear(controller) }
         .fileImporter(
             isPresented: $model.isFilePickerVisible,
             allowedContentTypes: [.item],

@@ -907,6 +907,60 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertTrue(testee.isShowingCancelDialog)
     }
 
+    // MARK: - Swipe
+
+    func test_canCloseAtOnce_whenOnlyTheAppHasWritten_shouldBeTrue() {
+        testee = makeViewModel(options: .init(
+            fieldsContents: .init(selectedContext: .init(course: .make()), subjectText: "some subject"),
+            extras: .init(autoTeacherSelect: true)
+        ))
+        inboxSettingsInteractor.signature.send((true, "some signature"))
+        waitUntil(5) { !testee.bodyText.isEmpty }
+        XCTAssertEqual(testee.recipients.isEmpty, false)
+
+        // WHEN the person has changed nothing
+        // THEN
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+
+        // WHEN the person has written something
+        testee.bodyText = "some text" + testee.bodyText
+        // THEN
+        XCTAssertEqual(testee.canCloseAtOnce, false)
+    }
+
+    func test_swipe_whenSomethingIsWritten_shouldAskAsCancelDoes() throws {
+        let page = PresentedPage(over: UIViewController())
+        page.isModalInPresentation = true
+        testee.pageDidAppear(WeakViewController(page))
+        let presentation = try XCTUnwrap(page.presentationController)
+        XCTAssertEqual(page.isModalInPresentation, false)
+
+        // WHEN nothing is written
+        // THEN
+        XCTAssertEqual(presentation.delegate?.presentationControllerShouldDismiss?(presentation), true)
+
+        // WHEN something is written
+        testee.bodyText = "some text"
+        // THEN
+        XCTAssertEqual(presentation.delegate?.presentationControllerShouldDismiss?(presentation), false)
+        presentation.delegate?.presentationControllerDidAttemptToDismiss?(presentation)
+        XCTAssertEqual(testee.isShowingCancelDialog, true)
+        XCTAssertNil(router.dismissed)
+    }
+
+    func test_swipe_whileMessageIsBeingSent_shouldDoNothing() throws {
+        let page = PresentedPage(over: UIViewController())
+        testee.pageDidAppear(WeakViewController(page))
+        let presentation = try XCTUnwrap(page.presentationController)
+        mockInteractor.isAnswerHeld = true
+        testee.didTapSend.accept(WeakViewController(page))
+
+        XCTAssertEqual(presentation.delegate?.presentationControllerShouldDismiss?(presentation), false)
+        presentation.delegate?.presentationControllerDidAttemptToDismiss?(presentation)
+
+        XCTAssertEqual(testee.isShowingCancelDialog, false)
+    }
+
     func test_clearSearchedRecipients() {
         // Given
         let viewController = WeakViewController(UIViewController())

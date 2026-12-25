@@ -88,7 +88,7 @@ final class ComposeMessageViewModel: ObservableObject {
     public let confirmAlert = ConfirmationAlertViewModel(
         title: String(localized: "Unsaved Changes", bundle: .core),
         message: String(localized: "You have unsaved changes in your message. If you leave now, your current message will be lost.", bundle: .core),
-        cancelButtonTitle: String(localized: "Cancel", bundle: .core),
+        cancelButtonTitle: String(localized: "Continue Writing", bundle: .core),
         confirmButtonTitle: String(localized: "Discard", bundle: .core),
         isDestructive: true
     )
@@ -124,6 +124,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private let maxRecipientCount = 100
     private var insertedSignature = ""
     private let playSuccess: () -> Void
+    private var swipeGuard: ComposeMessageSwipeGuard?
 
     // MARK: Public interface
     public init(
@@ -169,6 +170,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
                 if autoSelectAllRecipients {
                     autoSelectAllRecipients = false
+                    initialMessageProperties.recipients = result
                     selectedRecipients.send(result)
                 }
             }
@@ -188,6 +190,7 @@ final class ComposeMessageViewModel: ObservableObject {
             recipientInteractor
                 .getRecipients(by: selectedContext?.context, qualifier: .teachers, env: env)
                 .sink { [weak self] result in
+                    self?.initialMessageProperties.recipients = result
                     self?.selectedRecipients.send(result)
                 }
                 .store(in: &subscriptions)
@@ -214,6 +217,25 @@ final class ComposeMessageViewModel: ObservableObject {
             }
             .store(in: &subscriptions)
     }
+
+    /// A swipe closes the page as "Cancel" does: at once if nothing is written, and else after the same question.
+    func pageDidAppear(_ viewController: WeakViewController) {
+        let page = viewController.value.navigationController ?? viewController.value
+        guard page.presentingViewController != nil else { return }
+        // The way that opened the page can have forbidden the swipe, and then nobody would ask either.
+        page.isModalInPresentation = false
+        swipeGuard = ComposeMessageSwipeGuard(
+            canClose: { [weak self] in self?.canCloseAtOnce ?? true },
+            didTryToClose: { [weak self] in
+                // While the message is being sent, the page goes away by itself.
+                guard self?.state == .data else { return }
+                self?.didTapCancel.accept(viewController)
+            }
+        )
+        page.presentationController?.delegate = swipeGuard
+    }
+
+    var canCloseAtOnce: Bool { state == .data && !didApplyChanges() }
 
     // This func to hide the filer list recipients when tap on any place
     func clearSearchedRecipients() {
@@ -396,6 +418,7 @@ final class ComposeMessageViewModel: ObservableObject {
                 if useSignature, let signature, signature.isNotEmpty {
                     let text = "\n\n---\n\(signature)"
                     self?.insertedSignature = text.trimmed()
+                    self?.initialMessageProperties.message.append(text)
                     self?.bodyText.append(text)
                 }
             }

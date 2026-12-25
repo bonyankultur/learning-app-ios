@@ -85099,6 +85099,16 @@
         }
       }
     },
+    "Continue Writing" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsätt skriva"
+          }
+        }
+      }
+    },
     "Contribute" : {
       "localizations" : {
         "ar" : {
