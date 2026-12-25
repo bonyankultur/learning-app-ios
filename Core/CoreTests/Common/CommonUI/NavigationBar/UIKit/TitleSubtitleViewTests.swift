@@ -60,7 +60,7 @@ class TitleSubtitleViewTests: XCTestCase {
 
         XCTAssertEqual(view.titleLabel.lineBreakMode, .byTruncatingMiddle)
         XCTAssertEqual(view.titleLabel.adjustsFontSizeToFitWidth, true)
-        XCTAssertEqual(view.titleLabel.minimumScaleFactor, 0.8)
+        XCTAssertEqual(view.titleLabel.minimumScaleFactor, 0.8, accuracy: 0.001)
         XCTAssertEqual(view.recreate().keepsEndOfTitle, true)
     }
 

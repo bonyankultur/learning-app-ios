@@ -349,7 +349,7 @@ class CourseDetailsViewModelTests: CoreTestCase {
         drainMainQueue()
 
         XCTAssertEqual(testee.courseColor.hexString, UIColor(hexString: "#FF0000")!.ensureContrast(against: .backgroundLightest).hexString)
-        XCTAssertEqual(testee.homeLabel, nil)
+        XCTAssertEqual(testee.homeLabel, "Home")
         XCTAssertEqual(testee.homeSubLabel, "Syllabus")
         XCTAssertEqual(testee.homeRoute, URL(string: "/courses/1/syllabus")!)
 

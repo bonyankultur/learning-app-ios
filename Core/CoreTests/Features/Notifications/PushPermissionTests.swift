@@ -215,6 +215,7 @@ final class PushPermissionTests: CoreTestCase {
 
         environment.currentSession = nil
         page.dismiss(animated: false)
+        waitUntil(5) { page.presentedViewController == nil }
         waitForTries()
 
         XCTAssertNil(page.presentedViewController)
@@ -227,6 +228,7 @@ final class PushPermissionTests: CoreTestCase {
 
         notificationCenter.authorizationStatus = .authorized
         page.dismiss(animated: false)
+        waitUntil(5) { page.presentedViewController == nil }
         waitForTries()
 
         XCTAssertNil(page.presentedViewController)
