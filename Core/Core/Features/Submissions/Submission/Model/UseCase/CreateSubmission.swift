@@ -99,6 +99,10 @@ public class CreateSubmission: APIUseCase {
     ) }
 
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping (APISubmission?, URLResponse?, Error?) -> Void) {
+        // The nightly download has the login of another account at the moment. The page keeps the work and shows the error.
+        guard !AppEnvironment.shared.isBusyForAnotherAccount else {
+            return completionHandler(nil, nil, UnsentComment.notPossibleNow)
+        }
         retrialState?.validate(for: request)
         // A recording for the media service started before this, with its upload.
         if submissionType != .media_recording { SchoolTelemetry.handInStarted(handInKind) }
