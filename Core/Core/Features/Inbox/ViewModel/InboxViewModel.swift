@@ -102,7 +102,7 @@ public class InboxViewModel: ObservableObject {
         draftStore: MessageDraftStore
     ) {
         self.draftStore = draftStore
-        self.session = env.currentSession
+        self.session = env.sessionOfNewPage
         self.messageInteractor = messageInteractor
         self.favouriteInteractor = favouriteInteractor
         self.inboxSettingsInteractor = inboxSettingsInteractor
@@ -153,7 +153,7 @@ public class InboxViewModel: ObservableObject {
     }
 
     private func open(draftID: String, from controller: WeakViewController) {
-        guard session == env.currentSession, let draft = savedDrafts.first(where: { $0.id == draftID }) else { return }
+        guard session == env.sessionOfNewPage, let draft = savedDrafts.first(where: { $0.id == draftID }) else { return }
         env.router.show(
             ComposeMessageAssembly.makeComposeMessageViewController(options: ComposeMessageOptions(draft: draft), env: env),
             from: controller,

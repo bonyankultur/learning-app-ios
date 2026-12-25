@@ -110,7 +110,8 @@ struct ConversationAttachmentsCardView: View {
                             .foregroundStyle(Color.textDanger)
                     } else if file.uploadError != nil {
                         // The button to send waits for this file, so the person must see why and what to do.
-                        Text("Failed to upload", bundle: .core)
+                        reason(for: file)
+                            .multilineTextAlignment(.leading)
                             .foregroundStyle(Color.textDanger)
                         Button {
                             retryHandler(file)
@@ -156,6 +157,12 @@ struct ConversationAttachmentsCardView: View {
         .padding(.all, 0.5) // Align border
         .background(RoundedRectangle(cornerRadius: 10).stroke(Color.backgroundLight, lineWidth: 1))
         .padding(12)
+    }
+
+    /// The other errors come from the server, and they are not written for the person.
+    private func reason(for file: File) -> Text {
+        let notPossibleNow = UnsentComment.notPossibleNow.localizedDescription
+        return file.uploadError == notPossibleNow ? Text(notPossibleNow) : Text("Failed to upload", bundle: .core)
     }
 
     func defaultFileView(for file: File) -> some View {

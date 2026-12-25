@@ -152,7 +152,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private var lastSentAt: Date?
     private var sendAgainAnswer: AnyCancellable?
     /// The app can change to another account while this page is open, for example for a download at night.
-    private let sender: String?
+    private let sender: LoginSession?
     private var swipeGuard: ComposeMessageSwipeGuard?
 
     // MARK: Public interface
@@ -179,9 +179,10 @@ final class ComposeMessageViewModel: ObservableObject {
         self.studentAccessInteractor = studentAccessInteractor
         self.avPermissionViewModel = .init()
         self.env = env
-        self.sender = env.currentSession?.uniqueID
+        let sender = env.sessionOfNewPage
+        self.sender = sender
         self.draftRecorder = draftStore.flatMap { store in
-            env.currentSession.map { MessageDraftRecorder(store: store, session: $0, opened: options.draft) }
+            sender.map { MessageDraftRecorder(store: store, session: $0, opened: options.draft) }
         }
         self.playSuccess = playSuccess
         setIncludedMessages(messageType: options.messageType)
@@ -471,7 +472,8 @@ final class ComposeMessageViewModel: ObservableObject {
             // It might be confusing for users with bad network connection if the body changed while they are already editing.
             .timeout(.seconds(3), scheduler: DispatchQueue.main)
             .sink { [weak self] (useSignature, signature) in
-                if useSignature, let signature, signature.isNotEmpty {
+                // During the nightly download the settings are those of the other account.
+                if useSignature, let signature, signature.isNotEmpty, self?.isSenderLoggedIn == true {
                     let text = "\n\n---\n\(signature)"
                     self?.insertedSignature = text.trimmed()
                     self?.untouched.text.append(text)
@@ -783,7 +785,9 @@ final class ComposeMessageViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
-    private var isSenderLoggedIn: Bool { sender == env.currentSession?.uniqueID }
+    private var isSenderLoggedIn: Bool { sender == env.currentSession }
+    /// Also while the nightly download has another account open. The draft of this person can be saved then, but nothing can go out.
+    private var isSenderOnScreen: Bool { isSenderLoggedIn || sender == env.root.sessionOnScreen }
 
     /// Canvas leaves out a person to whom this one may not write.
     private func showNotReached(_ recipientIDs: [String]) {
@@ -830,6 +834,9 @@ final class ComposeMessageViewModel: ObservableObject {
     private func didFailSendingMessage() {
         state = .data
         Logger.shared.error("ComposeMessageView message failure")
+        errorAlert.message = isSenderOnScreen && !isSenderLoggedIn
+            ? UnsentComment.notPossibleNow.localizedDescription
+            : String(localized: "This message could not be sent. Tap to try again.", bundle: .core)
         SchoolTelemetry.seen(.alert)
         didTapRetry.accept(viewController)
     }
@@ -908,7 +915,7 @@ final class ComposeMessageViewModel: ObservableObject {
         // After a logout the drafts of this person are gone, and they must not come back. It is an error, or the page would close as if
         // the message was saved.
         lastDraftSaveAt = Clock.now
-        guard let draftRecorder, isSenderLoggedIn else { throw NSError.internalError() }
+        guard let draftRecorder, isSenderOnScreen else { throw NSError.internalError() }
         guard didApplyChanges() else { return draftRecorder.remove() }
 
         // The files of an opened draft come a moment later. Without them the save would delete their copies.

@@ -39,7 +39,11 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
     private let scheduler: AnySchedulerOf<DispatchQueue>
 
     private let alreadyUploadedFiles = CurrentValueSubject<[File], Never>([])
-    private lazy var fileStore = uploadManager.subscribe(batchID: batchId, eventHandler: {})
+    /// The person who has opened the page. All that the page makes is theirs, and it may only go out with their login.
+    private let owner: LoginSession?
+    private var isOwnerLoggedIn: Bool { owner == env.currentSession }
+    private lazy var fileStore = owner.map { uploadManager.subscribe(batchID: batchId, of: $0, eventHandler: {}) }
+        ?? uploadManager.subscribe(batchID: batchId, eventHandler: {})
 
     public init(
         env: AppEnvironment,
@@ -51,6 +55,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         publisherProvider: URLSessionDataTaskPublisherProvider = URLSessionDataTaskPublisherProviderLive(isErrorPageRefused: true)
     ) {
         self.env = env
+        self.owner = env.sessionOfNewPage
         self.uploadManager = uploadManager
         self.batchId = batchId
         self.uploadFolderPath = uploadFolderPath
@@ -102,7 +107,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         file.thumbnailURL = attachment.thumbnailURL
         // With a batch the app finds it at its next start and takes it away.
         file.batchID = attachment.isFromCanvas ? batchId + "-canvas" : batchId
-        file.user = env.currentSession.map { File.User(session: $0) }
+        file.user = owner.map { File.User(session: $0) }
         try? uploadManager.viewContext.save()
 
         if attachment.isFromCanvas {
@@ -212,7 +217,8 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
     // MARK: Private helpers
 
     private func outcome(of attempt: SendAttempt) -> AnyPublisher<SendAttempt.Outcome, Error> {
-        let userID = env.currentSession?.userID ?? ""
+        guard let owner, isOwnerLoggedIn else { return Fail(error: UnsentComment.notPossibleNow).eraseToAnyPublisher() }
+        let userID = owner.userID
 
         if attempt.isAnswer, let conversationID = attempt.parameters.conversationID {
             return answer(to: GetConversationRequest(id: conversationID, include: []))
@@ -268,11 +274,16 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
 
     /// Only this one. The others are on their way, and a second start would upload them two times.
     private func upload(_ file: File) {
+        guard isOwnerLoggedIn else {
+            file.uploadError = UnsentComment.notPossibleNow.localizedDescription
+            try? uploadManager.viewContext.save()
+            return fileStore.refresh()
+        }
         uploadManager.upload(file: file, to: .myFiles, folderPath: uploadFolderPath)
     }
 
     private func deleteFile(file: File) -> AnyPublisher<Void, Never> {
-        guard let fileId = file.id else { return Just(()).eraseToAnyPublisher() }
+        guard let fileId = file.id, isOwnerLoggedIn else { return Just(()).eraseToAnyPublisher() }
 
         return ReactiveStore(useCase: DeleteFile(fileID: fileId), environment: env)
             .getEntities()
@@ -295,6 +306,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         file.taskID = "localProcess"
         file.uploadError = nil
         showChange()
+        guard isOwnerLoggedIn else { return didFailToCopy(file, error: UnsentComment.notPossibleNow) }
 
         getFolderByPath()
             .flatMap { [weak self] folder -> AnyPublisher<URL?, Error> in
@@ -306,7 +318,9 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             .receive(on: scheduler)
             .sink(
                 receiveCompletion: { [weak self] completion in
-                    if case .failure = completion { self?.didFailToCopy(file) }
+                    guard let self, case .failure = completion else { return }
+                    // The other account can have come in the middle, and it has no right to this file.
+                    didFailToCopy(file, error: isOwnerLoggedIn ? nil : UnsentComment.notPossibleNow)
                 },
                 receiveValue: { [weak self] url in
                     // The upload has a copy of its own.
@@ -324,10 +338,10 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             .store(in: &subscriptions)
     }
 
-    private func didFailToCopy(_ file: File) {
+    private func didFailToCopy(_ file: File, error: Error? = nil) {
         guard isFromCanvas(file) else { return }
         file.taskID = nil
-        file.uploadError = String(localized: "Failed to upload", bundle: .core)
+        file.uploadError = error?.localizedDescription ?? String(localized: "Failed to upload", bundle: .core)
         showChange()
     }
 
@@ -352,7 +366,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             .flatMap { [weak self] (url: URL?, size: Int) -> AnyPublisher<(tempURL: URL, size: Int), Error> in
                 if let url,
                    let self,
-                   let session = self.env.currentSession,
+                   let session = self.env.currentSession, self.isOwnerLoggedIn,
                    let request = try? url.urlRequest(relativeTo: session.baseURL, accessToken: session.accessToken, actAsUserID: session.actAsUserID) {
                     return self.publisherProvider
                         .getPublisher(for: request)

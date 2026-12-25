@@ -61,3 +61,10 @@ extension File {
     /// A file from Canvas is on the server at once, but the message can need a copy of it, and that takes a moment.
     var isReadyToSend: Bool { isUploaded && !isUploading && uploadError == nil }
 }
+
+extension AppEnvironment {
+    /// Whose page opens now. The nightly download can have another account open, and that is not the person who looks at the phone.
+    var sessionOfNewPage: LoginSession? {
+        root.isBusyForAnotherAccount ? root.sessionOnScreen : currentSession
+    }
+}
