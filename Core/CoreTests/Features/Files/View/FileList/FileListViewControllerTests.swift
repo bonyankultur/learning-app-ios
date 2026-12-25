@@ -300,7 +300,14 @@ class FileListViewControllerTests: CoreTestCase {
         controller.filePicker.delegate?.filePicker(didRetry: File.make())
         XCTAssertEqual(uploadManager.uploadWasCalled, true)
 
-        File.make(from: .make(id: "1", folder_id: "2"), batchID: controller.batchID, removeURL: true, taskID: "7", session: currentSession)
+        // Canvas has not given the file its own name yet, so there is only the name from the phone.
+        File.make(
+            from: .make(id: "1", folder_id: "2", display_name: ""),
+            batchID: controller.batchID,
+            removeURL: true,
+            taskID: "7",
+            session: currentSession
+        )
         XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
         let upload = controller.tableView.cellForRow(at: IndexPath(row: 0, section: 0)) as? FileListUploadCell
         XCTAssertEqual(upload?.iconView.isHidden, true)
