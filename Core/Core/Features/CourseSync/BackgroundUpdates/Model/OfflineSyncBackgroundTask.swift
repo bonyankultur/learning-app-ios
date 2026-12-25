@@ -96,7 +96,15 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
 
     // MARK: - Private Methods
 
+    /// The change of the account and the stop by the app both happen on the main thread. Else an account of the download could come back
+    /// after the stop, when a person looks at the app already.
     private func syncNextAccount(in sessions: [LoginSession], completion: @escaping () -> Void) {
+        performUIUpdate { [weak self] in
+            self?.syncNextAccountOnMainThread(in: sessions, completion: completion)
+        }
+    }
+
+    private func syncNextAccountOnMainThread(in sessions: [LoginSession], completion: @escaping () -> Void) {
         if isCancelled {
             Logger.shared.log("Offline: Sync cancelled, aborting next account sync.")
             return
