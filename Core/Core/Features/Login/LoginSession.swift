@@ -33,6 +33,9 @@ public struct LoginSession: Codable, Hashable {
     public let clientID: String?
     public let clientSecret: String?
     public let canvasRegion: String?
+    /// True if the server has ended this login, so that its person must log in again. Nil in all other logins, also in those that an
+    /// older version of the app has saved. A new login does not have it, so it goes away by itself.
+    public private(set) var needsLogin: Bool?
 
     /** Returns the acted user's ID. If the session isn't masquaraded this property returns nil. */
     public var actAsUserID: String? {
@@ -79,7 +82,8 @@ public struct LoginSession: Codable, Hashable {
         clientID: String? = nil,
         clientSecret: String? = nil,
         canvasRegion: String? = nil,
-        isFakeStudent: Bool = false
+        isFakeStudent: Bool = false,
+        needsLogin: Bool? = nil
     ) {
         self.accessToken = accessToken
         // remove trailing slash
@@ -98,6 +102,7 @@ public struct LoginSession: Codable, Hashable {
         self.clientID = clientID
         self.clientSecret = clientSecret
         self.canvasRegion = canvasRegion
+        self.needsLogin = needsLogin
     }
 
     // Only keep 1 entry per account user
@@ -130,7 +135,8 @@ public struct LoginSession: Codable, Hashable {
             userEmail: userEmail,
             clientID: clientID,
             clientSecret: clientSecret,
-            canvasRegion: canvasRegion
+            canvasRegion: canvasRegion,
+            needsLogin: needsLogin
         )
     }
 
@@ -178,6 +184,17 @@ public struct LoginSession: Codable, Hashable {
             clientSecret: newLogin.clientSecret,
             canvasRegion: canvasRegion
         )
+    }
+
+    /// Marks the saved account of a login that the server has ended, so that the list of accounts can say it, also after the app was closed.
+    ///
+    /// The person can have logged out or in again since. Each login has a refresh token of its own, so only the login that has ended gets
+    /// the mark. A child's view uses the login of the parent, and only the parent is in the list.
+    static func markAsEnded(_ login: LoginSession) {
+        let account = login.isChildView ? login.original() : sessions.first { $0 == login }
+        guard var account, account.refreshToken == login.refreshToken else { return }
+        account.needsLogin = true
+        add(account)
     }
 
     // MARK: - Persistence into keychain

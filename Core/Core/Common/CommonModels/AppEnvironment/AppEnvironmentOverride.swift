@@ -120,7 +120,8 @@ public final class AppEnvironmentOverride: AppEnvironment {
                 clientID: cSession.clientID,
                 clientSecret: cSession.clientSecret,
                 canvasRegion: cSession.canvasRegion,
-                isFakeStudent: cSession.isFakeStudent
+                isFakeStudent: cSession.isFakeStudent,
+                needsLogin: cSession.needsLogin
             )
         }
         set {}

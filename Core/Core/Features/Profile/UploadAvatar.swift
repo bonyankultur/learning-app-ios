@@ -96,7 +96,8 @@ public class UploadAvatar {
                     userEmail: session.userEmail,
                     clientID: session.clientID,
                     clientSecret: session.clientSecret,
-                    canvasRegion: session.canvasRegion
+                    canvasRegion: session.canvasRegion,
+                    needsLogin: session.needsLogin
                 )
                 self.env.currentSession = updated
                 if LoginSession.sessions.contains(updated) {

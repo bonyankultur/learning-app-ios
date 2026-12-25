@@ -90,6 +90,70 @@ class LoginSessionTests: CoreTestCase {
         XCTAssertEqual(LoginSession.sessions.count, 0)
     }
 
+    // MARK: - Login that the server has ended
+
+    func test_markAsEnded_shouldMarkOnlyTheSameLogin() {
+        LoginSession.clearAll()
+        let ended = LoginSession.make(refreshToken: "refresh token 1", userID: "7")
+        LoginSession.add(ended)
+        LoginSession.add(.make(refreshToken: "refresh token 1", userID: "8"))
+
+        // WHEN
+        LoginSession.markAsEnded(ended)
+        // THEN
+        XCTAssertEqual(LoginSession.sessions.count, 2)
+        XCTAssertEqual(savedMark(ofUser: "7"), true)
+        XCTAssertEqual(savedMark(ofUser: "8"), nil)
+
+        // WHEN the person has logged in again, and an older request is refused after that
+        LoginSession.add(.make(refreshToken: "refresh token 2", userID: "7"))
+        LoginSession.markAsEnded(ended)
+        // THEN
+        XCTAssertEqual(savedMark(ofUser: "7"), nil)
+
+        // WHEN the person has logged out
+        LoginSession.clearAll()
+        LoginSession.markAsEnded(ended)
+        // THEN
+        XCTAssertEqual(LoginSession.sessions, [])
+    }
+
+    func test_markAsEnded_whenChildViewIsRefused_shouldMarkTheParent() {
+        LoginSession.clearAll()
+        let parent = LoginSession.make(refreshToken: "some refresh token", userID: "7")
+        let childView = parent.childView(of: .make(id: "42"))
+        LoginSession.add(parent)
+        LoginSession.add(childView)
+
+        LoginSession.markAsEnded(childView)
+
+        XCTAssertEqual(savedMark(ofUser: "7"), true)
+        XCTAssertEqual(savedMark(ofUser: "42"), nil)
+    }
+
+    func test_needsLogin_shouldStayUntilThereIsNewLogin() {
+        let testee = LoginSession.make(needsLogin: true)
+
+        XCTAssertEqual(testee.bumpLastUsedAt().needsLogin, true)
+        XCTAssertEqual(testee.refresh(accessToken: "some token", expiresAt: nil).needsLogin, nil)
+        XCTAssertEqual(testee.loggedInAgain(with: .make()).needsLogin, nil)
+        XCTAssertEqual(testee.childView(of: .make(id: "42")).needsLogin, nil)
+    }
+
+    func test_needsLogin_whenOlderVersionHasSavedTheLogin_shouldBeNil() throws {
+        let saved = try JSONEncoder().encode(LoginSession.make(userID: "7"))
+        XCTAssertEqual(String(data: saved, encoding: .utf8)?.contains("needsLogin"), false)
+
+        let testee = try JSONDecoder().decode(LoginSession.self, from: saved)
+
+        XCTAssertEqual(testee.userID, "7")
+        XCTAssertEqual(testee.needsLogin, nil)
+    }
+
+    private func savedMark(ofUser userID: String) -> Bool? {
+        LoginSession.sessions.first { $0.userID == userID }?.needsLogin
+    }
+
     // MARK: - Another login of the same account
 
     func test_loggedInAgain_shouldTakeOnlyTheLoginFromTheNewOne() {

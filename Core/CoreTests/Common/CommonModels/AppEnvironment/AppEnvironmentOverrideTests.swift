@@ -22,6 +22,7 @@ import XCTest
 class AppEnvironmentOverrideTests: CoreTestCase {
 
     func test_session_baseUrl_override() {
+        environment.currentSession = .make(needsLogin: true)
         let urlComponents = URLComponents(string: "https://override.url")!
         let testee = AppEnvironment.resolved(for: urlComponents, contextShardID: "23452", allowedHosts: [urlComponents.host!])
 
@@ -36,6 +37,7 @@ class AppEnvironmentOverrideTests: CoreTestCase {
 
         XCTAssertEqual(testee.api.baseURL, urlComponents.url)
         XCTAssertEqual(testee.currentSession?.baseURL, urlComponents.url)
+        XCTAssertEqual(testee.currentSession?.needsLogin, true)
     }
 
     func test_resolved_whenServerHasNotNamedHost_shouldReturnShared() {

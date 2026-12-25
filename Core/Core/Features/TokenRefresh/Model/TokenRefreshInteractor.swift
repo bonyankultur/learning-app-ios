@@ -113,7 +113,9 @@ class TokenRefreshInteractor {
             .flatMap { uself.accessTokenRefreshInteractor.refreshAccessToken(api: uself.api) }
             .receive(on: mainThread)
             .tryCatch { error in
-                try uself.loginAgainInteractor.loginAgainOnExpiredRefreshToken(tokenRefreshError: error, api: uself.api)
+                // Before the question, because the app can be closed while it is open. An account in the background gets no question.
+                if error.isExpiredRefreshTokenError { LoginSession.markAsEnded(oldLoginSession) }
+                return try uself.loginAgainInteractor.loginAgainOnExpiredRefreshToken(tokenRefreshError: error, api: uself.api)
             }
             .receive(on: synchronizer)
             .sink(receiveCompletion: { completion in

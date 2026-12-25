@@ -33,7 +33,8 @@ extension LoginSession {
         userName: String = "Eve",
         userEmail: String? = nil,
         clientID: String? = nil,
-        clientSecret: String? = nil
+        clientSecret: String? = nil,
+        needsLogin: Bool? = nil
     ) -> LoginSession {
         return LoginSession(
             accessToken: accessToken,
@@ -48,7 +49,8 @@ extension LoginSession {
             userName: userName,
             userEmail: userEmail,
             clientID: clientID,
-            clientSecret: clientSecret
+            clientSecret: clientSecret,
+            needsLogin: needsLogin
         )
     }
 }
