@@ -916,6 +916,27 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(mockInteractor.isRetryCalled, true)
     }
 
+    // MARK: - One message to each
+
+    func test_sendIndividual_whenAReceiverIsAdded_shouldStayAsThePersonHasChosen() {
+        testee.didSelectRecipient.accept(Recipient(id: "1", name: "name 1", avatarURL: nil))
+        testee.sendIndividual = true
+
+        // WHEN
+        testee.didSelectRecipient.accept(Recipient(id: "2", name: "name 2", avatarURL: nil))
+        // THEN
+        XCTAssertEqual(testee.sendIndividual, true)
+
+        // WHEN there are too many for one conversation, and then not any more
+        let many = Recipient(ids: (10...200).map { "\($0)" }, name: "some name", avatarURL: nil)
+        testee.sendIndividual = false
+        testee.didSelectRecipient.accept(many)
+        XCTAssertEqual(testee.sendIndividual, true)
+        testee.didRemoveRecipient.accept(many)
+        // THEN
+        XCTAssertEqual(testee.sendIndividual, false)
+    }
+
     // MARK: - Never two times
 
     func test_retry_whenServerHasTheMessage_shouldNotSendItAgain() {

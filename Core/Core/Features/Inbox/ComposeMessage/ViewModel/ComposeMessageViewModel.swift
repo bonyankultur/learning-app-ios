@@ -413,6 +413,8 @@ final class ComposeMessageViewModel: ObservableObject {
             .map { [maxRecipientCount] in
                 $0.flatMap { $0.ids }.count > maxRecipientCount
             }
+            // Without this each new receiver turned off what the person had chosen, and then the receivers saw each other.
+            .removeDuplicates()
             .sink { [weak self] isExceedRecipientLimit in
                 guard let self else {
                     return
