@@ -100,6 +100,16 @@ class ComposeMessageOptionsTests: CoreTestCase {
         XCTAssertEqual(options.messageType, .forward(conversation: conversation, message: message))
     }
 
+    func test_subjectText_whenMessageWasForwardedBefore_shouldStay() {
+        for subject in ["VB: some subject", "Fw: some subject", "FWD: some subject"] {
+            let conversation = Conversation.make(from: .make(subject: subject))
+
+            let testee = ComposeMessageOptions(fromType: .forward(conversation: conversation, message: nil))
+
+            XCTAssertEqual(testee.fieldContents.subjectText, subject)
+        }
+    }
+
     func test_contextDisabled_whenConversationHasNoCourse_shouldBeFalseOnlyForForward() {
         let conversation = Conversation.make(from: .make(context_name: nil, context_code: nil))
 

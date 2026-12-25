@@ -207,7 +207,7 @@ extension ComposeMessageOptions {
         )
         var fieldContents = DefaultMessageFieldContents()
 
-        fieldContents.subjectText = String(localized: "Fw: \(conversation.subject)", bundle: .core, comment: "New conversation subject for forwarded message")
+        fieldContents.subjectText = Self.subjectOfForward(conversation.subject)
 
         if let context = Context(canvasContextID: conversation.contextCode ?? "") {
             fieldContents.selectedContext = .init(name: conversation.contextNameWithClass ?? "", context: context)
@@ -219,6 +219,13 @@ extension ComposeMessageOptions {
         self.disabledFields = disabledOptions
         self.fieldContents = fieldContents
         self.messageType = .forward(conversation: conversation, message: message)
+    }
+
+    /// A message that is forwarded again keeps its one sign, also if another program or another language has put it there.
+    private static func subjectOfForward(_ subject: String) -> String {
+        let start = subject.trimmed().lowercased()
+        if ["fw:", "fwd:", "vb:"].contains(where: { start.hasPrefix($0) }) { return subject }
+        return String(localized: "Fw: \(subject)", bundle: .core, comment: "New conversation subject for forwarded message")
     }
 
     private func initForReply(conversation: Conversation, message: ConversationMessage? = nil) {
