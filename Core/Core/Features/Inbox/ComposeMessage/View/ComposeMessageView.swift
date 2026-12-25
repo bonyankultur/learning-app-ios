@@ -529,6 +529,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             model.didSelectFile.accept((controller, file.url))
         } removeHandler: { file in
             model.didRemoveFile.accept(file)
+        } retryHandler: { file in
+            model.didTapRetryFile.accept(file)
         }
     }
 }

@@ -97,8 +97,9 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             .store(in: &subscriptions)
     }
 
-    public func retry() {
-        uploadFiles()
+    public func retry(file: File) {
+        guard file.uploadError != nil else { return }
+        uploadManager.upload(file: file, to: .myFiles, folderPath: uploadFolderPath)
     }
 
     public func cancel() {

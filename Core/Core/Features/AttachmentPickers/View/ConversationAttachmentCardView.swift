@@ -24,12 +24,19 @@ struct ConversationAttachmentsCardView: View {
     private let files: [File]
     private let removeHandler: (_ file: File) -> Void
     private let selectHandler: (_ file: File) -> Void
+    private let retryHandler: (_ file: File) -> Void
 
     @State private var refreshId = UUID.string
     @State private var errorCount = 0
 
-    init(files: [File], selectHandler: @escaping (_ file: File) -> Void, removeHandler: @escaping (_ file: File) -> Void) {
+    init(
+        files: [File],
+        selectHandler: @escaping (_ file: File) -> Void,
+        removeHandler: @escaping (_ file: File) -> Void,
+        retryHandler: @escaping (_ file: File) -> Void
+    ) {
         self.files = files
+        self.retryHandler = retryHandler
         self.removeHandler = removeHandler
         self.selectHandler = selectHandler
     }
@@ -93,7 +100,22 @@ struct ConversationAttachmentsCardView: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(4)
                         .truncationMode(.tail)
-                    Text(fileSize)
+                    if file.uploadError != nil {
+                        // The button to send waits for this file, so the person must see why and what to do.
+                        Text("Failed to upload", bundle: .core)
+                            .foregroundStyle(Color.textDanger)
+                        Button {
+                            retryHandler(file)
+                        } label: {
+                            Text("Retry", bundle: .core)
+                                .font(.semibold14)
+                                .foregroundStyle(Color.accentColor)
+                                .padding(.vertical, 8)
+                        }
+                        .accessibilityHidden(true)
+                    } else {
+                        Text(fileSize)
+                    }
                 }
                 Spacer()
 
@@ -112,6 +134,15 @@ struct ConversationAttachmentsCardView: View {
             .accessibilityElement(children: .combine)
             .accessibilityAction(named: Text("Remove attachment", bundle: .core)) {
                 removeHandler(file)
+            }
+            .accessibilityActions {
+                if file.uploadError != nil {
+                    Button {
+                        retryHandler(file)
+                    } label: {
+                        Text("Retry", bundle: .core)
+                    }
+                }
             }
         }
         .padding(.all, 0.5) // Align border
@@ -147,7 +178,7 @@ struct ConversationAttachmentsCardView: View {
         } else if file.uploadError != nil {
             Image.noLine
                 .padding(.all, 8)
-                .accessibilityLabel(Text("Failed to upload", bundle: .core))
+                .accessibilityHidden(true)
         }
     }
 }

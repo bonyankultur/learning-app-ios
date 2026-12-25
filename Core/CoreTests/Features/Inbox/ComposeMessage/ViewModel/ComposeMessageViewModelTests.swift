@@ -907,6 +907,12 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertTrue(testee.isShowingCancelDialog)
     }
 
+    func test_didTapRetryFile_shouldUploadTheFileAgain() {
+        testee.didTapRetryFile.accept(makeFile(isUploaded: false))
+
+        XCTAssertEqual(mockInteractor.isRetryCalled, true)
+    }
+
     // MARK: - Swipe
 
     func test_canCloseAtOnce_whenOnlyTheAppHasWritten_shouldBeTrue() {
@@ -1170,7 +1176,7 @@ private class ComposeMessageInteractorMock: ComposeMessageInteractor {
         isAddFileWithFileCalled = true
     }
 
-    func retry() {
+    func retry(file: Core.File) {
         isRetryCalled = true
     }
 

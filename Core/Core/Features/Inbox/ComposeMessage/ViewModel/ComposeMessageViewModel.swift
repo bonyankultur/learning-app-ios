@@ -73,6 +73,7 @@ final class ComposeMessageViewModel: ObservableObject {
     public var selectedRecipients = CurrentValueSubject<[Recipient], Never>([])
     public var didSelectFile = PassthroughRelay<(WeakViewController, URL?)>()
     public let didRemoveFile = PassthroughRelay<File>()
+    public let didTapRetryFile = PassthroughRelay<File>()
 
     // MARK: - Inputs / Outputs
     @Published var textRecipientSearch = ""
@@ -600,6 +601,12 @@ final class ComposeMessageViewModel: ObservableObject {
         didRemoveFile
             .sink { [weak self] file in
                 self?.interactor.removeFile(file: file)
+            }
+            .store(in: &subscriptions)
+
+        didTapRetryFile
+            .sink { [weak self] file in
+                self?.interactor.retry(file: file)
             }
             .store(in: &subscriptions)
 

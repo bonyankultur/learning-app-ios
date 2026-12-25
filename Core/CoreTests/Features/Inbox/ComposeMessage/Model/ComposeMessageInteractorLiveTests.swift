@@ -203,19 +203,19 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         XCTAssertTrue(attachments.contains(file))
     }
 
-    func testRetry() {
-        XCTAssertFalse(uploadManager.addWasCalled)
-        XCTAssertFalse(uploadManager.uploadWasCalled)
+    func test_retry_shouldUploadOnlyAFileThatFailed() {
+        let file = File.make(from: .make(id: "1"), removeID: true, in: uploadManager.viewContext)
 
-        let url = URL.Directories.temporary.appendingPathComponent("upload-manager-add-test.txt")
-        FileManager.default.createFile(atPath: url.path, contents: "hello".data(using: .utf8), attributes: nil)
-        testee.addFile(url: url)
-        uploadManager.uploadWasCalled = false
+        // WHEN the file is on its way
+        testee.retry(file: file)
+        // THEN
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
 
-        testee.retry()
-
-        XCTAssertTrue(uploadManager.uploadWasCalled)
-
+        // WHEN the upload failed
+        file.uploadError = "some error"
+        testee.retry(file: file)
+        // THEN
+        XCTAssertEqual(uploadManager.uploadWasCalled, true)
     }
 
     func testCancel() {

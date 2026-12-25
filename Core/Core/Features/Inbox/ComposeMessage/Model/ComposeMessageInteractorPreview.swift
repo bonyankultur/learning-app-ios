@@ -44,7 +44,7 @@ public class ComposeMessageInteractorPreview: ComposeMessageInteractor {
         addFileWithFileCalled = true
     }
 
-    public func retry() {
+    public func retry(file: File) {
         retryCalled = true
     }
 

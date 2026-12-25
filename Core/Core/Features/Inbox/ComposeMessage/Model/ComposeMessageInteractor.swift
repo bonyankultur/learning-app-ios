@@ -33,7 +33,8 @@ public protocol ComposeMessageInteractor {
 
     func addFile(file: File)
 
-    func retry()
+    /// Uploads a file again that Canvas did not get.
+    func retry(file: File)
 
     func cancel()
 
