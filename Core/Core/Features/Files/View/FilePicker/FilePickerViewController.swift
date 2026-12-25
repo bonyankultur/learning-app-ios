@@ -98,8 +98,9 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     public var allowedExtensions: () -> [String] = { [] }
     /// After the only wrong file is deleted, the page stays open for another one. False for an assignment that opens the recorder.
     public var canChooseOtherFile = false
-    /// Files of a failed hand-in are on the page, and the phone can have the only copy. So "Cancel" asks first.
-    private var hasFilesOfFailedWork = false
+    /// Files of a failed hand-in are on the page, and the phone can have the only copy. So "Cancel" asks first. A file that was only chosen
+    /// has no context yet. The files know it and not the page, because the person can close the page and open it again.
+    private var hasFilesOfFailedWork: Bool { files.contains { $0.context != nil } }
     private var hasMissingFiles: Bool { files.contains { $0.missingFiles != nil } }
 
     private enum Progress {
@@ -267,7 +268,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             // The failed files are gone, so the buttons for them go too. After an upload the page closes, and nothing must change before.
             if !areSourcesShown, shownProgress == nil { showSources() }
             shownProgress = nil
-            let cancel = hasFilesOfFailedWork && !files.isEmpty ? #selector(deleteClicked) : #selector(cancelClicked)
+            let cancel = hasFilesOfFailedWork ? #selector(deleteClicked) : #selector(cancelClicked)
             navigationItem.leftBarButtonItem = UIBarButtonItem(title: String(localized: "Cancel", bundle: .core), style: .plain, target: self, action: cancel)
             navigationItem.leftBarButtonItem?.accessibilityIdentifier = "FilePicker.cancelButton"
             let submitButton = UIBarButtonItem(title: submitButtonTitle, style: .done, target: self, action: #selector(submit))
@@ -387,7 +388,6 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             // While the question was open, the app can have started to send the work, or the server can have got it.
             guard let self, !files.isEmpty, shownProgress == nil else { return }
             guard staysOpen else { return cancelClicked() }
-            hasFilesOfFailedWork = true
             env.uploadManager.deleteFilesToReplace(in: files.all)
             update()
         })
