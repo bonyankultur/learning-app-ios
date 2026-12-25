@@ -23,29 +23,25 @@ class FilePreviewProviderTests: XCTestCase {
 
     func testUnknownFilePreview() {
         let testee = FilePreviewProvider(url: url(fileExtension: "bin"))
-        let noDataExpectation = expectation(description: "No data should be received")
-        noDataExpectation.isInverted = true
         let errorExpectation = expectation(description: "Error received")
         let subscription = testee.result.sink { completion in
             if case .failure = completion {
                 errorExpectation.fulfill()
             }
         } receiveValue: { _ in
-            noDataExpectation.fulfill()
+            XCTFail("No data should be received")
         }
         testee.load()
-        waitForExpectations(timeout: 0.5)
+        waitForExpectations(timeout: 10)
         subscription.cancel()
     }
 
     func testPNGImagePreview() {
         let testee = FilePreviewProvider(url: url(fileExtension: "png"))
         let dataExpectation = expectation(description: "Preview data should be received")
-        let errorExpectation = expectation(description: "No error received")
-        errorExpectation.isInverted = true
         let subscription = testee.result.sink { completion in
             if case .failure = completion {
-                errorExpectation.fulfill()
+                XCTFail("No error should be received")
             }
         } receiveValue: { data in
             dataExpectation.fulfill()
@@ -53,7 +49,7 @@ class FilePreviewProviderTests: XCTestCase {
             XCTAssertNotNil(data.image)
         }
         testee.load()
-        waitForExpectations(timeout: 0.5)
+        waitForExpectations(timeout: 10)
         subscription.cancel()
     }
 

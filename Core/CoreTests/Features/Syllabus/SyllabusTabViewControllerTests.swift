@@ -141,8 +141,10 @@ class SyllabusTabViewControllerTests: CoreTestCase {
     }
 
     func test_viewDidLoad_whenCourseIsSavedWithoutText_shouldWaitForAnswer() {
-        Course.make(from: .make(syllabus_body: nil))
-        let request = api.mock(controller.course, value: .make(syllabus_body: "text 1"))
+        // The text's own page opens while the test database still writes the answer, and asks for the course again. Only in a test do both
+        // write at the same time, and then the second one deletes the enrollments of the first. So there are none.
+        Course.make(from: .make(enrollments: [], syllabus_body: nil))
+        let request = api.mock(controller.course, value: .make(enrollments: [], syllabus_body: "text 1"))
         request.suspend()
         api.mock(controller.settings, value: .make(syllabus_course_summary: false))
 

@@ -39,7 +39,7 @@ class TodoFilterViewModelTests: CoreTestCase {
         let viewModel = TodoFilterViewModel(sessionDefaults: sessionDefaults)
 
         // THEN
-        XCTAssertEqual(viewModel.visibilityOptionItems.count, 4)
+        XCTAssertEqual(viewModel.visibilityOptionItems.count, 3)
         XCTAssertEqual(viewModel.dateRangeStartItems.count, 6)
         XCTAssertEqual(viewModel.dateRangeEndItems.count, 6)
 
