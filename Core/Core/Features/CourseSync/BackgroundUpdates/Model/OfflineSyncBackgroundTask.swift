@@ -68,16 +68,11 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
         Logger.shared.log("Offline: Task created with \(sessionsToSync.count) account(s) in the queue.")
     }
 
+    /// iOS starts the task on its own thread, and `cancel()` clears the same subscriptions on the main thread.
     public func start(completion: @escaping () -> Void) {
-        // Wait until we get back the network status
-        networkAvailabilityService
-            .startObservingStatus()
-            .compactMap { $0 }
-            .first()
-            .sink { [sessionsToSync, weak self] _ in
-                self?.syncNextAccount(in: sessionsToSync, completion: completion)
-            } receiveValue: { _ in }
-            .store(in: &subscriptions)
+        performUIUpdate { [weak self] in
+            self?.startOnMainThread(completion: completion)
+        }
     }
 
     public func cancel() {
@@ -95,6 +90,20 @@ public class OfflineSyncBackgroundTask: BackgroundTask {
     }
 
     // MARK: - Private Methods
+
+    private func startOnMainThread(completion: @escaping () -> Void) {
+        guard !isCancelled else { return }
+
+        // Wait until we get back the network status
+        networkAvailabilityService
+            .startObservingStatus()
+            .compactMap { $0 }
+            .first()
+            .sink { [sessionsToSync, weak self] _ in
+                self?.syncNextAccount(in: sessionsToSync, completion: completion)
+            } receiveValue: { _ in }
+            .store(in: &subscriptions)
+    }
 
     /// The change of the account and the stop by the app both happen on the main thread. Else an account of the download could come back
     /// after the stop, when a person looks at the app already.
