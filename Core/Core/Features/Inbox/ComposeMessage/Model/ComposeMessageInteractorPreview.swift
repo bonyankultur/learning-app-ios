@@ -77,6 +77,12 @@ public class ComposeMessageInteractorPreview: ComposeMessageInteractor {
 
     func isFromCanvas(_ file: File) -> Bool { false }
 
+    func deletedFiles(among files: [File]) -> AnyPublisher<(files: [File], isComplete: Bool), Never> {
+        Just((files: [], isComplete: true)).eraseToAnyPublisher()
+    }
+
+    func replaceDeleted(file: File, copy: URL?) -> File? { nil }
+
     func release() {}
 
     func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {

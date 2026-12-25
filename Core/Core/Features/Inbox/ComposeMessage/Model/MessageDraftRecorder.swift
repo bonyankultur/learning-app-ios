@@ -111,6 +111,10 @@ final class MessageDraftRecorder {
         copies[file] = copy
     }
 
+    func giveCopy(of file: File, to newFile: File) {
+        copies[newFile] = copies.removeValue(forKey: file)
+    }
+
     func url(ofCopy copy: String) -> URL {
         store.url(ofCopy: copy, in: id, of: session)
     }

@@ -963,6 +963,49 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.attachments.count, 0)
     }
 
+    func test_openedDraft_whenItsFileIsDeletedInCanvas_shouldReplaceIt() throws {
+        let file = try makeFile()
+        write()
+        interactor.attachments.send([file])
+        leaveTheApp()
+        file.id = "41"
+        interactor.attachments.send([file])
+        leaveTheApp()
+
+        // WHEN
+        openWaitingDraft(restoredFile: file)
+        interactor.deletedFiles = [file]
+        interactor.attachments.send([file])
+        waitUntil(5) { !interactor.replacedFiles.isEmpty }
+        // THEN the copy of the phone goes out
+        XCTAssertEqual(interactor.replacedFiles, [file])
+        XCTAssertEqual(interactor.retriedCopy?.lastPathComponent, "some name.txt")
+    }
+
+    func test_send_shouldLookForDeletedFilesOnlyAfterSomeTime() throws {
+        addTeardownBlock { Clock.reset() }
+        let file = try makeFile()
+        file.id = "41"
+        write()
+        interactor.attachments.send([file])
+        interactor.deletedFiles = [file]
+
+        // WHEN the page is open for a long time
+        Clock.mockNow(Date().addingTimeInterval(601))
+        testee.didTapSend.accept(WeakViewController())
+        // THEN the message does not go out with a file that nobody can open
+        XCTAssertEqual(interactor.replacedFiles, [file])
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isSending, false)
+
+        // WHEN the new one is there
+        interactor.deletedFiles = []
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(interactor.deletedLookCount, 1)
+    }
+
     func test_leftOutFile_shouldWaitAndGoOutByItselfWhenThePersonOpensIt() throws {
         let file = try makeFile()
         write()
@@ -1319,6 +1362,21 @@ private final class DraftInteractorMock: ComposeMessageInteractor {
 
     func restore(_ attachment: MessageDraft.Attachment, copy: URL?) -> File? {
         restored.append(attachment)
+        return restoredFile
+    }
+
+    var deletedFiles: [File] = []
+    private(set) var deletedLookCount = 0
+    private(set) var replacedFiles: [File] = []
+
+    func deletedFiles(among files: [File]) -> AnyPublisher<(files: [File], isComplete: Bool), Never> {
+        deletedLookCount += 1
+        return Just((files: files.filter { deletedFiles.contains($0) }, isComplete: true)).eraseToAnyPublisher()
+    }
+
+    func replaceDeleted(file: File, copy: URL?) -> File? {
+        replacedFiles.append(file)
+        retriedCopy = copy
         return restoredFile
     }
 

@@ -538,6 +538,54 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.isFromCanvas(file), false)
     }
 
+    // MARK: - Files that are deleted in Canvas
+
+    func test_deletedFiles_shouldBeOnlyThoseThatTheServerDoesNotFind() throws {
+        let files = try ["41", "42"].map { try XCTUnwrap(testee.restore(makeAttachment(id: $0), copy: nil)) }
+        api.mock(GetFileRequest(context: nil, fileID: "41", include: []), value: .make(id: "41"))
+
+        // WHEN
+        api.mock(GetFileRequest(context: nil, fileID: "42", include: []), error: NSError.instructureError("some error", code: HttpError.notFound))
+        // THEN
+        XCTAssertFirstValue(testee.deletedFiles(among: files)) { deleted in
+            XCTAssertEqual(deleted.files, [files[1]])
+            XCTAssertEqual(deleted.isComplete, true)
+        }
+
+        // WHEN there is no clear answer
+        api.mock(GetFileRequest(context: nil, fileID: "42", include: []), error: URLError(.timedOut))
+        // THEN
+        XCTAssertFirstValue(testee.deletedFiles(among: files)) { deleted in
+            XCTAssertEqual(deleted.files, [])
+            XCTAssertEqual(deleted.isComplete, false)
+        }
+    }
+
+    func test_replaceDeleted_whenThereIsACopy_shouldUploadIt() throws {
+        let file = try XCTUnwrap(testee.restore(makeAttachment(id: "42"), copy: nil))
+
+        let newFile = try XCTUnwrap(testee.replaceDeleted(file: file, copy: try makeCopy()))
+
+        XCTAssertEqual(uploadManager.uploadWasCalled, true)
+        XCTAssertNotNil(newFile.localFileURL)
+        waitUntil(5) { testee.attachments.value == [newFile] }
+    }
+
+    func test_replaceDeleted_whenThereIsNoCopy_shouldKeepARowForIt() throws {
+        for isFromCanvas in [false, true] {
+            let file = try XCTUnwrap(testee.restore(makeAttachment(id: "42", isFromCanvas: isFromCanvas), copy: nil))
+
+            let newFile = try XCTUnwrap(testee.replaceDeleted(file: file, copy: nil))
+
+            XCTAssertEqual(newFile.shownName, "some name")
+            XCTAssertEqual(newFile.isUploaded, false)
+            XCTAssertNotNil(newFile.uploadError)
+            waitUntil(5) { testee.attachments.value == [newFile] }
+            testee.removeFile(file: newFile)
+        }
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+    }
+
     private func makeCopy() throws -> URL {
         let copy = workingDirectory.appendingPathComponent("some name.txt")
         try Data("some data".utf8).write(to: copy)
