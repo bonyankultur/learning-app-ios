@@ -371576,12 +371576,12 @@
         }
       }
     },
-    "There are no guardians for %@. Nobody can read the message to them." : {
+    "There are no guardians for %@. The message is not sent to them." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen vårdnadshavare finns för %@. Ingen kan läsa meddelandet till dem."
+            "value" : "Ingen vårdnadshavare finns för %@. Meddelandet skickas inte till dem."
           }
         }
       }
@@ -372150,12 +372150,12 @@
         }
       }
     },
-    "There is no guardian for %@. Nobody can read the message." : {
+    "There is no guardian for %@. The message is not sent to the student." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen vårdnadshavare finns för %@. Ingen kan läsa meddelandet."
+            "value" : "Ingen vårdnadshavare finns för %@. Meddelandet skickas inte till eleven."
           }
         }
       }

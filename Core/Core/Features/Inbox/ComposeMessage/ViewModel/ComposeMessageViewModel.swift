@@ -254,6 +254,7 @@ final class ComposeMessageViewModel: ObservableObject {
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &subscriptions)
         bindDraft()
+        if options.draft == nil, let familyAnswer = options.familyAnswer { addOwnGuardians(of: familyAnswer) }
 
         if let id = options.draft?.id, let familySender = sendCenter.giveBack(id) {
             startSending()
@@ -273,6 +274,27 @@ final class ComposeMessageViewModel: ObservableObject {
             removedGuardianIDs: draftRecorder?.opened?.removedGuardianIDs ?? [:],
             scheduler: scheduler
         )
+    }
+
+    /// Without an answer they stay out. A person of another family must not get the message.
+    private func addOwnGuardians(of answer: FamilyAnswer) {
+        guard let pupilID = answer.pupilID, !answer.guardiansToCheck.isEmpty else { return }
+        familyInteractor
+            .guardianIDs(ofPupil: pupilID, in: answer.course)
+            .replaceError(with: [])
+            .receive(on: scheduler)
+            .sink { [weak self] ids in
+                guard let self, !isReadOnly else { return }
+                let guardians = answer.guardiansToCheck
+                    .filter { ids.contains($0.id) }
+                    .map { Recipient(conversationParticipant: $0) }
+                    .filter { !self.selectedRecipients.value.contains($0) }
+                guard !guardians.isEmpty else { return }
+                // The teacher did not choose them, so they are no unsaved change.
+                untouched.recipients += guardians
+                selectedRecipients.value += guardians
+            }
+            .store(in: &subscriptions)
     }
 
     private func getRecipients() {

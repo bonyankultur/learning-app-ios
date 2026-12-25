@@ -529,6 +529,36 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.canCloseAtOnce, true)
     }
 
+    func test_familyAnswer_shouldIncludeAGuardianWhoMissedTheMessageOnlyIfItIsTheirPupil() {
+        // The guardian 4 has written, and has not reached 5 and 6
+        let conversation = Conversation.make(from: .make(
+            id: "42",
+            participants: [
+                .make(id: "1", common_courses: ["42": ["StudentEnrollment"]]),
+                .make(id: "4", common_courses: ["42": ["ObserverEnrollment"]]),
+                .make(id: "5", common_courses: ["42": ["ObserverEnrollment"]]),
+                .make(id: "6", common_courses: ["42": ["ObserverEnrollment"]])
+            ],
+            audience: ["1", "4", "5", "6"],
+            context_code: "course_42",
+            messages: [.make(author_id: "4", participating_user_ids: ["1", "4", "7"])]
+        ))
+        let options = { ComposeMessageOptions(fromType: .reply(conversation: conversation), reader: .teacher) }
+
+        // WHEN 6 belongs to another family
+        familyInteractor.guardianIDs = ["4", "5"]
+        open(options())
+        // THEN
+        XCTAssertEqual(testee.recipients.flatMap(\.ids), ["1", "4", "5"])
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+
+        // WHEN nobody knows
+        familyInteractor.guardianIDs = nil
+        open(options())
+        // THEN
+        XCTAssertEqual(testee.recipients.flatMap(\.ids), ["1", "4"])
+    }
+
     func test_severalFamilies_shouldGetSeparateMessagesAndTheDraftKnowsWhoHasGotIt() {
         openPageOfTeacherWithTwoFamilies()
 
@@ -1236,6 +1266,14 @@ private final class FamilyInteractorStub: FamilyInteractor {
     func receivers(for recipients: [Recipient], in course: Context) -> AnyPublisher<FamilyReceivers, Error> {
         guard let receivers else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
         return Just(receivers).setFailureType(to: Error.self).eraseToAnyPublisher()
+    }
+
+    /// Nil if the server does not answer.
+    var guardianIDs: Set<String>?
+
+    func guardianIDs(ofPupil pupilID: String, in course: Context) -> AnyPublisher<Set<String>, Error> {
+        guard let guardianIDs else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
+        return Just(guardianIDs).setFailureType(to: Error.self).eraseToAnyPublisher()
     }
 }
 

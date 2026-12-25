@@ -43,18 +43,22 @@ final class FamilyAnswerTests: CoreTestCase {
         XCTAssertEqual(receivers(reader: .teacher, people: family, writer: testData.me), [testData.assistant, testData.pupil, testData.guardian])
     }
 
-    func test_receivers_whenAGuardianCouldNotReachTheOtherOne_shouldIncludeThatOneAgain() {
+    func test_guardiansToCheck_whenAGuardianHasNotReachedTheOtherOne() {
         let family = [testData.pupil: "StudentEnrollment", testData.guardian: "ObserverEnrollment", testData.guardian2: "ObserverEnrollment"]
 
-        XCTAssertEqual(
-            receivers(reader: .teacher, people: family, writer: testData.guardian, gotIt: [testData.me, testData.pupil]),
-            [testData.pupil, testData.guardian, testData.guardian2]
-        )
-        // The pupil sees all of them, and has left one out
-        XCTAssertEqual(
-            receivers(reader: .teacher, people: family, writer: testData.pupil, gotIt: [testData.me, testData.guardian]),
-            [testData.pupil, testData.guardian]
-        )
+        // WHEN the app of the guardian has left the other one out
+        var testee = makeAnswer(reader: .teacher, people: family, writer: testData.guardian, gotIt: [testData.me, testData.pupil])
+        // THEN this one can also belong to another family
+        XCTAssertEqual(testee?.receivers.map(\.id), [testData.pupil, testData.guardian])
+        XCTAssertEqual(testee?.guardiansToCheck.map(\.id), [testData.guardian2])
+        XCTAssertEqual(testee?.pupilID, testData.pupil)
+        XCTAssertEqual(testee?.course, .course("42"))
+
+        // WHEN the pupil, who sees all of them, has left one out
+        testee = makeAnswer(reader: .teacher, people: family, writer: testData.pupil, gotIt: [testData.me, testData.guardian])
+        // THEN
+        XCTAssertEqual(testee?.receivers.map(\.id), [testData.pupil, testData.guardian])
+        XCTAssertEqual(testee?.guardiansToCheck.isEmpty, true)
     }
 
     func test_receivers_whenTheMessageWasForTheTeacherAlone_shouldBeAsAlways() {
@@ -159,6 +163,16 @@ final class FamilyAnswerTests: CoreTestCase {
         gotIt: [String]? = nil,
         context: String? = "course_42"
     ) -> [String]? {
+        makeAnswer(reader: reader, people: people, writer: writer, gotIt: gotIt, context: context)?.receivers.map(\.id)
+    }
+
+    private func makeAnswer(
+        reader: AppEnvironment.App,
+        people: [String: String?],
+        writer: String,
+        gotIt: [String]? = nil,
+        context: String? = "course_42"
+    ) -> FamilyAnswer? {
         let ids = people.keys.sorted()
         let conversation = Conversation.make(from: .make(
             participants: ids.map { id in
@@ -168,6 +182,6 @@ final class FamilyAnswerTests: CoreTestCase {
             context_code: context,
             messages: [.make(author_id: writer, participating_user_ids: (gotIt ?? ids + [testData.me]).map { ID($0) })]
         ))
-        return FamilyAnswer.receivers(of: conversation.messages.first, in: conversation, reader: reader)?.map(\.id)
+        return FamilyAnswer(to: conversation.messages.first, in: conversation, reader: reader)
     }
 }

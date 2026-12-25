@@ -144,8 +144,8 @@ final class FamilyReceiversViewModel: ObservableObject {
         if names.isEmpty { return nil }
         let list = PeopleNames.text(names)
         return names.count == 1
-            ? String(localized: "There is no guardian for \(list). Nobody can read the message.", bundle: .core)
-            : String(localized: "There are no guardians for \(list). Nobody can read the message to them.", bundle: .core)
+            ? String(localized: "There is no guardian for \(list). The message is not sent to the student.", bundle: .core)
+            : String(localized: "There are no guardians for \(list). The message is not sent to them.", bundle: .core)
     }
 
     /// These get the message, but a small child cannot read it alone.
