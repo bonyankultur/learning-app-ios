@@ -104,7 +104,7 @@ struct PostCommunicationChannelRequest: APIRequestable {
         body = Body(communication_channel: Channel(
             address: nil,
             type: .push,
-            token: pushToken.map { String(format: "%02X", $0) } .joined()
+            token: pushToken.asPhoneAddress
         ))
     }
 }
@@ -121,6 +121,15 @@ struct DeletePushChannelRequest: APIRequestable {
     let body: Body?
 
     init(pushToken: Data) {
-        body = Body(push_token: pushToken.map { String(format: "%02X", $0) } .joined())
+        body = Body(push_token: pushToken.asPhoneAddress)
+    }
+}
+
+private extension Data {
+
+    /// In small letters, as Amazon keeps it. Canvas compares both exactly, and with capital letters it takes the phone for another one:
+    /// it then sends nothing and forgets the phone.
+    var asPhoneAddress: String {
+        map { String(format: "%02x", $0) }.joined()
     }
 }

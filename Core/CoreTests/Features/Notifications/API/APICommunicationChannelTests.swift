@@ -29,4 +29,11 @@ class APICommunicationChannelTests: CoreTestCase {
         XCTAssertEqual(CommunicationChannelType.twitter.name, "Twitter Notifications")
         XCTAssertEqual(CommunicationChannelType.yo.name, "Yo Notifications")
     }
+
+    func test_pushToken_shouldBeInSmallLetters() {
+        let token = Data([0, 10, 171, 255])
+
+        XCTAssertEqual(PostCommunicationChannelRequest(pushToken: token).body?.communication_channel.token, "000aabff")
+        XCTAssertEqual(DeletePushChannelRequest(pushToken: token).body?.push_token, "000aabff")
+    }
 }
