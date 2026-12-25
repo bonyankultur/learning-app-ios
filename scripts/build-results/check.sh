@@ -17,24 +17,28 @@ kind=${products##*-}
 # iOS 27 stops an app at its start if it was built with Xcode 27 and has no scene.
 plutil -extract UIApplicationSceneManifest xml1 -o /dev/null "$app/Info.plist" || problem "no UIApplicationSceneManifest"
 
-for name in Student Core TeacherKit ParentKit; do
-  program="$app/$name"; symbols="$products/$name.app.dSYM"
-  if [[ $name != Student ]]; then program="$app/Frameworks/$name.framework/$name"; symbols="$products/$name.framework.dSYM"; fi
-  [[ -f "$program" ]] || { problem "no $name"; continue; }
+for name in Core TeacherKit ParentKit; do
+  [[ -f "$app/Frameworks/$name.framework/$name" ]] || problem "no $name"
+done
+
+# Each program in the app, also those of the packages: a crash in one without its dSYM file can not be read.
+count=0
+for part in "$app" "$app"/Frameworks/*.framework "$app"/PlugIns/*.appex; do
+  [[ -d "$part" ]] || continue
+  count=$((count + 1))
+  file=$(basename "$part"); name=${file%.*}; program="$part/$name"
   id=$(uuid "$program")
   echo "UUID $name $id $(wc -c < "$program" | tr -d ' ') bytes"
   if [[ -n $finished && $kind == iphoneos ]]; then
-    [[ -n "$id" && "$(uuid "$symbols/Contents/Resources/DWARF/$name")" == "$id" ]] || problem "$name: no dSYM file with the same UUID"
+    [[ -n "$id" && "$(uuid "$products/$file.dSYM/Contents/Resources/DWARF/$name")" == "$id" ]] || problem "$file: no dSYM file with the same UUID"
   fi
-done
-
-for part in "$app" "$app"/Frameworks/*.framework "$app"/PlugIns/*.appex; do
-  name=$(basename "$part"); program="$part/${name%.*}"
-  [[ "$(lipo -archs "$program" | tr -d ' ')" == arm64 ]] || problem "$name: not only arm64"
+  [[ "$(lipo -archs "$program" | tr -d ' ')" == arm64 ]] || problem "$file: not only arm64"
   # Into a file first: with a pipe, an early end of grep looks like a fault of the first program.
-  otool -l "$program" > "$work/parts" || problem "$name: can not be read"
-  if grep -iqE 'name __llvm_(prf|cov)' "$work/parts"; then problem "$name: the counters of the unit tests are in it"; fi
+  otool -l "$program" > "$work/parts" || problem "$file: can not be read"
+  if grep -iqE 'name __llvm_(prf|cov)' "$work/parts"; then problem "$file: the counters of the unit tests are in it"; fi
 done
+all=$(find "$app" -type f -exec file {} + | grep -c 'Mach-O')
+[[ "$all" == "$count" ]] || problem "$all programs are in the app, but only $count were looked at"
 
 keys=$(find "$app" \( -name '*.mobileprovision' -o -name '*.p12' -o -name '*.p8' -o -name '*.pem' -o -name '*.key' -o -name '*.cer' \))
 [[ -z "$keys" ]] || problem "a profile or a key is inside: $(basename "$(head -1 <<< "$keys")")"
