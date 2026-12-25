@@ -48,12 +48,14 @@ public struct PutSubmissionGradeRequest: APIRequestable {
                 self.attempt = attempt
             }
 
-            public init(fileIDs: [String], forGroup: Bool = false, attempt: Int?) {
+            /// - parameters:
+            ///   - text: Without one, the server writes its own.
+            public init(fileIDs: [String], text: String = "", forGroup: Bool = false, attempt: Int?) {
                 group_comment = forGroup
                 file_ids = fileIDs
                 media_comment_id = nil
                 media_comment_type = nil
-                text_comment = ""
+                text_comment = text
                 self.attempt = attempt
             }
         }

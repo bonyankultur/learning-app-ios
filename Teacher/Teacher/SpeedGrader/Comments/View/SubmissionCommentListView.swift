@@ -92,19 +92,12 @@ struct SubmissionCommentListView: View {
                 .font(.semibold16).foregroundColor(.textDanger)
                 .padding(16)
             if viewModel.unsentComments.isNotEmpty {
-                HStack(spacing: 16) {
-                    Text(UnsentComment.title)
-                        .font(.regular14)
-                        .foregroundColor(.textDanger)
-                    Spacer()
-                    Button(action: retryUnsentComments) {
-                        Text(UnsentComment.retryTitle)
-                            .font(.semibold16)
-                            .foregroundColor(viewModel.contextColor)
-                    }
-                    .accessibilityIdentifier("SubmissionComments.retryButton")
-                }
-                .padding(16)
+                UnsentCommentsView(
+                    comments: viewModel.unsentComments,
+                    buttonColor: viewModel.contextColor,
+                    send: sendAgain,
+                    remove: { $0.askToRemove(env: env, from: controller.value) }
+                )
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,9 +190,9 @@ struct SubmissionCommentListView: View {
         }
     }
 
-    private func retryUnsentComments() {
+    private func sendAgain(_ comment: UnsentComment) {
         error = nil
-        viewModel.retryUnsentComments { result in
+        viewModel.send(comment) { result in
             handleSendCommentResult(result)
         }
     }

@@ -35,10 +35,32 @@ public struct UnsentComment: Equatable {
 
     public let batchID: String
     public let attempt: Int?
+    /// The comment has arrived, but the server has left these files out. Empty if the comment itself is missing.
+    public let missingFileNames: [String]
 
-    public init(batchID: String, attempt: Int?) {
+    public init(batchID: String, attempt: Int?, missingFileNames: [String] = []) {
         self.batchID = batchID
         self.attempt = attempt
+        self.missingFileNames = missingFileNames
+    }
+
+    var text: String {
+        let names = missingFileNames.joined(separator: ", ")
+        switch missingFileNames.count {
+        case 0: return Self.title
+        case 1: return String.localizedStringWithFormat(String(localized: "One file was not included: %@.", bundle: .core), names)
+        default:
+            let format = String(localized: "%1$lld files were not included: %2$@.", bundle: .core)
+            return String.localizedStringWithFormat(format, missingFileNames.count, names)
+        }
+    }
+
+    var buttonTitle: String {
+        switch missingFileNames.count {
+        case 0: Self.retryTitle
+        case 1: String(localized: "Send the file again", bundle: .core)
+        default: String(localized: "Send the files again", bundle: .core)
+        }
     }
 }
 
@@ -68,6 +90,7 @@ extension UploadManager {
         return context.performAndWait {
             let files: [File] = context.fetch(predicate, sortDescriptors: oldestFirst)
             var comments: [UnsentComment] = []
+            let missingFiles = Dictionary(grouping: files.filter { $0.missingFiles != nil }) { $0.batchID }
 
             for file in files {
                 guard let user = file.user, user == session, let batchID = file.batchID,
@@ -75,7 +98,8 @@ extension UploadManager {
                       fileCourseID == courseID, fileAssignmentID == assignmentID, fileUserID == userID,
                       !comments.contains(where: { $0.batchID == batchID })
                 else { continue }
-                comments.append(UnsentComment(batchID: batchID, attempt: attempt))
+                let names = missingFiles[batchID]?.map(\.nameOnPhone) ?? []
+                comments.append(UnsentComment(batchID: batchID, attempt: attempt, missingFileNames: names))
             }
             return comments
         }
@@ -103,7 +127,53 @@ extension UploadManager {
         markCommentAsUnsent(batchID: batchID, error: UnsentComment.notPossibleNow)
     }
 
-    /// The server has the comment, so the phone forgets it.
+    /// The server has the comment, so the phone forgets it. Only a file that is not in the comment stays, and its page shows it.
+    func finishComment(batchID: String, answer: APISubmissionComment) {
+        let context = database.newBackgroundContext()
+        let hasMissingFiles = context.performAndWait { () -> Bool in
+            let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+            // Without its copy, nobody can send a file again.
+            let missing = MissingFiles.leftOut(of: files, in: answer).filter { file in
+                file.localFileURL.map { FileManager.default.fileExists(atPath: $0.path) } == true
+            }
+            guard !missing.isEmpty else { return false }
+            for file in files {
+                guard missing.contains(file) else {
+                    if let url = file.localFileURL { try? UnsentWorkFolder.shared.remove(url) }
+                    context.delete(file)
+                    continue
+                }
+                // Without its number, the file goes out again at the next try.
+                file.id = nil
+                file.taskID = nil
+                file.uploadError = MissingFiles(
+                    arrived: files.count - missing.count,
+                    sent: files.count,
+                    name: file.nameOnPhone
+                ).uploadError
+            }
+            try? context.save()
+            return true
+        }
+        guard hasMissingFiles else { return removeSentComment(batchID: batchID) }
+        NotificationCenter.default.post(name: .unsentCommentsDidChange, object: nil)
+    }
+
+    /// The person does not want to send it any more.
+    public func removeUnsentComment(_ comment: UnsentComment) {
+        removeSentComment(batchID: comment.batchID)
+        NotificationCenter.default.post(name: .unsentCommentsDidChange, object: nil)
+    }
+
+    /// If the rest of this comment has arrived already.
+    func hasMissingFiles(batchID: String) -> Bool {
+        let context = database.newBackgroundContext()
+        return context.performAndWait {
+            let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+            return files.contains { $0.missingFiles != nil }
+        }
+    }
+
     func removeSentComment(batchID: String) {
         let context = database.newBackgroundContext()
         context.performAndWait {

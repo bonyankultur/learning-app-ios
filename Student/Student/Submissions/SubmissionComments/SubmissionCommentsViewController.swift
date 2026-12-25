@@ -19,6 +19,7 @@
 import UIKit
 import CoreServices
 import Core
+import SwiftUI
 import UniformTypeIdentifiers
 
 class SubmissionCommentsViewController: UIViewController, ErrorViewController {
@@ -43,20 +44,6 @@ class SubmissionCommentsViewController: UIViewController, ErrorViewController {
     var submissionPresenter: SubmissionDetailsPresenter?
     var env: AppEnvironment = .shared
     private let avPermissionViewModel: AVPermissionViewModel = .init()
-    private lazy var retryButton: UIButton = {
-        var configuration = UIButton.Configuration.plain()
-        configuration.title = UnsentComment.title
-        configuration.subtitle = UnsentComment.retryTitle
-        configuration.baseForegroundColor = .textDanger
-        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
-            self?.presenter?.retryUnsentComments()
-        })
-        button.accessibilityIdentifier = "SubmissionComments.retryButton"
-        // The table is upside down, so that its header is next to the field for a new comment.
-        button.transform = CGAffineTransform(scaleX: 1, y: -1)
-        return button
-    }()
-
     static func create(
         env: AppEnvironment,
         context: Context,
@@ -230,21 +217,37 @@ extension SubmissionCommentsViewController: UIImagePickerControllerDelegate, UIN
 extension SubmissionCommentsViewController: SubmissionCommentsViewProtocol {
     func updateUnsentComments() {
         updateEmptyContainer()
-        guard presenter?.unsentComments.isEmpty == false else {
+        guard let presenter, !presenter.unsentComments.isEmpty else {
             tableView.tableHeaderView = nil
             return
         }
+        let content = UIHostingConfiguration {
+            UnsentCommentsView(
+                comments: presenter.unsentComments,
+                buttonColor: Color(Brand.shared.linkColor),
+                send: { [weak presenter] in presenter?.send($0) },
+                remove: { [weak self] comment in
+                    guard let self else { return }
+                    comment.askToRemove(env: env, from: self)
+                }
+            )
+        }
+        .margins(.all, 0)
+        .makeContentView()
+        // The table is upside down, so that its header is next to the field for a new comment.
+        content.transform = CGAffineTransform(scaleX: 1, y: -1)
+
         let width = tableView.bounds.width
-        let height = retryButton.systemLayoutSizeFitting(
+        let height = content.systemLayoutSizeFitting(
             CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required,
             verticalFittingPriority: .fittingSizeLevel
         ).height
         let header = UIView(frame: CGRect(x: 0, y: 0, width: width, height: height))
-        retryButton.bounds = header.bounds
-        retryButton.center = CGPoint(x: header.bounds.midX, y: header.bounds.midY)
-        retryButton.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        header.addSubview(retryButton)
+        content.bounds = header.bounds
+        content.center = CGPoint(x: header.bounds.midX, y: header.bounds.midY)
+        content.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        header.addSubview(content)
         tableView.tableHeaderView = header
     }
 

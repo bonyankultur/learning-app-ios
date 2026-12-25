@@ -216,6 +216,88 @@ class UploadFileCommentTests: CoreTestCase {
         XCTAssertEqual(isSent, false)
     }
 
+    func test_fetch_whenServerLeavesOutAFile_shouldKeepItAndSendOnlyThatOneAgain() throws {
+        let files = try ["name 1", "name 2"].map(addFile)
+        let answer = APISubmission.make(submission_comments: [.make(id: "42", attachments: [.make(id: "name 1")])])
+        api.mock(makeRequest(fileIDs: ["name 1", "name 2"]), value: answer)
+        api.mock(makeRequest(fileIDs: ["name 2", "name 1"]), value: answer)
+
+        // WHEN
+        fetchAndUpload(files)
+        // THEN
+        XCTAssertEqual(comment?.id, "42")
+        XCTAssertEqual(unsentComments, [UnsentComment(batchID: "5", attempt: nil, missingFileNames: ["name 2.txt"])])
+        XCTAssertEqual(unsentComments.first?.text, "One file was not included: name 2.txt.")
+        XCTAssertEqual(unsentComments.first?.buttonTitle, "Send the file again")
+        let left = try XCTUnwrap((UploadManager.shared.viewContext.fetch() as [File]).first { $0.batchID == "5" })
+        XCTAssertEqual(left.id, nil)
+        XCTAssertEqual(left.localFileURL.map { FileManager.default.fileExists(atPath: $0.path) }, true)
+
+        // WHEN the person sends it again
+        api.mock(
+            makeRequest(fileIDs: ["name 2"], text: "[Attached file]"),
+            value: .make(submission_comments: [.make(id: "43", attachments: [.make(id: "name 2")])])
+        )
+        fetchAndUpload([left])
+        // THEN
+        XCTAssertEqual(comment?.id, "43")
+        XCTAssertEqual(unsentComments, [])
+        XCTAssertEqual((UploadManager.shared.viewContext.fetch() as [File]).filter { $0.batchID == "5" }, [])
+    }
+
+    func test_askToRemove_shouldDeleteTheFilesOnlyAfterTheAnswer() throws {
+        let file = try addFile(name: "name 1")
+        file.uploadError = MissingFiles(arrived: 1, sent: 2, name: "name 1.txt").uploadError
+        try UploadManager.shared.viewContext.save()
+        let url = try XCTUnwrap(file.localFileURL)
+
+        try XCTUnwrap(unsentComments.first).askToRemove(env: environment, from: UIViewController())
+        XCTAssertEqual(unsentComments.count, 1)
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        let action = try XCTUnwrap(alert.actions.last as? AlertAction)
+        action.handler?(action)
+
+        XCTAssertEqual(unsentComments, [])
+        XCTAssertEqual(FileManager.default.fileExists(atPath: url.path), false)
+    }
+
+    func test_text_whenSeveralFilesAreMissing() {
+        let testee = UnsentComment(batchID: "5", attempt: nil, missingFileNames: ["name 1.txt", "name 2.txt"])
+
+        XCTAssertEqual(testee.text, "2 files were not included: name 1.txt, name 2.txt.")
+        XCTAssertEqual(testee.buttonTitle, "Send the files again")
+    }
+
+    private func addFile(name: String) throws -> File {
+        UUID.reset()
+        let url = workingDirectory.appendingPathComponent("\(name).txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        let file = try environment.uploadManager.add(url: url, batchID: "5")
+        file.context = upload.uploadContext
+        try UploadManager.shared.viewContext.save()
+        return file
+    }
+
+    /// The upload is a mock, so this gives the files the numbers of the server.
+    private func fetchAndUpload(_ files: [File]) {
+        comment = nil
+        let names = files.map { ($0.filename as NSString).deletingPathExtension }
+        UploadFileComment(env: environment, courseID: "1", assignmentID: "2", userID: "3", isGroup: false, batchID: "5", attempt: nil)
+            .fetch { [weak self] comment, _ in self?.comment = comment }
+        for (file, name) in zip(files, names) { file.id = name }
+        try? UploadManager.shared.viewContext.save()
+        waitUntil(5, shouldFail: true) { comment != nil }
+    }
+
+    private func makeRequest(fileIDs: [String], text: String = "") -> PutSubmissionGradeRequest {
+        PutSubmissionGradeRequest(
+            courseID: "1",
+            assignmentID: "2",
+            userID: "3",
+            body: .init(comment: .init(fileIDs: fileIDs, text: text, forGroup: false, attempt: nil), submission: nil)
+        )
+    }
+
     private var getSubmission: GetSubmissionRequest {
         GetSubmissionRequest(context: .course("1"), assignmentID: "2", userID: "3")
     }

@@ -94,7 +94,7 @@ class SubmissionCommentsPresenterTests: StudentTestCase {
         presenter.viewIsReady()
         XCTAssertEqual(presenter.unsentComments, [UnsentComment(batchID: "1", attempt: 7)])
 
-        presenter.retryUnsentComments()
+        try presenter.send(XCTUnwrap(presenter.unsentComments.first))
         waitUntil(5) { presenter.unsentComments.isEmpty }
         XCTAssertEqual(file.uploadError, nil)
     }

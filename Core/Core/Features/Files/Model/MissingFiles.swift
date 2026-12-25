@@ -73,6 +73,17 @@ extension MissingFiles {
     }
 }
 
+extension MissingFiles {
+
+    /// A file keeps its ID in a comment, so the answer also tells which ones are missing.
+    /// - returns: Empty if all files are there, or if the answer names none of them. Then nobody knows.
+    static func leftOut(of files: [File], in comment: APISubmissionComment) -> [File] {
+        let arrivedIDs = Set(comment.attachments?.map(\.id.value) ?? [])
+        let missing = files.filter { file in file.id.map(arrivedIDs.contains) != true }
+        return missing.count < files.count ? missing : []
+    }
+}
+
 public extension File {
     var missingFiles: MissingFiles? { MissingFiles(uploadError: uploadError) }
 }

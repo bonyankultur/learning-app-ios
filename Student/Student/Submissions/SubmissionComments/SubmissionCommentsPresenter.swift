@@ -83,10 +83,8 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
         view?.updateUnsentComments()
     }
 
-    func retryUnsentComments() {
-        for comment in unsentComments {
-            addFileComment(batchID: comment.batchID, attempt: comment.attempt)
-        }
+    func send(_ comment: UnsentComment) {
+        addFileComment(batchID: comment.batchID, attempt: comment.attempt)
     }
 
     func update() {
