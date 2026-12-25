@@ -106,18 +106,21 @@ public class LocalNotificationsInteractor {
     /// With several accounts on the phone, the notice says whose work it is. Two children can have the same task, and each one gets a notice.
     /// - parameters:
     ///   - missingFiles: The notice says how many files arrived, and no name of a file. It can stay on the locked screen.
+    ///   - areFilesHere: False if the app has not kept the files.
     func sendCompletedNotification(
         courseID: String,
         assignmentID: String,
         assignmentName: String?,
         missingFiles: MissingFiles? = nil,
+        areFilesHere: Bool = true,
         of account: LoginSession?
     ) {
         var body = assignmentName?.nilIfEmpty ?? String(localized: "Your assignment is handed in.", bundle: .core)
         if let missingFiles {
+            let count = areFilesHere ? missingFiles.countText : missingFiles.shortCountText
             body = assignmentName?.nilIfEmpty.map {
-                String.localizedStringWithFormat(String(localized: "%1$@: %2$@", bundle: .core), $0, missingFiles.countText)
-            } ?? missingFiles.countText
+                String.localizedStringWithFormat(String(localized: "%1$@: %2$@", bundle: .core), $0, count)
+            } ?? count
         }
         if let name = account?.userName.nilIfEmpty, LoginSession.savedAccounts().count > 1 {
             body = String.localizedStringWithFormat(String(localized: "%1$@: %2$@", bundle: .core), name, body)
