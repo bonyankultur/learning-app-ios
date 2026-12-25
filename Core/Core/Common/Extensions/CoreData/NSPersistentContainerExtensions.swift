@@ -18,6 +18,7 @@
 
 import Combine
 import CoreData
+import UIKit
 
 extension NSManagedObjectModel {
     static let core: NSManagedObjectModel = {
@@ -53,6 +54,7 @@ extension NSPersistentContainer {
 
         container.loadPersistentStores { _, error in
             guard error == nil else {
+                if isLocked(dbUrl) { return createInMemoryStoreUntilUnlock(in: container) }
                 destroyAndReCreatePersistentStore(in: container)
                 return
             }
@@ -126,6 +128,21 @@ extension NSPersistentContainer {
 
     // MARK: - Private Methods
 
+    /// Between a restart of the phone and its first unlock, nobody can read the files of the app. The system can start the app or a
+    /// widget then. The database is not broken, so it must not be destroyed.
+    static func isLocked(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path) && (try? FileHandle(forReadingFrom: url)) == nil
+    }
+
+    private static func createInMemoryStoreUntilUnlock(in container: NSPersistentContainer) {
+        createInMemoryStore(in: container)
+        // What is written into the memory is lost later. So the next start, with the real database, must come before anybody works here.
+        unlockSubscription = NotificationCenter.default
+            .publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)
+            .first()
+            .sink { _ in exit(EXIT_SUCCESS) }
+    }
+
     private static func destroyAndReCreatePersistentStore(in container: NSPersistentContainer) {
         container.destroy() // ignore migration conflicts
         container.loadPersistentStores { _, error in
@@ -139,6 +156,10 @@ extension NSPersistentContainer {
 
     private static func destroyAndCreateInMemoryStore(in container: NSPersistentContainer) {
         container.destroy() // ignore migration conflicts
+        createInMemoryStore(in: container)
+    }
+
+    private static func createInMemoryStore(in container: NSPersistentContainer) {
         container.persistentStoreDescriptions = [
             NSPersistentStoreDescription(url: URL(fileURLWithPath: "/dev/null"))
         ]
@@ -166,5 +187,6 @@ extension NSPersistentContainer {
     }
 }
 
+private var unlockSubscription: AnyCancellable?
 private var writeContextKey: UInt8 = 0
 private var backgroundReadContextKey: UInt8 = 0
