@@ -17,8 +17,9 @@
 //
 
 import Combine
-import Core
+@testable import Core
 @testable import Parent
+import TestsFoundation
 import XCTest
 
 class ParentInboxCoursePickerInteractorLiveTests: ParentTestCase {
@@ -42,6 +43,46 @@ class ParentInboxCoursePickerInteractorLiveTests: ParentTestCase {
         XCTAssertEqual(testee.studentContextItems.value[0].studentDisplayName, "Student 1")
         XCTAssertEqual(testee.studentContextItems.value[1].course.name, "Course 2")
         XCTAssertEqual(testee.studentContextItems.value[1].studentDisplayName, "Student 2")
+    }
+
+    func test_items_shouldHaveTheOrderOfTheFirstPage() {
+        api.mock(GetCourses(), value: [
+            .make(id: "10", name: "name a", course_code: "code a"),
+            .make(id: "11", name: "name b", course_code: "code 1/b"),
+            .make(id: "12", name: "name c", course_code: "code 1/c"),
+            .make(id: "13", name: "name d", course_code: "code 1"),
+            .make(id: "20", name: "name e", course_code: "code 2")
+        ])
+        api.mock(GetObservedEnrollments(observerID: observerId), value: [
+            makeEnrollment(id: "1", courseID: "10", studentID: "8"),
+            makeEnrollment(id: "2", courseID: "11", studentID: "8"),
+            makeEnrollment(id: "3", courseID: "20", studentID: "7"),
+            makeEnrollment(id: "4", courseID: "12", studentID: "8"),
+            makeEnrollment(id: "5", courseID: "13", studentID: "8")
+        ])
+        // The places that the school gave
+        GetDashboardCards().write(
+            response: ["20", "13", "12", "11", "10"].map { APIDashboardCard.make(id: ID($0)) },
+            urlResponse: nil,
+            to: databaseClient
+        )
+
+        testee.refresh()
+        waitUntil(5) { testee.studentContextItems.value.count == 5 }
+
+        XCTAssertEqual(testee.studentContextItems.value.map(\.studentId), ["7", "8", "8", "8", "8"])
+        XCTAssertEqual(testee.studentContextItems.value.map(\.course.id), ["20", "13", "12", "11", "10"])
+    }
+
+    // MARK: - Private helpers
+
+    private func makeEnrollment(id: String, courseID: String, studentID: String) -> APIEnrollment {
+        .make(
+            id: id,
+            course_id: courseID,
+            user_id: observerId,
+            observed_user: APIUser.make(id: ID(studentID), name: "student \(studentID)")
+        )
     }
 
     private func mockData() {

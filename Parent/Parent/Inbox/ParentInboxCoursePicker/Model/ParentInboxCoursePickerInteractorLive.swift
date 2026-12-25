@@ -53,23 +53,35 @@ class ParentInboxCoursePickerInteractorLive: ParentInboxCoursePickerInteractor {
     private func setupObservations() {
         Publishers
             .CombineLatest(courses.dropFirst(), enrollments.dropFirst()) // Drop the initial values
-            .map { (courseList, enrollmentList) in
-                return enrollmentList.compactMap { enrollment -> StudentContextItem? in
-                    let course = courseList.first(where: { $0.canvasContextID == enrollment.canvasContextID })
-                    guard let course, let studentId = enrollment.observedUserId, let studentName = enrollment.observedUserDisplayName else { return nil }
-                    return StudentContextItem(studentId: studentId, studentDisplayName: studentName, course: course)
-                }
-            }
+            .map { (courseList, enrollmentList) in Self.items(courses: courseList, enrollments: enrollmentList) }
             .sink(
                 receiveCompletion: { [weak self] _ in
                     self?.state.send(.error)
                 },
                 receiveValue: { [weak self] items in
                     self?.state.send(items.isEmpty ? .empty : .data)
-                    self?.studentContextItems.send(items.removingDuplicates())
+                    self?.studentContextItems.send(items)
                 }
             )
             .store(in: &subscriptions)
+    }
+
+    /// The order of the first page: one child after the other as `GetObservedStudents` has them, and the courses of each child as the school
+    /// has placed them.
+    private static func items(courses: [Course], enrollments: [CDInboxEnrollment]) -> [StudentContextItem] {
+        let items = courses.inSchoolOrder.flatMap { course in
+            enrollments.compactMap { enrollment -> StudentContextItem? in
+                guard enrollment.canvasContextID == course.canvasContextID,
+                      let studentId = enrollment.observedUserId,
+                      let studentName = enrollment.observedUserDisplayName
+                else { return nil }
+                return StudentContextItem(studentId: studentId, studentDisplayName: studentName, course: course)
+            }
+        }.removingDuplicates()
+
+        return Set(items.map(\.studentId)).sorted().flatMap { studentId in
+            items.filter { $0.studentId == studentId }
+        }
     }
 
     private func startLoading() {
