@@ -55,6 +55,16 @@ protocol ComposeMessageInteractor: AnyObject {
     /// Uploads a file again that Canvas did not get.
     func retry(file: File, copy: URL?)
 
+    /// Asks the server which of these are deleted there. Canvas takes a message with such a file and names it as if it was good, but the
+    /// receiver cannot open it.
+    /// - returns: Not complete if there is no clear answer about one of them, for example without a network.
+    func deletedFiles(among files: [File]) -> AnyPublisher<(files: [File], isComplete: Bool), Never>
+
+    /// - parameters:
+    ///   - copy: The one of the draft. Without it, the new row shows that the file is gone.
+    /// - returns: The file that takes the place of the deleted one.
+    func replaceDeleted(file: File, copy: URL?) -> File?
+
     func cancel()
 
     func removeFile(file: File)

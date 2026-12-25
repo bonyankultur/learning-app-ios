@@ -248,6 +248,54 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             .eraseToAnyPublisher()
     }
 
+    // MARK: Files that are deleted in Canvas
+
+    func deletedFiles(among files: [File]) -> AnyPublisher<(files: [File], isComplete: Bool), Never> {
+        files.publisher
+            .flatMap(maxPublishers: .max(6)) { [weak self] file in
+                (self?.isDeleted(file) ?? Just<Bool?>(nil).eraseToAnyPublisher()).map { (file: file, isDeleted: $0) }
+            }
+            .collect()
+            .map { answers in
+                (files: answers.filter { $0.isDeleted == true }.map(\.file), isComplete: answers.allSatisfy { $0.isDeleted != nil })
+            }
+            .eraseToAnyPublisher()
+    }
+
+    /// - returns: Nil if nobody knows. Only a clear "not found" may take a file away.
+    private func isDeleted(_ file: File) -> AnyPublisher<Bool?, Never> {
+        guard let fileID = file.id, isOwnerLoggedIn else { return Just<Bool?>(nil).eraseToAnyPublisher() }
+        return env.api
+            .makeRequest(GetFileRequest(context: nil, fileID: fileID, include: []))
+            .map { _ -> Bool? in false }
+            .catch { error in Just<Bool?>(error.isNotFound ? true : nil) }
+            // The person waits for the send.
+            .timeout(.seconds(8), scheduler: DispatchQueue.main)
+            .replaceEmpty(with: nil)
+            .receive(on: scheduler)
+            .eraseToAnyPublisher()
+    }
+
+    func replaceDeleted(file: File, copy: URL?) -> File? {
+        let attachment = MessageDraft.Attachment(
+            name: file.shownName,
+            size: file.size,
+            mimeClass: file.mimeClass,
+            contentType: file.contentType,
+            isFromCanvas: false
+        )
+        // The new row comes first. Without any row, the message could go out without its file.
+        let newFile = restore(attachment, copy: copy)
+        if isFromCanvas(file) {
+            removeFile(file: file)
+        } else {
+            uploadManager.viewContext.delete(file)
+            try? uploadManager.viewContext.save()
+            fileStore.refresh()
+        }
+        return newFile
+    }
+
     // MARK: Files that the person already has in Canvas
 
     func isFromCanvas(_ file: File) -> Bool {

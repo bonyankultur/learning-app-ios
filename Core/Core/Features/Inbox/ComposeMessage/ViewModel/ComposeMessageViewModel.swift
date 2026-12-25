@@ -172,6 +172,11 @@ final class ComposeMessageViewModel: ObservableObject {
     /// How many files of an opened draft are not in the list yet.
     private var missingFileCount = 0
     private var lastDraftSaveAt = Clock.now
+    /// When the server had all files for sure. Nil for a draft, which can have waited for days.
+    private var filesKnownAt: Date?
+    private static let filesStayKnownFor: TimeInterval = 600
+    /// Two questions can find the same one.
+    private var replacedFiles = Set<File>()
     private var allRecipients = CurrentValueSubject<[Recipient], Never>([])
     private var autoTeacherSelect: Bool = false
     private var teachersOfStudentID: String?
@@ -265,6 +270,11 @@ final class ComposeMessageViewModel: ObservableObject {
             follow(familySender)
         }
         if hasOnlyLeftOutFiles, openAttempts.isEmpty { sendWhenReady() }
+        if options.draft == nil {
+            filesKnownAt = Clock.now
+        } else if !isReadOnly {
+            lookForDeletedFilesOfDraft()
+        }
     }
 
     private func sendWhenReady() {
@@ -802,11 +812,22 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// Canvas would take the same message a second time. So after an attempt without a clear answer the app first asks what is there.
     private func sendOnce(from viewController: WeakViewController) {
-        let parameters = messageParameters()
         self.viewController = viewController
         hasPressedSend = true
         // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
         guard deliveries != nil || families.isReadyToSend else { return didFailSendingMessage() }
+        startSending()
+        let areFilesKnown = filesKnownAt.map { (0..<Self.filesStayKnownFor).contains(Clock.now.timeIntervalSince($0)) } ?? false
+        if attachments.isEmpty || areFilesKnown { return sendNow() }
+        lookForDeletedFiles { [weak self] areAllThere in
+            guard let self, isSending else { return }
+            // The row of the file shows its new upload, or that it is gone. The person sends when it is ready.
+            if areAllThere, sendButtonActive { sendNow() } else { state = .data }
+        }
+    }
+
+    private func sendNow() {
+        let parameters = messageParameters()
         startSending()
         countFilesOfAnswer()
         if deliveries != nil || families.targets.count > 1 {
@@ -820,6 +841,36 @@ final class ComposeMessageViewModel: ObservableObject {
         } else {
             look(for: parameters)
         }
+    }
+
+    private func lookForDeletedFilesOfDraft() {
+        $attachments
+            // The values come after this signal.
+            .receive(on: DispatchQueue.main)
+            .filter { [weak self] in !$0.isEmpty && self?.missingFileCount == 0 }
+            .first()
+            .sink { [weak self] _ in
+                guard let self, !isReadOnly else { return }
+                lookForDeletedFiles { _ in }
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func lookForDeletedFiles(then next: @escaping (_ areAllThere: Bool) -> Void) {
+        interactor
+            .deletedFiles(among: attachments.filter(\.isReadyToSend))
+            .receive(on: scheduler)
+            .sink { [weak self] deleted in
+                guard let self else { return }
+                if deleted.isComplete { filesKnownAt = Clock.now }
+                // The person can have taken one away in the meantime.
+                for file in deleted.files where attachments.contains(file) && replacedFiles.insert(file).inserted {
+                    guard let newFile = interactor.replaceDeleted(file: file, copy: draftRecorder?.copyURL(of: file)) else { continue }
+                    draftRecorder?.giveCopy(of: file, to: newFile)
+                }
+                next(deleted.files.isEmpty)
+            }
+            .store(in: &subscriptions)
     }
 
     /// The answer can come after the page has closed, so nothing here may need the page.

@@ -1465,6 +1465,12 @@ private class ComposeMessageInteractorMock: ComposeMessageInteractor {
         }.publisher.eraseToAnyPublisher()
     }
 
+    func deletedFiles(among files: [File]) -> AnyPublisher<(files: [File], isComplete: Bool), Never> {
+        Just((files: [], isComplete: true)).eraseToAnyPublisher()
+    }
+
+    func replaceDeleted(file: File, copy: URL?) -> File? { nil }
+
     func createConversation(parameters: Core.MessageParameters) -> Future<URLResponse?, any Error> {
         self.parameters = parameters
         sendCount += 1
