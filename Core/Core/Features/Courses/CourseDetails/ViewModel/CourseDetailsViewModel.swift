@@ -35,6 +35,8 @@ public class CourseDetailsViewModel: ObservableObject {
     @Published public private(set) var homeSubLabel: String?
     @Published public private(set) var homeRoute: URL?
     @Published public private(set) var showHome: Bool
+    /// The first row of a course that opens with its modules. It looks like the rows below it. Nil if the course has another home page.
+    @Published private(set) var modulesHomeCell: CourseDetailsCellViewModel?
     @Published private(set) var isHomeroom = false
     /// The courses of a class. Empty when this course is not a class.
     @Published private(set) var homeroomCourses: [DashboardCard] = []
@@ -158,6 +160,7 @@ public class CourseDetailsViewModel: ObservableObject {
             let cellIndex = index + (showHome ? 1 : 0)
             cell.isHighlighted = (selectedIndex == cellIndex)
         }
+        modulesHomeCell?.isHighlighted = (selectedIndex == 0)
     }
 
     private func updateCellOfflineSupport(on cells: [CourseDetailsCellViewModel]) {
@@ -218,7 +221,8 @@ public class CourseDetailsViewModel: ObservableObject {
 
         guard let defaultView = course.defaultView else { return }
 
-        homeSubLabel = defaultView.homeSubLabel
+        // The row has the title of the modules itself, so a second line would say the same.
+        homeSubLabel = defaultView == .modules ? nil : defaultView.homeSubLabel
         let homeRoute = defaultView.homeRoute(courseID: course.id)
 
         if self.homeRoute != homeRoute {
@@ -250,10 +254,7 @@ public class CourseDetailsViewModel: ObservableObject {
         if !(isTeacher && isHomeroom), let attendanceToolID {
             tabs.removeAll { $0.id == "context_external_tool_" + attendanceToolID }
         }
-        // The home row opens the modules already, so a second row for them says nothing new.
-        if showHome, course.defaultView == .modules {
-            tabs.removeAll { $0.name == .modules }
-        }
+        updateModulesHome(course: course, tabs: &tabs)
 
         var cellViewModels: [CourseDetailsCellViewModel] = tabs.enumerated().map { index, tab in
             let selectionCallback: () -> Void = { [weak self] in
@@ -278,6 +279,33 @@ public class CourseDetailsViewModel: ObservableObject {
         updateCellSelectionStates(on: cellViewModels, selectedIndex: selectionViewModel.selectedIndex)
         updateCellOfflineSupport(on: cellViewModels)
         state = .data(cellViewModels)
+    }
+
+    /// If a course opens with its modules, they are the first row and have their own name, because nobody looks for files behind "Home".
+    /// A second row for them would say nothing new. A class has a page of its own, so nothing changes there.
+    private func updateModulesHome(course: Course, tabs: inout [Tab]) {
+        guard course.defaultView == .modules, !isHomeroom else {
+            modulesHomeCell = nil
+            return
+        }
+
+        // The server can hide this row from the list, because the first page shows the modules already.
+        let modulesTab = self.tabs.first { $0.name == .modules }
+        tabs.removeAll { $0.name == .modules }
+
+        guard showHome else {
+            // A teacher has no home row.
+            if let modulesTab { tabs.insert(modulesTab, at: 0) }
+            return
+        }
+
+        let label = modulesTab?.label ?? String(localized: "Modules", bundle: .core)
+        homeLabel = label
+        if modulesHomeCell?.label != label || modulesHomeCell?.courseColor != course.color {
+            modulesHomeCell = ModulesHomeCellViewModel(course: course, label: label) { [weak self] in
+                self?.selectionViewModel.cellTapped(at: 0)
+            }
+        }
     }
 
     // MARK: Attendance Tool

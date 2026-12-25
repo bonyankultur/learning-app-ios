@@ -113,27 +113,96 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(cells.map(\.label), ["Important Info"])
     }
 
-    func test_state_whenHomeIsModules_shouldHaveNoSecondModulesRow() {
-        api.mock(GetCourse(courseID: "1"), value: .make(default_view: .modules))
-        api.mock(GetContextTabs(context: .course("1")), value: [
-            .make(id: "home", html_url: URL(string: "/home")!, label: "some home"),
-            .make(id: "modules", html_url: URL(string: "/modules")!, label: "some modules"),
-            .make(id: "people", html_url: URL(string: "/people")!, label: "some people")
-        ])
+    // MARK: - Home
+
+    func test_home_whenItIsModules_shouldBeTheOnlyModulesRow() {
+        let testee = makeLoadedViewModel(app: .student, defaultView: .modules)
+
+        XCTAssertEqual(testee.homeLabel, "some modules")
+        XCTAssertEqual(testee.homeSubLabel, nil)
+        XCTAssertEqual(testee.modulesHomeCell?.label, "some modules")
+        XCTAssertEqual(testee.modulesHomeCell?.subtitle, nil)
+        XCTAssertEqual(testee.modulesHomeCell?.iconImage, .moduleLine)
+        XCTAssertEqual(labels(of: testee), ["some people"])
+
+        // WHEN
+        testee.modulesHomeCell?.selected(environment: environment, viewController: WeakViewController(UIViewController()))
+        // THEN it opens the page that the home row opens
+        XCTAssertEqual(router.lastRoutedTo(URL(string: "/courses/1/modules")!, withOptions: .detail), true)
+        XCTAssertEqual(testee.homeRoute, URL(string: "/courses/1/modules"))
+    }
+
+    func test_home_whenItIsModulesButTheirRowIsHidden_shouldHaveTheirName() {
+        let testee = makeLoadedViewModel(app: .student, defaultView: .modules, hasModulesTab: false)
+
+        XCTAssertEqual(testee.homeLabel, "Modules")
+        XCTAssertEqual(testee.modulesHomeCell?.label, "Modules")
+        XCTAssertEqual(labels(of: testee), ["some people"])
+    }
+
+    func test_home_whenItIsNotModules_shouldKeepItsNameAndSecondLine() {
+        let testee = makeLoadedViewModel(app: .student, defaultView: .syllabus)
+
+        XCTAssertEqual(testee.homeLabel, "some home")
+        XCTAssertEqual(testee.homeSubLabel, "Syllabus")
+        XCTAssertNil(testee.modulesHomeCell)
+        XCTAssertEqual(labels(of: testee), ["some people", "some modules"])
+    }
+
+    func test_modulesRow_whenTeacherOpensCourse() {
+        // WHEN the course opens with its modules
+        var testee = makeLoadedViewModel(app: .teacher, defaultView: .modules)
+        // THEN
+        XCTAssertEqual(labels(of: testee), ["some modules", "some people"])
+
+        // WHEN it opens with another page
+        testee = makeLoadedViewModel(app: .teacher, defaultView: .syllabus)
+        // THEN
+        XCTAssertEqual(labels(of: testee), ["some people", "some modules"])
+    }
+
+    func test_modulesRow_whenCourseIsClass_shouldStayInItsPlace() {
+        let testee = makeLoadedViewModel(app: .student, defaultView: .modules, isClass: true)
+
+        XCTAssertNil(testee.modulesHomeCell)
+        XCTAssertEqual(testee.showHome, false)
+        XCTAssertEqual(labels(of: testee), ["some people", "some modules"])
+    }
+
+    private func labels(of testee: CourseDetailsViewModel) -> [String]? {
+        guard case .data(let cells) = testee.state else { return nil }
+        return cells.map(\.label)
+    }
+
+    private func makeLoadedViewModel(
+        app: AppEnvironment.App,
+        defaultView: CourseDefaultView,
+        hasModulesTab: Bool = true,
+        isClass: Bool = false
+    ) -> CourseDetailsViewModel {
+        AppEnvironment.shared.app = app
+        var tabs: [APITab] = [
+            .make(id: "home", html_url: URL(string: "/home")!, label: "some home", position: 1),
+            .make(id: "people", html_url: URL(string: "/people")!, label: "some people", position: 2)
+        ]
+        if hasModulesTab {
+            tabs.append(.make(id: "modules", html_url: URL(string: "/modules")!, label: "some modules", position: 3))
+        }
+        api.mock(GetCourse(courseID: "1"), value: .make(default_view: defaultView))
+        api.mock(GetContextTabs(context: .course("1")), value: tabs)
         api.mock(GetContextPermissions(context: .course("1"), permissions: [.useStudentView]), value: .make(use_student_view: false))
+        api.mock(GetDashboardCards(), value: [
+            .make(assetString: "course_1", courseCode: "some code", id: "1", isHomeroom: isClass)
+        ])
         // The answer must come after the request, as from a real server. Else the page waits for it forever.
         let toolsRequest = api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
         toolsRequest.suspend()
-        AppEnvironment.shared.app = .student
-        let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
 
+        let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
         testee.viewDidAppear()
         toolsRequest.resume()
         drainMainQueue()
-
-        guard case .data(let cells) = testee.state else { return XCTFail("Unexpected state") }
-        XCTAssertEqual(testee.homeLabel, "some home")
-        XCTAssertEqual(cells.map(\.label), ["some people"])
+        return testee
     }
 
     func testTeacherProperties() {

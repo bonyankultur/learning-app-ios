@@ -117,6 +117,15 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
     }
 
     @ViewBuilder
+    private func homeRow(look: CourseDetailsCellView.Look) -> some View {
+        if let modulesHomeCell = viewModel.modulesHomeCell {
+            CourseDetailsCellView(viewModel: modulesHomeCell, look: look)
+        } else {
+            homeView
+        }
+    }
+
+    @ViewBuilder
     private var homeView: some View {
         Button {
             if let url = viewModel.homeRoute {
@@ -191,7 +200,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
             VStack(spacing: 0) {
                 imageHeader(geometry: geometry)
                 if viewModel.showHome {
-                    homeView
+                    homeRow(look: .quiet)
                     Divider()
                 }
                 ForEach(tabViewModels, id: \.id) { tabViewModel in
@@ -222,7 +231,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
             ScrollView {
                 VStack(spacing: 0) {
                     if viewModel.showHome {
-                        homeView
+                        homeRow(look: .legacy)
                         Divider()
                     }
                     ForEach(tabViewModels, id: \.id) { tabViewModel in
