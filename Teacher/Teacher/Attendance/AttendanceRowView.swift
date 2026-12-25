@@ -32,11 +32,12 @@ struct AttendanceRowView: View {
                     Text(row.name)
                         .font(.semibold16)
                         .foregroundStyle(Color.textDarkest)
-                    if row.hasFailed {
-                        Text("Not saved", bundle: .teacher)
-                            .font(.regular13)
-                            .foregroundStyle(Color.textDanger)
-                    }
+                    // It is always there and always one line, so that the rows below do not jump when a mark changes.
+                    Text(row.stateText)
+                        .font(.regular13)
+                        .foregroundStyle(row.stateColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -51,7 +52,7 @@ struct AttendanceRowView: View {
             .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowButtonStyle(didTouch: row.didTouch))
         .overlay(alignment: .bottom) {
             Color.borderMedium
                 .frame(height: 0.5)
@@ -89,6 +90,30 @@ struct AttendanceRowView: View {
             nil
         }
         return [row.mark.label, state].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+/// Grey while the finger is on the row, as a row of iOS.
+private struct RowButtonStyle: ButtonStyle {
+    let didTouch: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(configuration.isPressed ? Color.backgroundLight : Color.clear)
+            .onChange(of: configuration.isPressed) { _, isPressed in
+                if isPressed { didTouch() }
+            }
+    }
+}
+
+extension AttendanceRowViewModel {
+    /// The line under the name. A mark that was not saved is more important than the mark that is there again.
+    var stateText: String {
+        hasFailed ? String(localized: "Not saved", bundle: .teacher) : mark.label
+    }
+
+    var stateColor: Color {
+        hasFailed ? .textDanger : mark.attendance?.textColor ?? .textDark
     }
 }
 

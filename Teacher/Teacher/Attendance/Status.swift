@@ -45,6 +45,16 @@ public enum Attendance: String, Codable {
         case .absent: return .textDanger
         }
     }
+
+    /// For small text. The purple of the system is too weak for that in dark mode before iOS 26.
+    var textColor: Color {
+        self == .late ? Self.lateTextColor : color
+    }
+
+    private static let lateTextColor = Color(uiColor: .getColor(
+        dark: UIColor.systemIndigo.variantForDarkMode.ensureContrast(against: .backgroundLightest),
+        light: UIColor.systemIndigo.variantForLightMode.ensureContrast(against: .backgroundLightest)
+    ))
 }
 
 /// What a teacher can choose for a student: present, late, absent, or no mark at all.

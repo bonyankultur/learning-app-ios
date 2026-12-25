@@ -40,28 +40,42 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
     // MARK: - Private state
 
     private let session: RollCallSession
+    private let haptics: AttendanceHaptics
     private let didFinishSaving: (AttendanceRowViewModel) -> Void
     /// A teacher can tap several times to reach a mark. Only the last one goes to the server.
     private let delay: TimeInterval = 1
     private(set) var timer: Timer?
     private var isSending = false
 
-    init(status: Status, session: RollCallSession, didFinishSaving: @escaping (AttendanceRowViewModel) -> Void) {
+    init(
+        status: Status,
+        session: RollCallSession,
+        haptics: AttendanceHaptics,
+        didFinishSaving: @escaping (AttendanceRowViewModel) -> Void
+    ) {
         self.id = status.studentID.value
         self.saved = status
         self.session = session
+        self.haptics = haptics
         self.didFinishSaving = didFinishSaving
     }
 
     // MARK: - Inputs
+
+    /// The finger is on the row, and a tap can follow.
+    func didTouch() {
+        haptics.prepare()
+    }
 
     func didTap() {
         choose(mark.next)
     }
 
     func choose(_ mark: AttendanceMark) {
+        let isNew = mark != self.mark
         hasFailed = false
         waiting = mark
+        if isNew { haptics.markDidChange(to: mark) }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [self] _ in
             sendWaitingMark()

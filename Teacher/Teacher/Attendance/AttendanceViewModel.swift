@@ -61,6 +61,7 @@ final class AttendanceViewModel: ObservableObject {
     // MARK: - Private state
 
     private let session: RollCallSession
+    private let haptics: AttendanceHaptics
     /// The screen can stay open over night. It then goes on to the new day, but not away from a day that the teacher chose.
     private var followsToday = true
     private var loadCount = 0
@@ -71,13 +72,15 @@ final class AttendanceViewModel: ObservableObject {
         self?.update()
     }
 
-    init(session: RollCallSession) {
+    init(session: RollCallSession, haptics: AttendanceHaptics = AttendanceHapticsLive()) {
         self.session = session
+        self.haptics = haptics
     }
 
     // MARK: - Inputs
 
     func viewDidAppear() {
+        haptics.prepare()
         guard !hasStarted else { return didBecomeActive() }
         hasStarted = true
         // The name is known from the page before, so it does not wait for an answer.
@@ -212,7 +215,7 @@ final class AttendanceViewModel: ObservableObject {
     private func apply(_ statuses: [Status]) {
         rows = statuses.map { status in
             guard let row = rows.first(where: { $0.id == status.studentID.value }) else {
-                return AttendanceRowViewModel(status: status, session: session) { [weak self] in self?.rowDidFinishSaving($0) }
+                return AttendanceRowViewModel(status: status, session: session, haptics: haptics) { [weak self] in self?.rowDidFinishSaving($0) }
             }
             row.update(status)
             return row
@@ -223,6 +226,7 @@ final class AttendanceViewModel: ObservableObject {
     // MARK: - Saving
 
     private func rowDidFinishSaving(_ row: AttendanceRowViewModel) {
+        if row.hasFailed { haptics.markWasNotSaved() }
         guard rows.contains(where: { $0 === row }) else {
             // The teacher is on another group or day already, so the row can not tell it.
             if row.hasFailed {
@@ -274,6 +278,7 @@ final class AttendanceViewModel: ObservableObject {
                 return fetchTrueMarks()
             }
             apply(statuses)
+            haptics.restWasSaved()
             snackBarViewModel.showSnack(String(localized: "Attendance saved", bundle: .teacher))
         }
     }

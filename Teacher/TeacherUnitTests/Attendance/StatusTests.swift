@@ -98,6 +98,16 @@ class StatusTests: TeacherTestCase {
         XCTAssertEqual(Attendance.absent.color, .textDanger)
     }
 
+    func test_textColor_shouldBeReadableInLightAndDarkMode() {
+        for attendance in [Attendance.present, .late, .absent] {
+            let color = UIColor(attendance.textColor)
+            let ground = UIColor.backgroundLightest
+
+            XCTAssertGreaterThanOrEqual(color.variantForLightMode.contrast(against: ground.variantForLightMode), 4.5, attendance.rawValue)
+            XCTAssertGreaterThanOrEqual(color.variantForDarkMode.contrast(against: ground.variantForDarkMode), 4.5, attendance.rawValue)
+        }
+    }
+
     func test_next_shouldGoThroughAllMarksAndBackToNone() {
         var mark = AttendanceMark(attendance: nil)
         mark = mark.next

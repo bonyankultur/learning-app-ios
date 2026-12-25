@@ -34,6 +34,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
     private var testee: AttendanceViewModel!
     private var session: RollCallSession!
     private var receiver: TelemetryReceiverMock!
+    private var haptics: AttendanceHapticsMock!
 
     override func setUp() {
         super.setUp()
@@ -44,7 +45,8 @@ final class AttendanceViewModelTests: TeacherTestCase {
         session = .init(context: .course("42"), toolID: "7", env: environment)
         session.baseURL = .make("https://some.domain.com")
         session.finishOpening(.success(API()))
-        testee = .init(session: session)
+        haptics = .init()
+        testee = .init(session: session, haptics: haptics)
 
         api.mock(GetCourse(courseID: "42"), value: .make(id: "42", name: "some class", sections: [
             .init(end_at: nil, id: "14", name: "group 2", start_at: nil)
@@ -59,6 +61,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
     override func tearDown() {
         testee = nil
         session = nil
+        haptics = nil
         SchoolTelemetry.forgetWhatHappened()
         SchoolTelemetry.receiver = nil
         receiver = nil
@@ -318,6 +321,122 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.problem, .restNotSaved)
     }
 
+    // MARK: - Haptics
+
+    func test_haptics_whenListsCome_shouldOnlyPrepare() {
+        appear()
+        XCTAssertEqual(haptics.prepareCount, 1)
+
+        // WHEN a newer answer has other marks
+        mockList(section: "14", [.make(id: "91", studentID: "1", attendance: .absent), .make(id: "92", studentID: "2", attendance: .late)])
+        let completed = expectation(description: "completed")
+        testee.refresh { completed.fulfill() }
+        wait(for: [completed], timeout: 1)
+        // THEN
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.absent, .late])
+        XCTAssertEqual(haptics.calls, [])
+    }
+
+    func test_haptics_whenTeacherTapsFast_shouldGiveOneForEachNewMark() {
+        appear()
+        let row = testee.rows[1]
+
+        for _ in 1...4 { row.didTap() }
+
+        XCTAssertEqual(haptics.calls, [.mark(.present), .mark(.absent), .mark(.late), .mark(nil)])
+    }
+
+    func test_haptics_whenTeacherChoosesAfterASwipe_shouldBeTheSameAndNotWaitForTheServer() {
+        appear()
+        let answer = mock("/statuses/91", method: "PUT", data: encoded(Status.make(id: "91", studentID: "1", attendance: .late)))
+        answer.suspend()
+
+        testee.rows[0].choose(.init(attendance: .late))
+        XCTAssertEqual(haptics.calls, [.mark(.late)])
+
+        // WHEN the same mark is chosen again, and the server has it
+        testee.rows[0].choose(.init(attendance: .late))
+        testee.sendWaitingMarks()
+        answer.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.rows[0].saved.attendance, .late)
+        XCTAssertEqual(haptics.calls, [.mark(.late)])
+    }
+
+    func test_haptics_whenMarkIsNotSaved_shouldSayItWhenTheRowGoesBack() {
+        appear()
+        mock("/statuses/91", method: "PUT", data: nil, code: 500)
+
+        testee.rows[0].choose(.init(attendance: .absent))
+        XCTAssertEqual(haptics.calls, [.mark(.absent)])
+
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        XCTAssertEqual(testee.rows[0].hasFailed, true)
+        XCTAssertEqual(haptics.calls, [.mark(.absent), .notSaved])
+    }
+
+    func test_haptics_whenTheRestIsMarked_shouldBeOneSuccessAfterTheAnswer() {
+        appear()
+        let answer = mock("/statuses/mark_rest", method: "POST", data: encoded([
+            Status.make(id: "91", studentID: "1", attendance: .present),
+            Status.make(id: "92", studentID: "2", attendance: .present)
+        ]))
+        answer.suspend()
+
+        testee.markRestAsPresent()
+        drainMainQueue()
+        XCTAssertEqual(haptics.calls, [])
+
+        answer.resume()
+        drainMainQueue()
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.present, .present])
+        XCTAssertEqual(haptics.calls, [.restSaved])
+    }
+
+    func test_didTouch_shouldPrepareTheHaptics() {
+        appear()
+
+        testee.rows[0].didTouch()
+
+        XCTAssertEqual(haptics.prepareCount, 2)
+        XCTAssertEqual(haptics.calls, [])
+    }
+
+    // MARK: - The line under the name
+
+    func test_stateText_shouldNameTheMarkAtOnce() {
+        appear()
+        let row = testee.rows[1]
+        XCTAssertEqual(row.stateText, "Unmarked")
+        XCTAssertEqual(row.stateColor, .textDark)
+
+        for attendance in [Attendance.present, .absent, .late] {
+            row.didTap()
+            XCTAssertNotNil(row.waiting)
+            XCTAssertEqual(row.stateText, attendance.label)
+            XCTAssertEqual(row.stateColor, attendance.textColor)
+        }
+    }
+
+    func test_stateText_whenMarkIsNotSaved_shouldSayThatInstead() {
+        appear()
+        mock("/statuses/91", method: "PUT", data: nil, code: 500)
+        let row = testee.rows[0]
+
+        row.choose(.init(attendance: .late))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        XCTAssertEqual(row.stateText, "Not saved")
+        XCTAssertEqual(row.stateColor, .textDanger)
+
+        // WHEN the teacher tries again
+        row.choose(.init(attendance: .late))
+        // THEN
+        XCTAssertEqual(row.stateText, "Late")
+    }
+
     // MARK: - Errors that the teacher sees
 
     func test_telemetry_whenTheListDoesNotCome() {
@@ -420,6 +539,22 @@ final class AttendanceViewModelTests: TeacherTestCase {
     private func encoded<T: Encodable>(_ value: T) -> Data? {
         try? session.encoder.encode(value)
     }
+}
+
+private final class AttendanceHapticsMock: AttendanceHaptics {
+    enum Call: Equatable {
+        case mark(Attendance?)
+        case notSaved
+        case restSaved
+    }
+
+    var prepareCount = 0
+    var calls: [Call] = []
+
+    func prepare() { prepareCount += 1 }
+    func markDidChange(to mark: AttendanceMark) { calls.append(.mark(mark.attendance)) }
+    func markWasNotSaved() { calls.append(.notSaved) }
+    func restWasSaved() { calls.append(.restSaved) }
 }
 
 private final class TelemetryReceiverMock: TelemetryReceiver {
