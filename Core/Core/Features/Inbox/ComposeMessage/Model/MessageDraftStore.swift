@@ -61,7 +61,7 @@ struct MessageDraftStore {
             return nil
         }
         return drafts(of: session).first {
-            $0.kind == kind && $0.conversationID == conversationID && $0.messageID == messageID
+            $0.hasOnlyLeftOutFiles != true && $0.kind == kind && $0.conversationID == conversationID && $0.messageID == messageID
         }
     }
 

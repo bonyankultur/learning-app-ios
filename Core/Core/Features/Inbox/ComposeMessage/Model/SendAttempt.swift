@@ -170,7 +170,10 @@ struct SendAttempt: Codable, Equatable {
               isAfterStart(message.created_at, serverClock: serverClock),
               Self.plain(message.body) == Self.plain(parameters.body)
         else { return .no }
-        return Self.fit(of: (message.attachments ?? []).map(\.id.value), to: parameters.attachmentIDs)
+        let fileIDs = (message.attachments ?? []).map(\.id.value)
+        // Canvas can leave a file out. It is the message all the same, but the person must hear of it before the app sends once more.
+        if Set(fileIDs).isStrictSubset(of: parameters.attachmentIDs) { return .unknown }
+        return Self.fit(of: fileIDs, to: parameters.attachmentIDs)
     }
 
     /// The same number with other IDs can be the same things: a server that is made of parts can write one ID in two ways.

@@ -19,10 +19,13 @@
 import Combine
 import Foundation
 
-protocol ComposeMessageInteractor {
+protocol ComposeMessageInteractor: AnyObject {
     // MARK: - Outputs
     var attachments: CurrentValueSubject<[File], Never> { get }
     var didUploadFiles: PassthroughSubject<Result<Void, Error>, Never> { get }
+
+    /// Called on the main thread with the new message as the server has it, before the send ends. It also works after the page has closed.
+    var didAnswer: ((APIConversation, MessageParameters) -> Void)? { get set }
 
     // MARK: - Inputs
     func createConversation(parameters: MessageParameters) -> Future<URLResponse?, Error>

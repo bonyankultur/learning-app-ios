@@ -219,6 +219,15 @@ public struct MessageDetailsView: View {
                                 moreDidTap: { model.messageMoreTapped(message: message.conversationMessage, viewController: controller) })
                     .padding(16)
                 }
+
+                if let files = model.leftOutFiles[message.id] {
+                    UnsentCommentsView(
+                        comments: [files],
+                        buttonColor: .accentColor,
+                        send: { model.sendLeftOutFiles($0, from: controller) },
+                        remove: { model.askToRemoveLeftOutFiles($0, from: controller) }
+                    )
+                }
             }
         }
     }

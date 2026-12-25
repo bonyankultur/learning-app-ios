@@ -73,7 +73,11 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         let parameters = MessageParameters(subject: subject, body: body, recipientIDs: recipients, context: Context.course(canvasContext), bulkMessage: false)
         api.mock(createConversationRequest, value: value)
 
+        var answered: (conversation: APIConversation, parameters: MessageParameters)?
+        testee.didAnswer = { answered = ($0, $1) }
         XCTAssertFinish(testee.createConversation(parameters: parameters))
+        XCTAssertEqual(answered?.conversation.id, "1")
+        XCTAssertEqual(answered?.parameters, parameters)
 
         waitForState(.data)
     }

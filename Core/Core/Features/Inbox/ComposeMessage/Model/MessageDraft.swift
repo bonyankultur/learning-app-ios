@@ -58,7 +58,8 @@ struct MessageDraft: Codable {
         let size: Int
         let mimeClass: String?
         let contentType: String?
-        /// The place inside the folder of the draft. Nil if the server has the file.
+        /// The place inside the folder of the draft. It stays until the message has arrived with this file. Nil if there was no moment to
+        /// make it, or if the file came from Canvas.
         var copy: String?
         /// Nil if the file is not uploaded yet.
         var id: String?
@@ -100,6 +101,8 @@ struct MessageDraft: Codable {
     var sentContent: Content?
     /// The server has said that the message is not there, at a time when it was no longer expected.
     var isKnownMissing: Bool?
+    /// The message `messageID` has arrived without these files. They wait there, and not in the list of the drafts.
+    var hasOnlyLeftOutFiles: Bool?
 
     enum State {
         case draft

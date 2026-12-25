@@ -24,6 +24,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
     // MARK: - Outputs
     public let attachments = CurrentValueSubject<[File], Never>([])
     public let didUploadFiles = PassthroughSubject<Result<Void, Error>, Never>()
+    var didAnswer: ((APIConversation, MessageParameters) -> Void)?
 
     // MARK: - Private
     private let context: Context = .currentUser
@@ -183,7 +184,9 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             bulkMessage: parameters.bulkMessage,
             forwardedMessageIDs: parameters.includedMessages
         )
-        .fetchWithFuture(environment: env)
+        .fetchWithFuture(environment: env) { [didAnswer] conversations in
+            if let conversation = conversations?.first { didAnswer?(conversation, parameters) }
+        }
     }
 
     public func addConversationMessage(parameters: MessageParameters) -> Future<URLResponse?, Error> {
@@ -195,7 +198,9 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
                 recipientIDs: parameters.recipientIDs,
                 includedMessages: parameters.includedMessages
             )
-            .fetchWithFuture(environment: env)
+            .fetchWithFuture(environment: env) { [didAnswer] conversation in
+                if let conversation { didAnswer?(conversation, parameters) }
+            }
         } else {
             return Future<URLResponse?, Error> { promise in
                 promise(.failure(NSError.instructureError(String(localized: "Invalid conversation ID", bundle: .core))))

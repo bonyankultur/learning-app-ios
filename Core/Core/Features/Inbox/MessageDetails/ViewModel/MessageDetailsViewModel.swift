@@ -31,6 +31,8 @@ class MessageDetailsViewModel: ObservableObject {
     public let allowArchive: Bool
     /// True in the child's view. It has no buttons to answer, forward, delete or archive a message.
     let isReadOnly: Bool
+    /// By the ID of the message that has arrived without them.
+    @Published private(set) var leftOutFiles: [String: UnsentComment] = [:]
 
     public let snackBarViewModel = SnackBarViewModel()
 
@@ -58,18 +60,73 @@ class MessageDetailsViewModel: ObservableObject {
     private let studentAccessInteractor: StudentAccessInteractor
     private let env: AppEnvironment
     private let myID: String
+    private let session: LoginSession?
+    private let draftStore: MessageDraftStore
 
-    public init(interactor: MessageDetailsInteractor, studentAccessInteractor: StudentAccessInteractor, myID: String, allowArchive: Bool, env: AppEnvironment) {
+    init(
+        interactor: MessageDetailsInteractor,
+        studentAccessInteractor: StudentAccessInteractor,
+        myID: String,
+        allowArchive: Bool,
+        env: AppEnvironment,
+        draftStore: MessageDraftStore = MessageDraftStore()
+    ) {
         self.interactor = interactor
         self.studentAccessInteractor = studentAccessInteractor
         self.myID = myID
         self.allowArchive = allowArchive
-        self.isReadOnly = env.sessionOfNewPage?.canWriteMessages == false
+        self.session = env.sessionOfNewPage
+        self.isReadOnly = session?.canWriteMessages == false
+        self.draftStore = draftStore
         self.env = env
 
         setupOutputBindings()
         setupInputBindings()
         bindStudentAccessRestriction()
+        bindLeftOutFiles()
+    }
+
+    // MARK: - Files that did not arrive
+
+    private var leftOutDrafts: [MessageDraft] {
+        session.map { draftStore.drafts(of: $0).filter { $0.hasOnlyLeftOutFiles == true } } ?? []
+    }
+
+    private func bindLeftOutFiles() {
+        guard !isReadOnly else { return }
+        showLeftOutFiles()
+        NotificationCenter.default
+            .publisher(for: MessageDraftStore.didChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.showLeftOutFiles() }
+            .store(in: &subscriptions)
+    }
+
+    private func showLeftOutFiles() {
+        let new = leftOutDrafts.reduce(into: [String: UnsentComment]()) { files, draft in
+            guard let messageID = draft.messageID else { return }
+            files[messageID] = UnsentComment(batchID: draft.id, attempt: nil, missingFileNames: draft.attachments.map(\.name))
+        }
+        if new != leftOutFiles { leftOutFiles = new }
+    }
+
+    /// The page of the message knows all that can go wrong with a send, so it does the work here too.
+    func sendLeftOutFiles(_ files: UnsentComment, from viewController: WeakViewController) {
+        guard session == env.sessionOfNewPage, let draft = leftOutDrafts.first(where: { $0.id == files.batchID }) else { return }
+        env.router.show(
+            ComposeMessageAssembly.makeComposeMessageViewController(options: .init(draft: draft), env: env),
+            from: viewController,
+            options: .modal(.automatic, isDismissable: false, embedInNav: true, addDoneButton: false, animated: true)
+        )
+    }
+
+    func askToRemoveLeftOutFiles(_ files: UnsentComment, from viewController: WeakViewController) {
+        files.askToRemove(env: env, from: viewController.value) { [weak self] in self?.removeLeftOutFiles { $0.id == files.batchID } }
+    }
+
+    private func removeLeftOutFiles(where isGone: (MessageDraft) -> Bool) {
+        guard let session else { return }
+        leftOutDrafts.filter(isGone).forEach { draftStore.remove($0.id, of: session) }
     }
 
     @available(iOS, deprecated: 26)
@@ -327,6 +384,7 @@ class MessageDetailsViewModel: ObservableObject {
             }
             .sink { [weak self] (conversationId, viewController) in
                 if let self {
+                    removeLeftOutFiles { $0.conversationID == conversationId }
                     interactor.deleteConversation(conversationId: conversationId)
                         .sink()
                         .store(in: &subscriptions)
@@ -344,6 +402,7 @@ class MessageDetailsViewModel: ObservableObject {
             }
             .sink { [weak self] (conversationId, messageId, viewController) in
                 if let self {
+                    removeLeftOutFiles { $0.messageID == messageId }
                     interactor.deleteConversationMessage(conversationId: conversationId, messageId: messageId)
                         .sink()
                         .store(in: &subscriptions)

@@ -87,7 +87,9 @@ final class SendAttemptTests: XCTestCase {
         XCTAssertEqual(outcome(makeMessage(at: -60, fileIDs: ["41"])), .notSent)
         XCTAssertEqual(outcome(makeMessage(body: "other text", fileIDs: ["41"])), .notSent)
         XCTAssertEqual(outcome(makeMessage(authorID: "8", fileIDs: ["41"])), .notSent)
-        XCTAssertEqual(outcome(makeMessage(fileIDs: [])), .notSent)
+        XCTAssertEqual(outcome(makeMessage(fileIDs: ["41", "42"])), .notSent)
+        // Canvas can have left the file out
+        XCTAssertEqual(outcome(makeMessage(fileIDs: [])), .unclear)
         // Another file, or other people of the conversation
         XCTAssertEqual(outcome(makeMessage(fileIDs: ["42"])), .unclear)
         XCTAssertEqual(outcome(makeMessage(fileIDs: ["41"], receivers: ["2"])), .unclear)
