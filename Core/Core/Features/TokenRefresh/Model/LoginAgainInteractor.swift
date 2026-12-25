@@ -47,6 +47,15 @@ class LoginAgainInteractor {
             throw tokenRefreshError
         }
 
+        // A child's view has no login of its own, so no login could be the right one. It ends, and the parent's own page asks the parent.
+        guard oldSession.masquerader == nil else {
+            return Fail(
+                outputType: LoginSession.self,
+                failure: LoginError.loggedInWithDifferentUser
+            )
+            .eraseToAnyPublisher()
+        }
+
         return loginAgainViewModel.askUserToLogin(
             host: host,
             rootViewController: rootViewController,

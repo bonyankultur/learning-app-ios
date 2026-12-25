@@ -179,6 +179,28 @@ class LoginAgainInteractorTests: CoreTestCase {
         XCTAssertEqual(try resultOfLogin(with: owner), .success(owner))
     }
 
+    func test_login_whenApiBelongsToChildView_shouldEndTheViewWithoutAsking() throws {
+        let childView = LoginSession.mock(masquerader: URL(string: "https://instructure.com/users/42"))
+        api.loginSession = childView
+        LoginSession.add(childView)
+        var failure: LoginAgainInteractor.LoginError?
+
+        try testee.loginAgainOnExpiredRefreshToken(
+            tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
+            api: api
+        )
+        .sink(
+            receiveCompletion: { completion in
+                if case .failure(let error) = completion { failure = error }
+            },
+            receiveValue: { _ in }
+        )
+        .store(in: &subscriptions)
+
+        XCTAssertEqual(failure, .loggedInWithDifferentUser)
+        XCTAssertNil(mockLoginAgainViewModel.receivedRootViewController)
+    }
+
     private func resultOfLogin(with newSession: LoginSession) throws -> Result<LoginSession, LoginAgainInteractor.LoginError>? {
         var result: Result<LoginSession, LoginAgainInteractor.LoginError>?
         try testee.loginAgainOnExpiredRefreshToken(
