@@ -756,7 +756,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             }
             file.uploadError = error.map { reason(for: $0, step: step, of: file)?.text ?? $0.localizedDescription }
             file.taskID = nil
-            if error == nil, let url = file.localFileURL, (try? UnsentWorkFolder.shared.remove(url)) == nil {
+            // The copy of a comment's file stays until the server has named the file in the comment.
+            if error == nil, !file.isPartOfComment, let url = file.localFileURL, (try? UnsentWorkFolder.shared.remove(url)) == nil {
                 // Without the address, nobody finds the record beside the file any more, and a new database would show the work as failed.
                 UnsentWorkFolder.shared.removeRecord(of: file)
                 file.localFileURL = nil

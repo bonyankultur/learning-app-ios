@@ -30,14 +30,22 @@ final class UnsentWorkTests: CoreTestCase {
         // WHEN there is nothing
         XCTAssertEqual(exists(of: currentSession), false)
 
-        // WHEN a comment has arrived
+        // WHEN the server has the file, but nobody knows about the comment
         let comment = try makeFile(context: .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil))
         comment.id = "some id"
         try databaseClient.save()
         // THEN
+        XCTAssertEqual(exists(of: currentSession), true)
+
+        // WHEN it is the file of an older version, whose comment has arrived
+        let url = comment.localFileURL
+        comment.localFileURL = nil
+        try databaseClient.save()
+        // THEN
         XCTAssertEqual(exists(of: currentSession), false)
 
-        // WHEN it has not
+        // WHEN the comment has not arrived
+        comment.localFileURL = url
         comment.uploadError = "some error"
         try databaseClient.save()
         // THEN

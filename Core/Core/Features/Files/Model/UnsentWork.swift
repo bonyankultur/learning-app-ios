@@ -92,7 +92,9 @@ private extension File {
     var isUnsent: Bool {
         switch context {
         case .submission: return true
-        case .submissionComment: return uploadError != nil || !isUploaded
+        // The server can have the file, but not the comment. A comment that has arrived leaves nothing here. Only the files of older
+        // versions stayed, and those have no record beside them.
+        case .submissionComment: return uploadError != nil || !isUploaded || UnsentWorkFolder.shared.hasRecord(of: self)
         // The files that the person has chosen for a task, but has not handed in
         default: return batchID?.hasPrefix("assignment-") == true
         }

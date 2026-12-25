@@ -121,10 +121,7 @@ struct UnsentWorkFolder {
             #keyPath(File.taskID),
             #keyPath(File.id)
         ))
-        return files.filter { file in
-            guard case .submissionComment? = file.context else { return false }
-            return hasRecord(of: file)
-        }
+        return files.filter { $0.isPartOfComment && hasRecord(of: $0) }
     }
 
     /// Gives a database that does not open another name. Nothing of it is deleted.
