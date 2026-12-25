@@ -60,6 +60,7 @@ extension UploadManager: UnsentWorkKeeper {
     }
 
     func removeUnsentWork(of session: LoginSession) {
+        UnsentWorkFolder.shared.rememberLogout(of: session)
         let context = database.newBackgroundContext()
         context.performAndWait {
             let files = files(of: session, in: context)
@@ -101,8 +102,12 @@ extension File.User {
 
     /// The view of a child is not a login. Its work ends with the login of the parent.
     func belongs(to session: LoginSession) -> Bool {
-        let person = session.baseURL.appendingPathComponent("users").appendingPathComponent(session.userID)
-        return self == session || (session.masquerader == nil && masquerader == person)
+        belongs(to: File.User(session: session))
+    }
+
+    func belongs(to account: File.User) -> Bool {
+        let person = account.baseURL.appendingPathComponent("users").appendingPathComponent(account.id)
+        return savedForm == account.savedForm || (account.masquerader == nil && masquerader == person)
     }
 }
 
