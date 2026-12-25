@@ -23,6 +23,8 @@ import Core
 enum RollCallError: Error, Equatable {
     /// The teacher has no right to mark this group. Asking again does not help.
     case refused
+    /// Another phone cleared this mark a moment ago.
+    case gone
     /// The tool did not open, or the server did not answer as expected.
     case failed
 }
@@ -95,15 +97,19 @@ class RollCallSession: NSObject, WKNavigationDelegate {
             method = status.attendance == nil ? .delete : .put
         }
 
-        // A mark that is gone already is cleared too.
-        let clearedCode = method == .delete ? 404 : nil
-        send(path: path, method: method, body: try? encoder.encode(status), alsoAccepts: clearedCode) { [decoder] result in
-            guard status.attendance == nil else { return completed(result.decoded(by: decoder)) }
-            completed(result.map { _ in
-                var cleared = status
-                cleared.id = nil
-                return cleared
-            })
+        send(path: path, method: method, body: try? encoder.encode(status)) { [self] result in
+            var withoutID = status
+            withoutID.id = nil
+            switch result {
+            case .success where status.attendance == nil:
+                completed(.success(withoutID))
+            case .failure(.gone) where status.attendance == nil:
+                completed(.success(withoutID))
+            case .failure(.gone) where status.id != nil:
+                updateStatus(withoutID, completed: completed)
+            default:
+                completed(result.decoded(by: decoder))
+            }
         }
     }
 
@@ -120,7 +126,6 @@ class RollCallSession: NSObject, WKNavigationDelegate {
         path: String,
         method: APIMethod = .get,
         body: Data? = nil,
-        alsoAccepts acceptedCode: Int? = nil,
         canOpenAgain: Bool = true,
         completed: @escaping (Result<Data, RollCallError>) -> Void
     ) {
@@ -141,10 +146,11 @@ class RollCallSession: NSObject, WKNavigationDelegate {
                 if canOpenAgain, Self.isSessionOver(code: code, data: data) {
                     // Another request can have opened the session again in the meantime.
                     if case .active(let current) = state, current === api { state = .closed }
-                    return send(path: path, method: method, body: body, alsoAccepts: acceptedCode, canOpenAgain: false, completed: completed)
+                    return send(path: path, method: method, body: body, canOpenAgain: false, completed: completed)
                 }
                 if code == 403 { return completed(.failure(.refused)) }
-                guard let data, error == nil, code < 400 || code == acceptedCode else { return completed(.failure(.failed)) }
+                if code == 404 { return completed(.failure(.gone)) }
+                guard let data, error == nil, code < 400 else { return completed(.failure(.failed)) }
                 completed(.success(data))
             } }
         }

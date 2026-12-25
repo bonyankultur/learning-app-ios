@@ -187,7 +187,7 @@ final class AttendanceViewModel: ObservableObject {
         switch result {
         case .success(let statuses): apply(statuses)
         case .failure(.refused): state = .refused
-        case .failure(.failed):
+        case .failure:
             // A list that is there already stays. It has only marks that the server had.
             if rows.isEmpty { state = .failed }
         case nil: break
