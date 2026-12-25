@@ -691,7 +691,7 @@ extension StudentAppDelegate {
                 // Only a person who has tapped a link waits for a page.
                 guard userInfo?["pushNotification"] == nil else { return }
                 self.environment.topViewController?.snackBarOnScreen()
-                    .showSnack(LoginSession.messagesAreInOwnView, swallowDuplicatedSnacks: true)
+                    .showSnack(LoginSession.messagesAreInOwnAccount, swallowDuplicatedSnacks: true)
                 return
             }
             if let i = tabRoutes.firstIndex(where: { $0.contains(path) }) {
