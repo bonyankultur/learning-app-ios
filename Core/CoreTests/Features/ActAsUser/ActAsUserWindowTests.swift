@@ -98,6 +98,15 @@ final class ActAsUserWindowTests: CoreTestCase {
         XCTAssertEqual(buttonFrame.maxY, testee.bounds.height - 10)
     }
 
+    // MARK: - Look of the button
+
+    func test_button_shouldShowOnlyItsOwnRing() {
+        show(UIViewController())
+
+        XCTAssertEqual(testee.overlay.avatarView.hasBorder, false)
+        XCTAssertEqual(testee.overlay.avatarView.subviews.map(\.layer.cornerRadius), [18, 18])
+    }
+
     // MARK: - Room below the last row
 
     func test_roomForButton_shouldBeThereOnlyInTheViewOfAnotherPerson() {

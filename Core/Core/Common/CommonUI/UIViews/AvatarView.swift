@@ -50,9 +50,13 @@ open class AvatarView: UIView {
         }
     }
 
+    /// Off where another ring already stands around the avatar.
+    var hasBorder = true {
+        didSet { label.layer.borderWidth = hasBorder ? 1 / UIScreen.main.scale : 0 }
+    }
+
     private let imageView = AvatarView.makeimageView()
     private let label = AvatarView.makeLabel()
-    private var frameChangeObservation: NSKeyValueObservation?
 
     // MARK: - Initializers
 
@@ -81,9 +85,13 @@ open class AvatarView: UIView {
         label.pin(inside: self)
 
         updateSubviews()
+    }
 
-        frameChangeObservation = observe(\.bounds) { [weak self] _, _ in
-            self?.updateSubviews()
+    // An observer of `bounds` hears nothing when only `frame` is set. Then the avatar stayed square.
+    open override func layoutSubviews() {
+        super.layoutSubviews()
+        if label.layer.cornerRadius != frame.width / 2 {
+            updateSubviews()
         }
     }
 

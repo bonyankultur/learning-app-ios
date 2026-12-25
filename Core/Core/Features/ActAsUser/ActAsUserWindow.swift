@@ -152,6 +152,7 @@ class ActAsUserOverlay: UIView {
         container.frame = CGRect(x: bounds.width - 58, y: bounds.height - 58, width: Self.buttonSize, height: Self.buttonSize)
 
         avatarView.frame = CGRect(x: 6, y: 6, width: 36, height: 36)
+        avatarView.hasBorder = false
         container.addSubview(avatarView)
 
         button.frame = container.bounds
