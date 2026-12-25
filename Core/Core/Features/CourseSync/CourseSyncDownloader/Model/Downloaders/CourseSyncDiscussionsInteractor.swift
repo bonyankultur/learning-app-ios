@@ -41,15 +41,6 @@ public class CourseSyncDiscussionsInteractorLive: CourseSyncDiscussionsInteracto
             .eraseToAnyPublisher()
     }
 
-    public func cleanContent(courseId: CourseSyncID) -> AnyPublisher<Void, Never> {
-        let rootURLTopic = htmlParser.sectionFolder(for: courseId)
-        let rootURLView = htmlParser.sectionFolder(for: courseId)
-        return Publishers.Zip(
-            FileManager.default.removeItemPublisher(at: rootURLTopic),
-            FileManager.default.removeItemPublisher(at: rootURLView)
-        ).mapToVoid().eraseToAnyPublisher()
-    }
-
     // MARK: - Private Methods
 
     private static func fetchTopics(

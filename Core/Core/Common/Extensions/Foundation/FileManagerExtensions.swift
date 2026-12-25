@@ -37,6 +37,25 @@ extension FileManager {
         .eraseToAnyPublisher()
     }
 
+    /// Deletes each file that was written before the date, and then the folders that are empty.
+    func removeFiles(in folder: URL, olderThan date: Date) {
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .contentModificationDateKey]
+        guard let content = enumerator(at: folder, includingPropertiesForKeys: Array(keys)) else { return }
+        var folders = [folder]
+        for case let url as URL in content {
+            guard let values = try? url.resourceValues(forKeys: keys) else { continue }
+            if values.isDirectory == true {
+                folders.append(url)
+            } else if let modifiedAt = values.contentModificationDate, modifiedAt < date {
+                try? removeItem(at: url)
+            }
+        }
+        // The deepest ones first. A folder comes always before the ones inside it.
+        for folder in folders.reversed() where (try? contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
+            try? removeItem(at: folder)
+        }
+    }
+
     /// This method returns urls for files ending with the specified extension inside a folder (recursively). Directories are not listed.
     func allFiles(
         withExtension: String,

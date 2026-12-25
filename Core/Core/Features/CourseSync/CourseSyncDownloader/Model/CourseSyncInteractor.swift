@@ -30,7 +30,14 @@ public protocol CourseSyncInteractor {
 public protocol CourseSyncContentInteractor {
     var associatedTabType: TabName { get }
     func getContent(courseId: CourseSyncID) -> AnyPublisher<Void, Error>
-    func cleanContent(courseId: CourseSyncID) -> AnyPublisher<Void, Never>
+    /// The folders with the pages and pictures of this course. Other interactors can write into the same ones.
+    func contentFolders(courseId: CourseSyncID) -> [URL]
+}
+
+public extension CourseSyncContentInteractor {
+
+    /// Most lists are only in the database.
+    func contentFolders(courseId: CourseSyncID) -> [URL] { [] }
 }
 
 public protocol CourseSyncHtmlContentInteractor: CourseSyncContentInteractor {
@@ -47,9 +54,8 @@ public extension CourseSyncHtmlContentInteractor {
         envResolver.targetEnvironment(for: courseId)
     }
 
-    func cleanContent(courseId: CourseSyncID) -> AnyPublisher<Void, Never> {
-        let rootURL = htmlParser.sectionFolder(for: courseId)
-        return FileManager.default.removeItemPublisher(at: rootURL)
+    func contentFolders(courseId: CourseSyncID) -> [URL] {
+        [htmlParser.sectionFolder(for: courseId)]
     }
 }
 
@@ -77,6 +83,9 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
     private var subscriptions = Set<AnyCancellable>()
     private var embeddedContentFailureSubscriptions = Set<AnyCancellable>()
     private let secondaryContentFailureSubject = CurrentValueSubject<Set<CourseSyncID>, Never>([])
+    /// Courses that did not get all parts from the server this time.
+    private var incompleteCourses = Set<CourseSyncID>()
+    private let incompleteCoursesLock = NSLock()
     private let courseListInteractor: CourseListInteractor
     private let backgroundActivity: BackgroundActivity
     private let envResolver: CourseSyncEnvironmentResolver
@@ -262,6 +271,8 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
     /// Collects and manages downloaders for a single course and publishes the final state update.
     private func downloadCourseDetails(_ entry: CourseSyncEntry) -> AnyPublisher<Void, Never> {
         unowned let unownedSelf = self
+        let start = Date()
+        _ = incompleteCoursesLock.withLock { incompleteCourses.remove(entry.syncID) }
 
         setState(
             selection: .course(entry.id),
@@ -282,6 +293,7 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
             .receive(on: scheduler)
             .updateDownloadedState {
                 let hasError = unownedSelf.safeCourseSyncEntriesValue[id: entry.id]?.hasError ?? false
+                if !hasError { unownedSelf.removeReplacedContent(of: entry.syncID, downloadStart: start) }
                 let state: CourseSyncEntry.State = hasError ? .error : .downloaded(isEmbeddedMediaComplete: true)
                 unownedSelf.setState(
                     selection: .course(entry.id),
@@ -298,6 +310,26 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
             }
             .map { _ in () }
             .eraseToAnyPublisher()
+    }
+
+    /// The new files take the place of the old ones, one by one. What is still old after the download is not part of the course any more.
+    ///
+    /// The old files must not go before the download: it can be cut at any moment, for example when a person opens the app, and then a part
+    /// of the course would be missing without a network until the next one.
+    private func removeReplacedContent(of courseId: CourseSyncID, downloadStart: Date) {
+        let isIncomplete = incompleteCoursesLock.withLock { incompleteCourses.contains(courseId) }
+        guard !isIncomplete else { return }
+        // The phone can correct its clock during the download.
+        let date = downloadStart.addingTimeInterval(-60)
+        for folder in Set(contentInteractors.flatMap { $0.contentFolders(courseId: courseId) }) {
+            FileManager.default.removeFiles(in: folder, olderThan: date)
+        }
+    }
+
+    /// The old content of a course stays if something of the new one did not come. A part that is hidden or deleted is no fault.
+    private func noteFailure(_ error: Error, in courseId: CourseSyncID) {
+        guard !error.isForbidden, !error.isNotFound else { return }
+        _ = incompleteCoursesLock.withLock { incompleteCourses.insert(courseId) }
     }
 
     /// Downloads tab content based on the currently received course entry and tab.
@@ -335,13 +367,13 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
 
         switch entry.tabs[tabIndex].selectionState {
         case .deselected:
-            return interactor.cleanContent(courseId: entry.syncID).eraseToAnyPublisher()
+            return Just(()).eraseToAnyPublisher()
         default:
             return Just(()).eraseToAnyPublisher()
-                .flatMap { interactor.cleanContent(courseId: entry.syncID).eraseToAnyPublisher() }
                 .flatMap { [scheduler] in
                     interactor
                         .getContent(courseId: entry.syncID)
+                        .handleFailure { unownedSelf.noteFailure($0, in: entry.syncID) }
                         .receive(on: scheduler)
                         .updateLoadingState {
                             unownedSelf.setState(
@@ -547,6 +579,7 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
                     .zip()
                     .mapToVoid()
             }
+            .handleFailure { unownedSelf.noteFailure($0, in: entry.syncID) }
             .receive(on: scheduler)
             .replaceEmpty(with: ())
             .updateLoadingState {
@@ -620,6 +653,7 @@ public final class CourseSyncInteractorLive: CourseSyncInteractor {
         }
 
         return interactor.getContent(courseId: entry.syncID)
+            .handleFailure { [weak self] in self?.noteFailure($0, in: entry.syncID) }
             .catch { _ in Just(()).eraseToAnyPublisher() }
             .eraseToAnyPublisher()
     }
@@ -747,6 +781,14 @@ private extension Publisher {
             }
         )
         .eraseToAnyPublisher()
+    }
+
+    func handleFailure(_ handler: @escaping (Self.Failure) -> Void) -> Publishers.HandleEvents<Self> {
+        handleEvents(
+            receiveCompletion: { completion in
+                if case .failure(let error) = completion { handler(error) }
+            }
+        )
     }
 
     func updateDownloadedState(_ stateUpdate: @escaping () -> Void) -> AnyPublisher<Self.Output, Self.Failure> {

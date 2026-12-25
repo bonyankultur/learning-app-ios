@@ -48,15 +48,8 @@ public final class CourseSyncSyllabusInteractorLive: CourseSyncSyllabusInteracto
             .eraseToAnyPublisher()
     }
 
-    public func cleanContent(courseId: CourseSyncID) -> AnyPublisher<Void, Never> {
-        let rootURLAssignmentEvent = assignmentEventHtmlParser.sectionFolder(for: courseId)
-        let rootURLCalendarEvent = calendarEventHtmlParser.sectionFolder(for: courseId)
-        return Publishers.Zip(
-            FileManager.default.removeItemPublisher(at: rootURLAssignmentEvent),
-            FileManager.default.removeItemPublisher(at: rootURLCalendarEvent)
-        )
-        .mapToVoid()
-        .eraseToAnyPublisher()
+    public func contentFolders(courseId: CourseSyncID) -> [URL] {
+        [assignmentEventHtmlParser.sectionFolder(for: courseId), calendarEventHtmlParser.sectionFolder(for: courseId)]
     }
 
     // MARK: - Syllabus Summary

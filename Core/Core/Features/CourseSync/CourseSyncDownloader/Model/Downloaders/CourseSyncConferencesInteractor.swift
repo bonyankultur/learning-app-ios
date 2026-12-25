@@ -45,10 +45,6 @@ public final class CourseSyncConferencesInteractorLive: CourseSyncConferencesInt
             .eraseToAnyPublisher()
     }
 
-    public func cleanContent(courseId: CourseSyncID) -> AnyPublisher<Void, Never> {
-        return Just(()).eraseToAnyPublisher()
-    }
-
     private func fetchColors(env: AppEnvironment) -> AnyPublisher<Void, Error> {
         fetchUseCase(GetCustomColors(), env)
     }

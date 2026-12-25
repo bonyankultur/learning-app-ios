@@ -133,6 +133,79 @@ class CourseSyncInteractorLiveTests: CoreTestCase {
         subscription.cancel()
     }
 
+    // MARK: - Old content
+
+    func test_downloadContent_shouldKeepTheOldContentUntilTheNewOneIsThere() throws {
+        let old = try writeFile("page 1/body.html", age: 24 * 60 * 60)
+        let replaced = try writeFile("page 2/body.html", age: 24 * 60 * 60)
+
+        // WHEN the download runs, and can be cut
+        let (testee, subscription) = downloadPages()
+        // THEN
+        XCTAssertEqual(exists(old), true)
+        XCTAssertEqual(exists(replaced), true)
+
+        // WHEN it is complete
+        let new = try writeFile("page 2/body.html", age: 0)
+        pagesInteractor.publisher.send(())
+        // THEN
+        XCTAssertEqual(entries[0].state, .downloaded)
+        XCTAssertEqual(exists(old), false)
+        XCTAssertEqual(exists(old.deletingLastPathComponent()), false)
+        XCTAssertEqual(exists(new), true)
+        subscription.cancel()
+        testee.cancel()
+    }
+
+    func test_downloadContent_whenPartDoesNotCome_shouldKeepTheOldContent() throws {
+        let old = try writeFile("page 1/body.html", age: 24 * 60 * 60)
+
+        // The first one counts as downloaded for the person, the second one does not.
+        for error in [NSError.instructureError("some error", code: HttpError.unexpected), NSError(domain: "some domain", code: 42)] {
+            pagesInteractor = CourseSyncPagesInteractorMock()
+            let (testee, subscription) = downloadPages()
+            pagesInteractor.publisher.send(completion: .failure(error))
+
+            XCTAssertEqual(exists(old), true)
+            subscription.cancel()
+            testee.cancel()
+        }
+    }
+
+    private var pagesFolder: URL { workingDirectory.appendingPathComponent("pages", isDirectory: true) }
+
+    private func downloadPages() -> (CourseSyncInteractorLive, AnyCancellable) {
+        let testee = CourseSyncInteractorLive(
+            brandThemeInteractor: BrandThemeDownloaderInteractorMock(),
+            contentInteractors: [pagesInteractor],
+            filesInteractor: filesInteractor,
+            modulesInteractor: modulesInteractor,
+            progressWriterInteractor: CourseSyncProgressWriterInteractorLive(),
+            notificationInteractor: CourseSyncNotificationInteractor(progressInteractor: CourseSyncProgressObserverInteractorMock()),
+            courseListInteractor: CourseListInteractorMock(),
+            studioMediaInteractor: CourseSyncStudioMediaInteractorMock(),
+            backgroundActivity: BackgroundActivityMock(),
+            scheduler: .immediate,
+            envResolver: envResolver
+        )
+        pagesInteractor.folders = [pagesFolder]
+        entries[0].tabs[1].selectionState = .selected
+        let subscription = testee.downloadContent(for: entries).sink { [weak self] in self?.entries = $0 }
+        return (testee, subscription)
+    }
+
+    private func writeFile(_ path: String, age: TimeInterval) throws -> URL {
+        let url = pagesFolder.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: Date() - age], ofItemAtPath: url.path)
+        return url
+    }
+
+    private func exists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
+    }
+
     func testFilesLoadingState() {
         let testee = CourseSyncInteractorLive(
             brandThemeInteractor: BrandThemeDownloaderInteractorMock(),
@@ -1098,6 +1171,9 @@ private class CourseSyncDiscussionsInteractorPublisherMock: CourseSyncDiscussion
 private class CourseSyncPagesInteractorMock: CourseSyncPagesInteractor {
     let publisher = PassthroughSubject<Void, Error>()
     let expectation: XCTestExpectation?
+    var folders: [URL] = []
+
+    func contentFolders(courseId _: CourseSyncID) -> [URL] { folders }
 
     init(expectation: XCTestExpectation? = nil) {
         self.expectation = expectation
