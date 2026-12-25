@@ -70,6 +70,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     private var offlineFileInteractor: OfflineFileInteractor?
     private var scheduler: AnySchedulerOf<DispatchQueue>!
     private var imageLoader: ImageLoader?
+    private weak var officeView: UIView?
     private var isFileLocalURLAvailable: Bool { localURL != nil }
     private var isPresentingOfflineModeAlert = false
     public var didFinishLoading: () -> Void = { }
@@ -184,6 +185,11 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
                 self?.shareButton.isHidden = isRestricted
             }
             .store(in: &subscriptions)
+    }
+
+    public override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        officeView?.frame = contentView.bounds
     }
 
     public override func viewWillAppear(_ animated: Bool) {
@@ -662,7 +668,13 @@ extension FileDetailsViewController {
     private func embedOfficeView() {
         let controller = QLPreviewController()
         controller.dataSource = self
-        embed(controller, in: contentView)
+        // Quick Look wants the size of its own content, and with constraints it pressed this screen flat. So it gets a frame.
+        embed(controller, in: contentView) { child, container in
+            child.view.translatesAutoresizingMaskIntoConstraints = true
+            child.view.autoresizingMask = []
+            child.view.frame = container.bounds
+        }
+        officeView = controller.view
         doneLoading()
     }
 
