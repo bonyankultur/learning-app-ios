@@ -20,6 +20,7 @@ import SwiftUI
 
 public struct ComposeMessageView: View, ScreenViewTrackable {
     @ObservedObject private(set) var model: ComposeMessageViewModel
+    @ObservedObject private var families: FamilyReceiversViewModel
     @Environment(\.viewController) private var controller
     @Environment(\.colorScheme) private var colorScheme
     @ScaledMetric private var uiScale: CGFloat = 1
@@ -39,6 +40,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
 
     init(model: ComposeMessageViewModel) {
         self.model = model
+        self.families = model.families
 
         screenViewTrackingParameters = ScreenViewTrackingParameters(
             eventName: "/conversations/compose"
@@ -435,7 +437,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 separator
             }
             subjectView
-            if !model.isIndividualDisabled && !model.isBulkMessagingEnforcedBasedOnStudentAccessRestriction {
+            if !model.families.hasPupils && !model.isIndividualDisabled && !model.isBulkMessagingEnforcedBasedOnStudentAccessRestriction {
                 separator
                 individualView
             }
@@ -480,6 +482,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 if !model.recipients.isEmpty {
                     recipientsView
                         .accessibilitySortPriority(1)
+                    FamilyStatusView(model: families)
                 }
 
                 if model.isCourseVisible {
@@ -529,10 +532,16 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     private var recipientsView: some View {
         WrappingHStack(models: model.recipients) { recipient in
             // Without the search a person who is removed could not come back.
-            RecipientPillView(recipient: recipient, removeDidTap: model.isCourseVisible ? { recipient in
-                model.didRemoveRecipient.accept(recipient)
-            } : nil)
+            RecipientPillView(
+                recipient: recipient,
+                text: model.families.pillText(for: recipient),
+                didTap: model.families.family(of: recipient).map { family in { model.families.openedFamily = family } },
+                removeDidTap: model.isCourseVisible ? { recipient in
+                    model.didRemoveRecipient.accept(recipient)
+                } : nil
+            )
         }
+        .sheet(item: $families.openedFamily) { FamilyNamesView(model: families, family: $0) }
         .readingFrame { frame in
             recipientViewHeight = frame.height
         }

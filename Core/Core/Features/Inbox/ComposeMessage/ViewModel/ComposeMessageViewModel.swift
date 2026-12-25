@@ -57,6 +57,7 @@ final class ComposeMessageViewModel: ObservableObject {
     public let title = String(localized: "[No Subject]", bundle: .core)
     public var sendButtonActive: Bool {
         !recipients.isEmpty
+        && families.isReadyToSend
         // The files of an opened draft are not all in the list yet, and the message must not go out without them.
         && missingFileCount == 0
         && (hasText || !attachments.isEmpty || isForward)
@@ -73,6 +74,8 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private(set) var alwaysShowRecipients: Bool = false
+    /// The guardians who get a teacher's message too.
+    private(set) lazy var families = makeFamilies()
 
     /// False for an answer in a conversation that belongs to no course. An empty row that is locked says nothing, and without a course
     /// there are no other people to choose.
@@ -143,6 +146,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private let recipientInteractor: RecipientInteractor
     private let settingsInteractor: InboxSettingsInteractor
     private let studentAccessInteractor: StudentAccessInteractor
+    private let familyInteractor: FamilyInteractor
     private let avPermissionViewModel: AVPermissionViewModel
     private let scheduler: AnySchedulerOf<DispatchQueue>
     private let kind: MessageDraft.Kind
@@ -194,6 +198,7 @@ final class ComposeMessageViewModel: ObservableObject {
         draftStore: MessageDraftStore? = nil,
         draftWatcher: MessageDraftWatcher = .shared,
         timeUntilSlow: TimeInterval = 10,
+        familyInteractor: FamilyInteractor? = nil,
         playSuccess: @escaping () -> Void = { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     ) {
         self.interactor = interactor
@@ -208,6 +213,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.recipientInteractor = recipientInteractor
         self.settingsInteractor = inboxSettingsInteractor
         self.studentAccessInteractor = studentAccessInteractor
+        self.familyInteractor = familyInteractor ?? FamilyInteractorLive(env: env)
         self.avPermissionViewModel = .init()
         self.env = env
         let sender = env.sessionOfNewPage
@@ -226,7 +232,24 @@ final class ComposeMessageViewModel: ObservableObject {
         setupInputBindings()
         bindSearchRecipients()
         bindStudentAccessRestriction()
+        families.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &subscriptions)
         bindDraft()
+    }
+
+    private func makeFamilies() -> FamilyReceiversViewModel {
+        // An answer stays in its conversation. A forwarded message is a new one.
+        let isAnswer = isAnswer
+        let app = env.app
+        return FamilyReceiversViewModel(
+            interactor: familyInteractor,
+            recipients: selectedRecipients.eraseToAnyPublisher(),
+            context: $selectedContext.map { $0?.context }.eraseToAnyPublisher(),
+            isNeeded: { context in !isAnswer && GuardianRule.includesGuardians(sender: app, context: context) },
+            removedGuardianIDs: draftRecorder?.opened?.removedGuardianIDs ?? [:],
+            scheduler: scheduler
+        )
     }
 
     private func getRecipients() {
@@ -588,7 +611,8 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// A conversation can belong to no course. Canvas needs none for an answer, and if it refuses a message, the person hears it.
     private func messageParameters() -> MessageParameters {
-        let recipientIDs = Array(Set(recipients.flatMap { $0.ids }))
+        let target = families.targets.count == 1 ? families.targets.first : nil
+        let recipientIDs = Array(Set(target?.receiverIDs ?? recipients.flatMap { $0.ids }))
 
         // Canvas refuses a message without a text, also if it has a file, and spaces are no text for it. The button to send is active
         // without a text only for a forwarded message or if there is a file.
@@ -608,7 +632,9 @@ final class ComposeMessageViewModel: ObservableObject {
         /// 1. Sending a message to a group or individuals.
         /// 2. Setting it to true if you are sending a message to more than 100 recipients.
         let isExceedsRecipientsLimit = recipientIDs.count > maxRecipientCount
-        let bulkMessage = isExceedsRecipientsLimit || isBulkMessagingEnforcedBasedOnStudentAccessRestriction || sendIndividual
+        // The guardians and the pupil share one conversation.
+        let isIndividual = isExceedsRecipientsLimit || isBulkMessagingEnforcedBasedOnStudentAccessRestriction || sendIndividual
+        let bulkMessage = target == nil && isIndividual
 
         return MessageParameters(
             subject: subject,
@@ -920,12 +946,7 @@ final class ComposeMessageViewModel: ObservableObject {
         let people = recipientIDs
             .compactMap { id in known.first { $0.ids == [id] } ?? known.first { $0.ids.contains(id) } }
             .reduce(into: [Recipient]()) { if !$0.contains($1) { $0.append($1) } }
-        let names = people.map(\.displayName)
-        let shown = names.prefix(3).joined(separator: ", ")
-        let rest = names.count - 3
-        return rest > 0
-            ? String(localized: "\(shown) and \(rest) more", bundle: .core, comment: "Names of people, and how many others")
-            : ListFormatter.localizedString(from: names)
+        return PeopleNames.text(people.map(\.displayName))
     }
 
     func didReadNotReachedAlert() {
@@ -975,6 +996,7 @@ final class ComposeMessageViewModel: ObservableObject {
         guard let opened = draftRecorder?.opened else { return false }
         return content == opened.content
             && sendIndividual == opened.isIndividual
+            && families.removedGuardianIDs == opened.removedGuardianIDs ?? [:]
             && (missingFileCount > 0 || attachments.map(\.shownName).sorted() == opened.attachments.map(\.name).sorted())
     }
 
@@ -1060,6 +1082,7 @@ final class ComposeMessageViewModel: ObservableObject {
             untouched: untouched,
             signature: insertedSignature,
             isIndividual: sendIndividual,
+            removedGuardianIDs: families.removedGuardianIDs,
             attachments: files.attachments,
             attempts: openAttempts,
             lastSentAt: lastSentAt,

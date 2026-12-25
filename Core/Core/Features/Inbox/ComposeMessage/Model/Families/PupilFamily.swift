@@ -19,7 +19,8 @@
 import Foundation
 
 /// A pupil and the own guardians. A message from a teacher goes to all of them, in a conversation of their own.
-struct PupilFamily: Codable, Equatable {
+struct PupilFamily: Codable, Equatable, Identifiable {
+    var id: [String] { pupil.ids }
     let pupil: Recipient
     var guardians: [Recipient]
     /// Nil if this teacher may not see it.
@@ -45,8 +46,36 @@ struct PupilFamily: Codable, Equatable {
 /// Who gets a message.
 struct FamilyReceivers: Codable, Equatable {
     var families: [PupilFamily]
-    /// Teachers, and guardians who were chosen without their child.
+    var teachers: [Recipient]
+    /// For example a guardian who was chosen without the child. Each one is alone, because they are of different families.
     var others: [Recipient]
+
+    /// One conversation for each of these. Two families are never in the same one.
+    var targets: [MessageTarget] {
+        let families = families.filter(\.canBeReached)
+        if families.isEmpty, others.isEmpty, teachers.isEmpty { return [] }
+
+        var targets = families.map { MessageTarget(name: $0.pupil.displayName, receiverIDs: $0.receiverIDs, isFamily: true) }
+        let teacherIDs = teachers.flatMap(\.ids)
+        if targets.count == 1, others.isEmpty {
+            // The colleague belongs to a talk about one pupil. With many pupils the same message would come many times.
+            targets[0].receiverIDs += teacherIDs
+        } else if !teacherIDs.isEmpty {
+            let name = String(localized: "Teachers", bundle: .core)
+            targets.append(MessageTarget(name: teachers.count == 1 ? teachers[0].displayName : name, receiverIDs: teacherIDs, isFamily: false))
+        }
+        return targets + others.flatMap { other in
+            other.ids.map { MessageTarget(name: other.displayName, receiverIDs: [$0], isFamily: false) }
+        }
+    }
+}
+
+/// The receivers of one conversation.
+struct MessageTarget: Codable, Equatable {
+    /// For the person: who did not get it.
+    let name: String
+    var receiverIDs: [String]
+    let isFamily: Bool
 }
 
 /// The owner's decision, in this one place: a message from a teacher to a pupil goes to the guardians too, whatever the age of the pupil.
