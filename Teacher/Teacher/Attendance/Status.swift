@@ -61,7 +61,7 @@ struct AttendanceMark: Hashable {
         }
     }
 
-    /// The other marks, for a swipe. A long swipe takes the first one: absent, or no mark for a student who is absent by mistake.
+    /// The other marks, for the buttons behind a row. The first one stands at the edge: absent, or no mark for a student who is absent by mistake.
     var swipeOptions: [AttendanceMark] {
         let options: [Attendance?] = switch attendance {
         case .none: [.absent, .late, .present]

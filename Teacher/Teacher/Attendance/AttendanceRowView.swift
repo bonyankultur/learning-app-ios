@@ -63,7 +63,8 @@ struct AttendanceRowView: View {
         .accessibilityValue(Text(accessibilityValue))
         .accessibilityAction { row.didTap() }
         .identifier("Attendance.row.\(row.id)")
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+        // No full swipe: the buttons fill most of the row, so a normal drag would already choose the first one and close the row.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             ForEach(row.mark.swipeOptions, id: \.self) { mark in
                 Button {
                     row.choose(mark)

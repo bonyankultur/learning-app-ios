@@ -110,7 +110,7 @@ class StatusTests: TeacherTestCase {
         XCTAssertEqual(mark.attendance, nil)
     }
 
-    func test_swipeOptions_shouldStartWithTheMarkForALongSwipe() {
+    func test_swipeOptions_shouldStartWithTheMarkAtTheEdge() {
         XCTAssertEqual(AttendanceMark(attendance: nil).swipeOptions.map(\.attendance), [.absent, .late, .present])
         XCTAssertEqual(AttendanceMark(attendance: .present).swipeOptions.map(\.attendance), [.absent, .late, nil])
         XCTAssertEqual(AttendanceMark(attendance: .late).swipeOptions.map(\.attendance), [.absent, .present, nil])
