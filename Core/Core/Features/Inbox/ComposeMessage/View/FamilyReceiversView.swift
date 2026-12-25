@@ -44,9 +44,15 @@ struct FamilyStatusView: View {
                     }
                 }
             case .ready:
-                if let text = model.unreachableText {
-                    Text(text)
-                        .foregroundStyle(Color.textDanger)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let text = model.unreachableText {
+                        Text(text)
+                            .foregroundStyle(Color.textDanger)
+                    }
+                    if let text = model.maybeUnreadText {
+                        Text(text)
+                            .foregroundStyle(Color.textDark)
+                    }
                 }
             }
         }
@@ -73,7 +79,7 @@ struct FamilyNamesView: View {
                                 .font(.regular16)
                                 .foregroundStyle(Color.textDarkest)
                             Spacer()
-                            if family.removal != .notPossible { removeButton(guardian) }
+                            if model.removal(of: guardian, in: family) != .notPossible { removeButton(guardian) }
                         }
                     }
                 } footer: {

@@ -249,6 +249,12 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 VStack(spacing: 0) {
                     propertiesView
                         .disabled(model.isReadOnly)
+                    // Its button must work on a page that is only for reading too.
+                    if families.hasStatus {
+                        FamilyStatusView(model: families)
+                            .padding(.horizontal, defaultHorizontalPaddingValue)
+                            .padding(.vertical, defaultVerticalPaddingValue)
+                    }
                     separator
 
                     bodyView(geometry: geometry)
@@ -520,7 +526,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 if !model.recipients.isEmpty {
                     recipientsView
                         .accessibilitySortPriority(1)
-                    FamilyStatusView(model: families)
                 }
 
                 if model.isCourseVisible {

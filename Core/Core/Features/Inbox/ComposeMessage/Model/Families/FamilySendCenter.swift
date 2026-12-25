@@ -69,7 +69,7 @@ extension FamilySender {
 
     static func textOfSuccess(_ deliveries: [MessageDelivery]) -> String {
         let count = deliveries.filter { $0.target.isFamily }.count
-        return count == 0
+        return count < 2
             ? String(localized: "Message sent", bundle: .core)
             : String(localized: "The message was sent to \(count) students and their guardians", bundle: .core)
     }

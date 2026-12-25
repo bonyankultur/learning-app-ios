@@ -64,6 +64,14 @@ final class FamilySenderTests: CoreTestCase {
         XCTAssertEqual(saved.first?.map(\.state), [.open, .waiting, .waiting])
     }
 
+    func test_send_toAGroup_shouldBelongToItsCourse() {
+        let target = MessageTarget(name: "name 1", receiverIDs: ["1"], isFamily: true, course: .course("42"))
+
+        let deliveries = run([MessageDelivery(target: target)])
+
+        XCTAssertEqual(deliveries.first?.attempt?.parameters.context, .course("42"))
+    }
+
     func test_refusal_shouldNotStopTheOthers() {
         errors = ["2": Self.refusal]
 

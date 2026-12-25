@@ -99,7 +99,7 @@ final class FamilySender {
             return end()
         }
         let earlier = deliveries[index]
-        let parameters = parameters.to(earlier.target.receiverIDs)
+        let parameters = parameters.to(earlier.target.receiverIDs, context: earlier.target.course)
         deliveries[index].startSend(parameters)
         let startedAt = Clock.now
 

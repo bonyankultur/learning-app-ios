@@ -40,6 +40,8 @@ struct GetCoursePeopleRequest: APIRequestable {
     var query: [APIQueryItem] {
         [
             .array("enrollment_type", role.types),
+            // A pupil who is left out here would get the message without the guardians.
+            .array("enrollment_state", ["active", "invited", "inactive", "completed"]),
             .perPage(100)
         ]
     }
@@ -51,14 +53,27 @@ struct APICoursePerson: Codable, Equatable {
 
     let id: ID
     let name: String
-    /// Canvas leaves it out for a person without a login, and also if this teacher may not see it.
+    /// Canvas leaves it out for a person without a login, and also if this teacher may not see it. See `GetLoginRightsRequest`.
     let login_id: String?
     let integration_id: String?
 
     var isMarkedWithoutLogin: Bool { integration_id?.hasPrefix(Self.noLoginMark) == true }
 }
 
-extension [APICoursePerson] {
-    /// The teachers have logins themselves. So if nobody has one here, this teacher may not see them.
-    var showLogins: Bool { contains { $0.login_id != nil } }
+/// Without both rights, this teacher does not see who has no login. An assistant can have only the first one, and then the school's mark is
+/// missing without a word.
+struct GetLoginRightsRequest: APIRequestable {
+    typealias Response = APILoginRights
+
+    let course: Context
+
+    var path: String { "\(course.pathComponent)/permissions" }
+    var query: [APIQueryItem] { [.array("permissions", ["view_user_logins", "read_sis"])] }
+}
+
+struct APILoginRights: Codable, Equatable {
+    let view_user_logins: Bool?
+    let read_sis: Bool?
+
+    var areComplete: Bool { view_user_logins == true && read_sis == true }
 }

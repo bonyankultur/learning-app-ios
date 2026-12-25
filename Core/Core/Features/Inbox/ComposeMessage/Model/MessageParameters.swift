@@ -49,13 +49,15 @@ public struct MessageParameters: Codable, Equatable {
         self.includedMessages = includedMessages
     }
 
-    func to(_ recipientIDs: [String]) -> MessageParameters {
+    /// - parameters:
+    ///   - context: Nil if it stays as it is.
+    func to(_ recipientIDs: [String], context: Context? = nil) -> MessageParameters {
         MessageParameters(
             subject: subject,
             body: body,
             recipientIDs: recipientIDs,
             attachmentIDs: attachmentIDs,
-            context: context,
+            context: context ?? self.context,
             conversationID: conversationID,
             bulkMessage: bulkMessage,
             includedMessages: includedMessages

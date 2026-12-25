@@ -57,7 +57,9 @@ final class GetGuardiansRequestTests: XCTestCase {
         for json in [
             #"{ "data": { "user": null } }"#,
             #"{ "data": { "user": { "recipientsObservers": null } } }"#,
-            #"{ "errors": [{ "message": "some error" }] }"#
+            #"{ "errors": [{ "message": "some error" }] }"#,
+            // More pages, but no way to them
+            #"{ "data": { "user": { "recipientsObservers": { "nodes": [], "pageInfo": { "endCursor": null, "hasNextPage": true } } } } }"#
         ] {
             XCTAssertThrowsError(try JSONDecoder().decode(APIGuardiansResponse.self, from: Data(json.utf8)), json)
         }

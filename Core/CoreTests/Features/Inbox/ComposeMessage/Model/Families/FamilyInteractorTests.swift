@@ -84,6 +84,18 @@ final class FamilyInteractorTests: CoreTestCase {
         XCTAssertEqual(receivers.targets.map(\.isFamily), [true, true, false, false, false])
     }
 
+    func test_targets_whenAPersonIsChosenTwoTimes_shouldHaveThemOnce() {
+        let receivers = makeReceivers(
+            for: [
+                makeRecipient("1"), makeRecipient("2"), makeRecipient("5"), Recipient(ids: ["5", "6"], name: "all guardians", avatarURL: nil),
+                testData.teacher, Recipient(ids: ["9"], name: "all teachers", avatarURL: nil)
+            ],
+            guardians: []
+        )
+
+        XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["1"], ["9"], ["5"], ["6"]])
+    }
+
     func test_targets_shouldLeaveOutWhomNobodyCanReach() {
         // The second pupil has no login and no guardian
         var receivers = makeReceivers(for: [makeRecipient("1"), makeRecipient("2")], guardians: [])
@@ -131,9 +143,9 @@ final class FamilyInteractorTests: CoreTestCase {
 
     // MARK: - Rule
 
-    func test_rule_shouldBeOnlyForTeachersInACourse() {
+    func test_rule_shouldBeOnlyForTeachers() {
         XCTAssertEqual(GuardianRule.includesGuardians(sender: .teacher, context: .course("42")), true)
-        XCTAssertEqual(GuardianRule.includesGuardians(sender: .teacher, context: .group("42")), false)
+        XCTAssertEqual(GuardianRule.includesGuardians(sender: .teacher, context: .group("42")), true)
         XCTAssertEqual(GuardianRule.includesGuardians(sender: .teacher, context: nil), false)
         XCTAssertEqual(GuardianRule.includesGuardians(sender: .student, context: .course("42")), false)
         XCTAssertEqual(GuardianRule.includesGuardians(sender: .parent, context: .course("42")), false)
@@ -144,6 +156,7 @@ final class FamilyInteractorTests: CoreTestCase {
     func test_live_shouldAskOnlyForTheChosenPupils() {
         api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), value: [testData.pupil1, testData.pupil2])
         api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: [])
+        api.mock(GetLoginRightsRequest(course: testData.course), value: .init(view_user_logins: true, read_sis: true))
         api.mock(
             GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["2"]),
             value: makeResponse([makeGuardian("4", of: ["2"])])
@@ -157,12 +170,68 @@ final class FamilyInteractorTests: CoreTestCase {
     func test_live_whenTheGuardiansCannotBeRead_shouldFail() {
         api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), value: [testData.pupil1])
         api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: [])
+        api.mock(GetLoginRightsRequest(course: testData.course), value: .init(view_user_logins: true, read_sis: true))
         api.mock(
             GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["1"]),
             error: URLError(.timedOut)
         )
 
         XCTAssertFailure(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient("1")], in: testData.course))
+    }
+
+    func test_live_inAGroup_shouldFindTheGuardiansInItsCourse() {
+        api.mock(GetGroupRequest(id: "7"), value: .make(id: "7", course_id: "42"))
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), value: [testData.pupil1])
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: [])
+        api.mock(GetLoginRightsRequest(course: testData.course), value: .init(view_user_logins: true, read_sis: true))
+        api.mock(
+            GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["1"]),
+            value: makeResponse([makeGuardian("4", of: ["1"])])
+        )
+
+        XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient("1")], in: .group("7"))) { receivers in
+            XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["1", "4"]])
+            // Canvas would leave the guardian out of a message in the group
+            XCTAssertEqual(receivers.targets.map(\.course), [self.testData.course])
+        }
+    }
+
+    func test_live_inAGroupWithoutACourse_shouldLeaveTheMessageAsItIs() {
+        api.mock(GetGroupRequest(id: "7"), value: .make(id: "7", course_id: nil))
+        let recipients = [makeRecipient("1")]
+
+        XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: recipients, in: .group("7"))) { receivers in
+            XCTAssertEqual(receivers, FamilyReceivers(families: [], teachers: [], others: recipients))
+        }
+    }
+
+    func test_live_whenAGuardianBelongsToNobodyOfThem_shouldFail() {
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), value: [testData.pupil1])
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: [])
+        api.mock(GetLoginRightsRequest(course: testData.course), value: .init(view_user_logins: true, read_sis: true))
+        api.mock(
+            GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["1"]),
+            value: makeResponse([makeGuardian("4", of: ["1"]), makeGuardian("5", of: ["7"])])
+        )
+
+        XCTAssertFailure(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient("1")], in: testData.course))
+    }
+
+    func test_live_whenNobodyIsAPupil_shouldNotAskTheServer() {
+        SearchRecipient.save(.make(id: "4", common_courses: ["42": ["ObserverEnrollment"]]), filter: "", in: databaseClient)
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), error: URLError(.timedOut))
+        let recipients = [makeRecipient("4")]
+
+        XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: recipients, in: testData.course)) { receivers in
+            XCTAssertEqual(receivers, FamilyReceivers(families: [], teachers: [], others: recipients))
+        }
+    }
+
+    func test_live_whenARoleIsNotKnown_shouldAskTheServer() {
+        SearchRecipient.save(.make(id: "4", common_courses: [:]), filter: "", in: databaseClient)
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), error: URLError(.timedOut))
+
+        XCTAssertFailure(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient("4")], in: testData.course))
     }
 
     // MARK: - Private helpers
