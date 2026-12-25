@@ -59,6 +59,9 @@ final class AttendanceViewModelTests: TeacherTestCase {
     }
 
     override func tearDown() {
+        // A mark waits one second before it goes to the server, also when the screen is gone. Without this, the mark of
+        // one test goes out in a later test, fails there and is counted as an error of that test.
+        testee.rows.forEach { $0.timer?.invalidate() }
         testee = nil
         session = nil
         haptics = nil
@@ -494,7 +497,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         testee.sendWaitingMarks()
         drainMainQueue()
 
-        XCTAssertEqual(receiver.errors.count, 1)
+        XCTAssertEqual(receiver.errors.map { $0.fields["step"] }, ["attendance mark"])
         assertLastError(step: "attendance mark", code: "HTTP 500", source: "AttendanceRowViewModel")
     }
 
@@ -505,7 +508,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         testee.markRestAsPresent()
         drainMainQueue()
 
-        XCTAssertEqual(receiver.errors.count, 1)
+        XCTAssertEqual(receiver.errors.map { $0.fields["step"] }, ["attendance rest"])
         assertLastError(step: "attendance rest", code: "HTTP 500", source: "AttendanceViewModel")
     }
 
