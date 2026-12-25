@@ -84,10 +84,11 @@ class FileSubmissionBackgroundTerminationHandlerTests: CoreTestCase {
         let submission: FileSubmission = databaseClient.insert()
         submission.courseID = "testCourseID"
         submission.assignmentID = "testAssignmentID"
+        submission.assignmentName = "some assignmentName"
         let item: FileUploadItem = databaseClient.insert()
         item.fileSubmission = submission
-        let title = NSString.localizedUserNotificationString(forKey: "Assignment submission failed!", arguments: nil)
-        let body = NSString.localizedUserNotificationString(forKey: "Something went wrong with an assignment submission.", arguments: nil)
+        let title = "Not handed in"
+        let body = "some assignmentName. Open the app and try again."
 
         // MARK: - WHEN
         testee.handleTermination(fileUploadItemID: item.objectID)
@@ -107,11 +108,12 @@ class FileSubmissionBackgroundTerminationHandlerTests: CoreTestCase {
         let submission: FileSubmission = databaseClient.insert()
         submission.courseID = "testCourseID"
         submission.assignmentID = "testAssignmentID"
+        submission.assignmentName = "some assignmentName"
         let item: FileUploadItem = databaseClient.insert()
         item.fileSubmission = submission
         item.apiID = "testID"
-        let title = NSString.localizedUserNotificationString(forKey: "Assignment submission failed!", arguments: nil)
-        let body = NSString.localizedUserNotificationString(forKey: "Something went wrong with an assignment submission.", arguments: nil)
+        let title = "Not handed in"
+        let body = "some assignmentName. Open the app and try again."
 
         // MARK: - WHEN
         testee.handleTermination(fileUploadItemID: item.objectID)
@@ -131,6 +133,7 @@ class FileSubmissionBackgroundTerminationHandlerTests: CoreTestCase {
         let submission: FileSubmission = databaseClient.insert()
         submission.courseID = "testCourseID"
         submission.assignmentID = "testAssignmentID"
+        submission.assignmentName = "some assignmentName"
         submission.isSubmitted = true
         let item: FileUploadItem = databaseClient.insert()
         item.fileSubmission = submission

@@ -50,7 +50,8 @@ public class SubmissionCompletedNotificationsSender {
                 NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)
                 localNotifications.sendCompletedNotification(
                     courseID: courseID,
-                    assignmentID: assignmentID
+                    assignmentID: assignmentID,
+                    assignmentName: submission.assignmentName
                 )
             }
         }
@@ -64,7 +65,8 @@ public class SubmissionCompletedNotificationsSender {
 
             localNotifications.sendFailedNotification(
                 courseID: submission.courseID,
-                assignmentID: submission.assignmentID
+                assignmentID: submission.assignmentID,
+                assignmentName: submission.assignmentName
             )
         }
     }

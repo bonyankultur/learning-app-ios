@@ -210,6 +210,9 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
 
     func applicationWillEnterForeground(_: UIApplication) {
         BackgroundVideoPlayer.shared.reconnect()
+        PushNotificationsInteractor.shared.applicationDidComeToFront {
+            UIApplication.shared.registerForPushNotifications()
+        }
     }
 
     func application(_: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
@@ -500,13 +503,14 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(
         _: UNUserNotificationCenter,
-        willPresent _: UNNotification,
+        willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         guard environment.app != .horizon else {
             return
         }
-        completionHandler([.banner, .sound])
+        // The system asks this only while the app is open in front.
+        completionHandler(LocalNotificationsInteractor.isAboutHandIn(notification.request) ? [] : [.banner, .sound])
     }
 
     func userNotificationCenter(

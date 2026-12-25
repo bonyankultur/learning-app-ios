@@ -34,6 +34,9 @@ public class PushNotificationsInteractor {
     private var deviceToken: Data?
     private var loginSession: LoginSession?
     private var api: API?
+    /// True when the server knows this phone and its choices for the person who is logged in.
+    private var isRegistered = false
+    private var lastTry: Date?
 
     init(
         notificationCenter: UserNotificationCenterProtocol,
@@ -61,6 +64,20 @@ public class PushNotificationsInteractor {
 
         self.deviceToken = deviceToken
         subscribeToCanvasPushNotificationsIfNecessary()
+    }
+
+    /// The registration can fail without the person's fault, for example without a network. It is tried again here, at most once a minute.
+    /// - parameters:
+    ///   - register: Asks the system for the phone's address, if it is not known yet. This also helps a person who has just allowed notices in the settings.
+    public func applicationDidComeToFront(register: () -> Void) {
+        guard SchoolLogin.current?.hasPush == true, loginSession != nil, !isRegistered else { return }
+        if let lastTry, Clock.now.timeIntervalSince(lastTry) < 60 { return }
+        if deviceToken == nil {
+            lastTry = Clock.now
+            register()
+        } else {
+            subscribeToCanvasPushNotificationsIfNecessary()
+        }
     }
 
     public func userDidLogin(
@@ -93,6 +110,7 @@ public class PushNotificationsInteractor {
             // The next person on this phone must not read the notices of the one who has logged out.
             notificationCenter.removeAllDeliveredNotifications()
         }
+        isRegistered = false
         guard let deviceToken, let api else {
             return
         }
@@ -109,7 +127,15 @@ public class PushNotificationsInteractor {
             return
         }
 
+        isRegistered = false
+        lastTry = Clock.now
         createPushChannel(deviceToken: deviceToken, api: api)
+    }
+
+    /// An answer can come late, when another person has logged in or the phone has a new address. It then says nothing about them.
+    private func registrationDidSucceed(deviceToken: Data, api: API) {
+        guard self.deviceToken == deviceToken, let loginSession, loginSession == api.loginSession else { return }
+        isRegistered = true
     }
 
     private func createPushChannel(
@@ -129,7 +155,7 @@ public class PushNotificationsInteractor {
                 } else if error.isPushNotConfigured {
                     return
                 } else {
-                    // The person can do nothing about this, so it is not shown. The app tries again at its next start.
+                    // The person can do nothing about this, so it is not shown. The app tries again when it comes to the front.
                     return self.logger.error(error?.localizedDescription ?? "No push channel")
                 }
             }
@@ -137,15 +163,18 @@ public class PushNotificationsInteractor {
                 PushNoticeOwner.remember(channel: channelID, of: session)
             }
             api.makeRequest(GetNotificationDefaultsFlagRequest()) { data, _, error in
-                guard data == nil || error != nil else { return } // already set up defaults
-                self.setPushChannelDefaults(api, channelID: channelID)
+                guard data == nil || error != nil else { // already set up defaults
+                    return self.registrationDidSucceed(deviceToken: deviceToken, api: api)
+                }
+                self.setPushChannelDefaults(api, channelID: channelID, deviceToken: deviceToken)
             }
         }
     }
 
     private func setPushChannelDefaults(
         _ api: API,
-        channelID: String
+        channelID: String,
+        deviceToken: Data
     ) {
         api.makeRequest(GetNotificationPreferencesRequest(channelID: channelID)) { response, _, error in
             if let error = error {
@@ -159,6 +188,7 @@ public class PushNotificationsInteractor {
             let req = PutNotificationPreferencesRequest(channelID: channelID, notifications: notifications, frequency: .immediately)
             api.makeRequest(req) { _, _, error in
                 if let error = error { return self.logger.error(error.localizedDescription) }
+                self.registrationDidSucceed(deviceToken: deviceToken, api: api)
                 api.makeRequest(PutNotificationDefaultsFlagRequest()) { _, _, error in
                     if let error = error { self.logger.error(error.localizedDescription) }
                 }

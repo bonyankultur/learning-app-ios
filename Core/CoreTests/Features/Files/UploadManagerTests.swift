@@ -166,6 +166,8 @@ class UploadManagerTests: CoreTestCase {
         let task2 = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
         task2.taskID = "2"
         mockSubmission(courseID: "1", assignmentID: "2", fileIDs: ["1", "2"], taskID: "3")
+        Assignment.make(from: .make(id: "2", name: "some assignmentName"))
+        try databaseClient.save()
 
         let one = try manager.add(url: oneURL, batchID: "assignment-2")
         one.taskID = "1"
@@ -187,8 +189,8 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(store.count, 0)
         let notification = notificationCenter.requests.last
         XCTAssertNotNil(notification)
-        XCTAssertEqual(notification?.content.title, "Assignment submitted!")
-        XCTAssertEqual(notification?.content.body, "Your files were uploaded and the assignment was submitted successfully.")
+        XCTAssertEqual(notification?.content.title, "Handed in")
+        XCTAssertEqual(notification?.content.body, "some assignmentName")
         XCTAssertEqual(notification?.routeURL?.absoluteString, "/courses/1/assignments/2")
         XCTAssertTrue(fileManager.fileExists(atPath: oneURL.path))
         XCTAssertTrue(fileManager.fileExists(atPath: twoURL.path))
@@ -206,8 +208,8 @@ class UploadManagerTests: CoreTestCase {
         manager.urlSession(manager.backgroundSession, task: task, didCompleteWithError: NSError.instructureError("invalid request"))
         let notification = notificationCenter.requests.last
         XCTAssertNotNil(notification)
-        XCTAssertEqual(notification?.content.title, "Assignment submission failed!")
-        XCTAssertEqual(notification?.content.body, "Something went wrong with an assignment submission.")
+        XCTAssertEqual(notification?.content.title, "Not handed in")
+        XCTAssertEqual(notification?.content.body, "Open the app and try again.")
         XCTAssertEqual(notification?.routeURL?.absoluteString, "/courses/1/assignments/2")
     }
 
@@ -215,8 +217,8 @@ class UploadManagerTests: CoreTestCase {
         manager.localNotifications.sendFailedNotification()
         let notification = notificationCenter.requests.last
         XCTAssertNotNil(notification)
-        XCTAssertEqual(notification?.content.title, "Failed to send files!")
-        XCTAssertEqual(notification?.content.body, "Something went wrong with uploading files.")
+        XCTAssertEqual(notification?.content.title, "The file was not sent")
+        XCTAssertEqual(notification?.content.body, "Open the app and try again.")
     }
 
     func testCancelBatchID() throws {

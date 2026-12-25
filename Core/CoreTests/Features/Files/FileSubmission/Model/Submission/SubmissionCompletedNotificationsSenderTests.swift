@@ -36,6 +36,7 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
         let submission: FileSubmission = databaseClient.insert()
         submission.courseID = courseID
         submission.assignmentID = assignmentID
+        submission.assignmentName = "some assignmentName"
 
         // MARK: - WHEN
 
@@ -51,14 +52,8 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
         // MARK: - THEN
 
         let content = UNMutableNotificationContent()
-        let contentTitle = NSString.localizedUserNotificationString(
-            forKey: "Assignment submitted!",
-            arguments: nil
-        )
-        let contentBody = NSString.localizedUserNotificationString(
-            forKey: "Your files were uploaded and the assignment was submitted successfully.",
-            arguments: nil
-        )
+        let contentTitle = "Handed in"
+        let contentBody = "some assignmentName"
         content.title = contentTitle
         content.body = contentBody
 
@@ -91,6 +86,7 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
         let submission: FileSubmission = databaseClient.insert()
         submission.courseID = courseID
         submission.assignmentID = assignmentID
+        submission.assignmentName = "some assignmentName"
 
         // MARK: - WHEN
 
@@ -99,14 +95,8 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
         // MARK: - THEN
 
         let content = UNMutableNotificationContent()
-        let contentTitle = NSString.localizedUserNotificationString(
-            forKey: "Assignment submission failed!",
-            arguments: nil
-        )
-        let contentBody = NSString.localizedUserNotificationString(
-            forKey: "Something went wrong with an assignment submission.",
-            arguments: nil
-        )
+        let contentTitle = "Not handed in"
+        let contentBody = "some assignmentName. Open the app and try again."
         content.title = contentTitle
         content.body = contentBody
 

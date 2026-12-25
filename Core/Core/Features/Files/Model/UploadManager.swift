@@ -411,7 +411,11 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                 )
 
                                 self.submissionRetrialState.report(.succeeded)
-                                self.localNotifications.sendCompletedNotification(courseID: courseID, assignmentID: assignmentID)
+                                self.localNotifications.sendCompletedNotification(
+                                    courseID: courseID,
+                                    assignmentID: assignmentID,
+                                    assignmentName: self.assignmentName(id: assignmentID)
+                                )
                             }
                         }
                         .store(in: &subscriptions)
@@ -454,6 +458,15 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         return file
     }
 
+    /// Files are in the database of all accounts, and assignments in the one of this account. Nil if the system has started the app only for the upload.
+    private func assignmentName(id: String) -> String? {
+        let context = environment.database.newBackgroundContext()
+        return context.performAndWait {
+            let assignment: Assignment? = context.first(where: #keyPath(Assignment.id), equals: id)
+            return assignment?.name
+        }
+    }
+
     public func complete(file: File, error: Error?) {
         Logger.shared.log()
         if let error = error {
@@ -473,7 +486,11 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             if let error {
                 didUploadFile.send(.failure(error))
                 if case let .submission(courseID, assignmentID, _, _)? = file.context {
-                    localNotifications.sendFailedNotification(courseID: courseID, assignmentID: assignmentID)
+                    localNotifications.sendFailedNotification(
+                        courseID: courseID,
+                        assignmentID: assignmentID,
+                        assignmentName: assignmentName(id: assignmentID)
+                    )
                 } else {
                     localNotifications.sendFailedNotification()
                 }

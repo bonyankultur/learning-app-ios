@@ -28,27 +28,49 @@ public class LocalNotificationsInteractor {
         self.notificationCenter = notificationCenter
     }
 
-    func sendFailedNotification(courseID: String, assignmentID: String) {
-        let identifier = "failed-submission-\(courseID)-\(assignmentID)"
-        let route = "/courses/\(courseID)/assignments/\(assignmentID)"
-        let title = NSString.localizedUserNotificationString(forKey: "Assignment submission failed!", arguments: nil)
-        let body = NSString.localizedUserNotificationString(forKey: "Something went wrong with an assignment submission.", arguments: nil)
-        return notify(identifier: identifier, title: title, body: body, route: route)
+    // MARK: - Hand-in
+
+    private static let handedInPrefix = "completed-submission-"
+    private static let notHandedInPrefix = "failed-submission-"
+
+    /// The app shows by itself what happened to a hand-in, so the notice is only for a person who has left the app or locked the phone.
+    public static func isAboutHandIn(_ request: UNNotificationRequest) -> Bool {
+        [handedInPrefix, notHandedInPrefix].contains { request.identifier.hasPrefix($0) }
     }
 
-    func sendCompletedNotification(courseID: String, assignmentID: String) {
-        let identifier = "completed-submission-\(courseID)-\(assignmentID)"
-        let route = "/courses/\(courseID)/assignments/\(assignmentID)"
-        let title = NSString.localizedUserNotificationString(forKey: "Assignment submitted!", arguments: nil)
-        let body = NSString.localizedUserNotificationString(forKey: "Your files were uploaded and the assignment was submitted successfully.", arguments: nil)
-        return notify(identifier: identifier, title: title, body: body, route: route)
+    // The texts come from this framework and not through `localizedUserNotificationString`. That one looks only in the app's
+    // own bundle, and in the bundle of the extension that hands in, so our words were never found and the text stayed English.
+
+    func sendFailedNotification(courseID: String, assignmentID: String, assignmentName: String?) {
+        let tryAgain = String(localized: "Open the app and try again.", bundle: .core)
+        notify(
+            identifier: Self.notHandedInPrefix + "\(courseID)-\(assignmentID)",
+            title: String(localized: "Not handed in", bundle: .core),
+            body: [assignmentName?.nilIfEmpty?.asSentence, tryAgain].compactMap { $0 }.joined(separator: " "),
+            route: "/courses/\(courseID)/assignments/\(assignmentID)"
+        )
     }
 
+    func sendCompletedNotification(courseID: String, assignmentID: String, assignmentName: String?) {
+        notify(
+            identifier: Self.handedInPrefix + "\(courseID)-\(assignmentID)",
+            title: String(localized: "Handed in", bundle: .core),
+            body: assignmentName?.nilIfEmpty ?? String(localized: "Your assignment is handed in.", bundle: .core),
+            route: "/courses/\(courseID)/assignments/\(assignmentID)"
+        )
+    }
+
+    /// For a file that belongs to no assignment, for example in a message.
     func sendFailedNotification() {
-        let title = NSString.localizedUserNotificationString(forKey: "Failed to send files!", arguments: nil)
-        let body = NSString.localizedUserNotificationString(forKey: "Something went wrong with uploading files.", arguments: nil)
-        return notify(identifier: "upload-manager", title: title, body: body, route: nil)
+        notify(
+            identifier: "upload-manager",
+            title: String(localized: "The file was not sent", bundle: .core),
+            body: String(localized: "Open the app and try again.", bundle: .core),
+            route: nil
+        )
     }
+
+    // MARK: - Offline
 
     func sendOfflineSyncCompletedSuccessfullyNotification(syncedItemsCount: Int) -> Future<Void, Error> {
         let title = String(localized: "Offline Content Sync Success", bundle: .core)
@@ -127,6 +149,14 @@ public class LocalNotificationsInteractor {
                 }
             }
         }
+    }
+}
+
+private extension String {
+
+    /// A name such as "What did you learn?" gets no full stop after it.
+    var asSentence: String {
+        last.map { ".!?…".contains($0) } == true ? self : self + "."
     }
 }
 

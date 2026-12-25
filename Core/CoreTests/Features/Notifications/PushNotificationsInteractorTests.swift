@@ -180,4 +180,86 @@ class PushNotificationsInteractorTests: CoreTestCase {
         // THEN
         wait(for: [postsPushNotificationRequest, postsNewPushNotificationRequest])
     }
+
+    // MARK: - Try again
+
+    func test_applicationDidComeToFront_whenRegistrationFailed_shouldTryAgainAtMostOnceAMinute() {
+        setUpSchoolWithPush()
+        let start = Date.make(year: 2025, month: 9, day: 15)
+        var tries = 0
+        var answer: (APICommunicationChannel?, URLResponse?, Error?) = (nil, nil, NSError.instructureError("some error"))
+        api.mock(PostCommunicationChannelRequest(pushToken: deviceToken)) { _ in
+            tries += 1
+            return answer
+        }
+        api.mock(GetNotificationDefaultsFlagRequest(), value: .init(data: "true"))
+
+        Clock.mockNow(start)
+        pushNotificationsInteractor.userDidLogin(api: api)
+        pushNotificationsInteractor.applicationDidRegisterForPushNotifications(deviceToken: deviceToken)
+        XCTAssertEqual(tries, 1)
+
+        // WHEN less than a minute has passed
+        Clock.mockNow(start.addingTimeInterval(59))
+        pushNotificationsInteractor.applicationDidComeToFront { XCTFail("the address is known") }
+        // THEN
+        XCTAssertEqual(tries, 1)
+
+        // WHEN a minute has passed, and the server answers again
+        answer = (.make(id: ID(rawValue: pushChannelId)), nil, nil)
+        Clock.mockNow(start.addingTimeInterval(60))
+        pushNotificationsInteractor.applicationDidComeToFront { XCTFail("the address is known") }
+        // THEN
+        XCTAssertEqual(tries, 2)
+
+        // WHEN the phone is registered
+        Clock.mockNow(start.addingTimeInterval(600))
+        pushNotificationsInteractor.applicationDidComeToFront { XCTFail("the address is known") }
+        // THEN
+        XCTAssertEqual(tries, 2)
+    }
+
+    func test_applicationDidComeToFront_whenPhoneHasNoAddress_shouldAskSystemAtMostOnceAMinute() {
+        setUpSchoolWithPush()
+        let start = Date.make(year: 2025, month: 9, day: 15)
+        var requests = 0
+        Clock.mockNow(start)
+
+        // WHEN nobody is logged in
+        pushNotificationsInteractor.applicationDidComeToFront { requests += 1 }
+        // THEN
+        XCTAssertEqual(requests, 0)
+
+        // WHEN somebody is logged in
+        pushNotificationsInteractor.userDidLogin(api: api)
+        pushNotificationsInteractor.applicationDidComeToFront { requests += 1 }
+        pushNotificationsInteractor.applicationDidComeToFront { requests += 1 }
+        // THEN
+        XCTAssertEqual(requests, 1)
+
+        // WHEN a minute has passed
+        Clock.mockNow(start.addingTimeInterval(60))
+        pushNotificationsInteractor.applicationDidComeToFront { requests += 1 }
+        // THEN
+        XCTAssertEqual(requests, 2)
+    }
+
+    func test_applicationDidComeToFront_whenAppIsNotSignedForPush_shouldDoNothing() {
+        pushNotificationsInteractor.userDidLogin(api: api)
+
+        pushNotificationsInteractor.applicationDidComeToFront { XCTFail("no push in this app") }
+    }
+
+    // MARK: - Private helpers
+
+    private func setUpSchoolWithPush() {
+        UserDefaults.standard.set(
+            ["host": "some.domain.com", "clientID": "some id", "clientSecret": "some secret", "push": true],
+            forKey: SchoolLogin.key
+        )
+        addTeardownBlock {
+            UserDefaults.standard.removeObject(forKey: SchoolLogin.key)
+            Clock.reset()
+        }
+    }
 }
