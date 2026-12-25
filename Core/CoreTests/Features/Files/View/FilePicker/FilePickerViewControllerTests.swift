@@ -262,6 +262,17 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Dismiss")
     }
 
+    func test_buttonsOfFailedWork_shouldHaveTheSameHeight() throws {
+        try showFailedFile(error: "some error")
+
+        let buttons = controller.toolbarItems?.compactMap { $0.customView as? UIButton } ?? []
+        let heights = buttons.map { $0.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).height }
+
+        XCTAssertEqual(buttons.map(\.accessibilityIdentifier), ["FilePicker.cancelButton", "FilePicker.retryButton"])
+        XCTAssertEqual(heights.first, heights.last)
+        XCTAssertGreaterThanOrEqual(heights.first ?? 0, 44)
+    }
+
     func test_removeButton_shouldShowOnlyBesideOneOfSeveralFailedFiles() throws {
         try showFailedFile(error: "some error")
         XCTAssertEqual(cell?.removeButton.isHidden, true)
