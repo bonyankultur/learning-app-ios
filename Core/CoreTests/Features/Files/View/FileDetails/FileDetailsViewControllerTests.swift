@@ -258,6 +258,36 @@ class FileDetailsViewControllerTests: CoreTestCase {
         XCTAssert(router.presented is UIActivityViewController)
     }
 
+    func test_share_shouldGiveACopyWithTheNameOfThePersonAndRemoveIt() throws {
+        SharedFile.removeAll()
+        mock(APIFile.make(display_name: "some name.txt", filename: "some_name.txt", contentType: "text/plain", mime_class: "file"))
+        controller.view.layoutIfNeeded()
+
+        _ = controller.shareButton.target?.perform(controller.shareButton.action, with: controller.shareButton)
+        let sheet = try XCTUnwrap(router.presented as? UIActivityViewController)
+
+        // WHEN the person chooses an app
+        // THEN
+        XCTAssertEqual(sharedFileNames, ["some name.txt"])
+        XCTAssertEqual(controller.localURL?.lastPathComponent, "some_name.txt")
+
+        // WHEN the person goes back from that app
+        sheet.completionWithItemsHandler?(.mail, false, nil, nil)
+        // THEN
+        XCTAssertEqual(sharedFileNames, ["some name.txt"])
+
+        // WHEN the person closes the sheet
+        sheet.completionWithItemsHandler?(nil, false, nil, nil)
+        // THEN
+        XCTAssertEqual(sharedFileNames, [])
+        XCTAssertEqual(try FileManager.default.fileExists(atPath: XCTUnwrap(controller.localURL).path), true)
+    }
+
+    private var sharedFileNames: [String] {
+        let folders = try? FileManager.default.contentsOfDirectory(at: SharedFile.allCopies, includingPropertiesForKeys: nil)
+        return (folders ?? []).flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.path)) ?? [] }
+    }
+
     func test_shareButtonHidden_whenRestricted() {
         controller.view.layoutIfNeeded()
 

@@ -74,6 +74,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         if testing { setupDebugCrashLogging() }
         Analytics.shared.handler = analyticsHandler
         CacheManager.resetAppIfNecessary()
+        SharedFile.removeAll()
 
         #if DEBUG
         UITestHelpers.setup(self)

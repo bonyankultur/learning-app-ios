@@ -394,7 +394,12 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     @IBAction func share(_ sender: UIBarButtonItem) {
         guard offlineFileInteractor?.isOffline == false else { return UIAlertController.showItemNotAvailableInOfflineAlert() }
         guard let url = localURL else { return }
-        let controller = CoreActivityViewController(activityItems: [url], applicationActivities: nil)
+        let copy = files.first.flatMap { try? SharedFile(copying: url, name: $0.shownName) }
+        let controller = CoreActivityViewController(activityItems: [copy?.url ?? url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { activity, isCompleted, _, _ in
+            // After a cancelled activity the person is back at the choice of apps, and the next one needs the copy.
+            if isCompleted || activity == nil { copy?.remove() }
+        }
         controller.popoverPresentationController?.barButtonItem = sender
         env.router.show(controller, from: self, options: .modal())
     }
