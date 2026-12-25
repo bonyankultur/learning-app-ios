@@ -37,16 +37,29 @@ public struct UnsentComment: Equatable {
     public let attempt: Int?
     /// The comment has arrived, but the server has left these files out. Empty if the comment itself is missing.
     public let missingFileNames: [String]
+    public let fileCount: Int
+    /// The server does not take a file of this size, so there is no button to try again.
+    let isTooLarge: Bool
 
-    public init(batchID: String, attempt: Int?, missingFileNames: [String] = []) {
+    public init(batchID: String, attempt: Int?, missingFileNames: [String] = [], fileCount: Int = 1, isTooLarge: Bool = false) {
         self.batchID = batchID
         self.attempt = attempt
         self.missingFileNames = missingFileNames
+        self.fileCount = fileCount
+        self.isTooLarge = isTooLarge
     }
 
-    var text: String {
+    var canBeSentAgain: Bool { !isTooLarge }
+
+    public var text: String {
+        isTooLarge ? "\(whatFailed) \(KeptReason.tooLarge.text)" : whatFailed
+    }
+
+    private var whatFailed: String {
         let names = missingFileNames.joined(separator: ", ")
         switch missingFileNames.count {
+        case 0 where fileCount > 1:
+            return String.localizedStringWithFormat(String(localized: "A comment with %lld files was not sent.", bundle: .core), fileCount)
         case 0: return Self.title
         case 1: return String.localizedStringWithFormat(String(localized: "One file was not included: %@.", bundle: .core), names)
         default:
@@ -99,14 +112,27 @@ extension UploadManager {
                       !comments.contains(where: { $0.batchID == batchID })
                 else { continue }
                 let names = missingFiles[batchID]?.map(\.nameOnPhone) ?? []
-                comments.append(UnsentComment(batchID: batchID, attempt: attempt, missingFileNames: names))
+                let filesOfComment = files.filter { $0.batchID == batchID }
+                comments.append(UnsentComment(
+                    batchID: batchID,
+                    attempt: attempt,
+                    missingFileNames: names,
+                    fileCount: filesOfComment.count,
+                    isTooLarge: filesOfComment.contains { KeptReason(uploadError: $0.uploadError) == .tooLarge }
+                ))
             }
             return comments
         }
     }
 
+    /// The row on the page for a comment that has just failed. It says what happened and has the button to try again, so the page shows
+    /// nothing more. Nil if nothing of the comment waits on the phone.
+    public func unsentComment(batchID: String, courseID: String, assignmentID: String, userID: String) -> UnsentComment? {
+        unsentComments(courseID: courseID, assignmentID: assignmentID, userID: userID).first { $0.batchID == batchID }
+    }
+
     func markCommentAsUnsent(batchID: String, error: Error?, isStoppedByLogin: Bool = false) {
-        let message = error?.localizedDescription ?? String(localized: "There was an unexpected error. Please try again.", bundle: .core)
+        let message = error?.textForPerson ?? String(localized: "There was an unexpected error. Please try again.", bundle: .core)
         let context = database.newBackgroundContext()
         setCommentError(message, batchID: batchID, in: context)
         guard isStoppedByLogin else { return }

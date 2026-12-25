@@ -409,7 +409,7 @@ extension RichContentEditorViewController: UIImagePickerControllerDelegate, UINa
         context.performAndWait { [weak self] in
             do {
                 guard let file = try? context.existingObject(with: file.objectID) as? File else { return }
-                file.uploadError = error?.localizedDescription ?? file.uploadError
+                file.uploadError = error.map { $0.textForPerson ?? String(localized: "Failed to upload", bundle: .core) } ?? file.uploadError
                 file.mediaEntryID = media?.mediaID
                 file.mediaAttachmentID = media?.attachmentID
                 try context.save()

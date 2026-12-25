@@ -86,12 +86,14 @@ public struct UnsentCommentsView: View {
                 .accessibilityLabel(Text("Remove", bundle: .core))
                 .accessibilityIdentifier("SubmissionComments.removeButton")
             }
-            Button { send(comment) } label: {
-                Text(comment.buttonTitle)
-                    .font(.semibold16)
-                    .foregroundStyle(buttonColor)
+            if comment.canBeSentAgain {
+                Button { send(comment) } label: {
+                    Text(comment.buttonTitle)
+                        .font(.semibold16)
+                        .foregroundStyle(buttonColor)
+                }
+                .accessibilityIdentifier("SubmissionComments.retryButton")
             }
-            .accessibilityIdentifier("SubmissionComments.retryButton")
         }
     }
 }

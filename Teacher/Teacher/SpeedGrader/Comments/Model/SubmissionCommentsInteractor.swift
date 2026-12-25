@@ -186,10 +186,22 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
             isGroup: isGroupAssignment,
             batchID: batchId,
             attempt: attemptNumber
-        ).fetch { comment, error in
+        ).fetch { [env, courseId, assignmentId, submissionUserId] comment, error in
+            if error != nil || comment == nil, let unsent = env.uploadManager.unsentComment(
+                batchID: batchId, courseID: courseId, assignmentID: assignmentId, userID: submissionUserId
+            ) {
+                return completion(.failure(CommentWaitsInRow(comment: unsent)))
+            }
             completion(.init(comment: comment, error: error))
         }
     }
+}
+
+/// The row with the button to try again shows this comment already, so the page says nothing more.
+struct CommentWaitsInRow: LocalizedError {
+    let comment: UnsentComment
+
+    var errorDescription: String? { comment.text }
 }
 
 private extension Result<Void, Error> {

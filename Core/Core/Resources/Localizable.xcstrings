@@ -24447,6 +24447,16 @@
         }
       }
     },
+    "A comment with %lld files was not sent." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En kommentar med %lld filer skickades inte."
+          }
+        }
+      }
+    },
     "A comment with a file was not sent." : {
       "localizations" : {
         "sv" : {

@@ -241,7 +241,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             let reason = files.compactMap { KeptReason(uploadError: $0.uploadError) }.first
             if hasMissingFiles {
                 if nextAttempt() != .notPossible { toolbarItems.append(makeRetryItem(title: submitAllAgainTitle)) }
-            } else if reason != .closedAssignment {
+            } else if files.allSatisfy(\.canBeSentAgain) {
                 let title = reason == .newerSubmission
                     ? String(localized: "Submit anyway", bundle: .core)
                     : String(localized: "Retry", bundle: .core)

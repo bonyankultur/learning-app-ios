@@ -308,6 +308,13 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The files are still here. Tap to try again.")
     }
 
+    func test_updateSubmissionLabels_whenFileIsTooLarge_shouldSaySoAndNotAskForANewTry() {
+        setupFileForSubmittedLabel(uploadError: "The file is too large.")
+        load()
+
+        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The file is too large. The file is still here.")
+    }
+
     func testUpdateSubmissionLabelsWhenAssignmentTakesNothingMore() {
         setupFileForSubmittedLabel(
             uploadError: "This assignment takes no more submissions.",

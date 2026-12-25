@@ -294,6 +294,28 @@ class UploadFileCommentTests: CoreTestCase {
         XCTAssertEqual(testee.buttonTitle, "Send the files again")
     }
 
+    func test_text_whenNothingOfACommentWithSeveralFilesArrived_shouldCountTheFiles() throws {
+        let files = try ["name 1", "name 2"].map(addFile)
+        XCTAssertEqual(environment.uploadManager.unsentComment(batchID: "5", courseID: "1", assignmentID: "2", userID: "3"), nil)
+
+        environment.uploadManager.markCommentAsUnsent(batchID: "5", error: nil)
+
+        let testee = environment.uploadManager.unsentComment(batchID: "5", courseID: "1", assignmentID: "2", userID: "3")
+        XCTAssertEqual(testee?.fileCount, files.count)
+        XCTAssertEqual(testee?.text, "A comment with 2 files was not sent.")
+        XCTAssertEqual(testee?.buttonTitle, "Retry")
+        XCTAssertEqual(UnsentComment(batchID: "5", attempt: nil).text, "A comment with a file was not sent.")
+    }
+
+    func test_text_whenFileIsTooLarge_shouldSaySoAndOfferNoNewTry() throws {
+        _ = try addFile(name: "name 1")
+
+        environment.uploadManager.markCommentAsUnsent(batchID: "5", error: NSError.instructureError(KeptReason.tooLarge.text))
+
+        XCTAssertEqual(unsentComments.first?.text, "A comment with a file was not sent. The file is too large.")
+        XCTAssertEqual(unsentComments.first?.canBeSentAgain, false)
+    }
+
     private func addFile(name: String) throws -> File {
         UUID.reset()
         let url = workingDirectory.appendingPathComponent("\(name).txt")

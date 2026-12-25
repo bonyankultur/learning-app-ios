@@ -201,6 +201,8 @@ struct SubmissionCommentListView: View {
         switch result {
         case .success(let message):
             UIAccessibility.announce(message)
+        case .failure(let error as CommentWaitsInRow):
+            UIAccessibility.announce(error.localizedDescription)
         case .failure(let error):
             SchoolTelemetry.seen(.alert, error: error)
             self.error = Text(error.localizedDescription)

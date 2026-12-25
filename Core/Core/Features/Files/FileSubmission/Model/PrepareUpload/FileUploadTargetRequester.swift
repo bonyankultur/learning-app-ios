@@ -79,7 +79,7 @@ public class FileUploadTargetRequester {
                 result = .success(())
             } else {
                 let validError: Error = error ?? FileSubmissionErrors.RequestUploadTargetUnknownError()
-                fileItem.uploadError = validError.localizedDescription
+                fileItem.uploadError = validError.textForPerson ?? String(localized: "Failed to start upload.", bundle: .core)
                 fileItem.uploadTarget = nil
                 result = .failure(validError)
             }
@@ -87,7 +87,7 @@ public class FileUploadTargetRequester {
             do {
                 try context.saveAndNotify()
             } catch(let error) {
-                fileItem.uploadError = error.localizedDescription
+                fileItem.uploadError = error.textForPerson ?? String(localized: "Failed to start upload.", bundle: .core)
                 result = .failure(error)
             }
 
