@@ -277,7 +277,8 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         guard isOwnerLoggedIn else {
             file.uploadError = UnsentComment.notPossibleNow.localizedDescription
             try? uploadManager.viewContext.save()
-            return fileStore.refresh()
+            fileStore.refresh()
+            return
         }
         uploadManager.upload(file: file, to: .myFiles, folderPath: uploadFolderPath)
     }
