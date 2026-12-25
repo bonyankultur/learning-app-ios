@@ -96,7 +96,7 @@ final class RollCallSessionTests: TeacherTestCase {
     func test_request_whenServerForgotTheSession_shouldOpenAgain() {
         // WHEN the server says it
         open()
-        mock("/courses/42/sections", data: Data("{\"error\": \"open_again\"}".utf8), code: 401)
+        mock("/courses/42/sections", data: Data("{\"error\": \"open_again\"}".utf8), code: 403)
         mockTools([])
         // THEN it opens again, and that fails here because Canvas has no tool
         XCTAssertEqual(fetchGroups(), .failure(.failed))
@@ -156,6 +156,16 @@ final class RollCallSessionTests: TeacherTestCase {
         XCTAssertNotNil(cleared)
         XCTAssertEqual(cleared?.id, nil)
         XCTAssertEqual(cleared?.attendance, nil)
+
+        // WHEN another phone took it away already
+        mock("/statuses/9", method: "DELETE", data: Data(), code: 404)
+        // THEN
+        XCTAssertNotNil(update(.make(id: "9", attendance: nil)))
+
+        // WHEN it can not be taken away
+        mock("/statuses/9", method: "DELETE", data: Data("{\"error\": \"refused\"}".utf8), code: 403)
+        // THEN
+        XCTAssertNil(update(.make(id: "9", attendance: nil)))
     }
 
     func test_markRestAsPresent_shouldSendTheGroupAndTheDay() {
