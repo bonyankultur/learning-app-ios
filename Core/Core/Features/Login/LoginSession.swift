@@ -242,6 +242,8 @@ public struct LoginSession: Codable, Hashable {
      */
     public static func migrateSessionsToBeAccessibleWhenDeviceIsLocked() {
         let sessions = getSessions()
+        // Before the first unlock of the phone, nobody can read the logins. They are not gone, so they must not be replaced.
+        guard !sessions.isEmpty else { return }
         Keychain.app.removeData(for: Key.users.rawValue)
         setSessions(sessions)
     }

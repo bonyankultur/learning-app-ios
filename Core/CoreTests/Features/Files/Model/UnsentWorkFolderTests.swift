@@ -181,11 +181,29 @@ final class UnsentWorkFolderTests: CoreTestCase {
         _ = try makeWaitingFile(id: "id 5") { $0.context = .myFiles }
         try write("no record", to: testee.uploads.appendingPathComponent("id 6/name.txt"))
 
+        // WHEN
         testee.removeLostFiles(in: databaseClient)
-
-        let folders = try FileManager.default.contentsOfDirectory(atPath: testee.uploads.path)
-        XCTAssertEqual(Set(folders), ["id 1", "id 2", "id 3", "id 4"])
+        // THEN
+        var folders = try FileManager.default.contentsOfDirectory(atPath: testee.uploads.path)
+        XCTAssertEqual(Set(folders), ["id 1", "id 2", "id 3", "id 4", "id 6"])
         XCTAssertEqual(Set(databaseClient.fetch() as [File]), [handIn, comment, chosenFile, runningUpload])
+
+        // WHEN a file has been without a record for a long time
+        Clock.mockNow(Date().addingTimeInterval(31 * 24 * 60 * 60))
+        testee.removeLostFiles(in: databaseClient)
+        // THEN
+        folders = try FileManager.default.contentsOfDirectory(atPath: testee.uploads.path)
+        XCTAssertEqual(Set(folders), ["id 1", "id 2", "id 3", "id 4"])
+    }
+
+    func test_isLocked_whenDatabaseCanNotBeRead_shouldBeTrue() throws {
+        XCTAssertEqual(testee.isLocked, false)
+
+        // WHEN
+        try write("some database", to: testee.database)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: testee.database.path)
+        // THEN
+        XCTAssertEqual(testee.isLocked, true)
     }
 
     // MARK: - Records beside the files

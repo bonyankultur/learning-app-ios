@@ -32,6 +32,8 @@ public class CacheManager {
     }()
 
     public static func resetAppIfNecessary() {
+        // Before the first unlock of the phone, the settings look empty. Then each start would look like the first one of a new version.
+        guard !UnsentWorkFolder.shared.isLocked else { return }
         let defaults = UserDefaults.standard
 
         guard defaults.bool(forKey: "reset_cache_on_next_launch") else {
