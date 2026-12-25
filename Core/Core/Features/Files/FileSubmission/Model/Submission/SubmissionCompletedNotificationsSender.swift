@@ -21,18 +21,23 @@ import CoreData
 
 public class SubmissionCompletedNotificationsSender {
     private let context: NSManagedObjectContext
+    private let account: () -> LoginSession?
     private let localNotifications: LocalNotificationsInteractor
 
+    /// - parameters:
+    ///   - account: Whose hand-ins are in this context.
     public init(
         context: NSManagedObjectContext,
+        account: @escaping () -> LoginSession? = { nil },
         localNotifications: LocalNotificationsInteractor = LocalNotificationsInteractor()
     ) {
         self.context = context
+        self.account = account
         self.localNotifications = localNotifications
     }
 
     func sendSuccessNofitications(fileSubmissionID: NSManagedObjectID, apiSubmission: CreateSubmissionRequest.Response) -> Future<Void, Never> {
-        Future<Void, Never> { [context, localNotifications] promise in
+        Future<Void, Never> { [context, account, localNotifications] promise in
             context.perform {
                 defer { promise(.success(())) }
                 guard let submission = try? context.existingObject(with: fileSubmissionID) as? FileSubmission else {
@@ -51,14 +56,23 @@ public class SubmissionCompletedNotificationsSender {
                 localNotifications.sendCompletedNotification(
                     courseID: courseID,
                     assignmentID: assignmentID,
-                    assignmentName: submission.assignmentName
+                    assignmentName: submission.assignmentName,
+                    of: account()
                 )
+                let handIns: [FileSubmission] = context.fetch()
+                let hasFailedHandIn = handIns.contains { handIn in
+                    handIn != submission && !handIn.isSubmitted
+                        && (handIn.submissionError != nil || handIn.files.contains { $0.uploadError != nil })
+                }
+                if !hasFailedHandIn, let account = account() {
+                    localNotifications.removeFailedNotification(of: account)
+                }
             }
         }
     }
 
     func sendFailedNotification(fileSubmissionID: NSManagedObjectID) {
-        context.perform { [context, localNotifications] in
+        context.perform { [context, account, localNotifications] in
             guard let submission = try? context.existingObject(with: fileSubmissionID) as? FileSubmission else {
                 return
             }
@@ -66,7 +80,7 @@ public class SubmissionCompletedNotificationsSender {
             localNotifications.sendFailedNotification(
                 courseID: submission.courseID,
                 assignmentID: submission.assignmentID,
-                assignmentName: submission.assignmentName
+                of: account()
             )
         }
     }

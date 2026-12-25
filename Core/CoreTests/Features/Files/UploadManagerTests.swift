@@ -213,6 +213,28 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertTrue(context.isObjectDeleted(file))
     }
 
+    func testNoticeOfFailedSubmissionShouldGoWhenItHasArrived() throws {
+        let starter = LoginSession.make(accessToken: "some token 1", userID: "42", userName: "some name")
+        LoginSession.add(starter)
+        showOtherPerson()
+        _ = try makeUploadedFile(of: starter)
+
+        // WHEN the server does not take it
+        API(starter).mock(makeSubmissionRequest(fileIDs: ["1"]), error: NSError.internalError())
+        manager.urlSession(manager.backgroundSession, task: makeTask(id: "1"), didCompleteWithError: nil)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some name has an assignment that is not handed in.")
+
+        // WHEN it takes it later
+        API(starter).mock(makeSubmissionRequest(fileIDs: ["1"]), value: .make())
+        let file = try XCTUnwrap((context.fetch() as [File]).first)
+        file.taskID = "1"
+        try context.save()
+        manager.urlSession(manager.backgroundSession, task: makeTask(id: "1"), didCompleteWithError: nil)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Handed in"])
+    }
+
     func testSubmissionWhenPersonWhoStartedUploadHasLoggedOutShouldFail() throws {
         let starter = LoginSession.make(accessToken: "some token 1", userID: "42")
         let file = try makeUploadedFile(of: starter)

@@ -57,7 +57,8 @@ public class LocalNotificationsInteractor {
         guard let url = request.routeURL else { return answer(false) }
 
         if request.identifier.hasPrefix(notHandedInPrefix) {
-            return answer(page?.isShowingFault(ofHandInTo: url.lastPathComponent) == true)
+            // The same task can be open for another person.
+            return answer(owner == .shownPerson && page?.isShowingFault(ofHandInTo: url.lastPathComponent) == true)
         }
         guard owner == .shownPerson,
               let notice = PushNotice(rawValue: request.content.categoryIdentifier),
@@ -76,21 +77,37 @@ public class LocalNotificationsInteractor {
     // The texts come from this framework and not through `localizedUserNotificationString`. That one looks only in the app's
     // own bundle, and in the bundle of the extension that hands in, so our words were never found and the text stayed English.
 
-    func sendFailedNotification(courseID: String, assignmentID: String, assignmentName: String?) {
+    /// One notice for each account, also if more than one task waits.
+    ///
+    /// It has the name of the person and not of the task. A whole family can use the phone, and the notice stays on the locked screen
+    /// when another person takes it.
+    func sendFailedNotification(courseID: String, assignmentID: String, of account: LoginSession?) {
+        let name = account?.userName.nilIfEmpty
         notify(
-            identifier: Self.notHandedInPrefix + "\(courseID)-\(assignmentID)",
+            identifier: Self.notHandedInPrefix + (account?.uniqueID ?? ""),
             title: String(localized: "Not handed in", bundle: .core),
-            body: [assignmentName?.nilIfEmpty?.asSentence, tryAgain].compactMap { $0 }.joined(separator: " "),
-            route: "/courses/\(courseID)/assignments/\(assignmentID)"
+            body: name.map {
+                String.localizedStringWithFormat(String(localized: "%@ has an assignment that is not handed in.", bundle: .core), $0)
+            } ?? tryAgain,
+            route: "/courses/\(courseID)/assignments/\(assignmentID)",
+            account: account
         )
     }
 
-    func sendCompletedNotification(courseID: String, assignmentID: String, assignmentName: String?) {
+    /// The work has arrived, or the person does not want to hand it in any more.
+    func removeFailedNotification(of account: LoginSession) {
+        let identifiers = [Self.notHandedInPrefix + account.uniqueID]
+        notificationCenter.removePendingNotificationRequests(withIdentifiers: identifiers)
+        notificationCenter.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+
+    func sendCompletedNotification(courseID: String, assignmentID: String, assignmentName: String?, of account: LoginSession?) {
         notify(
             identifier: Self.handedInPrefix + "\(courseID)-\(assignmentID)",
             title: String(localized: "Handed in", bundle: .core),
             body: assignmentName?.nilIfEmpty ?? String(localized: "Your assignment is handed in.", bundle: .core),
-            route: "/courses/\(courseID)/assignments/\(assignmentID)"
+            route: "/courses/\(courseID)/assignments/\(assignmentID)",
+            account: account
         )
     }
 
@@ -151,13 +168,15 @@ public class LocalNotificationsInteractor {
         title: String,
         body: String,
         route: String?,
+        account: LoginSession? = nil,
         completion: ((Error?) -> Void)? = nil
     ) {
         let request = UNNotificationRequest(
             identifier: identifier,
             title: title,
             body: body,
-            route: route
+            route: route,
+            account: account
         )
         notificationCenter.add(request) { error in
             if let error = error {
@@ -201,27 +220,25 @@ extension UIViewController {
     }
 }
 
-private extension String {
-
-    /// A name such as "What did you learn?" gets no full stop after it.
-    var asSentence: String {
-        last.map { ".!?…".contains($0) } == true ? self : self + "."
-    }
-}
-
 public extension UNNotificationRequest {
 
+    /// - parameters:
+    ///   - account: Whose notice it is, so that a tap opens this account. Nil for the person on the screen.
     convenience init(
         identifier: String,
         title: String,
         body: String,
-        route: String?
+        route: String?,
+        account: LoginSession? = nil
     ) {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         if let route {
             content.userInfo[UNNotificationContent.RouteURLKey] = route
+        }
+        if let account {
+            content.userInfo[PushNoticeOwner.accountKey] = account.uniqueID
         }
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
