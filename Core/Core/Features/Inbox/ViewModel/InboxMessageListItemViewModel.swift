@@ -38,6 +38,8 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
         case draft
         /// The server has not answered, and the message can still arrive.
         case waiting
+        /// The app does not know whether the server has the message.
+        case maybeSent
         /// The person has pressed the button to send, and it did not go out.
         case notSent
 
@@ -45,6 +47,7 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
             switch self {
             case .draft: String(localized: "Draft", bundle: .core, comment: "A message that is not sent yet")
             case .waiting: String(localized: "Waiting for an answer", bundle: .core)
+            case .maybeSent: String(localized: "May already have been sent", bundle: .core)
             case .notSent: String(localized: "Not Sent", bundle: .core, comment: "A message that the app could not send")
             }
         }
@@ -80,6 +83,7 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
         let state: DraftState = switch draft.state {
         case .draft: .draft
         case .waiting: .waiting
+        case .maybeSent: .maybeSent
         case .notSent: .notSent
         }
         id = draft.id

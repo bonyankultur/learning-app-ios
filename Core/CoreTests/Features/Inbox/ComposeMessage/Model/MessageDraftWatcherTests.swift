@@ -117,6 +117,44 @@ final class MessageDraftWatcherTests: CoreTestCase {
         XCTAssertEqual(store.drafts(of: currentSession).count, 1)
     }
 
+    func test_state_whenTheWaitingIsOver_shouldSayNotSentOnlyIfTheServerKnowsIt() throws {
+        // WHEN nobody has asked
+        try store.save(makeDraft(id: "1", secondsAgo: 601), of: currentSession)
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.maybeSent])
+
+        // WHEN the answer is not clear
+        outcomes = [.unclear]
+        testee.start(env: environment)
+        waitUntil(5) { askedOwners.count == 1 }
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.maybeSent])
+
+        // WHEN the server does not have it
+        outcomes = [.notSent]
+        testee.look()
+        // THEN
+        waitUntil(5) { store.drafts(of: currentSession).map(\.state) == [.notSent] }
+
+        // WHEN it is there all the same
+        outcomes = [.sent]
+        drainMainQueue()
+        testee.look()
+        // THEN
+        waitUntil(5) { store.drafts(of: currentSession).isEmpty }
+    }
+
+    func test_state_whileTheMessageCanStillArrive_shouldNotRememberThatItIsMissing() throws {
+        try store.save(makeDraft(id: "1", secondsAgo: 90), of: currentSession)
+
+        testee.start(env: environment)
+        waitUntil(5) { askedOwners.count == 1 }
+        drainMainQueue()
+
+        XCTAssertNil(store.drafts(of: currentSession).first?.isKnownMissing)
+    }
+
     func test_look_whenThePersonHasSentTwoTexts_shouldAskOnlyForTheLastOne() throws {
         var draft = makeDraft(id: "1", secondsAgo: 90)
         let olderAttempt = SendAttempt(

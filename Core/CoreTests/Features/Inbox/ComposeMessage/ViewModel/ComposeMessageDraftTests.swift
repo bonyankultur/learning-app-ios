@@ -282,6 +282,50 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.attempts.map(\.sendCount), [2])
     }
 
+    func test_maybeSent_shouldSendAgainWithoutASecondQuestionButOnlyOnce() {
+        addTeardownBlock { Clock.reset() }
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        Clock.mockNow(Date().addingTimeInterval(MessageDraft.waitingTime + 1))
+
+        // WHEN
+        openWaitingDraft()
+        interactor.outcomes = [.unclear]
+        // THEN
+        XCTAssertEqual(testee.isMaybeSent, true)
+        XCTAssertEqual(testee.isReadOnly, true)
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+
+        // WHEN
+        testee.sendAgainButtonDidTap(WeakViewController())
+        // THEN the page has said already that it can be there
+        XCTAssertEqual(interactor.lookCount, 1)
+        XCTAssertEqual(testee.isShowingSendAgainDialog, false)
+        XCTAssertEqual(interactor.sendCount, 1)
+
+        // WHEN there is no clear answer once more
+        interactor.answer(URLError(.timedOut))
+        // THEN the app does not send by itself
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(testee.isShowingSendAgainDialog, true)
+    }
+
+    func test_maybeSent_whenTheMessageIsThere_shouldNotSendItAgain() {
+        addTeardownBlock { Clock.reset() }
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        Clock.mockNow(Date().addingTimeInterval(MessageDraft.waitingTime + 1))
+        openWaitingDraft()
+        interactor.outcomes = [.sent]
+
+        testee.sendAgainButtonDidTap(WeakViewController())
+
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
     func test_state_ofADraft() {
         addTeardownBlock { Clock.reset() }
         write()
@@ -294,10 +338,10 @@ final class ComposeMessageDraftTests: CoreTestCase {
         // THEN
         XCTAssertEqual(waitingDrafts.first?.state, .waiting)
 
-        // WHEN it cannot arrive any more
+        // WHEN it is no longer expected, and nobody has asked the server
         Clock.mockNow(Date().addingTimeInterval(MessageDraft.waitingTime + 1))
         // THEN
-        XCTAssertEqual(waitingDrafts.first?.state, .notSent)
+        XCTAssertEqual(waitingDrafts.first?.state, .maybeSent)
 
         // WHEN the text is another one, that was never sent
         Clock.reset()

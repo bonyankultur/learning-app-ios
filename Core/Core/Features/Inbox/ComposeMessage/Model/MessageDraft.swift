@@ -94,11 +94,15 @@ struct MessageDraft: Codable {
     var lastSentAt: Date?
     /// What the last send without an answer had in it.
     var sentContent: Content?
+    /// The server has said that the message is not there, at a time when it was no longer expected.
+    var isKnownMissing: Bool?
 
     enum State {
         case draft
         /// The message can still arrive.
         case waiting
+        /// It is no longer expected, but the app does not know whether it is there.
+        case maybeSent
         case notSent
     }
 
@@ -108,7 +112,8 @@ struct MessageDraft: Codable {
     var state: State {
         guard isSendFailed else { return .draft }
         guard isAsSent, let lastSentAt else { return .notSent }
-        return (0..<Self.waitingTime).contains(Clock.now.timeIntervalSince(lastSentAt)) ? .waiting : .notSent
+        if (0..<Self.waitingTime).contains(Clock.now.timeIntervalSince(lastSentAt)) { return .waiting }
+        return isKnownMissing == true ? .notSent : .maybeSent
     }
 
     /// The person has changed nothing since the last send. If the server has that message, this draft has nothing more to say.

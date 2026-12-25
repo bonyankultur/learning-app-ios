@@ -129,7 +129,7 @@ public struct InboxMessageView: View {
     private func color(of state: InboxMessageListItemViewModel.DraftState) -> Color {
         switch state {
         case .draft: .textDarkest
-        case .waiting: .textDark
+        case .waiting, .maybeSent: .textDark
         case .notSent: .textDanger
         }
     }

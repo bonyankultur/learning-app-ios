@@ -45,7 +45,10 @@ final class ComposeMessageViewModel: ObservableObject {
     var isSending: Bool { state == .loading }
     /// The message can still arrive, so the person can read it and send it again, but not change it.
     let isWaitingForAnswer: Bool
-    var isReadOnly: Bool { isSending || isWaitingForAnswer }
+    /// Nobody knows whether the message is there. The person can only send it again or delete it.
+    let isMaybeSent: Bool
+    @Published var isShowingDeleteDialog = false
+    var isReadOnly: Bool { isSending || isWaitingForAnswer || isMaybeSent }
     @Published private(set) var searchedRecipients: [Recipient] = []
     @Published public private(set) var expandedIncludedMessageIds = [String]()
 
@@ -168,6 +171,9 @@ final class ComposeMessageViewModel: ObservableObject {
     private let timeUntilSlow: TimeInterval
     private let draftWatcher: MessageDraftWatcher
     private var sentContent: MessageDraft.Content?
+    private var isKnownMissing: Bool?
+    /// The page has said already that the message can be there, so the next send needs no second question.
+    private var isSendAgainConfirmed = false
     /// What goes out if the person does not want to wait.
     private var waitingMessage: (parameters: MessageParameters, isRest: Bool)?
     /// The app can change to another account while this page is open, for example for a download at night.
@@ -191,6 +197,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.interactor = interactor
         self.scheduler = scheduler
         self.isWaitingForAnswer = options.draft?.state == .waiting
+        self.isMaybeSent = options.draft?.state == .maybeSent
         self.kind = options.draft?.kind ?? MessageDraft.Kind(options.messageType)
         self.messageID = switch options.messageType {
         case .new: nil
@@ -804,7 +811,14 @@ final class ComposeMessageViewModel: ObservableObject {
             .store(in: &sending)
     }
 
+    /// The app still asks the server first. If the message is there, the page closes as after a send.
+    func sendAgainButtonDidTap(_ viewController: WeakViewController) {
+        isSendAgainConfirmed = true
+        sendOnce(from: viewController)
+    }
+
     private func askToSendAgain(_ parameters: MessageParameters, isRest: Bool = false) {
+        if isSendAgainConfirmed { return send(parameters, isRest: isRest) }
         state = .data
         // The old question ends here, or one press would send once for each question.
         sendAgainAnswer = sendAgainAlert
@@ -827,9 +841,11 @@ final class ComposeMessageViewModel: ObservableObject {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
 
         let attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
+        let earlier = (attempts: openAttempts, sentContent: sentContent, lastSentAt: lastSentAt, isKnownMissing: isKnownMissing)
         lastSentAt = attempt.startedAt
+        isKnownMissing = nil
+        isSendAgainConfirmed = false
         isSendFailed = true
-        let earlier = (attempts: openAttempts, sentContent: sentContent)
         // If the app ends now, nobody knows whether the server has the message. So the draft must say it before.
         // The last attempt must be the one of this send. A send to the rest of the receivers belongs to the one to all of them.
         let whole = isRest ? messageParameters() : parameters
@@ -860,7 +876,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
                     let seconds = Clock.now.timeIntervalSince(attempt.startedAt)
                     let isAnswerMissing = SendAttempt.canHaveArrived(after: error, seconds: seconds)
-                    if !isAnswerMissing { (openAttempts, sentContent) = earlier }
+                    if !isAnswerMissing { (openAttempts, sentContent, lastSentAt, isKnownMissing) = earlier }
                     try? saveDraft()
                     if isAnswerMissing {
                         look(for: messageParameters(), isAfterSend: true)
@@ -962,6 +978,7 @@ final class ComposeMessageViewModel: ObservableObject {
         openAttempts = draft.attempts
         lastSentAt = draft.lastSentAt
         sentContent = draft.sentContent
+        isKnownMissing = draft.isKnownMissing
         missingFileCount = draft.attachments.count
         for attachment in draft.attachments {
             let file = interactor.restore(attachment, copy: attachment.copy.flatMap { draftRecorder?.url(ofCopy: $0) })
@@ -1040,7 +1057,8 @@ final class ComposeMessageViewModel: ObservableObject {
             attachments: files.attachments,
             attempts: openAttempts,
             lastSentAt: lastSentAt,
-            sentContent: sentContent
+            sentContent: sentContent,
+            isKnownMissing: isKnownMissing
         ))
         // The text is safe now. The person must still hear that a file is not.
         if !files.isComplete { throw MessageDraftRecorder.FileNotSaved() }
