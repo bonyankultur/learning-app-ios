@@ -67,7 +67,8 @@ public class TitleSubtitleView: UIView {
     /// without an old text that is no width at all: the title is then in its place, but nobody sees it. So the bar gets the view
     /// only with a text, and again when the text changes.
     ///
-    /// Do not take this out again: without it, a parent's course page has no title when it opens from the first page.
+    /// Do not take this out again: without it, a parent's course page has no title when it opens from the first page. No unit test sees
+    /// that. To check it, open a parent's course page from the first page on iOS 27, in light and in dark mode.
     public func show(title: String?, subtitle: String? = nil, in item: UINavigationItem) {
         guard let title, !title.isEmpty else { return }
         guard item.titleView !== self || title != self.title || (subtitle ?? "") != (self.subtitle ?? "") else { return }
