@@ -11,8 +11,9 @@ on:
 permissions:
   contents: read
 
+# A newer run replaces an older one of the same branch, but never one of another branch.
 concurrency:
-  group: iphone-build
+  group: iphone-build-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
