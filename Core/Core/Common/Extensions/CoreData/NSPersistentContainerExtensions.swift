@@ -54,7 +54,7 @@ extension NSPersistentContainer {
 
         container.loadPersistentStores { _, error in
             guard error == nil else {
-                if isLocked(dbUrl) { return createInMemoryStoreUntilUnlock(in: container) }
+                if isLocked(dbUrl) { return createInMemoryStoreUntilUnlock(in: container, instead: dbUrl) }
                 destroyAndReCreatePersistentStore(in: container)
                 return
             }
@@ -136,12 +136,16 @@ extension NSPersistentContainer {
         FileManager.default.fileExists(atPath: url.path) && (try? FileHandle(forReadingFrom: url)) == nil
     }
 
-    private static func createInMemoryStoreUntilUnlock(in container: NSPersistentContainer) {
+    private static func createInMemoryStoreUntilUnlock(in container: NSPersistentContainer, instead url: URL) {
         createInMemoryStore(in: container)
         // What is written into the memory is lost later. So the next start, with the real database, must come before anybody works here.
-        unlockSubscription = NotificationCenter.default
-            .publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)
-            .first()
+        // An app that the system has paused can miss the first message, and then the second one comes when a person opens it.
+        unlockSubscription = Publishers
+            .Merge(
+                NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification),
+                NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
+            )
+            .first { _ in !isLocked(url) }
             .sink { _ in exit(EXIT_SUCCESS) }
     }
 

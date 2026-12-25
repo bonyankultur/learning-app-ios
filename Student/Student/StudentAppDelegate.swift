@@ -53,6 +53,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     private var pushNoticeAddress: PushNoticeAddress?
     private var backgroundFileSubmissionAssembly: FileSubmissionAssembly?
 
+    private var isSavedDataReady = false
     private var isLearnerDashboardEnabledOnInstance: Bool = false
 
     private lazy var todoWidgetRouter = WidgetRouter.createTodoRouter()
@@ -65,7 +66,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
 
     func application(_: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         SchoolTelemetry.start()
-        LoginSession.migrateSessionsToBeAccessibleWhenDeviceIsLocked()
         BackgroundProcessingAssembly.register(scheduler: CoreTaskSchedulerLive(taskScheduler: .shared))
         BackgroundProcessingAssembly.register(taskID: OfflineSyncBackgroundTaskRequest.ID) {
             CourseSyncBackgroundUpdatesAssembly.makeOfflineSyncBackgroundTask()
@@ -73,7 +73,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         BackgroundProcessingAssembly.resolveInteractor().register(taskID: OfflineSyncBackgroundTaskRequest.ID)
         if testing { setupDebugCrashLogging() }
         Analytics.shared.handler = analyticsHandler
-        CacheManager.resetAppIfNecessary()
+        prepareSavedData()
         SharedFile.removeAll()
 
         #if DEBUG
@@ -103,6 +103,15 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         }
 
         return true
+    }
+
+    /// The system can start the app while the phone is locked, also before the first unlock after a restart. The logins and the settings
+    /// look empty then. So this waits until the app comes to the front.
+    private func prepareSavedData() {
+        guard !isSavedDataReady, UIApplication.shared.isProtectedDataAvailable else { return }
+        isSavedDataReady = true
+        LoginSession.migrateSessionsToBeAccessibleWhenDeviceIsLocked()
+        CacheManager.resetAppIfNecessary()
     }
 
     /// Fills the window when the system gives it a place on the screen, see StudentSceneDelegate.
@@ -216,6 +225,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     }
 
     func applicationWillEnterForeground(_: UIApplication) {
+        prepareSavedData()
         LocalNotificationsInteractor.isAppInFront = true
         BackgroundVideoPlayer.shared.reconnect()
         PushNotificationsInteractor.shared.applicationDidComeToFront {
