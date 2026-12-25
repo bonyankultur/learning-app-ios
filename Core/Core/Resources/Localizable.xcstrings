@@ -222829,6 +222829,16 @@
         }
       }
     },
+    "Look under Sent to see if the message is there." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titta under Skickade om meddelandet finns där."
+          }
+        }
+      }
+    },
     "Low: %@" : {
       "localizations" : {
         "ar" : {
@@ -229638,6 +229648,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最高分數為 100。"
+          }
+        }
+      }
+    },
+    "May already have been sent" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kan redan ha skickats"
           }
         }
       }

@@ -76,14 +76,18 @@ public final class MessageDraftWatcher {
                 .sink(
                     receiveCompletion: { [weak self] _ in self?.asked[draft.id] = nil },
                     receiveValue: { [weak self] outcomes in
-                        if outcomes == [.sent] { self?.didFind(draft, of: session) }
+                        if outcomes == [.sent] {
+                            self?.didFind(draft, of: session)
+                        } else if let outcome = outcomes.first {
+                            self?.didNotFind(draft, outcome: outcome, of: session)
+                        }
                     }
                 )
         }
     }
 
     /// What the draft knew before a send. It is right again if the server refuses that one.
-    typealias Earlier = (attempts: [SendAttempt], sentContent: MessageDraft.Content?)
+    typealias Earlier = (attempts: [SendAttempt], sentContent: MessageDraft.Content?, lastSentAt: Date?, isKnownMissing: Bool?)
 
     /// The page of this message has closed before the server answered.
     func follow(_ answer: Future<URLResponse?, Error>, of draft: MessageDraft, earlier: Earlier, owner: LoginSession) {
@@ -98,7 +102,7 @@ public final class MessageDraftWatcher {
                     else { return }
                     // The server has said no, so there is nothing to wait for.
                     var refused = draft
-                    (refused.attempts, refused.sentContent) = earlier
+                    (refused.attempts, refused.sentContent, refused.lastSentAt, refused.isKnownMissing) = earlier
                     try? store.save(refused, of: owner)
                 },
                 receiveValue: { [weak self] _ in self?.didFind(draft, of: owner) }
@@ -111,6 +115,16 @@ public final class MessageDraftWatcher {
         store.remove(draft.id, of: session)
         guard let env, env.sessionOnScreen == session else { return }
         env.topViewController?.snackBarOnScreen().showSnack(String(localized: "Message sent", bundle: .core))
+    }
+
+    /// "Not Sent" must be true. So the app says it only if the server has a clear answer, and not before the waiting is over.
+    private func didNotFind(_ draft: MessageDraft, outcome: SendAttempt.Outcome, of session: LoginSession) {
+        guard let lastSentAt = draft.lastSentAt, Clock.now.timeIntervalSince(lastSentAt) >= MessageDraft.waitingTime else { return }
+        let isMissing = outcome != .unclear
+        guard isMissing != (draft.isKnownMissing ?? false), isAsItWas(draft, of: session) else { return }
+        var draft = draft
+        draft.isKnownMissing = isMissing
+        try? store.save(draft, of: session)
     }
 
     /// In the meantime the person can have opened it, changed it, sent it again or logged out.

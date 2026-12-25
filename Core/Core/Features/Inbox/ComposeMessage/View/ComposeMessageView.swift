@@ -192,6 +192,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     @ViewBuilder
     private func baseScreenView(_ geometry: GeometryProxy) -> some View {
         VStack(spacing: 0) {
+            if model.isMaybeSent, !model.isSending { maybeSentView }
             if model.isWaitingForAnswer {
                 Text("Waiting for an answer", bundle: .core)
                     .font(.semibold14)
@@ -256,6 +257,9 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 ProgressView()
                     .accessibilityLabel(Text("Sending…", bundle: .core))
                     .accessibilityIdentifier("ComposeMessage.sending")
+            } else if model.isMaybeSent {
+                // Its button is on the page, beside the reason.
+                SwiftUI.EmptyView()
             } else if model.isWaitingForAnswer {
                 Button {
                     model.didTapSend.accept(controller)
@@ -317,6 +321,62 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         }
         // The message is on its way, and nothing can take it back.
         .disabled(model.isSending && !model.isSendSlow)
+    }
+
+    private var maybeSentView: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("The message may already have been sent.", bundle: .core)
+                .font(.semibold16)
+                .foregroundStyle(Color.textDarkest)
+            Text("Look under Sent to see if the message is there.", bundle: .core)
+                .font(.regular14)
+                .foregroundStyle(Color.textDark)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 24) { maybeSentButtons }
+                VStack(alignment: .leading, spacing: 0) { maybeSentButtons }
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, defaultHorizontalPaddingValue)
+        .padding(.top, defaultVerticalPaddingValue)
+        .alert(
+            Text("Delete this message?", bundle: .core),
+            isPresented: $model.isShowingDeleteDialog
+        ) {
+            Button(role: .cancel) {} label: {
+                Text("Cancel", bundle: .core)
+            }
+            Button(role: .destructive) {
+                model.deleteDraftButtonDidTap(controller)
+            } label: {
+                Text("Delete", bundle: .core)
+            }
+        } message: {
+            Text("You cannot get it back.", bundle: .core)
+        }
+    }
+
+    @ViewBuilder
+    private var maybeSentButtons: some View {
+        Button {
+            model.sendAgainButtonDidTap(controller)
+        } label: {
+            Text("Send Again", bundle: .core)
+                .font(.semibold16)
+                .foregroundStyle(Color.accentColor)
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("ComposeMessage.sendAgain")
+        Button {
+            model.isShowingDeleteDialog = true
+        } label: {
+            Text("Delete", bundle: .core)
+                .font(.semibold16)
+                .foregroundStyle(Color.textDanger)
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("ComposeMessage.delete")
     }
 
     private var slowLine: some View {
