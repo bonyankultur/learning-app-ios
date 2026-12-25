@@ -83,7 +83,7 @@ def check(folder):
     for name in sorted(os.listdir(folder)):
         with open(f"{folder}/{name}", "rb") as f:
             data = f.read()
-        # The film itself is no text. read-pictures.swift looks at it.
+        # The film itself is no text. read-pictures/main.swift looks at it.
         replays = [unpack(part) for kind, part in parts(data) if kind == "replay_video"]
         texts = data if not replays else b"".join(value for replay in replays for key, value in replay.items() if key != "replay_video")
         for word in {m.group().decode() for m in PRIVATE.finditer(texts)}:

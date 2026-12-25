@@ -238,7 +238,7 @@ jobs:
           sleep 40
           result=0
           python3 scripts/telemetry-check/receiver.py --check "$RUNNER_TEMP/output/reports" || result=1
-          xcrun swiftc scripts/telemetry-check/read-pictures.swift -o "$RUNNER_TEMP/read-pictures"
+          xcrun swiftc scripts/telemetry-check/read-pictures/main.swift -o "$RUNNER_TEMP/read-pictures"
           echo "THE SCREENS AS THEY WERE"
           "$RUNNER_TEMP/read-pictures" "$RUNNER_TEMP/screens" some || { echo "::error::The proof screens were not seen, so the proof says nothing"; result=1; }
           echo "THE REPLAY"

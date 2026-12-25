@@ -1,5 +1,5 @@
 // Looks for readable words and for the bright red of the proof screens in pictures and films.
-//   swift read-pictures.swift <folder> <none|some>
+//   swift read-pictures/main.swift <folder> <none|some>
 // "none" is for the replay: one word or one red area is a fault. "some" is for normal pictures of the same screens, and
 // proves that this program can find both. The frames of a film are kept as pictures, so that a person can look too.
 import AppKit

@@ -23,7 +23,7 @@ import SwiftUI
 import UIKit
 
 /// Screens full of invented private texts and bright red pictures, for the proof that a replay shows none of them.
-/// They have each kind of view that the app uses, and no server. scripts/telemetry-check/read-pictures.swift looks for
+/// They have each kind of view that the app uses, and no server. scripts/telemetry-check/read-pictures/main.swift looks for
 /// words and for this red in the replay, and in normal pictures of the same screens, to know that it can find them.
 enum TelemetryProofScreens {
 

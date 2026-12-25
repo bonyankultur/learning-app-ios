@@ -88,5 +88,7 @@ jobs:
           list="$RUNNER_TEMP/swift-files"
           git diff -z --name-only --no-renames --diff-filter=d "$IMPORT" HEAD -- '*.swift' > "$list"
           echo "$(tr -cd '\0' < "$list" | wc -c) files"
-          xargs -0 -r -n 40 swiftc -frontend -parse < "$list"
+          # Only main.swift may have loose lines of code, and only if no second main.swift is read with it.
+          { grep -zv '/main\.swift$' "$list" || true; } | xargs -0 -r -n 40 swiftc -frontend -parse
+          { grep -z '/main\.swift$' "$list" || true; } | xargs -0 -r -n 1 swiftc -frontend -parse
           xargs -0 -r swiftlint-static lint --quiet --force-exclude --reporter github-actions-logging < "$list"
