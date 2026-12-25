@@ -65,6 +65,25 @@ extension Course {
     public func homeroom(in courses: [Course]) -> Course? {
         courses.first { courseCode?.isCourseCode(inHomeroom: $0.courseCode ?? "") == true }
     }
+
+    /// "Quran · Senior 6". A teacher can have two courses with the same name, and only the class tells them apart.
+    /// A class, and a course without a class, has only its name.
+    public var nameWithClass: String? {
+        guard let name, let homeroomName else { return name }
+        return "\(name) · \(homeroomName)"
+    }
+
+    /// The name of the class that this course belongs to. It comes from what the app has saved, so a list can ask for each row.
+    private var homeroomName: String? {
+        guard let courseCode, courseCode.contains("/"), let managedObjectContext else { return nil }
+        let cards: [DashboardCard] = managedObjectContext.fetch(NSPredicate(format: "%K == YES", #keyPath(DashboardCard.isHomeroom)))
+        if let homeroom = cards.first(where: { courseCode.isCourseCode(inHomeroom: $0.courseCode) }) {
+            return homeroom.shortName
+        }
+        // A parent has no cards.
+        let courses: [Course] = managedObjectContext.fetch(NSPredicate(format: "%K != nil", #keyPath(Course.courseCode)))
+        return homeroom(in: courses)?.name
+    }
 }
 
 private extension DashboardCard {

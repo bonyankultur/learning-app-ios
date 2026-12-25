@@ -208,7 +208,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
 
         let submission = submissions.first(where: { $0.userID == globalUserID })
         let status = submission?.status ?? .notSubmitted
-        title = course.first?.name ?? String(localized: "Assignment Details", bundle: .parent)
+        title = course.first?.nameWithClass ?? String(localized: "Assignment Details", bundle: .parent)
 
         if #available(iOS 26, *) {
             navigationItem.subtitle = student.first?.displayName

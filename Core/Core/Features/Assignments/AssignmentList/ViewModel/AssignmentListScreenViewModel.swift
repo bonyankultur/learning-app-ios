@@ -333,7 +333,7 @@ public class AssignmentListScreenViewModel: ObservableObject {
 
     private func courseDidUpdate() {
         courseColor = course.first?.color
-        courseName = course.first?.name
+        courseName = course.first?.nameWithClass
 
         defaultDetailViewRoute = {
             var result = "/empty"

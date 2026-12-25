@@ -118,11 +118,11 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         guard !hasOnlyError, let course = course.first else { return }
 
         if #available(iOS 26, *) {
-            navigationItem.subtitle = course.name
+            navigationItem.subtitle = course.nameWithClass
             // Without it the line under the chosen part is plain blue.
             color = course.color
         } else {
-            updateNavBar(subtitle: course.name, color: course.color)
+            updateNavBar(subtitle: course.nameWithClass, color: course.color)
         }
 
         if permissions.first?.manageContent == true || permissions.first?.manageCourseContentEdit == true {

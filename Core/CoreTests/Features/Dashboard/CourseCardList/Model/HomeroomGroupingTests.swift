@@ -56,7 +56,55 @@ final class HomeroomGroupingTests: CoreTestCase {
         XCTAssertEqual(otherCourse.homeroom(in: courses), nil)
     }
 
+    // MARK: - Name with class
+
+    func test_nameWithClass_shouldTakeTheClassFromTheCards() {
+        saveCard(id: "7", code: "code 1", name: "class 1", isHomeroom: true)
+        saveCard(id: "8", code: "code 10", name: "class 10", isHomeroom: true)
+        saveCard(id: "9", code: "code 2", name: "no class", isHomeroom: false)
+
+        XCTAssertEqual(saveCourse(id: "42", code: "code 1/some subject").nameWithClass, "name 42 · class 1")
+        XCTAssertEqual(saveCourse(id: "43", code: "code 10/some subject").nameWithClass, "name 43 · class 10")
+        XCTAssertEqual(saveCourse(id: "44", code: "code 2/some subject").nameWithClass, "name 44")
+        XCTAssertEqual(saveCourse(id: "45", code: "some code").nameWithClass, "name 45")
+    }
+
+    func test_nameWithClass_whenCourseIsAClass_shouldBeOnlyItsName() {
+        saveCard(id: "7", code: "code 1", name: "name 7", isHomeroom: true)
+
+        XCTAssertEqual(saveCourse(id: "7", code: "code 1").nameWithClass, "name 7")
+    }
+
+    func test_nameWithClass_whenThereAreNoCards_shouldTakeTheClassFromTheCourses() {
+        saveCourse(id: "7", code: "code 1")
+
+        XCTAssertEqual(saveCourse(id: "42", code: "code 1/some subject").nameWithClass, "name 42 · name 7")
+    }
+
+    func test_nameWithClass_whenNameOrCodeIsMissing() {
+        saveCard(id: "7", code: "code 1", name: "class 1", isHomeroom: true)
+
+        // WHEN
+        var course = Course.save(.make(id: "42", name: nil, course_code: "code 1/some subject"), in: databaseClient)
+        // THEN
+        XCTAssertEqual(course.nameWithClass, nil)
+
+        // WHEN
+        course = Course.save(.make(id: "43", name: "name 43", course_code: nil), in: databaseClient)
+        // THEN
+        XCTAssertEqual(course.nameWithClass, "name 43")
+    }
+
     // MARK: - Private helpers
+
+    private func saveCard(id: ID, code: String, name: String, isHomeroom: Bool) {
+        DashboardCard.save(.make(courseCode: code, id: id, isHomeroom: isHomeroom, shortName: name), position: 0, in: databaseClient)
+    }
+
+    @discardableResult
+    private func saveCourse(id: ID, code: String) -> Course {
+        Course.save(.make(id: id, name: "name \(id.value)", course_code: code), in: databaseClient)
+    }
 
     private func makeCourse(description: String?) -> Course {
         let course: Course = databaseClient.insert()

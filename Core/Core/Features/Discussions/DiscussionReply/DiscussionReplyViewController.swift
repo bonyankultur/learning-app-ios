@@ -253,7 +253,7 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
     }
 
     func updateNavBar() {
-        titleSubtitleView.subtitle = context.contextType == .course ? course.first?.name : group.first?.name
+        titleSubtitleView.subtitle = context.contextType == .course ? course.first?.nameWithClass : group.first?.name
     }
 
     func updateButtons() {

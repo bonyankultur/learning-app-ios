@@ -102,9 +102,9 @@ public class QuizListViewController: ScreenViewTrackableViewController, ColoredN
     func update() {
         if let course = course.first, colors.pending == false {
             if #available(iOS 26, *) {
-                navigationItem.subtitle = course.name
+                navigationItem.subtitle = course.nameWithClass
             } else {
-                updateNavBar(subtitle: course.name, color: course.color)
+                updateNavBar(subtitle: course.nameWithClass, color: course.color)
             }
             view.tintColor = course.color
         }

@@ -180,7 +180,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
 
     func courseReady() {
         LoadErrorView.update(in: view, isShown: courses.hasOnlyError) { [weak self] in self?.load() }
-        title = courses.first?.name
+        title = courses.first?.nameWithClass
         let pending = courses.pending || frontPages.pending || tabs.pending || settings.pending
         if !pending, readyToLayoutTabs, !didLayoutTabs, let course = courses.first {
             didLayoutTabs = true

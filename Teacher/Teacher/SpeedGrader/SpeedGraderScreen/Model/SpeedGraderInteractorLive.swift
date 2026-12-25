@@ -80,7 +80,7 @@ class SpeedGraderInteractorLive: SpeedGraderInteractor {
         )
         .map { assignment, course, _ in
             SpeedGraderContextInfo(
-                courseName: course.name ?? "",
+                courseName: course.nameWithClass ?? "",
                 courseColor: course.color.asColor,
                 assignmentName: assignment.name
             )

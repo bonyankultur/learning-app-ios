@@ -114,12 +114,12 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
 
     func updateNavBar() {
         if #available(iOS 26, *) {
-            if let name = course?.first?.name ?? group?.first?.name {
+            if let name = course?.first?.nameWithClass ?? group?.first?.name {
                 navigationItem.subtitle = name
             }
         } else {
             if colors.pending == false,
-               let name = course?.first?.name ?? group?.first?.name,
+               let name = course?.first?.nameWithClass ?? group?.first?.name,
                let color = course?.first?.color ?? group?.first?.color {
                 updateNavBar(subtitle: name, color: color)
                 view.tintColor = color

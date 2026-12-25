@@ -79,9 +79,9 @@ public class ExternalURLViewController: UIViewController, ColoredNavViewProtocol
     public func updateNavBar() {
         let course = courses?.first
         if #available(iOS 26, *) {
-            navigationItem.subtitle = course?.name
+            navigationItem.subtitle = course?.nameWithClass
         } else {
-            updateNavBar(subtitle: course?.name, color: course?.color)
+            updateNavBar(subtitle: course?.nameWithClass, color: course?.color)
         }
     }
 

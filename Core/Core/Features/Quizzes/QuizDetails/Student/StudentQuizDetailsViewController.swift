@@ -157,9 +157,9 @@ public class StudentQuizDetailsViewController: ScreenViewTrackableViewController
     func updateNavBar() {
         guard let course = courses.first, !colors.pending else { return }
         if #available(iOS 26, *) {
-            titleSubtitleView.subtitle = course.name
+            titleSubtitleView.subtitle = course.nameWithClass
         } else {
-            updateNavBar(subtitle: course.name, color: course.color)
+            updateNavBar(subtitle: course.nameWithClass, color: course.color)
         }
         view.tintColor = color
     }

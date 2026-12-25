@@ -23,7 +23,7 @@ public class TeacherQuizDetailsViewModelLive: TeacherQuizDetailsViewModel {
 
     public private(set) var courseColor: UIColor?
     public var title: String { String(localized: "Quiz Details", bundle: .core) }
-    public var subtitle: String { courseUseCase.first?.name ?? "" }
+    public var subtitle: String { courseUseCase.first?.nameWithClass ?? "" }
     public var showSubmissions: Bool { courseUseCase.first?.enrollments?.contains(where: { $0.isTeacher || $0.isTA }) == true }
     public private(set) var assignmentSubmissionBreakdownViewModel: AssignmentSubmissionBreakdownViewModel?
     public private(set) var quizSubmissionBreakdownViewModel: TeacherQuizSubmissionBreakdownViewModelLive?

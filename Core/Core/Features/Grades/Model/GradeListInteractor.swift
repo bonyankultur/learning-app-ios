@@ -196,7 +196,7 @@ public final class GradeListInteractorLive: GradeListInteractor {
                 return Just(GradeListData(
                     id: UUID.string,
                     userID: userID ?? "",
-                    courseName: course.name,
+                    courseName: course.nameWithClass,
                     courseColor: course.color,
                     assignmentSections: assignmentSections,
                     isGradingPeriodHidden: isGradingPeriodHidden,

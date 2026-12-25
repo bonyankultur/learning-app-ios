@@ -106,7 +106,7 @@ public class ConferenceDetailsViewController: ScreenViewTrackableViewController,
 
     func updateNavBar() {
         guard
-            let name = context.contextType == .course ? course.first?.name : group.first?.name,
+            let name = context.contextType == .course ? course.first?.nameWithClass : group.first?.name,
             let color = context.contextType == .course ? course.first?.color : group.first?.color
         else {
             return

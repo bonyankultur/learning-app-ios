@@ -120,9 +120,9 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         // we should enable this line below.
         // spinnerView.color = course.first?.color
         if #available(iOS 26, *) {
-            navigationItem.subtitle = course.first?.name
+            navigationItem.subtitle = course.first?.nameWithClass
         } else {
-            updateNavBar(subtitle: course.first?.name, color: course.first?.color)
+            updateNavBar(subtitle: course.first?.nameWithClass, color: course.first?.color)
         }
 
         let title: String

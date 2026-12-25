@@ -198,9 +198,9 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
 
     private func reloadCourse() {
         if #available(iOS 26, *) {
-            navigationItem.subtitle = courses.first?.name
+            navigationItem.subtitle = courses.first?.nameWithClass
         } else {
-            updateNavBar(subtitle: courses.first?.name, color: courses.first?.color)
+            updateNavBar(subtitle: courses.first?.nameWithClass, color: courses.first?.color)
         }
         view.tintColor = color
     }

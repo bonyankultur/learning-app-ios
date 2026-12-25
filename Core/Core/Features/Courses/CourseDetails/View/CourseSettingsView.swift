@@ -59,7 +59,7 @@ public struct CourseSettingsView: View, ScreenViewTrackable {
         )
         .navigationTitles(
             title: String(localized: "Customize Course", bundle: .core),
-            subtitle: viewModel.courseName,
+            subtitle: viewModel.courseNameWithClass,
             style: .modal
         )
         .onAppear(perform: viewModel.viewDidAppear)

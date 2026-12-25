@@ -55,7 +55,7 @@ public struct TeacherAssignmentDetailsScreen: View, ScreenViewTrackable {
             .rightBarButtonItems(rightBarItems)
             .navigationTitles(
                 title: String(localized: "Assignment Details", bundle: .teacher),
-                subtitle: course.first?.name,
+                subtitle: course.first?.nameWithClass,
                 style: .color(course.first?.color)
             )
             .onAppear {

@@ -37,7 +37,7 @@ public struct ContextCardView: View {
             }
             .navigationTitles(
                 title: model.user.first?.name ?? "",
-                subtitle: model.course.first?.name,
+                subtitle: model.course.first?.nameWithClass,
                 style: model.isModal ? .modal : .color(nil)
             )
             .background(Color.backgroundLightest)

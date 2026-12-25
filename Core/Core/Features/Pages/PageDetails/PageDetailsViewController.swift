@@ -139,7 +139,7 @@ open class PageDetailsViewController: ScreenViewTrackableViewController, Colored
             return
         }
         guard
-            let name = context.contextType == .course ? courses.first?.name : groups.first?.name,
+            let name = context.contextType == .course ? courses.first?.nameWithClass : groups.first?.name,
             let color = context.contextType == .course ? courses.first?.color : groups.first?.color,
             env.app != .parent
         else { return }

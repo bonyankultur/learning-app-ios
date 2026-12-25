@@ -211,7 +211,7 @@ class StudentAssignmentDetailsPresenter {
         }
         let buttonKind = submissionButtonPresenter.buttonKind(course: course, assignment: assignment, quiz: quizzes?.first, onlineUpload: onlineUploadState)
         view?.showSubmitAssignmentButton(title: buttonKind?.title, identifier: buttonKind?.identifier)
-        view?.updateNavBar(subtitle: course.name, backgroundColor: course.color)
+        view?.updateNavBar(subtitle: course.nameWithClass, backgroundColor: course.color)
         view?.update(assignment: assignment, quiz: quizzes?.first, submission: selectedSubmission ?? assignment.submission, baseURL: baseURL)
     }
 

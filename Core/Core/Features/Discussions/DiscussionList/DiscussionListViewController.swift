@@ -123,7 +123,7 @@ public class DiscussionListViewController: ScreenViewTrackableViewController, Co
 
     func updateNavBar() {
         if colors.pending == false,
-            let name = course?.first?.name ?? group?.first?.name,
+            let name = course?.first?.nameWithClass ?? group?.first?.name,
             let color = course?.first?.color ?? group?.first?.color {
             if #available(iOS 26, *) {
                 navigationItem.subtitle = name

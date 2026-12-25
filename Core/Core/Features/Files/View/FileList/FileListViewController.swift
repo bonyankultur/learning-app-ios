@@ -184,13 +184,13 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
     func updateNavBar() {
         if #available(iOS 26, *) {
             if let course = course?.first {
-                navigationItem.subtitle = course.name
+                navigationItem.subtitle = course.nameWithClass
             } else if let group = group?.first {
                 navigationItem.subtitle = group.name
             }
         } else {
             if let course = course?.first {
-                updateNavBar(subtitle: course.name, color: course.color)
+                updateNavBar(subtitle: course.nameWithClass, color: course.color)
             } else if let group = group?.first {
                 updateNavBar(subtitle: group.name, color: group.color)
             } else if context.contextType == .user {

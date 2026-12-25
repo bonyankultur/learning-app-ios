@@ -32,6 +32,7 @@ public class CourseSettingsViewModel: ObservableObject {
     @Published public private(set) var errorText: String?
     @Published public private(set) var courseColor: UIColor?
     @Published public private(set) var courseName: String?
+    @Published private(set) var courseNameWithClass: String?
     @Published public private(set) var imageURL: URL?
     @Published public private(set) var hideColorOverlay: Bool?
     public var courseID: String {
@@ -113,6 +114,7 @@ public class CourseSettingsViewModel: ObservableObject {
         guard course.requested, !course.pending, let course = course.first else { return }
         courseColor = course.color
         courseName = course.name
+        courseNameWithClass = course.nameWithClass
         newName = courseName ?? ""
         imageURL = course.imageDownloadURL
         newDefaultView = course.defaultView ?? .wiki

@@ -93,7 +93,7 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
     }
 
     func updateNavBar() {
-        title = course.first?.name
+        title = course.first?.nameWithClass
     }
 
     func update() {
