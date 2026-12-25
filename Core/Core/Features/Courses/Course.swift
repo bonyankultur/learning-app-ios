@@ -423,7 +423,9 @@ final public class CourseSettings: NSManagedObject {
 
             let settings: CourseSettings = context.insert()
             settings.courseID = courseID
-            settings.syllabusCourseSummary = false
+            // A course in a list can come without this setting. The server has "yes" as its default, so a syllabus page that opens before the
+            // real answer has the right tabs in most courses.
+            settings.syllabusCourseSummary = true
             settings.usageRightsRequired = false
             settings.restrictQuantitativeData = false
             settings.isHomeroom = false

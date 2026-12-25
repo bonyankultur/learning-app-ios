@@ -29,7 +29,7 @@ class CourseSettingsTests: CoreTestCase {
         let testee = CourseSettings.save(emptyAPIResponse, courseID: "1", in: databaseClient)
 
         XCTAssertFalse(testee.restrictQuantitativeData)
-        XCTAssertFalse(testee.syllabusCourseSummary)
+        XCTAssertTrue(testee.syllabusCourseSummary)
         XCTAssertFalse(testee.usageRightsRequired)
     }
 
@@ -81,5 +81,18 @@ class CourseSettingsTests: CoreTestCase {
         let testee = CourseSettings.save(emptyAPIResponse, courseID: "7", in: databaseClient)
 
         XCTAssertEqual(testee.isHomeroom, true)
+    }
+
+    func test_syllabusCourseSummary_whenResponseHasNoValue_shouldKeepSavedValueOrBeTrue() {
+        // WHEN nothing is saved
+        var testee = CourseSettings.save(emptyAPIResponse, courseID: "7", in: databaseClient)
+        // THEN
+        XCTAssertEqual(testee.syllabusCourseSummary, true)
+
+        // WHEN the server has said no before
+        CourseSettings.save(.make(syllabus_course_summary: false), courseID: "7", in: databaseClient)
+        testee = CourseSettings.save(emptyAPIResponse, courseID: "7", in: databaseClient)
+        // THEN
+        XCTAssertEqual(testee.syllabusCourseSummary, false)
     }
 }
