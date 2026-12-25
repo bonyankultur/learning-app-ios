@@ -42,6 +42,13 @@ public struct UnsentComment: Equatable {
     }
 }
 
+extension File {
+    var isPartOfComment: Bool {
+        guard case .submissionComment? = context else { return false }
+        return true
+    }
+}
+
 extension UploadManager {
 
     /// The unsent comments of the person on the screen about the work of one student, the oldest first.

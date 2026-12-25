@@ -117,7 +117,7 @@ public class UploadFileComment {
         guard isRetry else {
             return env.uploadManager.upload(batch: batchID, to: uploadContext)
         }
-        // The server keeps the files that it got, and their copies on the phone are gone. Only the others go out again.
+        // The server keeps the files that it got. Only the others go out again.
         if let files, !files.isEmpty, files.allSatisfy({ $0.isUploaded }) {
             self.files = nil
             putCommentIfMissing(fileIDs: files.compactMap { $0.id })

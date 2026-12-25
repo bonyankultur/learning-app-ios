@@ -423,7 +423,7 @@ class UploadManagerTests: CoreTestCase {
         // The other tests leave files in the same folder, and those come back too.
         let batchID = Foundation.UUID().uuidString
         let file = try manager.add(url: url, batchID: batchID)
-        file.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        file.context = .context(Context(.course, id: "1"))
         file.id = "some id"
         try context.save()
         try UnsentWorkFolder.shared.remove(XCTUnwrap(file.localFileURL))
@@ -435,6 +435,26 @@ class UploadManagerTests: CoreTestCase {
 
         let files: [File] = context.fetch()
         XCTAssertEqual(files.filter { $0.batchID == batchID }, [])
+    }
+
+    func testCompleteShouldKeepTheCopyOnlyOfTheFileOfAComment() throws {
+        let batchID = Foundation.UUID().uuidString
+        let file = try manager.add(url: url, batchID: batchID)
+        file.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        let otherFile = try manager.add(url: url, batchID: Foundation.UUID().uuidString)
+        otherFile.context = .context(Context(.course, id: "1"))
+        let copies = try [file, otherFile].map { try XCTUnwrap($0.localFileURL?.path) }
+        for file in [file, otherFile] {
+            file.id = "some id"
+            manager.complete(file: file, error: nil)
+        }
+        XCTAssertEqual(copies.map(FileManager.default.fileExists(atPath:)), [true, false])
+
+        // WHEN the comment has arrived
+        manager.removeSentComment(batchID: batchID)
+        // THEN
+        XCTAssertEqual(copies.map(FileManager.default.fileExists(atPath:)), [false, false])
+        XCTAssertEqual((context.fetch() as [File]).filter { $0.batchID == batchID }, [])
     }
 
     func testCancelWorkShouldDeleteOnlyTheFilesOfItsPerson() throws {
