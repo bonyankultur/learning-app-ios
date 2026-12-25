@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""check-independence.py <app folder, .ipa or .zip> [--before-dressing] : finds each link to Instructure, each tracking service and each closed package in a built app.
+"""check-independence.py <app folder, .ipa or .zip> [--before-dressing] : finds each link to Instructure, each tracking service, each
+foreign server for scripts and each closed package in a built app.
 
 The upstream app belongs to Instructure and talks to its services. This copy must not. Run this on each build, so that
 an update from upstream cannot bring a link back. dress-app.py removes the app links and puts our own Swedish
@@ -29,7 +30,7 @@ ALLOWED_LOOK = {
 OWNERS = [b"instructure.com", b"instructure.design", b"instructure.io", b"inscloudgate.net", b"inseng.", b"canvaslms.com",
           b"canvas.net", b"instructuremedia.com", b"masteryconnect.com", b"pendo.io", b"crashlytics.com", b"firebase.com", b"firebaseio.com",
           b"googleapis.com", b"app-measurement.com", b"google-analytics.com", b"newrelic.com", b"nr-data.net", b"sentry.io",
-          b"itunes.apple.com", b"apps.apple.com"]
+          b"itunes.apple.com", b"apps.apple.com", b"cloudflare.com"]
 # The last two are the names of a closed PDF package that we have no licence for. PDFs are shown with Apple's PDFKit.
 SERVICES = [b"pendo.io", b"pendomanager", b"firebase", b"crashlytics", b"newrelic", b"sentrysdk", b"pandata", b"pspdf", b"nutrient"]
 NOT_A_SERVICE = {b"pandata": b"spandata"}  # "span data" is a word of the crash package

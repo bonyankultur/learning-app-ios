@@ -102,10 +102,10 @@ public enum SchoolTelemetry {
         event.user = event.user?.userId.map { Sentry.User(userId: $0) }
         if let message = event.message {
             let text: String? = message.formatted
-            event.message = SentryMessage(formatted: TelemetryScrubber.text(text ?? ""))
+            event.message = SentryMessage(formatted: TelemetryScrubber.errorName(text ?? ""))
         }
         event.exceptions?.forEach { exception in
-            exception.value = exception.value.map { TelemetryScrubber.text($0) }
+            exception.value = exception.value.map { TelemetryScrubber.crashReason($0) }
             exception.mechanism?.data = nil
         }
         event.breadcrumbs = event.breadcrumbs?.compactMap { scrub($0) }

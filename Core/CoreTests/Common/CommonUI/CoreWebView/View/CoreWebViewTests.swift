@@ -70,9 +70,18 @@ class CoreWebViewTests: CoreTestCase {
 
     func testHtml() {
         let view = CoreWebView(frame: .zero, configuration: WKWebViewConfiguration())
-        XCTAssert(view.html(for: "<script>$.load()</script>").contains("jquery.min.js"))
-        XCTAssert(!view.html(for: "").contains("jquery.min.js"))
+        XCTAssert(view.html(for: "<script>$.load()</script>").contains("jQuery v1.7.2"))
+        XCTAssert(!view.html(for: "").contains("jQuery v1.7.2"))
         XCTAssert(view.html(for: "").contains("<meta name=\"viewport\""))
+    }
+
+    func testScriptsComeFromAppAndNotFromServer() {
+        let view = CoreWebView()
+
+        XCTAssertEqual(view.html(for: "It costs $(5)").contains("https://cdnjs"), false)
+        XCTAssertEqual(view.js.contains("https://cdnjs"), false)
+        XCTAssertEqual(CoreWebView.mathJaxLibrary.hasPrefix("/* MathJax 2.7.7"), true)
+        XCTAssertEqual(CoreWebView.jQueryLibrary.lowercased().contains("</script"), false)
     }
 
     func testCss() {

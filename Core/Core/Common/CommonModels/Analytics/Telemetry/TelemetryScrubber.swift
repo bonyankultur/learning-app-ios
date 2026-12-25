@@ -103,6 +103,41 @@ public enum TelemetryScrubber {
 
     // MARK: - Texts of the system, for example why the app crashed
 
+    /// The system's own sentence about a crash, or "Other error". Any code can write such a text, and it can hold the name
+    /// of a person without quotation marks. So only the part that is a known sentence is sent, and nothing around it.
+    public static func crashReason(_ text: String) -> String {
+        let cleaned = Self.text(text)
+        for sentence in knownSentences {
+            if let range = cleaned.range(of: sentence, options: .regularExpression) { return String(cleaned[range]) }
+        }
+        return "Other error"
+    }
+
+    /// The first one that fits counts, so the general ones are at the end.
+    private static let knownSentences = [
+        // Swift
+        #"Unexpectedly found nil while (?:implicitly )?unwrapping an Optional value"#,
+        #"(?:Negative )?(?:Array i|I)ndex (?:is )?out of (?:range|bounds)"#,
+        "Can't (?:remove|form|take|advance|convert) [a-z ]{3,60}", "Range requires lowerBound <= upperBound", "Division by zero",
+        "Arithmetic (?:overflow|operation)", "Not enough bits to represent the passed value", "Duplicate keys of type",
+        "Dictionary literal contains duplicate keys", "Could not cast value of type",
+        "Attempted to read an unowned reference but (?:the )?object", "Simultaneous accesses to", "Incorrect actor executor assumption",
+        "SWIFT TASK CONTINUATION MISUSE", "No ObservableObject of type",
+        // Objective-C and the packages of the system
+        #"(?:[-+]\[[A-Za-z_][A-Za-z0-9_.]{1,80} [A-Za-z0-9_:]{1,80}\]: )?unrecognized selector sent to (?:instance|class)"#,
+        #"index \S{1,10} beyond bounds"#, "attempt to insert nil object", "object cannot be nil", "was mutated while being enumerated",
+        "[Ii]nvalid number of (?:rows|items|sections)", "attempt to (?:insert|delete|move|perform) [a-z ]{3,40}",
+        "Application tried to present", "must (?:only )?be used from (?:the )?main thread",
+        "Modifications to the layout engine must not be performed from a background thread",
+        "this class is not key value coding-compliant", "BUG IN CLIENT OF [A-Z]{3,30}", "BUG IN LIB[A-Z]{3,30}",
+        "Unable to activate constraint", "CoreData could not fulfill a fault", "An instance of NSManagedObjectContext",
+        // Sentry's own words for a crash of the memory, a hang and an end by the system
+        #"Attempted to dereference (?:null|garbage) pointer"#, "Stack overflow", "App hanging [a-z ]{0,30}",
+        "The OS watchdog terminated your app", "KERN_[A-Z_]{3,40}", "EXC_[A-Z_]{3,40}", "MX[A-Za-z]{3,40}",
+        #"Exception \S{1,5}, Code \S{1,5}, Subcode \S{1,5}"#, #"\bSIG[A-Z]{2,6}\b"#,
+        "Precondition failed", "Assertion failed", "[Ff]atal error"
+    ]
+
     /// Removes quoted texts, addresses, e-mails, ids, tokens and numbers. What is left is the system's own sentence.
     public static func text(_ text: String) -> String {
         var result = String(text.prefix(600))

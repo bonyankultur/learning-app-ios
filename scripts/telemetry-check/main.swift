@@ -39,5 +39,15 @@ expect(S.text("token 7~abcdefghijklmnop1234 and Bearer xyz"), "token {token} and
 expect(S.text("user 6F9619FF-8B86-D011-B42D-00CF4FC964FF, id 4711"), "user {id}, id {n}")
 expect(S.text("no file at /var/mobile/Documents/Anna/homework.pdf"), "no file at {path}")
 
+// Why the app crashed: only known sentences stay, and no name without quotation marks.
+expect(S.crashReason("Anna Exempel could not open the homework"), "Other error")
+expect(S.crashReason("Fatal error: Anna Exempel has no course"), "Fatal error")
+expect(S.crashReason("Student/Page.swift:12: Fatal error: Index out of range"), "Index out of range")
+expect(S.crashReason("Fatal error: Unexpectedly found nil while unwrapping an Optional value"), "Unexpectedly found nil while unwrapping an Optional value")
+expect(S.crashReason("*** -[__NSArrayM objectAtIndex:]: index 12 beyond bounds [0 .. 4]"), "index {n} beyond bounds")
+expect(S.crashReason("-[Student.CourseCell setTitle:]: unrecognized selector sent to instance 0x10"), "-[Student.CourseCell setTitle:]: unrecognized selector sent to instance")
+expect(S.crashReason("Attempted to dereference garbage pointer at 0x10. Anna"), "Attempted to dereference garbage pointer")
+expect(S.crashReason("App hanging for at least 2000 ms."), "App hanging for at least ")
+
 if faults > 0 { fatalError("\(faults) texts were not cleaned") }
 print("The privacy filter is right.")

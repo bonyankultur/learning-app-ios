@@ -50,7 +50,8 @@ extension CoreWebView {
     }
 
     /**
-     Searches for math equations and if any is found then MathJax is injected to properly format it.
+     Searches for math equations and if any is found then asks the app for MathJax to properly format it.
+     The script comes from the app and not from a server, so no other company sees who opens a page, and it works without a network.
      */
     public static var mathJaxJS: String {
         """
@@ -67,16 +68,27 @@ extension CoreWebView {
             img.parentNode.replaceChild(div.firstChild, img)
           })
 
-          if (foundMath) {
-            window.MathJax = { displayAlign: 'inherit', messageStyle: 'none' }
-            const script = document.createElement('script')
-            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.7/MathJax.js?config=TeX-AMS-MML_HTMLorMML'
-            document.body.appendChild(script)
+          if (!foundMath) return
+          if (window.MathJax && window.MathJax.Hub) {
+            window.MathJax.Hub.Queue(['Typeset', window.MathJax.Hub])
+          } else if (!window.didAskForMathJax) {
+            window.didAskForMathJax = true
+            window.webkit.messageHandlers.loadMathJax.postMessage('')
           }
         }
 
         loadMathJaxIfNecessary()
         """
+    }
+
+    /// The settings of MathJax are in the file, see scripts/pack-mathjax.py.
+    static let mathJaxLibrary = script(named: "mathjax")
+    /// The version that the web pages of Canvas use. Older course pages can have code for it.
+    static let jQueryLibrary = script(named: "jquery")
+
+    private static func script(named name: String) -> String {
+        guard let url = Bundle.core.url(forResource: name, withExtension: "js") else { return "" }
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
     }
 
     /**

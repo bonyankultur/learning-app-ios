@@ -210,6 +210,9 @@ open class CoreWebView: WKWebView {
                 self.setNeedsLayout()
             }
         }
+        handle("loadMathJax") { message in
+            message.webView?.evaluateJavaScript(CoreWebView.mathJaxLibrary)
+        }
         handle("loadFrameSource") { [weak self] message in
             guard let src = message.body as? String else { return }
             self?.loadFrame(src: src)
@@ -251,9 +254,9 @@ open class CoreWebView: WKWebView {
     }
 
     open func html(for content: String) -> String {
-        // If it looks like jQuery is used, include the same version of jQuery as web.
+        // If it looks like jQuery is used, include the same version of jQuery as web. It is part of the app and comes from no server.
         let jquery = content.contains("$(") || content.contains("$.")
-            ? "<script defer src=\"https://cdnjs.cloudflare.com/ajax/libs/jquery/1.7.2/jquery.min.js\"></script>"
+            ? "<script>\(Self.jQueryLibrary)</script>"
             : ""
 
         return """

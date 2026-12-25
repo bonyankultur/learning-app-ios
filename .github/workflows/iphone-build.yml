@@ -81,6 +81,11 @@ jobs:
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
 
+      # An update from upstream can bring back a link to a foreign company. The simulator build has upstream's sample data in it,
+      # so only this one can be checked.
+      - name: Check that the app is independent
+        run: python3 scripts/check-independence.py "$RUNNER_TEMP/derived-data/Build/Products/Release-iphoneos/Student.app" --before-dressing
+
       - name: Show what the build used
         if: always()
         run: |
