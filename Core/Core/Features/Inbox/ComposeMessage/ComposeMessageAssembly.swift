@@ -34,7 +34,7 @@ public enum ComposeMessageAssembly {
             uploadFolderPath: "conversation attachments",
             restrictForFolderPath: true,
             uploadManager: UploadManager(env: env, identifier: batchId),
-            publisherProvider: URLSessionDataTaskPublisherProviderLive()
+            publisherProvider: URLSessionDataTaskPublisherProviderLive(isErrorPageRefused: true)
         )
         let recipientInteractor = RecipientInteractorLive()
         let settingsInteractor = InboxSettingsInteractorLive(environment: env)

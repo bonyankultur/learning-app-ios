@@ -36,4 +36,11 @@ class URLSessionDataTaskPublisherProviderTests: CoreTestCase {
             .store(in: &subscriptions)
 
     }
+
+    func test_isSuccess_shouldBeTrueOnlyForAFile() {
+        for (status, isSuccess) in [200: true, 299: true, 302: false, 401: false, 404: false, 500: false] {
+            let response = HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil)
+            XCTAssertEqual(response?.isSuccess, isSuccess, "\(status)")
+        }
+    }
 }

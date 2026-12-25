@@ -170,15 +170,15 @@ struct ConversationAttachmentsCardView: View {
              ProgressView()
                 .padding(.all, 8)
                 .accessibilityLabel(Text("Uploading", bundle: .core))
+        } else if file.uploadError != nil {
+            Image.noLine
+                .padding(.all, 8)
+                .accessibilityHidden(true)
         } else if file.isUploaded {
             Image.completeLine
                 .foregroundStyle(Color.textSuccess)
                 .padding(.all, 8)
                 .accessibilityLabel(Text("Uploaded", bundle: .core))
-        } else if file.uploadError != nil {
-            Image.noLine
-                .padding(.all, 8)
-                .accessibilityHidden(true)
         }
     }
 }

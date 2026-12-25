@@ -166,6 +166,8 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         let file = File.make(from: APIFile.make(folder_id: "1"))
         var attachments: [File] = []
         let exp = expectation(description: "fileAdded")
+        // The file shows each step of its way.
+        exp.assertForOverFulfill = false
         testee.attachments.sink { files in
             attachments = files
             if !attachments.isEmpty { exp.fulfill() }
@@ -192,6 +194,8 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         let file = File.make(from: APIFile.make(id: "1", folder_id: "3"))
         var attachments: [File] = []
         let exp = expectation(description: "fileAdded")
+        // The file shows each step of its way.
+        exp.assertForOverFulfill = false
         testee.attachments.sink { files in
             attachments = files
             if !attachments.isEmpty { exp.fulfill() }
@@ -201,6 +205,100 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         wait(for: [exp], timeout: 5)
 
         XCTAssertTrue(attachments.contains(file))
+    }
+
+    // MARK: - Files from Canvas
+
+    func test_addFile_whenTwoFilesHaveTheSameName_shouldSendEachWithItsOwnContent() {
+        let download = makeTesteeWithDownload()
+        download.contents = ["41": "content 41", "42": "content 42"]
+
+        testee.addFile(file: makeFileInCanvas(id: "41"))
+        testee.addFile(file: makeFileInCanvas(id: "42"))
+
+        waitUntil(5) { testee.attachments.value.count == 2 && testee.attachments.value.allSatisfy { !$0.isUploaded } }
+        let urls = testee.attachments.value.compactMap(\.localFileURL)
+        XCTAssertEqual(urls.map(\.lastPathComponent), ["some name.txt", "some name.txt"])
+        XCTAssertEqual(urls.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.sorted(), ["content 41", "content 42"])
+        XCTAssertEqual(downloadFolders, [])
+    }
+
+    func test_addFile_whenServerHasNoSuchFile_shouldShowThatItFailedAndSendNothing() {
+        let download = makeTesteeWithDownload()
+        let file = makeFileInCanvas(id: "41")
+
+        // WHEN the file is chosen
+        testee.addFile(file: file)
+        // THEN it is there at once, and the message waits for it
+        XCTAssertEqual(testee.isFromCanvas(file), true)
+        XCTAssertEqual(file.isReadyToSend, false)
+
+        // WHEN the answer is 404
+        waitUntil(5) { file.uploadError != nil }
+        // THEN
+        XCTAssertEqual(testee.isFromCanvas(file), true)
+        XCTAssertEqual(file.isReadyToSend, false)
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+
+        // WHEN the person tries again, and it is there now
+        download.contents = ["41": "content 41"]
+        testee.retry(file: file)
+        // THEN
+        waitUntil(5) { uploadManager.uploadWasCalled }
+        XCTAssertEqual(testee.isFromCanvas(file), false)
+    }
+
+    func test_addFile_whenServerDoesNotNameTheFolder_shouldShowThatItFailed() {
+        makeTesteeWithDownload().contents = ["41": "content 41"]
+        api.mock(GetFolderByPath(context: .currentUser, path: "").request, error: URLError(.timedOut))
+        let file = makeFileInCanvas(id: "41")
+
+        testee.addFile(file: file)
+
+        waitUntil(5) { file.uploadError != nil }
+        XCTAssertEqual(file.isReadyToSend, false)
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+    }
+
+    func test_removeFile_whileItIsCopied_shouldNotBringItBack() {
+        makeTesteeWithDownload().contents = ["41": "content 41"]
+        let file = makeFileInCanvas(id: "41")
+
+        testee.addFile(file: file)
+        testee.removeFile(file: file)
+
+        waitUntil(5) { downloadFolders.isEmpty }
+        drainMainQueue()
+        XCTAssertEqual(testee.attachments.value, [])
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+        XCTAssertEqual(file.isUploading, false)
+    }
+
+    @discardableResult
+    private func makeTesteeWithDownload() -> DownloadMock {
+        let download = DownloadMock()
+        testee = ComposeMessageInteractorLive(
+            env: environment,
+            batchId: "testId",
+            uploadFolderPath: "",
+            restrictForFolderPath: true,
+            uploadManager: uploadManager,
+            publisherProvider: download
+        )
+        return download
+    }
+
+    /// In another folder than the one for messages.
+    private func makeFileInCanvas(id: String) -> File {
+        let url = URL(string: "https://canvas.instructure.com/files/" + id)
+        let file = APIFile.make(id: ID(id), folder_id: "3", display_name: "some name.txt", url: url ?? .make())
+        api.mock(GetFile(context: .currentUser, fileID: id).request, value: file)
+        return File.make(from: file)
+    }
+
+    private var downloadFolders: [String] {
+        let all = try? FileManager.default.contentsOfDirectory(atPath: URL.Directories.temporary.path)
+        return (all ?? []).filter { $0.hasPrefix("message-file-") }
     }
 
     // MARK: - Outcomes
@@ -312,6 +410,8 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         var subscriptions: [AnyCancellable] = []
         var attachments: [File] = []
         let fileAddedExp = expectation(description: "fileAdded")
+        // The file shows each step of its way.
+        fileAddedExp.assertForOverFulfill = false
         let fileRemovedExp = expectation(description: "fileRemoved")
         var fileAddedFlag = false
         var fileRemovedFlag = false
@@ -339,6 +439,8 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         var subscriptions: [AnyCancellable] = []
         var attachments: [File] = []
         let fileAddedExp = expectation(description: "fileAdded")
+        // The file shows each step of its way.
+        fileAddedExp.assertForOverFulfill = false
         let fileRemovedExp = expectation(description: "fileRemoved")
         var fileAddedFlag = false
         var fileRemovedFlag = false
@@ -365,6 +467,8 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         var subscriptions: [AnyCancellable] = []
         var attachments: [File] = []
         let fileAddedExp = expectation(description: "fileAdded")
+        // The file shows each step of its way.
+        fileAddedExp.assertForOverFulfill = false
         let fileRemovedExp = expectation(description: "fileRemoved")
         var fileAddedFlag = false
         var fileRemovedFlag = false
@@ -424,12 +528,19 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         wait(for: [stateUpdate], timeout: 1)
     }
 
-    private class URLSessionDataTaskPublisherProviderMock: URLSessionDataTaskPublisherProvider {
-        let savedURL = URL.Directories.documents.appendingPathComponent("test.txt")
+    /// Gives each address its own content, and all under the same name, as the server can do.
+    private final class DownloadMock: URLSessionDataTaskPublisherProvider {
+        /// By the last part of the address. Without a content, the server has no file there.
+        var contents: [String: String] = [:]
 
         func getPublisher(for request: URLRequest) -> AnyPublisher<(tempURL: URL, fileName: String), Error> {
-            return Just((tempURL: savedURL, fileName: "testOverwritten.txt"))
-                .setFailureType(to: Error.self)
+            guard let content = request.url.flatMap({ contents[$0.lastPathComponent] }) else {
+                return Fail(error: NSError.instructureError("some error", code: HttpError.notFound)).eraseToAnyPublisher()
+            }
+            let url = URL.Directories.temporary.appendingPathComponent(UUID.string)
+            return Result { try Data(content.utf8).write(to: url) }
+                .publisher
+                .map { (tempURL: url, fileName: "download") }
                 .eraseToAnyPublisher()
         }
     }

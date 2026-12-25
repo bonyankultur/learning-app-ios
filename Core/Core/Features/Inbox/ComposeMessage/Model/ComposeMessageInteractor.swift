@@ -44,3 +44,8 @@ protocol ComposeMessageInteractor {
 
     func removeFile(file: File)
 }
+
+extension File {
+    /// A file from Canvas is on the server at once, but the message can need a copy of it, and that takes a moment.
+    var isReadyToSend: Bool { isUploaded && !isUploading && uploadError == nil }
+}

@@ -25,12 +25,23 @@ public protocol URLSessionDataTaskPublisherProvider {
 
 public class URLSessionDataTaskPublisherProviderLive: URLSessionDataTaskPublisherProvider {
 
-    public init() { }
+    private let isErrorPageRefused: Bool
+
+    /// - parameters:
+    ///   - isErrorPageRefused: An answer like 404 also has a content. With true that is an error, and not the file.
+    public init(isErrorPageRefused: Bool = false) {
+        self.isErrorPageRefused = isErrorPageRefused
+    }
+
     public func getPublisher(for request: URLRequest) -> AnyPublisher<(tempURL: URL, fileName: String), Error> {
-        return Future { promise in
+        return Future { [isErrorPageRefused] promise in
             Task {
                 do {
                     let (url, result) = try await URLSession.shared.download(for: request)
+                    if isErrorPageRefused, !result.isSuccess {
+                        try? FileManager.default.removeItem(at: url)
+                        throw NSError.instructureError("No file in the answer", code: NSError.errorCodeForHttpResponse(result))
+                    }
                     promise(.success((tempURL: url, fileName: result.url?.lastPathComponent ?? request.url?.lastPathComponent ?? "")))
                 } catch {
                     promise(.failure(NSError.instructureError(error.localizedDescription)))
@@ -38,5 +49,11 @@ public class URLSessionDataTaskPublisherProviderLive: URLSessionDataTaskPublishe
             }
         }
         .eraseToAnyPublisher()
+    }
+}
+
+extension URLResponse {
+    var isSuccess: Bool {
+        (self as? HTTPURLResponse).map { (200...299).contains($0.statusCode) } ?? false
     }
 }
