@@ -65,7 +65,21 @@ final public class File: NSManagedObject {
     @NSManaged public var lockedForUser: Bool
     @NSManaged public var lockExplanation: String?
     @NSManaged public var previewURL: URL?
-    @NSManaged public var localFileURL: URL?
+    /// The copy of the file that waits to be sent. See `UnsentWorkFolder` for its address in the database.
+    @objc public var localFileURL: URL? {
+        get {
+            let key = #keyPath(File.localFileURL)
+            willAccessValue(forKey: key)
+            defer { didAccessValue(forKey: key) }
+            return UnsentWorkFolder.shared.resolved(primitiveValue(forKey: key) as? URL)
+        }
+        set {
+            let key = #keyPath(File.localFileURL)
+            willChangeValue(forKey: key)
+            defer { didChangeValue(forKey: key) }
+            setPrimitiveValue(UnsentWorkFolder.shared.saved(newValue), forKey: key)
+        }
+    }
     @NSManaged public var discussionTopic: DiscussionTopic?
     /** In case of a group assignment multiple students can have the same file submitted. */
     @NSManaged public var submissions: Set<Submission>?
