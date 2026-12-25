@@ -783,7 +783,7 @@ final class ComposeMessageViewModel: ObservableObject {
         let rest = names.count - 3
         return rest > 0
             ? String(localized: "\(shown) and \(rest) more", bundle: .core, comment: "Names of people, and how many others")
-            : ListFormatter.localizedString(byJoining: names)
+            : ListFormatter.localizedString(from: names)
     }
 
     func didReadNotReachedAlert() {
