@@ -349,7 +349,6 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         try databaseClient.save()
         filePicker.files.refresh()
         api.mock(GetAssignmentRequest(courseID: "1", assignmentID: "1", include: [.submission]), value: .make(submission: nil))
-        api.mock(GetFileRequest(context: nil, fileID: "7", include: []), value: .make(id: "7"))
         var isHandedIn = false
         let submission = CreateSubmissionRequest.Body.Submission(
             text_comment: nil,
@@ -362,8 +361,22 @@ class SubmissionButtonPresenterTests: StudentTestCase {
             return (.make(), nil, nil)
         }
 
+        // WHEN another account opens during the question
+        let question = api.mock(GetFileRequest(context: nil, fileID: "7", include: []), value: .make(id: "7"))
+        question.suspend()
         presenter.retry(filePicker)
+        waitUntil(5, shouldFail: true) { question.queue.count == 1 }
+        env.currentSession = .make(userID: "some other id")
+        question.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(isHandedIn, false)
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
 
+        // WHEN
+        env.currentSession = currentSession
+        presenter.retry(filePicker)
+        // THEN
         waitUntil(10, shouldFail: true) { isHandedIn }
         XCTAssertEqual(uploadManager.uploadWasCalled, false)
     }
