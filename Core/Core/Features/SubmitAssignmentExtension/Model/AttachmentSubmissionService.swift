@@ -21,6 +21,7 @@ import CoreData
 public class AttachmentSubmissionService {
     private let submissionAssembly: FileSubmissionAssembly
     private var existingSubmissionID: NSManagedObjectID?
+    var hasSubmission: Bool { existingSubmissionID != nil }
 
     public init(submissionAssembly: FileSubmissionAssembly) {
         self.submissionAssembly = submissionAssembly

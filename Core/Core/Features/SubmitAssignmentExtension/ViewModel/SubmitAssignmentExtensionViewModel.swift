@@ -37,6 +37,7 @@ public class SubmitAssignmentExtensionViewModel: ObservableObject {
 
     private var selectedFileURLs: [URL] = []
     private let submissionService: AttachmentSubmissionService
+    private var attachmentCopyService: AttachmentCopyService?
     private let shareCompleted: () -> Void
     private var subscriptions: Set<AnyCancellable> = []
     private let showUploadStateViewSubject = PassthroughSubject<FileProgressListViewModel, Never>()
@@ -59,6 +60,7 @@ public class SubmitAssignmentExtensionViewModel: ObservableObject {
                 submissionService: AttachmentSubmissionService,
                 shareCompleted: @escaping () -> Void) {
         self.submissionService = submissionService
+        self.attachmentCopyService = attachmentCopyService
         self.shareCompleted = shareCompleted
         self.coursePickerViewModel = CoursePickerViewModel()
         subscribeToAssignmentCopyServiceUpdates(attachmentCopyService)
@@ -89,6 +91,8 @@ public class SubmitAssignmentExtensionViewModel: ObservableObject {
 
     public func cancelTapped() {
         Analytics.shared.logEvent("share_cancelled")
+        // A hand-in that has started needs its files.
+        if !submissionService.hasSubmission { attachmentCopyService?.deleteCopies() }
         shareCompleted()
     }
 
