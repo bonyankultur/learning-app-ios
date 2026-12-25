@@ -155,7 +155,9 @@ extension NSPersistentContainer {
     /// The database of all accounts knows the work that waits, so it is never destroyed. A new one gets its records from the files.
     private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer) {
         container.loadPersistentStores { _, error in
-            guard error != nil else { return container.setUp() }
+            guard let error else { return container.setUp() }
+            // The database is not broken then, and a new one would not fit either. The next start tries again.
+            if isPhoneFull(error) { return createInMemoryStore(in: container) }
             guard UnsentWorkFolder.shared.setAsideDatabase(at: url) else { return createInMemoryStore(in: container) }
 
             container.loadPersistentStores { _, error in
@@ -163,6 +165,17 @@ extension NSPersistentContainer {
                 container.setUp()
             }
         }
+    }
+
+    /// Core Data gives the error of the file system or the one of SQLite, and both can be inside another error.
+    static func isPhoneFull(_ error: Error) -> Bool {
+        let error = error as NSError
+        let sqliteFull = 13
+        if error.domain == NSCocoaErrorDomain, error.code == NSFileWriteOutOfSpaceError { return true }
+        if error.domain == NSPOSIXErrorDomain, error.code == Int(ENOSPC) { return true }
+        if error.domain == NSSQLiteErrorDomain, error.code == sqliteFull { return true }
+        if (error.userInfo[NSSQLiteErrorDomain] as? NSNumber)?.intValue == sqliteFull { return true }
+        return (error.userInfo[NSUnderlyingErrorKey] as? Error).map(isPhoneFull) ?? false
     }
 
     private static func destroyAndReCreatePersistentStore(in container: NSPersistentContainer) {
