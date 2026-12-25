@@ -32,6 +32,9 @@ extension UIViewController {
     func rememberOpenedAddress(_ url: URLComponents) {
         // A navigation controller stays while its pages change.
         let page = (self as? UINavigationController)?.viewControllers.first ?? self
+        #if TEST_MENU
+        FaultLog.shared.addPage(url.path)
+        #endif
         if page.openedAddress == nil {
             page.openedAddress = url.url
         }

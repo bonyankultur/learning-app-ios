@@ -48,7 +48,8 @@ jobs:
       # The app is for children. A fault in the filter of the crash reports stops the build in its first seconds.
       - name: Check the privacy filter
         run: |
-          xcrun swiftc Core/Core/Common/CommonModels/Analytics/Telemetry/TelemetryScrubber.swift \
+          folder=Core/Core/Common/CommonModels/Analytics/Telemetry
+          xcrun swiftc -D TEST_MENU $folder/TelemetryScrubber.swift $folder/FaultLog.swift \
             scripts/telemetry-check/main.swift -o "$RUNNER_TEMP/check"
           "$RUNNER_TEMP/check"
 

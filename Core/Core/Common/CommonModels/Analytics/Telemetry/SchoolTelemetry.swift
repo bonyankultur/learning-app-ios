@@ -104,6 +104,11 @@ public enum SchoolTelemetry {
         options.enableMetricKit = true
         options.enableWatchdogTerminationTracking = true
 
+        #if TEST_MENU
+        // Without a network each page adds an entry, and the oldest goes first. A fault report must not be lost that way.
+        options.maxCacheItems = 300
+        #endif
+
         // The package's own recording of requests, files and taps would hold full addresses, file names and labels.
         options.tracesSampleRate = 1
         options.tracePropagationTargets = []

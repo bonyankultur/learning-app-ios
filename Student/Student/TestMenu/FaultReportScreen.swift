@@ -18,15 +18,94 @@
 
 #if TEST_MENU
 
+import Core
 import SwiftUI
 
-/// Only a place holder, so that the menu compiles. The page itself comes in its own commit.
+/// "Rapportera fel" in the test menu. The facts are collected when the page opens, and nothing leaves the phone before the
+/// person presses the button.
 struct FaultReportScreen: View {
 
     let picture: UIImage?
 
+    @State private var report: FaultReport?
+    @State private var text = ""
+    @State private var outcome: FaultReport.Outcome?
+
+    @Environment(\.appEnvironment) private var env
+    @Environment(\.viewController) private var controller
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        Text(verbatim: "Rapportera fel")
+        ScrollView {
+            VStack(spacing: 20) {
+                switch outcome {
+                case .sent:
+                    message("Rapporten är skickad")
+                case .waits:
+                    message("Skickas när du är online")
+                case .failed:
+                    message("Rapporten kunde inte skickas")
+                    form
+                case nil:
+                    form
+                }
+            }
+            .padding(16)
+        }
+        .background(Color.backgroundGrouped)
+        .navigationTitle(Text(verbatim: "Rapportera fel"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear(perform: collectFacts)
+    }
+
+    @ViewBuilder
+    private var form: some View {
+        if let picture {
+            Image(uiImage: picture)
+                .resizable()
+                .scaledToFit()
+                .frame(height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel(Text(verbatim: "Bild av sidan"))
+        }
+        AccountGroup {
+            AUI.TextEditorCell(label: Text(verbatim: "Vad gick fel?"), text: $text)
+                .identifier("FaultReport.textField")
+        }
+        Button(action: send) {
+            Text(verbatim: "Skicka")
+                .font(.semibold16)
+                .foregroundStyle(Color(Brand.shared.buttonPrimaryText))
+                .padding(8)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Color(Brand.shared.buttonPrimaryBackground), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .identifier("FaultReport.sendButton")
+    }
+
+    private func message(_ text: String) -> some View {
+        AccountGroup {
+            Text(verbatim: text)
+                .font(.regular16)
+                .foregroundStyle(Color.textDarkest)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+        }
+    }
+
+    private func collectFacts() {
+        guard report == nil else { return }
+        let page = controller.value
+        report = FaultReport(page: page.navigationController?.presentingViewController ?? page.presentingViewController, env: env)
+    }
+
+    private func send() {
+        guard var report else { return }
+        report.text = text
+        report.picture = picture?.jpegData(compressionQuality: 0.7)
+        outcome = report.send()
     }
 }
 

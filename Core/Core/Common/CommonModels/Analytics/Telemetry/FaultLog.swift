@@ -1,0 +1,108 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+#if TEST_MENU
+
+import Foundation
+
+/// The last requests and page openings, for a fault report from the test menu. Only the owner's test versions have this.
+///
+/// It lives in memory only, and it never holds a full address: each line is made safe before it is kept. This file uses
+/// Foundation only, so that scripts/telemetry-check can test it.
+final class FaultLog {
+    static let shared = FaultLog()
+
+    private let limit = 20
+    private let lock = NSLock()
+    private var requestLines: [String] = []
+    private var pageRoutes: [(time: String, route: String)] = []
+
+    /// The newest one is the first.
+    var requests: [String] { lock.withLock { requestLines } }
+    var pages: [String] { lock.withLock { pageRoutes.map { "\($0.time) \($0.route)" } } }
+    var lastRoute: String? { lock.withLock { pageRoutes.first?.route } }
+
+    /// - parameters:
+    ///   - ownServer: The school's Canvas. A request to any other server is not kept.
+    func add(_ request: URLRequest, ownServer: URL?, sentAt: Date, response: URLResponse?, error: Error?) {
+        guard let url = request.url, let host = url.host(), host == ownServer?.host(), url.port == ownServer?.port else { return }
+        let result = if let status = (response as? HTTPURLResponse)?.statusCode {
+            "\(status)"
+        } else if let code = (error as? URLError)?.errorCode {
+            "no answer (\(code))"
+        } else {
+            "no answer"
+        }
+        let duration = Int(Date().timeIntervalSince(sentAt) * 1000)
+        let line = "\(Self.time.string(from: sentAt)) \(request.httpMethod ?? "GET") \(Self.route(url.path)) \(result), \(duration) ms"
+        lock.withLock { requestLines = Array(([line] + requestLines).prefix(limit)) }
+    }
+
+    /// - parameters:
+    ///   - address: A path in the app. Two parts of the code can report the same opening, and it counts once.
+    func addPage(_ address: String) {
+        let route = Self.route(address)
+        lock.withLock {
+            guard pageRoutes.first?.route != route else { return }
+            pageRoutes = Array(([(Self.time.string(from: Date()), route)] + pageRoutes).prefix(limit))
+        }
+    }
+
+    /// `/courses/12/pages/annas-diary?token=x` becomes `/courses/12/pages/{name}`. Known words and the numbers of Canvas
+    /// stay. All other parts can be the name of a file or a page, or a key.
+    static func route(_ address: String) -> String {
+        let path = address.prefix { $0 != "?" && $0 != "#" }
+        let parts = path.split(separator: "/").map { part -> String in
+            let word = part.lowercased()
+            let isNumber = word.range(of: "^[0-9]{1,18}(~[0-9]{1,18})?$", options: .regularExpression) != nil
+            return isNumber || TelemetryScrubber.pattern(route: word) == "/" + word ? word : "{name}"
+        }
+        return "/" + parts.joined(separator: "/")
+    }
+
+    private static let time: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
+}
+
+/// What a person sends with "Rapportera fel". Only this may hold a login name, a typed text and a picture, and only when the
+/// person presses the button.
+public struct FaultReport {
+    public var text = ""
+    /// A JPEG of the page.
+    public var picture: Data?
+
+    let loginName: String?
+    let facts: [String]
+    let requests: [String]
+    let pages: [String]
+
+    /// The service takes 4096 signs. If it is too much, the oldest page openings go first.
+    var message: String {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)
+        let lines = [text.isEmpty ? "(no text)" : String(text), ""] + facts
+            + ["", "Requests, the newest first:"] + requests
+            + ["", "Pages, the newest first:"] + pages
+        return String(String.UnicodeScalarView(lines.joined(separator: "\n").unicodeScalars.prefix(4000)))
+    }
+}
+
+#endif

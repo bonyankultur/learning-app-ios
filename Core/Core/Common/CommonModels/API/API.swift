@@ -50,8 +50,15 @@ public class API {
 
             let request = try requestable.urlRequest(relativeTo: baseURL, accessToken: loginSession?.accessToken, actAsUserID: loginSession?.actAsUserID)
             let record = SchoolTelemetry.request(request)
+            #if TEST_MENU
+            let ownServer = loginSession?.baseURL ?? SchoolLogin.current?.baseURL
+            let sentAt = Date()
+            #endif
             let handler = { [weak self] (data: Data?, response: URLResponse?, error: Error?) in
                 record.finish(response: response, error: error)
+                #if TEST_MENU
+                FaultLog.shared.add(request, ownServer: ownServer, sentAt: sentAt, response: response, error: error)
+                #endif
                 if response?.isUnauthorized == true, refreshToken {
                     if let self {
                         if refreshTokenInteractor.isTokenRefreshInProgress() == false {

@@ -1,5 +1,6 @@
 // Checks the privacy filter of the crash reports. Each build runs it first, and a fault stops the build:
 //   swiftc Core/Core/Common/CommonModels/Analytics/Telemetry/TelemetryScrubber.swift scripts/telemetry-check/main.swift -o check && ./check
+// With -D TEST_MENU and FaultLog.swift from the same folder it also checks what a fault report of the test menu may hold.
 import Foundation
 
 var faults = 0
@@ -153,6 +154,80 @@ for (word, line) in [
 ] {
     expect(settings.split(separator: "\n").filter { $0.contains(word) }.joined(separator: "|"), line)
 }
+
+// The fault report of the test menu is the only thing that may hold a picture, a name and a typed text, and the package does not
+// show it to our filter. So one file sends it, and that file is only in the versions for testers.
+let sender = "Core/Core/Common/CommonModels/Analytics/Telemetry/FaultReportSender.swift"
+let code = ["Core/Core", "Student", "Teacher", "Parent"].flatMap { folder in
+    (FileManager.default.enumerator(atPath: folder)?.compactMap { $0 as? String } ?? []).filter { $0.hasSuffix(".swift") }.map { folder + "/" + $0 }
+}
+for word in ["capture(feedback", "SentryFeedback(", " Attachment(data", " Attachment(path", "addAttachment("] {
+    let files = code.filter { (try? String(contentsOfFile: $0, encoding: .utf8))?.contains(word) == true }
+    expect(files.joined(separator: "|"), ["Attachment(path", "addAttachment("].contains { word.contains($0) } ? "" : sender)
+}
+let sending = (try? String(contentsOfFile: sender, encoding: .utf8)) ?? ""
+let sendingLines = sending.split(separator: "\n").filter { !$0.hasPrefix("//") }
+expect(sendingLines.first.map(String.init), "#if TEST_MENU")
+expect(sendingLines.last.map(String.init), "#endif")
+expect(sending.contains("guard SchoolTelemetry.isStarted, TelemetryScrubber.isForTesters(environment: environment) else { return false }") ? "yes" : "no", "yes")
+
+#if TEST_MENU
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+// The fault report: only words, numbers and results stay of a request.
+let own = URL(string: "https://school.test:8443")!
+let log = FaultLog()
+
+func send(_ address: String, status: Int? = 200, error: Error? = nil) {
+    var request = URLRequest(url: URL(string: address)!)
+    request.httpMethod = "PUT"
+    request.httpBody = "secret-body".data(using: .utf8)
+    request.setValue("Bearer secret-header", forHTTPHeaderField: "Authorization")
+    request.setValue("secret-cookie", forHTTPHeaderField: "Cookie")
+    let response = status.flatMap {
+        HTTPURLResponse(url: request.url!, statusCode: $0, httpVersion: nil, headerFields: ["Set-Cookie": "secret-answer"])
+    }
+    log.add(request, ownServer: own, sentAt: Date(), response: response, error: error)
+}
+
+func report(_ text: String = "", requests: [String] = log.requests, pages: [String] = log.pages) -> String {
+    FaultReport(text: text, picture: nil, loginName: "test.pupil", facts: ["App: 1"], requests: requests, pages: pages).message
+}
+
+send("https://school.test:8443/api/v1/courses/12/files/secret-homework.pdf?access_token=secret-token&page=2#secret-place", status: 404)
+expect("\(log.requests.count)", "1")
+expect(log.requests[0].contains(" PUT /api/v1/courses/12/files/{name} 404, ") ? "yes" : log.requests[0], "yes")
+send("https://school.test:8443/login/oauth2/token/7~abcdefghijklmnop", status: nil, error: URLError(.notConnectedToInternet))
+expect(log.requests[0].contains(" /login/oauth2/token/{name} no answer (-1009), ") ? "yes" : log.requests[0], "yes")
+
+// Other servers, also one with only another port, are not in it.
+send("https://other.test/api/v1/courses/12")
+send("https://school.test/api/v1/courses/12")
+expect("\(log.requests.count)", "2")
+
+log.addPage("/courses/7~4711/pages/secret-diary?user=secret")
+log.addPage("courses/7~4711/pages/secret-diary")
+expect("\(log.pages.count)", "1")
+expect(log.lastRoute, "/courses/7~4711/pages/{name}")
+
+let whole = report("Something is wrong")
+expect(whole.hasPrefix("Something is wrong\n\nApp: 1\n") ? "yes" : whole, "yes")
+for secret in ["secret", "Bearer", "abcdefghijklmnop", "other.test", "school.test", "https", "access_token"] {
+    expect(whole.contains(secret) ? secret : nil, nil)
+}
+expect(report("  ").hasPrefix("(no text)\n") ? "yes" : "no", "yes")
+
+// The last 20 only, and never more than the service takes.
+for number in 1...25 {
+    send("https://school.test:8443/api/v1/courses/\(number)")
+    log.addPage("/courses/\(number)")
+}
+expect("\(log.requests.count) \(log.pages.count)", "20 20")
+expect(log.requests[0].contains("/courses/25 ") && log.requests[19].contains("/courses/6 ") ? "yes" : "no", "yes")
+expect(report(String(repeating: "👨‍👩‍👧", count: 2000)).unicodeScalars.count <= 4000 ? "yes" : "no", "yes")
+#endif
 
 if faults > 0 {
     print("\(faults) checks of the privacy filter failed")
