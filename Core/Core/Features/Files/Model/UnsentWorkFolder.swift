@@ -87,6 +87,37 @@ struct UnsentWorkFolder {
         }
     }
 
+    private static let asidePrefix = "Database.aside-"
+
+    /// Gives a database that does not open another name. Nothing of it is deleted.
+    /// - returns: False if this is not possible.
+    func setAsideDatabase(at url: URL) -> Bool {
+        let folder = url.deletingLastPathComponent()
+        let asideFolder = root.appendingPathComponent(Self.asidePrefix + UUID.string, isDirectory: true)
+        do {
+            try createRoot()
+            try FileManager.default.createDirectory(at: asideFolder, withIntermediateDirectories: true)
+            for part in Self.databaseParts {
+                try moveIfNeeded(folder.appendingPathComponent(part), to: asideFolder.appendingPathComponent(part))
+            }
+            return true
+        } catch {
+            for part in Self.databaseParts {
+                try? moveIfNeeded(asideFolder.appendingPathComponent(part), to: folder.appendingPathComponent(part))
+            }
+            return false
+        }
+    }
+
+    /// While there is one, a file without a record can belong to it. After thirty days it goes.
+    private func hasDatabaseAside() -> Bool {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        let asideFolders = folders.filter { $0.lastPathComponent.hasPrefix(Self.asidePrefix) }
+        let oldFolders = asideFolders.filter(isOld)
+        oldFolders.forEach { try? FileManager.default.removeItem(at: $0) }
+        return asideFolders.count > oldFolders.count
+    }
+
     /// Moves the files that already wait. Each one goes in one step, and then its record. If the app ends between the two, the next
     /// start finds the file here and only changes the record.
     func moveOldUploads(in context: NSManagedObjectContext) {
@@ -157,6 +188,7 @@ struct UnsentWorkFolder {
     /// A hand-in and a comment are found again by the page of the task. The pages for a message, for a list of files and for a text with
     /// pictures give their uploads a new name each time, so after a new start nobody finds those.
     func removeLostFiles(in context: NSManagedObjectContext) {
+        guard !hasDatabaseAside() else { return }
         context.performAndWait {
             let request = NSFetchRequest<File>(entityName: String(describing: File.self))
             request.predicate = NSPredicate(format: "%K != nil", #keyPath(File.batchID))
