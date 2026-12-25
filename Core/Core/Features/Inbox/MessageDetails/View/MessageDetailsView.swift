@@ -118,7 +118,7 @@ public struct MessageDetailsView: View {
                 }
                 .accessibilityIdentifier("MessageDetails.markAsUnread")
             } else {
-                Button(.init("Mark as Read", bundle: .core), image: .emailLine) {
+                Button(.init("Mark as Read", bundle: .core), image: .markReadLine) {
                     model.updateState.send(.read)
                 }
                 .accessibilityIdentifier("MessageDetails.markAsRead")

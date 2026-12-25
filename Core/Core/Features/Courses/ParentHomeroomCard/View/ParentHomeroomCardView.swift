@@ -137,7 +137,7 @@ public struct ParentHomeroomCardView: View {
             }
             Button(action: writeToTeachers) {
                 HStack(spacing: 8) {
-                    Image.editLine
+                    Image.emailLine
                         .scaledIcon(size: 20)
                         .accessibilityHidden(true)
                     writeText
