@@ -160,9 +160,9 @@ final class ComposeMessageViewModel: ObservableObject {
     private var lastSentAt: Date?
     private var sendAgainAnswer: AnyCancellable?
     /// All that one send does. It ends with the page, so that no answer comes to a page that is gone.
-    private var sending: AnyCancellable?
+    private var sending = Set<AnyCancellable>()
     private var slowTimer: AnyCancellable?
-    private var runningSend: (answer: Future<URLResponse?, Error>, earlierAttempts: [SendAttempt])?
+    private var runningSend: (answer: Future<URLResponse?, Error>, earlier: MessageDraftWatcher.Earlier)?
     private let timeUntilSlow: TimeInterval
     private let draftWatcher: MessageDraftWatcher
     private var sentContent: MessageDraft.Content?
@@ -692,6 +692,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func startSending() {
         state = .loading
+        sending = []
         isSendSlow = false
         slowTimer = Just(())
             .delay(for: .seconds(timeUntilSlow), scheduler: DispatchQueue.main)
@@ -703,11 +704,11 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// The draft is on the phone with its open attempt, and the row in the list waits for the answer from now on.
     private func leaveTheSendToTheWatcher() {
-        sending = nil
+        sending = []
         slowTimer = nil
         draftRecorder?.end()
         if let runningSend, let draft = draftRecorder?.saved, let sender {
-            draftWatcher.follow(runningSend.answer, of: draft, earlierAttempts: runningSend.earlierAttempts, owner: sender)
+            draftWatcher.follow(runningSend.answer, of: draft, earlier: runningSend.earlier, owner: sender)
         }
         runningSend = nil
     }
@@ -718,7 +719,7 @@ final class ComposeMessageViewModel: ObservableObject {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
 
         let attempts = openAttempts
-        sending = interactor
+        interactor
             .outcomes(of: attempts)
             .map { Result<[SendAttempt.Outcome], Error>.success($0) }
             .catch { Just(.failure($0)) }
@@ -739,6 +740,7 @@ final class ComposeMessageViewModel: ObservableObject {
                     }
                 }
             }
+            .store(in: &sending)
     }
 
     private func sendAgain(
@@ -794,9 +796,10 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func lookAgainLater(for parameters: MessageParameters) {
-        sending = Just(())
+        Just(())
             .delay(for: .seconds(5), scheduler: scheduler)
             .sink { [weak self] in self?.look(for: parameters, isSecondLook: true) }
+            .store(in: &sending)
     }
 
     private func askToSendAgain(_ parameters: MessageParameters, isRest: Bool = false) {
@@ -824,10 +827,14 @@ final class ComposeMessageViewModel: ObservableObject {
         let attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
         lastSentAt = attempt.startedAt
         isSendFailed = true
-        let earlierAttempts = openAttempts
+        let earlier = (attempts: openAttempts, sentContent: sentContent)
         // If the app ends now, nobody knows whether the server has the message. So the draft must say it before.
-        if let index = openAttempts.firstIndex(where: { $0.isSame(as: parameters, isAnswer: attempt.isAnswer) }) {
-            openAttempts[index].countOneMore()
+        // The last attempt must be the one of this send. A send to the rest of the receivers belongs to the one to all of them.
+        let whole = isRest ? messageParameters() : parameters
+        if let index = openAttempts.firstIndex(where: { $0.isSame(as: whole, isAnswer: attempt.isAnswer) }) {
+            var known = openAttempts.remove(at: index)
+            known.countOneMore()
+            openAttempts.append(known)
         } else if !isRest {
             openAttempts.append(attempt)
         }
@@ -839,8 +846,8 @@ final class ComposeMessageViewModel: ObservableObject {
             ? interactor.addConversationMessage(parameters: parameters)
             : interactor.createConversation(parameters: parameters)
 
-        runningSend = (request, earlierAttempts)
-        sending = request
+        runningSend = (request, earlier)
+        request
             .receive(on: scheduler)
             .sink(
                 receiveCompletion: { [weak self] completion in
@@ -851,7 +858,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
                     let seconds = Clock.now.timeIntervalSince(attempt.startedAt)
                     let isAnswerMissing = SendAttempt.canHaveArrived(after: error, seconds: seconds)
-                    if !isAnswerMissing { openAttempts = earlierAttempts }
+                    if !isAnswerMissing { (openAttempts, sentContent) = earlier }
                     try? saveDraft()
                     if isAnswerMissing {
                         look(for: messageParameters(), isAfterSend: true)
@@ -864,6 +871,7 @@ final class ComposeMessageViewModel: ObservableObject {
                     didSendMessage(viewController: viewController)
                 }
             )
+            .store(in: &sending)
     }
 
     private var isSenderLoggedIn: Bool { sender == env.currentSession }
