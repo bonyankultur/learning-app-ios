@@ -54,14 +54,16 @@ class ParentInboxCoursePickerViewModelTests: ParentTestCase {
         XCTAssert(viewController is CoreHostingController<ComposeMessageView>)
     }
 
-    func test_routeToCompose_shouldNameTheClassInSubjectAndCourse() {
+    func test_routeToCompose_shouldNameTheChildAndTheClassInTheSubject() {
         Course.make(from: .make(id: "7", name: "class 1", course_code: "code 1"))
         let course = Course.make(from: .make(id: "42", name: "name 1", course_code: "code 1/some subject"))
         let item = StudentContextItem(studentId: "100", studentDisplayName: "some student", course: course)
 
-        let contents = testee.routeToCompose(WeakViewController(), item).fieldContents
+        let options = testee.routeToCompose(WeakViewController(), item)
+        let contents = options.fieldContents
 
-        XCTAssertEqual(contents.subjectText, "name 1 · class 1")
+        XCTAssertEqual(contents.subjectText, "Regarding: some student, name 1 · class 1")
+        XCTAssertEqual(options.disabledFields.subjectDisabled, false)
         XCTAssertEqual(contents.selectedContext?.name, "name 1 · class 1")
     }
 }

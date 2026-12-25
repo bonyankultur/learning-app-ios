@@ -83,8 +83,7 @@ public class ParentInboxCoursePickerViewModel: ObservableObject {
             ),
             fieldsContents: DefaultMessageFieldContents(
                 selectedContext: RecipientContext(name: selectedContext.course.nameWithClass ?? "", context: Context(.course, id: selectedContext.course.id)),
-                // The teacher who gets the message can have this course in two classes.
-                subjectText: selectedContext.course.nameWithClass ?? ""
+                subjectText: MessageSubject.text(child: selectedContext.studentDisplayName, course: selectedContext.course)
             ),
             messageType: .new,
             extras: ExtraMessageOptions(
