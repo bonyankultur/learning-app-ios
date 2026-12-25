@@ -68,7 +68,7 @@ public struct LegacyMessageView: View {
                 Text(model.author)
                     .font(.regular16)
                     .foregroundColor(.textDarkest)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .accessibilityIdentifier("MessageDetails.author")
 
                 Text(model.date)
