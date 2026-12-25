@@ -34,6 +34,8 @@ class FilePickerCell: UITableViewCell {
     var filesOfWork: [File] = []
     /// What the assignment takes. Set it before the file.
     var allowedExtensions: [String] = []
+    /// Set it before the file. Nil for files that are not a failed hand-in.
+    var failedHandIn: FailedHandIn?
 
     var file: File? {
         didSet {
@@ -43,19 +45,33 @@ class FilePickerCell: UITableViewCell {
                 removeButton.accessibilityLabel = String.localizedStringWithFormat(String(localized: "Remove %@", bundle: .core), filename)
             }
             removeButton.isHidden = file?.isUploading == true
-            if file?.uploadError != nil {
-                errorIcon.isHidden = false
-                // A round one with an X looks like a button.
-                errorIcon.image = UIImage(systemName: "exclamationmark.triangle.fill")
-                subtitleLabel.text = file?.failureText(in: filesOfWork, allowedExtensions: allowedExtensions)
-                subtitleLabel.numberOfLines = 0
-                subtitleLabel.textColor = .textDanger
+            if let file, let failedHandIn {
+                switch failedHandIn.row(of: file) {
+                case .failed(let text): showFault(text)
+                case .ready: showText(String(localized: "Ready to hand in.", bundle: .core))
+                case .chosen: showText(file.size.humanReadableFileSize)
+                }
+            } else if file?.uploadError != nil {
+                showFault(file?.failureText(in: filesOfWork, allowedExtensions: allowedExtensions))
             } else {
-                errorIcon.isHidden = true
-                subtitleLabel.text = file?.size.humanReadableFileSize
-                subtitleLabel.textColor = .textDark
+                showText(file?.size.humanReadableFileSize)
             }
         }
+    }
+
+    private func showFault(_ text: String?) {
+        errorIcon.isHidden = false
+        // A round one with an X looks like a button.
+        errorIcon.image = UIImage(systemName: "exclamationmark.triangle.fill")
+        subtitleLabel.text = text
+        subtitleLabel.numberOfLines = 0
+        subtitleLabel.textColor = .textDanger
+    }
+
+    private func showText(_ text: String?) {
+        errorIcon.isHidden = true
+        subtitleLabel.text = text
+        subtitleLabel.textColor = .textDark
     }
 
     @IBAction func removeTapped() {

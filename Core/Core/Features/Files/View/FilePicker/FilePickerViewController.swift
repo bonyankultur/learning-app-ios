@@ -148,6 +148,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
         tableView.tableFooterView = UIView(frame: .zero)
+        tableView.estimatedSectionHeaderHeight = 50
         emptyView.titleText = String(localized: "Choose a File", bundle: .core)
         emptyView.bodyText = String(localized: "Attach files to your submission by tapping an option below.", bundle: .core)
         navigationController?.setToolbarHidden(false, animated: true)
@@ -629,11 +630,35 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
         return files.count
     }
 
+    private var failedHandIn: FailedHandIn? { FailedHandIn(files: files.all, allowedExtensions: allowedExtensions()) }
+
+    public func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        failedHandIn?.headline == nil ? 0 : UITableView.automaticDimension
+    }
+
+    /// The fault of the whole work stands one time above the files.
+    public func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        guard let headline = failedHandIn?.headline else { return nil }
+        let header = UITableViewHeaderFooterView()
+        var content = UIListContentConfiguration.plainHeader()
+        content.text = headline
+        content.textProperties.font = .scaledNamedFont(.semibold14)
+        content.textProperties.color = .textDanger
+        content.textProperties.transform = .none
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
+        header.contentConfiguration = content
+        header.backgroundConfiguration = .clear()
+        header.backgroundConfiguration?.backgroundColor = .backgroundLightest
+        header.accessibilityIdentifier = "FilePicker.headline"
+        return header
+    }
+
     public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell: FilePickerCell = tableView.dequeue(for: indexPath)
         cell.backgroundColor = .backgroundLightest
         cell.filesOfWork = files.all
         cell.allowedExtensions = allowedExtensions()
+        cell.failedHandIn = failedHandIn
         cell.file = files[indexPath.row]
         if hasMissingFiles, nextAttempt() == .notPossible {
             cell.subtitleLabel.text = [cell.subtitleLabel.text, MissingFiles.writeToTeacher].compactMap { $0 }.joined(separator: " ")

@@ -59,6 +59,9 @@ enum KeptReason: CaseIterable {
         return String.localizedStringWithFormat(String(localized: "The assignment takes %@.", bundle: .core), list)
     }
 
+    /// False if it is about the whole work.
+    var isAboutTheFile: Bool { self == .tooLarge || self == .wrongKindOfFile }
+
     /// False if a new try gives the same answer.
     var canBeSentAgain: Bool {
         switch self {
@@ -125,7 +128,7 @@ extension File {
         return uploadFailureText
     }
 
-    private var uploadFailureText: String {
+    var uploadFailureText: String {
         handInKind == .recording
             ? String(localized: "The recording could not be uploaded. It is still here.", bundle: .core)
             : String(localized: "The file could not be uploaded. It is still here.", bundle: .core)
@@ -151,8 +154,8 @@ extension File {
 
     /// Why no server takes this file. Nil if the fault is not in the file.
     public func unusableFileText(allowedExtensions: [String]) -> String? {
-        let reason = KeptReason(uploadError: uploadError)
-        return reason == .tooLarge || reason == .wrongKindOfFile ? reason?.text(allowedExtensions: allowedExtensions) : nil
+        guard let reason = KeptReason(uploadError: uploadError), reason.isAboutTheFile else { return nil }
+        return reason.text(allowedExtensions: allowedExtensions)
     }
 
     /// The database keeps this one, also if there are several files.

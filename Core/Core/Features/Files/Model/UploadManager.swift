@@ -456,8 +456,9 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         // One file can be ready while another one is still on its way.
         guard !assignmentFiles.containsUploading else { return }
         removeOldReasons(from: assignmentFiles, of: assignment)
-        let uploadedFiles = assignmentFiles.filter { $0.isUploaded }
-        let successfullyUploadedFiles = uploadedFiles.filter { $0.uploadError == nil }
+        // The hand-in only goes out with all files. If one of them has failed, the others are ready, and they are not a fault.
+        guard assignmentFiles.isAllUploaded else { return }
+        let successfullyUploadedFiles = assignmentFiles.filter { $0.uploadError == nil }
         guard !successfullyUploadedFiles.isEmpty else { return }
 
         viewContext.performAndWait {
@@ -481,7 +482,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         for file in files {
             guard let reason = KeptReason(uploadError: file.uploadError) else { continue }
             if oldReasons.contains(reason) {
-                file.uploadError = file.handInFailureText
+                file.uploadError = file.isUploaded ? file.handInFailureText : file.failureText(at: .fileUpload)
             } else if reason == .wrongKindOfFile, assignment.takesKind(of: file) {
                 // The server has never got this file.
                 file.uploadError = file.failureText(at: .fileUpload)
