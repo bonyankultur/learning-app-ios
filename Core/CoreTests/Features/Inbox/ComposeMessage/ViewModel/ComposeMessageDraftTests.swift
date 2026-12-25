@@ -160,6 +160,65 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.count, 0)
     }
 
+    // MARK: - Wait
+
+    func test_wait_shouldKeepTheMessageOnlyForReading() throws {
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(waitingDrafts.first?.state, .waiting)
+        interactor.outcomes = [.notSent]
+        interactor.answer(URLError(.timedOut))
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, true)
+
+        // WHEN
+        testee.waitButtonDidTap(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.isReleased, true)
+        XCTAssertEqual(store.drafts(of: currentSession).first?.state, .waiting)
+
+        // WHEN the person opens it
+        openWaitingDraft()
+        interactor.outcomes = [.notSent]
+        // THEN
+        XCTAssertEqual(testee.isWaitingForAnswer, true)
+        XCTAssertEqual(testee.sendButtonActive, true)
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+
+        // WHEN the person wants to send it all the same
+        testee.didTapSend.accept(WeakViewController())
+        // THEN the same warning comes first
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, true)
+        XCTAssertEqual(interactor.sendCount, 0)
+        testee.sendAnywayButtonDidTap()
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(waitingDrafts.first?.attempts.map(\.sendCount), [2])
+    }
+
+    func test_state_ofADraft() {
+        addTeardownBlock { Clock.reset() }
+        write()
+        leaveTheApp()
+        XCTAssertEqual(waitingDrafts.first?.state, .draft)
+
+        // WHEN no answer comes
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.state, .waiting)
+
+        // WHEN it cannot arrive any more
+        Clock.mockNow(Date().addingTimeInterval(MessageDraft.waitingTime + 1))
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.state, .notSent)
+
+        // WHEN the text is another one, that was never sent
+        Clock.reset()
+        testee.bodyText = "other text"
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.first?.state, .notSent)
+    }
+
     // MARK: - Close
 
     func test_cancel_shouldAskAndDoWhatThePersonChooses() {
@@ -230,11 +289,18 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.sendCount, 1)
         interactor.answer(URLError(.timedOut))
         // THEN the page knows of the attempt, also without a draft
-        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, true)
+        XCTAssertEqual(interactor.lookCount, 1)
+
+        // WHEN the person wants to wait, but nothing can be saved
+        testee.waitButtonDidTap(WeakViewController())
+        // THEN the page must stay
+        XCTAssertEqual(interactor.isReleased, false)
+        XCTAssertEqual(testee.isShowingSaveErrorAlert, true)
         XCTAssertEqual(testee.bodyText, testData.text)
         interactor.outcomes = [.sent]
         testee.didTapSend.accept(WeakViewController())
-        XCTAssertEqual(interactor.lookCount, 1)
+        XCTAssertEqual(interactor.lookCount, 2)
         XCTAssertEqual(interactor.sendCount, 1)
     }
 

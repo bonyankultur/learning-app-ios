@@ -142,6 +142,24 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             isPresented: $model.isShowingSendAgainDialog,
             presenting: model.sendAgainAlert
         )
+        .alert(
+            Text("The server did not answer", bundle: .core),
+            isPresented: $model.isShowingNoAnswerAlert
+        ) {
+            Button {
+                model.waitButtonDidTap(controller)
+            } label: {
+                Text("Wait", bundle: .core)
+            }
+            .keyboardShortcut(.defaultAction)
+            Button {
+                model.sendAnywayButtonDidTap()
+            } label: {
+                Text("Send Anyway", bundle: .core)
+            }
+        } message: {
+            Text("The message can still arrive. If you send it again, it can come two times.", bundle: .core)
+        }
         .errorAlert(
             isPresented: $model.isShowingNotReachedAlert,
             presenting: model.notReachedAlert,
@@ -152,6 +170,15 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     @ViewBuilder
     private func baseScreenView(_ geometry: GeometryProxy) -> some View {
         VStack(spacing: 0) {
+            if model.isWaitingForAnswer {
+                Text("Waiting for an answer", bundle: .core)
+                    .font(.semibold14)
+                    .foregroundStyle(Color.textDark)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, defaultHorizontalPaddingValue)
+                    .padding(.top, defaultVerticalPaddingValue)
+                    .accessibilityIdentifier("ComposeMessage.waiting")
+            }
             headerView
                 .onAppear {
                     model.showSearchRecipientsView = false
@@ -160,14 +187,17 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             separator
             if model.isCourseVisible {
                 courseView
+                    .disabled(model.isWaitingForAnswer)
                 separator
             }
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
                     propertiesView
+                        .disabled(model.isWaitingForAnswer)
                     separator
 
                     bodyView(geometry: geometry)
+                        .disabled(model.isWaitingForAnswer)
                     attachmentsView
                     if !model.includedMessages.isEmpty {
                         includedMessages
@@ -199,7 +229,16 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     /// The only button to send. It stays in the bar, because the keyboard and a long page push everything else off the screen.
     private var sendButton: some View {
         SwiftUI.Group {
-            if #available(iOS 26, *) {
+            if model.isWaitingForAnswer {
+                Button {
+                    model.didTapSend.accept(controller)
+                } label: {
+                    Text("Send Anyway", bundle: .core)
+                        .font(.semibold16)
+                        .toolbarItemForegroundStyle(Color.accentColor)
+                }
+                .accessibilityIdentifier("ComposeMessage.sendAnyway")
+            } else if #available(iOS 26, *) {
                 Button {
                     model.didTapSend.accept(controller)
                 } label: {

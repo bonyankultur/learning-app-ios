@@ -70,6 +70,7 @@ public struct InboxView: View, ScreenViewTrackable {
             }
         }
         .background(Color.backgroundLightest)
+        .onAppear { model.pageDidAppear() }
         .toolbar {
             if model.isShowMenuButton {
                 ToolbarItem(placement: .topBarLeading) {

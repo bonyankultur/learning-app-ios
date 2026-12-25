@@ -24,6 +24,8 @@ struct SendAttempt: Codable {
     let isAnswer: Bool
     /// By the clock of the phone.
     let startedAt: Date
+    /// How many times the person has sent it. Each of them can arrive. Nil means once.
+    private(set) var sendCount: Int?
 
     /// What the server says about an attempt.
     enum Outcome: Equatable {
@@ -33,6 +35,10 @@ struct SendAttempt: Codable {
         case missing(recipientIDs: [String])
         /// Something is there, but it does not say clearly who has got it.
         case unclear
+    }
+
+    mutating func countOneMore() {
+        sendCount = (sendCount ?? 1) + 1
     }
 
     /// Whether the person sends the same again. The receivers have no order.
@@ -136,13 +142,10 @@ struct SendAttempt: Codable {
         return isComplete ? .missing(recipientIDs: missing) : .unclear
     }
 
-    /// If two messages fit, one of them can be another one.
+    /// If more messages fit than the person has sent, one of them can be another one.
     private func outcome(of fits: [Fit]) -> Outcome {
-        switch fits {
-        case []: .notSent
-        case [.yes]: .sent
-        default: .unclear
-        }
+        if fits.isEmpty { return .notSent }
+        return fits.allSatisfy { $0 == .yes } && fits.count <= sendCount ?? 1 ? .sent : .unclear
     }
 
     // MARK: - Compare

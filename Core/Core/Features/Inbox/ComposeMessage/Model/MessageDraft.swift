@@ -91,6 +91,31 @@ struct MessageDraft: Codable {
     var attachments: [Attachment]
     var attempts: [SendAttempt]
     var lastSentAt: Date?
+    /// What the last send without an answer had in it.
+    var sentContent: Content?
+
+    enum State {
+        case draft
+        /// The message can still arrive.
+        case waiting
+        case notSent
+    }
+
+    /// How long a message can still arrive after the phone has got no answer.
+    static let waitingTime: TimeInterval = 600
+
+    var state: State {
+        guard isSendFailed else { return .draft }
+        guard isAsSent, let lastSentAt else { return .notSent }
+        return (0..<Self.waitingTime).contains(Clock.now.timeIntervalSince(lastSentAt)) ? .waiting : .notSent
+    }
+
+    /// The person has changed nothing since the send. If the server has that message, this draft has nothing more to say.
+    var isAsSent: Bool {
+        content == sentContent
+            && attachments.allSatisfy { $0.id != nil }
+            && attempts.contains { Set($0.parameters.attachmentIDs) == Set(attachments.compactMap(\.id)) }
+    }
 
     /// Without the signature, for a row in a list.
     var ownText: String {

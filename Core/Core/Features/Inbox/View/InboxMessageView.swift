@@ -121,8 +121,16 @@ public struct InboxMessageView: View {
                 Text(state.title)
                     .font(.semibold14)
             }
-            .foregroundStyle(state == .notSent ? Color.textDanger : Color.textDarkest)
+            .foregroundStyle(color(of: state))
             .accessibilityIdentifier("Conversation.\(model.id).draftState")
+        }
+    }
+
+    private func color(of state: InboxMessageListItemViewModel.DraftState) -> Color {
+        switch state {
+        case .draft: .textDarkest
+        case .waiting: .textDark
+        case .notSent: .textDanger
         }
     }
 
