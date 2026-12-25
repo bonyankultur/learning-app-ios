@@ -105,6 +105,17 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         XCTAssertEqual(notificationCenter.requests.last?.content.body, "some name: some assignmentName")
     }
 
+    func test_sendCompletedNotification_whenTwoAccountsHaveTheSameTask_shouldBeOneForEach() {
+        let account1 = LoginSession.make(userID: "id 1")
+        let account2 = LoginSession.make(userID: "id 2")
+
+        for account in [account1, account1, account2] {
+            testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: "some assignmentName", of: account)
+        }
+
+        XCTAssertEqual(notificationCenter.requests.map(owner), [.otherAccount(account1), .otherAccount(account2)])
+    }
+
     func test_sendCompletedNotification_whenNameIsUnknown() {
         for name in [nil, ""] {
             testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: name, of: nil)
