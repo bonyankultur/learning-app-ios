@@ -419,10 +419,11 @@ struct UnsentWorkFolder {
     /// Takes away the work of all accounts and empties the database.
     ///
     /// The app opens the database before it cleans, so the file of the database stays. Without it, nothing could be saved until the next
-    /// start, also no new hand-in.
+    /// start, also no new hand-in. If the app works with a database in the memory, for example on a full phone, the file goes too.
     func removeAll(in container: NSPersistentContainer) {
+        let isOpen = container.persistentStoreCoordinator.persistentStore(for: database) != nil
         let urls = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
-        for url in urls where url.lastPathComponent != databaseFolder.lastPathComponent {
+        for url in urls where !isOpen || url.lastPathComponent != databaseFolder.lastPathComponent {
             try? FileManager.default.removeItem(at: url)
         }
 
