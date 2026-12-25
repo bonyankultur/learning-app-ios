@@ -214,10 +214,10 @@ class LoginAgainInteractorTests: CoreTestCase {
         XCTAssertEqual(LoginSession.mostRecent, personOnScreen)
     }
 
-    func test_login_whenApiBelongsToChildView_shouldEndTheViewWithoutAsking() throws {
-        let childView = LoginSession.mock(masquerader: URL(string: "https://instructure.com/users/42"))
-        api.loginSession = childView
-        LoginSession.add(childView)
+    // MARK: - Child's view
+
+    func test_childView_whenItIsOnTheScreen_shouldEndWithoutAsking() throws {
+        try openChildView()
         var failure: LoginAgainInteractor.LoginError?
 
         try testee.loginAgainOnExpiredRefreshToken(
@@ -234,6 +234,45 @@ class LoginAgainInteractorTests: CoreTestCase {
 
         XCTAssertEqual(failure, .loggedInWithDifferentUser)
         XCTAssertNil(mockLoginAgainViewModel.receivedRootViewController)
+    }
+
+    func test_childView_whenSomeoneElseIsOnTheScreen_shouldNotEnd() throws {
+        try openChildView()
+        AppEnvironment.shared.currentSession = .mock(userID: "some other id")
+
+        assertRequestFailsWithoutAsking()
+    }
+
+    func test_childView_whenThereIsPageOnTop_shouldNotEnd() throws {
+        let rootViewController = try openChildView()
+        rootViewController.present(UIViewController(), animated: false)
+
+        assertRequestFailsWithoutAsking()
+    }
+
+    @discardableResult
+    private func openChildView() throws -> UIViewController {
+        let childView = LoginSession.mock(masquerader: URL(string: "https://instructure.com/users/42"))
+        api.loginSession = childView
+        LoginSession.add(childView)
+        AppEnvironment.shared.currentSession = childView
+        // Another test can leave a page open on the shared root view controller.
+        let rootViewController = UIViewController()
+        window.rootViewController = rootViewController
+        return rootViewController
+    }
+
+    private func assertRequestFailsWithoutAsking(line: UInt = #line) {
+        XCTAssertThrowsError(
+            try testee.loginAgainOnExpiredRefreshToken(
+                tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
+                api: api
+            ),
+            line: line
+        ) { error in
+            XCTAssertEqual(error as? AccessTokenRefreshInteractor.TokenError, .expiredRefreshToken, line: line)
+        }
+        XCTAssertNil(mockLoginAgainViewModel.receivedRootViewController, line: line)
     }
 
     func test_reThrowsCancelError_whenUserCancelsLogin() throws {

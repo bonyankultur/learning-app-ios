@@ -54,10 +54,14 @@ public final class ChildAccessCheck {
         self.mustLeave = false
         guard env.currentSession == session, hasEnded || mustLeave else { return }
 
-        // A page on top can hold a recording that is not handed in. The next refused call after it closes asks again.
-        let hasPageOnTop = env.window?.rootViewController?.presentedViewController != nil
-        guard mustLeave || !hasPageOnTop else { return }
+        guard mustLeave || !Self.hasPageOnTop(env: env) else { return }
         env.loginDelegate?.childViewDidEnd(session, isRefused: hasEnded)
+    }
+
+    /// A page on top can hold a text or a recording that is not handed in. So the child's view does not close under it, and the next
+    /// refused call after it closes asks again.
+    static func hasPageOnTop(env: AppEnvironment) -> Bool {
+        env.window?.rootViewController?.presentedViewController != nil
     }
 
     /// Yes, only if the server refuses the child and still knows the parent with the same key.

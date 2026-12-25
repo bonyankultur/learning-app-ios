@@ -50,6 +50,10 @@ class LoginAgainInteractor {
 
         // A child's view has no login of its own, so no login could be the right one. It ends, and the parent's own page asks the parent.
         guard oldSession.masquerader == nil else {
+            // Without this, the end of a view that nobody sees would change the account on the screen.
+            guard oldSession == AppEnvironment.shared.currentSession, !ChildAccessCheck.hasPageOnTop(env: .shared) else {
+                throw tokenRefreshError
+            }
             return Fail(
                 outputType: LoginSession.self,
                 failure: LoginError.loggedInWithDifferentUser
