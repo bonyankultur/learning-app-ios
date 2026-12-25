@@ -59,6 +59,26 @@ class GetAssignmentsByGroupTests: CoreTestCase {
         XCTAssertTrue(assignment.gradingPeriods.isEmpty)
     }
 
+    func test_makeRequest_whenPersonChangesBetweenTheSteps_shouldAskBothForTheSamePerson() {
+        var logins: [String?] = []
+        api.mock(GetGradingPeriodsRequest(courseID: "tc")) { [environment] request in
+            logins.append(request.value(forHTTPHeaderField: HttpHeader.authorization))
+            environment.api = API(.make(accessToken: "some other token", userID: "some other id"))
+            return ([], nil, nil)
+        }
+        api.mock(GetAssignmentGroupsRequest(courseID: "tc", gradingPeriodID: nil, perPage: 100)) { request in
+            logins.append(request.value(forHTTPHeaderField: HttpHeader.authorization))
+            return ([], nil, nil)
+        }
+
+        let testee = GetAssignmentsByGroup(courseID: "tc")
+        testee.makeRequest(environment: environment) { _, _, _ in }
+
+        waitUntil(5, shouldFail: true) { logins.count == 2 }
+        XCTAssertNotNil(logins.first ?? nil)
+        XCTAssertEqual(logins.first, logins.last)
+    }
+
     private func mockMultipleGradingPeriods(hideInGradeBook: Bool = false) {
         // Grading period 1 assignment and group
         let groups1: [APIAssignmentGroup] = [
