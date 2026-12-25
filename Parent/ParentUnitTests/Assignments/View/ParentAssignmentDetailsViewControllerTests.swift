@@ -40,6 +40,12 @@ class ParentAssignmentDetailsViewControllerTests: ParentTestCase {
         api.mock(controller.teachers, value: [.make(id: "2", name: "t1")])
     }
 
+    func test_noticeRefresh_shouldBeThere() {
+        controller.view.layoutIfNeeded()
+
+        XCTAssertNotNil(controller.noticeRefresh)
+    }
+
     func testLayout() {
         let nav = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()

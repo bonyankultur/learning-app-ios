@@ -100,6 +100,14 @@ class SubmissionCommentsViewController: UIViewController, ErrorViewController {
         tableView.keyboardDismissMode = .onDrag
         addMediaButton.accessibilityLabel = String(localized: "Add media attachment", bundle: .student)
 
+        noticeRefresh = NoticeRefresh(
+            scrollView: { [weak self] in self?.tableView },
+            news: { [weak self] in self?.presenter?.comments.map { $0.id } ?? [] },
+            refresh: { [weak self] completion in
+                self?.presenter?.commentsStore.refresh(force: true) { _ in completion() }
+            }
+        )
+
         presenter?.viewIsReady()
     }
 

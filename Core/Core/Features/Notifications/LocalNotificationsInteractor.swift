@@ -37,13 +37,34 @@ public class LocalNotificationsInteractor {
     /// The app sets this, because an extension cannot ask the system for it. An open app must not say "Open the app".
     public static var isAppInFront = false
 
-    /// Whether a notice shows while the app is open in front.
+    /// Decides how a notice shows while the app is open in front. It is silent only if the open page shows the same news.
     /// - parameters:
-    ///   - page: The page on top. If it shows the failed hand-in itself, no notice is necessary.
-    public static func showsInOpenApp(_ request: UNNotificationRequest, over page: UIViewController?) -> Bool {
-        if request.identifier.hasPrefix(handedInPrefix) { return false }
-        guard request.identifier.hasPrefix(notHandedInPrefix), let assignmentID = request.routeURL?.lastPathComponent else { return true }
-        return page?.isShowingFault(ofHandInTo: assignmentID) != true
+    ///   - page: The page on top.
+    ///   - owner: Whose notice it is. In a child's view, a notice of the parent belongs to another page.
+    public static func showInOpenApp(
+        _ request: UNNotificationRequest,
+        over page: UIViewController?,
+        owner: PushNoticeOwner,
+        app: AppEnvironment.App?,
+        completion: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        if request.identifier.hasPrefix(handedInPrefix) { return completion([]) }
+
+        let answer = { (isOnPage: Bool) in
+            // Without `.list` it is gone after some seconds, and the person never finds it again.
+            completion(isOnPage ? [.list] : [.banner, .list, .sound])
+        }
+        guard let url = request.routeURL else { return answer(false) }
+
+        if request.identifier.hasPrefix(notHandedInPrefix) {
+            return answer(page?.isShowingFault(ofHandInTo: url.lastPathComponent) == true)
+        }
+        guard owner == .shownPerson,
+              let notice = PushNotice(rawValue: request.content.categoryIdentifier),
+              let refresh = page?.noticeRefresh(where: { notice.isShown(at: $0, url: url, app: app) })
+        else { return answer(false) }
+
+        refresh.showNews(completion: answer)
     }
 
     private var tryAgain: String {

@@ -496,13 +496,15 @@ private func discussionDetails(
             webPageModel: webPageModel,
             env: env
         )
-        return CoreHostingController(
+        let controller = CoreHostingController(
             EmbeddedWebPageContainerScreen(
                 viewModel: viewModel,
                 isPullToRefreshEnabled: true
             ),
             env: env
         )
+        controller.refreshWebPageForNotices()
+        return controller
     }
 }
 

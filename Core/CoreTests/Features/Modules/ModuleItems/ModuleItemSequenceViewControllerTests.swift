@@ -94,6 +94,16 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
         XCTAssertTrue(controller.navigationItem.leftItemsSupplementBackButton)
     }
 
+    func test_openedAddress_whenPersonGoesToNextItem_shouldBeForgotten() {
+        controller.openedAddress = URL(string: "/courses/1/assignments/2")
+        controller.view.layoutIfNeeded()
+        XCTAssertNotNil(controller.openedAddress)
+
+        controller.nextButton.sendActions(for: .primaryActionTriggered)
+
+        XCTAssertEqual(controller.openedAddress, nil)
+    }
+
     func testNotAModuleItem() {
         let url = URLComponents(string: "/courses/1/files/1?origin=module_item_details")!
         router.mock(url) { [environment] in

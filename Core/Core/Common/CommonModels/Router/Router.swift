@@ -139,7 +139,9 @@ open class Router {
 
         for route in handlers {
             if let params = route.match(url) {
-                return route.factory(url, params, userInfo, env)
+                let view = route.factory(url, params, userInfo, env)
+                view?.rememberOpenedAddress(url)
+                return view
             }
         }
         return nil
@@ -213,6 +215,7 @@ open class Router {
                 let (newParams, newURL) = env.transformContentIDsToLocalForm(params: params, url: url)
 
                 if let view = handler.factory(newURL, newParams, userInfo, env) {
+                    view.rememberOpenedAddress(url)
                     show(view, from: from, options: options, analyticsRoute: handler.route.template)
                 }
 

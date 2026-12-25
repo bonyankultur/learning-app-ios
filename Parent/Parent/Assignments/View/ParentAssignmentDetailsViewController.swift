@@ -97,6 +97,14 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
         scrollView.refreshControl = refreshControl
+        noticeRefresh = NoticeRefresh(
+            scrollView: { [weak self] in self?.scrollView },
+            news: { [weak self] in
+                let assignment = self?.assignment.first
+                return [assignment?.name, assignment?.pointsPossibleText, assignment?.dueAt?.description, assignment?.details]
+            },
+            refresh: { [weak self] completion in self?.loadAgain(completion: completion) }
+        )
 
         composeButton.accessibilityLabel = String(localized: "Compose message to teachers", bundle: .parent)
         composeButton.backgroundColor = ColorScheme.observee(studentID).color.darkenToEnsureContrast(against: .textLightest.variantForLightMode)
@@ -178,9 +186,13 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
     }
 
     @objc func refresh() {
-        assignment.refresh(force: true) { [weak self] _ in
+        loadAgain { [weak self] in
             self?.refreshControl.endRefreshing()
         }
+    }
+
+    private func loadAgain(completion: @escaping () -> Void) {
+        assignment.refresh(force: true) { _ in completion() }
         course.refresh(force: true)
         student.refresh(force: true)
         teachers.refresh(force: true)

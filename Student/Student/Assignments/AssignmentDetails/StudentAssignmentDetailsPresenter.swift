@@ -93,6 +93,20 @@ class StudentAssignmentDetailsPresenter {
 
     var quizzes: Store<GetQuiz>?
 
+    /// What the page shows of a change in the task, and of a result.
+    var news: [String?] {
+        guard let assignment else { return [] }
+        let submission = selectedSubmission ?? assignment.submission
+        return [
+            assignment.name,
+            assignment.pointsPossibleText,
+            assignment.dueAt?.description,
+            assignment.descriptionHTML,
+            submission?.status.labelModel.text,
+            GradeFormatter.string(from: assignment, submission: submission, style: .short)
+        ]
+    }
+
     let env: AppEnvironment
     weak var view: StudentAssignmentDetailsViewProtocol?
     let courseID: String
@@ -287,13 +301,20 @@ class StudentAssignmentDetailsPresenter {
         NotificationCenter.default.post(moduleItem: .assignment(assignmentID), completedRequirement: .view, courseID: courseID)
     }
 
-    func refresh() {
+    /// - parameters:
+    ///   - completion: Is called when the assignment and the handed-in work are there.
+    func refresh(completion: (() -> Void)? = nil) {
+        var waiting = 2
+        let oneIsThere = {
+            waiting -= 1
+            if waiting == 0 { completion?() }
+        }
         customGradeStatuses.refresh(force: true)
         courses.refresh(force: true)
-        assignments.refresh(force: true)
+        assignments.refresh(force: true) { _ in oneIsThere() }
         quizzes?.refresh(force: true)
         features.refresh(force: true)
-        submissions.refresh(force: true)
+        submissions.refresh(force: true) { _ in oneIsThere() }
 
         submissionButtonPresenter.arcID = .pending
         arc.refresh(force: true)

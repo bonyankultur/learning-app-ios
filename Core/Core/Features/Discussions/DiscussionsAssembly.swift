@@ -59,11 +59,13 @@ public enum DiscussionsAssembly {
                 discussionId: discussionId,
                 isAnnouncement: isAnnouncement
             )
-            return makeEmbeddedWebPage(
+            let controller = makeEmbeddedWebPage(
                 context: context,
                 webPageModel: webPageModel,
                 environment: environment
             )
+            controller.refreshWebPageForNotices()
+            return controller
         }
     }
 

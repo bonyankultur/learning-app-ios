@@ -510,9 +510,13 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
             return
         }
         // The system asks this only while the app is open in front.
-        let isShown = LocalNotificationsInteractor.showsInOpenApp(notification.request, over: environment.topViewController)
-        // Without `.list` it is gone after some seconds, and the person never finds it again.
-        completionHandler(isShown ? [.banner, .list, .sound] : [])
+        LocalNotificationsInteractor.showInOpenApp(
+            notification.request,
+            over: environment.topViewController,
+            owner: owner(of: notification.request),
+            app: environment.app,
+            completion: completionHandler
+        )
     }
 
     func userNotificationCenter(
@@ -528,7 +532,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
             let open: () -> Void = { [weak self] in
                 self?.openNotice(url, userInfo: userInfo)
             }
-            switch owner(of: response) {
+            switch owner(of: response.notification.request) {
             case .shownPerson: open()
             case .otherAccount(let session): changeAccount(to: session, then: open)
             case .notOnThisPhone: break
@@ -555,16 +559,16 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
 
     /// A tap on a push has started the app. It then starts with the account of that push, see StudentSceneDelegate.
     func chooseAccount(for response: UNNotificationResponse) {
-        if case .otherAccount(let session) = owner(of: response) {
+        if case .otherAccount(let session) = owner(of: response.notification.request) {
             session.removeSavedChildViews()
             LoginSession.add(session.bumpLastUsedAt())
         }
     }
 
-    private func owner(of response: UNNotificationResponse) -> PushNoticeOwner {
+    private func owner(of request: UNNotificationRequest) -> PushNoticeOwner {
         let isLoginPage = window?.rootViewController is LoginNavigationController
         return PushNoticeOwner(
-            userInfo: response.notification.request.content.userInfo,
+            userInfo: request.content.userInfo,
             shown: isLoginPage ? nil : environment.currentSession ?? .mostRecent
         )
     }

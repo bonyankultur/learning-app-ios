@@ -79,6 +79,20 @@ class RouterTests: CoreTestCase {
         XCTAssert(mockView.presented?.isKind(of: UINavigationController.self) == false)
     }
 
+    func test_openedPage_shouldKnowItsAddress() {
+        let mockView = MockViewController()
+        let router = Router(routes: [
+            RouteHandler("/conversations/:id") { _, _, _ in
+                return UIViewController()
+            }
+        ]) { _, _, _, _ in }
+
+        router.route(to: "/conversations/42", from: mockView, options: .modal())
+        XCTAssertEqual(mockView.presented?.openedAddress?.path, "/conversations/42")
+
+        XCTAssertEqual(router.match("/conversations/7")?.openedAddress?.path, "/conversations/7")
+    }
+
     func testRouteCleanURL() {
         var clean: URLComponents?
         let router = Router(routes: [

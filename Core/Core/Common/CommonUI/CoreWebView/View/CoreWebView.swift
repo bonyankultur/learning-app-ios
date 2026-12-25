@@ -436,6 +436,29 @@ open class CoreWebView: WKWebView {
         }
     }
 
+    /// True if a new load can destroy something: a text that is written, or a film that plays. A frame can hold both.
+    static let isInUseScript = """
+        (() => {
+            const all = selector => [...document.querySelectorAll(selector)]
+            const isVisible = element => element.offsetWidth > 1 && element.offsetHeight > 1
+            return all('iframe, [contenteditable="true"]').some(isVisible)
+                || all('textarea, input[type="text"], input[type="search"]').some(field => field.value !== '')
+                || all('video, audio').some(player => !player.paused)
+        })()
+        """
+
+    /// - parameters:
+    ///   - completion: Gets false if the page is in use, or if it did not load.
+    func reloadUnlessInUse(completion: @escaping (Bool) -> Void) {
+        evaluateJavaScript(Self.isInUseScript) { [weak self] result, _ in
+            guard let self, result as? Bool == false, let navigation = reload() else { return completion(false) }
+            fileLoadNavigation = navigation
+            fileLoadCompletion = { result in
+                if case .success = result { completion(true) } else { completion(false) }
+            }
+        }
+    }
+
     private func registerForTraitChanges() {
         let traits = [UITraitUserInterfaceStyle.self]
         registerForTraitChanges(traits) { (self: CoreWebView, _) in

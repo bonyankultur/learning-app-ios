@@ -82,6 +82,33 @@ class SubmissionCommentsViewControllerTests: StudentTestCase {
 
         Clock.reset()
     }
+
+    func test_refreshForNotice_shouldKeepTheTextThatIsWritten() {
+        mockComments(ids: ["1"])
+        controller.view.layoutIfNeeded()
+        XCTAssertNotNil(controller.noticeRefresh)
+        controller.addCommentTextView.text = "some text"
+
+        mockComments(ids: ["1", "2"])
+        let refreshed = expectation(description: "refreshed")
+        controller.presenter?.commentsStore.refresh(force: true) { _ in refreshed.fulfill() }
+        wait(for: [refreshed], timeout: 2)
+
+        XCTAssertEqual(controller.presenter?.comments.contains { $0.id == "2" }, true)
+        XCTAssertEqual(controller.addCommentTextView.text, "some text")
+    }
+
+    // MARK: - Private helpers
+
+    private func mockComments(ids: [String]) {
+        api.mock(controller.presenter!.commentsStore, value: .make(
+            assignment_id: assignmentID,
+            attempt: 1,
+            id: submissionID,
+            submission_comments: ids.map { .make(id: $0, comment: "some comment") },
+            user_id: userID
+        ))
+    }
 }
 
 extension SubmissionCommentsViewControllerTests {

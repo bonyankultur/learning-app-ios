@@ -137,6 +137,12 @@ extension UIView {
         traitCollection.horizontalSizeClass == .compact
     }
 
+    /// The scroll view that holds the others, for example the one that SwiftUI makes.
+    public var outermostScrollView: UIScrollView? {
+        if let scrollView = self as? UIScrollView { return scrollView }
+        return subviews.lazy.compactMap { $0.outermostScrollView }.first
+    }
+
     /// Searches the view tree for all subviews of a given type.
     public func findAllSubviews<T: UIView>(ofType type: T.Type) -> Set<T> {
         var result = Set<T>()

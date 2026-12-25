@@ -58,6 +58,13 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
         scrollView.refreshControl = refreshControl
+        noticeRefresh = NoticeRefresh(
+            scrollView: { [weak self] in self?.scrollView },
+            news: { [weak self] in [self?.topic.first?.title, self?.topic.first?.message] },
+            refresh: { [weak self] completion in
+                self?.topic.refresh(force: true) { _ in completion() }
+            }
+        )
 
         titleLabel.text = ""
 

@@ -287,6 +287,12 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
             self?.updateSubmissionLabels(state: state)
         }
 
+        noticeRefresh = NoticeRefresh(
+            scrollView: { [weak self] in self?.scrollView },
+            news: { [weak self] in self?.presenter?.news ?? [] },
+            refresh: { [weak self] completion in self?.presenter?.refresh(completion: completion) }
+        )
+
         webView.resetEnvironment(env) { [weak self] in
             self?.presenter?.viewIsReady()
         }

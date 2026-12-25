@@ -123,30 +123,30 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         XCTAssertEqual(notificationCenter.requests.last?.content.body, "Try again.")
     }
 
-    func test_showsInOpenApp_shouldBeFalseOnlyForSuccess() {
+    func test_showInOpenApp_whenOnAnotherPage_shouldHideOnlySuccess() {
         // WHEN the hand-in has succeeded
         testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
         // THEN
-        XCTAssertEqual(showsLastNoticeInOpenApp(over: UIViewController()), false)
+        XCTAssertEqual(showLastNotice(over: UIViewController()), [])
 
         // WHEN the hand-in has failed
         testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
         // THEN
-        XCTAssertEqual(showsLastNoticeInOpenApp(over: UIViewController()), true)
-        XCTAssertEqual(showsLastNoticeInOpenApp(over: nil), true)
+        XCTAssertEqual(showLastNotice(over: UIViewController()), everything)
+        XCTAssertEqual(showLastNotice(over: nil), everything)
 
         // WHEN a file without an assignment has failed
         testee.sendFailedNotification()
         // THEN
-        XCTAssertEqual(showsLastNoticeInOpenApp(over: UIViewController()), true)
+        XCTAssertEqual(showLastNotice(over: UIViewController()), everything)
 
         // WHEN it is a push
         testee.notify(identifier: "some id", title: "some title", body: "some body", route: nil)
         // THEN
-        XCTAssertEqual(showsLastNoticeInOpenApp(over: UIViewController()), true)
+        XCTAssertEqual(showLastNotice(over: UIViewController()), everything)
     }
 
-    func test_showsInOpenApp_whenPageShowsFault_shouldBeFalse() {
+    func test_showInOpenApp_whenPageShowsFault_shouldOnlyStayInTheList() {
         testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
         let page = FaultPage()
         let container = UINavigationController(rootViewController: page)
@@ -155,19 +155,64 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         // WHEN the page is not on the screen
         page.assignmentID = "42"
         // THEN
-        XCTAssertEqual(showsLastNoticeInOpenApp(over: container), true)
+        XCTAssertEqual(showLastNotice(over: container), everything)
 
         // WHEN the page is on the screen
         window.rootViewController = container
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
         // THEN
-        XCTAssertEqual(showsLastNoticeInOpenApp(over: container), false)
+        XCTAssertEqual(showLastNotice(over: container), [.list])
 
         // WHEN the page shows another assignment
         page.assignmentID = "100"
         // THEN
-        XCTAssertEqual(showsLastNoticeInOpenApp(over: container), true)
+        XCTAssertEqual(showLastNotice(over: container), everything)
+
+        window.isHidden = true
+    }
+
+    func test_showInOpenApp_whenPageRefreshes_shouldBeSilentOnlyWithNews() {
+        let page = UIViewController()
+        let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+        var messages = ["1"]
+        var messagesOnServer = ["2", "1"]
+        page.view.addSubview(scrollView)
+        page.openedAddress = URL(string: "/conversations/42")
+        page.noticeRefresh = NoticeRefresh(scrollView: { scrollView }, news: { messages }, refresh: { completion in
+            messages = messagesOnServer
+            completion()
+        })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+        window.rootViewController = page
+        window.isHidden = false
+        window.layoutIfNeeded()
+        let request = makePush(category: "message", url: "https://some.domain.com/conversations/42")
+
+        // WHEN the refresh brings a message
+        // THEN
+        XCTAssertEqual(show(request, over: page), [.list])
+
+        // WHEN the refresh brings nothing new
+        // THEN
+        XCTAssertEqual(show(request, over: page), everything)
+
+        // WHEN it is for the parent, and the child's view is open
+        messagesOnServer = ["3", "2", "1"]
+        // THEN
+        XCTAssertEqual(show(request, over: page, owner: .otherAccount(.make(userID: "7"))), everything)
+        XCTAssertEqual(messages, ["2", "1"])
+
+        // WHEN another conversation is open
+        page.openedAddress = URL(string: "/conversations/100")
+        // THEN
+        XCTAssertEqual(show(request, over: page), everything)
+
+        // WHEN the page cannot refresh by itself
+        page.openedAddress = URL(string: "/conversations/42")
+        page.noticeRefresh = nil
+        // THEN
+        XCTAssertEqual(show(request, over: page), everything)
 
         window.isHidden = true
     }
@@ -191,8 +236,32 @@ class LocalNotificationsInteractorTests: CoreTestCase {
 
     // MARK: - Private helpers
 
-    private func showsLastNoticeInOpenApp(over page: UIViewController?) -> Bool? {
-        notificationCenter.requests.last.map { LocalNotificationsInteractor.showsInOpenApp($0, over: page) }
+    private let everything: UNNotificationPresentationOptions = [.banner, .list, .sound]
+
+    private func showLastNotice(over page: UIViewController?) -> UNNotificationPresentationOptions? {
+        notificationCenter.requests.last.flatMap { show($0, over: page) }
+    }
+
+    private func show(
+        _ request: UNNotificationRequest,
+        over page: UIViewController?,
+        owner: PushNoticeOwner = .shownPerson
+    ) -> UNNotificationPresentationOptions? {
+        var result: UNNotificationPresentationOptions?
+        let answered = expectation(description: "answered")
+        LocalNotificationsInteractor.showInOpenApp(request, over: page, owner: owner, app: .student) {
+            result = $0
+            answered.fulfill()
+        }
+        wait(for: [answered], timeout: 7)
+        return result
+    }
+
+    private func makePush(category: String, url: String) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.categoryIdentifier = category
+        content.userInfo = ["html_url": url]
+        return UNNotificationRequest(identifier: "some id", content: content, trigger: nil)
     }
 
     private final class FaultPage: UIViewController, HandInFaultPage {

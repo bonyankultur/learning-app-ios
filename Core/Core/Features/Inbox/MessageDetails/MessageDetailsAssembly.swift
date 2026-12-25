@@ -35,7 +35,13 @@ public enum MessageDetailsAssembly {
             env: env
         )
         let view = MessageDetailsView(model: viewModel)
-        return CoreHostingController(view, env: env)
+        let controller = CoreHostingController(view, env: env)
+        controller.noticeRefresh = NoticeRefresh(
+            scrollView: { [weak controller] in controller?.viewIfLoaded?.outermostScrollView },
+            news: { [weak viewModel] in viewModel?.messages.map { $0.id } ?? [] },
+            refresh: { [weak viewModel] completion in viewModel?.refreshDidTrigger.send(completion) }
+        )
+        return controller
     }
 
 #if DEBUG

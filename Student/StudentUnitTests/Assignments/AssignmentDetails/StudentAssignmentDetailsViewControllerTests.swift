@@ -561,6 +561,27 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         XCTAssertEqual(viewController.fixedBottomBar, viewController.submitAssignmentButton)
     }
 
+    // MARK: - Notice of the open page
+
+    func test_noticeRefresh_shouldGetResultOntoThePage() {
+        mockCourse()
+        let assignments = viewController.presenter!.assignments
+        api.mock(assignments, value: .make(id: ID(assignmentID), submission: .make(submitted_at: Date(), workflow_state: .submitted)))
+        load()
+        XCTAssertNotNil(viewController.noticeRefresh)
+        let before = viewController.presenter?.news
+
+        api.mock(assignments, value: .make(id: ID(assignmentID), submission: .make(
+            grade: "7", score: 7, submitted_at: Date(), workflow_state: .graded
+        )))
+        let refreshed = expectation(description: "refreshed once")
+        viewController.presenter?.refresh { refreshed.fulfill() }
+        wait(for: [refreshed], timeout: 2)
+
+        XCTAssertNotNil(before)
+        XCTAssertNotEqual(viewController.presenter?.news, before)
+    }
+
     // MARK: - Fault of a hand-in
 
     func test_showsFault_shouldBeTrueOnlyForFailedHandInOfThisAssignment() {

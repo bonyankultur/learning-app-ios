@@ -145,6 +145,8 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
 
     private func show(item: ModuleItemSequenceNode, direction: PagesViewController.Direction? = nil) {
         let details = ModuleItemDetailsViewController.create(env: env, courseID: courseID, moduleID: item.moduleID, itemID: item.id)
+        // From here on only the page inside knows its address.
+        openedAddress = nil
         setCurrentPage(details, direction: direction)
         store = env.subscribe(GetModuleItemSequence(courseID: courseID, assetType: .moduleItem, assetID: item.id)) { [weak self] in
             self?.update(embed: false)
