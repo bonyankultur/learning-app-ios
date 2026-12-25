@@ -263,6 +263,8 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
 
     func submit(_ controller: FilePickerViewController) {
         guard let assignment = assignment else { return }
+        // The upload takes the files of the open account, and those are not the ones on this page then.
+        if let file = controller.files.first, !uploadManager.isOfOpenAccount(file) { return }
         if isMediaRecording {
             submitMediaRecording(controller)
         } else {
@@ -294,8 +296,13 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     }
 
     func cancel(_ controller: FilePickerViewController) {
+        let file = controller.files.first
         env.router.dismiss(controller) {
-            self.uploadManager.cancel(batchID: self.batchID)
+            if let file {
+                self.uploadManager.cancel(workOf: file)
+            } else {
+                self.uploadManager.cancel(batchID: controller.batchID)
+            }
         }
     }
 
