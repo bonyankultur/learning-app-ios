@@ -475,6 +475,9 @@ extension StudentAppDelegate {
         environment.startupDidComplete()
         UIApplication.shared.registerForPushNotifications()
         PushPermission.shared.ask(at: .start(environment.app ?? .student))
+        #if TEST_MENU
+        FaultReport.sendWaiting(env: environment)
+        #endif
         // The other account can fail to log in. Then the page must not open for the person who logs in instead.
         if let waiting = openAfterLogin, waiting.session == environment.currentSession {
             waiting.open()

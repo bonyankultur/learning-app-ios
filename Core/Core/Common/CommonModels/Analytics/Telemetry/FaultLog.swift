@@ -27,6 +27,9 @@ import Foundation
 final class FaultLog {
     static let shared = FaultLog()
 
+    /// The beginning of the file names of a report.
+    static let reportName = "report-"
+
     private let limit = 20
     private let lock = NSLock()
     private var requestLines: [String] = []
@@ -35,12 +38,18 @@ final class FaultLog {
     /// The newest one is the first.
     var requests: [String] { lock.withLock { requestLines } }
     var pages: [String] { lock.withLock { pageRoutes.map { "\($0.time) \($0.route)" } } }
-    var lastRoute: String? { lock.withLock { pageRoutes.first?.route } }
+    /// The page that the person sees, if the page itself does not know its address.
+    var lastRoute: String? { lock.withLock { pageRoutes.first { $0.route != Self.sideMenu }?.route } }
+
+    /// The side menu counts as a page, but the test menu opens from it, and the fault is on the page under it.
+    static let sideMenu = "/profile"
 
     /// - parameters:
     ///   - ownServer: The school's Canvas. A request to any other server is not kept.
     func add(_ request: URLRequest, ownServer: URL?, sentAt: Date, response: URLResponse?, error: Error?) {
         guard let url = request.url, let host = url.host(), host == ownServer?.host(), url.port == ownServer?.port else { return }
+        // The requests that send a report would push the interesting ones out. Both of them name its file.
+        if request.httpBody?.range(of: Data("\(Self.reportName)20".utf8)) != nil { return }
         let result = if let status = (response as? HTTPURLResponse)?.statusCode {
             "\(status)"
         } else if let code = (error as? URLError)?.errorCode {
@@ -83,25 +92,26 @@ final class FaultLog {
     }()
 }
 
-/// What a person sends with "Rapportera fel". Only this may hold a login name, a typed text and a picture, and only when the
+/// What a person sends with "Rapportera fel". Only this may hold the name of a person, a typed text and a picture, and only when the
 /// person presses the button.
 public struct FaultReport {
     public var text = ""
     /// A JPEG of the page.
     public var picture: Data?
 
-    let loginName: String?
+    let personName: String?
     let facts: [String]
     let requests: [String]
     let pages: [String]
 
-    /// The service takes 4096 signs. If it is too much, the oldest page openings go first.
+    /// The script that reads it looks for "Time: " and the other words at the beginning of the lines. If it is too long, the oldest
+    /// page openings go first.
     var message: String {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1500)
         let lines = [text.isEmpty ? "(no text)" : String(text), ""] + facts
             + ["", "Requests, the newest first:"] + requests
             + ["", "Pages, the newest first:"] + pages
-        return String(String.UnicodeScalarView(lines.joined(separator: "\n").unicodeScalars.prefix(4000)))
+        return String(String.UnicodeScalarView(lines.joined(separator: "\n").unicodeScalars.prefix(5000)))
     }
 }
 

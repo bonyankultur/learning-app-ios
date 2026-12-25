@@ -30,6 +30,7 @@ struct FaultReportScreen: View {
     @State private var report: FaultReport?
     @State private var text = ""
     @State private var outcome: FaultReport.Outcome?
+    @State private var isSending = false
 
     @Environment(\.appEnvironment) private var env
     @Environment(\.viewController) private var controller
@@ -74,7 +75,7 @@ struct FaultReportScreen: View {
                 .identifier("FaultReport.textField")
         }
         Button(action: send) {
-            Text(verbatim: "Skicka")
+            Text(verbatim: isSending ? "Skickar…" : "Skicka")
                 .font(.semibold16)
                 .foregroundStyle(Color(Brand.shared.buttonPrimaryText))
                 .padding(8)
@@ -82,6 +83,7 @@ struct FaultReportScreen: View {
                 .background(Color(Brand.shared.buttonPrimaryBackground), in: Capsule())
         }
         .buttonStyle(.plain)
+        .disabled(isSending)
         .identifier("FaultReport.sendButton")
     }
 
@@ -104,8 +106,18 @@ struct FaultReportScreen: View {
     private func send() {
         guard var report else { return }
         report.text = text
-        report.picture = picture?.jpegData(compressionQuality: 0.7)
-        outcome = report.send()
+        report.picture = picture.flatMap(smallPicture)
+        isSending = true
+        report.send(env: env) {
+            isSending = false
+            outcome = $0
+        }
+    }
+
+    /// At most about 1 MB, for a slow network.
+    private func smallPicture(_ picture: UIImage) -> Data? {
+        let sizes = [0.7, 0.5, 0.3, 0.1].lazy.compactMap { picture.jpegData(compressionQuality: $0) }
+        return sizes.first { $0.count <= 1_000_000 } ?? picture.jpegData(compressionQuality: 0.05)
     }
 }
 

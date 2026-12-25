@@ -155,26 +155,16 @@ for (word, line) in [
     expect(settings.split(separator: "\n").filter { $0.contains(word) }.joined(separator: "|"), line)
 }
 
-// The fault report of the test menu is the only thing that may hold a picture, a name and a typed text, and the package does not
-// show it to our filter. So one file sends it, and that file is only in the versions for testers.
-let sender = "Core/Core/Common/CommonModels/Analytics/Telemetry/FaultReportSender.swift"
+// Nothing that a person writes and no picture goes to the crash service. The package does not show these to our filter, so no code
+// may use them. The fault report of the test menu goes to the school's own Canvas, see FaultReportSender.swift.
 let code = ["Core/Core", "Student", "Teacher", "Parent"].flatMap { folder in
     (FileManager.default.enumerator(atPath: folder)?.compactMap { $0 as? String } ?? []).filter { $0.hasSuffix(".swift") }.map { folder + "/" + $0 }
 }
-// The package also has a form of its own for feedback, which can send a picture. Nobody may use it.
-for (pattern, place) in [
-    (#"capture\(feedback|SentryFeedback\("#, sender),
-    (#"(?<![A-Za-z])Attachment\((data|path)"#, sender),
-    (#"addAttachment\(|configureUserFeedback|SentrySDK\.(feedback|FeedbackForm)|sentryFeedback\("#, "")
-] {
-    let files = code.filter { (try? String(contentsOfFile: $0, encoding: .utf8))?.range(of: pattern, options: .regularExpression) != nil }
-    expect(files.joined(separator: "|"), place)
-}
-let sending = (try? String(contentsOfFile: sender, encoding: .utf8)) ?? ""
-let sendingLines = sending.split(separator: "\n").filter { !$0.hasPrefix("//") }
-expect(sendingLines.first.map(String.init), "#if TEST_MENU")
-expect(sendingLines.last.map(String.init), "#endif")
-expect(sending.contains("guard SchoolTelemetry.isStarted, TelemetryScrubber.isForTesters(environment: environment) else { return false }") ? "yes" : "no", "yes")
+let forbidden = #"capture\(feedback|SentryFeedback|(?<![A-Za-z])Attachment\((data|path)|addAttachment\(|configureUserFeedback|"#
+    + #"SentrySDK\.(feedback|FeedbackForm)|sentryFeedback\("#
+expect(code.isEmpty ? "no code found" : code.filter {
+    (try? String(contentsOfFile: $0, encoding: .utf8))?.range(of: forbidden, options: .regularExpression) != nil
+}.joined(separator: "|"), "")
 
 #if TEST_MENU
 #if canImport(FoundationNetworking)
@@ -185,10 +175,10 @@ import FoundationNetworking
 let own = URL(string: "https://school.test:8443")!
 let log = FaultLog()
 
-func send(_ address: String, status: Int? = 200, error: Error? = nil) {
+func send(_ address: String, status: Int? = 200, error: Error? = nil, body: String = "secret-body") {
     var request = URLRequest(url: URL(string: address)!)
     request.httpMethod = "PUT"
-    request.httpBody = "secret-body".data(using: .utf8)
+    request.httpBody = body.data(using: .utf8)
     request.setValue("Bearer secret-header", forHTTPHeaderField: "Authorization")
     request.setValue("secret-cookie", forHTTPHeaderField: "Cookie")
     let response = status.flatMap {
@@ -198,7 +188,7 @@ func send(_ address: String, status: Int? = 200, error: Error? = nil) {
 }
 
 func report(_ text: String = "", requests: [String] = log.requests, pages: [String] = log.pages) -> String {
-    FaultReport(text: text, picture: nil, loginName: "test.pupil", facts: ["App: 1"], requests: requests, pages: pages).message
+    FaultReport(text: text, picture: nil, personName: "Test Pupil", facts: ["App: 1"], requests: requests, pages: pages).message
 }
 
 send("https://school.test:8443/api/v1/courses/12/files/secret-homework.pdf?access_token=secret-token&page=2#secret-place", status: 404)
@@ -212,9 +202,16 @@ send("https://other.test/api/v1/courses/12")
 send("https://school.test/api/v1/courses/12")
 expect("\(log.requests.count)", "2")
 
+// The two requests that send a report are not in it.
+send("https://school.test:8443/api/v1/users/self/files", body: #"{"name":"report-20261225T042117Z-abc123.txt","size":1}"#)
+send("https://school.test:8443/files_api", body: #"form-data; name="file"; filename="report-20261225T042117Z-abc123.jpg""#)
+expect("\(log.requests.count)", "2")
+
 log.addPage("/courses/7~4711/pages/secret-diary?user=secret")
 log.addPage("courses/7~4711/pages/secret-diary")
 expect("\(log.pages.count)", "1")
+expect(log.lastRoute, "/courses/7~4711/pages/{name}")
+log.addPage("/profile")
 expect(log.lastRoute, "/courses/7~4711/pages/{name}")
 
 let whole = report("Something is wrong")
@@ -224,14 +221,14 @@ for secret in ["secret", "Bearer", "abcdefghijklmnop", "other.test", "school.tes
 }
 expect(report("  ").hasPrefix("(no text)\n") ? "yes" : "no", "yes")
 
-// The last 20 only, and never more than the service takes.
+// The last 20 only, and never more than 20 kB.
 for number in 1...25 {
     send("https://school.test:8443/api/v1/courses/\(number)")
     log.addPage("/courses/\(number)")
 }
 expect("\(log.requests.count) \(log.pages.count)", "20 20")
 expect(log.requests[0].contains("/courses/25 ") && log.requests[19].contains("/courses/6 ") ? "yes" : "no", "yes")
-expect(report(String(repeating: "👨‍👩‍👧", count: 2000)).unicodeScalars.count <= 4000 ? "yes" : "no", "yes")
+expect(report(String(repeating: "👨‍👩‍👧", count: 9000)).utf8.count <= 20_000 ? "yes" : "no", "yes")
 #endif
 
 if faults > 0 {

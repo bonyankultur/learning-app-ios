@@ -145,7 +145,13 @@ public class GetFolderItems: UseCase {
 
         group.enter()
         environment.api.exhaust(GetFoldersRequest(context: context)) { folders, r, e in
-            folders?.forEach { items.append(APIFolderItem.folder($0)) }
+            folders?.forEach { folder in
+                #if TEST_MENU
+                // The reports of the test menu do not belong between the person's own files.
+                if folder.name == FaultReportSender.folderInCanvas { return }
+                #endif
+                items.append(APIFolderItem.folder(folder))
+            }
             response = response ?? r
             error = error ?? e
             group.leave()

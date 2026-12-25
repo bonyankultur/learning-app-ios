@@ -26,7 +26,7 @@ final class FaultReportTests: CoreTestCase {
 
     private static let testData = (
         secret: "secret",
-        login: "some.login",
+        name: "some name",
         course: "42",
         homeroom: "7"
     )
@@ -53,7 +53,7 @@ final class FaultReportTests: CoreTestCase {
     // MARK: - Facts
 
     func test_message_shouldNamePersonRoleAndPage() {
-        UserProfile.save(.make(id: ID(currentSession.userID), login_id: testData.login), in: databaseClient)
+        environment.currentSession = .make(userName: testData.name)
         environment.app = .teacher
         let page = UIViewController()
         page.openedAddress = URL(string: "/courses/42/pages/some-page?origin=secret")
@@ -62,10 +62,25 @@ final class FaultReportTests: CoreTestCase {
         report.text = " some text \n"
 
         XCTAssertEqual(report.message.hasPrefix("some text\n\nTime: "), true)
-        XCTAssertEqual(report.message.contains("\nPerson: some.login, teacher\n"), true)
+        XCTAssertEqual(report.message.contains("\nPerson: some name, teacher\n"), true)
         XCTAssertEqual(report.message.contains("\nPage: /courses/42/pages/{name}, kurs 42, class not known\n"), true)
-        XCTAssertEqual(report.loginName, testData.login)
+        XCTAssertEqual(report.personName, testData.name)
         XCTAssertEqual(report.picture, nil)
+    }
+
+    func test_message_whenSideMenuIsOpen_shouldNameThePageUnderIt() {
+        FaultLog.shared.addPage("/to-do")
+        FaultLog.shared.addPage("/profile")
+        let sideMenu = UIViewController()
+        sideMenu.openedAddress = URL(string: "/profile")
+
+        // WHEN the test menu has closed the side menu
+        // THEN
+        XCTAssertEqual(FaultReport(page: UIViewController(), env: environment).message.contains("\nPage: /to-do\n"), true)
+
+        // WHEN the phone is shaken while the side menu is open
+        // THEN
+        XCTAssertEqual(FaultReport(page: sideMenu, env: environment).message.contains("\nPage: /to-do\n"), true)
     }
 
     func test_message_whenCourseHasClass_shouldNameTheNumberOfTheClass() {
@@ -82,13 +97,7 @@ final class FaultReportTests: CoreTestCase {
     func test_message_whenParentIsInViewOfChild_shouldSaySo() {
         environment.currentSession = currentSession.childView(of: .make(id: "42"))
 
-        XCTAssertEqual(FaultReport(page: nil, env: environment).message.contains(", opened by a parent"), true)
-    }
-
-    // MARK: - Send
-
-    func test_send_whenVersionHasNoAddress_shouldFail() {
-        XCTAssertEqual(FaultReport(page: nil, env: environment).send(), .failed)
+        XCTAssertEqual(FaultReport(page: nil, env: environment).message.contains(", opened by \(currentSession.userName)\n"), true)
     }
 }
 

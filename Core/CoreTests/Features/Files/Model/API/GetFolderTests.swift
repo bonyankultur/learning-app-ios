@@ -70,6 +70,23 @@ class GetFolderTests: CoreTestCase {
         XCTAssertEqual(items.last?.name, "my files")
     }
 
+    #if TEST_MENU
+    func test_getFolderItems_shouldLeaveOutReportsOfTestMenu() {
+        let useCase = GetFolderItems(folderID: "1")
+        api.mock(GetFilesRequest(context: Context(.folder, id: "1")), value: [])
+        api.mock(GetFoldersRequest(context: Context(.folder, id: "1")), value: [
+            .make(id: 2, name: "some name", parent_folder_id: 1),
+            .make(id: 3, name: "Felrapporter", parent_folder_id: 1)
+        ])
+
+        useCase.fetch()
+        drainMainQueue()
+
+        let items: [FolderItem] = databaseClient.fetch(scope: useCase.scope)
+        XCTAssertEqual(items.map(\.name), ["some name"])
+    }
+    #endif
+
     func testGetFolders() {
         XCTAssertEqual(GetFolders(context: .course("1")).cacheKey, "courses/1/folders")
         XCTAssertEqual(GetFolders(context: .course("1")).request.context, .course("1"))

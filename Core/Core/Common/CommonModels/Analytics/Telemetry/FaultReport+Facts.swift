@@ -25,7 +25,7 @@ extension FaultReport {
 
     public enum Outcome {
         case sent
-        /// The phone is offline. The report stays on it and goes later by itself.
+        /// Canvas did not answer. The report stays on the phone and goes later by itself, with the login of the same person.
         case waits
         case failed
     }
@@ -36,24 +36,40 @@ extension FaultReport {
     public init(page: UIViewController?, env: AppEnvironment = .shared) {
         let session = env.currentSession
         let context = env.database.viewContext
-        let profile: UserProfile? = session.flatMap { context.first(where: #keyPath(UserProfile.id), equals: $0.userID) }
-        let route = page?.pagesOnScreen.compactMap { $0.openedAddress }.last.map { FaultLog.route($0.path) } ?? FaultLog.shared.lastRoute
+        let route = page?.pagesOnScreen
+            .compactMap { $0.openedAddress.map { FaultLog.route($0.path) } }
+            .last { $0 != FaultLog.sideMenu } ?? FaultLog.shared.lastRoute
 
-        loginName = profile?.loginID ?? session.map { "user \($0.userID)" }
+        // Canvas also has a login name, but for a school with its own login server that is only a long number.
+        personName = session?.userName
         facts = [
             "Time: \(Date().ISO8601Format(.init(timeZone: .current)))",
             "App: \(Bundle.main.fact("CFBundleShortVersionString")) (\(Bundle.main.fact("CFBundleVersion"))), iOS \(UIDevice.current.systemVersion)",
-            "Person: \(loginName ?? "nobody"), \(env.app?.rawValue ?? "no role")\(session?.isChildView == true ? ", opened by a parent" : "")",
+            "Person: \(personName ?? "nobody"), " + (session?.isChildView == true
+                ? "opened by \(session?.original()?.userName ?? "a parent")"
+                : env.app?.rawValue ?? "no role"),
             "Page: \(route ?? "not known")\(Self.numbers(of: route, in: context))"
         ]
         requests = FaultLog.shared.requests
         pages = FaultLog.shared.pages
     }
 
-    public func send() -> Outcome {
-        let isOffline = OfflineModeAssembly.make().isNetworkOffline()
-        guard FaultReportSender.send(self) else { return .failed }
-        return isOffline ? .waits : .sent
+    /// Reports that could not be sent before. Call it when a person has logged in.
+    public static func sendWaiting(env: AppEnvironment) {
+        FaultReportSender.shared.start(env: env)
+    }
+
+    /// - parameters:
+    ///   - completion: Is called once. `sent` only if Canvas has the files. A slow network does not hold the page longer than 20
+    ///     seconds, and the report goes on.
+    public func send(env: AppEnvironment, completion: @escaping (Outcome) -> Void) {
+        var waiting: ((Outcome) -> Void)? = completion
+        let finish = { (outcome: Outcome) in
+            waiting?(outcome)
+            waiting = nil
+        }
+        FaultReportSender.shared.send(self, env: env, completion: finish)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { finish(.waits) }
     }
 
     /// The numbers of the course and of its class. The names are not necessary to find them.
