@@ -35,6 +35,12 @@ public struct MissingFiles: Equatable {
         String.localizedStringWithFormat(String(localized: "%1$lld of %2$lld files arrived. All are still here.", bundle: .core), arrived, sent)
     }
 
+    var noticeTitle: String {
+        sent - arrived == 1
+            ? String(localized: "Handed in, but one file is missing", bundle: .core)
+            : String(localized: "Handed in, but files are missing", bundle: .core)
+    }
+
     /// For a person who can not hand in once more.
     public static var writeToTeacher: String { String(localized: "Write to your teacher.", bundle: .core) }
 

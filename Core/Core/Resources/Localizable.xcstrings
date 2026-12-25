@@ -186857,6 +186857,26 @@
         }
       }
     },
+    "Handed in, but files are missing" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inlämnad, men filer saknas"
+          }
+        }
+      }
+    },
+    "Handed in, but one file is missing" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inlämnad, men en fil saknas"
+          }
+        }
+      }
+    },
     "Hang Tight, We're Fetching Your Results!" : {
       "localizations" : {
         "ar" : {

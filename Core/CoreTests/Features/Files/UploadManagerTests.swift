@@ -232,7 +232,7 @@ class UploadManagerTests: CoreTestCase {
             // So that the next try sends all of them
             XCTAssertEqual(file.id, nil)
         }
-        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Handed in"])
+        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Handed in, but one file is missing"])
         XCTAssertEqual(notificationCenter.requests.last?.content.body, "1 of 2 files arrived. All are still here.")
 
         // WHEN the server has taken both, one of them as a copy
