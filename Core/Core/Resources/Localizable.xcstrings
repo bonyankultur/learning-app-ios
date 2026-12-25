@@ -367921,7 +367921,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uppgiften tar inte emot den här sortens fil."
+            "value" : "Uppgiften tar inte emot den här filtypen."
           }
         }
       }

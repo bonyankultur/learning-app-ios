@@ -40,6 +40,8 @@ class FilePickerCell: UITableViewCell {
             removeButton.isHidden = file?.isUploading == true
             if file?.uploadError != nil {
                 errorIcon.isHidden = false
+                // A round one with an X looks like a button.
+                errorIcon.image = UIImage(systemName: "exclamationmark.triangle.fill")
                 subtitleLabel.text = file?.failureText
                 subtitleLabel.numberOfLines = 0
                 subtitleLabel.textColor = .textDanger

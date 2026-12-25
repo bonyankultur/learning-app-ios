@@ -111,7 +111,7 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         // Retry
         let retryItem = controller.toolbarItems?[2]
         XCTAssertEqual(retryItem?.title, "Retry")
-        _ = retryItem?.target?.perform(retryItem?.action)
+        (retryItem?.customView as? UIButton)?.sendActions(for: .primaryActionTriggered)
         XCTAssertTrue(retried)
     }
 
@@ -249,7 +249,6 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
             file.taskID = nil
             try UploadManager.shared.viewContext.save()
             XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete", "Retry"])
-            XCTAssertEqual(cell?.removeButton.isHidden, false)
         }
 
         // WHEN the server has the file and gets the hand-in
@@ -261,6 +260,19 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), [])
         XCTAssertEqual(controller.toolbarItems?.compactMap { $0.customView?.accessibilityLabel }, ["Submitting..."])
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Dismiss")
+    }
+
+    func test_removeButton_shouldShowOnlyBesideOneOfSeveralFailedFiles() throws {
+        try showFailedFile(error: "some error")
+        XCTAssertEqual(cell?.removeButton.isHidden, true)
+
+        let url = URL.Directories.temporary.appendingPathComponent("FilePickerViewControllerTests-other.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        _ = try UploadManager.shared.add(url: url, batchID: batchID)
+        try UploadManager.shared.viewContext.save()
+
+        XCTAssertEqual(controller.files.count, 2)
+        XCTAssertEqual(cell?.removeButton.isHidden, false)
     }
 
     func test_keptHandIn_whenThereIsNewerOne_shouldOfferToSendItAnyway() throws {
@@ -295,7 +307,11 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
     private func tap(toolbarItem index: Int, title: String) throws {
         let item = try XCTUnwrap(controller.toolbarItems?[index])
         XCTAssertEqual(item.title, title)
-        _ = item.target?.perform(item.action)
+        if let button = item.customView as? UIButton {
+            button.sendActions(for: .primaryActionTriggered)
+        } else {
+            _ = item.target?.perform(item.action)
+        }
     }
 
     @discardableResult
