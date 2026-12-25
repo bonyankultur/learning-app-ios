@@ -77,6 +77,7 @@ public class CreateConversation: APIUseCase {
         guard let response = response else {
             return
         }
+        GetUnansweredSentMessages.forgetAnswers(in: client)
 
         for conversation in response {
             let conversationResponse = Conversation.save(conversation, in: client)

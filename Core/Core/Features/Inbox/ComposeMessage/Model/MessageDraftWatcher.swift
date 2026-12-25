@@ -117,7 +117,13 @@ public final class MessageDraftWatcher {
     private func didFind(_ draft: MessageDraft, of session: LoginSession) {
         guard isAsItWas(draft, of: session) else { return }
         store.remove(draft.id, of: session)
-        // The app has not seen the answer of the server, so nothing else says that there is a new message.
+        // The app has perhaps not seen the answer of the server, so nothing else says that there is a new message.
+        if let env, env.currentSession == session {
+            env.database.performWriteTask { client in
+                GetUnansweredSentMessages.forgetAnswers(in: client)
+                try? client.save()
+            }
+        }
         NotificationCenter.default.post(name: GetUnansweredSentMessages.didSend, object: nil)
         guard let env, env.sessionOnScreen == session else { return }
         env.topViewController?.snackBarOnScreen().showSent(

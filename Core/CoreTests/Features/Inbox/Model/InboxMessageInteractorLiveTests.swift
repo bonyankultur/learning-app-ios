@@ -217,6 +217,31 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(TabBarBadgeCounts.unreadMessageCount, 1)
     }
 
+    func test_unansweredMessages_whenSentWithAnotherFilter_shouldBeAskedForAgain() {
+        var askCount = 0
+        api.mock(GetUnansweredSentMessages(context: nil, currentUserID: "1").request) { _ in
+            askCount += 1
+            return ([], nil, nil)
+        }
+        testee.refresh().sink().store(in: &subscriptions)
+        waitUntil(5) { askCount == 1 }
+        testee.setContext(.course("42")).sink().store(in: &subscriptions)
+
+        // WHEN nothing was sent
+        testee.setContext(nil).sink().store(in: &subscriptions)
+        drainMainQueue()
+        // THEN the saved answer is good enough
+        XCTAssertEqual(askCount, 1)
+
+        // WHEN the person sends a message in the course
+        testee.setContext(.course("42")).sink().store(in: &subscriptions)
+        CreateConversation(subject: "", body: "", recipientIDs: ["2"]).write(response: [.make(id: "7")], urlResponse: nil, to: databaseClient)
+        testee.setContext(nil).sink().store(in: &subscriptions)
+        // THEN
+        waitUntil(5) { askCount == 2 }
+        XCTAssertEqual(askCount, 2)
+    }
+
     func test_unansweredMessages_inTheChildsView_shouldNotBeAskedFor() {
         environment.currentSession = currentSession.childView(of: .make(id: "42"))
         api.mock(GetUnansweredSentMessages(context: nil, currentUserID: "42").request) { _ in
