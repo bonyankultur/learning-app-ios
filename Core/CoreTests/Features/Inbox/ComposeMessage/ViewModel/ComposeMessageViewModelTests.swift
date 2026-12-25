@@ -293,6 +293,33 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertNil(body["context_code"])
     }
 
+    func test_reply_shouldNotGiveAnOlderMessageToSomebodyWhomItsWriterLeftOut() {
+        let conversation = Conversation.make(from: .make(
+            participants: [.make(id: "1"), .make(id: "4")],
+            audience: ["1", "4"],
+            messages: [
+                .make(id: "42", created_at: Date.make(year: 2025, month: 9, day: 20), author_id: "1", participating_user_ids: ["1", "7"]),
+                .make(id: "41", created_at: Date.make(year: 2025, month: 9, day: 15), author_id: "7", participating_user_ids: ["1", "4", "7"])
+            ]
+        ))
+        testee = makeViewModel(options: .init(fromType: .replyAll(conversation: conversation)))
+        testee.bodyText = "some text"
+
+        // WHEN both get the answer
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.recipientIDs.sorted(), ["1", "4"])
+        XCTAssertEqual(mockInteractor.parameters?.includedMessages, ["41"])
+
+        // WHEN only those get it who have both messages
+        testee = makeViewModel(options: .init(fromType: .reply(conversation: conversation)))
+        testee.bodyText = "some text"
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.recipientIDs, ["1"])
+        XCTAssertEqual(Set(mockInteractor.parameters?.includedMessages ?? []), ["41", "42"])
+    }
+
     func test_reply_whenConversationHasNoCourseAndCanvasRefuses_shouldTellThePerson() {
         mockInteractor.isSuccessfulMockFuture = false
         let conversation = Conversation.make(from: .make(context_name: nil, context_code: nil))

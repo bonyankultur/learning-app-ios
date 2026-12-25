@@ -36,8 +36,10 @@ public final class ConversationParticipant: NSManagedObject, WriteableModel {
         model.id = item.id.value
         model.name = item.name
         model.pronouns = item.pronouns
+        // Some answers of the server leave the roles out. That does not mean that the person has none.
+        guard let commonCourses = item.common_courses else { return model }
         model.commonCourses = []
-        for (courseID, roles) in item.common_courses ?? [:] {
+        for (courseID, roles) in commonCourses {
             for role in roles {
                 let commonCourse: CommonCourse = context.insert()
                 commonCourse.courseID = courseID
