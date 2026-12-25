@@ -25993,16 +25993,6 @@
         }
       }
     },
-    "First mark the students whose mark was not saved." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Markera först de elever vars markering inte sparades."
-          }
-        }
-      }
-    },
     "For:" : {
       "comment" : "Examples: 'For: Everyone', 'For: Group 1'",
       "localizations" : {
@@ -53642,6 +53632,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相似性分數"
+          }
+        }
+      }
+    },
+    "Some marks were not saved. Tap them again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Några markeringar sparades inte. Tryck på dem igen."
           }
         }
       }

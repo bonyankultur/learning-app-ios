@@ -23,6 +23,8 @@ struct AttendanceScreen: View, ScreenViewTrackable {
 
     @StateObject private var viewModel: AttendanceViewModel
     @State private var isCalendarVisible = false
+    @Environment(\.appEnvironment) private var env
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let screenViewTrackingParameters: ScreenViewTrackingParameters
@@ -43,8 +45,15 @@ struct AttendanceScreen: View, ScreenViewTrackable {
                 ToolbarItem(placement: .topBarTrailing) { calendarButton }
             }
             .snackBar(viewModel: viewModel.snackBarViewModel)
-            .onAppear { viewModel.viewDidAppear() }
-            .onDisappear { viewModel.sendWaitingMarks() }
+            .onAppear {
+                viewModel.viewDidAppear()
+                // On a phone the button for the rest of the students takes the place of the tab bar.
+                if horizontalSizeClass == .compact { env.tabBar(isVisible: false) }
+            }
+            .onDisappear {
+                viewModel.sendWaitingMarks()
+                env.tabBar(isVisible: true)
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
                 viewModel.sendWaitingMarks()
             }
@@ -140,7 +149,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     private var bottomText: some View {
         switch viewModel.problem {
         case .unsavedMarks:
-            Text("First mark the students whose mark was not saved.", bundle: .teacher)
+            Text("Some marks were not saved. Tap them again.", bundle: .teacher)
                 .foregroundStyle(Color.textDanger)
         case .restNotSaved:
             Text("Could not save. Try again.", bundle: .teacher)
