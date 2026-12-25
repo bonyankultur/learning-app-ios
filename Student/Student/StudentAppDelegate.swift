@@ -19,6 +19,7 @@
 import AVKit
 import Combine
 import Core
+import SafariServices
 import TeacherKit
 import UIKit
 import UserNotifications
@@ -102,7 +103,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     /// Fills the window when the system gives it a place on the screen, see StudentSceneDelegate.
     func showFirstScreen() {
         SchoolLogin.current?.forgetOtherServers()
-        if let session = LoginSession.mostRecent {
+        if let session = LoginSession.openedAtStart {
             window?.rootViewController = LoadingViewController.create()
             window?.makeKeyAndVisible()
             userDidLogin(session: session)
@@ -542,6 +543,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
     }
 
     private func openNotice(_ url: URL, userInfo: [String: Any]) {
+        guard !LoginSession.startsWithStartPage else { return }
         guard SchoolLogin.current?.hasPush == true else {
             openURL(url, userInfo: userInfo)
             return
@@ -562,11 +564,12 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         if case .otherAccount(let session) = owner(of: response.notification.request) {
             session.removeSavedChildViews()
             LoginSession.add(session.bumpLastUsedAt())
+            LoginSession.startsWithStartPage = false
         }
     }
 
     private func owner(of request: UNNotificationRequest) -> PushNoticeOwner {
-        let isLoginPage = window?.rootViewController is LoginNavigationController
+        let isLoginPage = window?.rootViewController is LoginNavigationController || LoginSession.startsWithStartPage
         return PushNoticeOwner(
             userInfo: request.content.userInfo,
             shown: isLoginPage ? nil : environment.currentSession ?? .mostRecent
@@ -642,6 +645,8 @@ extension StudentAppDelegate {
 
 extension StudentAppDelegate {
     @objc @discardableResult func openURL(_ url: URL, userInfo: [String: Any]? = nil) -> Bool {
+        // The start page does not know whose link it is. If the link waited, it would open for the next person who logs in.
+        guard !LoginSession.startsWithStartPage else { return false }
         if LoginSession.mostRecent == nil, url.host != nil {
             let loginNav = LoginNavigationController.create(loginDelegate: self, app: .student)
             window?.rootViewController = loginNav
@@ -694,6 +699,14 @@ extension StudentAppDelegate {
 
 extension StudentAppDelegate: LoginDelegate {
     func changeUser() {
+        LoginSession.startsWithStartPage = true
+        // Nobody stays open behind the start page. The login is still saved, but a child's view is not a login.
+        if let session = environment.currentSession, session.isChildView {
+            userDidStopActing(as: session)
+        } else if environment.currentSession != nil {
+            CoreWebView.stopCookieKeepAlive()
+            environment.widgetUserDidLogout()
+        }
         prepareForNextPerson()
         guard let window, window.isShowingLoginStartViewController == false else { return }
         analyticsHandler.endTracking()
@@ -706,6 +719,8 @@ extension StudentAppDelegate: LoginDelegate {
         // The next person can have another role.
         environment.app = .student
         environment.router = academicRouter
+        // Pages in the app's own browser keep their logins apart from the rest of the app.
+        SFSafariViewController.DataStore.default.clearWebsiteData {}
     }
 
     func stopActing() {
@@ -729,6 +744,7 @@ extension StudentAppDelegate: LoginDelegate {
     }
 
     func userDidLogin(session: LoginSession) {
+        LoginSession.startsWithStartPage = false
         LoginSession.add(session)
         setup(session: session)
     }
@@ -766,18 +782,19 @@ extension StudentAppDelegate: LoginDelegate {
     func userDidStopActing(as session: LoginSession) {
         analyticsHandler.endTracking()
         LoginSession.remove(session)
-        guard environment.currentSession == session else { return }
+        UNUserNotificationCenter.current().setBadgeCount(0)
+        deleteAssignmentRemindersAsync(userId: session.userID)
+        guard environment.currentSession == session else {
+            // An account that is removed on the start page.
+            return environment.userDidLogout(session: session)
+        }
         if session.isChildView {
             // The parent comes next, and the push registration on this phone is the parent's own.
             showLoadingPage()
             prepareForNextPerson()
-        } else {
-            PushNotificationsInteractor.shared.unsubscribeFromCanvasPushNotifications()
         }
-        UNUserNotificationCenter.current().setBadgeCount(0)
         environment.userDidLogout(session: session)
         CoreWebView.stopCookieKeepAlive()
-        deleteAssignmentRemindersAsync(userId: session.userID)
     }
 
     func userDidLogout(session: LoginSession) {
@@ -790,7 +807,8 @@ extension StudentAppDelegate: LoginDelegate {
         let wasCurrent = environment.currentSession == session
         // A child's view that is still saved here has the same key, and it ends with it.
         session.removeSavedChildViews()
-        API(session).makeRequest(DeleteLoginOAuthRequest(), refreshToken: false) { _, _, _ in }
+        let pushToken = session.masquerader == nil ? PushNotificationsInteractor.shared.forget(session) : nil
+        LogoutInteractor(session: session).logout(pushToken: pushToken)
         userDidStopActing(as: session)
         if wasCurrent { changeUser() }
     }

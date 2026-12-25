@@ -30,7 +30,10 @@ public class PushNotificationsInteractor {
     public let notificationCenter: UserNotificationCenterProtocol
     private let notificationCenterDelegate: UNUserNotificationCenterDelegate
 
+    static let deviceTokenKey = "PushNotificationsInteractor.deviceToken"
+
     private let logger: LoggerProtocol
+    private let defaults: UserDefaults
     private var deviceToken: Data?
     private var loginSession: LoginSession?
     private var api: API?
@@ -41,12 +44,14 @@ public class PushNotificationsInteractor {
     init(
         notificationCenter: UserNotificationCenterProtocol,
         notificationCenterDelegate: UNUserNotificationCenterDelegate,
-        logger: LoggerProtocol
+        logger: LoggerProtocol,
+        defaults: UserDefaults = .standard
     ) {
         self.notificationCenter = notificationCenter
         self.notificationCenterDelegate = notificationCenterDelegate
         self.notificationCenter.delegate = notificationCenterDelegate
         self.logger = logger
+        self.defaults = defaults
     }
 
     /**
@@ -63,6 +68,7 @@ public class PushNotificationsInteractor {
         }
 
         self.deviceToken = deviceToken
+        defaults.set(deviceToken, forKey: Self.deviceTokenKey)
         subscribeToCanvasPushNotificationsIfNecessary()
     }
 
@@ -103,6 +109,21 @@ public class PushNotificationsInteractor {
         self.loginSession = loginSession
         self.api = api
         subscribeToCanvasPushNotificationsIfNecessary()
+    }
+
+    /// For a person who logs out. It can be another one than the last person here, and the app can have started without a person.
+    /// - returns: The phone's address, if it ever had one. The server must forget it for this person, see `LogoutInteractor`.
+    public func forget(_ session: LoginSession) -> Data? {
+        if SchoolLogin.current?.hasPush == true {
+            // The next person on this phone must not read the notices of the one who has logged out.
+            notificationCenter.removeAllDeliveredNotifications()
+        }
+        if loginSession == session {
+            isRegistered = false
+            loginSession = nil
+            api = nil
+        }
+        return deviceToken ?? defaults.data(forKey: Self.deviceTokenKey)
     }
 
     public func unsubscribeFromCanvasPushNotifications() {

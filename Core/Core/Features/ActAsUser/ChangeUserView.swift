@@ -30,15 +30,15 @@ struct ChangeUserView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                group {
+                AccountGroup {
                     ForEach(viewModel.persons) { person in
                         row(person)
                         if person != viewModel.persons.last {
-                            Divider().padding(.leading, 68)
+                            AccountDivider()
                         }
                     }
                 }
-                group { otherAccount }
+                AccountGroup { otherAccount }
             }
             .padding(16)
         }
@@ -58,23 +58,11 @@ struct ChangeUserView: View {
         }
     }
 
-    private func group(@ViewBuilder content: () -> some View) -> some View {
-        VStack(spacing: 0, content: content)
-            .background(Color.backgroundGroupedCell)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-
     private func row(_ person: ChangeUserViewModel.Person) -> some View {
         Button {
             viewModel.select(person, from: controller)
         } label: {
-            HStack(spacing: 12) {
-                Avatar(name: person.session.userName, url: person.session.userAvatarURL, size: 40)
-                Text(person.session.userName)
-                    .font(.semibold16)
-                    .foregroundStyle(Color.textDarkest)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            AccountRow(session: person.session) {
                 if person.isShown {
                     Image.checkSolid
                         .scaledIcon(size: 20)
@@ -82,9 +70,6 @@ struct ChangeUserView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(person.isShown ? .isSelected : [])

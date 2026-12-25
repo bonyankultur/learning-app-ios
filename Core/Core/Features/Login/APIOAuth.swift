@@ -177,6 +177,8 @@ public struct DeleteLoginOAuthRequest: APIRequestable {
 
     public var method: APIMethod { .delete }
     public var path: String { "/login/oauth2/token" }
+    /// Without this, the pages of the school that the app has opened in the browser stay logged in.
+    public var query: [APIQueryItem] { [.value("expire_sessions", "1")] }
 }
 
 // https://canvas.instructure.com/doc/api/file.oauth_endpoints.html#get-login-session-token

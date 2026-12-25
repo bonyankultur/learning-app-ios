@@ -181,6 +181,49 @@ class PushNotificationsInteractorTests: CoreTestCase {
         wait(for: [postsPushNotificationRequest, postsNewPushNotificationRequest])
     }
 
+    // MARK: - Forget
+
+    func test_forget_whenPersonWasHereLast_shouldRegisterAgainAtNextLogin() {
+        var registrations = 0
+        api.mock(PostCommunicationChannelRequest(pushToken: deviceToken)) { _ in
+            registrations += 1
+            return (.make(id: ID(rawValue: self.pushChannelId)), nil, nil)
+        }
+        pushNotificationsInteractor.applicationDidRegisterForPushNotifications(deviceToken: deviceToken)
+        pushNotificationsInteractor.userDidLogin(api: api)
+
+        XCTAssertEqual(pushNotificationsInteractor.forget(currentSession), deviceToken)
+        pushNotificationsInteractor.userDidLogin(api: api)
+
+        XCTAssertEqual(registrations, 2)
+    }
+
+    func test_forget_whenAnotherPersonWasHereLast_shouldKeepTheirRegistration() {
+        var registrations = 0
+        api.mock(PostCommunicationChannelRequest(pushToken: deviceToken)) { _ in
+            registrations += 1
+            return (.make(id: ID(rawValue: self.pushChannelId)), nil, nil)
+        }
+        pushNotificationsInteractor.applicationDidRegisterForPushNotifications(deviceToken: deviceToken)
+        pushNotificationsInteractor.userDidLogin(api: api)
+
+        XCTAssertEqual(pushNotificationsInteractor.forget(.make(userID: "42")), deviceToken)
+        pushNotificationsInteractor.userDidLogin(api: api)
+
+        XCTAssertEqual(registrations, 1)
+    }
+
+    func test_forget_whenAppHasStartedWithoutPerson_shouldKnowTheAddressFromBefore() {
+        pushNotificationsInteractor.applicationDidRegisterForPushNotifications(deviceToken: deviceToken)
+        let testee = PushNotificationsInteractor(
+            notificationCenter: notificationCenter,
+            notificationCenterDelegate: UserNotificationCenterDelegate(),
+            logger: logger
+        )
+
+        XCTAssertEqual(testee.forget(loginSession), deviceToken)
+    }
+
     // MARK: - Try again
 
     func test_applicationDidComeToFront_whenRegistrationFailed_shouldTryAgainAtMostOnceAMinute() {

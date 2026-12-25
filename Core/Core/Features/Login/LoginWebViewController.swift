@@ -48,6 +48,8 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     var loginCompletion: ((LoginSession) -> Void)?
     lazy var webView: WKWebView = {
         let configuration = WKWebViewConfiguration()
+        // Each login page starts with an empty store of its own. The shared login keeps its session only in cookies, so the page
+        // always asks for name and password, and nobody comes back into the account of the person before them.
         configuration.websiteDataStore = .nonPersistent()
         return WKWebView(frame: UIScreen.main.bounds, configuration: configuration)
     }()

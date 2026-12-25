@@ -118,7 +118,10 @@ open class AppEnvironment {
     }
 
     public func userDidLogout(session: LoginSession) {
-        guard session == currentSession else { return }
+        guard session == currentSession else {
+            // An account that is removed on the start page. Its files must go too.
+            return deleteUserData(session: session)
+        }
         OfflineModeAssembly.reset()
         database = globalDatabase
         api = API()

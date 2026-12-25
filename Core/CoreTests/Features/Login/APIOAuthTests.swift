@@ -54,6 +54,7 @@ class APIOAuthTests: CoreTestCase {
     func testDeleteLoginOAuthRequest() {
         XCTAssertEqual(DeleteLoginOAuthRequest().method, .delete)
         XCTAssertEqual(DeleteLoginOAuthRequest().path, "/login/oauth2/token")
+        XCTAssertEqual(DeleteLoginOAuthRequest().queryItems, [URLQueryItem(name: "expire_sessions", value: "1")])
     }
 
     func testGetWebSessionRequestWhenNotMasquerading() {
