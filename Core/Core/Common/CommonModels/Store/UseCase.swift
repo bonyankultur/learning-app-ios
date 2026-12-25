@@ -173,6 +173,8 @@ public extension UseCase {
         environment: AppEnvironment,
         completion: @escaping (Result<(Response?, URLResponse?), Error>) -> Void
     ) {
+        // The answer belongs to the person who asked, also if another one has the app open when it comes.
+        let database = environment.database
         self.makeRequest(environment: environment) { response, urlResponse, error in
             if let error {
                 performUIUpdate {
@@ -181,7 +183,7 @@ public extension UseCase {
                 return
             }
 
-            environment.database.performWriteTask { context in
+            database.performWriteTask { context in
                 do {
                     self.reset(context: context)
                     self.write(response: response, urlResponse: urlResponse, to: context)

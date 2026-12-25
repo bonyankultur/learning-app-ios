@@ -53,21 +53,23 @@ public class AcceptCourseInvitation: UseCase {
         )
         let courseID = courseID
 
-        environment.api.makeRequest(handleRequest)
+        // Each step asks for the same person, also if another one opens the app between them.
+        let api = environment.api
+        api.makeRequest(handleRequest)
             .flatMap { handleResponse, handleURLResponse -> AnyPublisher<(InvitationAcceptResponse, URLResponse?), Error> in
                 guard handleResponse.success else {
                     return Fail(error: NSError.internalError())
                         .eraseToAnyPublisher()
                 }
 
-                let getCoursePublisher = environment.api.makeRequest(GetCourseRequest(courseID: courseID))
+                let getCoursePublisher = api.makeRequest(GetCourseRequest(courseID: courseID))
                     .map { $0.body }
                     .catch { _ -> Just<APICourse?> in
                         return Just(nil)
                     }
                     .setFailureType(to: Error.self)
 
-                let getEnrollmentsPublisher = environment.api.makeRequest(GetEnrollmentsRequest(context: .course(courseID)))
+                let getEnrollmentsPublisher = api.makeRequest(GetEnrollmentsRequest(context: .course(courseID)))
                     .map { $0.body }
                     .catch { _ -> Just<[APIEnrollment]?> in
                         return Just(nil)

@@ -64,7 +64,9 @@ public class GetModules: UseCase {
 
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
         let request = GetModulesRequest(courseID: courseID, include: includes)
-        environment.api.exhaust(request) { [courseID, shouldGetDiscussionCheckpoints] modules, urlResponse, error in
+        // Each step asks for the same person, also if another one opens the app between them.
+        let api = environment.api
+        api.exhaust(request) { [courseID, shouldGetDiscussionCheckpoints] modules, urlResponse, error in
             guard let modules = modules, error == nil else {
                 completionHandler(nil, urlResponse, error)
                 return
@@ -80,7 +82,7 @@ public class GetModules: UseCase {
             for module in modules {
                 loadGroup.enter()
                 let request = GetModuleItemsRequest(courseID: courseID, moduleID: module.id.value, include: [.content_details, .mastery_paths])
-                environment.api.exhaust(request) { items, _, error in
+                api.exhaust(request) { items, _, error in
                     defer { loadGroup.leave() }
                     guard let items, error == nil else {
                         itemsError = error ?? NSError.internalError()
@@ -95,7 +97,7 @@ public class GetModules: UseCase {
             if shouldGetDiscussionCheckpoints {
                 loadGroup.enter()
                 let request = GetModuleItemsDiscussionCheckpointsRequest(courseId: courseID)
-                environment.api.exhaust(request) { response, urlResponse, error in
+                api.exhaust(request) { response, urlResponse, error in
                     defer { loadGroup.leave() }
                     guard let response, error == nil else {
                         completionHandler(nil, urlResponse, error)

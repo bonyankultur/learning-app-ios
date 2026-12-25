@@ -29,8 +29,9 @@ public class CreateTextComment {
     let attempt: Int?
     let userID: String
     var task: APITask?
-    /// The login of the person who has written the comment. The account can change before the request goes out.
+    /// The login and the database of the person who has written the comment. The account can change before the answer comes.
     private lazy var api: API = env.api
+    private lazy var database = env.database
 
     private static var placeholderSuffix = 1
 
@@ -60,7 +61,7 @@ public class CreateTextComment {
         self.callback = callback
         // It would go out in the name of the other account.
         guard !AppEnvironment.shared.isBusyForAnotherAccount else { return callback(nil, UnsentComment.notPossibleNow) }
-        _ = api
+        _ = (api, database)
         savePlaceholder()
     }
 
@@ -68,7 +69,7 @@ public class CreateTextComment {
         guard let session = env.currentSession else {
             return self.callback(nil, NSError.internalError()) // There should always be a current user.
         }
-        env.database.performWriteTask { client in
+        database.performWriteTask { client in
             let placeholder: SubmissionComment = client.insert()
             placeholder.assignmentID = self.assignmentID
             placeholder.authorAvatarURL = session.userAvatarURL
@@ -99,7 +100,7 @@ public class CreateTextComment {
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
                 return self.callback(nil, error)
             }
-            self.env.database.performWriteTask { client in
+            self.database.performWriteTask { client in
                 let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: client)
                 var e: Error?
                 defer { self.callback(comment, e) }

@@ -69,14 +69,16 @@ public class GetConversationsWithSent: APIUseCase {
     public init() {}
 
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping ([APIConversation]?, URLResponse?, Error?) -> Void) {
-        environment.api.exhaust(request) { [weak self] (conversations, response, error) in
+        // Each step asks for the same person, also if another one opens the app between them.
+        let api = environment.api
+        api.exhaust(request) { [weak self] (conversations, response, error) in
             guard let self = self, error == nil else {
                 completionHandler(nil, response, error)
                 return
             }
 
             let sentRequest = GetConversationsRequest(include: self.include, perPage: self.perPage, scope: .sent, filter: nil)
-            environment.api.exhaust(sentRequest) { (sentConversations, sentResponse, sentError) in
+            api.exhaust(sentRequest) { (sentConversations, sentResponse, sentError) in
                 if let error = sentError {
                     completionHandler(nil, sentResponse, error)
                     return
