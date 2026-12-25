@@ -105,6 +105,6 @@ private extension AttendanceMark {
     }
 
     var color: Color {
-        attendance?.color ?? .textLight
+        attendance?.color ?? .borderDark
     }
 }

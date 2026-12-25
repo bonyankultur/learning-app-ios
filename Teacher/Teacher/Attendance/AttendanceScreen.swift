@@ -23,6 +23,8 @@ struct AttendanceScreen: View, ScreenViewTrackable {
 
     @StateObject private var viewModel: AttendanceViewModel
     @State private var isCalendarVisible = false
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let screenViewTrackingParameters: ScreenViewTrackingParameters
 
     init(context: Context, toolID: String) {
@@ -65,7 +67,14 @@ struct AttendanceScreen: View, ScreenViewTrackable {
             message(Text("You can not mark this group.", bundle: .teacher))
         case .failed:
             VStack(spacing: 16) {
-                message(Text("Could not load", bundle: .teacher))
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(Color.textDanger)
+                        .accessibilityHidden(true)
+                    Text("Could not load", bundle: .teacher)
+                        .font(.regular16)
+                        .foregroundStyle(Color.textDarkest)
+                }
                 Button(action: viewModel.retry) {
                     Text("Load again", bundle: .teacher)
                         .padding(.horizontal, 40)
