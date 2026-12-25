@@ -63,7 +63,7 @@ class RouterTests: CoreTestCase {
         XCTAssertNil(page.shown)
         XCTAssertNil(testee.match("/conversations/1"))
         XCTAssertEqual(fallbacks, 0)
-        XCTAssertEqual(page.snackBarOnScreen().visibleSnack, "Messages are in your own view.")
+        XCTAssertEqual(page.snackBarOnScreen().visibleSnack, "Your messages are in your own account.")
 
         // WHEN the person has an own login
         environment.currentSession = currentSession

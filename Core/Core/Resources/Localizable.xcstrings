@@ -232244,16 +232244,6 @@
         }
       }
     },
-    "Messages are in your own view." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meddelanden finns i din egen vy."
-          }
-        }
-      }
-    },
     "minus" : {
       "comment" : "As in grades 'A-' or 'C-'",
       "localizations" : {
@@ -436736,6 +436726,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Your messages are in your own account." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dina meddelanden finns på ditt eget konto."
           }
         }
       }

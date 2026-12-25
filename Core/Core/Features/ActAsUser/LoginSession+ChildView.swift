@@ -37,7 +37,7 @@ extension LoginSession {
     }
 
     /// For a person who taps a link to a message in the child's view.
-    public static var messagesAreInOwnView: String { String(localized: "Messages are in your own view.", bundle: .core) }
+    public static var messagesAreInOwnAccount: String { String(localized: "Your messages are in your own account.", bundle: .core) }
 
     /// The parent's own login on this phone.
     public func original(in sessions: Set<LoginSession> = LoginSession.sessions) -> LoginSession? {
