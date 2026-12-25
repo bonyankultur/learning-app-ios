@@ -147,6 +147,13 @@ public enum HandInAnswer {
     case isMissing
     /// Nobody knows it, for example without a network.
     case noAnswer
+
+    /// If the server never lets the person see the task or its work, the question has no better answer later. The button must not stay
+    /// without an effect then, and the server decides about the new try.
+    init(refusal: URLResponse?) {
+        let status = (refusal as? HTTPURLResponse)?.statusCode
+        self = status == 403 || status == 404 ? .isMissing : .noAnswer
+    }
 }
 
 extension UploadManager {
@@ -161,13 +168,13 @@ extension UploadManager {
         }
         let files: [File] = viewContext.fetch(predicate(user: user, batchID: batchID))
         // Before all files are there, the app has not handed them in.
-        guard files.isAllUploaded else { return completion(.isMissing) }
+        guard !files.isEmpty, files.isAllUploaded else { return completion(.isMissing) }
         let fileIDs = Set(files.compactMap { $0.id })
 
         let request = GetAssignmentRequest(courseID: courseID, assignmentID: assignmentID, include: [.submission])
-        environment.api.makeRequest(request) { [weak self] assignment, _, _ in
+        environment.api.makeRequest(request) { [weak self] assignment, response, _ in
             performUIUpdate {
-                guard let self, let assignment else { return completion(.noAnswer) }
+                guard let self, let assignment else { return completion(HandInAnswer(refusal: response)) }
                 guard let submission = assignment.submission?.values.first,
                       Set(submission.attachments?.map(\.id.value) ?? []) == fileIDs
                 else { return completion(.isMissing) }

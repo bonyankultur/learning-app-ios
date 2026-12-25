@@ -133,6 +133,7 @@ public class UploadFileComment {
         task = api.makeRequest(request) { submission, response, error in
             self.task = nil
             guard error == nil, let submission else {
+                if HandInAnswer(refusal: response) == .isMissing { return self.putComment(fileIDs: fileIDs) }
                 return self.fail(error, isStoppedByLogin: api.refreshTokenInteractor.isStoppedByLogin(response))
             }
             let comment = submission.submission_comments?.first { comment in
