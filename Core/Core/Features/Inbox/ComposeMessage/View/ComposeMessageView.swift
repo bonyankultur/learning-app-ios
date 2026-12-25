@@ -21,6 +21,7 @@ import SwiftUI
 public struct ComposeMessageView: View, ScreenViewTrackable {
     @ObservedObject private(set) var model: ComposeMessageViewModel
     @Environment(\.viewController) private var controller
+    @Environment(\.colorScheme) private var colorScheme
     @ScaledMetric private var uiScale: CGFloat = 1
     public let screenViewTrackingParameters: ScreenViewTrackingParameters
     @State private var recipientViewHeight: CGFloat = .zero
@@ -155,22 +156,36 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 Button {
                     model.didTapSend.accept(controller)
                 } label: {
-                    Image.arrowUpSolid
-                        .resizable()
+                    sendArrow
                 }
                 .buttonStyle(.glassProminent)
+                .accessibilityLabel(Text("Send", bundle: .core))
+                .accessibilityIdentifier("ComposeMessage.send")
             } else {
                 Button {
                     model.didTapSend.accept(controller)
                 } label: {
                     legacySendButtonImage
                 }
+                .accessibilityLabel(Text("Send", bundle: .core))
+                .accessibilityIdentifier("ComposeMessage.send")
             }
         }
-        .accessibilityLabel(Text("Send", bundle: .core))
         .disabled(!model.sendButtonActive)
         .frame(maxHeight: .infinity, alignment: .top)
-        .accessibilityIdentifier("ComposeMessage.send")
+    }
+
+    /// iOS draws the arrow black in dark mode. On the dark grey ground of a button that is not active, nobody can read that.
+    @ViewBuilder
+    private var sendArrow: some View {
+        if colorScheme == .dark, !model.sendButtonActive {
+            Image.arrowUpSolid
+                .resizable()
+                .foregroundStyle(Color.backgroundMedium.variantForLightMode)
+        } else {
+            Image.arrowUpSolid
+                .resizable()
+        }
     }
 
     private var separator: some View {
