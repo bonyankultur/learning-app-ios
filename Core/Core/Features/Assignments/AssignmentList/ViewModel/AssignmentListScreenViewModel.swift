@@ -237,6 +237,13 @@ public class AssignmentListScreenViewModel: ObservableObject {
         guard let assignmentGroups, assignmentGroups.requested, gradingPeriods.requested else { return }
         if assignmentGroups.pending || gradingPeriods.pending, !isSaved(assignmentGroups) { return }
 
+        // Without an answer nobody knows if there are assignments.
+        if assignmentGroups.hasOnlyError {
+            sections = []
+            state = .error
+            return
+        }
+
         var sections: [AssignmentListSection] = []
         let allAssignments: [Assignment] = assignmentGroups
             .compactMap { $0 }
@@ -492,6 +499,11 @@ public class AssignmentListScreenViewModel: ObservableObject {
 }
 
 extension AssignmentListScreenViewModel {
+
+    func retryAfterError() {
+        state = .loading
+        assignmentGroups?.refresh(force: true)
+    }
 
     public func refresh(completion: @escaping () -> Void) {
         assignmentGroups?.refresh(force: true) { _ in

@@ -281,6 +281,7 @@ class AssignmentListScreenViewModelTests: CoreTestCase {
     }
 
     func testEmptyStateIfNoAssignments() {
+        api.mock(GetGradingPeriods(courseID: "1"), value: [])
         let assignmentGroups = [
             APIAssignmentGroup.make(id: "AG1", name: "AGroup1", position: 1, assignments: []),
             APIAssignmentGroup.make(id: "AG2", name: "AGroup2", position: 2, assignments: [])
@@ -389,6 +390,27 @@ class AssignmentListScreenViewModelTests: CoreTestCase {
         let testee = AssignmentListScreenViewModel(env: environment, context: .course("1"))
         drainMainQueue()
 
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
+    }
+
+    func test_state_whenRequestFailsAndNothingIsSaved_shouldBeErrorUntilNextAnswer() {
+        api.mock(GetGradingPeriods(courseID: "1"), value: [])
+        api.mock(assignmentGroupsRequest, error: NSError.internalError())
+        let testee = AssignmentListScreenViewModel(env: environment, context: .course("1"))
+        XCTAssertEqual(testee.state, .error)
+        let request = mockAssignments(ids: ["1"])
+        request.suspend()
+
+        // WHEN the person loads again
+        testee.retryAfterError()
+        // THEN
+        XCTAssertEqual(testee.state, .loading)
+
+        // WHEN the answer comes
+        request.resume()
+        drainMainQueue()
+        // THEN
         XCTAssertEqual(testee.state, .data)
         XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
     }

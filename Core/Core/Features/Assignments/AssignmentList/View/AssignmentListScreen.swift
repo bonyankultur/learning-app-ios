@@ -40,9 +40,13 @@ public struct AssignmentListScreen: View, ScreenViewTrackable {
 
         VStack(spacing: 0) {
             switch viewModel.state {
-            case .empty, .error:
+            case .empty:
                 gradingPeriodHeader
                 emptyPanda
+            case .error:
+                gradingPeriodHeader
+                AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: viewModel.retryAfterError)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loading:
                 loadingView
             case .data:
@@ -205,6 +209,10 @@ private func createSections() -> [AssignmentListSection] {
 
 #Preview("Empty State") {
     AssignmentListScreen(viewModel: .init(state: .empty))
+}
+
+#Preview("Error State") {
+    AssignmentListScreen(viewModel: .init(state: .error))
 }
 
 #Preview("Loading State") {
