@@ -131,6 +131,33 @@ class GetModulesTests: CoreTestCase {
         XCTAssertEqual(item3?.discussionCheckpoints.first?.tag, "tag3")
     }
 
+    // MARK: - Failed requests
+
+    func test_fetch_whenItemsOfOneModuleFail_shouldKeepSavedModules() {
+        write(sections: [makeSection(moduleId: "a"), makeSection(moduleId: "b", moduleItemIds: [testData.itemId2])])
+        try? databaseClient.save()
+        api.mock(GetModulesRequest(courseID: "1", include: []), value: [.make(id: "a"), .make(id: "b")])
+        api.mock(
+            GetModuleItemsRequest(courseID: "1", moduleID: "a", include: [.content_details, .mastery_paths]),
+            value: [.make(id: ID(testData.itemId1))]
+        )
+        api.mock(
+            GetModuleItemsRequest(courseID: "1", moduleID: "b", include: [.content_details, .mastery_paths]),
+            error: NSError.internalError()
+        )
+        let answered = expectation(description: "answered once")
+
+        useCase.fetch(environment: environment, force: true) { _, _, error in
+            XCTAssertNotNil(error)
+            answered.fulfill()
+        }
+
+        wait(for: [answered], timeout: 5)
+        let modules: [Module] = databaseClient.fetch()
+        XCTAssertEqual(Set(modules.map(\.id)), ["a", "b"])
+        XCTAssertNotNil(getModuleItem(id: testData.itemId2))
+    }
+
     // MARK: - Private helpers
 
     private func write(

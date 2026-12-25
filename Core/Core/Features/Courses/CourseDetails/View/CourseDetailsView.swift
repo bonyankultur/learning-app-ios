@@ -70,6 +70,9 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                     viewModel.viewDidAppear()
                     viewModel.splitModeObserver.splitViewController = controller.value.splitViewController
                 }
+                .onDisappear {
+                    viewModel.viewDidDisappear()
+                }
             }
             .onReceive(viewModel.$homeRoute, perform: setupDefaultSplitDetailView)
         } else {
@@ -93,6 +96,9 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                 .onAppear {
                     viewModel.viewDidAppear()
                     viewModel.splitModeObserver.splitViewController = controller.value.splitViewController
+                }
+                .onDisappear {
+                    viewModel.viewDidDisappear()
                 }
             }
             .onPreferenceChange(ViewBoundsKey.self, perform: legacyHeaderViewModel.scrollPositionChanged)

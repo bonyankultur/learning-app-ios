@@ -648,7 +648,108 @@ class ModuleListViewControllerTests: CoreTestCase {
         XCTAssertEqual(viewController.tableView!.dataSource!.numberOfSections?(in: viewController.tableView!), 0)
     }
 
+    // MARK: - Saved list
+
+    func test_viewDidLoad_whenListIsSaved_shouldShowItUntilNewAnswerComes() {
+        openPageWithSavedList()
+        mockRequests(modules: [.make(id: "1", position: 1), .make(id: "2", position: 2)], moduleItems: savedItems)
+        let request = api.mock(GetModulesRequest(courseID: "1", include: []), value: [.make(id: "1", position: 1), .make(id: "2", position: 2)])
+        request.suspend()
+
+        // WHEN the page opens again
+        viewController = ModuleListViewController.create(env: environment, courseID: "1")
+        loadView()
+        // THEN it asks the server and shows the saved list
+        XCTAssertEqual(request.queue.count, 1)
+        XCTAssertEqual(viewController.tableView.numberOfSections, 1)
+        XCTAssertEqual(viewController.tableView.numberOfRows(inSection: 0), 2)
+        XCTAssertEqual(viewController.spinnerView.isHidden, true)
+        XCTAssertEqual(viewController.emptyView.isHidden, true)
+        XCTAssertEqual(viewController.errorView.isHidden, true)
+
+        // WHEN the answer comes
+        request.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(viewController.tableView.numberOfSections, 2)
+    }
+
+    func test_viewDidLoad_whenListIsSavedAndRequestFails_shouldKeepList() {
+        openPageWithSavedList()
+        api.mock(GetModulesRequest(courseID: "1", include: []), error: NSError.internalError())
+
+        viewController = ModuleListViewController.create(env: environment, courseID: "1")
+        loadView()
+
+        XCTAssertNotNil(viewController.modules.error)
+        XCTAssertEqual(viewController.tableView.numberOfSections, 1)
+        XCTAssertEqual(viewController.spinnerView.isHidden, true)
+        XCTAssertEqual(viewController.errorView.isHidden, true)
+    }
+
+    func test_tabs_whenTheyFailAndNothingIsSaved_shouldNotDisablePage() {
+        api.mock(viewController.courses, value: .make(id: "1", default_view: .assignments))
+        api.mock(viewController.tabs, error: NSError.internalError())
+        mockRequests(modules: [.make(id: "1")], moduleItems: savedItems)
+
+        loadView()
+
+        XCTAssertEqual(viewController.tableView.numberOfSections, 1)
+        XCTAssertEqual(viewController.errorView.isHidden, true)
+    }
+
+    func test_selection_whenNewRowsComeAboveIt_shouldStayOnItsRow() {
+        openPageWithSavedList()
+        viewController.tableView.selectRow(at: IndexPath(row: 1, section: 0), animated: false, scrollPosition: .none)
+        mockRequests(modules: [.make(id: "1")], moduleItems: ["1": [
+            .make(id: "3", position: 0),
+            .make(id: "1", position: 1),
+            .make(id: "2", position: 2)
+        ]])
+
+        viewController.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
+        drainMainQueue()
+
+        XCTAssertEqual(viewController.tableView.numberOfRows(inSection: 0), 3)
+        XCTAssertEqual(viewController.tableView.indexPathForSelectedRow, IndexPath(row: 2, section: 0))
+    }
+
+    func test_appReturnsToFront_shouldAskAgainWhenListIsOlderThanAMinute() {
+        let now = Date.make(year: 2025, month: 9, day: 15)
+        Clock.mockNow(now)
+        defer { Clock.reset() }
+        openPageWithSavedList()
+        window.rootViewController = viewController
+        let request = api.mock(GetModulesRequest(courseID: "1", include: []), value: [])
+        request.suspend()
+
+        // WHEN the list is new
+        Clock.mockNow(now.addingTimeInterval(30))
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(request.queue.count, 0)
+
+        // WHEN it is old, and the app returns two times before the answer
+        Clock.mockNow(now.addingTimeInterval(90))
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(request.queue.count, 1)
+        XCTAssertEqual(viewController.tableView.numberOfSections, 1)
+    }
+
     // MARK: - Private helpers
+
+    private let savedItems: [String: [APIModuleItem]] = ["1": [.make(id: "1", position: 1), .make(id: "2", position: 2)]]
+
+    private func openPageWithSavedList() {
+        mockRequests(modules: [.make(id: "1", position: 1)], moduleItems: savedItems)
+        loadView()
+        XCTAssertEqual(viewController.tableView.numberOfSections, 1)
+        XCTAssertEqual(viewController.modules.isCachedDataAvailable, true)
+    }
 
     private func mockRequests(
         courseId: String = "1",

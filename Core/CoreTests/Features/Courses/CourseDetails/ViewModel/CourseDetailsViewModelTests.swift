@@ -185,6 +185,94 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(labels(of: testee), ["some people", "some modules"])
     }
 
+    // MARK: - Saved rows
+
+    func test_viewDidAppear_whenRowsAreSaved_shouldShowThemUntilNewAnswerComes() {
+        _ = makeLoadedViewModel(app: .student, defaultView: .syllabus)
+        let tabsRequest = api.mock(GetContextTabs(context: .course("1")), value: [
+            .make(id: "people", html_url: URL(string: "/people")!, label: "some people", position: 2),
+            .make(id: "pages", html_url: URL(string: "/pages")!, label: "some pages", position: 3)
+        ])
+        tabsRequest.suspend()
+        let toolsRequest = api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [])
+        toolsRequest.suspend()
+
+        // WHEN the page opens again
+        let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
+        testee.viewDidAppear()
+        drainMainQueue()
+        // THEN it asks the server and shows the saved rows
+        XCTAssertEqual(tabsRequest.queue.count, 1)
+        XCTAssertEqual(labels(of: testee), ["some people", "some modules"])
+
+        // WHEN the answer comes
+        tabsRequest.resume()
+        toolsRequest.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(labels(of: testee), ["some people", "some pages"])
+    }
+
+    func test_viewDidAppear_whenRowsAreSavedAndRequestFails_shouldKeepRows() {
+        _ = makeLoadedViewModel(app: .student, defaultView: .syllabus)
+        api.mock(GetContextTabs(context: .course("1")), error: NSError.internalError())
+
+        let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
+        testee.viewDidAppear()
+        drainMainQueue()
+
+        XCTAssertEqual(labels(of: testee), ["some people", "some modules"])
+    }
+
+    func test_selection_whenNewRowsComeAboveIt_shouldStayOnItsRow() {
+        let now = Date.make(year: 2025, month: 9, day: 15)
+        Clock.mockNow(now)
+        defer { Clock.reset() }
+        let testee = makeLoadedViewModel(app: .student, defaultView: .syllabus)
+        testee.selectionViewModel.cellTapped(at: 2)
+        api.mock(GetContextTabs(context: .course("1")), value: [
+            .make(id: "people", html_url: URL(string: "/people")!, label: "some people", position: 2),
+            .make(id: "pages", html_url: URL(string: "/pages")!, label: "some pages", position: 3),
+            .make(id: "modules", html_url: URL(string: "/modules")!, label: "some modules", position: 4)
+        ])
+
+        Clock.mockNow(now.addingTimeInterval(90))
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        drainMainQueue()
+
+        XCTAssertEqual(labels(of: testee), ["some people", "some pages", "some modules"])
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, 3)
+    }
+
+    func test_appReturnsToFront_shouldAskAgainWhenRowsAreOlderThanAMinute() {
+        let now = Date.make(year: 2025, month: 9, day: 15)
+        Clock.mockNow(now)
+        defer { Clock.reset() }
+        let testee = makeLoadedViewModel(app: .student, defaultView: .syllabus)
+        let tabsRequest = api.mock(GetContextTabs(context: .course("1")), value: [])
+        tabsRequest.suspend()
+
+        // WHEN the rows are new
+        Clock.mockNow(now.addingTimeInterval(30))
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(tabsRequest.queue.count, 0)
+
+        // WHEN they are old, but another page is on the screen
+        Clock.mockNow(now.addingTimeInterval(90))
+        testee.viewDidDisappear()
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(tabsRequest.queue.count, 0)
+
+        // WHEN the page comes back
+        testee.viewDidAppear()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(tabsRequest.queue.count, 1)
+        XCTAssertEqual(labels(of: testee), ["some people", "some modules"])
+    }
+
     private func labels(of testee: CourseDetailsViewModel) -> [String]? {
         guard case .data(let cells) = testee.state else { return nil }
         return cells.map(\.label)

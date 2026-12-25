@@ -831,4 +831,28 @@ class StoreTests: CoreTestCase {
 
         XCTAssertTrue(testee.isCachedDataAvailable)
     }
+
+    func test_isOlderThanAMinute() {
+        let now = Date.make(year: 2025, month: 9, day: 15)
+        Clock.mockNow(now)
+        defer { Clock.reset() }
+        let testee = environment.subscribe(TestUseCase())
+
+        // WHEN the server never answered
+        // THEN
+        XCTAssertEqual(testee.isOlderThanAMinute, true)
+
+        // WHEN
+        let cache: TTL = databaseClient.insert()
+        cache.key = TestUseCase().cacheKey ?? ""
+        cache.lastRefresh = now.addingTimeInterval(-59)
+        // THEN
+        XCTAssertEqual(testee.isOlderThanAMinute, false)
+
+        // WHEN
+        cache.lastRefresh = now.addingTimeInterval(-61)
+        // THEN
+        XCTAssertEqual(testee.isOlderThanAMinute, true)
+        XCTAssertEqual(testee.isCachedDataAvailable, true)
+    }
 }

@@ -69,6 +69,8 @@ public class CourseDetailsViewModel: ObservableObject {
     private var attendanceTool: CourseNavigationTool?
     private var attendanceToolID: String? { attendanceTool?.id }
     private var attendanceToolRequest: APITask?
+    private var isAttendanceToolKnown = false
+    private var isOnScreen = false
     private lazy var customGradeStatuses = env.subscribe(GetCustomGradeStatuses(courseID: context.id))
     private lazy var colors = env.subscribe(GetCustomColors())
     private lazy var course = env.subscribe(GetCourse(courseID: context.id)) { [weak self] in
@@ -104,6 +106,7 @@ public class CourseDetailsViewModel: ObservableObject {
         self.showHome = AppEnvironment.shared.app != .teacher
         bindSplitViewModeObserverToSelectionManager()
         bindCellSelectionStateToCellViewModels()
+        refreshWhenAppReturns()
     }
 
     // MARK: - Preview Support
@@ -125,13 +128,13 @@ public class CourseDetailsViewModel: ObservableObject {
         selectionViewModel.viewDidAppear()
         headerViewModel.viewDidAppear()
         legacyHeaderViewModel.viewDidAppear()
-        requestAttendanceTool()
-        permissions.refresh()
-        customGradeStatuses.refresh()
-        course.refresh()
-        colors.refresh()
-        tabs.refresh()
-        dashboardCards.refresh()
+        isOnScreen = true
+        // A teacher can change the course at any time. So the page asks the server each time it opens, and shows the saved rows until the answer comes.
+        load(force: !tabs.requested || isOld)
+    }
+
+    public func viewDidDisappear() {
+        isOnScreen = false
     }
 
     public func retryAfterError() {
@@ -142,6 +145,28 @@ public class CourseDetailsViewModel: ObservableObject {
     }
 
     // MARK: - Private Methods
+
+    private var isOld: Bool { !tabs.pending && tabs.isOlderThanAMinute }
+
+    private func load(force: Bool) {
+        requestAttendanceTool()
+        permissions.refresh()
+        customGradeStatuses.refresh()
+        course.refresh(force: force)
+        colors.refresh()
+        tabs.refresh(force: force)
+        dashboardCards.refresh(force: force)
+    }
+
+    private func refreshWhenAppReturns() {
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard let self, self.isOnScreen, self.isOld else { return }
+                self.load(force: true)
+            }
+            .store(in: &subscriptions)
+    }
 
     private func bindCellSelectionStateToCellViewModels() {
         selectionViewModel.selectedIndexPublisher
@@ -199,6 +224,8 @@ public class CourseDetailsViewModel: ObservableObject {
         isForSmallChildren = course.isForSmallChildren
         updateHomeroomCourses()
         setupHome(course: course)
+        // The first page of the course decides which row is the first.
+        updateTabs()
     }
 
     private func updateHomeroomCourses() {
@@ -235,15 +262,18 @@ public class CourseDetailsViewModel: ObservableObject {
     }
 
     private func updateTabs() {
-        guard let course = course.first, tabs.requested, !tabs.pending, !tabs.hasNextPage, permissions.requested, !permissions.pending, attendanceToolRequest == nil else { return }
+        guard let course = course.first, tabs.requested, !tabs.hasNextPage else { return }
 
-        if tabs.error != nil {
+        if tabs.hasOnlyError {
             state = .empty(
                 title: String(localized: "Something went wrong", bundle: .core),
                 message: String(localized: "There was an unexpected error. Please try again.", bundle: .core)
             )
             return
         }
+        // Saved rows are on the screen at once. Without them the page waits for the answer.
+        guard !tabs.isEmpty || !tabs.pending else { return }
+        let openTabID = selectedTabID
 
         var tabs = tabs
             .all
@@ -257,6 +287,10 @@ public class CourseDetailsViewModel: ObservableObject {
         // A class has one mark for each student and day. So the attendance is only on its page, not on the pages of its courses.
         if !(isTeacher && isHomeroom), let attendanceToolID {
             tabs.removeAll { $0.id == "context_external_tool_" + attendanceToolID }
+        }
+        if !isAttendanceToolKnown {
+            // One of the tools can be the attendance, which has a row of its own or none. They come when the server has said which one it is.
+            tabs.removeAll { $0.id.hasPrefix("context_external_tool_") }
         }
         updateModulesHome(course: course, tabs: &tabs)
 
@@ -284,9 +318,18 @@ public class CourseDetailsViewModel: ObservableObject {
         updateCellOfflineSupport(on: cellViewModels)
         state = .data(cellViewModels)
 
+        if let index = cellViewModels.firstIndex(where: { $0.tabID == openTabID }) {
+            // The open row can have another place in the new list.
+            selectionViewModel.cellTapped(at: index + (showHome ? 1 : 0))
+        }
         if let attendanceTool, cellViewModels.contains(where: { $0 is AttendanceCellViewModel }) {
             Self.attendanceIsNear?(context, attendanceTool)
         }
+    }
+
+    private var selectedTabID: String? {
+        guard case .data(let cellViewModels) = state else { return nil }
+        return cellViewModels.first { $0.isHighlighted }?.tabID
     }
 
     /// If a course opens with its modules, they are the first row and have their own name, because nobody looks for files behind "Home".
@@ -322,16 +365,20 @@ public class CourseDetailsViewModel: ObservableObject {
         guard attendanceToolRequest == nil else { return }
         let request = GetCourseNavigationToolsRequest(courseContextsCodes: [context.canvasContextID])
         attendanceToolRequest = AppEnvironment.shared.api.makeRequest(request) { [weak self] tools, _, _ in
-            self?.handleAttendanceToolResponse(tools ?? [])
+            performUIUpdate {
+                self?.handleAttendanceToolResponse(tools)
+            }
         }
     }
 
-    private func handleAttendanceToolResponse(_ tools: [CourseNavigationTool]) {
+    /// - parameter tools: Nil if the request failed. Then the last known tool stays.
+    private func handleAttendanceToolResponse(_ tools: [CourseNavigationTool]?) {
         attendanceToolRequest = nil
-        attendanceTool = tools.first { $0.isAttendance }
-        performUIUpdate {
-            self.updateTabs()
+        isAttendanceToolKnown = true
+        if let tools {
+            attendanceTool = tools.first { $0.isAttendance }
         }
+        updateTabs()
     }
 }
 
@@ -343,6 +390,7 @@ extension CourseDetailsViewModel {
         customGradeStatuses.refresh(force: true)
         colors.refresh(force: true)
         course.refresh(force: true)
+        dashboardCards.refresh(force: true)
         return await withCheckedContinuation { continuation in
             tabs.refresh(force: true) { _ in
                 continuation.resume()

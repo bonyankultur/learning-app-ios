@@ -42,6 +42,7 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
     }
     lazy var courses = env.subscribe(GetCourse(courseID: courseID)) { [weak self] in
         self?.reloadCourse()
+        self?.update()
     }
     lazy var modules = env.subscribe(GetModules(courseID: courseID, shouldGetDiscussionCheckpoints: true)) { [weak self] in
         self?.update()
@@ -51,8 +52,11 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
     }
 
     private var isPageDisabled: Bool {
-        tabs.first { $0.id == "modules" } == nil && courses.first?.defaultView != .modules
+        // Without an answer and without saved tabs, nobody knows if the page is disabled.
+        !tabs.hasOnlyError && tabs.first { $0.id == "modules" } == nil && courses.first?.defaultView != .modules
     }
+    /// The rows that the table has now. The modules can change before the table does, so they cannot tell which row was where.
+    private var shownRows: [[RowID]] = []
     private lazy var collapsedIDs: [String: [String]] = env.userDefaults?.collapsedModules ?? [:] {
         didSet {
             env.userDefaults?.collapsedModules = collapsedIDs
@@ -104,10 +108,19 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
         NotificationCenter.default.addObserver(self, selector: #selector(moduleItemViewDidLoad), name: .moduleItemViewDidLoad, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: .moduleItemRequirementCompleted, object: nil)
 
-        courses.refresh()
+        NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard self?.viewIfLoaded?.window != nil else { return }
+                self?.refreshIfOld()
+            }
+            .store(in: &subscriptions)
+
+        // A teacher can change the list at any time. So the page asks the server each time it opens, and shows the saved list until the answer comes.
+        courses.refresh(force: true)
         colors.refresh()
-        modules.refresh()
-        tabs.refresh()
+        modules.refresh(force: true)
+        tabs.refresh(force: true)
     }
 
     public override func viewWillAppear(_ animated: Bool) {
@@ -115,6 +128,7 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
         if let selectedIndexPath = tableView.indexPathForSelectedRow {
             tableView.deselectRow(at: selectedIndexPath, animated: false)
         }
+        refreshIfOld()
         if #unavailable(iOS 26) {
             navigationController?.navigationBar.useContextColor(color)
         }
@@ -122,9 +136,10 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
 
     private func update() {
         let pending = modules.pending || tabs.pending || courses.pending
-        spinnerView.isHidden = !pending || refreshControl.isRefreshing
+        let isListShown = !modules.isEmpty && !isPageDisabled
+        spinnerView.isHidden = !pending || refreshControl.isRefreshing || isListShown
         emptyView.isHidden = modules.pending || !modules.isEmpty || modules.error != nil || isPageDisabled
-        errorView.isHidden = pending || (modules.error == nil && !isPageDisabled)
+        errorView.isHidden = pending || (!modules.hasOnlyError && !isPageDisabled)
 
         if isPageDisabled {
             errorView.messageLabel.text = String(localized: "This page has been disabled for this course.", bundle: .core)
@@ -134,7 +149,7 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
             errorView.retryButton.isHidden = false
         }
         tableView.tableFooterView?.setNeedsLayout()
-        tableView.reloadData()
+        reloadTable()
         scrollToModule()
 
         if spinnerView.isHidden, emptyView.isHidden, errorView.isHidden {
@@ -196,6 +211,65 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
         }
         tabs.refresh(force: true)
         courses.refresh(force: true)
+    }
+
+    private func refreshIfOld() {
+        guard !modules.pending, modules.isOlderThanAMinute else { return }
+        refresh()
+    }
+
+    /// A new answer can have more or fewer rows. The rows on the screen keep their place, and the row that is open beside the list stays marked.
+    private func reloadTable() {
+        let selectedRow = tableView.indexPathForSelectedRow.flatMap { shownRow(at: $0) }
+        let visibleRows = visibleRowsIfScrolled()
+
+        shownRows = isPageDisabled ? [] : modules.all.map { module in
+            let itemIDs: [String?] = module.items.isEmpty ? [nil] : module.items.map { $0.id }
+            return itemIDs.map { RowID(moduleID: module.id, itemID: $0) }
+        }
+        tableView.reloadData()
+
+        if let selectedRow, let selectedPath = indexPath(of: selectedRow) {
+            tableView.selectRow(at: selectedPath, animated: false, scrollPosition: .none)
+        }
+        for row in visibleRows {
+            guard let newPath = indexPath(of: row.id) else { continue }
+            keepRow(at: newPath, distance: row.distance)
+            break
+        }
+    }
+
+    /// The rows on the screen, each with its distance from the top. Empty at the top of the list, where new rows can come into view.
+    private func visibleRowsIfScrolled() -> [(id: RowID, distance: CGFloat)] {
+        guard tableView.contentOffset.y > -tableView.adjustedContentInset.top else { return [] }
+        var rows: [(id: RowID, distance: CGFloat)] = []
+        for indexPath in tableView.indexPathsForVisibleRows ?? [] {
+            guard let id = shownRow(at: indexPath) else { continue }
+            rows.append((id: id, distance: tableView.rectForRow(at: indexPath).minY - tableView.contentOffset.y))
+        }
+        return rows
+    }
+
+    private func keepRow(at indexPath: IndexPath, distance: CGFloat) {
+        tableView.layoutIfNeeded()
+        let top = -tableView.adjustedContentInset.top
+        let bottom = max(top, tableView.contentSize.height + tableView.adjustedContentInset.bottom - tableView.bounds.height)
+        let offset = min(max(tableView.rectForRow(at: indexPath).minY - distance, top), bottom)
+        if abs(offset - tableView.contentOffset.y) > 1 {
+            tableView.contentOffset.y = offset
+        }
+    }
+
+    private func shownRow(at indexPath: IndexPath) -> RowID? {
+        shownRows[safeIndex: indexPath.section]?[safeIndex: indexPath.row]
+    }
+
+    private func indexPath(of rowID: RowID) -> IndexPath? {
+        guard let section = shownRows.firstIndex(where: { $0.first?.moduleID == rowID.moduleID }),
+              isSectionExpanded(section),
+              let row = shownRows[section].firstIndex(of: rowID)
+        else { return nil }
+        return IndexPath(row: row, section: section)
     }
 
     private func isSectionExpanded(_ section: Int) -> Bool {
@@ -286,14 +360,11 @@ extension ModuleListViewController: UITableViewDataSource {
     }
 
     public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let module = modules[indexPath.section]
-        if indexPath.row == module?.items.count {
+        guard let item = modules[indexPath.section]?.items[safeIndex: indexPath.row] else {
             return tableView.dequeue(for: indexPath) as EmptyCell
         }
         let cell: ModuleItemCell = tableView.dequeue(for: indexPath)
-        if let item = module?.items[indexPath.row] {
-            cell.update(item, indexPath: indexPath, color: color, publishInteractor: publishInteractor, host: self)
-        }
+        cell.update(item, indexPath: indexPath, color: color, publishInteractor: publishInteractor, host: self)
         return cell
     }
 }
@@ -325,6 +396,12 @@ extension ModuleListViewController: UITableViewDelegate {
 }
 
 extension ModuleListViewController {
+    private struct RowID: Equatable {
+        let moduleID: String
+        /// Nil for the row that says that the module is empty.
+        let itemID: String?
+    }
+
     class EmptyCell: UITableViewCell {
         override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
             super.init(style: .default, reuseIdentifier: reuseIdentifier)

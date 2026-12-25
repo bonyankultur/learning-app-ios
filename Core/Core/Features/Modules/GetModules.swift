@@ -75,13 +75,15 @@ public class GetModules: UseCase {
 
             // get ModuleItems
             var sections: [Response.Section] = []
+            // Without the items of one module the answer is not complete, and it must not take the place of the saved list.
+            var itemsError: Error?
             for module in modules {
                 loadGroup.enter()
                 let request = GetModuleItemsRequest(courseID: courseID, moduleID: module.id.value, include: [.content_details, .mastery_paths])
-                environment.api.exhaust(request) { items, urlResponse, error in
+                environment.api.exhaust(request) { items, _, error in
                     defer { loadGroup.leave() }
                     guard let items, error == nil else {
-                        completionHandler(nil, urlResponse, error)
+                        itemsError = error ?? NSError.internalError()
                         return
                     }
                     sections.append(Response.Section(module: module, items: items))
@@ -105,6 +107,10 @@ public class GetModules: UseCase {
 
             loadGroup.leave()
             loadGroup.notify(queue: .main) {
+                if let itemsError {
+                    completionHandler(nil, urlResponse, itemsError)
+                    return
+                }
                 let useCaseResponse = Response(
                     sections: sections,
                     discussionCheckpointsData: discussionCheckpointsData
