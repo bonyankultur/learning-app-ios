@@ -32,13 +32,15 @@ struct FamilyAnswer {
     /// role than this is hardly about one pupil.
     private static let maxUnknownCount = 3
 
-    private enum Part {
+    enum Part {
         case pupil, guardian, teacher
         /// Nobody knows whether this person belongs to the family.
         case unknown
 
-        init(_ person: ConversationParticipant, in course: Context) {
-            let roles = Set(person.commonCourses.filter { $0.courseID == course.id }.map(\.role))
+        /// - parameters:
+        ///   - course: Nil if the conversation belongs to none. Then the role in any course counts.
+        init(_ person: ConversationParticipant, in course: Context?) {
+            let roles = Set(person.commonCourses.filter { course == nil || $0.courseID == course?.id }.map(\.role))
             let has = { (role: Role) in roles.contains(role.rawValue) }
             self = if has(.student) {
                 .pupil

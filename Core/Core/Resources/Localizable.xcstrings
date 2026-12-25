@@ -368044,6 +368044,26 @@
         }
       }
     },
+    "The answer goes to %lld families, %lld people." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svaret går till %1$lld familjer, %2$lld personer."
+          }
+        }
+      }
+    },
+    "The answer goes to %lld people." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svaret går till %lld personer."
+          }
+        }
+      }
+    },
     "The app needs to restart to use the new language settings. Please relaunch the app." : {
       "localizations" : {
         "ar" : {

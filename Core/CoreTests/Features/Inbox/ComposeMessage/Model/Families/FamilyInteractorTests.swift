@@ -247,14 +247,14 @@ final class FamilyInteractorTests: CoreTestCase {
         XCTAssertFailure(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient("1")], in: testData.course))
     }
 
-    func test_live_guardianIDs_shouldBeOnlyThoseOfThePupil() {
+    func test_live_guardianIDs_shouldBeThoseOfEachPupil() {
         api.mock(
-            GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["1"]),
+            GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["1", "3"]),
             value: makeResponse([makeGuardian("4", of: ["1", "2"]), makeGuardian("5", of: ["2"])])
         )
 
-        XCTAssertFirstValue(FamilyInteractorLive(env: environment).guardianIDs(ofPupil: "1", in: testData.course)) { ids in
-            XCTAssertEqual(ids, ["4"])
+        XCTAssertFirstValue(FamilyInteractorLive(env: environment).guardianIDs(ofPupils: ["1", "3"], in: testData.course)) { ids in
+            XCTAssertEqual(ids, ["1": ["4"], "3": []])
         }
     }
 

@@ -25,7 +25,8 @@ protocol FamilyInteractor {
     /// - returns: An error if one part of the answer is missing. Then nobody may take the others for "all".
     func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error>
 
-    func guardianIDs(ofPupil pupilID: String, in course: Context) -> AnyPublisher<Set<String>, Error>
+    /// - returns: The guardians by the ID of the pupil.
+    func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error>
 }
 
 struct FamilyInteractorLive: FamilyInteractor {
@@ -50,10 +51,14 @@ struct FamilyInteractorLive: FamilyInteractor {
             .eraseToAnyPublisher()
     }
 
-    func guardianIDs(ofPupil pupilID: String, in course: Context) -> AnyPublisher<Set<String>, Error> {
+    func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error> {
         env.api
-            .exhaust(GetGuardiansRequest(userID: env.currentSession?.userID ?? "", course: course, pupilIDs: [pupilID]))
-            .map { guardians, _ in Set(guardians.filter { $0.pupilIDs.contains(pupilID) }.map(\.id.value)) }
+            .exhaust(GetGuardiansRequest(userID: env.currentSession?.userID ?? "", course: course, pupilIDs: pupilIDs))
+            .map { guardians, _ in
+                pupilIDs.reduce(into: [:]) { found, pupilID in
+                    found[pupilID] = Set(guardians.filter { $0.pupilIDs.contains(pupilID) }.map(\.id.value))
+                }
+            }
             .receive(on: DispatchQueue.main)
             .eraseToAnyPublisher()
     }

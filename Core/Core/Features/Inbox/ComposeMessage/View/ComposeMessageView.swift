@@ -487,6 +487,17 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         VStack(spacing: 0) {
             if model.selectedContext != nil || model.alwaysShowRecipients {
                 toView
+                if let text = model.reachText {
+                    Text(text)
+                        .font(.regular14)
+                        .foregroundStyle(Color.textDark)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, defaultHorizontalPaddingValue)
+                        .padding(.bottom, defaultVerticalPaddingValue)
+                        // VoiceOver reads it with "To".
+                        .accessibilityHidden(true)
+                }
                 separator
             }
             subjectView
@@ -581,6 +592,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             .font(.regular16, lineHeight: .condensed)
             .foregroundColor(.textDark)
             .padding(.vertical, 12)
+            .accessibilityLabel([String(localized: "To", bundle: .core), model.reachText].compactMap { $0 }.joined(separator: ", "))
             .accessibilitySortPriority(3)
             .accessibilityIdentifier("ComposeMessage.to")
     }
