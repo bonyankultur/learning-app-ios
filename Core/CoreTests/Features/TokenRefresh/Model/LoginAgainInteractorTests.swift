@@ -152,6 +152,35 @@ class LoginAgainInteractorTests: CoreTestCase {
         wait(for: [streamFailed], timeout: 1)
     }
 
+    func test_login_whenApiBelongsToAnotherAccountThanTheScreen_shouldAcceptOnlyItsOwner() throws {
+        let personOnScreen = try XCTUnwrap(AppEnvironment.shared.currentSession)
+        let owner = LoginSession.mock(baseURL: personOnScreen.baseURL, userID: "some other id")
+        api.loginSession = owner
+
+        // WHEN the person on the screen logs in
+        XCTAssertEqual(try resultOfLogin(with: personOnScreen), .failure(.loggedInWithDifferentUser))
+
+        // WHEN the owner logs in
+        XCTAssertEqual(try resultOfLogin(with: owner), .success(owner))
+    }
+
+    private func resultOfLogin(with newSession: LoginSession) throws -> Result<LoginSession, LoginAgainInteractor.LoginError>? {
+        var result: Result<LoginSession, LoginAgainInteractor.LoginError>?
+        try testee.loginAgainOnExpiredRefreshToken(
+            tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
+            api: api
+        )
+        .sink(
+            receiveCompletion: { completion in
+                if case .failure(let error) = completion { result = .failure(error) }
+            },
+            receiveValue: { result = .success($0) }
+        )
+        .store(in: &subscriptions)
+        mockLoginAgainViewModel.mockResultPublisher.send(newSession)
+        return result
+    }
+
     func test_reThrowsCancelError_whenUserCancelsLogin() throws {
         let streamFailed = expectation(description: "Stream failed")
 

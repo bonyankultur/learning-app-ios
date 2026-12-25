@@ -37,7 +37,8 @@ class LoginAgainInteractor {
         api: API
     ) throws -> AnyPublisher<LoginSession, LoginError> {
         guard
-            let host = api.loginSession?.baseURL.host(percentEncoded: false),
+            let oldSession = api.loginSession,
+            let host = oldSession.baseURL.host(percentEncoded: false),
             let rootViewController = AppEnvironment.shared.topViewController,
             tokenRefreshError.isExpiredRefreshTokenError
         else {
@@ -50,7 +51,8 @@ class LoginAgainInteractor {
             router: AppEnvironment.shared.router
         )
         .flatMap { newSession in
-            guard newSession == AppEnvironment.shared.currentSession else {
+            // The API can belong to another saved account than the one on the screen. Its requests must never go out as someone else.
+            guard newSession == oldSession else {
                 return Fail(
                     outputType: LoginSession.self,
                     failure: LoginError.loggedInWithDifferentUser
