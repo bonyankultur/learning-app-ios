@@ -21,7 +21,8 @@ import CoreData
 /// The order of classes and courses, the same on every page.
 ///
 /// The school gives each course a place, and Canvas keeps it with the person as "dashboard positions". A course without a place
-/// comes after the others, in the order of the codes, because "S6" is then directly before its courses "S6/Reading" and "S6/Writing".
+/// comes after the others: each class with its courses "S6/Reading" and "S6/Writing" directly after it, in the order in which the school made
+/// them. Canvas counts its ids upwards, so the ids give that order.
 struct SchoolOrder {
     /// By the id of the course.
     private let positions: [String: Int]
@@ -36,22 +37,49 @@ struct SchoolOrder {
         positions = Dictionary(cards.map { ($0.id, $0.position) }) { first, _ in first }
     }
 
-    func sort<Item>(_ items: [Item], by key: (Item) -> (id: String, code: String, name: String)) -> [Item] {
-        let itemsWithKeys = items.map { (item: $0, key: key($0)) }
-        return itemsWithKeys
-            .sorted { isBefore($0.key, $1.key) }
-            .map(\.item)
+    func sort<Item>(_ items: [Item], by key: (Item) -> (id: String, code: String)) -> [Item] {
+        let places = items.map { item in
+            let (id, code) = key(item)
+            return Place(id: id, code: code, position: positions[id] ?? .max)
+        }
+        let firstIDs = Dictionary(places.map { ($0.classCode, $0.id) }) { $0.isLowerID(than: $1) ? $0 : $1 }
+
+        return zip(items, places)
+            .sorted { first, second in
+                first.1.isBefore(second.1, firstIDs: firstIDs)
+            }
+            .map { $0.0 }
+    }
+}
+
+private struct Place {
+    let id: String
+    let code: String
+    let position: Int
+
+    /// The same for a class and its courses.
+    var classCode: String {
+        code.split(separator: "/").first.map(String.init) ?? "no code " + id
     }
 
-    private func isBefore(_ first: (id: String, code: String, name: String), _ second: (id: String, code: String, name: String)) -> Bool {
-        let firstPosition = positions[first.id] ?? .max
-        let secondPosition = positions[second.id] ?? .max
-        if firstPosition != secondPosition { return firstPosition < secondPosition }
+    /// - parameter firstIDs: The lowest id of each class with its courses, by the code of the class.
+    func isBefore(_ other: Place, firstIDs: [String: String]) -> Bool {
+        if position != other.position { return position < other.position }
 
-        for (firstText, secondText) in [(first.code, second.code), (first.name, second.name)] {
-            let result = firstText.localizedStandardCompare(secondText)
-            if result != .orderedSame { return result == .orderedAscending }
+        if classCode != other.classCode {
+            return (firstIDs[classCode] ?? id).isLowerID(than: firstIDs[other.classCode] ?? other.id)
         }
-        return first.id < second.id
+        let isClass = code == classCode
+        let isOtherClass = other.code == other.classCode
+        if isClass != isOtherClass { return isClass }
+        return id.isLowerID(than: other.id)
+    }
+}
+
+private extension String {
+
+    /// Compares numbers as numbers, so "9" is before "10".
+    func isLowerID(than other: String) -> Bool {
+        compare(other, options: .numeric) == .orderedAscending
     }
 }

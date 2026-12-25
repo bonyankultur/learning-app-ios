@@ -114,20 +114,21 @@ final class GetDashboardCardsTests: CoreTestCase {
 
     func test_order_shouldBeThatOfTheSchool() {
         let courses: [APICourse] = [
-            .make(id: "7", name: "name a", course_code: "code2/b"),
-            .make(id: "8", name: "name b", course_code: "code10"),
-            .make(id: "9", name: "name c", course_code: "code2")
+            .make(id: "10", name: "name a", course_code: "code2/a"),
+            .make(id: "7", name: "name b", course_code: "code2/b"),
+            .make(id: "8", name: "name c", course_code: "code1"),
+            .make(id: "9", name: "name d", course_code: "code2")
         ]
 
         // WHEN the school gave places to two of them
         mockCourses(courses, positions: ["course_8": 0, "course_7": 1])
-        // THEN the third comes last
-        XCTAssertEqual(fetchCards().map(\.id), ["8", "7", "9"])
+        // THEN the others come last
+        XCTAssertEqual(fetchCards().map(\.id), ["8", "7", "9", "10"])
 
         // WHEN there are no places
         mockCourses(courses, positions: [:])
-        // THEN a course comes after its class
-        XCTAssertEqual(fetchCards().map(\.id), ["9", "7", "8"])
+        // THEN the courses of a class come after it, in the order in which the school made them, not by the alphabet
+        XCTAssertEqual(fetchCards().map(\.id), ["9", "7", "10", "8"])
     }
 
     // MARK: - Private helpers

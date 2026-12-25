@@ -47,7 +47,7 @@ extension APIDashboardCard {
             positionsByID[context.id] = position
         }
         return SchoolOrder(positions: positionsByID)
-            .sort(courses.filter(\.isForDashboard)) { ($0.id.value, $0.course_code ?? "", $0.name ?? "") }
+            .sort(courses.filter(\.isForDashboard)) { ($0.id.value, $0.course_code ?? "") }
             .enumerated()
             .map { APIDashboardCard(course: $0.element, position: $0.offset) }
     }

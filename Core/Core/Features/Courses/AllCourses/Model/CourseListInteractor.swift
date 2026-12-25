@@ -133,7 +133,7 @@ private extension [CDAllCoursesCourseItem] {
     var itemsInSchoolOrder: [AllCoursesCourseItem] {
         guard let database = first?.managedObjectContext else { return [] }
         return SchoolOrder(savedIn: database)
-            .sort(self) { ($0.courseId, $0.courseCode, $0.name) }
+            .sort(self) { ($0.courseId, $0.courseCode) }
             .map { AllCoursesCourseItem(from: $0) }
     }
 }
