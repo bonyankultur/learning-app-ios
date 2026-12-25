@@ -38,6 +38,7 @@ struct AttendanceRowView: View {
                         .foregroundStyle(row.stateColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                        .changesInOneStep()
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -46,6 +47,7 @@ struct AttendanceRowView: View {
                     .foregroundStyle(row.mark.iconColor)
                     // Pale until the server has the mark.
                     .opacity(row.waiting == nil ? 1 : 0.35)
+                    .changesInOneStep()
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
@@ -90,6 +92,15 @@ struct AttendanceRowView: View {
             nil
         }
         return [row.mark.label, state].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+private extension View {
+    /// The mark changes when the finger leaves the row, and iOS animates that moment for the grey of the row.
+    /// Without this, the old and the new word fade over each other and nobody can read them.
+    func changesInOneStep() -> some View {
+        contentTransition(.identity)
+            .transaction { $0.animation = nil }
     }
 }
 
