@@ -36,4 +36,19 @@ final class NSPersistentContainerExtensionsTests: CoreTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
         XCTAssertEqual(NSPersistentContainer.isLocked(url), true)
     }
+
+    func test_isPhoneFull_shouldBeTrueOnlyWhenThereIsNoSpace() {
+        let fileError = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)
+        let sqliteError = NSError(domain: NSCocoaErrorDomain, code: 42, userInfo: [NSSQLiteErrorDomain: 13])
+        let outerError = NSError(domain: "some domain", code: 42, userInfo: [NSUnderlyingErrorKey: fileError])
+
+        XCTAssertEqual(NSPersistentContainer.isPhoneFull(fileError), true)
+        XCTAssertEqual(NSPersistentContainer.isPhoneFull(sqliteError), true)
+        XCTAssertEqual(NSPersistentContainer.isPhoneFull(outerError), true)
+
+        // WHEN the database is broken
+        let brokenError = NSError(domain: NSCocoaErrorDomain, code: NSFileReadCorruptFileError, userInfo: [NSSQLiteErrorDomain: 11])
+        // THEN
+        XCTAssertEqual(NSPersistentContainer.isPhoneFull(brokenError), false)
+    }
 }
