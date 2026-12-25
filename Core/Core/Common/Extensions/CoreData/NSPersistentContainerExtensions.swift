@@ -68,6 +68,7 @@ extension NSPersistentContainer {
             UnsentWorkFolder.shared.moveOldUploads(in: context)
             UnsentWorkFolder.shared.restoreLostRecords(in: context)
             UnsentWorkFolder.shared.removeLostFiles(in: context)
+            UnsentWorkFolder.shared.markInterruptedWork(in: context)
         }
         return container
     }
