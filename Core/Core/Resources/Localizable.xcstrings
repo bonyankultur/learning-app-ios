@@ -251729,6 +251729,16 @@
         }
       }
     },
+    "Not all files arrived. They are still here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla filer kom inte fram. De finns kvar här."
+          }
+        }
+      }
+    },
     "Not enrolled" : {
       "localizations" : {
         "ar" : {

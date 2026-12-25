@@ -39,6 +39,8 @@ enum KeptReason: CaseIterable {
     case noAttemptsLeft
     case tooLarge
     case wrongKindOfFile
+    /// The server has made a new attempt, but without some of the files.
+    case missingFiles
 
     var text: String {
         switch self {
@@ -49,6 +51,7 @@ enum KeptReason: CaseIterable {
         case .noAttemptsLeft: String(localized: "You have no attempts left.", bundle: .core)
         case .tooLarge: String(localized: "The file is too large.", bundle: .core)
         case .wrongKindOfFile: String(localized: "The assignment does not take this kind of file.", bundle: .core)
+        case .missingFiles: String(localized: "Not all files arrived. They are still here.", bundle: .core)
         }
     }
 
@@ -82,6 +85,17 @@ extension File {
         handInKind == .recording
             ? String(localized: "The submission did not arrive. The recording is still here.", bundle: .core)
             : String(localized: "The submission did not arrive. The file is still here.", bundle: .core)
+    }
+}
+
+extension APISubmission {
+
+    /// The server leaves a file that it does not take out of the hand-in, and says yes. Only the number of files shows it: a file that is a
+    /// part of another hand-in already comes back as a copy with a new ID.
+    func isMissingFiles(of fileIDs: [String]) -> Bool {
+        // Without any file, the server would have refused the hand-in. So such an answer only does not name them.
+        guard let count = attachments?.count, count > 0 else { return false }
+        return count < Set(fileIDs).count
     }
 }
 
