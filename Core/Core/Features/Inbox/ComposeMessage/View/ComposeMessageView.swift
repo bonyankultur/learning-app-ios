@@ -32,7 +32,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         case search
     }
     @FocusState private var focusedInput: FocusedInput?
-    @State private var headerHeight = CGFloat.zero
 
     private let defaultVerticalPaddingValue: CGFloat = 12
     private let defaultHorizontalPaddingValue: CGFloat = 16
@@ -51,15 +50,12 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 .font(.regular12)
                 .foregroundColor(.textDarkest)
                 .background(
-                    GeometryReader { reader in
-                        Color
-                            .backgroundLightest
-                            .onTapGesture {
-                                model.clearSearchedRecipients()
-                                focusedInput = nil
-                            }
-                            .preference(key: ViewSizeKey.self, value: -reader.frame(in: .named("scroll")).origin.y)
-                    }
+                    Color
+                        .backgroundLightest
+                        .onTapGesture {
+                            model.clearSearchedRecipients()
+                            focusedInput = nil
+                        }
                 )
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -67,18 +63,10 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                     }
 
                     ToolbarItem(placement: .topBarTrailing) {
-                        if #available(iOS 26, *) {
-                            extraSendButton
-                        } else {
-                            legacyExtraSendButton
-                        }
+                        sendButton
                     }
                 }
         }
-        .onPreferenceChange(ViewSizeKey.self) { offset in
-            model.showExtraSendButton = offset > headerHeight
-        }
-        .coordinateSpace(name: "scroll")
         .background(Color.backgroundLightest)
         .fileImporter(
             isPresented: $model.isFilePickerVisible,
@@ -117,16 +105,10 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     private func baseScreenView(_ geometry: GeometryProxy) -> some View {
         VStack(spacing: 0) {
             headerView
-                .background(
-                    GeometryReader { proxy in
-                        Color.clear
-                            .onAppear {
-                                headerHeight = proxy.size.height
-                                model.showSearchRecipientsView = false
-                                focusedInput = nil
-                            }
-                    }
-                )
+                .onAppear {
+                    model.showSearchRecipientsView = false
+                    focusedInput = nil
+                }
             separator
             courseView
             separator
@@ -164,32 +146,29 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         }
     }
 
-    @available(iOS, introduced: 26, message: "Legacy version exists")
-    @ViewBuilder
-    private var extraSendButton: some View {
-        if model.showExtraSendButton {
-            Button {
-                model.didTapSend.accept(controller)
-            } label: {
-                Image.arrowUpSolid
-                    .resizable()
+    /// The only button to send. It stays in the bar, because the keyboard and a long page push everything else off the screen.
+    private var sendButton: some View {
+        Group {
+            if #available(iOS 26, *) {
+                Button {
+                    model.didTapSend.accept(controller)
+                } label: {
+                    Image.arrowUpSolid
+                        .resizable()
+                }
+                .buttonStyle(.glassProminent)
+            } else {
+                Button {
+                    model.didTapSend.accept(controller)
+                } label: {
+                    legacySendButtonImage
+                }
             }
-            .buttonStyle(.glassProminent)
-            .accessibility(label: Text("Send", bundle: .core))
-            .disabled(!model.sendButtonActive)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .accessibilityIdentifier("ComposeMessage.send")
         }
-    }
-
-    @available(iOS, deprecated: 26, message: "Non-legacy version exists")
-    @ViewBuilder
-    private var legacyExtraSendButton: some View {
-        if model.showExtraSendButton {
-            sendButton
-        } else {
-            Color.clear
-        }
+        .accessibilityLabel(Text("Send", bundle: .core))
+        .disabled(!model.sendButtonActive)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .accessibilityIdentifier("ComposeMessage.send")
     }
 
     private var separator: some View {
@@ -208,20 +187,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         }
     }
 
-   @ViewBuilder
-    private var sendButton: some View {
-        Button {
-            model.didTapSend.accept(controller)
-        } label: {
-            sendButtonImage
-        }
-        .accessibility(label: Text("Send", bundle: .core))
-        .disabled(!model.sendButtonActive)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .accessibilityIdentifier("ComposeMessage.send")
-    }
-
-    private var sendButtonImage: some View {
+    @available(iOS, deprecated: 26, message: "Non-legacy version exists")
+    private var legacySendButtonImage: some View {
         Image.circleArrowUpSolid
             .resizable()
             .frame(width: 40 * uiScale.iconScale, height: 40 * uiScale.iconScale)
@@ -242,22 +209,19 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     }
 
     private var headerView: some View {
-        HStack(alignment: .center) {
-            Text(model.subject.isEmpty ? model.title : model.subject)
-                .accessibilityIdentifier("ComposeMessage.subjectLabel")
-                .accessibilityAddTraits(.isHeader)
-                .multilineTextAlignment(.leading)
-                .font(.semibold22)
-                .foregroundColor(.textDarkest)
-                .onTapGesture {
-                    focusedInput = .subject
-                }
-            Spacer()
-            sendButton
-        }
-        .padding(.horizontal, defaultHorizontalPaddingValue)
-        .padding(.vertical, defaultVerticalPaddingValue)
-        .frame(minHeight: 52)
+        Text(model.subject.isEmpty ? model.title : model.subject)
+            .accessibilityIdentifier("ComposeMessage.subjectLabel")
+            .accessibilityAddTraits(.isHeader)
+            .multilineTextAlignment(.leading)
+            .font(.semibold22)
+            .foregroundColor(.textDarkest)
+            .onTapGesture {
+                focusedInput = .subject
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, defaultHorizontalPaddingValue)
+            .padding(.vertical, defaultVerticalPaddingValue)
+            .frame(minHeight: 52)
     }
 
     private var propertiesView: some View {

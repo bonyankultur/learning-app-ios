@@ -41,7 +41,6 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published private(set) var searchedRecipients: [Recipient] = []
     @Published public private(set) var expandedIncludedMessageIds = [String]()
 
-    @Published public var showExtraSendButton = false
     public let title = String(localized: "[No Subject]", bundle: .core)
     public var sendButtonActive: Bool {
         !recipients.isEmpty
