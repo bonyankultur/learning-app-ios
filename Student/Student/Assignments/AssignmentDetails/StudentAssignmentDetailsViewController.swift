@@ -355,7 +355,8 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
 
         // Update grade statistics view
         if let presenter = presenter {
-            let shouldHide = presenter.statisticsIsHidden()
+            // The statistics have a mark at the pupil's own points.
+            let shouldHide = presenter.statisticsIsHidden() || assignment.hideQuantitativeData
             self.gradeStatisticGraphView?.isHidden = shouldHide
             if !shouldHide {
                 self.gradeStatisticGraphView?.update(assignment)
@@ -536,7 +537,9 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
             || presenter.onlineUploadState != nil
         let gradeText = GradeFormatter.string(from: assignment, submission: submission, style: .short)
         if status.isGraded, assignment.hideQuantitativeData, gradeText.isBlankGrade {
-            showGradeSection = false
+            // The course shows no points, and there is no other result. But the card also tells about a new hand-in.
+            showGradeSection = presenter.onlineUploadState != nil
+            gradedView?.isHidden = true
         }
 
         attemptsView.isHidden = presenter.attemptsIsHidden()
