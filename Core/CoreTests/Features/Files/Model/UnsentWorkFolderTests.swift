@@ -204,7 +204,10 @@ final class UnsentWorkFolderTests: CoreTestCase {
         let comment = FileUploadContext.submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
         LoginSession.add(currentSession)
         try makeDatabase(files: [("id 1", comment, currentSession), ("id 2", comment, currentSession)]) { file in
-            guard file.localFileURL?.path.contains("id 1") == true else { return }
+            let isUploaded = file.localFileURL?.path.contains("id 1") == true
+            // The folder of the app had another path then. Else the record could use the file in its old place.
+            file.localFileURL = URL(fileURLWithPath: "/some/other/app/tmp/uploads/\(isUploaded ? "id 1" : "id 2")/name.txt")
+            guard isUploaded else { return }
             file.id = "some id"
             file.uploadError = "some error"
         }
