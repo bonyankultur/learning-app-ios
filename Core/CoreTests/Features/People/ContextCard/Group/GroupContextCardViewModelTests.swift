@@ -33,6 +33,17 @@ class GroupContextCardViewModelTests: CoreTestCase {
         XCTAssertTrue(router.lastRoutedTo("/conversations/compose"))
     }
 
+    func test_shouldShowMessageButton_whenItIsChildView_shouldBeFalse() {
+        mockApiCalls(hasMessagePermission: true)
+        let testee = GroupContextCardViewModel(groupID: "1", userID: "1", currentUserID: "0")
+        testee.viewAppeared()
+        XCTAssertEqual(testee.shouldShowMessageButton, true)
+
+        environment.currentSession = currentSession.childView(of: .make(id: "42"))
+
+        XCTAssertEqual(testee.shouldShowMessageButton, false)
+    }
+
     func testMessagingToSelfDisallowed() {
         mockApiCalls(hasMessagePermission: true)
         let testee = GroupContextCardViewModel(groupID: "1", userID: "1", currentUserID: "1")

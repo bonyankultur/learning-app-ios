@@ -42,16 +42,20 @@ class StudentTabBarController: UITabBarController, SnackBarProvider {
             todoTab(),
             notificationsTab()
         ]
-        if AppEnvironment.shared.currentSession?.isFakeStudent == false {
+        if let session = AppEnvironment.shared.currentSession, !session.isFakeStudent, session.hasMessages {
             viewControllers?.append(inboxTab())
+        } else {
+            // The number can still be the one of the person before.
+            TabBarBadgeCounts.unreadMessageCount = 0
         }
 
         if OfflineModeAssembly.make().isOfflineModeEnabled() {
             selectedIndex = 0
         } else {
             let paths = [ "/", "/calendar", "/to-do", "/notifications", "/conversations" ]
-            selectedIndex = AppEnvironment.shared.userDefaults?.landingPath
+            let index = AppEnvironment.shared.userDefaults?.landingPath
                 .flatMap { paths.firstIndex(of: $0) } ?? 0
+            selectedIndex = index < viewControllers?.count ?? 0 ? index : 0
         }
         tabBar.useGlobalNavStyle()
         NotificationCenter.default.addObserver(self, selector: #selector(checkForPolicyChanges), name: UIApplication.didBecomeActiveNotification, object: nil)

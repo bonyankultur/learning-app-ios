@@ -24,6 +24,16 @@ extension LoginSession {
 
     public var isChildView: Bool { actAsUserID != nil && !isFakeStudent }
 
+    /// The server lets nobody read or write messages for someone else. So the child's view has no page for them, and no button to one.
+    public var hasMessages: Bool { !isChildView }
+
+    /// - parameters:
+    ///   - path: With or without a query.
+    public func canOpenPage(at path: String) -> Bool {
+        let place = path.split(separator: "?").first?.split(separator: "/").first
+        return hasMessages || (place != "conversations" && place != "inbox")
+    }
+
     /// The parent's own login on this phone.
     public func original(in sessions: Set<LoginSession> = LoginSession.sessions) -> LoginSession? {
         guard let originalBaseURL, let originalUserID else { return nil }

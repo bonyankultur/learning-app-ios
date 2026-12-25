@@ -48,6 +48,30 @@ class RouterTests: CoreTestCase {
         }
     }
 
+    func test_message_whenItIsChildView_shouldOpenNothing() {
+        var fallbacks = 0
+        let testee = Router(routes: [
+            RouteHandler("/conversations/:conversationID") { _, _, _ in UIViewController() }
+        ]) { _, _, _, _ in fallbacks += 1 }
+        let page = MockViewController()
+
+        // WHEN
+        environment.currentSession = currentSession.childView(of: .make(id: "42"))
+        testee.route(to: "/conversations/1", from: page)
+        testee.route(to: "/inbox", from: page)
+        // THEN
+        XCTAssertNil(page.shown)
+        XCTAssertNil(testee.match("/conversations/1"))
+        XCTAssertEqual(fallbacks, 0)
+
+        // WHEN the person has an own login
+        environment.currentSession = currentSession
+        testee.route(to: "/conversations/1", from: page)
+        // THEN
+        XCTAssertNotNil(page.shown)
+        XCTAssertNotNil(testee.match("/conversations/1"))
+    }
+
     func testRouter() {
         let router = Router(routes: [
             RouteHandler("/courses") { _, _, _ in

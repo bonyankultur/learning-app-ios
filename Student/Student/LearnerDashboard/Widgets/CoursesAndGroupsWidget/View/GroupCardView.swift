@@ -39,7 +39,7 @@ struct GroupCardView: View {
                 titleLabel
             },
             accessory: {
-                messageButton
+                if viewModel.hasMessageButton { messageButton }
             },
             isAvailableOffline: false,
             action: {
