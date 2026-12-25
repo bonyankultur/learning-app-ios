@@ -79,7 +79,7 @@ class LocalNotificationsInteractorTests: CoreTestCase {
     // MARK: - Hand-in
 
     func test_sendCompletedNotification_shouldNameAssignment() {
-        testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: "some assignmentName")
+        testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: "some assignmentName", of: nil)
 
         let request = notificationCenter.requests.last
         XCTAssertEqual(request?.content.title, "Handed in")
@@ -89,48 +89,70 @@ class LocalNotificationsInteractorTests: CoreTestCase {
 
     func test_sendCompletedNotification_whenNameIsUnknown() {
         for name in [nil, ""] {
-            testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: name)
+            testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: name, of: nil)
             XCTAssertEqual(notificationCenter.requests.last?.content.body, "Your assignment is handed in.")
         }
     }
 
-    func test_sendFailedNotification_shouldNameAssignmentAndSayWhatToDo() {
-        // WHEN the name is a normal one
-        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: "some assignmentName")
-        // THEN
-        XCTAssertEqual(notificationCenter.requests.last?.content.title, "Not handed in")
-        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some assignmentName. Open the app and try again.")
+    func test_sendFailedNotification_shouldNameThePersonAndNotTheTask() {
+        let account = LoginSession.make(userID: "id 1", userName: "some name")
 
-        // WHEN the name ends with a question mark
-        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: "some question?")
+        // WHEN
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", of: account)
         // THEN
-        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some question? Open the app and try again.")
+        let request = notificationCenter.requests.last
+        XCTAssertEqual(request?.content.title, "Not handed in")
+        XCTAssertEqual(request?.content.body, "some name has an assignment that is not handed in.")
+        XCTAssertEqual(request?.routeURL?.absoluteString, "/courses/7/assignments/42")
 
-        // WHEN the name is not known
-        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: "")
+        // WHEN nobody knows the name
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", of: nil)
         // THEN
         XCTAssertEqual(notificationCenter.requests.last?.content.body, "Open the app and try again.")
+    }
+
+    func test_sendFailedNotification_shouldBeOneForEachAccount() {
+        let account1 = LoginSession.make(userID: "id 1")
+        let account2 = LoginSession.make(userID: "id 2")
+
+        // WHEN
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", of: account1)
+        testee.sendFailedNotification(courseID: "7", assignmentID: "43", of: account1)
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", of: account2)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.map { $0.routeURL?.lastPathComponent }, ["43", "42"])
+
+        // WHEN the work of one has arrived
+        testee.removeFailedNotification(of: account1)
+        // THEN
+        XCTAssertEqual(notificationCenter.requests.map(owner), [.otherAccount(account2)])
+    }
+
+    private func owner(of request: UNNotificationRequest) -> PushNoticeOwner {
+        PushNoticeOwner(
+            userInfo: request.content.userInfo,
+            shown: LoginSession.make(userID: "id 3"),
+            sessions: [LoginSession.make(userID: "id 1"), LoginSession.make(userID: "id 2")]
+        )
     }
 
     func test_sendFailedNotification_whenAppIsInFront_shouldNotSayOpenTheApp() {
         LocalNotificationsInteractor.isAppInFront = true
         addTeardownBlock { LocalNotificationsInteractor.isAppInFront = false }
 
-        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: "some assignmentName")
-        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some assignmentName. Try again.")
-
         testee.sendFailedNotification()
+
         XCTAssertEqual(notificationCenter.requests.last?.content.body, "Try again.")
     }
 
     func test_showInOpenApp_whenOnAnotherPage_shouldHideOnlySuccess() {
         // WHEN the hand-in has succeeded
-        testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
+        testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: nil, of: nil)
         // THEN
         XCTAssertEqual(showLastNotice(over: UIViewController()), [])
 
         // WHEN the hand-in has failed
-        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", of: nil)
         // THEN
         XCTAssertEqual(showLastNotice(over: UIViewController()), everything)
         XCTAssertEqual(showLastNotice(over: nil), everything)
@@ -147,7 +169,7 @@ class LocalNotificationsInteractorTests: CoreTestCase {
     }
 
     func test_showInOpenApp_whenPageShowsFault_shouldOnlyStayInTheList() {
-        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", of: nil)
         let page = FaultPage()
         let container = UINavigationController(rootViewController: page)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 600))

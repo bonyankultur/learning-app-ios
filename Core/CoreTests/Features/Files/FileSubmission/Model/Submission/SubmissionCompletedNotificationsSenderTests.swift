@@ -77,6 +77,7 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
 
         let testee = SubmissionCompletedNotificationsSender(
             context: databaseClient,
+            account: { LoginSession.make(userID: "id 1", userName: "some name") },
             localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
         )
 
@@ -96,11 +97,11 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
 
         let content = UNMutableNotificationContent()
         let contentTitle = "Not handed in"
-        let contentBody = "some assignmentName. Open the app and try again."
+        let contentBody = "some name has an assignment that is not handed in."
         content.title = contentTitle
         content.body = contentBody
 
-        let notificationRequestIdentifier = "failed-submission-\(courseID)-\(assignmentID)"
+        let notificationRequestIdentifier = "failed-submission-" + LoginSession.make(userID: "id 1").uniqueID
 
         drainMainQueue()
         guard let firedRequest = notificationCenter.requests.first else {

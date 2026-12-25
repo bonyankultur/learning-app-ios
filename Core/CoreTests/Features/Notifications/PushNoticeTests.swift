@@ -89,6 +89,15 @@ final class PushNoticeTests: CoreTestCase {
         XCTAssertEqual(owner(of: testData.shownChannel, shown: nil), .otherAccount(shown))
     }
 
+    func test_owner_whenNoticeNamesTheAccount() {
+        let userInfo = [PushNoticeOwner.accountKey: other.uniqueID]
+
+        XCTAssertEqual(PushNoticeOwner(userInfo: userInfo, shown: other, sessions: [shown, other]), .shownPerson)
+        XCTAssertEqual(PushNoticeOwner(userInfo: userInfo, shown: shown, sessions: [shown, other]), .otherAccount(other))
+        XCTAssertEqual(PushNoticeOwner(userInfo: userInfo, shown: nil, sessions: [shown, other]), .otherAccount(other))
+        XCTAssertEqual(PushNoticeOwner(userInfo: userInfo, shown: shown, sessions: [shown]), .notOnThisPhone)
+    }
+
     func test_owner_whenAccountIsUnknownOrLoggedOut_shouldBeNotOnThisPhone() {
         XCTAssertEqual(owner(of: "300", shown: shown), .notOnThisPhone)
         XCTAssertEqual(

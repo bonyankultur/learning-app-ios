@@ -24357,6 +24357,16 @@
         }
       }
     },
+    "%@ has an assignment that is not handed in." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ har en uppgift som inte är inlämnad."
+          }
+        }
+      }
+    },
     "A comment with a file was not sent." : {
       "localizations" : {
         "sv" : {

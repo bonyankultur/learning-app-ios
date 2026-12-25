@@ -75,6 +75,7 @@ extension UploadManager: UnsentWorkKeeper {
             context.delete(files)
             try? context.save()
         }
+        localNotifications.removeFailedNotification(of: session)
         NotificationCenter.default.post(name: .unsentCommentsDidChange, object: nil)
     }
 
@@ -118,6 +119,7 @@ struct SharedHandIns: UnsentWorkKeeper {
     }
 
     func removeUnsentWork(of session: LoginSession) {
+        LocalNotificationsInteractor().removeFailedNotification(of: session)
         read(of: session) { handIns in
             for item in handIns.flatMap(\.files) {
                 try? FileManager.default.removeItem(at: item.localFileURL)
