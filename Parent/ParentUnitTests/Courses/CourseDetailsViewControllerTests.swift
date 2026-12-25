@@ -87,6 +87,23 @@ class CourseDetailsViewControllerTests: ParentTestCase {
         )
     }
 
+    func test_pages_shouldEndAboveTheMessageButton() throws {
+        api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID), default_view: .syllabus, syllabus_body: "body"))
+        api.mock(vc.settings, value: .make())
+        vc.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+
+        render()
+        vc.view.layoutIfNeeded()
+
+        let button = try XCTUnwrap(vc.replyButton)
+        XCTAssertGreaterThan(button.frame.minY, 0)
+        XCTAssertEqual(vc.viewControllers.count, 4)
+        for page in vc.viewControllers {
+            let end = vc.view.bounds.maxY - vc.view.safeAreaInsets.bottom - page.additionalSafeAreaInsets.bottom
+            XCTAssertLessThan(end, button.frame.minY)
+        }
+    }
+
     func test_nameInSubject_whenCourseHasMorePages() {
         api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID), default_view: .syllabus, syllabus_body: "body"))
         api.mock(vc.settings, value: .make())

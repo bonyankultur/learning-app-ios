@@ -109,6 +109,21 @@ class CourseDetailsViewController: HorizontalMenuViewController {
         courseReady()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        makeRoomForMessageButton()
+    }
+
+    /// Each page ends above the button, so its last row can scroll free of it. A web page, a table and a SwiftUI page all follow this.
+    private func makeRoomForMessageButton() {
+        guard let replyButton else { return }
+        let end = view.bounds.maxY - view.safeAreaInsets.bottom
+        let room = max(0, end - replyButton.frame.minY + FloatingButton.gapAbove)
+        for page in viewControllers where abs(page.additionalSafeAreaInsets.bottom - room) > 0.5 {
+            page.additionalSafeAreaInsets.bottom = room
+        }
+    }
+
     override func setupPages() {
         super.setupPages()
         // This is to prevent the swipe to back gesture interfering with the collectionview horizontal scroll when on the first page

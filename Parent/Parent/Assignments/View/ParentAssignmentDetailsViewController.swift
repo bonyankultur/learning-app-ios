@@ -185,6 +185,14 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         featuresStore.refresh()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The end of the page can scroll free of the message button.
+        let systemRoom = scrollView.adjustedContentInset.bottom - scrollView.contentInset.bottom
+        let room = scrollView.frame.maxY - composeButton.frame.minY + FloatingButton.gapAbove - systemRoom
+        scrollView.contentInset.bottom = composeButton.isHidden ? 0 : max(0, room)
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.navigationBar.useContextColor(SchoolColor.tappable)
@@ -240,6 +248,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
             descriptionView.isHidden = true
         }
         composeButton.isHidden = teachers.isEmpty || student.isEmpty
+        view.setNeedsLayout()
     }
 
     func reminderDateChanged(selectedDate: Date?) {

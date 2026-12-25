@@ -20,6 +20,9 @@ import UIKit
 
 @IBDesignable
 open class FloatingButton: UIButton {
+    /// Between the last row of a page and the button, when the page is scrolled to its end.
+    public static let gapAbove: CGFloat = 8
+
     public override init(frame: CGRect) {
         super.init(frame: frame)
         commonInit()

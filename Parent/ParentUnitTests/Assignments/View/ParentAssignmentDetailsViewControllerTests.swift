@@ -74,6 +74,26 @@ class ParentAssignmentDetailsViewControllerTests: ParentTestCase {
         XCTAssert(router.presented is CoreHostingController<ComposeMessageView>)
     }
 
+    func test_page_shouldEndAboveTheMessageButton() {
+        controller.view.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        controller.view.layoutIfNeeded()
+
+        // WHEN there is a button
+        controller.composeButton.isHidden = false
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+        // THEN
+        let end = controller.scrollView.frame.maxY - controller.scrollView.adjustedContentInset.bottom
+        XCTAssertLessThan(end, controller.composeButton.frame.minY)
+
+        // WHEN there is no teacher to write to
+        controller.composeButton.isHidden = true
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(controller.scrollView.contentInset.bottom, 0)
+    }
+
     func testScoreLayoutWhenQuantitativeDataDisabled() {
         controller.view.layoutIfNeeded()
         controller.viewWillAppear(false)

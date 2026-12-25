@@ -100,7 +100,7 @@ class ObserverAlertListViewControllerTests: ParentTestCase {
         XCTAssertEqual(cell?.titleLabel.text, "Course grade: 95% in C1")
         XCTAssertEqual(cell?.dateLabel.text, TestConstants.date0630.dateTimeString)
         XCTAssertEqual(cell?.iconView.image, .infoLine)
-        XCTAssertEqual(cell?.iconView.tintColor, .textInfo)
+        XCTAssertEqual(cell?.iconView.tintColor.hexString, SchoolColor.tappable.hexString)
 
         selectRow(at: indexPath)
         XCTAssert(router.lastRoutedTo("/courses/1/grades"))
@@ -133,7 +133,7 @@ class ObserverAlertListViewControllerTests: ParentTestCase {
         XCTAssertEqual(cell?.titleLabel.text, "Course grade: 95% in C1")
         XCTAssertEqual(cell?.dateLabel.text, TestConstants.date0605.dateTimeString)
         XCTAssertEqual(cell?.iconView.image, .lockLine)
-        XCTAssertEqual(cell?.iconView.tintColor, .textInfo)
+        XCTAssertEqual(cell?.iconView.tintColor.hexString, SchoolColor.tappable.hexString)
 
         selectRow(at: indexPath)
         XCTAssert(router.last is UIAlertController)

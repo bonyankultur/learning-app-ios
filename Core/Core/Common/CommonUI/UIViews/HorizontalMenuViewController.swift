@@ -67,15 +67,16 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
     /// Between two pages, the line is also between their two tabs.
     /// - parameters:
     ///   - position: The number of the page. 0.5 is in the middle between the first two.
-    static func underline(at position: CGFloat, menuCellWidths widths: [CGFloat]) -> (left: CGFloat, width: CGFloat) {
-        guard !widths.isEmpty else { return (0, 0) }
-        let position = min(max(position, 0), CGFloat(widths.count - 1))
-        let item = Int(position)
-        let next = min(item + 1, widths.count - 1)
-        let progress = position - CGFloat(item)
+    ///   - tabs: Where the tabs really are in the row, so that a space between them counts too.
+    static func underline(at position: CGFloat, tabs: [CGRect]) -> (left: CGFloat, width: CGFloat) {
+        guard !tabs.isEmpty else { return (0, 0) }
+        let position = min(max(position, 0), CGFloat(tabs.count - 1))
+        let tab = tabs[Int(position)]
+        let next = tabs[min(Int(position) + 1, tabs.count - 1)]
+        let progress = position - position.rounded(.down)
         return (
-            left: widths.prefix(item).reduce(0, +) + widths[item] * progress,
-            width: widths[item] + (widths[next] - widths[item]) * progress
+            left: tab.minX + (next.minX - tab.minX) * progress,
+            width: tab.width + (next.width - tab.width) * progress
         )
     }
 
@@ -84,7 +85,11 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
         if isMultiPage, let pages, pages.bounds.width > 0 {
             position = pages.contentOffset.x / pages.bounds.width
         }
-        let underline = Self.underline(at: position, menuCellWidths: menuCellWidths)
+        // The row can know fewer tabs than there are now, until it loads again.
+        let tabs = (0..<min(itemCount, menu?.numberOfItems(inSection: 0) ?? 0)).compactMap { item in
+            menu?.layoutAttributesForItem(at: IndexPath(item: item, section: 0))?.frame
+        }
+        let underline = Self.underline(at: position, tabs: tabs)
         underlineLeftConstraint?.constant = underline.left - (menu?.contentOffset.x ?? 0)
         underlineWidthConstraint?.constant = underline.width
     }
@@ -108,10 +113,23 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
         placeUnderline()
     }
 
+    override open func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Only now the tabs have their places.
+        placeUnderline()
+    }
+
     public func reload() {
         menu?.reloadData()
         pages?.reloadData()
+        chooseTab(at: selectedIndexPath)
         underlineView?.backgroundColor = delegate?.menuItemSelectedColor ?? .blue
+    }
+
+    /// The row itself must know the chosen tab. It tells each tab that it shows if it is chosen, and that comes after the data source.
+    private func chooseTab(at indexPath: IndexPath, scrollPosition: UICollectionView.ScrollPosition = [], animated: Bool = false) {
+        guard let menu, indexPath.item < menu.numberOfItems(inSection: 0) else { return }
+        menu.selectItem(at: indexPath, animated: animated, scrollPosition: scrollPosition)
     }
 
     public func layoutViewControllers() {
@@ -122,6 +140,7 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
             setupMenu()
             setupPages()
             setupBottomBorder()
+            chooseTab(at: selectedIndexPath)
 
             // Only show the underline on iOS 26 if there are more than one tabs
             if #available(iOS 26, *) {
@@ -147,7 +166,9 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
         assert(delegate != nil)
         let layout = UICollectionViewFlowLayout()
         layout.scrollDirection = .horizontal
+        // Tabs of different widths get the space between items too, and not only the one between lines.
         layout.minimumLineSpacing = 0
+        layout.minimumInteritemSpacing = 0
 
         menu = UICollectionView(frame: .zero, collectionViewLayout: layout)
         guard let menu = menu else { return }
@@ -255,8 +276,6 @@ extension HorizontalMenuViewController: UICollectionViewDataSource, UICollection
 
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         if collectionView == menu {
-            let cell = collectionView.cellForItem(at: selectedIndexPath)
-            cell?.isSelected = false
             selectedIndexPath = indexPath
             if isMultiPage {
                 pages?.scrollToItem(at: indexPath, at: .centeredHorizontally, animated: true)
@@ -266,7 +285,7 @@ extension HorizontalMenuViewController: UICollectionViewDataSource, UICollection
                     self?.underlineView?.superview?.layoutIfNeeded()
                 }
             }
-            menu?.scrollToItem(at: indexPath, at: .centeredHorizontally, animated: true)
+            chooseTab(at: indexPath, scrollPosition: .centeredHorizontally, animated: true)
             delegate?.didSelectMenuItem(at: indexPath)
         }
     }
@@ -302,10 +321,8 @@ extension HorizontalMenuViewController: UICollectionViewDataSource, UICollection
         let attributes = pages?.collectionViewLayout.layoutAttributesForElements(in: rect)
 
         if let indexPath = attributes?.first?.indexPath {
-            menu?.cellForItem(at: selectedIndexPath)?.isSelected = false
-            menu?.cellForItem(at: indexPath)?.isSelected = true
             selectedIndexPath = indexPath
-            menu?.scrollToItem(at: indexPath, at: .centeredHorizontally, animated: true)
+            chooseTab(at: indexPath, scrollPosition: .centeredHorizontally, animated: true)
         }
     }
 
