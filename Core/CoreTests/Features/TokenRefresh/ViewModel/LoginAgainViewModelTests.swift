@@ -169,6 +169,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         LoginAgainViewModel
             .showLoginWebViewController(
                 host: "https://instructure.com",
+                owner: "some name",
                 rootViewController: rootViewController,
                 router: router
             )
@@ -214,6 +215,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         LoginAgainViewModel
             .showLoginWebViewController(
                 host: "https://instructure.com",
+                owner: "some name",
                 rootViewController: rootViewController,
                 router: router
             )
@@ -234,8 +236,9 @@ class LoginAgainViewModelTests: CoreTestCase {
         waitUntil(5) { router.presented is LoginWebViewController }
         let loginController = try XCTUnwrap(router.presented as? LoginWebViewController)
         let cancelButton = try XCTUnwrap(loginController.navigationItem.rightBarButtonItem as? UIBarButtonItemWithCompletion)
-        XCTAssertEqual(cancelButton.title, "Log Out")
-        cancelButton.buttonDidTap(sender: cancelButton)
+        XCTAssertEqual(cancelButton.title, "Log out some name")
+        XCTAssertEqual(cancelButton.customView?.accessibilityLabel, "Log out some name")
+        (cancelButton.customView as? UIButton)?.sendActions(for: .primaryActionTriggered)
 
         wait(for: [streamFailed], timeout: 5)
     }

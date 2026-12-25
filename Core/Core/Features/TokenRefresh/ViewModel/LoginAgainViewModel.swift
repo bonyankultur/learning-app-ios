@@ -38,7 +38,9 @@ class LoginAgainViewModel {
                     router: router
                 )
             }
-            .flatMap { Self.showLoginWebViewController(host: host, rootViewController: rootViewController, router: router) }
+            .flatMap {
+                Self.showLoginWebViewController(host: host, owner: owner, rootViewController: rootViewController, router: router)
+            }
             .eraseToAnyPublisher()
     }
 
@@ -100,12 +102,46 @@ class LoginAgainViewModel {
 
     /// With two names in the text, "Log Out" alone does not say which account leaves the phone.
     private static func logoutTitle(owner: String, wrongPerson: String) -> String {
-        guard !owner.isEmpty, !wrongPerson.isEmpty else { return String(localized: "Log Out", bundle: .core) }
+        logoutTitle(owner: wrongPerson.isEmpty ? "" : owner)
+    }
+
+    private static func logoutTitle(owner: String) -> String {
+        guard !owner.isEmpty else { return String(localized: "Log Out", bundle: .core) }
         return String.localizedStringWithFormat(String(localized: "Log out %@", bundle: .core), owner)
+    }
+
+    /// Red and without a ground, because it takes an account off the phone. A bar button of the system would cut a long name.
+    private static func showAsText(_ item: UIBarButtonItemWithCompletion) {
+        let label = UILabel()
+        label.text = item.title
+        label.font = .scaledNamedFont(.semibold16)
+        label.textColor = .textDanger
+        label.textAlignment = .right
+        label.numberOfLines = 2
+        label.preferredMaxLayoutWidth = 240
+        label.maximumContentSizeCategory = .large
+
+        let button = UIButton(primaryAction: UIAction { [weak item] _ in
+            guard let item else { return }
+            item.buttonDidTap(sender: item)
+        })
+        button.accessibilityLabel = item.title
+        button.addSubview(label)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: button.topAnchor),
+            label.bottomAnchor.constraint(equalTo: button.bottomAnchor),
+            label.leadingAnchor.constraint(equalTo: button.leadingAnchor),
+            label.trailingAnchor.constraint(equalTo: button.trailingAnchor),
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        ])
+        item.customView = button
+        if #available(iOS 26, *) { item.hidesSharedBackground = true }
     }
 
     internal static func showLoginWebViewController(
         host: String,
+        owner: String,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
@@ -118,7 +154,7 @@ class LoginAgainViewModel {
             }
             let cancelButton = UIBarButtonItemWithCompletion(
                 // Without a login, the account leaves the phone.
-                title: String(localized: "Log Out", bundle: .core),
+                title: logoutTitle(owner: owner),
                 actionHandler: { [unowned controller] in
                     confirmLogout(from: controller) {
                         router.dismiss(controller) {
@@ -127,6 +163,7 @@ class LoginAgainViewModel {
                     }
                 }
             )
+            showAsText(cancelButton)
             controller.navigationItem.rightBarButtonItem = cancelButton
 
             router.show(
