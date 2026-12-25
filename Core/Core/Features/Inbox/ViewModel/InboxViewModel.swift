@@ -316,9 +316,10 @@ public class InboxViewModel: ObservableObject {
                     (messageID, controller)
                 }.eraseToAnyPublisher()
             }
-            .sink { [router, scopeDidChange] (id, controller) in
+            .sink { [router, scopeDidChange, messageInteractor] (id, controller) in
                 self.selectedMessageId = id
-                let openedFromSentFilter = scopeDidChange.value == .sent
+                let isUnanswered = messageInteractor.messages.value.first { $0.messageId == id }?.isUnansweredUnderAll == true
+                let openedFromSentFilter = scopeDidChange.value == .sent || isUnanswered
                 router.route(
                     to: "/conversations/\(id)",
                     userInfo: ["allowArchive": !openedFromSentFilter],

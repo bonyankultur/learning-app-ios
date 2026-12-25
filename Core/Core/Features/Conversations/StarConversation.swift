@@ -47,12 +47,13 @@ public class StarConversation: APIUseCase {
         let entities: [InboxMessageListItem] = client.fetch(scope: scope)
 
         entities
-            .compactMap { InboxMessageScope(rawValue: $0.scopeFilter) }
-            .forEach { scope in
+            .compactMap { entity in InboxMessageScope(rawValue: entity.scopeFilter).map { (scope: $0, isSent: entity.isSent) } }
+            .forEach { scope, isSent in
                 InboxMessageListItem.save(
                     response,
                     currentUserID: AppEnvironment.shared.currentSession?.userID ?? "",
-                    isSent: scope == .sent,
+                    // A sent message can also stand under "All"
+                    isSent: isSent || scope == .sent,
                     contextFilter: .none,
                     scopeFilter: scope,
                     in: client

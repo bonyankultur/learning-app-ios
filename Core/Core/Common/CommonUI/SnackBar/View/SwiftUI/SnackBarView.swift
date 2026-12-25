@@ -42,7 +42,7 @@ struct SnackBarView: View {
 
     public var body: some View {
         Text(text)
-            .lineLimit(2)
+            .lineLimit(3)
             .frame(minWidth: 300, maxWidth: maxWidth, alignment: .leading)
             .font(.regular14, lineHeight: .fit)
             .padding(padding)

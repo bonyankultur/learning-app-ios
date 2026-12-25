@@ -47,6 +47,12 @@ public class GetInboxMessageList: CollectionUseCase {
         self.currentUserId = currentUserId
     }
 
+    /// The sent messages without an answer are not in this answer of the server, see `GetUnansweredSentMessages`. So they stay.
+    public func reset(context client: NSManagedObjectContext) {
+        let rows: [InboxMessageListItem] = client.fetch(scope: scope)
+        client.delete(rows.filter { !$0.isUnansweredUnderAll })
+    }
+
     public func write(response: [APIConversation]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         guard let response = response else { return }
 

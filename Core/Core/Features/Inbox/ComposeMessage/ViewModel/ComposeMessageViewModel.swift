@@ -1252,11 +1252,14 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func didSendMessage(
         viewController: WeakViewController,
-        text: String = String(localized: "Message sent", bundle: .core)
+        text: String? = nil
     ) {
+        let attempt = SendAttempt(parameters: messageParameters(), isAnswer: isAnswer, startedAt: Clock.now)
+        let text = text ?? FamilySender.textOfSuccess(conversationCount: attempt.conversationCount)
         state = .data
         draftRecorder?.remove()
         draftRecorder?.end()
+        NotificationCenter.default.post(name: GetUnansweredSentMessages.didSend, object: nil)
         let leftOutCount = draftRecorder.flatMap { draftStore?.leftOutCount(ofDraft: $0.id, of: $0.session) } ?? 0
         // This page closes, and the line belongs on the page that comes back.
         let page = viewController.value.presentingViewController ?? viewController.value.parent

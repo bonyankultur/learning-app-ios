@@ -74,6 +74,12 @@ final class SendAttemptTests: XCTestCase {
         XCTAssertEqual(testee.isSame(as: makeParameters(body: "other text", recipientIDs: ["1", "2"]), isAnswer: false), false)
     }
 
+    func test_conversationCount() {
+        XCTAssertEqual(makeAttempt(recipientIDs: ["1", "2"]).conversationCount, 1)
+        XCTAssertEqual(makeAttempt(recipientIDs: ["1", "2"], isBulk: true).conversationCount, 2)
+        XCTAssertEqual(makeAttempt(recipientIDs: ["1", "2"], isAnswer: true, isBulk: true).conversationCount, 1)
+    }
+
     // MARK: - Answer
 
     func test_outcome_ofAnswer() {

@@ -126,7 +126,8 @@ extension SnackBarViewModel {
     ///   - text: The line if all files are there.
     func showSent(_ text: String, leftOutCount: Int) {
         switch leftOutCount {
-        case 0: showSnack(text)
+        // The name of the filter comes last, and it needs more time.
+        case 0: showSnack(text, seconds: text.count > 60 ? 5 : nil)
         case 1: showSnack(String(localized: "The message was sent, but one file is missing", bundle: .core), seconds: 5)
         default: showSnack(String(localized: "The message was sent, but \(leftOutCount) files are missing", bundle: .core), seconds: 5)
         }

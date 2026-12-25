@@ -161,6 +161,9 @@ final class FamilySender {
         let didEnd = didEnd
         report(didChange: { _ in }, didEnd: { _ in })
 
+        // Not after each one: with the first three, nobody knows yet that there are many.
+        if deliveries.contains(where: \.canBeOnServer) { NotificationCenter.default.post(name: GetUnansweredSentMessages.didSend, object: nil) }
+
         let missing = deliveries.filter { $0.state != .sent }
         if missing.isEmpty {
             didEnd(.all)
