@@ -77519,6 +77519,16 @@
         }
       }
     },
+    "Close Without Saving" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stäng utan att spara"
+          }
+        }
+      }
+    },
     "Close Without the File" : {
       "localizations" : {
         "sv" : {
@@ -369508,6 +369518,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meddelandet kan fortfarande komma fram. Om du skickar igen kan det komma två gånger."
+          }
+        }
+      }
+    },
+    "The message cannot be saved, because the storage is full." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet kan inte sparas, för minnet är fullt."
           }
         }
       }

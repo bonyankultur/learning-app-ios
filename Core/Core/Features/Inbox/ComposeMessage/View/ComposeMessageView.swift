@@ -135,6 +135,19 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         } message: {
             Text("The text is saved as a draft, but the file is not included. The storage may be full.", bundle: .core)
         }
+        .alert(
+            Text("The message cannot be saved, because the storage is full.", bundle: .core),
+            isPresented: $model.isShowingNotSavedAlert
+        ) {
+            Button(role: .cancel) {} label: {
+                Text("Continue Writing", bundle: .core)
+            }
+            Button(role: .destructive) {
+                model.closeWithoutSavingButtonDidTap(controller)
+            } label: {
+                Text("Close Without Saving", bundle: .core)
+            }
+        }
         .errorAlert(
             isPresented: $model.isShowingFileNotAddedAlert,
             presenting: model.fileNotAddedAlert
