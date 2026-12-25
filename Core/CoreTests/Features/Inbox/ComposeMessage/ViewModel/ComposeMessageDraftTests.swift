@@ -992,7 +992,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         interactor.attachments.send([file])
         waitUntil(5) { interactor.sendCount == 1 }
         XCTAssertEqual(interactor.answeredParameters?.conversationID, "42")
-        XCTAssertEqual(interactor.answeredParameters?.recipientIDs, ["1"])
+        XCTAssertEqual(interactor.answeredParameters?.recipientIDs, ["2"])
         XCTAssertEqual(interactor.answeredParameters?.attachmentIDs, ["41"])
         XCTAssertEqual(interactor.answeredParameters?.body, "[Attached file]")
 
@@ -1155,7 +1155,8 @@ final class ComposeMessageDraftTests: CoreTestCase {
         interactor.attachments.send([row])
         XCTAssertEqual(testee.isGone(row), true)
 
-        interactor.addedFile = databaseClient.insert()
+        let newFile: File = databaseClient.insert()
+        interactor.addedFile = newFile
         testee.addFile(url: root.appendingPathComponent("Picture.jpg"))
 
         XCTAssertEqual(interactor.removedFiles, [])
@@ -1202,12 +1203,13 @@ final class ComposeMessageDraftTests: CoreTestCase {
         open(.init(fromType: .new), timeUntilSlow: 0)
     }
 
+    /// The person of the tests is "1", and nobody gets an answer of their own.
     private func makeAnswerWithoutFiles() -> APIConversation {
         .make(
             id: "42",
-            participants: [.make(id: "1")],
-            audience: ["1"],
-            messages: [.make(id: "8", author_id: currentSession.userID, attachments: [], participating_user_ids: ["1", ID(currentSession.userID)])]
+            participants: [.make(id: "2")],
+            audience: ["2"],
+            messages: [.make(id: "8", author_id: currentSession.userID, attachments: [], participating_user_ids: ["2", ID(currentSession.userID)])]
         )
     }
 
