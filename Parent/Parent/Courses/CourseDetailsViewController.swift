@@ -154,7 +154,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
 
     func configureSyllabus() {
         syllabusViewController = Core.SyllabusViewController.create(courseID: courseID, env: env)
-        syllabusViewController.prepareWebView()
+        syllabusViewController.prepareWebView(text: courses.first?.syllabusBody)
         viewControllers.append(syllabusViewController)
         menuItems.append(.syllabus)
     }

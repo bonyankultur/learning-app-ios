@@ -26,6 +26,8 @@ public protocol CoreWebViewLinkDelegate: AnyObject {
     func coreWebView(_ webView: CoreWebView, didStartProvisionalNavigation navigation: WKNavigation!)
     /// The content arrives. It is not on the screen yet, see `CoreWebView.whenTextIsDrawn`.
     func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!)
+    /// The system ended the process of the web view, for example to get memory. The web view is empty now.
+    func coreWebViewDidLoseContent(_ webView: CoreWebView)
 
     func coreWebView(_ webView: CoreWebView, didStartDownloadAttachment attachment: CoreWebAttachment)
     func coreWebView(_ webView: CoreWebView, didFailAttachmentDownload attachment: CoreWebAttachment, with error: any Error)
@@ -36,6 +38,7 @@ extension CoreWebViewLinkDelegate {
     public func finishedNavigation() {}
     public func coreWebView(_ webView: CoreWebView, didStartProvisionalNavigation navigation: WKNavigation!) {}
     public func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!) {}
+    public func coreWebViewDidLoseContent(_ webView: CoreWebView) {}
 
     public func coreWebView(_ webView: CoreWebView, didStartDownloadAttachment attachment: CoreWebAttachment) {}
     public func coreWebView(_ webView: CoreWebView, didFailAttachmentDownload attachment: CoreWebAttachment, with error: any Error) {}

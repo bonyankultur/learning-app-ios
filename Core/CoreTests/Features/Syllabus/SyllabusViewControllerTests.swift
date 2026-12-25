@@ -136,6 +136,74 @@ class SyllabusViewControllerTests: CoreTestCase {
         XCTAssertNil(webView.tellTextIsDrawn)
     }
 
+    // MARK: - Prepared text
+
+    func test_prepareWebView_whenTextAsksNoServer_shouldLoadItBeforeThePageOpens() {
+        let webView = MockWebView(features: [])
+        controller.webView = webView
+        api.mock(controller.courses, value: .make(syllabus_body: "<p>text 1</p>"))
+
+        // WHEN
+        controller.prepareWebView(text: "<p>text 1</p>")
+        // THEN
+        XCTAssertEqual(webView.html, "<p>text 1</p>")
+        XCTAssertEqual(controller.isViewLoaded, false)
+
+        // WHEN the text is drawn and the page opens
+        webView.webView(webView, didCommit: controller.textNavigation)
+        webView.tellTextIsDrawn?()
+        XCTAssertEqual(controller.isViewLoaded, false)
+        webView.html = "not loaded again"
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date() + SyllabusViewController.spinnerDelay + 0.1)
+        // THEN
+        XCTAssertEqual(webView.html, "not loaded again")
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+    }
+
+    func test_prepareWebView_whenTextHasPicture_shouldNotLoadIt() {
+        let webView = MockWebView(features: [])
+        controller.webView = webView
+
+        controller.prepareWebView(text: "<p>text 1</p><img src=\"/picture\">")
+
+        XCTAssertEqual(webView.html.contains("text 1"), false)
+        XCTAssertEqual(webView.html.contains("/picture"), false)
+    }
+
+    func test_prepareWebView_whenProcessEndsBeforeThePageOpens_shouldLoadTheTextAgain() {
+        let webView = MockWebView(features: [])
+        controller.webView = webView
+        api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
+        controller.prepareWebView(text: "text 1")
+
+        webView.html = "lost"
+        webView.webViewWebContentProcessDidTerminate(webView)
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(webView.html, "text 1")
+    }
+
+    func test_asksNoServer() {
+        XCTAssertEqual(SyllabusViewController.asksNoServer("text 1"), true)
+        XCTAssertEqual(SyllabusViewController.asksNoServer("<H2>1 < 2</H2><p style=\"color: red\">a<br/>b<br></p><a href=\"/1\">c</a>"), true)
+
+        for html in [
+            "<p>a</p><IMG src=\"/1\">",
+            "<iframe src=\"/1\"></iframe>",
+            "<link rel=\"stylesheet\" href=\"/1\">",
+            "<script src=\"/1\"></script>",
+            "<style>@import '/1'</style>",
+            "<svg/onload=\"\">",
+            "<p style=\"background: url(/1)\">a</p>",
+            "<table background=\"/1\"></table>",
+            "<picture><source srcset=\"/1\"></picture>",
+            "<body background=\"/1\">"
+        ] {
+            XCTAssertEqual(SyllabusViewController.asksNoServer(html), false, html)
+        }
+    }
+
     // MARK: - No text
 
     func test_emptyMessage_whenCourseHasNoText_shouldShowUntilThereIsOne() {

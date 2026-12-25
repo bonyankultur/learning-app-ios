@@ -53,9 +53,30 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     }
 
     /// Makes the first text show sooner. For a page that is already made, but not on the screen yet.
-    public func prepareWebView() {
+    /// - parameter text: The text that the page will show. It is loaded now if that asks no server for anything. Else only the web view
+    ///   is made ready, because perhaps nobody opens the page.
+    public func prepareWebView(text: String?) {
         guard !isViewLoaded else { return }
-        webView.prepareForText()
+        webView.linkDelegate = self
+        if let text, !text.isEmpty, Self.asksNoServer(text) {
+            load(text)
+        } else {
+            webView.prepareForText()
+        }
+    }
+
+    /// True for a text that has only plain parts. A picture, a film, a frame, a style sheet or anything unknown can ask a server.
+    static func asksNoServer(_ html: String) -> Bool {
+        let plainTags = "a|b|blockquote|br|code|div|em|h[1-6]|hr|i|li|ol|p|pre|s|small|span|strong|sub|sup|table|tbody|td|tfoot|th|thead|tr|u|ul"
+        let otherTag = "<[/!?]?(?!(?:\(plainTags))[\\s/>])[a-z]"
+        let address = "url\\(|image-set\\(|background\\s*="
+        return html.range(of: "\(otherTag)|\(address)", options: [.regularExpression, .caseInsensitive]) == nil
+    }
+
+    private func load(_ html: String) {
+        shownHTML = html
+        textNavigation = webView.loadHTMLString(html)
+        webView.accessibilityIdentifier = "syllabusBody"
     }
 
     open override func viewDidLoad() {
@@ -160,8 +181,17 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
             // Another text can have come in the meantime.
             guard let self, navigation == textNavigation else { return }
             hasDrawnText = true
-            updateSpinner()
+            // A prepared text can be ready before the page is made.
+            if isViewLoaded { updateSpinner() }
         }
+    }
+
+    public func coreWebViewDidLoseContent(_ webView: CoreWebView) {
+        // A prepared text is loaded again when the page opens.
+        guard !isViewLoaded else { return }
+        shownHTML = nil
+        textNavigation = nil
+        hasDrawnText = false
     }
 
     private func refreshAfterViewIsReady() {
@@ -177,9 +207,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
         updateEmptyMessage()
         LoadErrorView.update(in: view, isShown: hasOnlyError) { [weak self] in self?.refresh() }
         if let html = courses.first?.syllabusBody, !html.isEmpty, html != shownHTML {
-            shownHTML = html
-            textNavigation = webView.loadHTMLString(html)
-            webView.accessibilityIdentifier = "syllabusBody"
+            load(html)
         }
         updateSpinner()
     }
