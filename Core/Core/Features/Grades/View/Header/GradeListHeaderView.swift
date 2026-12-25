@@ -23,7 +23,6 @@ struct GradeListHeaderView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var viewModel: GradeListViewModel
     let toggleViewIsVisible: Bool
-    let isScrolling: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -99,8 +98,8 @@ struct GradeListHeaderView: View {
             }
             Text(viewModel.totalGradeText == nil ? restrictedText : text)
                 .foregroundStyle(Color.textDark)
-                // During the change both texts lie over each other. That is right for a scroll, but not while the page opens.
-                .animation(isScrolling ? .smooth : nil, value: isShowGradeAssignment)
+                // With an animation both texts would lie over each other during the change.
+                .animation(nil, value: isShowGradeAssignment)
         }
         .font(.regular14)
         .multilineTextAlignment(.leading)

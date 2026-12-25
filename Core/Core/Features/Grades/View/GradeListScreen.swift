@@ -38,7 +38,6 @@ public struct GradeListScreen: View, ScreenViewTrackable {
     @State private var originalScrollOffset: CGFloat = 0
     @State private var scrollOffset: CGFloat?
     @State private var collapsableHeaderHeight: CGFloat = 0
-    @State private var isScrolling = false
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -73,9 +72,6 @@ public struct GradeListScreen: View, ScreenViewTrackable {
             ScrollView(showsIndicators: false) {
                 contentView
             }
-            .onScrollPhaseChange { _, phase in
-                isScrolling = phase != .idle
-            }
             .background(Color.backgroundLight)
             .accessibilityHidden(isScoreEditorPresented)
             .refreshable(action: viewModel.pullToRefreshDidTrigger.accept)
@@ -90,8 +86,7 @@ public struct GradeListScreen: View, ScreenViewTrackable {
             switch viewModel.state {
             case .data, .empty: GradeListHeaderView(
                 viewModel: viewModel,
-                toggleViewIsVisible: toggleViewIsVisible,
-                isScrolling: isScrolling
+                toggleViewIsVisible: toggleViewIsVisible
             )
             default: SwiftUI.EmptyView()
             }
