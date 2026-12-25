@@ -37,6 +37,8 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
     private let restrictForFolderPath: Bool
 
     private let publisherProvider: URLSessionDataTaskPublisherProvider
+    /// One step after the other. On a global queue the end of a publisher can come before its value, and then the file is on its way for ever.
+    private let downloadQueue = DispatchQueue(label: "com.instructure.icanvas.message-file-download", qos: .userInitiated)
     private let scheduler: AnySchedulerOf<DispatchQueue>
 
     private let alreadyUploadedFiles = CurrentValueSubject<[File], Never>([])
@@ -365,7 +367,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             .map { files in
                 return (files.first?.url, files.first?.size ?? 0)
             }
-            .receive(on: DispatchQueue.global())
+            .receive(on: downloadQueue)
             .flatMap { [weak self] (url: URL?, size: Int) -> AnyPublisher<(tempURL: URL, size: Int), Error> in
                 if let url,
                    let self,

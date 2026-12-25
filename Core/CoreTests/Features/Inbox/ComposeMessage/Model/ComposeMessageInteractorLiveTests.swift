@@ -251,6 +251,17 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.isFromCanvas(file), false)
     }
 
+    func test_addFile_whenManyFilesAreChosen_shouldNotForgetOne() {
+        makeTesteeWithDownload()
+        let files = (100..<160).map { makeFileInCanvas(id: "\($0)") }
+
+        files.forEach { testee.addFile(file: $0) }
+
+        // The end of one step came before its file, and then the file was on its way for ever
+        waitUntil(10) { files.allSatisfy { $0.uploadError != nil } }
+        XCTAssertEqual(files.filter { $0.uploadError == nil }.count, 0)
+    }
+
     func test_addFile_whenServerDoesNotNameTheFolder_shouldShowThatItFailed() {
         makeTesteeWithDownload().contents = ["41": "content 41"]
         api.mock(GetFolderByPath(context: .currentUser, path: "").request, error: URLError(.timedOut))
