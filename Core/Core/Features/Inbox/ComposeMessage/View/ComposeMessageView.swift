@@ -19,7 +19,7 @@
 import SwiftUI
 
 public struct ComposeMessageView: View, ScreenViewTrackable {
-    @ObservedObject private var model: ComposeMessageViewModel
+    @ObservedObject private(set) var model: ComposeMessageViewModel
     @Environment(\.viewController) private var controller
     @ScaledMetric private var uiScale: CGFloat = 1
     public let screenViewTrackingParameters: ScreenViewTrackingParameters

@@ -24,12 +24,12 @@ enum MessageSubject {
     /// "Regarding: child, course · class, task". A list of messages cuts off the end. So the teacher sees first which child
     /// and which class it is about.
     /// - parameters:
-    ///   - page: The task, or the page of the course. Nil if the parent writes from the course itself.
-    static func text(child: String, course: Course, page: String? = nil) -> String {
+    ///   - task: Nil if the parent writes from the course. Which of its pages was open says nothing about the question.
+    static func text(child: String, course: Course, task: String? = nil) -> String {
         String.localizedStringWithFormat(
             String(localized: "Regarding: %@, %@", bundle: .parent),
             child,
-            [course.nameWithClass, page].compactMap { $0?.nilIfEmpty }.joined(separator: ", ")
+            [course.nameWithClass, task].compactMap { $0?.nilIfEmpty }.joined(separator: ", ")
         )
     }
 }

@@ -104,26 +104,20 @@ class CourseDetailsViewControllerTests: ParentTestCase {
         }
     }
 
-    func test_nameInSubject_whenCourseHasMorePages() {
-        api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID), default_view: .syllabus, syllabus_body: "body"))
+    func test_messageSubject_whenCourseHasMorePages_shouldNotNameTheOpenPage() throws {
+        api.mock(
+            GetCourseRequest(courseID: courseID),
+            value: .make(id: ID(courseID), name: "some course", default_view: .syllabus, syllabus_body: "some body")
+        )
         api.mock(vc.settings, value: .make())
+        api.mock(GetSearchRecipients(context: .course(courseID), userID: studentID), value: [.make(name: "some child")])
 
         render()
+        XCTAssertGreaterThan(vc.viewControllers.count, 1)
+        vc.replyButton?.sendActions(for: .primaryActionTriggered)
 
-        XCTAssertEqual(vc.nameInSubject(of: .grades), "Grades")
-        XCTAssertEqual(vc.nameInSubject(of: .syllabus), "Syllabus")
-        XCTAssertEqual(vc.nameInSubject(of: .summary), "Syllabus")
-        XCTAssertEqual(vc.nameInSubject(of: .frontPage), nil)
-    }
-
-    func test_nameInSubject_whenCourseHasOnePage_shouldBeNil() {
-        api.mock(GetFrontPageRequest(context: .course(courseID)), error: NSError.instructureError("not found"))
-        api.mock(GetCourseRequest(courseID: courseID), value: .make(id: ID(courseID)))
-
-        render()
-
-        XCTAssertEqual(vc.viewControllers.count, 1)
-        XCTAssertEqual(vc.nameInSubject(of: .grades), nil)
+        let page = try XCTUnwrap(router.presented as? CoreHostingController<ComposeMessageView>)
+        XCTAssertEqual(page.rootView.content.model.subject, "Regarding: some child, some course")
     }
 
     func testHomeIsFrontPage() {

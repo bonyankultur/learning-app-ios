@@ -38,7 +38,7 @@ final class MessageSubjectTests: ParentTestCase {
 
     func test_text() {
         // WHEN the parent writes from a task
-        var testee = MessageSubject.text(child: "some child", course: course, page: "some task")
+        var testee = MessageSubject.text(child: "some child", course: course, task: "some task")
         // THEN
         XCTAssertEqual(testee, "Regarding: some child, name 1 · class 1, some task")
 
