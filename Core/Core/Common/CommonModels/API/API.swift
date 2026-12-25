@@ -61,23 +61,20 @@ public class API {
                 FaultLog.shared.add(request, ownServer: ownServer, sentAt: sentAt, response: response, error: error)
                 #endif
                 if response?.isUnauthorized == true, refreshToken {
-                    // Without a login there is nothing to renew, and the caller gets the refusal.
-                    if let self, loginSession != nil {
-                        // Another request got a new token while this one was on its way. The server ends a token as soon as there is a
-                        // newer one, so one more renewal would refuse the requests that already use the new token.
-                        if sentToken != loginSession?.accessToken {
-                            makeRequest(requestable, callback: callback)
-                            return
-                        }
-                        refreshTokenInteractor.refreshToken()
-                        let isWaiting = refreshTokenInteractor.waitForRunningRefresh { [weak self] in
+                    if let self {
+                        let result = refreshTokenInteractor.refreshToken(replacing: sentToken) { [weak self] in
                             self?.makeRequest(requestable, refreshToken: false, callback: callback)
                         }
-                        if !isWaiting {
-                            // The renewal has ended already.
-                            makeRequest(requestable, refreshToken: false, callback: callback)
+                        switch result {
+                        case .waiting:
+                            return
+                        case .alreadyRenewed:
+                            makeRequest(requestable, callback: callback)
+                            return
+                        case .nobodyLoggedIn:
+                            // The caller gets the refusal.
+                            break
                         }
-                        return
                     }
                 }
 

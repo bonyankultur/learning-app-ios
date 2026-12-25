@@ -21,6 +21,15 @@ import CombineSchedulers
 import Foundation
 
 class TokenRefreshInteractor {
+    enum RefusalResult {
+        /// There is nothing to renew.
+        case nobodyLoggedIn
+        /// Another request got a new token while this one was on its way.
+        case alreadyRenewed
+        /// The request is sent again when the renewal has ended.
+        case waiting
+    }
+
     private unowned let api: API
     private let waitingRequestsQueue = OperationQueue()
     private let loginAgainInteractor: LoginAgainInteractor
@@ -66,17 +75,31 @@ class TokenRefreshInteractor {
         }
     }
 
-    /// Does nothing if a renewal is already running, or if nobody is logged in.
-    func refreshToken() {
-        guard let oldLoginSession = api.loginSession else {
-            return
+    /// For a request that the server refused. A renewal starts only if the refused token is still the newest one: the server ends a
+    /// token as soon as there is a newer one, so one more renewal would refuse the requests that already use the new token.
+    ///
+    /// All is decided in one step, because the end of a renewal writes the new token in the same queue.
+    func refreshToken(replacing refusedToken: String?, thenSend request: @escaping () -> Void) -> RefusalResult {
+        var sessionToRenew: LoginSession?
+        let result = synchronizer.sync { () -> RefusalResult in
+            guard let session = api.loginSession else { return .nobodyLoggedIn }
+            if !refreshingToken {
+                guard session.accessToken == refusedToken else { return .alreadyRenewed }
+                refreshingToken = true
+                sessionToRenew = session
+            }
+            addRequestWaitingForToken(request)
+            return .waiting
         }
+        if let sessionToRenew {
+            startRefresh(oldLoginSession: sessionToRenew)
+        }
+        return result
+    }
 
-        let isAlreadyRunning = synchronizer.sync { () -> Bool in
-            defer { refreshingToken = true }
-            return refreshingToken
-        }
-        guard !isAlreadyRunning else { return }
+    // MARK: - Private Methods
+
+    private func startRefresh(oldLoginSession: LoginSession) {
         unowned let uself = self
 
         Just(())
@@ -106,8 +129,6 @@ class TokenRefreshInteractor {
             })
             .store(in: &subscriptions)
     }
-
-    // MARK: - Private Methods
 
     private func handleNewLoginSessionReceived(
         _ newSession: LoginSession,

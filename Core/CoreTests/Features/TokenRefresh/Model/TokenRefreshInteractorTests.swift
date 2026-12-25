@@ -47,7 +47,7 @@ class TokenRefreshInteractorTests: CoreTestCase {
 
     func test_accessTokenRenewalSucceeds() {
         // WHEN
-        testee.refreshToken()
+        startRefresh()
         mockAccessTokenRefreshInteractor.mockResultPublisher.send(refreshedSession)
 
         // THEN
@@ -58,7 +58,7 @@ class TokenRefreshInteractorTests: CoreTestCase {
 
     func test_refreshesRefreshToken_whenItExpired() {
         // WHEN
-        testee.refreshToken()
+        startRefresh()
         mockAccessTokenRefreshInteractor.mockResultPublisher.send(completion: .failure(.expiredRefreshToken))
         mockLoginAgainInteractor.mockResultPublisher.send(refreshedSession)
 
@@ -77,7 +77,7 @@ class TokenRefreshInteractorTests: CoreTestCase {
         }
 
         // WHEN
-        testee.refreshToken()
+        startRefresh()
         mockAccessTokenRefreshInteractor.mockResultPublisher.send(refreshedSession)
 
         // THEN
@@ -91,7 +91,7 @@ class TokenRefreshInteractorTests: CoreTestCase {
         }
 
         // WHEN
-        testee.refreshToken()
+        startRefresh()
         mockAccessTokenRefreshInteractor.mockResultPublisher.send(completion: .failure(.expiredRefreshToken))
         mockLoginAgainInteractor.mockResultPublisher.send(refreshedSession)
 
@@ -100,10 +100,33 @@ class TokenRefreshInteractorTests: CoreTestCase {
     }
 
     func test_refreshToken_whenItIsAlreadyRunning_shouldNotStartAgain() {
-        testee.refreshToken()
-        testee.refreshToken()
+        // WHEN
+        var result = testee.refreshToken(replacing: expiredSession.accessToken) {}
+        // THEN
+        XCTAssertEqual(result, .waiting)
 
+        // WHEN
+        result = testee.refreshToken(replacing: expiredSession.accessToken) {}
+        // THEN
+        XCTAssertEqual(result, .waiting)
         XCTAssertEqual(mockAccessTokenRefreshInteractor.refreshCount, 1)
+    }
+
+    func test_refreshToken_whenThereIsNothingToRenew_shouldNotStart() {
+        // WHEN another request has renewed the refused token
+        api.loginSession = refreshedSession
+        var result = testee.refreshToken(replacing: expiredSession.accessToken) { XCTFail("Nothing should wait") }
+        // THEN
+        XCTAssertEqual(result, .alreadyRenewed)
+
+        // WHEN
+        api.loginSession = nil
+        result = testee.refreshToken(replacing: expiredSession.accessToken) { XCTFail("Nothing should wait") }
+        // THEN
+        XCTAssertEqual(result, .nobodyLoggedIn)
+
+        XCTAssertEqual(mockAccessTokenRefreshInteractor.refreshCount, 0)
+        XCTAssertEqual(testee.isTokenRefreshInProgress(), false)
     }
 
     func test_waitForRunningRefresh() {
@@ -114,7 +137,7 @@ class TokenRefreshInteractorTests: CoreTestCase {
 
         // WHEN one is running
         let queuedRequest = expectation(description: "Request should be sent")
-        testee.refreshToken()
+        startRefresh()
         isWaiting = testee.waitForRunningRefresh { queuedRequest.fulfill() }
         // THEN
         XCTAssertEqual(isWaiting, true)
@@ -139,7 +162,7 @@ class TokenRefreshInteractorTests: CoreTestCase {
         login.session = expiredSession
 
         // WHEN
-        testee.refreshToken()
+        startRefresh()
         mockAccessTokenRefreshInteractor.mockResultPublisher.send(completion: .failure(.expiredRefreshToken))
         mockLoginAgainInteractor.mockResultPublisher.send(completion: .failure(.canceledByUser))
 
@@ -157,7 +180,7 @@ class TokenRefreshInteractorTests: CoreTestCase {
         login.session = expiredSession
 
         // WHEN
-        testee.refreshToken()
+        startRefresh()
         mockAccessTokenRefreshInteractor.mockResultPublisher.send(completion: .failure(.expiredRefreshToken))
         mockLoginAgainInteractor.mockResultPublisher.send(completion: .failure(.loggedInWithDifferentUser))
 
@@ -173,12 +196,18 @@ class TokenRefreshInteractorTests: CoreTestCase {
         }
 
         // WHEN
-        testee.refreshToken()
+        startRefresh()
         mockLoginAgainInteractor.mockedThrownError = NSError.internalError()
         mockAccessTokenRefreshInteractor.mockResultPublisher.send(completion: .failure(.unknownError))
 
         // THEN
         waitForExpectations(timeout: 1)
+    }
+
+    // MARK: - Private helpers
+
+    private func startRefresh() {
+        XCTAssertEqual(testee.refreshToken(replacing: expiredSession.accessToken) {}, .waiting)
     }
 }
 
