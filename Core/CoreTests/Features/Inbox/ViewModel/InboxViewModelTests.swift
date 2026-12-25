@@ -19,6 +19,7 @@
 import Combine
 @testable import Core
 import CoreData
+import TestsFoundation
 import XCTest
 
 class InboxViewModelTests: CoreTestCase {
