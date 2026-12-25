@@ -363,7 +363,11 @@ extension StudentAppDelegate {
             SchoolTelemetry.loginFailed(.setup, error: error)
             UIAlertController.showLoginErrorAlert(
                 cancelAction: { [weak self] in
-                    self?.userDidLogout(session: session)
+                    LogoutQuestion.ask(
+                        for: session,
+                        cancel: { self?.showErrorAlert(error: error, session: session) },
+                        logout: { self?.userDidLogout(session: session) }
+                    )
                 },
                 retryAction: { [weak self] in
                     // The token can be a newer one since, for example after the renewal that this try has started.

@@ -54,23 +54,36 @@ class LoginAgainViewModel {
         router: Router
     ) -> AnyPublisher<Void, LoginAgainInteractor.LoginError> {
         Future { promise in
-            let alert = UIAlertController(
-                title: owner.isEmpty ? nil : String(localized: "Log In Again", bundle: .core),
-                message: message(owner: owner, wrongPerson: wrongPerson),
-                preferredStyle: .alert
-            )
-            alert.addAction(AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
-                promise(.success)
-            })
-            if wrongPerson != nil {
-                // Without the right login, the account of the owner leaves the phone.
-                alert.addAction(AlertAction(String(localized: "Log Out", bundle: .core), style: .destructive) { _ in
-                    promise(.failure(.canceledByUser))
+            func ask() {
+                let alert = UIAlertController(
+                    title: owner.isEmpty ? nil : String(localized: "Log In Again", bundle: .core),
+                    message: message(owner: owner, wrongPerson: wrongPerson),
+                    preferredStyle: .alert
+                )
+                alert.addAction(AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
+                    promise(.success)
                 })
+                if wrongPerson != nil {
+                    // Without the right login, the account of the owner leaves the phone.
+                    alert.addAction(AlertAction(String(localized: "Log Out", bundle: .core), style: .destructive) { _ in
+                        confirmLogout(from: rootViewController, cancel: ask) { promise(.failure(.canceledByUser)) }
+                    })
+                }
+                router.show(alert, from: rootViewController)
             }
-            router.show(alert, from: rootViewController)
+            ask()
         }
         .eraseToAnyPublisher()
+    }
+
+    /// Only the person on the screen is asked to log in again, so it is their work that a logout would delete.
+    private static func confirmLogout(
+        from controller: UIViewController,
+        cancel: @escaping () -> Void = {},
+        logout: @escaping () -> Void
+    ) {
+        guard let session = AppEnvironment.shared.currentSession else { return logout() }
+        LogoutQuestion.ask(for: session, from: controller, cancel: cancel, logout: logout)
     }
 
     private static func message(owner: String, wrongPerson: String?) -> String {
@@ -101,8 +114,10 @@ class LoginAgainViewModel {
                 // Without a login, the account leaves the phone.
                 title: String(localized: "Log Out", bundle: .core),
                 actionHandler: { [unowned controller] in
-                    router.dismiss(controller) {
-                        promise(.failure(.canceledByUser))
+                    confirmLogout(from: controller) {
+                        router.dismiss(controller) {
+                            promise(.failure(.canceledByUser))
+                        }
                     }
                 }
             )
