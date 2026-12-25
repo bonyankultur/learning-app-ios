@@ -82,7 +82,7 @@ class LoginWebViewControllerTests: CoreTestCase {
         controller.webView(controller.webView, didFailProvisionalNavigation: nil, withError: URLError(.cannotConnectToHost))
 
         XCTAssertEqual(loadErrorView, nil)
-        XCTAssertEqual((router.presented as? UIAlertController)?.message, "There was an unexpected error. Please try again.")
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "Could not connect. Try again in a while.")
     }
 
     func test_loadError_whenLoadWasCancelled_shouldNotShow() {

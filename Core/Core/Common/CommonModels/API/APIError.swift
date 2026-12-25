@@ -61,6 +61,10 @@ public enum APIError: LocalizedError {
             }
         }
 
+        if NSError.isNoAnswer(response) {
+            return NSError.noAnswer(response)
+        }
+
         if let response {
             return NSError.instructureError(
                 String(

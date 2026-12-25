@@ -36,7 +36,7 @@ extension ErrorViewController {
     public func showError(_ error: Error) {
         SchoolTelemetry.seen(.alert, error: error, on: self)
         performUIUpdate {
-            self.showAlert(title: nil, message: error.localizedDescription)
+            self.showAlert(title: nil, message: (error as NSError).isNoAnswer ? NSError.noAnswerText : error.localizedDescription)
         }
     }
 

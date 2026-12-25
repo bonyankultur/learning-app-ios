@@ -32,6 +32,40 @@ extension NSError {
         return NSError(domain: Constants.domain, code: code, userInfo: [NSLocalizedDescriptionKey: errorMsg])
     }
 
+    // MARK: - No answer
+
+    private static let isNoAnswerKey = "isNoAnswer"
+
+    /// For a person, when the server or the network is away.
+    public static var noAnswerText: String {
+        String(localized: "Could not connect. Try again in a while.", bundle: .core)
+    }
+
+    /// Another computer on the way can answer for a server that is away. Such an answer is no answer of the school.
+    static func isNoAnswer(_ response: URLResponse?) -> Bool {
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { return false }
+        return [502, 503, 504].contains(status) || (520...530).contains(status)
+    }
+
+    /// It keeps the code of the response, because other places decide by it.
+    static func noAnswer(_ response: URLResponse?) -> NSError {
+        NSError(domain: Constants.domain, code: errorCodeForHttpResponse(response), userInfo: [
+            NSLocalizedDescriptionKey: noAnswerText,
+            isNoAnswerKey: true
+        ])
+    }
+
+    var isNoAnswer: Bool {
+        // The same domain has errors of files on the phone, so only these belong to the network.
+        let networkCodes = [
+            NSURLErrorNotConnectedToInternet, NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost, NSURLErrorCannotFindHost,
+            NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed, NSURLErrorSecureConnectionFailed, NSURLErrorDataNotAllowed,
+            NSURLErrorInternationalRoamingOff, NSURLErrorCallIsActive, NSURLErrorBadServerResponse
+        ]
+        if domain == NSURLErrorDomain { return networkCodes.contains(code) }
+        return userInfo[Self.isNoAnswerKey] as? Bool == true
+    }
+
     public static func errorCodeForHttpResponse(_ response: URLResponse?) -> Int {
         guard let response = response as? HTTPURLResponse else {
             return 0

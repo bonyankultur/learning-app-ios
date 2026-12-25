@@ -36,6 +36,12 @@ extension NSError {
             alert.message = String(localized: "Your device is out of storage space. Please free up space and try again.", bundle: .core)
             alert.addAction(dismiss)
 
+        case _ where isNoAnswer:
+            alert.title = String(localized: "Network Error", bundle: .core)
+            alert.message = Self.noAnswerText
+            alert.addAction(report)
+            alert.addAction(dismiss)
+
         case (NSURLErrorDomain, _):
             alert.title = String(localized: "Network Error", bundle: .core)
             alert.message = localizedDescription
