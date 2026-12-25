@@ -368296,6 +368296,16 @@
         }
       }
     },
+    "The assignment takes %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppgiften tar emot %@."
+          }
+        }
+      }
+    },
     "The course content will be listed here, and then you can make them available for offline usage." : {
       "localizations" : {
         "ar" : {
