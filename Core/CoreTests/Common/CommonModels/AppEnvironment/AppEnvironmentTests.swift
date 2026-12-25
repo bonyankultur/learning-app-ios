@@ -69,6 +69,21 @@ class AppEnvironmentTests: CoreTestCase {
         XCTAssertEqual(testee.isBusyForAnotherAccount, false)
     }
 
+    func test_sessionOnScreen_whenPersonHasLoggedInAgain_shouldBeTheNewLogin() {
+        let testee = AppEnvironment()
+        testee.userDidLogin(session: .make(refreshToken: "refresh token 1", userID: "id 1"))
+
+        // WHEN
+        testee.currentSession = .make(refreshToken: "refresh token 2", userID: "id 1")
+        // THEN
+        XCTAssertEqual(testee.sessionOnScreen?.refreshToken, "refresh token 2")
+
+        // WHEN another account works in the background
+        testee.userDidLogin(session: .make(refreshToken: "refresh token 3", userID: "id 2"), isSilent: true)
+        // THEN
+        XCTAssertEqual(testee.sessionOnScreen?.refreshToken, "refresh token 2")
+    }
+
     func test_keptForPerson_shouldGoWithThePerson() {
         let env = AppEnvironment()
         let person = LoginSession.make(accessToken: "token", userID: "42")
