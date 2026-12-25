@@ -47,7 +47,11 @@ open class AppEnvironment {
     public var router: Router
     public var currentSession: LoginSession? {
         didSet {
-            if currentSession?.uniqueID != oldValue?.uniqueID { keptForPerson.removeAll() }
+            guard currentSession?.uniqueID != oldValue?.uniqueID else { return }
+            keptForPerson.removeAll()
+            #if TEST_MENU
+            FaultLog.shared.clear()
+            #endif
         }
     }
     /// Open connections that a screen can use again, by a name that the screen chooses. They belong to the person who is logged in,

@@ -34,15 +34,29 @@ final class FaultLog {
     private let lock = NSLock()
     private var requestLines: [String] = []
     private var pageRoutes: [(time: String, route: String)] = []
+    private var tabNames: [String: String] = [:]
+    private var clearedAt = Date.distantPast
 
     /// The newest one is the first.
     var requests: [String] { lock.withLock { requestLines } }
-    var pages: [String] { lock.withLock { pageRoutes.map { "\($0.time) \($0.route)" } } }
+    var pages: [String] { lock.withLock { pageRoutes.map { "\($0.time) \(Self.text(route: $0.route, tabName: tabNames[$0.route]))" } } }
+    /// The name of the tab whose first page has this address.
+    func tabName(route: String) -> String? { lock.withLock { tabNames[route] } }
     /// The page that the person sees, if the page itself does not know its address.
     var lastRoute: String? { lock.withLock { pageRoutes.first { $0.route != Self.sideMenu }?.route } }
 
     /// The side menu counts as a page, but the test menu opens from it, and the fault is on the page under it.
     static let sideMenu = "/profile"
+
+    /// The lists belong to one person. Call it when another person logs in, and at each logout.
+    func clear() {
+        lock.withLock {
+            requestLines = []
+            pageRoutes = []
+            tabNames = [:]
+            clearedAt = Date()
+        }
+    }
 
     /// - parameters:
     ///   - ownServer: The school's Canvas. A request to any other server is not kept.
@@ -59,17 +73,33 @@ final class FaultLog {
         }
         let duration = Int(Date().timeIntervalSince(sentAt) * 1000)
         let line = "\(Self.time.string(from: sentAt)) \(request.httpMethod ?? "GET") \(Self.route(url.path)) \(result), \(duration) ms"
-        lock.withLock { requestLines = Array(([line] + requestLines).prefix(limit)) }
+        lock.withLock {
+            // The former person sent it, and the answer came after the change.
+            guard sentAt >= clearedAt else { return }
+            requestLines = Array(([line] + requestLines).prefix(limit))
+        }
     }
 
     /// - parameters:
     ///   - address: A path in the app. Two parts of the code can report the same opening, and it counts once.
-    func addPage(_ address: String) {
-        let route = Self.route(address)
+    ///   - tabName: The name on the bar at the bottom, if the page is the first one of a tab.
+    func addPage(_ address: String, tabName: String? = nil) {
+        let route = Self.pageRoute(address)
         lock.withLock {
+            if let tabName { tabNames[route] = tabName }
             guard pageRoutes.first?.route != route else { return }
             pageRoutes = Array(([(Self.time.string(from: Date()), route)] + pageRoutes).prefix(limit))
         }
+    }
+
+    /// `Att göra (/to-do)` for a tab, and only the address for all other pages.
+    static func text(route: String, tabName: String?) -> String {
+        tabName.map { "\($0) (\(route))" } ?? route
+    }
+
+    /// Canvas can name a page by its address for requests. The router opens the same page for both.
+    static func pageRoute(_ address: String) -> String {
+        route(address.hasPrefix("/api/v1/") ? String(address.dropFirst("/api/v1".count)) : address)
     }
 
     /// `/courses/12/pages/annas-diary?token=x` becomes `/courses/12/pages/{name}`. Known words and the numbers of Canvas

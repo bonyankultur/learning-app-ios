@@ -51,6 +51,13 @@ public struct RemoteLogger {
             }
         #endif
 
+        #if TEST_MENU
+        // Not each first page of a tab reports itself, so the change of the tab does it.
+        if route.hasPrefix("/tabs/"), let tab = viewController?.faultLogTab {
+            FaultLog.shared.addPage(tab.route, tabName: tab.name)
+        }
+        #endif
+
         handler?.handleBreadcrumb(message)
     }
 

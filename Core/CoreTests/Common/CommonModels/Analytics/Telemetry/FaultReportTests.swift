@@ -83,6 +83,90 @@ final class FaultReportTests: CoreTestCase {
         XCTAssertEqual(FaultReport(page: sideMenu, env: environment).message.contains("\nPage: /to-do\n"), true)
     }
 
+    func test_message_whenTabIsOpen_shouldNameTheTabAndThePageInIt() {
+        let todo = UINavigationController(rootViewController: UIViewController())
+        let tabs = UITabBarController()
+        tabs.viewControllers = [
+            makeTab(UIViewController(), id: "dashboardTab", title: "name 1"),
+            makeTab(todo, id: "todoTab", title: "name 2"),
+            makeTab(UIViewController(), id: "alertsTab", title: "name 3")
+        ]
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        window.rootViewController = tabs
+        window.isHidden = false
+        window.layoutIfNeeded()
+
+        // WHEN the first page of a tab is open
+        // THEN
+        XCTAssertEqual(pageLine(of: tabs), "Page: name 1 (/)")
+
+        // WHEN the tab changes
+        tabs.selectedIndex = 2
+        waitUntil(shouldFail: true) { tabs.selectedViewController?.viewIfLoaded?.window != nil }
+        // THEN
+        XCTAssertEqual(pageLine(of: tabs), "Page: name 3 (/alerts)")
+
+        tabs.selectedIndex = 1
+        waitUntil(shouldFail: true) { todo.viewIfLoaded?.window != nil }
+        // THEN
+        XCTAssertEqual(pageLine(of: tabs), "Page: name 2 (/to-do)")
+
+        // WHEN a task is open in the tab
+        let task = UIViewController()
+        task.openedAddress = URL(string: "/api/v1/courses/42/assignments/7")
+        todo.setViewControllers([UIViewController(), task], animated: false)
+        waitUntil(shouldFail: true) { task.viewIfLoaded?.window != nil }
+        // THEN
+        XCTAssertEqual(pageLine(of: tabs), "Page: /courses/42/assignments/7, kurs 42, class not known")
+
+        window.isHidden = true
+    }
+
+    // MARK: - Change of the person
+
+    func test_lists_whenPersonChanges_shouldBeEmpty() {
+        let env = AppEnvironment()
+        let parent = LoginSession.make(userID: "42")
+        let changes: [(String, () -> Void)] = [
+            ("login", { env.currentSession = parent }),
+            ("opening of a child's view", { env.currentSession = parent.childView(of: .make(id: "7")) }),
+            ("closing of a child's view", { env.currentSession = parent }),
+            ("other person", { env.currentSession = .make(userID: "100") }),
+            ("logout", { env.currentSession = nil })
+        ]
+
+        FaultLog.shared.clear()
+
+        for (name, change) in changes {
+            // WHEN
+            let sentAt = Date()
+            addRequest(sentAt: sentAt)
+            FaultLog.shared.addPage("/to-do", tabName: testData.name)
+            XCTAssertEqual(FaultLog.shared.requests.count, 1, name)
+            change()
+            // THEN
+            XCTAssertEqual(FaultLog.shared.requests, [], name)
+            XCTAssertEqual(FaultLog.shared.pages, [], name)
+
+            // WHEN an answer for the former person comes after the change
+            addRequest(sentAt: sentAt)
+            // THEN
+            XCTAssertEqual(FaultLog.shared.requests, [], name)
+        }
+    }
+
+    func test_lists_whenSamePersonGetsNewToken_shouldStay() {
+        let env = AppEnvironment()
+        env.currentSession = .make(accessToken: "some token", userID: "42")
+        FaultLog.shared.addPage("/to-do")
+
+        env.currentSession = .make(accessToken: "new token", userID: "42")
+
+        XCTAssertEqual(FaultLog.shared.pages.count, 1)
+    }
+
+    // MARK: - Class and child
+
     func test_message_whenCourseHasClass_shouldNameTheNumberOfTheClass() {
         Course.make(from: .make(id: ID(testData.homeroom), course_code: "S6"))
         Course.make(from: .make(id: ID(testData.course), course_code: "S6/Reading"))
@@ -98,6 +182,23 @@ final class FaultReportTests: CoreTestCase {
         environment.currentSession = currentSession.childView(of: .make(id: "42"))
 
         XCTAssertEqual(FaultReport(page: nil, env: environment).message.contains(", opened by \(currentSession.userName)\n"), true)
+    }
+
+    // MARK: - Private helpers
+
+    private func makeTab(_ page: UIViewController, id: String, title: String) -> UIViewController {
+        page.tabBarItem = UITabBarItem(title: title, image: nil, selectedImage: nil)
+        page.tabBarItem.accessibilityIdentifier = "TabBar.\(id)"
+        return page
+    }
+
+    private func pageLine(of page: UIViewController) -> String? {
+        FaultReport(page: page, env: environment).facts.first { $0.hasPrefix("Page: ") }
+    }
+
+    private func addRequest(sentAt: Date) {
+        let url = URL.make("https://school.test/api/v1/courses/42")
+        FaultLog.shared.add(URLRequest(url: url), ownServer: url, sentAt: sentAt, response: nil, error: nil)
     }
 }
 

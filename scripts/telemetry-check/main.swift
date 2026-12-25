@@ -175,7 +175,7 @@ import FoundationNetworking
 let own = URL(string: "https://school.test:8443")!
 let log = FaultLog()
 
-func send(_ address: String, status: Int? = 200, error: Error? = nil, body: String = "secret-body") {
+func send(_ address: String, status: Int? = 200, error: Error? = nil, body: String = "secret-body", sentAt: Date = Date()) {
     var request = URLRequest(url: URL(string: address)!)
     request.httpMethod = "PUT"
     request.httpBody = body.data(using: .utf8)
@@ -184,7 +184,7 @@ func send(_ address: String, status: Int? = 200, error: Error? = nil, body: Stri
     let response = status.flatMap {
         HTTPURLResponse(url: request.url!, statusCode: $0, httpVersion: nil, headerFields: ["Set-Cookie": "secret-answer"])
     }
-    log.add(request, ownServer: own, sentAt: Date(), response: response, error: error)
+    log.add(request, ownServer: own, sentAt: sentAt, response: response, error: error)
 }
 
 func report(_ text: String = "", requests: [String] = log.requests, pages: [String] = log.pages) -> String {
@@ -214,6 +214,16 @@ expect(log.lastRoute, "/courses/7~4711/pages/{name}")
 log.addPage("/profile")
 expect(log.lastRoute, "/courses/7~4711/pages/{name}")
 
+// The address for requests opens the same page, and a tab has its name.
+log.addPage("/api/v1/courses/12/assignments/21")
+log.addPage("/courses/12/assignments/21")
+expect("\(log.pages.count)", "3")
+expect(log.lastRoute, "/courses/12/assignments/21")
+log.addPage("/to-do", tabName: "Att göra")
+log.addPage("/to-do")
+expect(log.pages[0].hasSuffix(" Att göra (/to-do)") ? "yes" : log.pages[0], "yes")
+expect("\(log.pages.count)", "4")
+
 let whole = report("Something is wrong")
 expect(whole.hasPrefix("Something is wrong\n\nApp: 1\n") ? "yes" : whole, "yes")
 for secret in ["secret", "Bearer", "abcdefghijklmnop", "other.test", "school.test", "https", "access_token"] {
@@ -229,6 +239,15 @@ for number in 1...25 {
 expect("\(log.requests.count) \(log.pages.count)", "20 20")
 expect(log.requests[0].contains("/courses/25 ") && log.requests[19].contains("/courses/6 ") ? "yes" : "no", "yes")
 expect(report(String(repeating: "👨‍👩‍👧", count: 9000)).utf8.count <= 20_000 ? "yes" : "no", "yes")
+
+// Nothing of the former person stays, also not an answer that comes later.
+let beforeChange = Date()
+log.clear()
+expect("\(log.requests.count) \(log.pages.count) \(log.lastRoute ?? "none")", "0 0 none")
+send("https://school.test:8443/api/v1/courses/12", sentAt: beforeChange)
+expect("\(log.requests.count)", "0")
+send("https://school.test:8443/api/v1/courses/12")
+expect("\(log.requests.count)", "1")
 #endif
 
 if faults > 0 {

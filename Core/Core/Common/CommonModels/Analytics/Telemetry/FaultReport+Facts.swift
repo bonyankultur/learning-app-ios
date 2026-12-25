@@ -36,9 +36,9 @@ extension FaultReport {
     public init(page: UIViewController?, env: AppEnvironment = .shared) {
         let session = env.currentSession
         let context = env.database.viewContext
-        let route = page?.pagesOnScreen
-            .compactMap { $0.openedAddress.map { FaultLog.route($0.path) } }
-            .last { $0 != FaultLog.sideMenu } ?? FaultLog.shared.lastRoute
+        let place = Self.place(of: page) ?? FaultLog.shared.lastRoute.map {
+            (route: $0, text: FaultLog.text(route: $0, tabName: FaultLog.shared.tabName(route: $0)))
+        }
 
         // Canvas also has a login name, but for a school with its own login server that is only a long number.
         personName = session?.userName
@@ -48,7 +48,7 @@ extension FaultReport {
             "Person: \(personName ?? "nobody"), " + (session?.isChildView == true
                 ? "opened by \(session?.original()?.userName ?? "a parent")"
                 : env.app?.rawValue ?? "no role"),
-            "Page: \(route ?? "not known")\(Self.numbers(of: route, in: context))"
+            "Page: \(place?.text ?? "not known")\(Self.numbers(of: place?.route, in: context))"
         ]
         requests = FaultLog.shared.requests
         pages = FaultLog.shared.pages
@@ -72,6 +72,21 @@ extension FaultReport {
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { finish(.waits) }
     }
 
+    /// The innermost page that knows its address. The first page of a tab has none, so there the tab gives it.
+    private static func place(of page: UIViewController?) -> (route: String, text: String)? {
+        let pages = page?.pagesOnScreen ?? []
+        if pages.contains(where: { $0.openedAddress?.path == FaultLog.sideMenu }) {
+            return place(of: page?.presentingViewController)
+        }
+        return pages.compactMap { page -> (route: String, text: String)? in
+            if let address = page.openedAddress {
+                let route = FaultLog.pageRoute(address.path)
+                return (route: route, text: route)
+            }
+            return page.faultLogTab.map { (route: $0.route, text: FaultLog.text(route: $0.route, tabName: $0.name)) }
+        }.last
+    }
+
     /// The numbers of the course and of its class. The names are not necessary to find them.
     private static func numbers(of route: String?, in context: NSManagedObjectContext) -> String {
         guard let parts = route?.split(separator: "/"), parts.count > 1, parts[0] == "courses" else { return "" }
@@ -86,6 +101,25 @@ extension FaultReport {
             homeroomID = courses.first { $0.id == courseID }?.homeroom(in: courses)?.id
         }
         return ", kurs \(courseID), class \(homeroomID ?? "not known")"
+    }
+}
+
+extension UIViewController {
+
+    /// The app's own address and the name on the bar, if this page is a tab of a pupil, a teacher or a parent.
+    var faultLogTab: (route: String, name: String?)? {
+        let routes = [
+            "TabBar.dashboardTab": "/",
+            "TabBar.coursesTab": "/",
+            "TabBar.calendarTab": "/calendar",
+            "TabBar.todoTab": "/to-do",
+            "TabBar.notificationsTab": "/notifications",
+            "TabBar.alertsTab": "/alerts",
+            "TabBar.inboxTab": "/conversations"
+        ]
+        return tabBarItem.accessibilityIdentifier
+            .flatMap { routes[$0] }
+            .map { (route: $0, name: tabBarItem.title) }
     }
 }
 
