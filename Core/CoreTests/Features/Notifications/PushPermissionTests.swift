@@ -147,6 +147,7 @@ final class PushPermissionTests: CoreTestCase {
         testee.show(.start(.teacher), to: currentSession)
 
         XCTAssertEqual(page.presentedViewController is UIAlertController, true)
+        testee.askSystem()
         page.dismiss(animated: false)
     }
 
@@ -169,11 +170,42 @@ final class PushPermissionTests: CoreTestCase {
         // THEN
         XCTAssertEqual(page.presentedViewController is UIAlertController, true)
 
-        // WHEN the question is closed
+        // WHEN the person has pressed the button
+        testee.askSystem()
         page.dismiss(animated: false)
         waitForTries()
         // THEN
         XCTAssertNil(page.presentedViewController)
+    }
+
+    func test_show_whenAnotherPageClosesTheQuestion_shouldAskAgain() {
+        let page = showPage(UIViewController())
+        testee.show(.start(.teacher), to: currentSession)
+        waitForTries()
+        let question = page.presentedViewController
+        XCTAssertEqual(question is UIAlertController, true)
+
+        page.dismiss(animated: false)
+        waitUntil(5) { page.presentedViewController is UIAlertController }
+
+        XCTAssertEqual(page.presentedViewController is UIAlertController, true)
+        XCTAssertNotEqual(page.presentedViewController, question)
+        testee.askSystem()
+        page.dismiss(animated: false)
+    }
+
+    func test_show_whenPageRefusesTheQuestion_shouldTryAgain() {
+        let page = RefusingPage()
+        showPage(page)
+
+        testee.show(.start(.teacher), to: currentSession)
+        XCTAssertNil(page.presentedViewController)
+
+        page.isRefusing = false
+        waitUntil(5) { page.presentedViewController is UIAlertController }
+        XCTAssertEqual(page.presentedViewController is UIAlertController, true)
+        testee.askSystem()
+        page.dismiss(animated: false)
     }
 
     func test_show_whenPersonLogsOutWhileSheetIsOpen_shouldGiveUp() {
@@ -260,6 +292,17 @@ final class PushPermissionTests: CoreTestCase {
         wait(for: [tries], timeout: 2)
     }
 
+    /// iOS does this without an error, for example while another page comes or goes.
+    private final class RefusingPage: UIViewController {
+        var isRefusing = true
+
+        override func present(_ page: UIViewController, animated: Bool, completion: (() -> Void)? = nil) {
+            guard !isRefusing else { return }
+            super.present(page, animated: animated, completion: completion)
+        }
+    }
+
+    @discardableResult
     private func showPage(_ page: UIViewController) -> UIViewController {
         window.rootViewController = page
         window.layoutIfNeeded()

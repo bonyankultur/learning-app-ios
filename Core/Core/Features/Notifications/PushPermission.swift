@@ -40,6 +40,8 @@ public final class PushPermission {
     private let defaults: UserDefaults
     private let retryInterval: TimeInterval
     private var nextTry: DispatchWorkItem?
+    /// iOS asks now or has asked. Until the person answers it, iOS still says that nobody was asked.
+    private var isAnswered = false
     private var handInObserver: NSObjectProtocol?
     private var register: () -> Void = {}
 
@@ -100,13 +102,15 @@ public final class PushPermission {
     func show(_ moment: Moment, to session: LoginSession) {
         // A question that already waits is replaced, so that the person is not asked twice.
         nextTry?.cancel()
-        guard let text = moment.text, isStillThere(session) else { return }
-        guard let page = freePage else {
-            let nextTry = DispatchWorkItem { [weak self] in self?.check(moment, for: session) }
-            self.nextTry = nextTry
-            DispatchQueue.main.asyncAfter(deadline: .now() + retryInterval, execute: nextTry)
-            return
-        }
+        guard !isAnswered, let text = moment.text, isStillThere(session) else { return }
+
+        // It looks again also when the question is on the screen. iOS can refuse a message without a word, for example while the
+        // pages change after a login, and another page can close it. Only the button ends this.
+        let nextTry = DispatchWorkItem { [weak self] in self?.check(moment, for: session) }
+        self.nextTry = nextTry
+        DispatchQueue.main.asyncAfter(deadline: .now() + retryInterval, execute: nextTry)
+
+        guard let page = freePage else { return }
         let alert = UIAlertController(title: text.title, message: text.message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "Continue", bundle: .core), style: .default) { [weak self] _ in
             self?.askSystem()
@@ -116,8 +120,8 @@ public final class PushPermission {
 
     private var freePage: UIViewController? {
         guard let page = AppEnvironment.shared.window?.rootViewController, !(page is LoadingViewController) else { return nil }
-        // A page inside can also be the one that has opened the sheet.
-        return page.pagesOnScreen.allSatisfy { $0.presentedViewController == nil } ? page : nil
+        // A page inside can also be the one that has opened the sheet. While a sheet still closes, it can take the question with it.
+        return page.pagesOnScreen.allSatisfy { $0.presentedViewController == nil && $0.transitionCoordinator == nil } ? page : nil
     }
 
     /// The person can log out or change user while the question waits. The words are for that person only.
@@ -127,7 +131,7 @@ public final class PushPermission {
     }
 
     func askSystem() {
-        // Until the person answers iOS, a waiting question would still think that nobody has asked.
+        isAnswered = true
         nextTry?.cancel()
         notificationCenter.requestAuthorization(options: [.badge, .sound, .alert]) { [register] granted, _ in
             guard granted else { return }
