@@ -1,7 +1,7 @@
 # Proves that the Student app compiles for a real iPhone. It gives no app back.
 #
-# The app holds a closed package that may not be passed on, and everybody can download what a public
-# repository stores. So the app, the packages and the compile results stay on the Mac of the run.
+# Everybody can download what a public repository stores, and this check needs only its log. So the app,
+# the packages and the compile results stay on the Mac of the run.
 name: iPhone build, compile check
 
 # Started by hand only, because a build takes a long time.
@@ -93,7 +93,7 @@ jobs:
           sysctl vm.swapusage
           sed -n '/Build Timing Summary/,$p' "$RUNNER_TEMP/output/build.log" 2>/dev/null || true
 
-      # Only the log leaves this Mac. The app holds a closed package without a licence, so nobody may get it from here.
+      # Only the log leaves this Mac.
       - name: Keep the build log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

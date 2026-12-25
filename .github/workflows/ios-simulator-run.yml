@@ -312,7 +312,8 @@ jobs:
           find ~/Library/Logs/DiagnosticReports -name 'Student*' \
             -exec cp {} "$RUNNER_TEMP/output/" \; || true
 
-      # The app holds a closed package that may not be passed on, and everybody can download the result of a run.
+      # Everybody can download the result of a run, and it is for pictures and logs only. The step comes from the time when the
+      # app held a closed PDF package. That package is gone.
       - name: Refuse to pass on an app
         if: always()
         run: |
