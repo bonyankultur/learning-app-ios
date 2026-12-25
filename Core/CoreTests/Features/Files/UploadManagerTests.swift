@@ -514,6 +514,33 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual((context.fetch() as [File]).filter { $0.batchID == "assignment-2" }, [])
     }
 
+    func testCleanupWhenAssignmentIsOpenAgainShouldLetThePersonTryAgain() throws {
+        let assignment = Assignment.save(.make(id: ID("2")), in: context, updateSubmission: false, updateScoreStatistics: false)
+        let file = try makeUploadedFile(of: currentSession)
+        file.taskID = nil
+        file.uploadError = KeptReason.closedAssignment.text
+
+        // WHEN it is still closed
+        assignment.lockAt = Clock.now - 60
+        try context.save()
+        manager.cleanupDanglingFiles(assignment: assignment)
+        // THEN
+        XCTAssertEqual(file.uploadError, KeptReason.closedAssignment.text)
+
+        // WHEN the teacher gives more time
+        assignment.lockAt = Clock.now + 60
+        manager.cleanupDanglingFiles(assignment: assignment)
+        // THEN
+        XCTAssertEqual(file.uploadError, "The submission did not arrive. The file is still here.")
+        XCTAssertEqual(file.id, "1")
+
+        // WHEN there are more attempts
+        file.uploadError = KeptReason.noAttemptsLeft.text
+        manager.cleanupDanglingFiles(assignment: assignment)
+        // THEN
+        XCTAssertEqual(file.uploadError, "The submission did not arrive. The file is still here.")
+    }
+
     func testCleanupWhenAnotherFileIsOnItsWayShouldChangeNothing() throws {
         let assignment = Assignment.save(.make(id: ID("2")), in: context, updateSubmission: false, updateScoreStatistics: false)
         let readyFile = try makeUploadedFile(of: currentSession)
