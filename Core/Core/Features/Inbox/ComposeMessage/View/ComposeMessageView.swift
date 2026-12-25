@@ -148,7 +148,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
 
     /// The only button to send. It stays in the bar, because the keyboard and a long page push everything else off the screen.
     private var sendButton: some View {
-        Group {
+        SwiftUI.Group {
             if #available(iOS 26, *) {
                 Button {
                     model.didTapSend.accept(controller)
