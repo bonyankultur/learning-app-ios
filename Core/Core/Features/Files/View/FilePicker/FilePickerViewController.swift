@@ -362,7 +362,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(submitAllAgainTitle, style: .default) { [weak self] _ in
             guard let self else { return }
-            nextAttempt() == .notPossible ? update() : sendAgain()
+            if nextAttempt() == .notPossible { update() } else { sendAgain() }
         })
         env.router.show(alert, from: self, options: .modal())
     }
