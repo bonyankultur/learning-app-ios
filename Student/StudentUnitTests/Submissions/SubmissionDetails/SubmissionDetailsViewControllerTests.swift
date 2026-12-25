@@ -36,6 +36,13 @@ class SubmissionDetailsViewControllerTests: StudentTestCase {
         XCTAssertEqual(controller.drawer?.height, controller.drawer?.maxDrawerHeight)
     }
 
+    func test_fixedBottomBar_shouldBeTheEdgeOfTheDrawer() {
+        controller.view.layoutIfNeeded()
+
+        XCTAssertNotNil(controller.fixedBottomBar)
+        XCTAssertEqual(controller.fixedBottomBar, controller.drawer?.drawerControls)
+    }
+
     func testSelectsReceivedAttempt() {
         // GIVEN
         Assignment.make()

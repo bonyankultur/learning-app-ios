@@ -47,25 +47,20 @@ open class ScreenViewTrackerViewController: UIViewController {
         tracker?.stopTrackingTimeOnViewController()
     }
 
-    // All pages with a fixed bar have this base class, so they need no calls of their own when they come, go or change size.
+    // The round button of a child's view must know when a page comes, goes or changes size.
 
     override open func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        fixedBottomBarDidChange()
+        ActAsUserWindow.fixedBottomBarDidChange()
     }
 
     override open func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        fixedBottomBarDidChange()
+        ActAsUserWindow.fixedBottomBarDidChange()
     }
 
     override open func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        fixedBottomBarDidChange()
-    }
-
-    private func fixedBottomBarDidChange() {
-        guard self is FixedBottomBarPage else { return }
         ActAsUserWindow.fixedBottomBarDidChange()
     }
 }

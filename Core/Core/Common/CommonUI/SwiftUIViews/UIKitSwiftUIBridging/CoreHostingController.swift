@@ -100,6 +100,7 @@ public class CoreHostingController<Content: View>: UIHostingController<CoreHosti
         super.viewDidAppear(animated)
         didAppearSubject.send()
         visibilityObservation.viewDidAppear()
+        ActAsUserWindow.fixedBottomBarDidChange()
     }
 
     public override func viewDidDisappear(_ animated: Bool) {

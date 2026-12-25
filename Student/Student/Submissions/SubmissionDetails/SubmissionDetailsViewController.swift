@@ -213,3 +213,8 @@ class SubmissionDetailsViewController: ScreenViewTrackableViewController, Submis
         UIAccessibility.post(notification: .screenChanged, argument: drawerContentViewController)
     }
 }
+
+extension SubmissionDetailsViewController: FixedBottomBarPage {
+    /// The upper edge of the drawer with its tabs. It moves up when the drawer opens.
+    var fixedBottomBar: UIView? { drawer?.drawerControls }
+}

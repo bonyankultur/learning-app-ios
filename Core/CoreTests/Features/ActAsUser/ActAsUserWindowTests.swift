@@ -98,6 +98,12 @@ final class ActAsUserWindowTests: CoreTestCase {
         XCTAssertEqual(buttonFrame.maxY, testee.bounds.height - 10)
     }
 
+    func test_button_whenDrawerIsOpenToTheTop_shouldStayAtTheBottom() {
+        show(BarPage(barTop: 40))
+
+        XCTAssertEqual(buttonFrame.maxY, testee.bounds.height - 10)
+    }
+
     // MARK: - Look of the button
 
     func test_button_shouldShowOnlyItsOwnRing() {
@@ -109,6 +115,63 @@ final class ActAsUserWindowTests: CoreTestCase {
 
     // MARK: - Room below the last row
 
+    func test_room_whenButtonStandsOnPage_shouldEndPageAboveIt() {
+        let page = UIViewController()
+        show(UINavigationController(rootViewController: page))
+
+        XCTAssertEqual(endOfPage(page), buttonFrame.minY - 8, accuracy: 1)
+    }
+
+    func test_room_whenPageLiesAboveBarOfAnother() {
+        let outer = BarPage(barTop: testData.barTop)
+        let inner = UIViewController()
+        outer.loadViewIfNeeded()
+        outer.embed(inner, in: outer.view)
+        show(outer)
+
+        XCTAssertGreaterThan(inner.additionalSafeAreaInsets.bottom, testData.gapAndButton)
+        // The bar itself must not move.
+        XCTAssertEqual(outer.additionalSafeAreaInsets.bottom, 0)
+    }
+
+    func test_room_whenPageStandsInRowsOfAnother_shouldGoToTheOuterOne() {
+        let outer = UIViewController()
+        let row = UIViewController()
+        let scrollView = UIScrollView(frame: testee.bounds)
+        outer.view.addSubview(scrollView)
+        outer.embed(row, in: scrollView)
+        show(outer)
+
+        XCTAssertGreaterThan(outer.additionalSafeAreaInsets.bottom, 0)
+        XCTAssertEqual(row.additionalSafeAreaInsets.bottom, 0)
+    }
+
+    func test_room_whenPageGetsItsInnerPageLater_shouldGoToTheInnerOne() {
+        let outer = UIViewController()
+        show(outer)
+        XCTAssertGreaterThan(outer.additionalSafeAreaInsets.bottom, 0)
+
+        let inner = BarPage(barTop: testData.barTop)
+        outer.embed(inner, in: outer.view)
+        ActAsUserWindow.fixedBottomBarDidChange()
+        testee.layoutIfNeeded()
+
+        // The bar of the inner page must not stand higher because of the room.
+        XCTAssertEqual(outer.additionalSafeAreaInsets.bottom, 0)
+        XCTAssertEqual(inner.additionalSafeAreaInsets.bottom, 0)
+    }
+
+    func test_room_whenPageIsAwayFromTheButton_shouldBeZero() {
+        let outer = UIViewController()
+        let upper = UIViewController()
+        outer.addChild(upper)
+        outer.view.addSubview(upper.view)
+        upper.view.frame = CGRect(x: 0, y: 0, width: 400, height: 300)
+        show(outer)
+
+        XCTAssertEqual(upper.additionalSafeAreaInsets.bottom, 0)
+    }
+
     func test_roomForButton_shouldBeThereOnlyInTheViewOfAnotherPerson() {
         XCTAssertGreaterThan(ActAsUserWindow.roomForButton, testData.gapAndButton)
 
@@ -119,6 +182,10 @@ final class ActAsUserWindowTests: CoreTestCase {
     // MARK: - Private helpers
 
     private var buttonFrame: CGRect { testee.overlay.buttonContainer.frame }
+
+    private func endOfPage(_ page: UIViewController) -> CGFloat {
+        page.view.convert(page.view.bounds, to: testee).maxY - page.view.safeAreaInsets.bottom
+    }
 
     private func show(_ page: UIViewController) {
         testee.rootViewController = page

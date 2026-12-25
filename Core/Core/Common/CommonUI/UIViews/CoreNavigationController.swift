@@ -62,6 +62,12 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
         self.interactivePopGestureRecognizer?.delegate = self
     }
 
+    open override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Also for pages that do not tell it themselves.
+        ActAsUserWindow.fixedBottomBarDidChange()
+    }
+
     open override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         visibilityObservation.viewDidAppear()

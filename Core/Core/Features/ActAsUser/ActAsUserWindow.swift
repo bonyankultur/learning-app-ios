@@ -62,13 +62,14 @@ public class ActAsUserWindow: UIWindow {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// The window does not notice it when a bar inside a page comes, goes or moves, so the page tells it.
+    /// The window does not notice it when a page or a bar in it comes, goes or moves, so the page tells it.
     public static func fixedBottomBarDidChange() {
         guard let window = AppEnvironment.shared.window as? ActAsUserWindow, window.isActing else { return }
         window.overlay.setNeedsLayout()
     }
 
-    /// What a page with a fixed bar adds below its last row, so that the row can scroll free of the round button.
+    /// What a page with its own fixed bar adds below its last row, so that the row can scroll free of the round button.
+    /// All other pages get their room from the overlay. Here that would lift the bar too.
     public static var roomForButton: CGFloat {
         AppEnvironment.shared.currentSession?.actAsUserID == nil ? 0 : ActAsUserOverlay.roomForButton
     }
@@ -118,10 +119,12 @@ public class ActAsUserWindow: UIWindow {
 class ActAsUserOverlay: UIView {
     private static let buttonSize: CGFloat = 48
     private static let gapAboveBar: CGFloat = 12
+    private static let gapAboveButton: CGFloat = 8
     /// The button and its gap, and some air, because a bar can lie a little over the end of the scrolling part.
     static let roomForButton = gapAboveBar + buttonSize + 20
 
     weak var loginDelegate: LoginDelegate?
+    private let pagesWithRoom = NSHashTable<UIViewController>.weakObjects()
 
     convenience init(frame: CGRect, loginDelegate: LoginDelegate?) {
         self.init(frame: frame)
@@ -183,7 +186,37 @@ class ActAsUserOverlay: UIView {
         let toolbar: UIView? = navigation?.isToolbarHidden == false ? navigation?.toolbar : nil
         let fixedBar = (page as? FixedBottomBarPage)?.fixedBottomBar ?? toolbar
         guard let bar = fixedBar, bar.window != nil, !bar.isHidden, bar.alpha > 0, bar.bounds.height > 0 else { return nil }
-        return bar.convert(bar.bounds, to: self).minY
+        let top = bar.convert(bar.bounds, to: self).minY
+        // A drawer can be open up to the title. Then no place is left above it, and the button stays at the bottom.
+        let topOfPage = page.view.convert(page.view.bounds, to: self).minY + page.view.safeAreaInsets.top
+        return top - Self.gapAboveBar - Self.buttonSize >= topOfPage ? top : nil
+    }
+
+    /// Moves the end of each page up by the place that the button takes, so that the last row can scroll free of it.
+    private func makeRoom(for button: CGRect, above topOfFixedBars: CGFloat?) {
+        let pages = (topPage?.pagesOnScreen ?? []).filter { !$0.isPartOfScrollingPage }
+        for page in pages {
+            // Only the innermost page gets room. A page can also get its inner page later, and then it gives its room back.
+            guard !(page is FixedBottomBarPage), !pages.contains(where: { $0.parent === page }) else {
+                if pagesWithRoom.contains(page) {
+                    pagesWithRoom.remove(page)
+                    page.additionalSafeAreaInsets.bottom = 0
+                    setNeedsLayout()
+                }
+                continue
+            }
+            var room: CGFloat = 0
+            let frame = page.view.convert(page.view.bounds, to: self)
+            if frame.intersects(button), let outside = page.parent?.view ?? window {
+                let safeEnd = outside.convert(outside.bounds, to: self).maxY - outside.safeAreaInsets.bottom
+                room = max(0, min(frame.maxY, safeEnd, topOfFixedBars ?? .infinity) - button.minY + Self.gapAboveButton)
+            }
+            // Each change lays the page out again, and that comes back here.
+            if abs(page.additionalSafeAreaInsets.bottom - room) > 0.5 {
+                page.additionalSafeAreaInsets.bottom = room
+                pagesWithRoom.add(page)
+            }
+        }
     }
 
     override func layoutSubviews() {
@@ -196,6 +229,7 @@ class ActAsUserOverlay: UIView {
         let previousY = frame.origin.y
         frame.origin.x = bounds.width - frame.width - 10
         frame.origin.y = bounds.height - frame.height - bottomMargin
+        let topOfFixedBars = self.topOfFixedBars
         if let topOfFixedBars {
             frame.origin.y = min(frame.origin.y, topOfFixedBars - Self.gapAboveBar - frame.height)
         }
@@ -206,6 +240,7 @@ class ActAsUserOverlay: UIView {
         } else {
             buttonContainer.frame = frame
         }
+        makeRoom(for: frame, above: topOfFixedBars)
     }
 
     @objc func stopActing() {
@@ -267,6 +302,24 @@ private extension UIViewController {
             break
         }
 
+        return false
+    }
+}
+
+private extension UIViewController {
+
+    /// A page that stands in the rows of another page scrolls away with them, and needs no room of its own.
+    var isPartOfScrollingPage: Bool {
+        guard let parent else { return false }
+        if parent.isPartOfScrollingPage { return true }
+        // This one scrolls only from page to page.
+        if parent is PagesViewController { return false }
+        var outside = view.superview
+        while let current = outside {
+            if current is UIScrollView { return true }
+            if current === parent.view { return false }
+            outside = current.superview
+        }
         return false
     }
 }
