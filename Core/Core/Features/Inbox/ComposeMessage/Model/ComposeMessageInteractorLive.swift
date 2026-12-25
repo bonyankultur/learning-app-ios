@@ -48,7 +48,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         restrictForFolderPath: Bool = false,
         uploadManager: UploadManager,
         scheduler: AnySchedulerOf<DispatchQueue> = .main,
-        publisherProvider: URLSessionDataTaskPublisherProvider = URLSessionDataTaskPublisherProviderLive()
+        publisherProvider: URLSessionDataTaskPublisherProvider = URLSessionDataTaskPublisherProviderLive(isErrorPageRefused: true)
     ) {
         self.env = env
         self.uploadManager = uploadManager
@@ -80,25 +80,16 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         return nil
     }
 
+    /// The person sees the file at once, and the message waits for it. The server must first name the folder, and it can need a copy.
     public func addFile(file: File) {
-        getFolderByPath()
-            .sink(receiveCompletion: { _ in}, receiveValue: { [weak self] uploadFolder in
-                guard let self else { return }
-                file.taskID = "localProcess"
-                var newValues = alreadyUploadedFiles.value
-                newValues.append(file)
-                alreadyUploadedFiles.send(newValues)
-                if restrictForFolderPath && file.folderID != uploadFolder.id {
-                    duplicateFileToUploadFolder(file: file)
-                } else {
-                    file.taskID = nil
-                }
-            })
-            .store(in: &subscriptions)
+        guard !isFromCanvas(file) else { return }
+        alreadyUploadedFiles.send(alreadyUploadedFiles.value + [file])
+        copyToMessageFolder(file)
     }
 
     public func retry(file: File) {
         guard file.uploadError != nil else { return }
+        if isFromCanvas(file) { return copyToMessageFolder(file) }
         uploadManager.upload(file: file, to: .myFiles, folderPath: uploadFolderPath)
     }
 
@@ -112,7 +103,8 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
     }
 
     public func removeFile(file: File) {
-        if alreadyUploadedFiles.value.contains(file) {
+        if isFromCanvas(file) {
+            forgetCopying(file)
             let newValues = alreadyUploadedFiles.value.filter { $0 != file }
             alreadyUploadedFiles.send(newValues)
         } else {
@@ -246,23 +238,69 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             .eraseToAnyPublisher()
     }
 
-    private func duplicateFileToUploadFolder(file: File) {
-        guard let fileId = file.id else { return }
+    // MARK: Files that the person already has in Canvas
 
-        getOnlineFileURL(fileId: fileId)
-            .map { [weak self] url in
-                guard let self, let url else { return }
-                _ = try? self.uploadManager.add(url: url, batchID: self.batchId)
-                let newValues = alreadyUploadedFiles.value.filter { $0 != file }
-                alreadyUploadedFiles.send(newValues)
-                uploadFiles()
+    func isFromCanvas(_ file: File) -> Bool {
+        alreadyUploadedFiles.value.contains(file)
+    }
+
+    /// A message can only have files of one folder in Canvas. Until the server has the copy there, the file is not ready to be sent.
+    private func copyToMessageFolder(_ file: File) {
+        guard let fileID = file.id else { return }
+        let folderID = file.folderID
+        let name = file.nameForCopy
+        file.taskID = "localProcess"
+        file.uploadError = nil
+        showChange()
+
+        getFolderByPath()
+            .flatMap { [weak self] folder -> AnyPublisher<URL?, Error> in
+                guard let self, restrictForFolderPath, folderID != folder.id else {
+                    return Just<URL?>(nil).setFailureType(to: Error.self).eraseToAnyPublisher()
+                }
+                return download(fileID: fileID, name: name).map { Optional($0) }.eraseToAnyPublisher()
             }
-            .sink()
+            .receive(on: scheduler)
+            .sink(
+                receiveCompletion: { [weak self] completion in
+                    if case .failure = completion { self?.didFailToCopy(file) }
+                },
+                receiveValue: { [weak self] url in
+                    // The upload has a copy of its own.
+                    defer { if let url { Self.removeDownload(url) } }
+                    // The person can have taken the file away in the meantime.
+                    guard let self, isFromCanvas(file) else { return }
+                    guard let url else {
+                        forgetCopying(file)
+                        return showChange()
+                    }
+                    guard addFile(url: url) != nil else { return didFailToCopy(file) }
+                    removeFile(file: file)
+                }
+            )
             .store(in: &subscriptions)
     }
 
-    private func getOnlineFileURL(fileId: String) -> AnyPublisher<URL?, Error> {
-        ReactiveStore(useCase: GetFile(context: .currentUser, fileID: fileId), environment: env)
+    private func didFailToCopy(_ file: File) {
+        guard isFromCanvas(file) else { return }
+        file.taskID = nil
+        file.uploadError = String(localized: "Failed to upload", bundle: .core)
+        showChange()
+    }
+
+    /// The file is the one of the person's own list, and that list must not show the state of this page.
+    private func forgetCopying(_ file: File) {
+        file.taskID = nil
+        file.uploadError = nil
+    }
+
+    private func showChange() {
+        alreadyUploadedFiles.send(alreadyUploadedFiles.value)
+    }
+
+    /// - returns: The file under its own name, in a folder that only this download has. See `removeDownload`.
+    private func download(fileID: String, name: String) -> AnyPublisher<URL, Error> {
+        ReactiveStore(useCase: GetFile(context: .currentUser, fileID: fileID), environment: env)
             .getEntities()
             .map { files in
                 return files.first?.url
@@ -278,15 +316,28 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
                     return Fail(error: NSError.instructureError("Failed to duplicate file")).eraseToAnyPublisher()
                 }
             }
-            .map { (localURL: URL, fileName: String) in
-                var modifiedURL = localURL
-                modifiedURL.deleteLastPathComponent()
-                modifiedURL = modifiedURL.appendingPathComponent(fileName)
-                try? FileManager.default.moveItem(atPath: localURL.path, toPath: modifiedURL.path)
-                return modifiedURL
-            }
-            .receive(on: scheduler)
+            .tryMap { (tempURL: URL, _: String) in try Self.moveToOwnFolder(tempURL, name: name) }
             .eraseToAnyPublisher()
+    }
+
+    /// Two files can have the same name, also those of two people on one phone. In one folder for all, the message got the older file.
+    private static func moveToOwnFolder(_ tempURL: URL, name: String) throws -> URL {
+        let url = URL.Directories.temporary
+            .appendingPathComponent("message-file-" + UUID.string, isDirectory: true)
+            .appendingPathComponent(name, isDirectory: false)
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: tempURL, to: url)
+            return url
+        } catch {
+            removeDownload(url)
+            try? FileManager.default.removeItem(at: tempURL)
+            throw error
+        }
+    }
+
+    private static func removeDownload(_ url: URL) {
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
     private func getFolderByPath() -> AnyPublisher<Folder, Error> {
@@ -295,9 +346,21 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             environment: env
         )
         .getEntities()
-        .compactMap { folders in
-            return folders.first
+        .tryMap { folders in
+            // Without an answer the file would stay "on its way" for ever.
+            guard let folder = folders.first else { throw NSError.internalError() }
+            return folder
         }
         .eraseToAnyPublisher()
+    }
+}
+
+private extension File {
+
+    /// The name that the person knows. A name in Canvas can have no ending, and it can have a sign that is not possible in a path.
+    var nameForCopy: String {
+        let name = shownName.replacingOccurrences(of: "/", with: "_")
+        let ending = (filename as NSString).pathExtension
+        return (name as NSString).pathExtension.isEmpty && !ending.isEmpty ? "\(name).\(ending)" : name
     }
 }

@@ -46,7 +46,7 @@ final class ComposeMessageViewModel: ObservableObject {
     public var sendButtonActive: Bool {
         !recipients.isEmpty
         && (hasText || !attachments.isEmpty || isForward)
-        && attachments.allSatisfy { $0.isUploaded }
+        && attachments.allSatisfy(\.isReadyToSend)
     }
     /// The forwarded message is the reason to write, so it needs no text of the person. A reply includes messages too, but it needs one.
     private var isForward: Bool {
