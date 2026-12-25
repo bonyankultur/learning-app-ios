@@ -64,14 +64,22 @@ class CourseDetailsViewControllerTests: ParentTestCase {
         XCTAssert(router.presented is CoreHostingController<ComposeMessageView>)
     }
 
-    func test_title_shouldNotBeWhiteOnTheWhiteBar() throws {
-        guard #available(iOS 26, *) else { throw XCTSkip("The bars have a colour before iOS 26.") }
+    func test_title_shouldHaveWidthWhenTheCourseIsThere() {
         api.mock(GetCourseRequest(courseID: courseID), value: .make(name: "name 1"))
 
         render()
 
         XCTAssertEqual(vc.navigationItem.titleView, vc.titleSubtitleView)
         XCTAssertEqual(vc.titleSubtitleView.title, "name 1")
+        XCTAssertGreaterThan(vc.titleSubtitleView.frame.width, 0)
+    }
+
+    func test_title_shouldNotBeWhiteOnTheWhiteBar() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("The bars have a colour before iOS 26.") }
+        api.mock(GetCourseRequest(courseID: courseID), value: .make(name: "name 1"))
+
+        render()
+
         let light = UITraitCollection(userInterfaceStyle: .light)
         XCTAssertEqual(
             vc.titleSubtitleView.titleLabel.textColor.resolvedColor(with: light).hexString,

@@ -55,7 +55,6 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
-        navigationItem.titleView = titleSubtitleView
         webViewContainer.addSubview(webView)
         webView.pinWithThemeSwitchButton(inside: webViewContainer)
         webView.autoresizesHeight = true
@@ -99,7 +98,7 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
 
     func updateNavBar() {
         title = course.first?.nameWithClass
-        titleSubtitleView.title = title
+        titleSubtitleView.show(title: title, in: navigationItem)
     }
 
     func update() {

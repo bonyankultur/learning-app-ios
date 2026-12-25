@@ -94,8 +94,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
         title = String(localized: "Assignment Details", bundle: .parent)
-        titleSubtitleView.title = title
-        navigationItem.titleView = titleSubtitleView
+        titleSubtitleView.show(title: title, in: navigationItem)
         webViewContainer.addSubview(webView)
         webView.pinWithThemeSwitchButton(inside: webViewContainer)
         webView.autoresizesHeight = true
@@ -216,8 +215,7 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
         let submission = submissions.first(where: { $0.userID == globalUserID })
         let status = submission?.status ?? .notSubmitted
         title = course.first?.nameWithClass ?? String(localized: "Assignment Details", bundle: .parent)
-        titleSubtitleView.title = title
-        titleSubtitleView.subtitle = student.first?.displayName
+        titleSubtitleView.show(title: title, subtitle: student.first?.displayName, in: navigationItem)
 
         titleLabel.text = assignment.name
         pointsLabel.text = {
