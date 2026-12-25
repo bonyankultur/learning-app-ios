@@ -29,6 +29,8 @@ class AddressbookRoleViewModel: ObservableObject {
     @Published public private(set) var roles: [String] = []
     @Published public private(set) var roleRecipients: [String: [Recipient]] = [:]
     @Published public private(set) var canSelectAllRecipient = false
+    /// Those that fit to the search.
+    @Published private(set) var groups: [Recipient] = []
 
     public var isRolesViewVisible: Bool {
         searchText.value.isEmpty && !roles.isEmpty && !teachersOnly
@@ -44,10 +46,16 @@ class AddressbookRoleViewModel: ObservableObject {
 
     public var listCount: Int {
         if isRolesViewVisible {
-            roles.count + (isAllRecipientButtonVisible ? 1 : 0)
+            roles.count + (isAllRecipientButtonVisible ? 1 : 0) + groups.count
         } else {
-            recipients.count
+            recipients.count + groups.count
         }
+    }
+
+    func countText(of group: Recipient) -> String {
+        group.ids.count == 1
+            ? String(localized: "1 student", bundle: .core)
+            : String(localized: "\(group.ids.count) students", bundle: .core)
     }
 
     public let title = String(localized: "Select Recipients", bundle: .core)
@@ -105,8 +113,8 @@ class AddressbookRoleViewModel: ObservableObject {
             .map { searchRecipients in
                 searchRecipients.map { Recipient(searchRecipient: $0) }
             }
-            .combineLatest(searchText)
-            .map { (recipients, searchText) in
+            .combineLatest(searchText, interactor.groups)
+            .map { (recipients, searchText, groups) in
 
                 let foundResults = recipients.filter { recipient in
                     if searchText.isEmpty {
@@ -118,13 +126,18 @@ class AddressbookRoleViewModel: ObservableObject {
 
                 if searchText.isNotEmpty {
                     let format = String(localized: "d_results_found", bundle: .core)
-                    let message = String.localizedStringWithFormat(format, foundResults.count)
+                    let message = String.localizedStringWithFormat(format, foundResults.count + Self.filter(groups, by: searchText).count)
                     UIAccessibility.announce(message)
                 }
 
                 return foundResults
             }
             .assign(to: &$recipients)
+
+        interactor.groups
+            .combineLatest(searchText)
+            .map { groups, searchText in Self.filter(groups, by: searchText) }
+            .assign(to: &$groups)
 
         interactor.recipients
             .map { recipients -> [String: [Recipient]] in
@@ -151,6 +164,10 @@ class AddressbookRoleViewModel: ObservableObject {
 
         selectedRecipients
             .assign(to: &$selectedRecipients)
+    }
+
+    private static func filter(_ groups: [Recipient], by searchText: String) -> [Recipient] {
+        searchText.isEmpty ? groups : groups.filter { $0.displayName.lowercased().contains(searchText.lowercased()) }
     }
 
     private func setupInputBindings(recipientDidSelect: PassthroughRelay<Recipient>, selectedRecipients: CurrentValueSubject<[Recipient], Never>) {

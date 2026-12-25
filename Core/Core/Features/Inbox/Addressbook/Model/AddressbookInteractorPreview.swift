@@ -27,6 +27,7 @@ class AddressbookInteractorPreview: AddressbookInteractor {
     var state: CurrentValueSubject<StoreState, Never> = .init(.loading)
 
     var recipients: CurrentValueSubject<[SearchRecipient], Never>
+    let groups = CurrentValueSubject<[Recipient], Never>([])
 
     init(env: AppEnvironment) {
         self.recipients = CurrentValueSubject<[SearchRecipient], Never>([

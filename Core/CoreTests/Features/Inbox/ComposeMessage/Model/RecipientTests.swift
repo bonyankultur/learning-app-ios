@@ -71,4 +71,24 @@ class RecipientTests: CoreTestCase {
         XCTAssertEqual(testee.displayName, "Test name")
         XCTAssertEqual(testee.avatarURL, conversationParticipant.avatarURL)
     }
+
+    // MARK: - Groups
+
+    func test_equal_withAGroup_shouldBeTheSameAlsoWithOtherPupils() {
+        let group = Recipient(groupID: "42", name: "group 42", pupilIDs: ["7"])
+
+        XCTAssertEqual(group, Recipient(groupID: "42", name: "group 42", pupilIDs: ["7", "8"]))
+        XCTAssertEqual(Set([group, Recipient(groupID: "42", name: "group 42", pupilIDs: [])]).count, 1)
+        XCTAssertNotEqual(group, Recipient(groupID: "43", name: "group 42", pupilIDs: ["7"]))
+        // A person with the same name
+        XCTAssertNotEqual(group, Recipient(id: "7", name: "group 42", avatarURL: nil))
+    }
+
+    func test_decode_shouldReadADraftFromBeforeTheGroups() throws {
+        let data = Data(#"{"displayName": "name 7", "ids": ["7"]}"#.utf8)
+
+        let testee = try JSONDecoder().decode(Recipient.self, from: data)
+
+        XCTAssertEqual(testee, Recipient(id: "7", name: "name 7", avatarURL: nil))
+    }
 }

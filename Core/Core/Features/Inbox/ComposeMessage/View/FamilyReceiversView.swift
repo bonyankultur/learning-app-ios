@@ -48,6 +48,10 @@ struct FamilyStatusView: View {
                 }
             case .ready:
                 VStack(alignment: .leading, spacing: 4) {
+                    if let text = model.emptyGroupText {
+                        Text(text)
+                            .foregroundStyle(Color.textDanger)
+                    }
                     if let text = model.unreachableText {
                         Text(text)
                             .foregroundStyle(Color.textDanger)

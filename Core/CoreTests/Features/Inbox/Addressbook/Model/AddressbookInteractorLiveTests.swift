@@ -39,6 +39,15 @@ class AddressbookInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.recipients.value.first?.name, "Recipient 1")
     }
 
+    func test_groups_shouldComeOnlyIfThePersonCanChooseThem() {
+        XCTAssertEqual(testee.groups.value, [])
+
+        let group = Recipient(groupID: "7", name: "group 7", pupilIDs: ["2"])
+        testee = AddressbookInteractorLive(env: environment, recipientContext: context, groupInteractor: GroupReceiversInteractorStub(groups: [group]))
+
+        XCTAssertEqual(testee.groups.value, [group])
+    }
+
     private func mockData() {
         let recipient1 = APISearchRecipient.make(
             id: "1",
@@ -65,5 +74,13 @@ class AddressbookInteractorLiveTests: CoreTestCase {
             }
         wait(for: [stateUpdate], timeout: 1)
         subscription.cancel()
+    }
+}
+
+private struct GroupReceiversInteractorStub: GroupReceiversInteractor {
+    let groups: [Recipient]
+
+    func groups(in context: Context?) -> AnyPublisher<[Recipient], Never> {
+        Just(groups).eraseToAnyPublisher()
     }
 }

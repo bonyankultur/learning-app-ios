@@ -70,7 +70,7 @@ final class ComposeMessageViewModel: ObservableObject {
     public var sendButtonActive: Bool {
         !recipients.isEmpty
         // After the first send the receivers are fixed.
-        && (deliveries != nil || families.isReadyToSend)
+        && (deliveries != nil || families.isReadyToSend || families.hasOnlyEmptyGroups)
         // The files of an opened draft are not all in the list yet, and the message must not go out without them.
         && missingFileCount == 0
         && (hasText || !attachments.isEmpty || isForward)
@@ -185,6 +185,10 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The person has pressed the button to send, and the message did not go out.
     @Published private var isHeldForFiles = false
     private var allRecipients = CurrentValueSubject<[Recipient], Never>([])
+    private let groupInteractor: GroupReceiversInteractor
+    /// For the search. They cost some requests, so they come only when the teacher searches.
+    private let groups = CurrentValueSubject<[Recipient], Never>([])
+    private var groupsSubscription: AnyCancellable?
     private var autoTeacherSelect: Bool = false
     private var teachersOfStudentID: String?
     private var autoSelectAllRecipients: Bool = false
@@ -230,6 +234,7 @@ final class ComposeMessageViewModel: ObservableObject {
         sendCenter: FamilySendCenter = .shared,
         timeUntilSlow: TimeInterval = 10,
         familyInteractor: FamilyInteractor? = nil,
+        groupInteractor: GroupReceiversInteractor? = nil,
         playSuccess: @escaping () -> Void = { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     ) {
         self.interactor = interactor
@@ -246,6 +251,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.settingsInteractor = inboxSettingsInteractor
         self.studentAccessInteractor = studentAccessInteractor
         self.familyInteractor = familyInteractor ?? FamilyInteractorLive(env: env)
+        self.groupInteractor = groupInteractor ?? GroupReceiversInteractorLive(env: env)
         self.avPermissionViewModel = .init()
         self.env = env
         let sender = env.sessionOfNewPage
@@ -333,7 +339,21 @@ final class ComposeMessageViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
+    /// An answer stays in its one conversation, and a group has more than one family.
+    private var canChooseGroups: Bool {
+        !isAnswer && !teacherOnly && GuardianRule.includesGuardians(sender: env.app, context: selectedContext?.context)
+    }
+
+    private func loadGroupsForSearch() {
+        guard canChooseGroups, groupsSubscription == nil else { return }
+        groupsSubscription = groupInteractor
+            .groups(in: selectedContext?.context)
+            .sink { [groups] in groups.send($0) }
+    }
+
     private func getRecipients() {
+        groupsSubscription = nil
+        groups.send([])
         recipientInteractor
             .getRecipients(by: selectedContext?.context, qualifier: nil, env: env)
             .map { [selectedRecipients] values in
@@ -376,7 +396,14 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func bindSearchRecipients() {
-        Publishers.CombineLatest($textRecipientSearch.removeDuplicates(), allRecipients)
+        $textRecipientSearch
+            .filter { !$0.isEmpty }
+            .sink { [weak self] _ in self?.loadGroupsForSearch() }
+            .store(in: &subscriptions)
+
+        let people = allRecipients.combineLatest(groups, selectedRecipients)
+            .map { people, groups, selected in groups.filter { !selected.contains($0) } + people }
+        Publishers.CombineLatest($textRecipientSearch.removeDuplicates(), people)
             .filter { (text, recipients) in
                 text.trimmingCharacters(in: .whitespaces).count >= 3 && !recipients.isEmpty
             }
@@ -459,6 +486,7 @@ final class ComposeMessageViewModel: ObservableObject {
         let addressbook = AddressBookAssembly.makeAddressbookRoleViewController(
             recipientContext: context,
             teacherOnly: teacherOnly,
+            canChooseGroups: canChooseGroups,
             didSelectRecipient: didSelectRecipient,
             selectedRecipients: selectedRecipients,
             env: env
@@ -586,7 +614,8 @@ final class ComposeMessageViewModel: ObservableObject {
             .sink { [weak self] recipient in
                 // VoiceOver has its own action for this, which also works on a button that is off.
                 guard let self, !isReadOnly else { return }
-                allRecipients.value.append(recipient)
+                // The groups have a list of their own.
+                if recipient.groupID == nil { allRecipients.value.append(recipient) }
                 selectedRecipients.value.removeAll { $0 == recipient }
                 UIAccessibility.announce(String(localized: "Removed successfully", bundle: .core))
             }
@@ -824,8 +853,28 @@ final class ComposeMessageViewModel: ObservableObject {
         self.viewController = viewController
         hasPressedSend = true
         // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
-        guard deliveries != nil || families.isReadyToSend else { return didFailSendingMessage() }
+        guard deliveries != nil || families.isReadyToSend || families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
         startSending()
+        guard deliveries == nil, families.hasGroups else { return sendWithKnownFiles() }
+        let unreachableText = families.unreachableText
+        families.readAgain { [weak self] in
+            guard let self, isSending else { return }
+            // The text stays, and the line under the receivers says why.
+            if families.isReadyToSend {
+                // A pupil whom nobody can reach has come into the group. The teacher sees it, and the next press sends.
+                guard let newText = families.unreachableText, newText != unreachableText else { return sendWithKnownFiles() }
+                state = .data
+                return UIAccessibility.announce(newText)
+            }
+            guard families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
+            state = .data
+            families.didNotSendToEmptyGroup()
+        }
+        // It ends with the page, as the question about the files does.
+        .store(in: &sending)
+    }
+
+    private func sendWithKnownFiles() {
         let areFilesKnown = filesKnownAt.map { (0..<Self.filesStayKnownFor).contains(Clock.now.timeIntervalSince($0)) } ?? false
         if attachments.isEmpty || areFilesKnown { return sendNow() }
         lookForDeletedFiles { [weak self] areAllThere in

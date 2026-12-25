@@ -19995,6 +19995,16 @@
         }
       }
     },
+    "%lld students" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld elever"
+          }
+        }
+      }
+    },
     "%lld submitted" : {
       "localizations" : {
         "ar" : {
@@ -23062,6 +23072,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "🛠開發人員選單"
+          }
+        }
+      }
+    },
+    "1 student" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 elev"
           }
         }
       }
@@ -370048,6 +370068,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meddelandet skickades inte till alla"
+          }
+        }
+      }
+    },
+    "The message was not sent. There are no students in the group right now." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet skickades inte. Det finns inga elever i gruppen just nu."
           }
         }
       }
