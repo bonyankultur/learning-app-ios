@@ -44,6 +44,8 @@ final class ChildAccessCheckTests: CoreTestCase {
         environment.loginDelegate = delegate
         childSession = currentSession.childView(of: .make(id: "7"))
         environment.currentSession = childSession
+        // The check does not end the view under an open page, and another test can leave one on the shared root view controller.
+        window.rootViewController = UIViewController()
     }
 
     override func tearDown() {

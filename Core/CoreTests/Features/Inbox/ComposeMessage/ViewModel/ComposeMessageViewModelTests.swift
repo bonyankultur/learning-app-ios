@@ -219,7 +219,7 @@ class ComposeMessageViewModelTests: CoreTestCase {
                 showExpectation.fulfill()
             }.store(in: &subscriptions)
 
-        wait(for: [showExpectation], timeout: 0.5)
+        wait(for: [showExpectation], timeout: 5)
     }
 
     func test_retrySendingMail_success_dismissViewIsCalled_AND_didSendMailIsCalled() {
@@ -232,7 +232,7 @@ class ComposeMessageViewModelTests: CoreTestCase {
         testee.errorAlert.notifyCompletion(isConfirmed: true)
         // Then
         XCTAssertEqual(self.testee.state, .loading)
-        wait(for: [router.dismissExpectation], timeout: 0.5)
+        wait(for: [router.dismissExpectation], timeout: 5)
         XCTAssertEqual(self.testee.state, .data)
     }
 

@@ -105,13 +105,15 @@ class SubmissionListInteractorLiveTests: TeacherTestCase {
         var lists: [[Submission]] = []
         interactor.submissions.sink { lists.append($0) }.store(in: &subscriptions)
         // THEN
-        waitUntil(5) { interactor.didFailToLoadSubmissions }
+        waitUntil(5, shouldFail: true) { interactor.didFailToLoadSubmissions }
 
         // WHEN the server answers again
-        api.mock(useCase, value: [.make(id: "s1", user: .make(id: "u1"), user_id: "u1")])
+        api.mock(useCase, value: [
+            .make(assignment_id: TestConstants.assignmentID, id: "s1", submission_history: [], user: .make(id: "u1"), user_id: "u1")
+        ])
         interactor.refresh().sink { }.store(in: &subscriptions)
         // THEN
-        waitUntil(5) { lists.last?.count == 1 }
+        waitUntil(5, shouldFail: true) { lists.last?.count == 1 }
         XCTAssertEqual(interactor.didFailToLoadSubmissions, false)
         XCTAssertEqual(lists.last?.first?.id, "s1")
     }

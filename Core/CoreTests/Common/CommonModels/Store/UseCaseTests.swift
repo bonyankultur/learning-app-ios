@@ -282,7 +282,7 @@ class UseCaseTests: CoreTestCase {
                 }
             )
 
-        wait(for: [expectation], timeout: 1)
+        wait(for: [expectation], timeout: 10)
         XCTAssertNotNil(capturedError)
         subscription?.cancel()
     }

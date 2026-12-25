@@ -67,6 +67,8 @@ class LoginAgainInteractorTests: CoreTestCase {
         let rootViewController = try XCTUnwrap(AppEnvironment.shared.window?.rootViewController)
         let presentedViewController = UIViewController()
         rootViewController.present(presentedViewController, animated: false)
+        // All tests share this root view controller.
+        defer { rootViewController.dismiss(animated: false) }
 
         try testee.loginAgainOnExpiredRefreshToken(
             tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,

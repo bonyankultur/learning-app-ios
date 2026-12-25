@@ -45,7 +45,7 @@ class AnnouncementListViewControllerTests: CoreTestCase {
         api.mock(GetCourse(courseID: "1"), value: .make(enrollments: [
             .make(id: nil, enrollment_state: .active, type: "TeacherEnrollment", user_id: environment.currentSession?.userID ?? "12")
         ]))
-        api.mock(controller.topics, value: [ .make(html_url: URL(string: "/courses/1/announcements/2"), id: "2", title: "some title") ])
+        api.mock(controller.topics, value: [makeTopic(id: "2")])
         controller.view.layoutIfNeeded()
         controller.viewWillAppear(false)
         let firstCell: () -> AnnouncementListCell? = { [controller] in

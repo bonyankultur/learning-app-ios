@@ -29,7 +29,6 @@ class FileDetailsViewControllerTests: CoreTestCase {
     var context = Context(.course, id: "2")
     var controller: FileDetailsViewController!
     var navigation: UINavigationController!
-    var observer: NSObjectProtocol?
     private var studentAccessInteractor: StudentAccessInteractorMock!
     private var testScheduler: AnySchedulerOf<DispatchQueue>!
 
@@ -56,7 +55,9 @@ class FileDetailsViewControllerTests: CoreTestCase {
         if let url = controller.localURL, FileManager.default.fileExists(atPath: url.path) {
             XCTAssertNoThrow(try FileManager.default.removeItem(at: url))
         }
-        observer = nil
+        // The test cases live until all tests have run. A web view of an old page would go on loading and disturb the next ones.
+        controller = nil
+        navigation = nil
     }
 
     func testLayout() {
@@ -175,13 +176,9 @@ class FileDetailsViewControllerTests: CoreTestCase {
 
     func testModel() {
         mock(APIFile.make(filename: "File.usdz", contentType: "model/vnd.usdz+zip", mime_class: "file"))
-        let done = expectation(description: "done")
-        observer = NotificationCenter.default.addObserver(forName: .CompletedModuleItemRequirement, object: nil, queue: nil) { [self] _ in
-            NotificationCenter.default.removeObserver(self.observer!)
-            done.fulfill()
-        }
         controller.view.layoutIfNeeded()
-        wait(for: [done], timeout: 5)
+        // The notice of a finished page does not say which page it was, so the test looks at its own.
+        waitUntil(20, shouldFail: true) { controller.arButton.isHidden == false }
         XCTAssertTrue(controller.spinnerView.isHidden)
         XCTAssertTrue(controller.progressView.isHidden)
         XCTAssertFalse(controller.arButton.isHidden)
