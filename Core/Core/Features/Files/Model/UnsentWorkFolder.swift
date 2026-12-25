@@ -1,0 +1,211 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import CoreData
+import Foundation
+
+/// The place of the work that a person has not sent yet: the copies of the files, and the database that knows whose they are.
+///
+/// It is not in the caches and not in the temporary folder, because the system empties those when the phone is full. It is not in the
+/// backup: a film can be very large, the work of a pupil has no place in the cloud of the family, and the old places were not in the
+/// backup either. The files can be read after the first unlock and not before, as a background upload goes on while the phone is locked.
+struct UnsentWorkFolder {
+    static let shared = UnsentWorkFolder(
+        root: URL.Directories.applicationSupport.appendingPathComponent("UnsentWork", isDirectory: true),
+        oldDatabaseFolder: URL.Directories.caches,
+        oldUploads: URL.Directories.temporary.appendingPathComponent("uploads", isDirectory: true)
+    )
+
+    private static let scheme = "unsent-work"
+    /// All that belongs to the database. The last one holds its larger pictures.
+    private static let databaseParts = ["Database.sqlite", "Database.sqlite-wal", "Database.sqlite-shm", ".Database_SUPPORT"]
+
+    let root: URL
+    let oldDatabaseFolder: URL
+    let oldUploads: URL
+
+    var uploads: URL { root.appendingPathComponent("uploads", isDirectory: true) }
+    var database: URL { databaseFolder.appendingPathComponent(Self.databaseParts[0], isDirectory: false) }
+    private var databaseFolder: URL { root.appendingPathComponent("Database", isDirectory: true) }
+
+    // MARK: - Move from the old places
+
+    /// Moves the database here, one time, before it is opened.
+    ///
+    /// The parts go into a folder with another name first, and this folder gets its right name when it has all of them. So an app that
+    /// ends in the middle goes on at the next start. The parts are never copied, so a full phone is no problem.
+    /// - returns: The old place if the move is not possible. The next start tries again.
+    func prepareDatabase() -> URL {
+        let movingFolder = root.appendingPathComponent("Database.moving", isDirectory: true)
+        if exists(databaseFolder) { return database }
+
+        do {
+            try createRoot()
+            try FileManager.default.createDirectory(at: movingFolder, withIntermediateDirectories: true)
+            for part in Self.databaseParts {
+                try moveIfNeeded(oldDatabaseFolder.appendingPathComponent(part), to: movingFolder.appendingPathComponent(part))
+            }
+            try FileManager.default.moveItem(at: movingFolder, to: databaseFolder)
+            return database
+        } catch {
+            for part in Self.databaseParts {
+                try? moveIfNeeded(movingFolder.appendingPathComponent(part), to: oldDatabaseFolder.appendingPathComponent(part))
+            }
+            return oldDatabaseFolder.appendingPathComponent(Self.databaseParts[0], isDirectory: false)
+        }
+    }
+
+    /// Moves the files that already wait. Each one goes in one step, and then its record. If the app ends between the two, the next
+    /// start finds the file here and only changes the record.
+    func moveOldUploads(in context: NSManagedObjectContext) {
+        context.performAndWait {
+            let files: [File] = context.fetch(NSPredicate(format: "%K != nil", #keyPath(File.localFileURL)))
+            for file in files {
+                guard let url = file.localFileURL, let newURL = moveOldUpload(url) else { continue }
+                file.localFileURL = newURL
+            }
+            if context.hasChanges { try? context.save() }
+        }
+    }
+
+    /// - returns: Nil if the file is none of the old uploads, or if it is gone.
+    private func moveOldUpload(_ url: URL) -> URL? {
+        // The first part of an old path is another one after an update of the app.
+        let oldFolder = "/" + oldUploads.pathComponents.suffix(2).joined(separator: "/") + "/"
+        guard url.isFileURL, let range = url.path.range(of: oldFolder, options: .backwards) else { return nil }
+        let name = String(url.path[range.upperBound...])
+        let newURL = uploads.appendingPathComponent(name, isDirectory: false)
+        if exists(newURL) { return newURL }
+
+        guard let oldURL = [url, oldUploads.appendingPathComponent(name, isDirectory: false)].first(where: exists) else { return nil }
+        do {
+            try createRoot()
+            try FileManager.default.createDirectory(at: newURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: oldURL, to: newURL)
+            return newURL
+        } catch {
+            return nil
+        }
+    }
+
+    private func moveIfNeeded(_ url: URL, to newURL: URL) throws {
+        guard exists(url), !exists(newURL) else { return }
+        try FileManager.default.moveItem(at: url, to: newURL)
+    }
+
+    private func exists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
+    }
+
+    // MARK: - Files
+
+    /// - returns: The copy, in a folder of its own.
+    func add(_ url: URL) throws -> URL {
+        try createRoot()
+        let copy = uploads
+            .appendingPathComponent(UUID.string, isDirectory: true)
+            .appendingPathComponent(url.lastPathComponent, isDirectory: false)
+        do {
+            try url.copy(to: copy)
+            return copy
+        } catch {
+            // A full phone can leave a part of the file.
+            try? remove(copy)
+            throw error
+        }
+    }
+
+    func remove(_ url: URL) throws {
+        let isHere = path(of: url) != nil
+        try FileManager.default.removeItem(at: isHere ? url.deletingLastPathComponent() : url)
+    }
+
+    /// Takes away what nobody can send any more. The system does not empty this folder, so the app must.
+    ///
+    /// A hand-in and a comment are found again by the page of the task. The pages for a message, for a list of files and for a text with
+    /// pictures give their uploads a new name each time, so after a new start nobody finds those.
+    func removeLostFiles(in context: NSManagedObjectContext) {
+        context.performAndWait {
+            let request = NSFetchRequest<File>(entityName: String(describing: File.self))
+            request.predicate = NSPredicate(format: "%K != nil", #keyPath(File.batchID))
+            // Without an answer of the database, all files look lost.
+            guard let files = try? context.fetch(request) else { return }
+
+            for file in files where !file.isUploading && !file.isFoundAgain {
+                if let url = file.localFileURL { try? remove(url) }
+                context.delete(file)
+            }
+            if context.hasChanges, (try? context.save()) == nil { return }
+
+            let known = Set(files.filter { !$0.isDeleted }.compactMap { file in file.localFileURL.flatMap(folderName) })
+            let folders = (try? FileManager.default.contentsOfDirectory(at: uploads, includingPropertiesForKeys: nil)) ?? []
+            for folder in folders where !known.contains(folder.lastPathComponent) {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
+    }
+
+    private func folderName(of url: URL) -> String? {
+        path(of: url)?.split(separator: "/").first.map(String.init)
+    }
+
+    private func createRoot() throws {
+        try FileManager.default.createDirectory(
+            at: root,
+            withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+        )
+        var root = root
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try root.setResourceValues(values)
+    }
+
+    // MARK: - Address in the database
+
+    /// The path of the app's folder can change with an update. So the database gets only the part of the path inside this folder.
+    func saved(_ url: URL?) -> URL? {
+        guard let url, let path = path(of: url) else { return url }
+        var components = URLComponents()
+        components.scheme = Self.scheme
+        components.path = "/" + path
+        return components.url
+    }
+
+    func resolved(_ url: URL?) -> URL? {
+        guard let url, url.scheme == Self.scheme else { return url }
+        return uploads.appendingPathComponent(String(url.path.dropFirst()), isDirectory: false)
+    }
+
+    /// - returns: The path inside the folder of the uploads, or nil for a file in another place.
+    private func path(of url: URL) -> String? {
+        let folder = uploads.path + "/"
+        guard url.isFileURL, url.path.hasPrefix(folder) else { return nil }
+        return String(url.path.dropFirst(folder.count))
+    }
+}
+
+private extension File {
+
+    var isFoundAgain: Bool {
+        switch context {
+        case .submission, .submissionComment: return true
+        default: return batchID?.hasPrefix("assignment-") == true
+        }
+    }
+}

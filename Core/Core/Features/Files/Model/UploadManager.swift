@@ -281,6 +281,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             backgroundSession.getAllTasks { tasks in
                 tasks.first { $0.taskID == taskID }?.cancel()
             }
+            if let url = file.localFileURL { try? UnsentWorkFolder.shared.remove(url) }
             context.delete(file)
             try? context.save()
         }
@@ -297,6 +298,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     task.cancel()
                 }
             }
+            files.compactMap { $0.localFileURL }.forEach { try? UnsentWorkFolder.shared.remove($0) }
             context.delete(files)
             try? context.save()
         }
@@ -321,7 +323,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         if Set(successfullyUploadedFileIDs) == submittedFileIDsOnAPI {
             // All files are submitted to the assignment, we can delete our dangling files
             for localFileURL in successfullyUploadedFiles.compactMap({ $0.localFileURL }) {
-                try? FileManager.default.removeItem(at: localFileURL)
+                try? UnsentWorkFolder.shared.remove(localFileURL)
             }
             viewContext.delete(successfullyUploadedFiles)
         } else {
@@ -526,7 +528,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             }
             file.uploadError = error?.localizedDescription
             file.taskID = nil
-            if error == nil, let url = file.localFileURL, (try? FileManager.default.removeItem(at: url)) == nil {
+            if error == nil, let url = file.localFileURL, (try? UnsentWorkFolder.shared.remove(url)) == nil {
                 file.localFileURL = nil
             }
             try? context.save()

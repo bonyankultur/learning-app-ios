@@ -185,8 +185,7 @@ class RichContentEditorViewControllerTests: CoreTestCase, RichContentEditorDeleg
 
         api.mock(GetMediaServiceRequest(), error: NSError.internalError())
         controller.imagePickerController(MockPicker(), didFinishPickingMediaWithInfo: [ .mediaURL: url ])
-        let copiedTo = URL.Directories.temporary
-            .appendingPathComponent("uploads", isDirectory: true)
+        let copiedTo = UnsentWorkFolder.shared.uploads
             .appendingPathComponent(UUID.string, isDirectory: true)
             .appendingPathComponent("instructure.pdf")
         XCTAssertTrue(FileManager.default.fileExists(atPath: copiedTo.path))

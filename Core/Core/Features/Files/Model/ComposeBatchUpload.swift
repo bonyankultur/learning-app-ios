@@ -21,18 +21,16 @@ import CoreData
 extension UploadManager {
 
     /**
-     Copies the file at `url` to the background session's shared container (or if not available then to the temp directory).
+     Copies the file at `url` to the background session's shared container (or if not available then to the folder of the unsent work).
      - returns: The new url of the file.
      */
     public func copyFileToSharedContainer(_ url: URL) throws -> URL {
-        let dir: URL
-        if let containerID = backgroundSession.configuration.sharedContainerIdentifier,
-           let container = URL.Directories.sharedContainer(appGroup: containerID) {
-            dir = container
-        } else {
-            dir = URL.Directories.temporary
+        guard let containerID = backgroundSession.configuration.sharedContainerIdentifier,
+              let container = URL.Directories.sharedContainer(appGroup: containerID)
+        else {
+            return try UnsentWorkFolder.shared.add(url)
         }
-        let newURL = dir
+        let newURL = container
             .appendingPathComponent("uploads", isDirectory: true)
             .appendingPathComponent(UUID.string, isDirectory: true)
             .appendingPathComponent(url.lastPathComponent)
@@ -46,8 +44,9 @@ extension UploadManager {
     @discardableResult
     @objc
     public func add(url: URL, batchID: String) throws -> File {
-        let file: File = viewContext.insert()
+        // First the copy: if the phone is full, there must be no record of a file that is not there.
         let uploadURL = try self.copyFileToSharedContainer(url)
+        let file: File = viewContext.insert()
         file.filename = url.lastPathComponent
         file.localFileURL = uploadURL
         file.batchID = batchID
@@ -56,7 +55,13 @@ extension UploadManager {
         if let session = environment.currentSession {
             file.user = File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader)
         }
-        try viewContext.save()
+        do {
+            try viewContext.save()
+        } catch {
+            viewContext.delete(file)
+            try? UnsentWorkFolder.shared.remove(uploadURL)
+            throw error
+        }
         return file
     }
 
@@ -68,7 +73,7 @@ extension UploadManager {
             let files: [File] = context.fetch(predicate(userID: userID, batchID: batchID))
             for file in files {
                 guard let url = file.localFileURL else { continue }
-                try? FileManager.default.removeItem(at: url)
+                try? UnsentWorkFolder.shared.remove(url)
             }
             context.delete(files)
             try? context.save()
