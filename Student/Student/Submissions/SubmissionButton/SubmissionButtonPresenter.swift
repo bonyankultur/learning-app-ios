@@ -264,7 +264,12 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     func submit(_ controller: FilePickerViewController) {
         guard let assignment = assignment else { return }
         // The upload takes the files of the open account, and those are not the ones on this page then.
-        if let file = controller.files.first, !uploadManager.isOfOpenAccount(file) { return }
+        if let file = controller.files.first, !uploadManager.isOfOpenAccount(file) {
+            return controller.snackBarOnScreen().showSnack(
+                String(localized: "This is not possible right now. Try again in a while.", bundle: .student),
+                swallowDuplicatedSnacks: true
+            )
+        }
         if isMediaRecording {
             submitMediaRecording(controller)
         } else {

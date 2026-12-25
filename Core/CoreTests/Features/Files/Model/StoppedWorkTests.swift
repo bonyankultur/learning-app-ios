@@ -283,6 +283,67 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.map(\.uploadError), [nil])
     }
 
+    func test_stop_shouldKeepTheWorkAndNotSendItAgain() throws {
+        let manager = makeManager()
+        environment.uploadManager = manager
+        try addUploadedFile(of: currentSession, id: "5", taskID: nil)
+        try addUploadedFile(of: currentSession, id: nil, taskID: "task 2")
+        let handIn = api.mock(makeHandInRequest(), value: .make())
+        handIn.suspend()
+
+        // WHEN the person stops it, and the upload ends at the same moment
+        manager.stop(workOf: try XCTUnwrap(files.first))
+        endUpload(taskID: "task 2", in: manager)
+        // THEN
+        XCTAssertEqual(files.map(\.uploadError), ["You canceled the submission.", "You canceled the submission."])
+        XCTAssertEqual(files.map(\.isUploading), [false, false])
+        XCTAssertEqual(files.contains { $0.localFileURL == nil }, false)
+
+        // WHEN the app starts again
+        XCTAssertEqual(manager.stoppedWork(of: currentSession), [])
+        StoppedWorkSender(env: environment).send()
+        manager.findStoppedHandIns(delay: 0)
+        RunLoop.current.run(until: Date() + 0.5)
+        // THEN
+        XCTAssertEqual(handIn.queue.count, 0)
+        XCTAssertEqual(files.count, 2)
+    }
+
+    func test_stop_whenServerHasNotGivenTheAddress_shouldNotUpload() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, id: nil, taskID: nil)
+        let address = api.mock(PostFileUploadTargetRequest(
+            context: handInContext,
+            body: .init(name: "name.txt", on_duplicate: .rename, parent_folder_path: nil, size: 42)
+        ), value: .make())
+        address.suspend()
+        manager.upload(batch: "assignment-2", to: handInContext)
+        XCTAssertEqual(files.map(\.isUploading), [true])
+
+        // WHEN
+        manager.stop(workOf: try XCTUnwrap(files.first))
+        address.resume()
+        // THEN
+        XCTAssertEqual(files.map(\.isUploading), [false])
+        XCTAssertEqual(files.map(\.uploadError), ["You canceled the submission."])
+    }
+
+    func test_stop_whenServerGetsTheHandIn_shouldChangeNothing() throws {
+        let manager = makeManager()
+        try addUploadedFile(of: currentSession, taskID: "task 1")
+        let handIn = api.mock(makeHandInRequest(), value: .make())
+        handIn.suspend()
+        endUpload(taskID: "task 1", in: manager)
+        waitUntil(10, shouldFail: true) { handIn.queue.count == 1 }
+
+        manager.stop(workOf: try XCTUnwrap(files.first))
+
+        XCTAssertEqual(files.map(\.isUploading), [true])
+        XCTAssertEqual(files.map(\.uploadError), [nil])
+        handIn.resume()
+        waitUntil(10, shouldFail: true) { files.isEmpty }
+    }
+
     func test_cancel_whenAnotherManagerHandsIn_shouldNotDelete() throws {
         let manager = makeManager()
         try addUploadedFile(of: currentSession, taskID: "some task")

@@ -302,6 +302,8 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         presenter.submit(filePicker)
         // THEN
         XCTAssertEqual(uploadManager.uploadWasCalled, false)
+        XCTAssertEqual(filePicker.snackBarOnScreen().visibleSnack, "This is not possible right now. Try again in a while.")
+        XCTAssertEqual(filePicker.files.count, 1)
 
         // WHEN
         env.currentSession = session
