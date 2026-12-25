@@ -55,6 +55,7 @@ extension NSPersistentContainer {
         container.loadPersistentStores { _, error in
             guard error == nil else {
                 if isLocked(dbUrl) { return createInMemoryStoreUntilUnlock(in: container, instead: dbUrl) }
+                if session == nil { return openAgainOrSetAside(dbUrl, in: container) }
                 destroyAndReCreatePersistentStore(in: container)
                 return
             }
@@ -147,6 +148,19 @@ extension NSPersistentContainer {
             )
             .first { _ in !isLocked(url) }
             .sink { _ in exit(EXIT_SUCCESS) }
+    }
+
+    /// The database of all accounts knows the work that waits, so it is never destroyed. A new one gets its records from the files.
+    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer) {
+        container.loadPersistentStores { _, error in
+            guard error != nil else { return container.setUp() }
+            guard UnsentWorkFolder.shared.setAsideDatabase(at: url) else { return createInMemoryStore(in: container) }
+
+            container.loadPersistentStores { _, error in
+                guard error == nil else { return createInMemoryStore(in: container) }
+                container.setUp()
+            }
+        }
     }
 
     private static func destroyAndReCreatePersistentStore(in container: NSPersistentContainer) {

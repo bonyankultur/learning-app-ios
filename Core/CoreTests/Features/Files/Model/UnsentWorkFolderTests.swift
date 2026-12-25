@@ -93,6 +93,33 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(exists(testee.database.deletingLastPathComponent()), true)
     }
 
+    func test_setAsideDatabase_shouldKeepAllPartsAndTheFiles() throws {
+        for part in databaseParts {
+            try write(part, to: newPart(part))
+        }
+        let file = testee.uploads.appendingPathComponent("id 1/name.txt")
+        try write("some text", to: file)
+        Clock.mockNow(Date().addingTimeInterval(20 * 24 * 60 * 60))
+
+        // WHEN
+        let isSetAside = testee.setAsideDatabase(at: testee.database)
+        testee.removeLostFiles(in: databaseClient)
+        // THEN
+        XCTAssertEqual(isSetAside, true)
+        XCTAssertEqual(exists(testee.database), false)
+        XCTAssertEqual(exists(file), true)
+        let folders = try FileManager.default.contentsOfDirectory(at: testee.root, includingPropertiesForKeys: nil)
+        let asideFolder = try XCTUnwrap(folders.first { $0.lastPathComponent.hasPrefix("Database.aside-") })
+        XCTAssertEqual(databaseParts.map { text(at: asideFolder.appendingPathComponent($0)) }, databaseParts)
+
+        // WHEN nobody has needed it for a long time
+        Clock.mockNow(Date().addingTimeInterval(31 * 24 * 60 * 60))
+        testee.removeLostFiles(in: databaseClient)
+        // THEN
+        XCTAssertEqual(exists(asideFolder), false)
+        XCTAssertEqual(exists(file), false)
+    }
+
     // MARK: - Files from before
 
     func test_moveOldUploads_shouldMoveFileAndRecord() throws {
