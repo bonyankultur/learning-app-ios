@@ -85,13 +85,13 @@ public struct ImagePickerView: UIViewControllerRepresentable {
 
         public func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
             if let image = info[.originalImage] as? UIImage {
-                if let url = try? image.write() {
+                if let url = try? PickedMedia.save(image) {
                     imageUrlHandler(url)
                 }
             }
 
             if let url = info[.mediaURL] as? URL {
-                imageUrlHandler(url)
+                imageUrlHandler((try? PickedMedia.save(filmAt: url)) ?? url)
             }
         }
     }

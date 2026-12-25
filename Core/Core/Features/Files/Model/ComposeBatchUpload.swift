@@ -50,6 +50,8 @@ extension UploadManager {
     /// - parameters:
     ///   - owner: The person who has chosen the file. The nightly download changes the account for some time, so a page must say whose it is.
     func add(url: URL, batchID: String, of owner: LoginSession?) throws -> File {
+        let others: [File] = viewContext.fetch(NSPredicate(format: "%K == %@", #keyPath(File.batchID), batchID))
+        let url = PickedMedia.withFreeName(url, among: others.map(\.filename))
         // First the copy: if the phone is full, there must be no record of a file that is not there.
         let uploadURL = try self.copyFileToSharedContainer(url)
         let file: File = viewContext.insert()

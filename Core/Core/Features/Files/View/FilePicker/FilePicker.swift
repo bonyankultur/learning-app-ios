@@ -128,16 +128,9 @@ extension FilePicker: UIImagePickerControllerDelegate, UINavigationControllerDel
         picker.dismiss(animated: true)
         do {
             if let image = info[.editedImage] as? UIImage ?? info[.originalImage] as? UIImage {
-                delegate?.filePicker(didPick: try image.write())
+                delegate?.filePicker(didPick: try PickedMedia.save(image))
             } else if let videoURL = info[.mediaURL] as? URL {
-                let destination = URL
-                    .Directories
-                    .temporary
-                    .appendingPathComponent("videos", isDirectory: true)
-                    .appendingPathComponent(String(Clock.now.timeIntervalSince1970), isDirectory: true)
-                    .appendingPathExtension(videoURL.pathExtension)
-                try videoURL.copy(to: destination)
-                delegate?.filePicker(didPick: destination)
+                delegate?.filePicker(didPick: try PickedMedia.save(filmAt: videoURL))
             }
         } catch {
             delegate?.showError(error)

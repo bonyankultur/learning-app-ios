@@ -60,7 +60,7 @@ extension MediaCommentType {
     var fileName: String {
         switch self {
         case .audio: String(localized: "Audio", bundle: .core)
-        case .video: String(localized: "Video", bundle: .core)
+        case .video: PickedMedia.filmName
         }
     }
 }

@@ -62,6 +62,9 @@ public class AttachmentCopyService {
         }
 
         loadGroup.notify(queue: .main) {
+            self.attachments = self.attachments.reduce(into: []) { urls, url in
+                urls.append(PickedMedia.withFreeName(url, among: urls.map(\.lastPathComponent)))
+            }
             self.updateState()
         }
     }
@@ -89,7 +92,10 @@ public class AttachmentCopyService {
                 let newURL: URL
                 if let image = coding as? UIImage {
                     Analytics.shared.logEvent("processing_file", parameters: ["type": "image"])
-                    newURL = try image.write(to: directory, nameIt: "image")
+                    newURL = try image.write(
+                        to: directory.appendingPathComponent(PickedMedia.folderName, isDirectory: true),
+                        nameIt: PickedMedia.photoName
+                    )
                 } else if let url = coding as? URL {
                     Analytics.shared.logEvent("processing_file", parameters: ["type": "url", "extension": "\(url.pathExtension)"])
                     newURL = directory.appendingPathComponent(url.lastPathComponent)

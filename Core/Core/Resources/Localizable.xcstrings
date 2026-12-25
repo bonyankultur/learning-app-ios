@@ -162938,6 +162938,16 @@
         }
       }
     },
+    "Film" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film"
+          }
+        }
+      }
+    },
     "Filter" : {
       "localizations" : {
         "ar" : {
@@ -279237,6 +279247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "相片檔案庫"
+          }
+        }
+      }
+    },
+    "Picture" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bild"
           }
         }
       }
