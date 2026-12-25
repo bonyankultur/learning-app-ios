@@ -127,10 +127,15 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         recipients.send([makeGroup(["1"])])
 
         // WHEN
-        testee.didNotSendToEmptyGroup()
+        testee.didNotSendToEmptyGroup(canHaveArrived: false)
         // THEN
         XCTAssertEqual(testee.emptyGroupText, "The message was not sent. There are no students in the group right now.")
         XCTAssertEqual(testee.hasStatus, true)
+
+        // WHEN an earlier try got no answer
+        testee.didNotSendToEmptyGroup(canHaveArrived: true)
+        // THEN
+        XCTAssertEqual(testee.emptyGroupText, "There are no students in the group right now.")
 
         // WHEN the teacher takes another receiver
         interactor.result = .success(makeReceivers([makeFamily(guardians: [])]))

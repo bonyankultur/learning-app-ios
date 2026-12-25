@@ -42,6 +42,8 @@ final class FamilyReceiversViewModel: ObservableObject {
 
     /// The teacher has pressed "Send", and nobody was in the group.
     @Published private var didFindNobody = false
+    /// An earlier try got no answer, so "not sent" could be wrong.
+    private var canHaveArrived = false
 
     /// By the ID of the pupil. The draft keeps it.
     private(set) var removedGuardianIDs: [String: [String]]
@@ -207,12 +209,14 @@ final class FamilyReceiversViewModel: ObservableObject {
     }
 
     var emptyGroupText: String? {
-        didFindNobody && hasOnlyEmptyGroups
-            ? String(localized: "The message was not sent. There are no students in the group right now.", bundle: .core)
-            : nil
+        guard didFindNobody, hasOnlyEmptyGroups else { return nil }
+        return canHaveArrived
+            ? String(localized: "There are no students in the group right now.", bundle: .core)
+            : String(localized: "The message was not sent. There are no students in the group right now.", bundle: .core)
     }
 
-    func didNotSendToEmptyGroup() {
+    func didNotSendToEmptyGroup(canHaveArrived: Bool) {
+        self.canHaveArrived = canHaveArrived
         didFindNobody = true
         if let emptyGroupText { UIAccessibility.announce(emptyGroupText) }
     }
