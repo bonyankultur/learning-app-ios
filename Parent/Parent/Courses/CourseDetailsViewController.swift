@@ -198,7 +198,7 @@ class CourseDetailsViewController: HorizontalMenuViewController {
     }
 
     func courseReady() {
-        LoadErrorView.update(in: view, isShown: courses.hasOnlyError) { [weak self] in self?.load() }
+        LoadErrorView.update(in: view, isShown: courses.hasOnlyError, error: courses.error) { [weak self] in self?.load() }
         title = courses.first?.nameWithClass
         titleSubtitleView.show(title: title, in: navigationItem)
         let pending = courses.pending || frontPages.pending || tabs.pending || settings.pending

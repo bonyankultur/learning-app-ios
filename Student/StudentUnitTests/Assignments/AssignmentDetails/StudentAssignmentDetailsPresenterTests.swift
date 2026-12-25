@@ -678,5 +678,5 @@ private class MockView: UIViewController, StudentAssignmentDetailsViewProtocol {
         test?.resultingAttemptNumber = attemptNumber
     }
 
-    func showLoadError(_ isShown: Bool) {}
+    func showLoadError(_ error: Error?) {}
 }

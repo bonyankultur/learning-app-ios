@@ -187,7 +187,7 @@ public struct GradeListScreen: View, ScreenViewTrackable {
 
     @ViewBuilder
     private var errorView: some View {
-        AUI.StateMessage.failedPage(reload: viewModel.retry)
+        AUI.StateMessage.failedPage(viewModel.loadFailure, reload: viewModel.retry)
             .containerRelativeFrame([.horizontal, .vertical])
     }
 

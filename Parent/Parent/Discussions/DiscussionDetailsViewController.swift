@@ -102,7 +102,7 @@ class DiscussionDetailsViewController: UIViewController, CoreWebViewLinkDelegate
     }
 
     func update() {
-        LoadErrorView.update(in: view, isShown: topic.hasOnlyError) { [weak self] in self?.refresh() }
+        LoadErrorView.update(in: view, isShown: topic.hasOnlyError, error: topic.error) { [weak self] in self?.refresh() }
         guard let topic = topic.first else { return }
 
         titleLabel.text = topic.title

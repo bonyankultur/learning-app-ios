@@ -43,8 +43,8 @@ class SubmissionDetailsView: UIViewController, SubmissionDetailsViewProtocol {
     }
 
     var isLoadErrorShown = false
-    func showLoadError(_ isShown: Bool) {
-        isLoadErrorShown = isShown
+    func showLoadError(_ error: Error?) {
+        isLoadErrorShown = error != nil
     }
 
     var didReload = false

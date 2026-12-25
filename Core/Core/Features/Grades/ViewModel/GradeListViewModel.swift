@@ -46,6 +46,8 @@ public final class GradeListViewModel: ObservableObject {
     @Published private(set) var courseColor: UIColor?
     @Published private(set) var totalGradeText: String?
     @Published private(set) var state: ViewState = .initialLoading
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
     @Published public var isWhatIfScoreModeOn = false
     @Published public var isWhatIfScoreFlagEnabled = false
     @Published public var selectedAssignmentId: String?
@@ -221,7 +223,8 @@ public final class GradeListViewModel: ObservableObject {
             .mapToVoid()
             .receive(on: scheduler)
             .sink { [weak self] completion in
-                if case .failure = completion {
+                if case .failure(let error) = completion {
+                    self?.loadFailure = LoadFailure(error)
                     self?.isLoading = false
                     self?.showError()
                     completionBlock?()
@@ -246,7 +249,10 @@ public final class GradeListViewModel: ObservableObject {
             }
             return Just(show(listData)).eraseToAnyPublisher()
         }
-        .replaceError(with: .error)
+        .catch { [weak self] error -> Just<ViewState> in
+            self?.loadFailure = LoadFailure(error)
+            return Just(ViewState.error)
+        }
         .receive(on: scheduler)
         .map { [weak self] newState in
             if ignoreCache {

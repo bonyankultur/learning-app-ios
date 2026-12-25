@@ -242,12 +242,17 @@ class GradeListViewModelTests: CoreTestCase {
         subscription.cancel()
     }
 
-    func test_retry_whenThereIsStillNoAnswer_shouldShowTheErrorAgain() {
-        let testee = makeViewModel(interactor: GradeListInteractorErrorMock())
+    func test_retry_whenItFailsAgain_shouldShowTheNewReason() {
+        let interactor = GradeListInteractorErrorMock()
+        interactor.error = URLError(.notConnectedToInternet)
+        let testee = makeViewModel(interactor: interactor)
+        XCTAssertEqual(testee.loadFailure, .noNetwork)
 
+        interactor.error = NSError.instructureError("some error", code: HttpError.forbidden)
         testee.retry()
 
         XCTAssertEqual(testee.state, .error)
+        XCTAssertEqual(testee.loadFailure, .noAccess)
     }
 
     private func makeViewModel(interactor: GradeListInteractor) -> GradeListViewModel {
@@ -264,10 +269,11 @@ private extension GradeListViewModelTests {
     class GradeListInteractorErrorMock: GradeListInteractor {
         /// Nil as long as the server does not answer.
         var answer: GradeListData?
+        var error: Error = NSError.instructureError("some error")
 
         func loadBaseData(ignoreCache: Bool) -> AnyPublisher<GradeListGradingPeriodData, any Error> {
             guard answer != nil else {
-                return Fail(error: NSError.instructureError("")).eraseToAnyPublisher()
+                return Fail(error: error).eraseToAnyPublisher()
             }
             let result = GradeListGradingPeriodData(
                 course: .save(.make(), in: singleSharedTestDatabase.viewContext),
@@ -287,7 +293,7 @@ private extension GradeListViewModelTests {
             ignoreCache: Bool
         ) -> AnyPublisher<Core.GradeListData, Error> {
             guard let answer else {
-                return Fail(error: NSError.instructureError("")).eraseToAnyPublisher()
+                return Fail(error: error).eraseToAnyPublisher()
             }
             return Just(answer)
                 .setFailureType(to: Error.self)

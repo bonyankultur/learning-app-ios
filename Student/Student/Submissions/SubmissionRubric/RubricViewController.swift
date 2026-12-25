@@ -244,8 +244,8 @@ extension RubricViewController: RubricViewProtocol {
         emptyView?.isHidden = !show
     }
 
-    func showLoadError(_ isShown: Bool) {
-        LoadErrorView.update(in: view, isShown: isShown) { [weak self] in self?.presenter.viewIsReady() }
+    func showLoadError(_ error: Error?) {
+        LoadErrorView.update(in: view, isShown: error != nil, error: error) { [weak self] in self?.presenter.viewIsReady() }
     }
 }
 

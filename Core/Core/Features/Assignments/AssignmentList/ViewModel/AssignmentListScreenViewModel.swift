@@ -500,6 +500,9 @@ public class AssignmentListScreenViewModel: ObservableObject {
 
 extension AssignmentListScreenViewModel {
 
+    /// What the page says in the state `error`.
+    var loadFailure: LoadFailure { LoadFailure(assignmentGroups?.error) }
+
     func retryAfterError() {
         state = .loading
         assignmentGroups?.refresh(force: true)
