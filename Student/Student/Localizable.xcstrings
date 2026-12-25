@@ -196018,6 +196018,16 @@
         }
       }
     },
+    "Your new submission did not arrive" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din nya inlämning kom inte fram"
+          }
+        }
+      }
+    },
     "Your pace is the right pace." : {
       "localizations" : {
         "ar" : {

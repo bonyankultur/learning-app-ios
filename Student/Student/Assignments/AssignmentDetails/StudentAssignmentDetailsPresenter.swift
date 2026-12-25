@@ -205,6 +205,11 @@ class StudentAssignmentDetailsPresenter {
         }
         guard let assignment = assignment, let course = courses.first else { return }
         guard quizzes?.pending != true else { return }
+        // The files on the phone can be known before the assignment. Only the assignment tells that there is an earlier hand-in.
+        if onlineUploadState == .failed, assignment.submission?.status.isSubmitted == true {
+            onlineUploadState = .reSubmissionFailed
+            return
+        }
         let baseURL = fragmentHash.flatMap { URL(string: $0, relativeTo: assignment.htmlURL) } ?? assignment.htmlURL
         if let submission = assignment.submission {
             userID = submission.userID

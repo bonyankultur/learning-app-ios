@@ -222,13 +222,37 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         setupFileForSubmittedLabel(uploadError: "error", apiAssignment: aa)
         load()
 
-        XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
+        XCTAssertEqual(viewController.submittedLabel?.text, "Your new submission did not arrive")
         XCTAssertEqual(viewController.gradeSection?.isHidden, false)
-        XCTAssertEqual(viewController.gradedView?.isHidden, true)
+        XCTAssertEqual(viewController.gradedView?.isHidden, false)
         XCTAssertEqual(viewController.gradeStatisticGraphView?.isHidden, true)
         XCTAssertEqual(viewController.submittedView?.isHidden, false)
         XCTAssertEqual(viewController.fileSubmissionButton?.isHidden, false)
         XCTAssertEqual(viewController.submittedDetailsLabel?.isHidden, true)
+    }
+
+    func testGradeStaysWhileNewSubmissionIsOnItsWay() {
+        let assignment = APIAssignment.make(submission: .make(grade: "10", score: 10, submission_type: .online_upload, workflow_state: .graded))
+        setupFileForSubmittedLabel(removeID: true, taskID: "1", apiAssignment: assignment)
+        load()
+
+        XCTAssertEqual(viewController.submittedLabel?.text, "Submission Uploading...")
+        XCTAssertEqual(viewController.gradeSection?.isHidden, false)
+        XCTAssertEqual(viewController.gradedView?.isHidden, false)
+        XCTAssertEqual(viewController.submittedView?.isHidden, false)
+    }
+
+    func testFailedSubmissionShouldBeANewOneWhenThereIsAnEarlierOne() {
+        let assignment = APIAssignment.make(submission: .make(grade: "10", score: 10, submission_type: .online_upload, workflow_state: .graded))
+        setupFileForSubmittedLabel(uploadError: "error", apiAssignment: assignment)
+        load()
+
+        // WHEN the state comes from a moment before the assignment was there
+        viewController.presenter?.onlineUploadState = .failed
+
+        // THEN
+        XCTAssertEqual(viewController.presenter?.onlineUploadState, .reSubmissionFailed)
+        XCTAssertEqual(viewController.submittedLabel?.text, "Your new submission did not arrive")
     }
 
     func testUpdateGradeCellWhenThereIsUploadStateAndUnsubmitted() {
@@ -273,7 +297,7 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         setupFileForSubmittedLabel(uploadError: "error")
         load()
 
-        XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
+        XCTAssertEqual(viewController.submittedLabel?.text, "Your new submission did not arrive")
         XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The file is still here. Tap to try again.")
 
         // WHEN there are several files
@@ -296,7 +320,7 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         )
         load()
 
-        XCTAssertEqual(viewController.submittedLabel?.text, "The submission did not arrive")
+        XCTAssertEqual(viewController.submittedLabel?.text, "Your new submission did not arrive")
         XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "The assignment is closed. The file is still here.")
     }
 
