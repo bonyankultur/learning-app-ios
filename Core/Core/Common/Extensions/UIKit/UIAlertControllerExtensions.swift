@@ -25,10 +25,14 @@ extension UIAlertController {
     static func updateTintAppearance() {
         // The theme can come later than this. So the colour is looked up each time a question is drawn.
         UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor = UIColor { traits in
-            // iOS writes white on it. The lighter tone for dark mode is a little too light for that.
-            Brand.shared.primary.resolvedColor(with: traits)
-                .darkenToEnsureContrast(against: .white)
-                .resolvedColor(with: traits)
+            let color = Brand.shared.primary.resolvedColor(with: traits)
+            if #available(iOS 26, *) {
+                // Only a filled button has this colour, with white words on it. The words on a plain button are black or white.
+                return color.darkenToEnsureContrast(against: .white).resolvedColor(with: traits)
+            }
+            // No button is filled. The words have this colour, on the ground of the question.
+            let ground = UIColor.tertiarySystemBackground.resolvedColor(with: traits)
+            return color.ensureContrast(against: ground).resolvedColor(with: traits)
         }
     }
 

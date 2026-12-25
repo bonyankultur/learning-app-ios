@@ -32,11 +32,14 @@ final class LoadFailureTests: XCTestCase {
         XCTAssertEqual(LoadFailure(nil), .serverFault)
     }
 
+    func test_init_whenLoginIsRefused_shouldBeServerFaultBecauseANewTryCanHelp() {
+        XCTAssertEqual(LoadFailure(error(status: 401)), .serverFault)
+        XCTAssertEqual(LoadFailure(APIError.unauthorized(localizedMessage: "some message")), .serverFault)
+    }
+
     func test_init_whenPersonHasNoAccessOrPageIsGone_shouldBeNoAccess() {
-        XCTAssertEqual(LoadFailure(error(status: 401)), .noAccess)
         XCTAssertEqual(LoadFailure(error(status: 403)), .noAccess)
         XCTAssertEqual(LoadFailure(error(status: 404)), .noAccess)
-        XCTAssertEqual(LoadFailure(APIError.unauthorized(localizedMessage: "some message")), .noAccess)
     }
 
     // MARK: - Private helpers
