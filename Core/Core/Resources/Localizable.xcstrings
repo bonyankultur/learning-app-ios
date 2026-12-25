@@ -172497,6 +172497,16 @@
         }
       }
     },
+    "Forwarded from %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidarebefordrat från %@"
+          }
+        }
+      }
+    },
     "Fourth %@" : {
       "comment" : "Fourth Sunday",
       "localizations" : {
@@ -173805,6 +173815,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開始時間%@"
+          }
+        }
+      }
+    },
+    "From %@ · %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Från %1$@ · %2$@"
           }
         }
       }

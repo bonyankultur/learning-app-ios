@@ -688,9 +688,9 @@
         <attribute name="participantIDsRaw" optional="YES" attributeType="String"/>
         <relationship name="attachmentsRaw" optional="YES" toMany="YES" deletionRule="Nullify" ordered="YES" destinationEntity="File" inverseName="conversationMessage" inverseEntity="File"/>
         <relationship name="conversation" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Conversation" inverseName="messagesRaw" inverseEntity="Conversation"/>
-        <relationship name="forwardedRaw" optional="YES" toMany="YES" deletionRule="Nullify" ordered="YES" destinationEntity="ConversationMessage" inverseName="parentMessage" inverseEntity="ConversationMessage"/>
+        <relationship name="forwardedRaw" optional="YES" toMany="YES" deletionRule="Nullify" ordered="YES" destinationEntity="ConversationMessage" inverseName="parentMessages" inverseEntity="ConversationMessage"/>
         <relationship name="mediaComment" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="MediaComment" inverseName="conversationMessage" inverseEntity="MediaComment"/>
-        <relationship name="parentMessage" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ConversationMessage" inverseName="forwardedRaw" inverseEntity="ConversationMessage"/>
+        <relationship name="parentMessages" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="ConversationMessage" inverseName="forwardedRaw" inverseEntity="ConversationMessage"/>
     </entity>
     <entity name="ConversationParticipant" representedClassName="Core.ConversationParticipant" syncable="YES">
         <attribute name="avatarURL" optional="YES" attributeType="URI"/>

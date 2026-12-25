@@ -30,6 +30,8 @@ public class MessageViewModel: Identifiable {
     public let mediaComment: MediaComment?
     public let showAttachments: Bool
     public let conversationMessage: ConversationMessage?
+    /// The messages of another conversation that this one forwards, the oldest first.
+    let forwarded: [MessageViewModel]
 
     private let router: Router
     public var controller: WeakViewController?
@@ -52,18 +54,27 @@ public class MessageViewModel: Identifiable {
         self.mediaComment = nil
         self.showAttachments = false
         self.conversationMessage = nil
+        self.forwarded = []
 
         self.router = AppEnvironment.shared.router
     }
 
-    public init(item: ConversationMessage, myID: String, userMap: [String: ConversationParticipant], router: Router) {
+    public convenience init(item: ConversationMessage, myID: String, userMap: [String: ConversationParticipant], router: Router) {
+        let from = userMap[ item.authorID ]?.displayName ?? ""
+        let to = item.localizedAudience(myID: myID, userMap: userMap)
+        self.init(item: item, author: from + " " + to, userMap: userMap, router: router)
+    }
+
+    /// A message inside another one. Its receivers are not in this conversation, so it names only its author.
+    convenience init(forwarded item: ConversationMessage, userMap: [String: ConversationParticipant], router: Router) {
+        self.init(item: item, author: userMap[item.authorID]?.displayName ?? "", userMap: userMap, router: router)
+    }
+
+    private init(item: ConversationMessage, author: String, userMap: [String: ConversationParticipant], router: Router) {
         self.id = item.id
         self.body = item.body
         self.router = router
-
-        let from = userMap[ item.authorID ]?.displayName ?? ""
-        let to = item.localizedAudience(myID: myID, userMap: userMap)
-        self.author = from + " " + to
+        self.author = author
 
         self.date = item.createdAt?.relativeDateTimeString ?? ""
         self.avatarURL = userMap[ item.authorID ]?.avatarURL
@@ -74,6 +85,9 @@ public class MessageViewModel: Identifiable {
         self.showAttachments = !attachments.isEmpty || mediaComment != nil
 
         self.conversationMessage = item
+        self.forwarded = item.forwarded
+            .sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
+            .map { MessageViewModel(forwarded: $0, userMap: userMap, router: router) }
     }
 
     public func handleURL(_ url: URL) -> OpenURLAction.Result {

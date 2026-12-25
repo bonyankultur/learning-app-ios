@@ -20,7 +20,6 @@ import SwiftUI
 
 @available(iOS, introduced: 26, message: "Legacy version exists")
 public struct MessageView: View {
-    @Environment(\.viewController) private var controller
     @ScaledMetric private var uiScale: CGFloat = 1
 
     private var model: MessageViewModel
@@ -52,7 +51,7 @@ public struct MessageView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             headerView
-            bodyView
+            MessageBodyView(model: model)
             if isReplyButtonVisible {
                 replyButton
             }
@@ -141,30 +140,6 @@ public struct MessageView: View {
                 .accessibilityLabel(Text("Reply", bundle: .core))
                 .accessibilityIdentifier("MessageDetails.replyImage")
         }
-    }
-
-    private var bodyView: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SelectableText(
-                attributedText: model.body.toAttributedStringWithLinks(),
-                font: .regular16,
-                lineHeight: .fit,
-                textColor: .textDarkest
-            )
-            .accessibilityIdentifier("MessageDetails.body")
-
-            if model.showAttachments {
-                AttachmentsView(
-                    attachments: model.attachments,
-                    mediaComment: model.mediaComment,
-                    didSelectAttachment: model.handleFileNavigation
-                )
-            }
-        }
-        .onAppear {
-            model.controller = controller
-        }
-        .environment(\.openURL, OpenURLAction(handler: model.handleURL))
     }
 }
 
