@@ -69,10 +69,6 @@ class StudentHeaderViewModelTests: ParentTestCase {
             viewModel.state,
            .student(name: "Test Student", avatarURL: student.avatarURL)
         )
-        XCTAssertEqual(
-            viewModel.backgroundColor,
-            ColorScheme.observee(student.id).color.asColor
-        )
         XCTAssertTrue(viewModel.isDropdownClosed)
         XCTAssertEqual(
             viewModel.accessibilityLabel,
@@ -86,10 +82,6 @@ class StudentHeaderViewModelTests: ParentTestCase {
 
         // THEN
         XCTAssertEqual(viewModel.state, .addStudent)
-        XCTAssertEqual(
-            viewModel.backgroundColor,
-            ColorScheme.observeeBlue.color.asColor
-        )
         XCTAssertEqual(
             viewModel.accessibilityLabel,
             String(localized: "Add Student", bundle: .parent)

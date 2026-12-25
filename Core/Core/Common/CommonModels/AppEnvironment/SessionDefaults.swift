@@ -164,11 +164,6 @@ public struct SessionDefaults: Equatable {
         set { self["parentCurrentStudentID"] = newValue }
     }
 
-    public var parentColorScheme: [String: Int]? {
-        get { self["parentColorScheme"] as? [String: Int] }
-        set { self["parentColorScheme"] = newValue }
-    }
-
     public var collapsedModules: [String: [String]]? {
         get { self["collapsedModules"] as? [String: [String]] }
         set { self["collapsedModules"] = newValue }

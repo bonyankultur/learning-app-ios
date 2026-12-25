@@ -20,12 +20,15 @@ import UIKit
 
 extension UIAlertController {
 
-    /// Gives the buttons of every question the colour of the school instead of the system's blue, also those of SwiftUI. iOS keeps
-    /// a button that deletes or logs out red.
+    /// Gives the buttons of every question the colour of the school instead of the system's blue, also those of SwiftUI. A button
+    /// that deletes or logs out must stay red: iOS gives it that colour itself.
     static func updateTintAppearance() {
         // The theme can come later than this. So the colour is looked up each time a question is drawn.
         UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor = UIColor { traits in
+            // iOS writes white on it. The lighter tone for dark mode is a little too light for that.
             Brand.shared.primary.resolvedColor(with: traits)
+                .darkenToEnsureContrast(against: .white)
+                .resolvedColor(with: traits)
         }
     }
 

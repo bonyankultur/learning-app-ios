@@ -108,7 +108,7 @@ struct StudentHeaderView: View {
                 .overlay {
                     Image.addSolid
                         .size(avatarSize / 2)
-                        .foregroundStyle(viewModel.backgroundColor)
+                        .foregroundStyle(Color(SchoolColor.tappable))
                 }
                 .dropShadow()
         case .student(let name, let avatarURL):
@@ -129,8 +129,9 @@ struct StudentHeaderView: View {
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)
-        .glassEffect(.regular.tint(viewModel.backgroundColor).interactive())
-        .foregroundStyle(.textLightest)
+        // The same green for every child. The name and the initials tell the children apart.
+        .glassEffect(.regular.tint(Color(SchoolColor.tappable)).interactive())
+        .foregroundStyle(Color(SchoolColor.onTappable))
         .padding(.horizontal, isVerticallyCompact ? 0 : 64)
     }
 

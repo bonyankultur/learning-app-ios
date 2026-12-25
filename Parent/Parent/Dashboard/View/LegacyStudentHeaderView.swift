@@ -48,10 +48,8 @@ struct LegacyStudentHeaderView: View {
         }
         .frame(height: navBarHeight, alignment: .center)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(nil, value: viewModel.backgroundColor)
-        .background(viewModel.backgroundColor)
-        .animation(.default, value: viewModel.backgroundColor)
-        .foregroundStyle(Color.textLightest)
+        .background(Color(SchoolColor.tappable))
+        .foregroundStyle(Color(SchoolColor.onTappable))
     }
 
     private var studentView: some View {
@@ -103,7 +101,7 @@ struct LegacyStudentHeaderView: View {
                 .overlay {
                     Image.addLine
                         .size(avatarSize / 2)
-                        .foregroundStyle(viewModel.backgroundColor)
+                        .foregroundStyle(Color(SchoolColor.tappable))
                 }
                 .dropShadow()
         case .student(let name, let avatarURL):
@@ -145,7 +143,7 @@ struct LegacyStudentHeaderView: View {
             Image.hamburgerSolid
                 .resizable()
                 .size(menuIconSize)
-                .foregroundColor(Color.textLightest)
+                .foregroundColor(Color(SchoolColor.onTappable))
                 .instBadge(viewModel.badgeCount, color: .backgroundDanger)
         }
         .padding(.leading, horizontalPadding)

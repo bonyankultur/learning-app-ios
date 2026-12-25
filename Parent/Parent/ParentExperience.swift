@@ -29,10 +29,6 @@ public enum ParentExperience {
 
     public static func makeRootViewController(env: AppEnvironment) -> UIViewController {
         currentStudentID = env.userDefaults?.parentCurrentStudentID
-        if currentStudentID == nil {
-            // The colours of the children start again from the first one, as in the separate parent app.
-            ColorScheme.clear()
-        }
         return ParentContainerNavigationController(rootViewController: DashboardViewController.create())
     }
     // MARK: - Reminders
