@@ -132,6 +132,10 @@ open class AppEnvironment {
     }
 
     public func userDidLogout(session: LoginSession) {
+        // Nobody can send it after the logout, and the next person on the phone must not find it. A child's view is not a login: when it
+        // ends, its work waits for the next time.
+        if !session.isChildView { UnsentWork.remove(of: session, env: self) }
+
         guard session == currentSession else {
             // An account that is removed on the start page. Its files must go too.
             return deleteUserData(session: session)
@@ -146,7 +150,6 @@ open class AppEnvironment {
         router.contextBaseUrlInteractor.cancelTabSubscription()
         refreshWidgets()
         deleteUserData(session: session)
-        uploadManager.removeCommentFiles(of: session)
         if AppEnvironment.shared.app == .horizon {
             // doing cleanup of webviews so that logged in user data is not available
             WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
