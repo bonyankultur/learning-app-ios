@@ -150,7 +150,10 @@ public struct InboxView: View, ScreenViewTrackable {
                 starButton(messageId: message.id, isCurrentlyStarred: message.isStarred)
             }
             .swipeActions(edge: .leading) {
-                readStatusToggleButton(message: message)
+                // This also takes a message out of the archive.
+                if !model.isReadOnly || message.state != .archived {
+                    readStatusToggleButton(message: message)
+                }
             }
         }
     }
