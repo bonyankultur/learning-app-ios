@@ -380,6 +380,7 @@ class UploadManagerTests: CoreTestCase {
         assignment.allowedExtensions = ["pdf"]
         try databaseClient.save()
         XCTAssertEqual(reason(HttpError.badRequest, .uploadAddress), .wrongKindOfFile)
+        XCTAssertEqual(reason(HttpError.badRequest, .fileUpload), .wrongKindOfFile)
         XCTAssertEqual(reason(HttpError.unexpected, .uploadAddress), nil)
         assignment.allowedExtensions = ["pdf", "txt"]
         try databaseClient.save()
@@ -410,6 +411,73 @@ class UploadManagerTests: CoreTestCase {
 
         XCTAssertEqual(file.uploadError, "The file is too large.")
     }
+
+    // MARK: - Refused uploads
+
+    func test_upload_whenServerRefusesTheFile_shouldSaveTheWordsOfTheApp() throws {
+        let refused = "The file could not be uploaded. It is still here."
+        let page = Data("<html><body>some page</body></html>".utf8)
+        let xml = Data("<Error><Code>AccessDenied</Code></Error>".utf8)
+
+        // WHEN the server has a fault and answers with a web page
+        XCTAssertEqual(try uploadError(status: 500, body: page), refused)
+        // WHEN it refuses without a body
+        XCTAssertEqual(try uploadError(status: 400, body: nil), refused)
+        // WHEN another file server refuses in XML
+        XCTAssertEqual(try uploadError(status: 403, body: xml), refused)
+        // WHEN it takes the file, but nobody can read the answer
+        XCTAssertEqual(try uploadError(status: 200, body: page), refused)
+        XCTAssertEqual(try uploadError(status: 201, body: nil), refused)
+        // WHEN it is away
+        XCTAssertEqual(try uploadError(status: 503, body: page), NSError.noAnswerText)
+    }
+
+    func test_upload_whenFileIsTooLarge_shouldSaySoForAllKindsOfWork() throws {
+        for work in [
+            FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil),
+            .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil),
+            .context(.currentUser)
+        ] {
+            XCTAssertEqual(try uploadError(status: 413, body: nil, context: work), "The file is too large.")
+        }
+    }
+
+    func test_upload_whenFileIsNotPartOfAWork_shouldNotSayThatItIsStillHere() throws {
+        XCTAssertEqual(try uploadError(status: 500, body: nil, context: .context(.currentUser)), "Failed to upload")
+    }
+
+    func test_upload_whenServerTakesTheFile_shouldHaveNoError() throws {
+        let answer = try encoder.encode(APIFile.make(id: "42"))
+
+        XCTAssertEqual(try uploadError(status: 201, body: answer, context: .context(.currentUser)), nil)
+    }
+
+    private func uploadError(
+        status: Int,
+        body: Data?,
+        context uploadContext: FileUploadContext = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+    ) throws -> String? {
+        let file = try makeUploadedFile(of: currentSession)
+        file.id = nil
+        file.context = uploadContext
+        try context.save()
+        let response = HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil)
+        let task = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
+        task.taskID = "1"
+
+        if let body { manager.didReceive(body, from: task, response: response) }
+        manager.didComplete(task, response: response, error: nil)
+
+        context.refresh(file, mergeChanges: true)
+        defer {
+            context.delete(file)
+            try? context.save()
+        }
+        XCTAssertEqual(file.taskID, nil)
+        return file.uploadError
+    }
+
+    // MARK: - Notices
 
     func testFailedNotification() throws {
         manager.localNotifications.sendFailedNotification()

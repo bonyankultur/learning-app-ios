@@ -55,6 +55,14 @@ extension NSError {
         ])
     }
 
+    /// The status alone says if a server has taken a file. The body can be a web page, XML or empty, and it has no words for a person.
+    /// - returns: Nil if the server has the file, or if it leads to another address.
+    static func refusedUpload(_ response: URLResponse?) -> NSError? {
+        guard let status = (response as? HTTPURLResponse)?.statusCode, !(200..<400).contains(status) else { return nil }
+        if isNoAnswer(response) { return noAnswer(response) }
+        return instructureError(Constants.internalError, code: errorCodeForHttpResponse(response))
+    }
+
     /// The request did not get through, or the answer did not.
     var isNetworkAway: Bool {
         // The same domain has errors of files on the phone, so only these belong to the network.

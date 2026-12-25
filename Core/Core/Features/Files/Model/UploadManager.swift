@@ -269,8 +269,17 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         Logger.shared.log()
+        didComplete(task, response: task.response, error: error)
+    }
+
+    func didComplete(_ task: URLSessionTask, response: URLResponse?, error: Error?) {
         self.context.performAndWait {
             guard let file = self.file(taskID: task.taskID) else { return }
+            // An answer without a body comes only here.
+            var error: Error? = error ?? NSError.refusedUpload(response)
+            if error == nil, file.id == nil, let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) {
+                error = NSError.internalError()
+            }
             if let error { SchoolTelemetry.requestFailed(task, error: error) }
             if error == nil, case let .submission(courseID, assignmentID, comment, attempt)? = file.context {
                 self.submit(file: file, courseID: courseID, assignmentID: assignmentID, comment: comment, attempt: attempt)
@@ -282,16 +291,23 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         Logger.shared.log()
+        didReceive(data, from: dataTask, response: dataTask.response)
+    }
+
+    func didReceive(_ data: Data, from dataTask: URLSessionDataTask, response: URLResponse?) {
         self.context.performAndWait {
             guard let file = self.file(taskID: dataTask.taskID) else { return }
+            if let refusal = NSError.refusedUpload(response) {
+                SchoolTelemetry.requestFailed(dataTask, error: refusal)
+                return self.complete(file: file, error: refusal)
+            }
             do {
                 let response = try self.decoder.decode(APIFile.self, from: data)
                 File.save(response, to: file, in: self.context)
                 try self.context.save()
             } catch {
                 SchoolTelemetry.requestFailed(dataTask, error: error)
-                let isTooLarge = (dataTask.response as? HTTPURLResponse)?.statusCode == 413
-                self.complete(file: file, error: isTooLarge ? NSError.instructureError(error.localizedDescription, code: HttpError.tooLarge) : error)
+                self.complete(file: file, error: error)
             }
         }
     }
@@ -756,7 +772,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     SchoolTelemetry.uploadFailed(step: step, error: error)
                 }
             }
-            file.uploadError = error.map { reason(for: $0, step: step, of: file)?.text ?? $0.localizedDescription }
+            file.uploadError = error.map { reason(for: $0, step: step, of: file)?.text ?? $0.textForPerson ?? file.failureText(at: step) }
             file.taskID = nil
             // The copy of a comment's file stays until the server has named the file in the comment.
             if error == nil, !file.isPartOfComment, let url = file.localFileURL, (try? UnsentWorkFolder.shared.remove(url)) == nil {

@@ -62,6 +62,28 @@ class ErrorExtensionsTests: XCTestCase {
         XCTAssertTrue(error.isSourceTrackMissing)
     }
 
+    // MARK: - Words for a person
+
+    func test_textForPerson_whenOnlyTheSystemHasWords_shouldBeNil() throws {
+        XCTAssertThrowsError(try JSONDecoder().decode(APIFile.self, from: Data("<html>".utf8))) { error in
+            XCTAssertEqual(error.textForPerson, nil)
+        }
+        XCTAssertEqual(MockNonDebugError().textForPerson, nil)
+        XCTAssertEqual(NSError.internalError().textForPerson, nil)
+        XCTAssertEqual(URLError(.cancelled).textForPerson, nil)
+        XCTAssertEqual(APIError.invalidGrant(message: "some message").textForPerson, nil)
+    }
+
+    func test_textForPerson_whenTheWordsHelp_shouldKeepThem() {
+        XCTAssertEqual(NSError.instructureError("some text of the server").textForPerson, "some text of the server")
+        XCTAssertEqual(APIError.unauthorized(localizedMessage: "some message").textForPerson, "some message")
+        XCTAssertEqual(URLError(.notConnectedToInternet).textForPerson, NSError.noAnswerText)
+        let fullDisk = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError)
+        XCTAssertEqual(fullDisk.textForPerson, fullDisk.localizedDescription)
+    }
+
+    // MARK: - Debug description
+
     func test_debugDescription_withDebugError() {
         let error = MockDebugError()
         XCTAssertEqual(error.debugDescription, "Mock debug description")

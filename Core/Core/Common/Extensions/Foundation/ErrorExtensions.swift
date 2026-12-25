@@ -49,6 +49,25 @@ extension Error {
         return false
     }
 
+    /// The words that help a person: those of the app, a clear answer of the server, or why there is no answer. Nil for a fault that only the
+    /// system describes, for example an answer that the app cannot read. The caller then says what it means for the person.
+    public var textForPerson: String? {
+        if nsError.isNoAnswer { return NSError.noAnswerText }
+        if let error = self as? APIError {
+            // The server's words for an old login are not for people.
+            if case .invalidGrant = error { return nil }
+            return error.errorDescription?.nilIfEmpty
+        }
+        switch (nsError.domain, nsError.code) {
+        case (NSError.Constants.domain, _):
+            return localizedDescription == NSError.Constants.internalError ? nil : localizedDescription.nilIfEmpty
+        case (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError):
+            return localizedDescription
+        default:
+            return nil
+        }
+    }
+
     /// Convenience method to get the `debugDescription` from the error.
     /// If the error is not a `DebugDescriptionProvider`, it will return its localized description.
     public var debugDescription: String {

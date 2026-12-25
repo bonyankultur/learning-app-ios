@@ -132,7 +132,7 @@ class FileUploadTargetRequesterTests: CoreTestCase {
 
         // MARK: - THEN
         waitForExpectations(timeout: 1)
-        XCTAssertEqual(item.uploadError, "The operation couldn’t be completed. (Core.FileSubmissionErrors.RequestUploadTargetUnknownError error 1.)")
+        XCTAssertEqual(item.uploadError, "Failed to start upload.")
         XCTAssertNil(item.uploadTarget)
 
         subscription.cancel()

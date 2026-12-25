@@ -66,11 +66,7 @@ extension FileUploadProgressObserver: URLSessionTaskDelegate {
             if let receivedFileID = receivedFileID {
                 item.apiID = receivedFileID
             } else {
-                if let error = error {
-                    item.uploadError = error.localizedDescription
-                } else {
-                    item.uploadError = String(localized: "Upload failed due to unknown reason.", bundle: .core)
-                }
+                item.uploadError = error?.textForPerson ?? String(localized: "Upload failed due to unknown reason.", bundle: .core)
             }
 
             try? context.saveAndNotify()

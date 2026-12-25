@@ -366,7 +366,7 @@ extension SubmissionButtonPresenter {
         let mediaUploader = UploadMedia(type: type, url: url)
         let uploading = SubmissionButtonAlertView.uploadingAlert(mediaUploader)
         let reportError = { [weak self] (error: Error) in
-            let failure = UIAlertController(title: String(localized: "Submission Failed", bundle: .student), message: error.localizedDescription, preferredStyle: .alert)
+            let failure = UIAlertController(title: String(localized: "Submission Failed", bundle: .student), message: error.textForPerson, preferredStyle: .alert)
             failure.addAction(UIAlertAction(title: String(localized: "Retry", bundle: .student), style: .default) { _ in
                 self?.submitMediaType(type, source: source, url: url, handedIn: handedIn)
             })

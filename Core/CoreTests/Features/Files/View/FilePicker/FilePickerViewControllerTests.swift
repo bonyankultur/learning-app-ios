@@ -294,6 +294,13 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(retried, true)
     }
 
+    func test_keptHandIn_whenFileIsTooLarge_shouldNotOfferToSendIt() throws {
+        try showFailedFile(error: KeptReason.tooLarge.text)
+
+        XCTAssertEqual(cell?.subtitleLabel.text, "The file is too large.")
+        XCTAssertEqual(controller.toolbarItems?.compactMap(\.title), ["Delete"])
+    }
+
     func test_keptHandIn_whenAssignmentIsClosed_shouldNotOfferToSendIt() throws {
         try showFailedFile(error: KeptReason.closedAssignment.text)
 

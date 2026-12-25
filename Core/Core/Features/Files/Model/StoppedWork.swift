@@ -52,6 +52,14 @@ enum KeptReason: CaseIterable {
         }
     }
 
+    /// False if a new try gives the same answer.
+    var canBeSentAgain: Bool {
+        switch self {
+        case .closedAssignment, .tooLarge, .wrongKindOfFile: false
+        case .newerSubmission, .stoppedByPerson, .loggedOut, .noAttemptsLeft: true
+        }
+    }
+
     /// The database keeps only the text.
     init?(uploadError: String?) {
         guard let reason = Self.allCases.first(where: { $0.text == uploadError }) else { return nil }
@@ -106,13 +114,35 @@ extension File {
         // Without its number, the file goes out again at the next try. Then only the text knows that the hand-in is missing.
         if uploadError == handInFailureText { return KeptFiles(files).handInFailureText }
         if isUploaded, case .submission? = context { return KeptFiles(files).handInFailureText }
-        return handInKind == .recording
+        return uploadFailureText
+    }
+
+    private var uploadFailureText: String {
+        handInKind == .recording
             ? String(localized: "The recording could not be uploaded. It is still here.", bundle: .core)
             : String(localized: "The file could not be uploaded. It is still here.", bundle: .core)
     }
 
-    /// False if the assignment takes nothing more. The page of the failed work has no button to try again then.
-    public var canBeSentAgain: Bool { KeptReason(uploadError: uploadError) != .closedAssignment }
+    /// The words of the app for a fault that has no words for a person, see `textForPerson`.
+    /// - parameters:
+    ///   - step: What has failed.
+    func failureText(at step: TelemetryScrubber.Step) -> String {
+        switch context {
+        case .submission: step == .submission ? handInFailureText : uploadFailureText
+        case .submissionComment: uploadFailureText
+        // Only work for a teacher waits on the phone.
+        default: String(localized: "Failed to upload", bundle: .core)
+        }
+    }
+
+    /// False if the assignment takes nothing more, or not this file. The page of the failed work has no button to try again then.
+    public var canBeSentAgain: Bool { KeptReason(uploadError: uploadError)?.canBeSentAgain != false }
+
+    /// Why no server takes this file. Nil if the fault is not in the file.
+    public var unusableFileText: String? {
+        let reason = KeptReason(uploadError: uploadError)
+        return reason == .tooLarge || reason == .wrongKindOfFile ? reason?.text : nil
+    }
 
     /// The database keeps this one, also if there are several files.
     var handInFailureText: String { KeptFiles([self]).handInFailureText }
@@ -123,10 +153,11 @@ extension UploadManager {
     /// The server says only in its own words why it takes no hand-in, and a closed assignment only leads to another page. So after each
     /// answer that is no success, the app looks at what it knows about the assignment. Without a clear answer there is no reason.
     func reason(for error: Error, step: TelemetryScrubber.Step, of file: File) -> KeptReason? {
-        guard case let .submission(_, assignmentID, _, _)? = file.context else { return nil }
         let nsError = error as NSError
         let code = nsError.domain == NSError.Constants.domain ? nsError.code : nil
+        // It counts for every file, also in a comment.
         if code == HttpError.tooLarge { return .tooLarge }
+        guard case let .submission(_, assignmentID, _, _)? = file.context else { return nil }
 
         // Without an answer of the server, for example without a network, there is no number.
         guard code.map({ $0 != 0 }) == true || error is APIError else { return nil }
@@ -139,7 +170,7 @@ extension UploadManager {
             let assignment: Assignment? = context.first(where: (\Assignment.id).string, equals: assignmentID)
             guard let assignment else { return nil }
             let allowed = assignment.allowedExtensions.map { $0.lowercased() }
-            if code == HttpError.badRequest, step == .uploadAddress, !allowed.isEmpty, !allowed.contains(fileExtension) {
+            if code == HttpError.badRequest, step != .submission, !allowed.isEmpty, !allowed.contains(fileExtension) {
                 return .wrongKindOfFile
             }
             if !assignment.hasAttemptsLeft { return .noAttemptsLeft }

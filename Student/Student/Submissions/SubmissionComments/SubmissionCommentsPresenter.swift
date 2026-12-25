@@ -147,8 +147,15 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
             batchID: batchID,
             attempt: attempt
         ).fetch { [weak self] comment, error in
+            guard let self else { return }
             if error != nil || comment == nil {
-                self?.view?.showError(error ?? NSError.instructureError(String(localized: "Could not save the comment", bundle: .student)))
+                // The row with the button to try again says it, so there is no window.
+                if let unsent = env.uploadManager.unsentComment(
+                    batchID: batchID, courseID: context.id, assignmentID: assignmentID, userID: userID
+                ) {
+                    return UIAccessibility.announce(unsent.text)
+                }
+                view?.showError(error ?? NSError.instructureError(String(localized: "Could not save the comment", bundle: .student)))
             }
         }
     }

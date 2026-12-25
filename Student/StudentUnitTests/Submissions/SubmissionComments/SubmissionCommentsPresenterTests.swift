@@ -75,15 +75,33 @@ class SubmissionCommentsPresenterTests: StudentTestCase {
         XCTAssertNotNil(view.error)
     }
 
-    func testAddFileCommentError() throws {
+    func test_addFileComment_whenFileIsRefused_shouldShowOnlyTheRowAndNoWindow() throws {
         let file = File.make(batchID: "1", removeID: true, session: currentSession, in: UploadManager.shared.viewContext)
-        view.expectError = self.expectation(description: "error")
+        file.context = .submissionComment(courseID: "1", assignmentID: "1", userID: "1", attempt: nil)
+        presenter.viewIsReady()
+        presenter.addFileComment(batchID: "1")
+
+        file.uploadError = "some error"
+        try UploadManager.shared.viewContext.save()
+
+        waitUntil(5, shouldFail: true) { presenter.unsentComments.map(\.batchID) == ["1"] }
+        XCTAssertNil(view.error)
+    }
+
+    func test_addFileComment_whenNothingWaitsOnThePhone_shouldShowTheError() throws {
+        let file = File.make(batchID: "1", removeID: true, session: currentSession, in: UploadManager.shared.viewContext)
+        view.expectError = expectation(description: "error")
         view.expectError?.assertForOverFulfill = false
         presenter.viewIsReady()
         presenter.addFileComment(batchID: "1")
-        file.uploadError = "doh"
+
+        // Then it has no row on this page.
+        file.context = .context(.currentUser)
+        file.uploadError = "some error"
         try UploadManager.shared.viewContext.save()
+
         wait(for: [view.expectError!], timeout: 5)
+        XCTAssertEqual(view.error?.localizedDescription, "some error")
     }
 
     func testUnsentCommentCanBeSentAgainAfterReturnToPage() throws {

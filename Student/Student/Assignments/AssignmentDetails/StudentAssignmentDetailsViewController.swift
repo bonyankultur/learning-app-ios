@@ -448,9 +448,11 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
             submittedDetailsLabel?.isHidden = true
             let canBeSentAgain = presenter?.onlineUpload.allSatisfy { $0.canBeSentAgain } != false
             let areFilesHere = KeptFiles(presenter?.onlineUpload.all ?? []).stillHereText
+            let whyNot = presenter?.onlineUpload.compactMap(\.unusableFileText).first
+                ?? String(localized: "The assignment is closed.", bundle: .student)
             let sentences = canBeSentAgain
                 ? [areFilesHere, String(localized: "Tap to try again.", bundle: .student)]
-                : [String(localized: "The assignment is closed.", bundle: .student), areFilesHere]
+                : [whyNot, areFilesHere]
             fileSubmissionButton?.setTitle(sentences.joined(separator: " "), for: .normal)
             changeSubmittedIconVisibility(to: false)
             return
