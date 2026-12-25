@@ -43,7 +43,7 @@ struct AttendanceRowView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 row.mark.icon
                     .scaledIcon()
-                    .foregroundStyle(row.mark.color)
+                    .foregroundStyle(row.mark.iconColor)
                     // Pale until the server has the mark.
                     .opacity(row.waiting == nil ? 1 : 0.35)
             }
@@ -132,5 +132,10 @@ extension AttendanceMark {
 
     var color: Color {
         attendance?.color ?? .borderDark
+    }
+
+    /// The same colour as the word in the row.
+    var iconColor: Color {
+        attendance?.textColor ?? color
     }
 }

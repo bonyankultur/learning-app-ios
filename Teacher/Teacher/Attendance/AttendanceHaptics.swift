@@ -23,7 +23,8 @@ protocol AttendanceHaptics: AnyObject {
     /// The phone needs a moment before it can give a haptic at once, and it stays ready only for some seconds.
     func prepare()
     func markDidChange(to mark: AttendanceMark)
-    func markWasNotSaved()
+    /// One mark, or the button for the rest.
+    func savingDidFail()
     func restWasSaved()
 }
 
@@ -74,7 +75,7 @@ final class AttendanceHapticsLive: AttendanceHaptics {
         }
     }
 
-    func markWasNotSaved() {
+    func savingDidFail() {
         playNow(.error)
     }
 

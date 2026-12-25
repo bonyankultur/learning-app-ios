@@ -46,7 +46,7 @@ public enum Attendance: String, Codable {
         }
     }
 
-    /// For small text. The purple of the system is too weak for that in dark mode before iOS 26.
+    /// For small text and the icon beside it. The purple of the system is too weak for that in dark mode before iOS 26.
     var textColor: Color {
         self == .late ? Self.lateTextColor : color
     }

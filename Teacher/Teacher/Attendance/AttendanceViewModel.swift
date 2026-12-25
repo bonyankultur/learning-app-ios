@@ -226,7 +226,7 @@ final class AttendanceViewModel: ObservableObject {
     // MARK: - Saving
 
     private func rowDidFinishSaving(_ row: AttendanceRowViewModel) {
-        if row.hasFailed { haptics.markWasNotSaved() }
+        if row.hasFailed { haptics.savingDidFail() }
         guard rows.contains(where: { $0 === row }) else {
             // The teacher is on another group or day already, so the row can not tell it.
             if row.hasFailed {
@@ -274,6 +274,7 @@ final class AttendanceViewModel: ObservableObject {
             isMarkingRest = false
             guard case .success(let statuses) = result else {
                 problem = .restNotSaved
+                haptics.savingDidFail()
                 session.report(.attendanceRest)
                 return fetchTrueMarks()
             }

@@ -247,7 +247,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(row.waiting, nil)
         XCTAssertEqual(row.mark.attendance, nil)
         XCTAssertEqual(row.mark.icon, .emptyLine)
-        XCTAssertEqual(row.mark.color, .borderDark)
+        XCTAssertEqual(row.mark.iconColor, .borderDark)
     }
 
     func test_choose_whenMarkIsTakenAway_shouldHaveNoMark() {
@@ -393,6 +393,21 @@ final class AttendanceViewModelTests: TeacherTestCase {
         drainMainQueue()
         XCTAssertEqual(testee.rows.map(\.mark.attendance), [.present, .present])
         XCTAssertEqual(haptics.calls, [.restSaved])
+    }
+
+    func test_haptics_whenTheRestIsNotSaved_shouldBeOneErrorAfterTheAnswer() {
+        appear()
+        let answer = mock("/statuses/mark_rest", method: "POST", data: nil, code: 500)
+        answer.suspend()
+
+        testee.markRestAsPresent()
+        drainMainQueue()
+        XCTAssertEqual(haptics.calls, [])
+
+        answer.resume()
+        drainMainQueue()
+        XCTAssertEqual(testee.problem, .restNotSaved)
+        XCTAssertEqual(haptics.calls, [.notSaved])
     }
 
     func test_didTouch_shouldPrepareTheHaptics() {
@@ -553,7 +568,7 @@ private final class AttendanceHapticsMock: AttendanceHaptics {
 
     func prepare() { prepareCount += 1 }
     func markDidChange(to mark: AttendanceMark) { calls.append(.mark(mark.attendance)) }
-    func markWasNotSaved() { calls.append(.notSaved) }
+    func savingDidFail() { calls.append(.notSaved) }
     func restWasSaved() { calls.append(.restSaved) }
 }
 

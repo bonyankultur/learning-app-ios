@@ -91,7 +91,7 @@ final class AttendanceHapticsTests: XCTestCase {
     }
 
     func test_answersOfTheServer() {
-        testee.markWasNotSaved()
+        testee.savingDidFail()
         testee.restWasSaved()
 
         XCTAssertEqual(played, [.error, .success])

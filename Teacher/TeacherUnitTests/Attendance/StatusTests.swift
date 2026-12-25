@@ -108,6 +108,20 @@ class StatusTests: TeacherTestCase {
         }
     }
 
+    func test_iconColor_shouldBeTheColorOfTheWord() {
+        for attendance in [Attendance.present, .late, .absent] {
+            XCTAssertEqual(AttendanceMark(attendance: attendance).iconColor, attendance.textColor)
+        }
+        XCTAssertEqual(AttendanceMark(attendance: nil).iconColor, .borderDark)
+    }
+
+    func test_iconColor_whenLateInLightMode_shouldBeThePurpleOfTheSystem() {
+        XCTAssertEqual(
+            UIColor(AttendanceMark(attendance: .late).iconColor).variantForLightMode.hexString,
+            UIColor.systemIndigo.variantForLightMode.hexString
+        )
+    }
+
     func test_next_shouldGoThroughAllMarksAndBackToNone() {
         var mark = AttendanceMark(attendance: nil)
         mark = mark.next
