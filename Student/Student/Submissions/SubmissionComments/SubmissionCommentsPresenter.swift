@@ -128,7 +128,8 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
     func addMediaComment(type: MediaCommentType, url: URL) {
         // Our Canvas has no media service, so a recorded comment is sent as an attached file.
         do {
-            addFileComment(batchID: try env.uploadManager.addRecordedComment(type: type, url: url))
+            let comment = FileUploadContext.submissionComment(courseID: context.id, assignmentID: assignmentID, userID: userID, attempt: attempt)
+            addFileComment(batchID: try env.uploadManager.addRecordedComment(type: type, url: url, context: comment))
         } catch {
             view?.showError(error)
         }
