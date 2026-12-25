@@ -172,7 +172,10 @@ final class PushPermissionTests: CoreTestCase {
 
         // WHEN the person has pressed the button
         testee.askSystem()
+        // UIKit does not close a message that is still coming.
+        waitUntil(5) { page.presentedViewController?.isBeingPresented == false }
         page.dismiss(animated: false)
+        waitUntil(5) { page.presentedViewController == nil }
         waitForTries()
         // THEN
         XCTAssertNil(page.presentedViewController)
@@ -288,11 +291,11 @@ final class PushPermissionTests: CoreTestCase {
 
     // MARK: - Private helpers
 
-    /// Longer than some tries of `testee`.
+    /// Longer than some tries of `testee`. A busy Mac can need much more time than the tries.
     private func waitForTries() {
         let tries = expectation(description: "some tries")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { tries.fulfill() }
-        wait(for: [tries], timeout: 2)
+        wait(for: [tries], timeout: 10)
     }
 
     /// iOS does this without an error, for example while another page comes or goes.

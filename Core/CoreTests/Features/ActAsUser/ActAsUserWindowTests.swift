@@ -113,10 +113,8 @@ final class ActAsUserWindowTests: CoreTestCase {
 
         // WHEN a sheet lies over the page
         let sheet = UIViewController()
-        tabs.present(sheet, animated: false)
-        layOutAgain()
+        present(sheet, on: tabs)
         // THEN
-        XCTAssertEqual(tabs.presentedViewController, sheet)
         XCTAssertEqual(buttonFrame, place)
 
         // WHEN the page under it moves, as it does for the side menu
@@ -127,8 +125,7 @@ final class ActAsUserWindowTests: CoreTestCase {
 
         // WHEN the sheet is closed
         tabs.view.frame.origin.y -= 50
-        tabs.dismiss(animated: false)
-        layOutAgain()
+        dismissSheet(on: tabs)
         // THEN
         XCTAssertEqual(buttonFrame, place)
     }
@@ -138,12 +135,10 @@ final class ActAsUserWindowTests: CoreTestCase {
         show(page)
         let place = buttonFrame
 
-        page.present(UIViewController(), animated: false)
-        layOutAgain()
+        present(UIViewController(), on: page)
         XCTAssertEqual(buttonFrame, place)
 
-        page.dismiss(animated: false)
-        layOutAgain()
+        dismissSheet(on: page)
         XCTAssertEqual(buttonFrame, place)
     }
 
@@ -153,12 +148,11 @@ final class ActAsUserWindowTests: CoreTestCase {
         let sheet = BarPage(barTop: testData.higherBarTop)
         sheet.modalPresentationStyle = .fullScreen
 
-        page.present(sheet, animated: false)
-        layOutAgain()
+        present(sheet, on: page)
 
         let barTop = sheet.bar.convert(sheet.bar.bounds, to: testee).minY
         XCTAssertEqual(buttonFrame.minY, barTop - testData.gapAndButton)
-        page.dismiss(animated: false)
+        dismissSheet(on: page)
     }
 
     // MARK: - Look of the button
@@ -250,6 +244,19 @@ final class ActAsUserWindowTests: CoreTestCase {
         testee.setNeedsLayout()
         testee.layoutIfNeeded()
         // The page has its place only now.
+        layOutAgain()
+    }
+
+    /// UIKit puts the sheet into the window a moment later, also without an animation.
+    private func present(_ sheet: UIViewController, on page: UIViewController) {
+        page.present(sheet, animated: false)
+        waitUntil(5, shouldFail: true) { sheet.viewIfLoaded?.window != nil && !sheet.isBeingPresented }
+        layOutAgain()
+    }
+
+    private func dismissSheet(on page: UIViewController) {
+        page.dismiss(animated: false)
+        waitUntil(5, shouldFail: true) { page.presentedViewController == nil }
         layOutAgain()
     }
 
