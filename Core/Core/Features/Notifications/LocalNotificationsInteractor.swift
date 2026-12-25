@@ -33,6 +33,8 @@ public class LocalNotificationsInteractor {
 
     private static let handedInPrefix = "completed-submission-"
     private static let notHandedInPrefix = "failed-submission-"
+    /// Not the prefix of a complete one: the open app shows this notice, because the person must do something.
+    private static let incompletePrefix = "incomplete-submission-"
 
     /// The app sets this, because an extension cannot ask the system for it. An open app must not say "Open the app".
     public static var isAppInFront = false
@@ -102,13 +104,29 @@ public class LocalNotificationsInteractor {
     }
 
     /// With several accounts on the phone, the notice says whose work it is. Two children can have the same task, and each one gets a notice.
-    func sendCompletedNotification(courseID: String, assignmentID: String, assignmentName: String?, of account: LoginSession?) {
+    /// - parameters:
+    ///   - missingFiles: The notice says how many files arrived, and no name of a file. It can stay on the locked screen.
+    func sendCompletedNotification(
+        courseID: String,
+        assignmentID: String,
+        assignmentName: String?,
+        missingFiles: MissingFiles? = nil,
+        of account: LoginSession?
+    ) {
         var body = assignmentName?.nilIfEmpty ?? String(localized: "Your assignment is handed in.", bundle: .core)
+        if let missingFiles {
+            body = assignmentName?.nilIfEmpty.map {
+                String.localizedStringWithFormat(String(localized: "%1$@: %2$@", bundle: .core), $0, missingFiles.countText)
+            } ?? missingFiles.countText
+        }
         if let name = account?.userName.nilIfEmpty, LoginSession.savedAccounts().count > 1 {
             body = String.localizedStringWithFormat(String(localized: "%1$@: %2$@", bundle: .core), name, body)
         }
+        let key = "\(account?.uniqueID ?? "")-\(courseID)-\(assignmentID)"
+        notificationCenter.removePendingNotificationRequests(withIdentifiers: [Self.incompletePrefix + key])
+        notificationCenter.removeDeliveredNotifications(withIdentifiers: [Self.incompletePrefix + key])
         notify(
-            identifier: Self.handedInPrefix + "\(account?.uniqueID ?? "")-\(courseID)-\(assignmentID)",
+            identifier: (missingFiles == nil ? Self.handedInPrefix : Self.incompletePrefix) + key,
             title: String(localized: "Handed in", bundle: .core),
             body: body,
             route: "/courses/\(courseID)/assignments/\(assignmentID)",

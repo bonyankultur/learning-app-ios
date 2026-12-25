@@ -532,10 +532,9 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                         return
                     }
 
-                    let isMissingFiles = response?.isMissingFiles(of: fileIDs) == true
                     UIAccessibility
                         .announceSubmission(
-                            isSuccessful: response != nil && error == nil && !isMissingFiles,
+                            isSuccessful: response != nil && error == nil,
                             maxAttempts: 5
                         )
                         .sink { [weak self] in
@@ -564,7 +563,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                     self.submissionRetrialState.report(.failed)
                                     return
                                 }
-                                if isMissingFiles { return self.keepAfterMissingFiles(objectIDs, submittedFile: file) }
+                                if self.keepIfFilesAreMissing(objectIDs, in: submission) { return }
                                 self.didUploadFile.send(.success)
                                 SchoolTelemetry.handInDone(kind, bytes: bytes)
                                 self.tellOpenPages(about: submission, assignmentID: assignmentID, of: user)
@@ -611,16 +610,33 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         }
     }
 
-    /// The next try must hand in all files as a new attempt, or the teacher sees two halves. Without their numbers, all go out again.
-    private func keepAfterMissingFiles(_ fileIDs: [NSManagedObjectID], submittedFile: File) {
-        for file in fileIDs.compactMap(savedFile) {
+    /// - returns: True if the server has left out a file. The next try must hand in all files as a new attempt, or the teacher sees two
+    ///   halves. Without their numbers, all go out again.
+    private func keepIfFilesAreMissing(_ fileIDs: [NSManagedObjectID], in answer: APISubmission) -> Bool {
+        let files = fileIDs.compactMap(savedFile)
+        guard let missingFiles = MissingFiles(answer: answer, files: files), let user = files.first?.user,
+              case let .submission(courseID, assignmentID, _, attempt)? = files.first?.context
+        else { return false }
+
+        Logger.shared.error(missingFiles.uploadError)
+        if let file = files.first { SchoolTelemetry.handInFailed(file.handInKind, step: .confirmation, error: nil, bytes: files.totalBytes) }
+        Analytics.shared.logSubmission(.phase(.failed, .fileUpload, attempt), additionalParams: submissionRetrialState.params())
+        submissionRetrialState.report(.failed)
+        for file in files {
             file.id = nil
             file.taskID = nil
-            file.uploadError = KeptReason.missingFiles.text
+            file.uploadError = missingFiles.uploadError
         }
-        submissionRetrialState.report(.failed)
-        // This saves the other files too.
-        complete(file: submittedFile, error: NSError.instructureError(KeptReason.missingFiles.text), step: .confirmation)
+        try? context.save()
+        removeNoticeIfAllHasArrived(of: user)
+        localNotifications.sendCompletedNotification(
+            courseID: courseID,
+            assignmentID: assignmentID,
+            assignmentName: assignmentName(id: assignmentID),
+            missingFiles: missingFiles,
+            of: account(of: user)
+        )
+        return true
     }
 
     /// The person finds the fault at the assignment after the next login, and can hand in the same files again.
@@ -661,7 +677,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         let hasFailedHandIn = context.performAndWait {
             let files: [File] = context.fetch(NSPredicate(format: "%K != nil", #keyPath(File.uploadError)))
             return files.contains { file in
-                guard let fileUser = file.user, case .submission? = file.context else { return false }
+                // Work with a missing file is handed in all the same.
+                guard let fileUser = file.user, case .submission? = file.context, file.missingFiles == nil else { return false }
                 return account(of: fileUser) == owner
             }
         }

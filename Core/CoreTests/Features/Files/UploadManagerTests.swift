@@ -226,13 +226,14 @@ class UploadManagerTests: CoreTestCase {
         manager.urlSession(manager.backgroundSession, task: makeTask(id: "1"), didCompleteWithError: nil)
         // THEN
         for file in [file, otherFile] {
-            XCTAssertEqual(file.uploadError, "Not all files arrived. They are still here.")
-            XCTAssertEqual(file.failureText, "Not all files arrived. They are still here.")
+            XCTAssertEqual(file.missingFiles, MissingFiles(arrived: 1, sent: 2, name: nil))
+            XCTAssertEqual(file.failureText, "1 of 2 files arrived. All are still here.")
             XCTAssertEqual(file.isUploading, false)
             // So that the next try sends all of them
             XCTAssertEqual(file.id, nil)
         }
-        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Not handed in"])
+        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Handed in"])
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "1 of 2 files arrived. All are still here.")
 
         // WHEN the server has taken both, one of them as a copy
         file.id = "1"
@@ -245,13 +246,7 @@ class UploadManagerTests: CoreTestCase {
         manager.urlSession(manager.backgroundSession, task: makeTask(id: "1"), didCompleteWithError: nil)
         // THEN
         XCTAssertEqual(context.fetch() as [File], [])
-    }
-
-    func testIsMissingFilesShouldBeFalseIfTheAnswerDoesNotNameTheFiles() {
-        XCTAssertEqual(APISubmission.make(attachments: nil).isMissingFiles(of: ["1", "2"]), false)
-        XCTAssertEqual(APISubmission.make(attachments: []).isMissingFiles(of: ["1", "2"]), false)
-        XCTAssertEqual(APISubmission.make(attachments: [.make()]).isMissingFiles(of: ["1"]), false)
-        XCTAssertEqual(APISubmission.make(attachments: [.make()]).isMissingFiles(of: ["1", "2"]), true)
+        XCTAssertEqual(notificationCenter.requests.map(\.content.body), ["Your assignment is handed in."])
     }
 
     func testSubmissionShouldUseLoginOfPersonWhoStartedUpload() throws {
