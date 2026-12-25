@@ -243,7 +243,7 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
 
         // WHEN the person tries again, and it is there now
         download.contents = ["41": "content 41"]
-        testee.retry(file: file)
+        testee.retry(file: file, copy: nil)
         // THEN
         waitUntil(5) { uploadManager.uploadWasCalled }
         XCTAssertEqual(testee.isFromCanvas(file), false)
@@ -429,15 +429,93 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         let file = File.make(from: .make(id: "1"), removeID: true, in: uploadManager.viewContext)
 
         // WHEN the file is on its way
-        testee.retry(file: file)
+        testee.retry(file: file, copy: nil)
         // THEN
         XCTAssertEqual(uploadManager.uploadWasCalled, false)
 
         // WHEN the upload failed
         file.uploadError = "some error"
-        testee.retry(file: file)
+        testee.retry(file: file, copy: nil)
         // THEN
         XCTAssertEqual(uploadManager.uploadWasCalled, true)
+    }
+
+    // MARK: - Drafts
+
+    func test_restore_whenServerHasTheFile_shouldShowItAndNotUploadIt() {
+        let file = testee.restore(makeAttachment(id: "42"), copy: nil)
+
+        XCTAssertEqual(file?.id, "42")
+        XCTAssertEqual(file?.shownName, "some name")
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+        waitUntil(5) { testee.attachments.value.count == 1 }
+        XCTAssertEqual(testee.attachments.value.first, file)
+        XCTAssertEqual(file.map(testee.isFromCanvas), false)
+    }
+
+    func test_restore_whenThePersonHadTheFileInCanvas_shouldKnowIt() {
+        let file = testee.restore(makeAttachment(id: "42", isFromCanvas: true), copy: nil)
+
+        waitUntil(5) { testee.attachments.value.count == 1 }
+        XCTAssertEqual(file.map(testee.isFromCanvas), true)
+    }
+
+    func test_restore_whenFileIsNotUploaded_shouldUploadItAndLeaveTheCopyOfTheDraft() throws {
+        let copy = try makeCopy()
+
+        let file = testee.restore(makeAttachment(id: nil), copy: copy)
+
+        XCTAssertEqual(uploadManager.uploadWasCalled, true)
+        XCTAssertNotNil(file?.localFileURL)
+        XCTAssertNotEqual(file?.localFileURL, copy)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: copy.path), true)
+    }
+
+    func test_restore_whenTheUploadCannotHaveACopy_shouldShowTheFileAsFailed() throws {
+        let file = try XCTUnwrap(testee.restore(
+            makeAttachment(id: nil),
+            copy: workingDirectory.appendingPathComponent("not there.txt")
+        ))
+
+        XCTAssertNotNil(file.uploadError)
+        XCTAssertEqual(file.isUploaded, false)
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+        waitUntil(5) { testee.attachments.value.count == 1 }
+
+        // WHEN there is room now
+        testee.retry(file: file, copy: try makeCopy())
+        // THEN
+        XCTAssertNotNil(file.localFileURL)
+        XCTAssertEqual(uploadManager.uploadWasCalled, true)
+    }
+
+    func test_restore_whenTheCopyOfAFileFromCanvasWasNotReady_shouldMakeIt() throws {
+        makeTesteeWithDownload().contents = ["42": "content 42"]
+        _ = makeFileInCanvas(id: "42")
+
+        let file = try XCTUnwrap(testee.restore(makeAttachment(id: "42", isFromCanvas: true, needsCopy: true), copy: nil))
+
+        XCTAssertEqual(file.isReadyToSend, false)
+        waitUntil(5) { uploadManager.uploadWasCalled }
+        XCTAssertEqual(testee.isFromCanvas(file), false)
+    }
+
+    private func makeCopy() throws -> URL {
+        let copy = workingDirectory.appendingPathComponent("some name.txt")
+        try Data("some data".utf8).write(to: copy)
+        return copy
+    }
+
+    private func makeAttachment(id: String?, isFromCanvas: Bool = false, needsCopy: Bool = false) -> MessageDraft.Attachment {
+        .init(
+            name: "some name",
+            size: 42,
+            mimeClass: nil,
+            contentType: nil,
+            id: id,
+            isFromCanvas: isFromCanvas,
+            needsCopy: needsCopy
+        )
     }
 
     func testCancel() {

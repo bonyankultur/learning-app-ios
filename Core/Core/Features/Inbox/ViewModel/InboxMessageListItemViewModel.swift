@@ -31,6 +31,21 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
     public let isArchiveActionAvailable: Bool
     public let hasAttachment: Bool
     public let a11yLabel: String
+    /// Set for a message that waits on this phone. The others come from the server.
+    let draftState: DraftState?
+
+    enum DraftState {
+        case draft
+        /// The person has pressed the button to send, and it did not go out.
+        case notSent
+
+        var title: String {
+            switch self {
+            case .draft: String(localized: "Draft", bundle: .core, comment: "A message that is not sent yet")
+            case .notSent: String(localized: "Not Sent", bundle: .core, comment: "A message that the app could not send")
+            }
+        }
+    }
 
     public init(message: InboxMessageListItem) {
         self.id = message.id
@@ -44,6 +59,7 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
         self.isMarkAsReadActionAvailable = message.isMarkAsReadActionAvailable
         self.isArchiveActionAvailable = message.isArchiveActionAvailable
         self.hasAttachment = message.hasAttachment
+        self.draftState = nil
         self.a11yLabel = {
             String([message.title,
                     message.message,
@@ -54,5 +70,36 @@ public struct InboxMessageListItemViewModel: Identifiable, Equatable {
                     message.hasAttachment ? String(localized: "Attachments available", bundle: .core) : nil
                    ].joined(separator: ","))
         }()
+    }
+
+    init(draft: MessageDraft) {
+        let recipients = draft.content.recipients
+        let state: DraftState = draft.isSendFailed ? .notSent : .draft
+        id = draft.id
+        participantName = recipients.isEmpty
+            ? String(localized: "No recipients", bundle: .core)
+            : recipients.map(\.displayName).joined(separator: ", ")
+        date = draft.changedAt.relativeDateOnlyString
+        title = draft.content.subject.nilIfEmpty ?? String(localized: "[No Subject]", bundle: .core)
+        message = draft.ownText
+        avatar = if let recipient = recipients.first, recipients.count == 1, recipient.ids.count == 1 {
+            .individual(name: recipient.displayName, profileImageURL: recipient.avatarURL)
+        } else {
+            .group
+        }
+        isStarred = false
+        self.state = .read
+        isMarkAsReadActionAvailable = false
+        isArchiveActionAvailable = false
+        hasAttachment = !draft.attachments.isEmpty
+        draftState = state
+        a11yLabel = [
+            state.title,
+            participantName,
+            title,
+            message.nilIfEmpty,
+            date,
+            hasAttachment ? String(localized: "Attachments available", bundle: .core) : nil
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 }

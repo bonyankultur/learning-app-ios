@@ -45,12 +45,14 @@ final class ComposeMessageViewModel: ObservableObject {
     public let title = String(localized: "[No Subject]", bundle: .core)
     public var sendButtonActive: Bool {
         !recipients.isEmpty
+        // The files of an opened draft are not all in the list yet, and the message must not go out without them.
+        && missingFileCount == 0
         && (hasText || !attachments.isEmpty || isForward)
         && attachments.allSatisfy(\.isReadyToSend)
     }
     /// The forwarded message is the reason to write, so it needs no text of the person. A reply includes messages too, but it needs one.
     private var isForward: Bool {
-        if case .forward = messageType { true } else { false }
+        kind == .forward
     }
     /// The app puts the signature into the text by itself. So a text with only the signature is not written yet.
     private var hasText: Bool {
@@ -87,12 +89,16 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published public var attachments: [File] = []
     @Published public var isShowingCancelDialog = false
     @Published var showSearchRecipientsView: Bool = false
-    public let confirmAlert = ConfirmationAlertViewModel(
-        title: String(localized: "Unsaved Changes", bundle: .core),
-        message: String(localized: "You have unsaved changes in your message. If you leave now, your current message will be lost.", bundle: .core),
-        cancelButtonTitle: String(localized: "Continue Writing", bundle: .core),
-        confirmButtonTitle: String(localized: "Discard", bundle: .core),
-        isDestructive: true
+    @Published var isShowingFileNotSavedAlert = false
+    @Published var isShowingFileNotAddedAlert = false
+    let fileNotAddedAlert = ErrorAlertViewModel(
+        title: String(localized: "The file could not be saved", bundle: .core),
+        message: String(localized: "The storage may be full. Your message is still here.", bundle: .core)
+    )
+    @Published var isShowingSaveErrorAlert = false
+    let saveErrorAlert = ErrorAlertViewModel(
+        title: String(localized: "The draft could not be saved", bundle: .core),
+        message: String(localized: "The storage may be full. Your message is still here.", bundle: .core)
     )
 
     let errorAlert = ConfirmationAlertViewModel(
@@ -113,8 +119,8 @@ final class ComposeMessageViewModel: ObservableObject {
     let env: AppEnvironment
 
     // MARK: - Private
-    private var initialMessageProperties = ComposeMessageProperties()
-    private var changedMessageProperties = ComposeMessageProperties()
+    /// What the app has filled in by itself.
+    private var untouched = MessageDraft.Content()
     public let didTapRetry = PassthroughRelay<WeakViewController>()
     private var viewController  = WeakViewController()
     private var subscriptions = Set<AnyCancellable>()
@@ -124,7 +130,14 @@ final class ComposeMessageViewModel: ObservableObject {
     private let studentAccessInteractor: StudentAccessInteractor
     private let avPermissionViewModel: AVPermissionViewModel
     private let scheduler: AnySchedulerOf<DispatchQueue>
-    private var messageType: ComposeMessageOptions.MessageType
+    private let kind: MessageDraft.Kind
+    /// The message that this one answers or forwards.
+    private let messageID: String?
+    private let draftRecorder: MessageDraftRecorder?
+    private var isSendFailed = false
+    /// How many files of an opened draft are not in the list yet.
+    private var missingFileCount = 0
+    private var lastDraftSaveAt = Clock.now
     private var allRecipients = CurrentValueSubject<[Recipient], Never>([])
     private var autoTeacherSelect: Bool = false
     private var teachersOfStudentID: String?
@@ -151,25 +164,35 @@ final class ComposeMessageViewModel: ObservableObject {
         inboxSettingsInteractor: InboxSettingsInteractor,
         studentAccessInteractor: StudentAccessInteractor,
         env: AppEnvironment,
+        draftStore: MessageDraftStore? = nil,
         playSuccess: @escaping () -> Void = { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     ) {
         self.interactor = interactor
         self.scheduler = scheduler
-        self.messageType = options.messageType
+        self.kind = options.draft?.kind ?? MessageDraft.Kind(options.messageType)
+        self.messageID = switch options.messageType {
+        case .new: nil
+        case .reply(_, let message), .replyAll(_, let message), .forward(_, let message): message?.id
+        }
         self.recipientInteractor = recipientInteractor
         self.settingsInteractor = inboxSettingsInteractor
         self.studentAccessInteractor = studentAccessInteractor
         self.avPermissionViewModel = .init()
         self.env = env
         self.sender = env.currentSession?.uniqueID
+        self.draftRecorder = draftStore.flatMap { store in
+            env.currentSession.map { MessageDraftRecorder(store: store, session: $0, opened: options.draft) }
+        }
         self.playSuccess = playSuccess
         setIncludedMessages(messageType: options.messageType)
         setOptionItems(options: options)
+        if let draft = options.draft { restore(draft) }
 
         setupOutputBindings()
         setupInputBindings()
         bindSearchRecipients()
         bindStudentAccessRestriction()
+        bindDraft()
     }
 
     private func getRecipients() {
@@ -187,7 +210,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
                 if autoSelectAllRecipients {
                     autoSelectAllRecipients = false
-                    initialMessageProperties.recipients = result
+                    untouched.recipients = result
                     selectedRecipients.send(result)
                 }
             }
@@ -199,7 +222,7 @@ final class ComposeMessageViewModel: ObservableObject {
                 // After a failed request the parent chooses the teacher. All teachers would be a wrong guess.
                 .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] result in
                     // The parent did not choose these teachers, so they are no unsaved change.
-                    self?.initialMessageProperties.recipients = result.teachers
+                    self?.untouched.recipients = result.teachers
                     self?.selectedRecipients.send(result.teachers)
                 })
                 .store(in: &subscriptions)
@@ -207,7 +230,7 @@ final class ComposeMessageViewModel: ObservableObject {
             recipientInteractor
                 .getRecipients(by: selectedContext?.context, qualifier: .teachers, env: env)
                 .sink { [weak self] result in
-                    self?.initialMessageProperties.recipients = result
+                    self?.untouched.recipients = result
                     self?.selectedRecipients.send(result)
                 }
                 .store(in: &subscriptions)
@@ -243,6 +266,7 @@ final class ComposeMessageViewModel: ObservableObject {
         page.isModalInPresentation = false
         swipeGuard = ComposeMessageSwipeGuard(
             canClose: { [weak self] in self?.canCloseAtOnce ?? true },
+            didClose: { [weak self] in self?.didCloseBySwipe() },
             didTryToClose: { [weak self] in
                 // While the message is being sent, the page goes away by itself.
                 guard self?.state == .data else { return }
@@ -252,7 +276,7 @@ final class ComposeMessageViewModel: ObservableObject {
         page.presentationController?.delegate = swipeGuard
     }
 
-    var canCloseAtOnce: Bool { state == .data && !didApplyChanges() }
+    var canCloseAtOnce: Bool { state == .data && (isDraftAsOpened || !didApplyChanges()) }
 
     // This func to hide the filer list recipients when tap on any place
     func clearSearchedRecipients() {
@@ -310,11 +334,21 @@ final class ComposeMessageViewModel: ObservableObject {
         isFilePickerVisible = false
         isAudioRecordVisible = false
 
-        interactor.addFile(url: url)
+        let gone = goneFile(named: url.lastPathComponent)
+        guard interactor.addFile(url: url) != nil else {
+            // The page for the choice must close first, or this does not appear.
+            return Just(())
+                .delay(for: .seconds(1), scheduler: scheduler)
+                .sink { [weak self] in self?.isShowingFileNotAddedAlert = true }
+                .store(in: &subscriptions)
+        }
+        if let gone { interactor.removeFile(file: gone) }
     }
 
     func addFile(file: File) {
+        let gone = goneFile(named: file.shownName)
         interactor.addFile(file: file)
+        if let gone { interactor.removeFile(file: gone) }
     }
 
     func isMessageExpanded(message: ConversationMessage) -> Bool {
@@ -429,6 +463,9 @@ final class ComposeMessageViewModel: ObservableObject {
             }
             .store(in: &subscriptions)
 
+        // A draft has the signature already.
+        guard draftRecorder?.opened == nil else { return }
+
         settingsInteractor.signature
             // If the signature is not returned within 3 seconds, we won't insert it, as per product decision.
             // It might be confusing for users with bad network connection if the body changed while they are already editing.
@@ -437,7 +474,7 @@ final class ComposeMessageViewModel: ObservableObject {
                 if useSignature, let signature, signature.isNotEmpty {
                     let text = "\n\n---\n\(signature)"
                     self?.insertedSignature = text.trimmed()
-                    self?.initialMessageProperties.message.append(text)
+                    self?.untouched.text.append(text)
                     self?.bodyText.append(text)
                 }
             }
@@ -458,6 +495,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.selectedRecipients.value = fieldContents.selectedRecipients
         self.subject = fieldContents.subjectText
         self.bodyText = fieldContents.bodyText
+        sendIndividualToggleLastValue = fieldContents.individualSend
         let extras = options.extras
         self.autoTeacherSelect = extras.autoTeacherSelect
         self.teachersOfStudentID = extras.teachersOfStudentID
@@ -465,10 +503,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.teacherOnly = extras.teacherOnly
         self.autoSelectAllRecipients = extras.selectAllRecipientsInitially
         // Set initial Message Values so can check if there are any changes or not
-        initialMessageProperties.courseName = selectedContext?.name
-        initialMessageProperties.recipients = fieldContents.selectedRecipients
-        initialMessageProperties.message = bodyText
-        initialMessageProperties.subject = subject
+        untouched = options.draft?.untouched ?? content
 
         getRecipients()
     }
@@ -541,33 +576,15 @@ final class ComposeMessageViewModel: ObservableObject {
             recipientIDs: recipientIDs,
             attachmentIDs: attachments.compactMap { $0.id },
             context: selectedContext?.context,
-            conversationID: conversation?.id,
+            conversationID: draftRecorder?.opened?.conversationID ?? conversation?.id,
             bulkMessage: bulkMessage,
-            includedMessages: includedMessages.map { $0.id }
+            includedMessages: draftRecorder?.opened?.includedMessageIDs ?? includedMessages.map { $0.id }
         )
     }
 
     private func setupInputBindings() {
         didTapCancel
-            .handleEvents(receiveOutput: { [weak self] viewController in
-                guard let self else {
-                    return
-                }
-                if self.didApplyChanges() {
-                    self.isShowingCancelDialog = true
-                } else {
-                    self.env.router.dismiss(viewController)
-                }
-            })
-            // Only the last question counts, or one press would do it several times.
-            .map { [confirmAlert] value in
-                confirmAlert.userConfirmation().map { value }
-            }
-            .switchToLatest()
-            .sink { [weak self] viewController in
-                self?.interactor.cancel()
-                self?.env.router.dismiss(viewController)
-            }
+            .sink { [weak self] viewController in self?.closeOrAsk(viewController) }
             .store(in: &subscriptions)
 
         didTapSend
@@ -591,7 +608,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
         didTapRetryFile
             .sink { [weak self] file in
-                self?.interactor.retry(file: file)
+                self?.interactor.retry(file: file, copy: self?.draftRecorder?.copyURL(of: file))
             }
             .store(in: &subscriptions)
 
@@ -624,7 +641,7 @@ final class ComposeMessageViewModel: ObservableObject {
     // MARK: Send
 
     private var isAnswer: Bool {
-        switch messageType {
+        switch kind {
         case .reply, .replyAll: true
         // In the old conversation Canvas gives a forwarded message to nobody, or it lets the new person into the conversation.
         case .new, .forward: false
@@ -733,6 +750,14 @@ final class ComposeMessageViewModel: ObservableObject {
 
         let attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
         lastSentAt = attempt.startedAt
+        isSendFailed = true
+        let isKnown = openAttempts.contains { $0.isSame(as: parameters, isAnswer: attempt.isAnswer) }
+        let earlierAttempts = openAttempts
+        // If the app ends now, nobody knows whether the server has the message. So the draft must say it before.
+        if !isRest, !isKnown { openAttempts.append(attempt) }
+        // On a full phone this fails, and the message must go out all the same.
+        try? saveDraft()
+
         let request = isAnswer
             ? interactor.addConversationMessage(parameters: parameters)
             : interactor.createConversation(parameters: parameters)
@@ -745,11 +770,9 @@ final class ComposeMessageViewModel: ObservableObject {
                     // For the others the message is there already. So a new try would only get the same answer again.
                     if isRest, error.isBadRequest { return showNotReached(parameters.recipientIDs) }
 
-                    let isKnown = openAttempts.contains { $0.isSame(as: parameters, isAnswer: attempt.isAnswer) }
                     let seconds = Clock.now.timeIntervalSince(attempt.startedAt)
-                    if !isRest, !isKnown, SendAttempt.canHaveArrived(after: error, seconds: seconds) {
-                        openAttempts.append(attempt)
-                    }
+                    if !SendAttempt.canHaveArrived(after: error, seconds: seconds) { openAttempts = earlierAttempts }
+                    try? saveDraft()
                     didFailSendingMessage()
                 },
                 receiveValue: { [weak self] _ in
@@ -764,6 +787,8 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// Canvas leaves out a person to whom this one may not write.
     private func showNotReached(_ recipientIDs: [String]) {
+        draftRecorder?.remove()
+        draftRecorder?.end()
         notReachedAlert = ErrorAlertViewModel(
             title: String(localized: "The message was not sent to everybody", bundle: .core),
             message: String(localized: "It was not possible to send it to \(names(of: recipientIDs)).", bundle: .core)
@@ -787,11 +812,13 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     func didReadNotReachedAlert() {
-        env.router.dismiss(viewController)
+        close(viewController)
     }
 
     private func didSendMessage(viewController: WeakViewController) {
         state = .data
+        draftRecorder?.remove()
+        draftRecorder?.end()
         // This page closes, and the line belongs on the page that comes back.
         let page = viewController.value.presentingViewController ?? viewController.value.parent
         env.router.dismiss(viewController) { [playSuccess] in
@@ -807,25 +834,187 @@ final class ComposeMessageViewModel: ObservableObject {
         didTapRetry.accept(viewController)
     }
 
-    private func didApplyChanges() -> Bool {
-        changedMessageProperties.subject = subject
-        changedMessageProperties.message = bodyText
-        changedMessageProperties.files = attachments
-        changedMessageProperties.courseName = selectedContext?.name
-        changedMessageProperties.recipients = selectedRecipients.value
-        return changedMessageProperties != initialMessageProperties
-    }
-}
+    // MARK: Draft
 
-// MARK: - Helpers
-extension ComposeMessageViewModel {
-    /// Using this type to match between the initial values and the changed values to
-    /// show confirmation alert or not
-    fileprivate struct ComposeMessageProperties: Equatable {
-        var subject = ""
-        var courseName: String?
-        var message = ""
-        var files: [File] = []
-        var recipients: [Recipient] = []
+    private var content: MessageDraft.Content {
+        MessageDraft.Content(
+            context: selectedContext?.context,
+            contextName: selectedContext?.name,
+            recipients: selectedRecipients.value,
+            subject: subject,
+            text: bodyText
+        )
+    }
+
+    private func didApplyChanges() -> Bool {
+        content != untouched || !attachments.isEmpty || missingFileCount > 0 || isSendFailed
+    }
+
+    /// The person has only looked at a draft. It stays as it is, so there is nothing to ask.
+    private var isDraftAsOpened: Bool {
+        guard let opened = draftRecorder?.opened else { return false }
+        return content == opened.content
+            && sendIndividual == opened.isIndividual
+            && (missingFileCount > 0 || attachments.map(\.shownName).sorted() == opened.attachments.map(\.name).sorted())
+    }
+
+    private func restore(_ draft: MessageDraft) {
+        insertedSignature = draft.signature
+        isSendFailed = draft.isSendFailed
+        openAttempts = draft.attempts
+        lastSentAt = draft.lastSentAt
+        missingFileCount = draft.attachments.count
+        for attachment in draft.attachments {
+            let file = interactor.restore(attachment, copy: attachment.copy.flatMap { draftRecorder?.url(ofCopy: $0) })
+            if let file, let copy = attachment.copy { draftRecorder?.keep(copy, for: file) }
+        }
+
+        guard let id = draft.conversationID else { return }
+        ReactiveStore(useCase: GetConversation(id: id), environment: env)
+            .getEntities()
+            .replaceError(with: [])
+            .compactMap { $0.first }
+            .sink { [weak self] conversation in
+                self?.conversation = conversation
+                self?.includedMessages = conversation.messages.filter { draft.includedMessageIDs.contains($0.id) }
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func bindDraft() {
+        guard draftRecorder != nil else { return }
+        $attachments
+            .sink { [weak self] files in
+                if let self, files.count >= missingFileCount { missingFileCount = 0 }
+            }
+            .store(in: &subscriptions)
+        // Also for a person who writes without a pause. The change comes after this signal, so it must not be read at once.
+        objectWillChange
+            .filter { [weak self] in self.map { Clock.now.timeIntervalSince($0.lastDraftSaveAt) > 10 } ?? false }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in try? self?.saveDraft() }
+            .store(in: &subscriptions)
+        objectWillChange
+            .debounce(for: .seconds(1), scheduler: DispatchQueue.main)
+            .sink { [weak self] in try? self?.saveDraft() }
+            .store(in: &subscriptions)
+        NotificationCenter.default
+            .publisher(for: UIApplication.didEnterBackgroundNotification)
+            .sink { [weak self] _ in try? self?.saveDraft() }
+            .store(in: &subscriptions)
+    }
+
+    private func saveDraft() throws {
+        // After a logout the drafts of this person are gone, and they must not come back. It is an error, or the page would close as if
+        // the message was saved.
+        lastDraftSaveAt = Clock.now
+        guard let draftRecorder, isSenderLoggedIn else { throw NSError.internalError() }
+        guard didApplyChanges() else { return draftRecorder.remove() }
+
+        // The files of an opened draft come a moment later. Without them the save would delete their copies.
+        let opened = draftRecorder.opened
+        let files: (attachments: [MessageDraft.Attachment], isComplete: Bool) = missingFileCount > 0
+            ? (opened?.attachments ?? [], true)
+            : draftRecorder.attachments(for: attachments, isFromCanvas: interactor.isFromCanvas)
+        try draftRecorder.save(MessageDraft(
+            id: draftRecorder.id,
+            owner: .init(session: draftRecorder.session),
+            kind: kind,
+            conversationID: opened?.conversationID ?? conversation?.id,
+            messageID: opened?.messageID ?? messageID,
+            includedMessageIDs: opened?.includedMessageIDs ?? includedMessages.map { $0.id },
+            disabledFields: DisabledMessageFieldOptions(
+                contextDisabled: isContextDisabled,
+                recipientsDisabled: isRecipientsDisabled,
+                subjectDisabled: isSubjectDisabled,
+                messageDisabled: isMessageDisabled,
+                individualDisabled: isIndividualDisabled
+            ),
+            alwaysShowRecipients: alwaysShowRecipients,
+            teacherOnly: teacherOnly,
+            changedAt: Clock.now,
+            isSendFailed: isSendFailed,
+            content: content,
+            untouched: untouched,
+            signature: insertedSignature,
+            isIndividual: sendIndividual,
+            attachments: files.attachments,
+            attempts: openAttempts,
+            lastSentAt: lastSentAt
+        ))
+        // The text is safe now. The person must still hear that a file is not.
+        if !files.isComplete { throw MessageDraftRecorder.FileNotSaved() }
+    }
+
+    private func closeOrAsk(_ viewController: WeakViewController) {
+        if isDraftAsOpened {
+            // An upload can have come to its end in the meantime.
+            try? saveDraft()
+            close(viewController)
+        } else if didApplyChanges() {
+            isShowingCancelDialog = true
+        } else {
+            draftRecorder?.remove()
+            close(viewController)
+        }
+    }
+
+    func saveDraftButtonDidTap(_ viewController: WeakViewController) {
+        do {
+            try saveDraft()
+            close(viewController)
+        } catch {
+            let isTextSaved = error is MessageDraftRecorder.FileNotSaved
+            // The question must be gone first, or the page can miss this.
+            scheduler.schedule { [weak self] in
+                if isTextSaved {
+                    self?.isShowingFileNotSavedAlert = true
+                } else {
+                    self?.isShowingSaveErrorAlert = true
+                }
+            }
+        }
+    }
+
+    /// The draft keeps the name of the file, so the person sees later what is not there.
+    func closeWithoutFileButtonDidTap(_ viewController: WeakViewController) {
+        close(viewController)
+    }
+
+    func isGone(_ file: File) -> Bool {
+        draftRecorder?.isGone(file) ?? false
+    }
+
+    /// The person adds a file again that is gone. Its row has nothing more to say when the new one is in the list, and not before:
+    /// without any row the message could go out without its file.
+    private func goneFile(named name: String) -> File? {
+        attachments.first { $0.shownName == name && isGone($0) }
+    }
+
+    func deleteDraftButtonDidTap(_ viewController: WeakViewController) {
+        draftRecorder?.remove()
+        guard openAttempts.isEmpty else {
+            // If the message has arrived all the same, its files must stay on the server.
+            return close(viewController)
+        }
+        draftRecorder?.end()
+        interactor.cancel()
+        env.router.dismiss(viewController)
+    }
+
+    /// The uploads stop, and the draft on the phone goes on with them when it is opened again.
+    private func close(_ viewController: WeakViewController) {
+        draftRecorder?.end()
+        env.router.dismiss(viewController) { [interactor] in interactor.release() }
+    }
+
+    private func didCloseBySwipe() {
+        if isDraftAsOpened {
+            try? saveDraft()
+        } else if !didApplyChanges() {
+            draftRecorder?.remove()
+        }
+        draftRecorder?.end()
+        interactor.release()
     }
 }

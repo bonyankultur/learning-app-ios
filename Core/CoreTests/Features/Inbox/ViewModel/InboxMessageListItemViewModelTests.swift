@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Core
+@testable import Core
 import XCTest
 
 class InboxMessageListItemViewModelTests: CoreTestCase {
@@ -41,5 +41,40 @@ class InboxMessageListItemViewModelTests: CoreTestCase {
         Unread,\
         Attachments available
         """)
+    }
+
+    // MARK: - Draft
+
+    func test_draft_shouldSayItsStateReceiversAndText() {
+        let date = Date.make(year: 2025, month: 9, day: 15)
+        var draft = MessageDraft.make(session: currentSession, changedAt: date)
+        draft.content.text = "some text"
+        draft.content.subject = "some subject"
+        draft.content.recipients = [
+            Recipient(id: "1", name: "name 1", avatarURL: nil),
+            Recipient(id: "2", name: "name 2", avatarURL: nil)
+        ]
+
+        // WHEN the person has never sent it
+        var testee = InboxMessageListItemViewModel(draft: draft)
+        // THEN
+        XCTAssertEqual(testee.draftState, .draft)
+        XCTAssertEqual(testee.participantName, "name 1, name 2")
+        XCTAssertEqual(testee.avatar, .group)
+        XCTAssertEqual(testee.a11yLabel, "Draft, name 1, name 2, some subject, some text, \(date.relativeDateOnlyString)")
+
+        // WHEN it did not go out
+        draft.isSendFailed = true
+        testee = InboxMessageListItemViewModel(draft: draft)
+        // THEN
+        XCTAssertEqual(testee.draftState, .notSent)
+        XCTAssertEqual(testee.draftState?.title, "Not Sent")
+    }
+
+    func test_draft_whenItHasOnlyAText_shouldSayWhatIsMissing() {
+        let testee = InboxMessageListItemViewModel(draft: .make(session: currentSession))
+
+        XCTAssertEqual(testee.participantName, "No recipients")
+        XCTAssertEqual(testee.title, "[No Subject]")
     }
 }

@@ -37,8 +37,20 @@ protocol ComposeMessageInteractor {
 
     func addFile(file: File)
 
+    /// Puts a file of a draft back. A file that is not uploaded yet starts its upload. If that is not possible, for example on a full
+    /// phone, the file shows that it failed.
+    /// - parameters:
+    ///   - copy: The one of the draft. It stays where it is.
+    func restore(_ attachment: MessageDraft.Attachment, copy: URL?) -> File?
+
+    /// Whether the person already had this file in Canvas.
+    func isFromCanvas(_ file: File) -> Bool
+
+    /// Stops the uploads. What the server has already got stays there.
+    func release()
+
     /// Uploads a file again that Canvas did not get.
-    func retry(file: File)
+    func retry(file: File, copy: URL?)
 
     func cancel()
 

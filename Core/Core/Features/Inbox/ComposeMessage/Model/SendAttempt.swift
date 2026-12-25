@@ -19,7 +19,7 @@
 import Foundation
 
 /// One press of the button to send that ended without a clear answer. The server can have the message all the same.
-struct SendAttempt {
+struct SendAttempt: Codable {
     let parameters: MessageParameters
     let isAnswer: Bool
     /// By the clock of the phone.

@@ -23,6 +23,7 @@ public struct InboxMessageView: View {
     private var cellDidTap: (String) -> Void
 
     @Environment(\.isItemSelected) private var isSelected
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(model: InboxMessageListItemViewModel, cellDidTap: @escaping (String) -> Void) {
         self.model = model
@@ -61,7 +62,15 @@ public struct InboxMessageView: View {
                     .foregroundColor(.textDarkest)
                     .lineLimit(1)
                     .accessibilityIdentifier("Conversation.\(model.id).title")
+                if dynamicTypeSize.isAccessibilitySize {
+                    draftState
+                }
                 HStack(alignment: .bottom, spacing: 0) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        draftState
+                            .fixedSize()
+                            .padding(.trailing, 6)
+                    }
                     Text(verbatim: model.message)
                         .font(.regular14)
                         .foregroundColor(.textDark)
@@ -97,6 +106,23 @@ public struct InboxMessageView: View {
             Avatar(name: name, url: profileImageURL)
                 .frame(width: 36, height: 36)
                 .padding(.top, 5)
+        }
+    }
+
+    /// Beside the text, or in large type on a line of its own.
+    @ViewBuilder
+    private var draftState: some View {
+        if let state = model.draftState {
+            HStack(spacing: 4) {
+                if state == .notSent {
+                    Image.warningBorderlessSolid
+                        .scaledIcon(size: 16)
+                }
+                Text(state.title)
+                    .font(.semibold14)
+            }
+            .foregroundStyle(state == .notSent ? Color.textDanger : Color.textDarkest)
+            .accessibilityIdentifier("Conversation.\(model.id).draftState")
         }
     }
 

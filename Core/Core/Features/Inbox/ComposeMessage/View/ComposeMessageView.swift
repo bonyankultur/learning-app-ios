@@ -93,9 +93,46 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             AttachmentPickerAssembly.makeAudioRecorder(env: model.env, onSelect: model.addFile)
                 .interactiveDismissDisabled()
         }
-        .confirmationAlert(
-            isPresented: $model.isShowingCancelDialog,
-            presenting: model.confirmAlert
+        .alert(
+            Text("Save this message as a draft?", bundle: .core),
+            isPresented: $model.isShowingCancelDialog
+        ) {
+            Button {
+                model.saveDraftButtonDidTap(controller)
+            } label: {
+                Text("Save Draft", bundle: .core)
+            }
+            Button(role: .destructive) {
+                model.deleteDraftButtonDidTap(controller)
+            } label: {
+                Text("Delete", bundle: .core)
+            }
+            Button(role: .cancel) {} label: {
+                Text("Continue Writing", bundle: .core)
+            }
+        }
+        .alert(
+            Text("The file could not be saved", bundle: .core),
+            isPresented: $model.isShowingFileNotSavedAlert
+        ) {
+            Button(role: .cancel) {} label: {
+                Text("Continue Writing", bundle: .core)
+            }
+            Button {
+                model.closeWithoutFileButtonDidTap(controller)
+            } label: {
+                Text("Close Without the File", bundle: .core)
+            }
+        } message: {
+            Text("The text is saved as a draft, but the file is not included. The storage may be full.", bundle: .core)
+        }
+        .errorAlert(
+            isPresented: $model.isShowingFileNotAddedAlert,
+            presenting: model.fileNotAddedAlert
+        )
+        .errorAlert(
+            isPresented: $model.isShowingSaveErrorAlert,
+            presenting: model.saveErrorAlert
         )
         .confirmationAlert(
             isPresented: $model.isShowingErrorDialog,
@@ -534,7 +571,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     }
 
     private var attachmentsView: some View {
-        ConversationAttachmentsCardView(files: model.attachments) { file in
+        ConversationAttachmentsCardView(files: model.attachments, isGone: model.isGone) { file in
             model.didSelectFile.accept((controller, file.url))
         } removeHandler: { file in
             model.didRemoveFile.accept(file)

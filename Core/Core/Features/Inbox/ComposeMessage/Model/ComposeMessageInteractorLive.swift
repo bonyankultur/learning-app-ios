@@ -71,7 +71,7 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         do {
             let file = try uploadManager.add(url: url, batchID: batchId)
             fileStore.refresh()
-            uploadFiles()
+            upload(file)
             return file
         } catch {
             // On any error, the file object will contaion the error message.
@@ -87,19 +87,55 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
         copyToMessageFolder(file)
     }
 
-    public func retry(file: File) {
+    func restore(_ attachment: MessageDraft.Attachment, copy: URL?) -> File? {
+        if attachment.id == nil, let file = copy.flatMap(addFile(url:)) { return file }
+
+        let file: File = uploadManager.viewContext.insert()
+        file.id = attachment.id
+        file.uploadError = attachment.id == nil ? String(localized: "Failed to upload", bundle: .core) : nil
+        file.displayName = attachment.name
+        file.filename = attachment.name
+        file.size = attachment.size
+        file.mimeClass = attachment.mimeClass
+        file.contentType = attachment.contentType
+        file.url = attachment.url
+        file.thumbnailURL = attachment.thumbnailURL
+        // With a batch the app finds it at its next start and takes it away.
+        file.batchID = attachment.isFromCanvas ? batchId + "-canvas" : batchId
+        file.user = env.currentSession.map { File.User(session: $0) }
+        try? uploadManager.viewContext.save()
+
+        if attachment.isFromCanvas {
+            alreadyUploadedFiles.send(alreadyUploadedFiles.value + [file])
+            if attachment.needsCopy { copyToMessageFolder(file) }
+        } else {
+            fileStore.refresh()
+        }
+        return file
+    }
+
+    func release() {
+        alreadyUploadedFiles.value.forEach(forgetCopying)
+        alreadyUploadedFiles.send([])
+        // It deletes only on the phone.
+        fileStore.all.forEach { uploadManager.cancel(file: $0) }
+    }
+
+    public func retry(file: File, copy: URL?) {
         guard file.uploadError != nil else { return }
         if isFromCanvas(file) { return copyToMessageFolder(file) }
-        uploadManager.upload(file: file, to: .myFiles, folderPath: uploadFolderPath)
+        if file.localFileURL == nil {
+            // The phone was full when the draft was opened. Perhaps there is room now.
+            guard let copy, let url = try? UnsentWorkFolder.shared.add(copy) else { return }
+            file.localFileURL = url
+            file.size = url.lookupFileSize()
+            try? uploadManager.viewContext.save()
+        }
+        upload(file)
     }
 
     public func cancel() {
-        attachments.value.forEach { file in
-            removeFile(file: file)
-            if !file.isUploaded {
-                uploadManager.cancel(file: file)
-            }
-        }
+        attachments.value.forEach(removeFile)
     }
 
     public func removeFile(file: File) {
@@ -107,6 +143,14 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             forgetCopying(file)
             let newValues = alreadyUploadedFiles.value.filter { $0 != file }
             alreadyUploadedFiles.send(newValues)
+        } else if !file.isUploaded {
+            // It also stops the upload and deletes the copy.
+            uploadManager.cancel(file: file)
+            if file.objectID.isTemporaryID {
+                // The full phone could not save it, so only this list knows it.
+                uploadManager.viewContext.delete(file)
+                fileStore.refresh()
+            }
         } else {
             file.taskID = "localProcess"
             deleteFile(file: file)
@@ -114,6 +158,8 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
                     guard let self else { return }
 
                     uploadManager.viewContext.delete(file)
+                    // Without this the row came back at the next start.
+                    try? uploadManager.viewContext.save()
                     fileStore.refresh()
                 }
                 .store(in: &subscriptions)
@@ -220,12 +266,9 @@ public class ComposeMessageInteractorLive: ComposeMessageInteractor {
             .store(in: &subscriptions)
     }
 
-    private func uploadFiles() {
-        fileStore.all.forEach { file in
-            if !file.isUploaded {
-                uploadManager.upload(file: file, to: .myFiles, folderPath: uploadFolderPath)
-            }
-        }
+    /// Only this one. The others are on their way, and a second start would upload them two times.
+    private func upload(_ file: File) {
+        uploadManager.upload(file: file, to: .myFiles, folderPath: uploadFolderPath)
     }
 
     private func deleteFile(file: File) -> AnyPublisher<Void, Never> {
