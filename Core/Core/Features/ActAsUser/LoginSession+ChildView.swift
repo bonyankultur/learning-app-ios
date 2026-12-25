@@ -42,11 +42,23 @@ extension LoginSession {
     public var firstName: String { userName.split(separator: " ").first.map(String.init) ?? userName }
 
     /// Swedish puts an s after the name, but not after a name that ends with that sound: "Aminas", "Idris".
+    private var firstNameEndsWithS: Bool {
+        ["s", "x", "z"].contains { firstName.lowercased().hasSuffix($0) }
+    }
+
+    /// The title of the question before the app leaves the child's view.
     var leaveChildViewTitle: String {
-        let endsWithS = ["s", "x", "z"].contains { firstName.lowercased().hasSuffix($0) }
-        let template = endsWithS
+        let template = firstNameEndsWithS
             ? String(localized: "Leave %@’ view?", bundle: .core)
             : String(localized: "Leave %@’s view?", bundle: .core)
+        return String.localizedStringWithFormat(template, firstName)
+    }
+
+    /// The row in the menu that asks the question.
+    var leaveChildViewMenuTitle: String {
+        let template = firstNameEndsWithS
+            ? String(localized: "Leave %@’ view", bundle: .core)
+            : String(localized: "Leave %@’s view", bundle: .core)
         return String.localizedStringWithFormat(template, firstName)
     }
 

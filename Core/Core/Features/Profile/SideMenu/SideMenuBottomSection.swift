@@ -107,11 +107,10 @@ struct SideMenuBottomSection: View {
                 .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
             }
 
-            if env.sessionOnScreen?.actAsUserID != nil {
-                let isFakeStudent = env.sessionOnScreen?.isFakeStudent == true
-                let leaveText = Text("Leave Student View", bundle: .core)
-                let stopText = Text("Stop Act as User", bundle: .core)
-                let logoutTitleText = isFakeStudent ? leaveText : stopText
+            if let session = env.sessionOnScreen, session.actAsUserID != nil {
+                let logoutTitleText = session.isFakeStudent
+                    ? Text("Leave Student View", bundle: .core)
+                    : Text(verbatim: session.leaveChildViewMenuTitle)
                 Button {
                     stopActing()
                 } label: {
@@ -166,9 +165,10 @@ struct SideMenuBottomSection: View {
     }
 
     func stopActing() {
-        if let loginDelegate = env.loginDelegate, let session = AppEnvironment.shared.sessionOnScreen {
-            loginDelegate.stopActing(as: session)
-        }
+        guard let loginDelegate = env.loginDelegate, let session = AppEnvironment.shared.sessionOnScreen else { return }
+        guard session.isChildView else { return loginDelegate.stopActing(as: session) }
+        let question = ActAsUserOverlay.leaveQuestion(for: session, loginDelegate: loginDelegate)
+        env.router.show(question, from: controller.value, options: .modal())
     }
 
     func route(to: String, options: RouteOptions = .push) {
