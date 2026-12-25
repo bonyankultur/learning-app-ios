@@ -40,10 +40,53 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
         return delegate?.menuHeight ?? HorizontalMenuViewController.defaultMenuHeight
     }
 
-    private var menuCellWidth: CGFloat {
-        guard itemCount > 0 else { return 0 }
+    private var menuCellWidths: [CGFloat] {
+        guard let delegate, itemCount > 0 else { return [] }
         let safeWidth = view.bounds.size.width - view.safeAreaInsets.left - view.safeAreaInsets.right
-        return safeWidth / CGFloat(itemCount)
+        let textWidths = (0..<itemCount).map { item in
+            let title = delegate.menuItemTitle(at: IndexPath(item: item, section: 0))
+            return title.size(withAttributes: [.font: delegate.menuItemFont]).width.rounded(.up)
+        }
+        return Self.menuCellWidths(textWidths: textWidths, available: safeWidth)
+    }
+
+    /// All tabs are equally wide as long as each text fits. With a larger text, each tab gets the width of its own text. If they do
+    /// not fit beside each other then, the row scrolls.
+    static func menuCellWidths(textWidths: [CGFloat], available: CGFloat) -> [CGFloat] {
+        guard !textWidths.isEmpty, available > 0 else { return textWidths.map { _ in 0 } }
+        let count = CGFloat(textWidths.count)
+        let equalWidth = available / count
+        if count == 1 || textWidths.allSatisfy({ $0 + 8 <= equalWidth }) {
+            return textWidths.map { _ in equalWidth }
+        }
+        let ownWidths = textWidths.map { $0 + 32 }
+        let freeSpace = max(0, available - ownWidths.reduce(0, +))
+        return ownWidths.map { $0 + freeSpace / count }
+    }
+
+    /// Between two pages, the line is also between their two tabs.
+    /// - parameters:
+    ///   - position: The number of the page. 0.5 is in the middle between the first two.
+    static func underline(at position: CGFloat, menuCellWidths widths: [CGFloat]) -> (left: CGFloat, width: CGFloat) {
+        guard !widths.isEmpty else { return (0, 0) }
+        let position = min(max(position, 0), CGFloat(widths.count - 1))
+        let item = Int(position)
+        let next = min(item + 1, widths.count - 1)
+        let progress = position - CGFloat(item)
+        return (
+            left: widths.prefix(item).reduce(0, +) + widths[item] * progress,
+            width: widths[item] + (widths[next] - widths[item]) * progress
+        )
+    }
+
+    private func placeUnderline() {
+        var position = CGFloat(selectedIndexPath.item)
+        if isMultiPage, let pages, pages.bounds.width > 0 {
+            position = pages.contentOffset.x / pages.bounds.width
+        }
+        let underline = Self.underline(at: position, menuCellWidths: menuCellWidths)
+        underlineLeftConstraint?.constant = underline.left - (menu?.contentOffset.x ?? 0)
+        underlineWidthConstraint?.constant = underline.width
     }
 
     override open func viewDidLoad() {
@@ -62,7 +105,7 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
         super.viewWillLayoutSubviews()
         pages?.collectionViewLayout.invalidateLayout()
         menu?.collectionViewLayout.invalidateLayout()
-        underlineWidthConstraint?.constant = menuCellWidth
+        placeUnderline()
     }
 
     public func reload() {
@@ -92,10 +135,10 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
     }
 
     func updateFrames() {
-        guard let menuLayout = menu?.collectionViewLayout as? UICollectionViewFlowLayout else { return }
-        menuLayout.itemSize = CGSize(width: menuCellWidth, height: menuCellHeight)
+        guard let menu else { return }
+        menu.collectionViewLayout.invalidateLayout()
         menuHeightConstraint?.constant = itemCount == 1 && isMultiPage ? 0 : menuCellHeight
-        underlineWidthConstraint?.constant = menuCellWidth
+        placeUnderline()
         view.layoutIfNeeded()
         reload()
     }
@@ -155,10 +198,10 @@ open class HorizontalMenuViewController: ScreenViewTrackerViewController {
         underlineView = UIView()
         guard let underlineView = underlineView else { return }
         view.addSubview(underlineView)
-        let w = view.bounds.size.width / CGFloat(itemCount)
-        underlineWidthConstraint = underlineView.addConstraintsWithVFL("H:[view(w)]", metrics: ["w": w])?.first
+        underlineWidthConstraint = underlineView.addConstraintsWithVFL("H:[view(w)]", metrics: ["w": 0])?.first
         underlineLeftConstraint = underlineView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor)
         underlineLeftConstraint?.isActive = true
+        placeUnderline()
         underlineView.addConstraintsWithVFL("V:[view(2)]")
         let bottoms = NSLayoutConstraint(item: underlineView, attribute: .bottom, relatedBy: .equal, toItem: menu, attribute: .bottom, multiplier: 1.0, constant: -1.1)
         view.addConstraint(bottoms)
@@ -212,25 +255,26 @@ extension HorizontalMenuViewController: UICollectionViewDataSource, UICollection
 
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         if collectionView == menu {
+            let cell = collectionView.cellForItem(at: selectedIndexPath)
+            cell?.isSelected = false
+            selectedIndexPath = indexPath
             if isMultiPage {
                 pages?.scrollToItem(at: indexPath, at: .centeredHorizontally, animated: true)
             } else {
-                underlineLeftConstraint?.constant = menuCellWidth * CGFloat(indexPath.item)
+                placeUnderline()
                 UIView.animate(withDuration: 0.2) { [weak self] in
                     self?.underlineView?.superview?.layoutIfNeeded()
                 }
             }
-
-            let cell = collectionView.cellForItem(at: selectedIndexPath)
-            cell?.isSelected = false
-            selectedIndexPath = indexPath
+            menu?.scrollToItem(at: indexPath, at: .centeredHorizontally, animated: true)
             delegate?.didSelectMenuItem(at: indexPath)
         }
     }
 
     public func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
         if collectionView == menu {
-            return CGSize(width: max(0, menuCellWidth), height: max(0, menuCellHeight))
+            let widths = menuCellWidths
+            return CGSize(width: widths.indices.contains(indexPath.item) ? widths[indexPath.item] : 0, height: max(0, menuCellHeight))
         } else {
             return collectionView.bounds.size
         }
@@ -244,13 +288,16 @@ extension HorizontalMenuViewController: UICollectionViewDataSource, UICollection
     }
 
     public func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        if scrollView == pages, itemCount > 0 {
-            underlineLeftConstraint?.constant = scrollView.contentOffset.x / CGFloat(itemCount)
+        guard itemCount > 0 else { return }
+        placeUnderline()
+        if scrollView == pages {
             fixVoiceOverScrollResetOnFocus()
         }
     }
 
     public func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        // The row of tabs can scroll too, and that chooses no page.
+        guard scrollView == pages else { return }
         let rect = CGRect(origin: scrollView.contentOffset, size: CGSize(width: 1, height: 1))
         let attributes = pages?.collectionViewLayout.layoutAttributesForElements(in: rect)
 
@@ -258,6 +305,7 @@ extension HorizontalMenuViewController: UICollectionViewDataSource, UICollection
             menu?.cellForItem(at: selectedIndexPath)?.isSelected = false
             menu?.cellForItem(at: indexPath)?.isSelected = true
             selectedIndexPath = indexPath
+            menu?.scrollToItem(at: indexPath, at: .centeredHorizontally, animated: true)
         }
     }
 

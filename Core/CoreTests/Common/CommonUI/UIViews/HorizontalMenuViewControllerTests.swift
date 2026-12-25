@@ -57,6 +57,53 @@ class HorizontalMenuViewControllerTests: XCTestCase {
         XCTAssertNoThrow(mock.viewWillLayoutSubviews())
     }
 
+    // MARK: - Width of the tabs
+
+    func test_menuCellWidths_whenAllTextsFit_shouldBeEqual() {
+        XCTAssertEqual(HorizontalMenuViewController.menuCellWidths(textWidths: [58, 63, 116], available: 402), [134, 134, 134])
+        XCTAssertEqual(HorizontalMenuViewController.menuCellWidths(textWidths: [58, 63, 116], available: 375), [125, 125, 125])
+        XCTAssertEqual(HorizontalMenuViewController.menuCellWidths(textWidths: [500], available: 402), [402])
+        XCTAssertEqual(HorizontalMenuViewController.menuCellWidths(textWidths: [58, 63], available: 0), [0, 0])
+        XCTAssertEqual(HorizontalMenuViewController.menuCellWidths(textWidths: [], available: 402), [])
+    }
+
+    func test_menuCellWidths_whenOneTextDoesNotFit_shouldFollowTheTexts() {
+        // WHEN the tabs still fit beside each other
+        var testee = HorizontalMenuViewController.menuCellWidths(textWidths: [70, 80, 147], available: 402)
+        // THEN
+        XCTAssertEqual(testee, [105, 115, 182])
+        XCTAssertEqual(testee.reduce(0, +), 402)
+
+        // WHEN they do not fit, so that the row scrolls
+        testee = HorizontalMenuViewController.menuCellWidths(textWidths: [79, 84, 157], available: 402)
+        // THEN
+        XCTAssertEqual(testee, [111, 116, 189])
+        XCTAssertGreaterThan(testee.reduce(0, +), 402)
+    }
+
+    func test_underline_shouldFollowThePages() {
+        let widths: [CGFloat] = [100, 200, 300]
+        let testee = { HorizontalMenuViewController.underline(at: $0, menuCellWidths: widths) }
+
+        XCTAssertEqual(testee(0).left, 0)
+        XCTAssertEqual(testee(0).width, 100)
+        XCTAssertEqual(testee(0.5).left, 50)
+        XCTAssertEqual(testee(0.5).width, 150)
+        XCTAssertEqual(testee(2).left, 300)
+        XCTAssertEqual(testee(2).width, 300)
+        // The page bounces at the ends.
+        XCTAssertEqual(testee(-0.2).left, 0)
+        XCTAssertEqual(testee(2.2).left, 300)
+    }
+
+    func test_scrollOfTheTabs_shouldNotChooseAPage() {
+        mock.collectionView(mock.menu!, didSelectItemAt: IndexPath(item: 1, section: 0))
+
+        mock.scrollViewDidEndDecelerating(mock.menu!)
+
+        XCTAssertEqual(mock.selectedIndexPath.item, 1)
+    }
+
     class Mock: HorizontalMenuViewController, HorizontalPagedMenuDelegate {
         init() {
             super.init(nibName: nil, bundle: nil)
