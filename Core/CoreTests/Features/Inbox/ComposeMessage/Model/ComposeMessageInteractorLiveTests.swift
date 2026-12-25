@@ -260,6 +260,39 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(uploadManager.uploadWasCalled, false)
     }
 
+    func test_addFile_whenThePersonHasNeverHadAFileInAMessage_shouldMakeTheCopy() {
+        makeTesteeWithDownload().contents = ["41": "content 41"]
+        api.mock(
+            GetFolderByPath(context: .currentUser, path: "").request,
+            error: NSError.instructureError("some error", code: HttpError.notFound)
+        )
+
+        testee.addFile(file: makeFileInCanvas(id: "41"))
+
+        waitUntil(5) { uploadManager.uploadWasCalled }
+        XCTAssertEqual(testee.attachments.value.map(\.uploadError), [nil])
+    }
+
+    func test_addFile_whenTheAnswerIsAnotherPage_shouldShowThatItFailedAndSendNothing() {
+        makeTesteeWithDownload().contents = ["41": "some login page"]
+        let file = makeFileInCanvas(id: "41")
+
+        testee.addFile(file: file)
+
+        waitUntil(5) { file.uploadError != nil }
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+        XCTAssertEqual(downloadFolders, [])
+    }
+
+    func test_addFile_whenTheNameHasAPointButNoEnding_shouldGiveItTheEnding() {
+        makeTesteeWithDownload().contents = ["41": "content 41"]
+
+        testee.addFile(file: makeFileInCanvas(id: "41", name: "some name 1.5"))
+
+        waitUntil(5) { testee.attachments.value.first?.isUploaded == false }
+        XCTAssertEqual(testee.attachments.value.first?.localFileURL?.lastPathComponent, "some name 1.5.txt")
+    }
+
     func test_removeFile_whileItIsCopied_shouldNotBringItBack() {
         makeTesteeWithDownload().contents = ["41": "content 41"]
         let file = makeFileInCanvas(id: "41")
@@ -288,10 +321,10 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         return download
     }
 
-    /// In another folder than the one for messages.
-    private func makeFileInCanvas(id: String) -> File {
+    /// In another folder than the one for messages, and with the size of "content 41".
+    private func makeFileInCanvas(id: String, name: String = "some name.txt") -> File {
         let url = URL(string: "https://canvas.instructure.com/files/" + id)
-        let file = APIFile.make(id: ID(id), folder_id: "3", display_name: "some name.txt", url: url ?? .make())
+        let file = APIFile.make(id: ID(id), folder_id: "3", display_name: name, filename: "some_name.txt", url: url ?? .make(), size: 10)
         api.mock(GetFile(context: .currentUser, fileID: id).request, value: file)
         return File.make(from: file)
     }
