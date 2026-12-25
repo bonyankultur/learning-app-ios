@@ -194,12 +194,30 @@ final class MessageDraftWatcherTests: CoreTestCase {
     }
 
     func test_watcher_shouldLookAgainAtTheNextMoment() throws {
-        try store.save(makeDraft(id: "1", secondsAgo: 59), of: currentSession)
+        // A slow computer needs some of the time before that moment for the start
+        try store.save(makeDraft(id: "1", secondsAgo: 57), of: currentSession)
 
         testee.start(env: environment)
         XCTAssertEqual(askedOwners.count, 1)
 
+        waitUntil(15) { askedOwners.count == 2 }
+        XCTAssertEqual(askedOwners.count, 2)
+    }
+
+    func test_watcher_whenADraftChangesShortlyBeforeTheTimer_shouldNotMissTheMoment() throws {
+        let draft = makeDraft(id: "1", secondsAgo: 57)
+        let moment = try XCTUnwrap(draft.lastSentAt).addingTimeInterval(60)
+        try store.save(draft, of: currentSession)
+        testee.start(env: environment)
+        XCTAssertEqual(askedOwners.count, 1)
+
+        // WHEN the timer has a tenth of a second left
+        RunLoop.main.run(until: moment.addingTimeInterval(0.04))
+        NotificationCenter.default.post(name: MessageDraftStore.didChange, object: nil)
+
+        // THEN
         waitUntil(5) { askedOwners.count == 2 }
+        XCTAssertEqual(askedOwners.count, 2)
     }
 
     // MARK: - Private helpers

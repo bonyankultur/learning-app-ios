@@ -26,10 +26,14 @@ public final class MessageDraftWatcher {
     /// After a send, in seconds. At the last one the message is no longer expected.
     private static let moments = [60, 300, MessageDraft.waitingTime]
 
+    /// The state of the draft has changed for sure then.
+    private static let delay: TimeInterval = 0.1
+
     private let store: MessageDraftStore
     private let ask: (AppEnvironment, LoginSession, [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>
     private var env: AppEnvironment?
     private var timer: Timer?
+    private var nextLookAt: Date?
     private var asked: [String: AnyCancellable] = [:]
     private var followed = Set<AnyCancellable>()
     private var subscriptions = Set<AnyCancellable>()
@@ -59,7 +63,7 @@ public final class MessageDraftWatcher {
             NotificationCenter.default
                 .publisher(for: MessageDraftStore.didChange)
                 .receive(on: DispatchQueue.main)
-                .sink { [weak self] _ in self?.planNextLook() }
+                .sink { [weak self] _ in self?.didChangeDrafts() }
                 .store(in: &subscriptions)
         }
         look()
@@ -143,24 +147,33 @@ public final class MessageDraftWatcher {
         }
     }
 
+    /// The timer can be late. A new plan would then drop the look that is due, and the next one is minutes away.
+    private func didChangeDrafts() {
+        if let nextLookAt, nextLookAt <= Clock.now { look() } else { planNextLook() }
+    }
+
     private func planNextLook() {
         timer?.invalidate()
+        nextLookAt = nil
         guard let env, let session = env.currentSession else { return }
         let now = Clock.now
         let next = store.drafts(of: session)
             .filter { $0.state == .waiting }
             .compactMap(\.lastSentAt)
             .flatMap { sentAt in Self.moments.map { sentAt.addingTimeInterval($0) } }
+            .map { $0.addingTimeInterval(Self.delay) }
             .filter { $0 > now }
             .min()
         guard let next else { return }
 
-        let timer = Timer(fire: next.addingTimeInterval(0.1), interval: 0, repeats: false) { [weak self] _ in
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            self?.nextLookAt = nil
             // The row can have another state now, also if the server does not answer.
             NotificationCenter.default.post(name: MessageDraftStore.didChange, object: nil)
             self?.look()
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        nextLookAt = next
     }
 }
