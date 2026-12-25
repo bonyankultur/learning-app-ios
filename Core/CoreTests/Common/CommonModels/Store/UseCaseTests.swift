@@ -20,6 +20,7 @@ import XCTest
 import CoreData
 import Combine
 @testable import Core
+import TestsFoundation
 
 class UseCaseTests: CoreTestCase {
     class TestUseCase: UseCase {
@@ -285,6 +286,27 @@ class UseCaseTests: CoreTestCase {
         wait(for: [expectation], timeout: 10)
         XCTAssertNotNil(capturedError)
         subscription?.cancel()
+    }
+
+    // MARK: - Change of the person
+
+    func test_fetchWithFuture_whenPersonChangesBeforeTheAnswer_shouldSaveItForThePersonWhoAsked() {
+        let useCase = GetCourse(courseID: "42")
+        let answer = api.mock(useCase, value: .make(id: "42"))
+        answer.suspend()
+        let databaseOfNextPerson = resetSingleSharedTestDatabase()
+
+        // WHEN
+        var isDone = false
+        let subscription = useCase.fetchWithFuture(environment: environment)
+            .sink(receiveCompletion: { _ in isDone = true }, receiveValue: { _ in })
+        environment.database = databaseOfNextPerson
+        answer.resume()
+        // THEN
+        waitUntil(5, shouldFail: true) { isDone }
+        XCTAssertEqual((databaseClient.fetch() as [Course]).map(\.id), ["42"])
+        XCTAssertEqual(databaseOfNextPerson.viewContext.fetch() as [Course], [])
+        subscription.cancel()
     }
 }
 

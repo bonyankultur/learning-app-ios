@@ -31,15 +31,15 @@ extension GetPlannables {
                     return Just((request, EventsResponse.empty)).eraseToAnyPublisher()
                 }
 
-                return contextsPublisher(env: request.env)
+                return contextsPublisher(api: request.api)
                     .flatMap { contexts in
-                        let calendarEvents = self.calendarEventsPublisher(env: request.env, contexts: contexts, for: .event)
-                        let calendarAssignments = self.calendarEventsPublisher(env: request.env, contexts: contexts, for: .assignment)
-                        let calendarSubAssignments = self.calendarEventsPublisher(env: request.env, contexts: contexts, for: .sub_assignment)
+                        let calendarEvents = self.calendarEventsPublisher(api: request.api, contexts: contexts, for: .event)
+                        let calendarAssignments = self.calendarEventsPublisher(api: request.api, contexts: contexts, for: .assignment)
+                        let calendarSubAssignments = self.calendarEventsPublisher(api: request.api, contexts: contexts, for: .sub_assignment)
 
                         let allPublisher: AnyPublisher<[ObserverEvent], EventsFailure>
                         if case .teacher = request.env.app {
-                            let plannerNotes = self.plannerNotesPublisher(env: request.env, contexts: contexts)
+                            let plannerNotes = self.plannerNotesPublisher(api: request.api, contexts: contexts)
                             allPublisher = calendarEvents.merge(with: calendarAssignments, calendarSubAssignments, plannerNotes).eraseToAnyPublisher()
                         } else {
                             allPublisher = calendarEvents.merge(with: calendarAssignments, calendarSubAssignments).eraseToAnyPublisher()
@@ -66,7 +66,7 @@ extension GetPlannables {
     }
 
     func getObserverEvents(env: AppEnvironment, callback: @escaping EventsRequest.Callback) {
-        observerEvents.send(EventsRequest(env: env, callback: callback))
+        observerEvents.send(EventsRequest(env: env, api: env.api, callback: callback))
     }
 }
 
@@ -74,7 +74,7 @@ extension GetPlannables {
 
 extension GetPlannables {
 
-    private func contextsPublisher(env: AppEnvironment) -> AnyPublisher<[Context], Never> {
+    private func contextsPublisher(api: API) -> AnyPublisher<[Context], Never> {
         if let contexts = contextCodes?.compactMap({ Context(canvasContextID: $0) }) {
             return Just(contexts).eraseToAnyPublisher()
         }
@@ -92,7 +92,7 @@ extension GetPlannables {
 
         return Future<[Context], Never> { promise in
 
-            env.api.exhaust(request) { response, _, _ in
+            api.exhaust(request) { response, _, _ in
                 guard let courses = response else {
                     promise(.success([]))
                     return
@@ -112,7 +112,7 @@ extension GetPlannables {
         .eraseToAnyPublisher()
     }
 
-    private func calendarEventsPublisher(env: AppEnvironment, contexts: [Context], for type: CalendarEventType) -> Future<[ObserverEvent], EventsFailure> {
+    private func calendarEventsPublisher(api: API, contexts: [Context], for type: CalendarEventType) -> Future<[ObserverEvent], EventsFailure> {
 
         let request = GetCalendarEventsRequest(
             contexts: contexts,
@@ -126,7 +126,7 @@ extension GetPlannables {
 
         return Future<[ObserverEvent], EventsFailure> { promise in
 
-            env.api.exhaust(request) { response, urlResponse, error in
+            api.exhaust(request) { response, urlResponse, error in
 
                 if let events = response?.map({ ObserverEvent.calendarEvent($0) }) {
                     promise(.success(events))
@@ -139,7 +139,7 @@ extension GetPlannables {
         }
     }
 
-    private func plannerNotesPublisher(env: AppEnvironment, contexts: [Context]) -> Future<[ObserverEvent], EventsFailure> {
+    private func plannerNotesPublisher(api: API, contexts: [Context]) -> Future<[ObserverEvent], EventsFailure> {
 
         let request = GetPlannerNotesRequest(
             contexts: contexts,
@@ -149,7 +149,7 @@ extension GetPlannables {
 
         return Future<[ObserverEvent], EventsFailure> { promise in
 
-            env.api.exhaust(request) { response, urlResponse, error in
+            api.exhaust(request) { response, urlResponse, error in
 
                 if let notes = response?.map({ ObserverEvent.plannerNote($0) }) {
                     promise(.success(notes))
@@ -186,6 +186,8 @@ extension GetPlannables {
         typealias Callback = ([ObserverEvent]?, URLResponse?, Error?) -> Void
 
         let env: AppEnvironment
+        /// All steps ask for the same person, also if another one opens the app between them.
+        let api: API
         let callback: Callback
     }
 

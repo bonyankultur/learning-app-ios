@@ -45,6 +45,25 @@ class GetQuizTest: CoreTestCase {
         wait(for: [expectation], timeout: 1)
     }
 
+    func test_makeRequest_whenPersonChangesBetweenTheSteps_shouldAskBothForTheSamePerson() {
+        var logins: [String?] = []
+        api.mock(GetQuizRequest(courseID: courseID, quizID: quizID)) { [environment] request in
+            logins.append(request.value(forHTTPHeaderField: HttpHeader.authorization))
+            environment.api = API(.make(accessToken: "some other token", userID: "some other id"))
+            return (.make(), nil, nil)
+        }
+        api.mock(GetQuizSubmissionRequest(courseID: courseID, quizID: quizID)) { request in
+            logins.append(request.value(forHTTPHeaderField: HttpHeader.authorization))
+            return (GetQuizSubmissionRequest.Response(quiz_submissions: [.make()]), nil, nil)
+        }
+
+        GetQuiz(courseID: courseID, quizID: quizID).makeRequest(environment: environment) { _, _, _ in }
+
+        XCTAssertEqual(logins.count, 2)
+        XCTAssertNotNil(logins.first ?? nil)
+        XCTAssertEqual(logins.first, logins.last)
+    }
+
     func testWriteNothing() {
         GetQuiz(courseID: courseID, quizID: quizID).write(response: nil, urlResponse: nil, to: databaseClient)
         let quizzes: [Quiz] = databaseClient.fetch()

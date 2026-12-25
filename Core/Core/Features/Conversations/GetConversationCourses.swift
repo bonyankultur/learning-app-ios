@@ -64,14 +64,16 @@ public class GetConversationCourses: APIUseCase {
 
     public var fetchedCourses: [APICourse]?
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping ([APIEnrollment]?, URLResponse?, Error?) -> Void) {
-        environment.api.exhaust(request) { (apiEnrollments, response, error) in
+        // Each step asks for the same person, also if another one opens the app between them.
+        let api = environment.api
+        api.exhaust(request) { (apiEnrollments, response, error) in
             guard let enrollments = apiEnrollments, error == nil else {
                 completionHandler(apiEnrollments, response, error)
                 return
             }
 
             let coursesRequestable = GetCoursesRequest(enrollmentState: .active, state: nil, perPage: 100)
-            environment.api.exhaust(coursesRequestable) { [weak self] (apiCourses, response, error) in
+            api.exhaust(coursesRequestable) { [weak self] (apiCourses, response, error) in
                 if error != nil {
                     completionHandler(enrollments, response, error)
                     return

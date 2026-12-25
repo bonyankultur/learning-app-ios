@@ -18,6 +18,7 @@
 
 import XCTest
 @testable import Core
+import TestsFoundation
 
 class CreateTextCommentTests: CoreTestCase {
     lazy var create = CreateTextComment(
@@ -141,5 +142,26 @@ class CreateTextCommentTests: CoreTestCase {
         XCTAssertNotNil(comment)
         XCTAssertEqual(comment?.attemptFromAPI, 19)
         XCTAssertNil(error)
+    }
+
+    func test_fetch_whenPersonChangesBeforeTheAnswer_shouldSaveItForTheWriter() {
+        let answer = api.mock(PutSubmissionGradeRequest(
+            courseID: create.courseID,
+            assignmentID: create.assignmentID,
+            userID: create.userID,
+            body: .init(comment: .init(text: "comment", forGroup: create.isGroup, attempt: nil), submission: nil)
+        ), value: APISubmission.make(submission_comments: [ .make() ]))
+        answer.suspend()
+        let databaseOfNextPerson = resetSingleSharedTestDatabase()
+
+        // WHEN
+        create.fetch(create.callback)
+        environment.database = databaseOfNextPerson
+        answer.resume()
+        // THEN
+        XCTAssertNotNil(comment)
+        let comments: [SubmissionComment] = databaseClient.fetch()
+        XCTAssertEqual(comments.map { $0.id.hasPrefix("placeholder-") }, [false])
+        XCTAssertEqual(databaseOfNextPerson.viewContext.fetch() as [SubmissionComment], [])
     }
 }

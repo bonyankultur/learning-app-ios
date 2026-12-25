@@ -50,7 +50,7 @@ final class GetUnreadCourseAnnouncementCountsUseCase: UseCase {
     private var cancellables = Set<AnyCancellable>()
 
     func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
-        Self.fetchAllPages(environment: environment)
+        Self.fetchAllPages(api: environment.api)
             .sink(
                 receiveCompletion: { completion in
                     if case .failure(let error) = completion {
@@ -91,11 +91,11 @@ final class GetUnreadCourseAnnouncementCountsUseCase: UseCase {
     }
 
     /// Fetches the first page for all courses, then recursively fetches additional
-    /// pages for any course that has more results.
+    /// pages for any course that has more results. All pages are for the same person, also if another one opens the app between them.
     private static func fetchAllPages(
-        environment: AppEnvironment
+        api: API
     ) -> AnyPublisher<[GetUnreadAnnouncementsCountResponse.CourseData], Error> {
-        environment.api
+        api
             .makeRequest(GetUnreadCourseAnnouncementCountRequest())
             .flatMap { response -> AnyPublisher<[GetUnreadAnnouncementsCountResponse.CourseData], Error> in
                 let firstPage = response.body.data.allCourses
@@ -106,7 +106,7 @@ final class GetUnreadCourseAnnouncementCountsUseCase: UseCase {
                 guard !pendingCourseCursors.isEmpty else {
                     return Just(firstPage).setFailureType(to: Error.self).eraseToAnyPublisher()
                 }
-                return fetchCursorRound(pendingCourseCursors, environment: environment)
+                return fetchCursorRound(pendingCourseCursors, api: api)
                     .map { firstPage + $0 }
                     .eraseToAnyPublisher()
             }
@@ -117,10 +117,10 @@ final class GetUnreadCourseAnnouncementCountsUseCase: UseCase {
     /// recurses for any course that still has a next page.
     private static func fetchCursorRound(
         _ courseCursors: [(courseId: String, cursor: String)],
-        environment: AppEnvironment
+        api: API
     ) -> AnyPublisher<[GetUnreadAnnouncementsCountResponse.CourseData], Error> {
         let publishers = courseCursors.map { courseId, cursor in
-            environment.api
+            api
                 .makeRequest(GetUnreadAnnouncementsCountPageRequest(courseId: courseId, cursor: cursor))
                 .map { $0.body.data.courses }
         }
@@ -136,7 +136,7 @@ final class GetUnreadCourseAnnouncementCountsUseCase: UseCase {
                 guard !nextCourseCursors.isEmpty else {
                     return Just(courses).setFailureType(to: Error.self).eraseToAnyPublisher()
                 }
-                return fetchCursorRound(nextCourseCursors, environment: environment)
+                return fetchCursorRound(nextCourseCursors, api: api)
                     .map { courses + $0 }
                     .eraseToAnyPublisher()
             }

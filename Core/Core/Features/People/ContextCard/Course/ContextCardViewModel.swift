@@ -103,6 +103,8 @@ public class ContextCardViewModel: ObservableObject {
         if gradingPeriods.pending == false && gradingPeriods.requested {
             currentGradingPeriodID = gradingPeriods.all.current?.id
             let request = GetEnrollmentsRequest(context: context, gradingPeriodID: currentGradingPeriodID, states: [ .active ])
+            // The answer belongs to the person who asked, also if another one has the app open when it comes.
+            let databaseContext = env.database.viewContext
             env.api.exhaust(request) { [weak self] (enrollments, _, _) in performUIUpdate {
                     guard let self = self else { return }
 
@@ -112,7 +114,6 @@ public class ContextCardViewModel: ObservableObject {
                         $0.user_id.value == self.userID
                     }
                     if let apiEnrollment = apiEnrollment, let id = apiEnrollment.id?.value {
-                        let databaseContext = self.env.database.viewContext
                         let enrollment: Enrollment = databaseContext.first(where: #keyPath(Enrollment.id), equals: id) ?? databaseContext.insert()
                         enrollment.update(fromApiModel: apiEnrollment, course: nil, in: databaseContext)
                         self.enrollment = enrollment

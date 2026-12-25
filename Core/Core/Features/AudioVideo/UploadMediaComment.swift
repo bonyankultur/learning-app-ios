@@ -105,12 +105,14 @@ public class UploadMediaComment {
 
     func putComment(mediaID: String) {
         let body = PutSubmissionGradeRequest.Body(comment: .init(mediaID: mediaID, type: type, forGroup: isGroup, attempt: attempt))
+        // The answer belongs to the person who asked, also if another one has the app open when it comes.
+        let database = env.database
         task = env.api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, _, error in
             self.task = nil
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
                 return self.callback(nil, error)
             }
-            self.env.database.performWriteTask { client in
+            database.performWriteTask { client in
                 let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: client)
                 var e: Error?
                 defer { self.callback(comment, e) }

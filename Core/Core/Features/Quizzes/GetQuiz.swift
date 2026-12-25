@@ -45,9 +45,11 @@ public class GetQuiz: UseCase {
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping (Response?, URLResponse?, Error?) -> Void) {
         let getQuiz = GetQuizRequest(courseID: courseID, quizID: quizID)
         let getSubmission = GetQuizSubmissionRequest(courseID: courseID, quizID: quizID)
-        environment.api.makeRequest(getQuiz) { apiQuiz, urlResponse, error in
+        // Each step asks for the same person, also if another one opens the app between them.
+        let api = environment.api
+        api.makeRequest(getQuiz) { apiQuiz, urlResponse, error in
             guard error == nil else { return completionHandler(nil, urlResponse, error) }
-            environment.api.makeRequest(getSubmission) { submissionResponse, urlResponse, error in
+            api.makeRequest(getSubmission) { submissionResponse, urlResponse, error in
                 let response = Response(quiz: apiQuiz, submission: submissionResponse?.quiz_submissions.first)
                 completionHandler(response, urlResponse, error)
             }
