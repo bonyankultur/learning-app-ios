@@ -232124,6 +232124,16 @@
         }
       }
     },
+    "Message sent" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet har skickats"
+          }
+        }
+      }
+    },
     "minus" : {
       "comment" : "As in grades 'A-' or 'C-'",
       "localizations" : {

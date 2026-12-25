@@ -49,31 +49,50 @@ public extension UIViewController {
 public extension SnackBarProvider where Self: UIViewController {
 
     func addSnackBar() {
-        let snackBarController = SnackBarViewController(viewModel: snackBarViewModel)
-        let snackView = snackBarController.view!
-        view.addSubview(snackView)
-        snackView.pin(inside: view)
+        addSnackBar(viewModel: snackBarViewModel)
     }
 }
 
-public extension SnackBarProvider where Self: UITabBarController {
+private var addedSnackBarKey: UInt8 = 0
 
-    func addSnackBar() {
-        let snackBarController = SnackBarViewController(viewModel: snackBarViewModel)
-        let snackView = snackBarController.view!
+extension UIViewController {
+
+    /// For a line that must be on the page that the person sees. `findSnackBarViewModel()` also finds a bar that lies under a sheet, where
+    /// nobody sees the line. A sheet without a bar of its own gets one here.
+    func snackBarOnScreen() -> SnackBarViewModel {
+        if let provider = self as? SnackBarProvider { return provider.snackBarViewModel }
+        if let parent { return parent.snackBarOnScreen() }
+        if let added = objc_getAssociatedObject(self, &addedSnackBarKey) as? SnackBarViewModel { return added }
+
+        let viewModel = SnackBarViewModel()
+        objc_setAssociatedObject(self, &addedSnackBarKey, viewModel, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        addSnackBar(viewModel: viewModel)
+        return viewModel
+    }
+
+    fileprivate func addSnackBar(viewModel: SnackBarViewModel) {
+        let snackView = SnackBarViewController(viewModel: viewModel).view!
         view.addSubview(snackView)
         snackView.pin(inside: view, bottom: nil)
+        let bottom = snackView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        bottom.isActive = true
 
-        if isRegularBottomTabBarEnsured {
-            // constrain to `tabBar` only if it is ensured that it is part of the view hierarchy
-            snackView.bottomAnchor.constraint(equalTo: tabBar.topAnchor, constant: 0).isActive = true
-        } else {
-            // as a fallback, constrain to `view` which will result in the snackbar overlapping some of the tabbar
-            snackView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: 0).isActive = true
+        // The tabs come and go with the pages, and in a parent's app they belong to a page inside this one.
+        viewModel.willShowSnack = { [weak self, weak snackView, weak bottom] in
+            guard let self, let snackView else { return }
+            view.bringSubviewToFront(snackView)
+            bottom?.constant = -heightOfTabBar
+            view.layoutIfNeeded()
         }
     }
 
-    private var isRegularBottomTabBarEnsured: Bool {
-        view.subviews.contains(tabBar)
+    /// From the lower edge of this page to the top of the tabs. An iPad can have them at the top, and then nothing is in the way.
+    private var heightOfTabBar: CGFloat {
+        let tops = pagesOnScreen
+            .compactMap { ($0 as? UITabBarController)?.tabBar }
+            .filter { $0.window != nil && !$0.isHidden && $0.alpha > 0 }
+            .map { $0.convert($0.bounds, to: view).minY }
+            .filter { $0 > view.bounds.midY }
+        return tops.min().map { max(0, view.bounds.maxY - $0) } ?? 0
     }
 }

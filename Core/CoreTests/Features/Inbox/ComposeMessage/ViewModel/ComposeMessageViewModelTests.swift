@@ -515,6 +515,56 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(self.testee.state, .data)
     }
 
+    // MARK: - Line after sending
+
+    func test_send_shouldShowTheLineOnlyAfterTheAnswerOfTheServer() {
+        let conversation = Conversation.make()
+        let types: [ComposeMessageOptions.MessageType] = [
+            .new,
+            .reply(conversation: conversation, message: nil),
+            .forward(conversation: conversation, message: nil)
+        ]
+
+        for type in types {
+            var hapticsCount = 0
+            testee = makeViewModel(options: .init(fromType: type), playSuccess: { hapticsCount += 1 })
+            let page = SnackBarPage()
+            let composer = PresentedPage(over: page)
+            mockInteractor.isAnswerHeld = true
+
+            // WHEN the message is on its way
+            testee.didTapSend.accept(WeakViewController(composer))
+            drainMainQueue()
+            // THEN
+            XCTAssertNil(page.snackBarViewModel.visibleSnack)
+            XCTAssertEqual(hapticsCount, 0)
+
+            // WHEN the server has it
+            mockInteractor.answer?()
+            waitUntil(5) { page.snackBarViewModel.visibleSnack != nil }
+            // THEN
+            XCTAssertEqual(page.snackBarViewModel.visibleSnack, "Message sent")
+            XCTAssertEqual(hapticsCount, 1)
+            XCTAssertEqual(router.dismissed, composer)
+        }
+    }
+
+    func test_send_whenServerRefuses_shouldShowNoLine() {
+        var hapticsCount = 0
+        testee = makeViewModel(options: .init(fromType: .new), playSuccess: { hapticsCount += 1 })
+        let page = SnackBarPage()
+        let composer = PresentedPage(over: page)
+        mockInteractor.isSuccessfulMockFuture = false
+
+        testee.didTapSend.accept(WeakViewController(composer))
+        waitUntil(5) { testee.isShowingErrorDialog }
+
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertNil(page.snackBarViewModel.visibleSnack)
+        XCTAssertEqual(hapticsCount, 0)
+        XCTAssertNil(router.dismissed)
+    }
+
     func test_addFiles_addTwoFilesWithNotExceedSize() {
         // Given
         let firstFile = FileStub.createTemporaryFile(with: 1024)! // 1 KB of zeroed bytes
@@ -998,15 +1048,39 @@ class ComposeMessageViewModelTests: CoreTestCase {
         File.make(from: .make(id: "42"), removeID: !isUploaded, in: databaseClient)
     }
 
-    private func makeViewModel(options: ComposeMessageOptions, interactor: ComposeMessageInteractor? = nil) -> ComposeMessageViewModel {
+    private func makeViewModel(
+        options: ComposeMessageOptions,
+        interactor: ComposeMessageInteractor? = nil,
+        playSuccess: @escaping () -> Void = {}
+    ) -> ComposeMessageViewModel {
         .init(
             options: options,
             interactor: interactor ?? mockInteractor,
             recipientInteractor: recipientInteractorMock,
             inboxSettingsInteractor: inboxSettingsInteractor,
             studentAccessInteractor: studentAccessInteractor,
-            env: environment
+            env: environment,
+            playSuccess: playSuccess
         )
+    }
+}
+
+private final class SnackBarPage: UIViewController, SnackBarProvider {
+    let snackBarViewModel = SnackBarViewModel()
+}
+
+/// UIKit knows the page below only while both are in a window.
+private final class PresentedPage: UIViewController {
+    private let page: UIViewController
+    override var presentingViewController: UIViewController? { page }
+
+    init(over page: UIViewController) {
+        self.page = page
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 }
 
@@ -1072,9 +1146,17 @@ private class ComposeMessageInteractorMock: ComposeMessageInteractor {
         }
     }
 
+    /// The server has not answered before the test calls `answer`.
+    var isAnswerHeld = false
+    private(set) var answer: (() -> Void)?
+
     private var mockSuccessFuture: Future<URLResponse?, Error> {
-        Future<URLResponse?, Error> { promise in
-            promise(.success(nil))
+        Future<URLResponse?, Error> { [self] promise in
+            if isAnswerHeld {
+                answer = { promise(.success(nil)) }
+            } else {
+                promise(.success(nil))
+            }
         }
     }
 }

@@ -124,6 +124,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private var sendIndividualToggleLastValue: Bool = false
     private let maxRecipientCount = 100
     private var insertedSignature = ""
+    private let playSuccess: () -> Void
 
     // MARK: Public interface
     public init(
@@ -133,7 +134,8 @@ final class ComposeMessageViewModel: ObservableObject {
         recipientInteractor: RecipientInteractor,
         inboxSettingsInteractor: InboxSettingsInteractor,
         studentAccessInteractor: StudentAccessInteractor,
-        env: AppEnvironment
+        env: AppEnvironment,
+        playSuccess: @escaping () -> Void = { UINotificationFeedbackGenerator().notificationOccurred(.success) }
     ) {
         self.interactor = interactor
         self.scheduler = scheduler
@@ -143,6 +145,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.studentAccessInteractor = studentAccessInteractor
         self.avPermissionViewModel = .init()
         self.env = env
+        self.playSuccess = playSuccess
         setIncludedMessages(messageType: options.messageType)
         setOptionItems(options: options)
 
@@ -607,8 +610,12 @@ final class ComposeMessageViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
     private func didSendMessage(viewController: WeakViewController) {
-        viewController.findSnackBarViewModel()?.showSnack(InboxMessageScope.sent.localizedName)
-        env.router.dismiss(viewController)
+        // This page closes, and the line belongs on the page that comes back.
+        let page = viewController.value.presentingViewController ?? viewController.value.parent
+        env.router.dismiss(viewController) { [playSuccess] in
+            page?.snackBarOnScreen().showSnack(String(localized: "Message sent", bundle: .core))
+            playSuccess()
+        }
     }
 
     private func didFailSendingMessage() {

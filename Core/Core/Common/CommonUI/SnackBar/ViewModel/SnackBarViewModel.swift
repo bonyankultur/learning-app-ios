@@ -27,6 +27,9 @@ public class SnackBarViewModel: ObservableObject {
     public let animationTime: CGFloat = 0.25
     @Published public private(set) var visibleSnack: String?
 
+    /// The page puts the bar into the right place then.
+    var willShowSnack: (() -> Void)?
+
     // MARK: - Private State
     /** Even when `visibleSnack` is nil the UI still needs some time to finish the disappear animation. This variable tracks if the animation has finished or not. */
     private var isSnackOnScreen = false
@@ -85,6 +88,7 @@ public class SnackBarViewModel: ObservableObject {
             return
         }
 
+        willShowSnack?()
         let snack = stack.remove(at: 0)
         visibleSnack = snack
         isSnackOnScreen = true
