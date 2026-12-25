@@ -188,10 +188,11 @@ struct UnsentWorkFolder {
             coordinator.persistentStores.forEach { try? coordinator.remove($0) }
         }
         let loggedOut = loggedOutUsers(in: folder)
+        let hasLoggedOut = { (user: File.User) -> Bool in loggedOut.contains { user.belongs(to: $0) } }
         let isWanted = { (user: File.User) -> Bool in
-            accounts.contains { user.belongs(to: $0) } && !loggedOut.contains { user.belongs(to: $0) }
+            accounts.contains { user.belongs(to: $0) } && !hasLoggedOut(user)
         }
-        return takeBackWork(where: isWanted, from: container.newBackgroundContext(), to: context)
+        return takeBackWork(where: isWanted, deleteWhere: hasLoggedOut, from: container.newBackgroundContext(), to: context)
     }
 
     /// A database that does not open keeps the work of an account that logs out. With this, the work does not come back at a new login.
@@ -222,19 +223,21 @@ struct UnsentWorkFolder {
 
     /// - parameters:
     ///   - isWanted: False for a person who has logged out since. A logout deletes the unsent work, so it must not come back.
+    ///   - hasLoggedOut: Only the files of these are deleted. An account can also be missing without a logout.
     /// - returns: False if one of the two databases did not answer, or if a file could not move. The old database must stay then.
     private func takeBackWork(
         where isWanted: (File.User) -> Bool,
+        deleteWhere hasLoggedOut: (File.User) -> Bool,
         from oldContext: NSManagedObjectContext,
         to context: NSManagedObjectContext
     ) -> Bool {
         let request = NSFetchRequest<File>(entityName: String(describing: File.self))
         request.predicate = NSPredicate(format: "%K != nil AND %K != nil", #keyPath(File.batchID), #keyPath(File.localFileURL))
 
-        var urlsOfOthers: [URL] = []
+        var urlsAfterLogout: [URL] = []
         let waiting = oldContext.performAndWait { () -> [(record: UnsentFileRecord, url: URL)]? in
             guard let files = try? oldContext.fetch(request) else { return nil }
-            urlsOfOthers = files.filter { file in file.user.map(isWanted) == false }.compactMap { $0.localFileURL }
+            urlsAfterLogout = files.filter { file in file.user.map(hasLoggedOut) == true }.compactMap { $0.localFileURL }
             return files.compactMap { file -> (record: UnsentFileRecord, url: URL)? in
                 guard let user = file.user, isWanted(user),
                       let url = file.localFileURL,
@@ -271,7 +274,7 @@ struct UnsentWorkFolder {
                 return false
             }
             // The logout has told the person that this is deleted. Only the old database knows whose files these are.
-            for url in urlsOfOthers where !known.contains(folderAndName(of: url)) {
+            for url in urlsAfterLogout where !known.contains(folderAndName(of: url)) {
                 try? remove(moveOldUpload(url) ?? url)
             }
             return isComplete

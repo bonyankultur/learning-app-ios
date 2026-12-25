@@ -152,6 +152,8 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(files.first?.userID, currentSession.userID)
         XCTAssertNotNil(files.first?.uploadError)
         XCTAssertEqual(asideFolders(), [])
+        // An account can be missing without a logout, so its file waits thirty days.
+        XCTAssertEqual(text(at: testee.uploads.appendingPathComponent("id 3/name.txt")), "some text")
     }
 
     func test_takeBackWork_whenOnlyTheCommentIsMissingOnTheServer_shouldBringItBack() throws {
