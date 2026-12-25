@@ -308,7 +308,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         var configuration = configuration
         configuration.title = title
         configuration.cornerStyle = .capsule
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
+        // With the line of the text this is a little more than 44 points. The toolbar does not keep a minimum height of its buttons.
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 16)
         // With the largest text sizes, two buttons are wider than the phone. So the text stops growing, and a long press shows it large, as
         // with the buttons of the system.
         let maximumFontSize: CGFloat = 19
