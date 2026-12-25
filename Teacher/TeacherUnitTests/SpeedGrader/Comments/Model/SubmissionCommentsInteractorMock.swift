@@ -59,6 +59,13 @@ final class SubmissionCommentsInteractorMock: SubmissionCommentsInteractor {
         return getIsCommentLibraryEnabledResult ?? Publishers.typedJust(false)
     }
 
+    // MARK: - getUnsentComments
+
+    var getUnsentCommentsResult: AnyPublisher<[UnsentComment], Never>?
+    func getUnsentComments() -> AnyPublisher<[UnsentComment], Never> {
+        getUnsentCommentsResult ?? Just([]).eraseToAnyPublisher()
+    }
+
     // MARK: - createTextComment
 
     var createTextCommentCallsCount: Int = 0

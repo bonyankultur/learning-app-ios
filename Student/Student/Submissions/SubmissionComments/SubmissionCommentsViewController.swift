@@ -43,6 +43,19 @@ class SubmissionCommentsViewController: UIViewController, ErrorViewController {
     var submissionPresenter: SubmissionDetailsPresenter?
     var env: AppEnvironment = .shared
     private let avPermissionViewModel: AVPermissionViewModel = .init()
+    private lazy var retryButton: UIButton = {
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = UnsentComment.title
+        configuration.subtitle = UnsentComment.retryTitle
+        configuration.baseForegroundColor = .textDanger
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            self?.presenter?.retryUnsentComments()
+        })
+        button.accessibilityIdentifier = "SubmissionComments.retryButton"
+        // The table is upside down, so that its header is next to the field for a new comment.
+        button.transform = CGAffineTransform(scaleX: 1, y: -1)
+        return button
+    }()
 
     static func create(
         env: AppEnvironment,
@@ -205,8 +218,33 @@ extension SubmissionCommentsViewController: UIImagePickerControllerDelegate, UIN
 }
 
 extension SubmissionCommentsViewController: SubmissionCommentsViewProtocol {
+    func updateUnsentComments() {
+        updateEmptyContainer()
+        guard presenter?.unsentComments.isEmpty == false else {
+            tableView.tableHeaderView = nil
+            return
+        }
+        let width = tableView.bounds.width
+        let height = retryButton.systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+        let header = UIView(frame: CGRect(x: 0, y: 0, width: width, height: height))
+        retryButton.bounds = header.bounds
+        retryButton.center = CGPoint(x: header.bounds.midX, y: header.bounds.midY)
+        retryButton.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        header.addSubview(retryButton)
+        tableView.tableHeaderView = header
+    }
+
+    private func updateEmptyContainer() {
+        // It covers the whole table, and with it the button for an unsent comment.
+        emptyContainer.isHidden = presenter?.comments.isEmpty == false || presenter?.unsentComments.isEmpty == false
+    }
+
     func reload() {
-        emptyContainer.isHidden = presenter?.comments.isEmpty == false
+        updateEmptyContainer()
         guard let changes = presenter?.commentsStore.changes, changes.count == 1 else {
             tableView.reloadData()
             return

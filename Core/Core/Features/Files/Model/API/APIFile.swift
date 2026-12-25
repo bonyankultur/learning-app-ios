@@ -408,7 +408,7 @@ public struct PostFileUploadTargetRequest: APIRequestable {
         case let .submission(courseID, assignmentID, _, _):
             let context = Context(.course, id: courseID)
             return "\(context.pathComponent)/assignments/\(assignmentID)/submissions/self/files"
-        case let .submissionComment(courseID, assignmentID, userID):
+        case let .submissionComment(courseID, assignmentID, userID, _):
             let context = Context(.course, id: courseID)
             return "\(context.pathComponent)/assignments/\(assignmentID)/submissions/\(userID)/comments/files"
         }

@@ -24,6 +24,8 @@ import TestsFoundation
 class SubmissionCommentsView: SubmissionCommentsViewProtocol {
     var didReload = false
     var expectReload: XCTestExpectation?
+    func updateUnsentComments() {}
+
     func reload() {
         didReload = true
         expectReload?.fulfill()
@@ -82,6 +84,19 @@ class SubmissionCommentsPresenterTests: StudentTestCase {
         file.uploadError = "doh"
         try UploadManager.shared.viewContext.save()
         wait(for: [view.expectError!], timeout: 5)
+    }
+
+    func testUnsentCommentCanBeSentAgainAfterReturnToPage() throws {
+        let file = File.make(batchID: "1", removeID: true, uploadError: "doh", session: currentSession, in: UploadManager.shared.viewContext)
+        file.context = .submissionComment(courseID: "1", assignmentID: "1", userID: "1", attempt: 7)
+        try UploadManager.shared.viewContext.save()
+
+        presenter.viewIsReady()
+        XCTAssertEqual(presenter.unsentComments, [UnsentComment(batchID: "1", attempt: 7)])
+
+        presenter.retryUnsentComments()
+        waitUntil(5) { presenter.unsentComments.isEmpty }
+        XCTAssertEqual(file.uploadError, nil)
     }
 
     func testAddFileCommentSuccess() throws {

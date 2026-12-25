@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import Foundation
 import Core
 import CoreData
@@ -28,6 +29,7 @@ protocol SubmissionCommentAttemptDelegate: AnyObject {
 protocol SubmissionCommentsViewProtocol: AnyObject {
     func reload()
     func showError(_ error: Error)
+    func updateUnsentComments()
 }
 
 class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
@@ -49,6 +51,8 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
     lazy var featuresStore = env.subscribe(GetEnabledFeatureFlags(context: .course(context.id))) { [weak self] in
          self?.update()
     }
+    private(set) var unsentComments = [UnsentComment]()
+    private var unsentCommentsSubscription: AnyCancellable?
     private var attempt: Int?
     lazy var assignment = env.subscribe(GetAssignment(courseID: context.id, assignmentID: assignmentID)) {}
 
@@ -66,6 +70,23 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
         featuresStore.refresh()
         commentsStore.refresh()
         view?.reload()
+
+        updateUnsentComments()
+        unsentCommentsSubscription = NotificationCenter.default
+            .publisher(for: .unsentCommentsDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateUnsentComments() }
+    }
+
+    private func updateUnsentComments() {
+        unsentComments = env.uploadManager.unsentComments(courseID: context.id, assignmentID: assignmentID, userID: userID)
+        view?.updateUnsentComments()
+    }
+
+    func retryUnsentComments() {
+        for comment in unsentComments {
+            addFileComment(batchID: comment.batchID, attempt: comment.attempt)
+        }
     }
 
     func update() {
@@ -114,6 +135,10 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
     }
 
     func addFileComment(batchID: String) {
+        addFileComment(batchID: batchID, attempt: attempt)
+    }
+
+    private func addFileComment(batchID: String, attempt: Int?) {
         UploadFileComment(
             env: env,
             courseID: context.id,

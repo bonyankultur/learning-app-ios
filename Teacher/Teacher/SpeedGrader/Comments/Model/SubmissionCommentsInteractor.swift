@@ -25,6 +25,7 @@ protocol SubmissionCommentsInteractor: AnyObject {
     func getComments() -> AnyPublisher<[SubmissionComment], Error>
     func getIsAssignmentEnhancementsEnabled() -> AnyPublisher<Bool, Error>
     func getIsCommentLibraryEnabled() -> AnyPublisher<Bool, Error>
+    func getUnsentComments() -> AnyPublisher<[UnsentComment], Never>
 
     func createTextComment(_ text: String, attemptNumber: Int?, completion: @escaping (Result<Void, Error>) -> Void)
     func createMediaComment(type: MediaCommentType, url: URL, attemptNumber: Int?, completion: @escaping (Result<Void, Error>) -> Void)
@@ -114,6 +115,17 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
         userSettingsStore
             .getEntities()
             .map { $0.first?.commentLibrarySuggestionsEnabled ?? false }
+            .eraseToAnyPublisher()
+    }
+
+    func getUnsentComments() -> AnyPublisher<[UnsentComment], Never> {
+        NotificationCenter.default
+            .publisher(for: .unsentCommentsDidChange)
+            .map { _ in () }
+            .prepend(())
+            .map { [env, courseId, assignmentId, submissionUserId] in
+                env.uploadManager.unsentComments(courseID: courseId, assignmentID: assignmentId, userID: submissionUserId)
+            }
             .eraseToAnyPublisher()
     }
 

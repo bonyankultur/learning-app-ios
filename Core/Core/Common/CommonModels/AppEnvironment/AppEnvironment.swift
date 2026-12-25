@@ -129,6 +129,7 @@ open class AppEnvironment {
         router.contextBaseUrlInteractor.cancelTabSubscription()
         refreshWidgets()
         deleteUserData(session: session)
+        uploadManager.removeCommentFiles(of: session)
         if AppEnvironment.shared.app == .horizon {
             // doing cleanup of webviews so that logged in user data is not available
             WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),

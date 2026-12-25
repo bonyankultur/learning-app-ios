@@ -196,6 +196,59 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertTrue(fileManager.fileExists(atPath: twoURL.path))
     }
 
+    func testSubmissionShouldUseLoginOfPersonWhoStartedUpload() throws {
+        let starter = LoginSession.make(accessToken: "some token 1", userID: "42")
+        let file = try makeUploadedFile(of: starter)
+        LoginSession.add(starter)
+        var usedLogin: String?
+        API(starter).mock(makeSubmissionRequest(fileIDs: ["1"])) { request in
+            usedLogin = request.value(forHTTPHeaderField: HttpHeader.authorization)
+            return (.make(), nil, nil)
+        }
+
+        // WHEN the upload ends after another person has logged in
+        showOtherPerson()
+        manager.urlSession(manager.backgroundSession, task: makeTask(id: "1"), didCompleteWithError: nil)
+
+        // THEN
+        XCTAssertEqual(usedLogin, "Bearer some token 1")
+        XCTAssertTrue(context.isObjectDeleted(file))
+    }
+
+    func testSubmissionWhenPersonWhoStartedUploadHasLoggedOutShouldFail() throws {
+        let starter = LoginSession.make(accessToken: "some token 1", userID: "42")
+        let file = try makeUploadedFile(of: starter)
+        var isSent = false
+        API(starter).mock(makeSubmissionRequest(fileIDs: ["1"])) { _ in
+            isSent = true
+            return (.make(), nil, nil)
+        }
+
+        showOtherPerson()
+        manager.urlSession(manager.backgroundSession, task: makeTask(id: "1"), didCompleteWithError: nil)
+
+        context.refresh(file, mergeChanges: true)
+        XCTAssertEqual(isSent, false)
+        XCTAssertEqual(file.uploadError, "You logged out before your work was handed in. Hand it in again.")
+        XCTAssertEqual(file.id, "1")
+        XCTAssertEqual(notificationCenter.requests.last?.content.title, "Not handed in")
+    }
+
+    func testRemoveCommentFilesShouldKeepOtherFiles() throws {
+        let comment = try manager.add(url: url, batchID: "some batch 1")
+        comment.context = .submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        let commentURL = try XCTUnwrap(comment.localFileURL)
+        UUID.mock("some id 2")
+        let handIn = try manager.add(url: url, batchID: "some batch 2")
+        handIn.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
+        try context.save()
+
+        manager.removeCommentFiles(of: currentSession)
+
+        XCTAssertEqual(FileManager.default.fileExists(atPath: commentURL.path), false)
+        XCTAssertEqual((context.fetch() as [File]).map(\.batchID), ["some batch 2"])
+    }
+
     func testFailedSubmissionNotification() throws {
         let file = context.insert() as File
         file.filename = "file"
@@ -342,6 +395,38 @@ class UploadManagerTests: CoreTestCase {
     }
 
     // MARK: - Mocks
+
+    private func showOtherPerson() {
+        let session = LoginSession.make(accessToken: "some token 2", userID: "43")
+        environment.currentSession = session
+        environment.api = API(session)
+    }
+
+    private func makeUploadedFile(of session: LoginSession) throws -> File {
+        let file = context.insert() as File
+        file.filename = "some filename"
+        file.batchID = "assignment-2"
+        file.id = "1"
+        file.taskID = "1"
+        file.setUser(session: session)
+        file.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
+        try context.save()
+        return file
+    }
+
+    private func makeTask(id: String) -> URLSessionTask {
+        let task = manager.backgroundSession.dataTask(with: URLRequest(url: .make()))
+        task.taskID = id
+        return task
+    }
+
+    private func makeSubmissionRequest(fileIDs: [String]) -> CreateSubmissionRequest {
+        CreateSubmissionRequest(
+            context: .course("1"),
+            assignmentID: "2",
+            body: .init(submission: .init(text_comment: nil, group_comment: nil, submission_type: .online_upload, file_ids: fileIDs))
+        )
+    }
 
     private func mockSubmission(courseID: String, assignmentID: String, fileIDs: [String], comment: String? = nil, taskID: String, accessToken: String? = nil) {
         let submission = CreateSubmissionRequest.Body.Submission(

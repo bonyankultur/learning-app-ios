@@ -29,7 +29,7 @@ public enum FileUploadContext: Codable, Equatable {
 
     case context(Context)
     case submission(courseID: String, assignmentID: String, comment: String?, attempt: Int?)
-    case submissionComment(courseID: String, assignmentID: String, userID: String)
+    case submissionComment(courseID: String, assignmentID: String, userID: String, attempt: Int?)
 
     public static var myFiles: FileUploadContext {
         return .context(Context.currentUser)
@@ -56,7 +56,8 @@ public enum FileUploadContext: Codable, Equatable {
             let courseID = try decoder.decode(String.self, forKey: .courseID)
             let assignmentID = try decoder.decode(String.self, forKey: .assignmentID)
             let userID = try decoder.decode(String.self, forKey: .userID)
-            self = .submissionComment(courseID: courseID, assignmentID: assignmentID, userID: userID)
+            let attempt = try decoder.decodeIfPresent(Int.self, forKey: .attempt)
+            self = .submissionComment(courseID: courseID, assignmentID: assignmentID, userID: userID, attempt: attempt)
         }
     }
 
@@ -72,11 +73,12 @@ public enum FileUploadContext: Codable, Equatable {
             try container.encode(assignmentID, forKey: .assignmentID)
             try container.encodeIfPresent(comment, forKey: .comment)
             try container.encodeIfPresent(attempt, forKey: .attempt)
-        case let .submissionComment(courseID, assignmentID, userID):
+        case let .submissionComment(courseID, assignmentID, userID, attempt):
             try container.encode(Key.submissionComment, forKey: .type)
             try container.encode(courseID, forKey: .courseID)
             try container.encode(assignmentID, forKey: .assignmentID)
             try container.encode(userID, forKey: .userID)
+            try container.encodeIfPresent(attempt, forKey: .attempt)
         }
     }
 }

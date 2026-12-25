@@ -346,6 +346,11 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         announceFileUploadStatus(files: files) { [weak self] in
             guard let self else { return }
 
+            // Another person can have logged in since the start, and the work must not go out in their name.
+            guard let api = self.api(of: user) else {
+                return self.failAfterLogout(files: files, submittedFile: file)
+            }
+
             let fileIDs = files.compactMap { $0.id }
             let submission = CreateSubmissionRequest.Body.Submission(text_comment: comment, group_comment: nil, submission_type: .online_upload, file_ids: fileIDs)
             let requestable = CreateSubmissionRequest(context: .course(courseID), assignmentID: assignmentID, body: .init(submission: submission))
@@ -356,13 +361,17 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             process.performExpiringActivity(reason: "submit assignment") { [weak self] expired in
                 guard let self else { return }
 
-                if expired {
-                    task?.cancel()
+                // The system calls this a second time when the time is over. The cancelled request then releases the first call.
+                if expired, let task {
+                    return task.cancel()
                 }
                 self.submissionsStatus.addTasks(fileIDs: fileIDs)
                 self.submissionRetrialState.validate(for: requestable)
-                task = self.environment.api.makeRequest(requestable) { [weak self] response, _, error in
-                    guard let self else { return }
+                task = api.makeRequest(requestable) { [weak self] response, _, error in
+                    guard let self else {
+                        semaphore.signal()
+                        return
+                    }
 
                     UIAccessibility
                         .announceSubmission(
@@ -370,7 +379,10 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                             maxAttempts: 5
                         )
                         .sink { [weak self] in
-                            guard let self else { return }
+                            guard let self else {
+                                semaphore.signal()
+                                return
+                            }
 
                             self.context.performAndWait {
                                 defer {
@@ -390,17 +402,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                     return
                                 }
                                 self.didUploadFile.send(.success)
-                                NotificationCenter.default.post(
-                                    name: UploadManager.AssignmentSubmittedNotification,
-                                    object: nil,
-                                    userInfo: ["assignmentID": assignmentID, "submission": submission]
-                                )
-                                NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)
-                                if submission.late != true {
-                                    NotificationCenter.default.post(name: .celebrateSubmission, object: nil, userInfo: [
-                                        "assignmentID": assignmentID
-                                    ])
-                                }
+                                self.tellOpenPages(about: submission, assignmentID: assignmentID, of: user)
                                 if let userID = file.userID, let batchID = file.batchID {
                                     self.delete(userID: userID, batchID: batchID, in: self.context)
                                 }
@@ -420,9 +422,38 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                         }
                         .store(in: &subscriptions)
                 }
-                semaphore.wait()
+                // An `API` that nobody holds does not renew an old login.
+                withExtendedLifetime(api) { semaphore.wait() }
             }
         }
+    }
+
+    /// The pages belong to the person on the screen, so they hear only about this person's own work.
+    private func tellOpenPages(about submission: APISubmission, assignmentID: String, of user: File.User) {
+        guard let session = environment.currentSession, user == session else { return }
+        NotificationCenter.default.post(
+            name: UploadManager.AssignmentSubmittedNotification,
+            object: nil,
+            userInfo: ["assignmentID": assignmentID, "submission": submission]
+        )
+        NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)
+        if submission.late != true {
+            NotificationCenter.default.post(name: .celebrateSubmission, object: nil, userInfo: [
+                "assignmentID": assignmentID
+            ])
+        }
+    }
+
+    /// The person finds the fault at the assignment after the next login, and can hand in the same files again.
+    private func failAfterLogout(files: [File], submittedFile: File) {
+        let error = NSError.instructureError(
+            String(localized: "You logged out before your work was handed in. Hand it in again.", bundle: .core)
+        )
+        context.performAndWait {
+            files.forEach { $0.uploadError = error.localizedDescription }
+        }
+        // This saves the other files too, and sends one notice for all of them.
+        complete(file: submittedFile, error: error)
     }
 
     private func announceFileUploadStatus(

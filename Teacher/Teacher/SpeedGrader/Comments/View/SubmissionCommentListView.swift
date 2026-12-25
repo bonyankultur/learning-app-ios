@@ -59,6 +59,7 @@ struct SubmissionCommentListView: View {
             }
             .background(Color.backgroundLightest)
             .scaleEffect(y: viewModel.state == .data ? -1 : 1)
+            sendingError
             commentInputView
         }
         .sheet(isPresented: $isAudioRecorderVisible) {
@@ -72,10 +73,6 @@ struct SubmissionCommentListView: View {
     @ViewBuilder
     private var comments: some View {
         VStack(alignment: .leading, spacing: 0) {
-            error?
-                .font(.semibold16).foregroundColor(.textDanger)
-                .padding(16)
-                .scaleEffect(y: -1)
             ForEach(viewModel.cellViewModels, id: \.id) { cellViewModel in
                 SubmissionCommentListCell(
                     viewModel: cellViewModel,
@@ -86,6 +83,32 @@ struct SubmissionCommentListView: View {
             }
             .padding(.vertical, 12)
         }
+    }
+
+    /// It is outside the list, because the list does not exist for a student without comments.
+    private var sendingError: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            error?
+                .font(.semibold16).foregroundColor(.textDanger)
+                .padding(16)
+            if viewModel.unsentComments.isNotEmpty {
+                HStack(spacing: 16) {
+                    Text(UnsentComment.title)
+                        .font(.regular14)
+                        .foregroundColor(.textDanger)
+                    Spacer()
+                    Button(action: retryUnsentComments) {
+                        Text(UnsentComment.retryTitle)
+                            .font(.semibold16)
+                            .foregroundColor(viewModel.contextColor)
+                    }
+                    .accessibilityIdentifier("SubmissionComments.retryButton")
+                }
+                .padding(16)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.backgroundLightest)
     }
 
     private var commentInputView: some View {
@@ -170,6 +193,13 @@ struct SubmissionCommentListView: View {
     func sendFileComment(batchID: String) {
         error = nil
         viewModel.sendFileComment(batchId: batchID) { result in
+            handleSendCommentResult(result)
+        }
+    }
+
+    private func retryUnsentComments() {
+        error = nil
+        viewModel.retryUnsentComments { result in
             handleSendCommentResult(result)
         }
     }

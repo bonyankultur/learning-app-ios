@@ -266,6 +266,21 @@ class SubmissionCommentListViewModelTests: TeacherTestCase {
         verifySendCommentCompletion(interactor.createFileCommentInput?.completion, result: { result })
     }
 
+    func test_retryUnsentComments_shouldSendSameBatchForSameAttempt() {
+        var result: Result<String, Error>?
+        let unsent = UnsentComment(batchID: "some batchID", attempt: 7)
+        interactor.getUnsentCommentsResult = Just([unsent]).eraseToAnyPublisher()
+        let testee = makeViewModel(latestAttemptNumber: 42)
+        XCTAssertEqual(testee.unsentComments, [unsent])
+
+        testee.retryUnsentComments { result = $0 }
+
+        XCTAssertEqual(interactor.createFileCommentCallsCount, 1)
+        XCTAssertEqual(interactor.createFileCommentInput?.batchId, "some batchID")
+        XCTAssertEqual(interactor.createFileCommentInput?.attemptNumber, 7)
+        verifySendCommentCompletion(interactor.createFileCommentInput?.completion, result: { result })
+    }
+
     private func verifySendCommentCompletion(
         _ completion: ((Result<Void, Error>) -> Void)?,
         result: @escaping () -> Result<String, Error>?

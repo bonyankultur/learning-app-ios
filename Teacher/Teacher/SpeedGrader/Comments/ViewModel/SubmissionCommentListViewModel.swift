@@ -30,6 +30,7 @@ class SubmissionCommentListViewModel: ObservableObject {
     @Published private(set) var contextColor: Color = Color(Brand.shared.primary)
     @Published private(set) var cellViewModels: [SubmissionCommentListCellViewModel] = []
     @Published private(set) var isCommentLibraryEnabled: Bool = false
+    @Published private(set) var unsentComments: [UnsentComment] = []
 
     // comment currently entered in comment input view
     let comment: CurrentValueSubject<String, Never>
@@ -123,6 +124,11 @@ class SubmissionCommentListViewModel: ObservableObject {
         )
         .store(in: &subscriptions)
 
+        interactor.getUnsentComments()
+            .receive(on: scheduler)
+            .sink { [weak self] in self?.unsentComments = $0 }
+            .store(in: &subscriptions)
+
         NotificationCenter.default.publisher(for: .SpeedGraderAttemptPickerChanged)
             .compactMap { $0.object as? SpeedGraderAttemptChangeInfo }
             .filter { $0.userId == latestSubmission.userID }
@@ -184,6 +190,14 @@ class SubmissionCommentListViewModel: ObservableObject {
     func sendFileComment(batchId: String, completion: @escaping (Result<String, Error>) -> Void) {
         interactor.createFileComment(batchId: batchId, attemptNumber: attemptNumberForNewComment) { result in
             completion(result.mapSendCommentResult())
+        }
+    }
+
+    func retryUnsentComments(completion: @escaping (Result<String, Error>) -> Void) {
+        for comment in unsentComments {
+            interactor.createFileComment(batchId: comment.batchID, attemptNumber: comment.attempt) { result in
+                completion(result.mapSendCommentResult())
+            }
         }
     }
 

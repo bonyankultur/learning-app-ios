@@ -33,10 +33,10 @@ public class UploadFileComment {
     var task: APITask?
     lazy var context = env.database.newBackgroundContext()
     var uploadContext: FileUploadContext {
-        return .submissionComment(courseID: courseID, assignmentID: assignmentID, userID: userID)
+        return .submissionComment(courseID: courseID, assignmentID: assignmentID, userID: userID, attempt: attempt)
     }
-
-    private static var placeholderSuffix = 1
+    private var isRetry = false
+    private var sender: File.User?
 
     public init(
         env: AppEnvironment,
@@ -63,21 +63,22 @@ public class UploadFileComment {
 
     public func fetch(_ callback: @escaping (SubmissionComment?, Error?) -> Void) {
         self.callback = callback
+        isRetry = env.uploadManager.prepareCommentForRetry(batchID: batchID)
         files = env.uploadManager.subscribe(batchID: batchID) {
             guard let files = self.files, !files.isEmpty else { return }
             if files.allSatisfy({ $0.isUploaded }) == true {
-                let fileIDs = files.compactMap { $0.id }
-                self.putComment(fileIDs: fileIDs)
                 self.files = nil
+                self.putComment(files: files)
                 return
             }
 
             if let error = files.compactMap({ $0.uploadError }).first {
-                callback(nil, NSError.instructureError(error))
                 self.files = nil
+                self.fail(NSError.instructureError(error))
                 return
             }
         }
+        sender = files?.first?.user
         savePlaceholder()
     }
 
@@ -93,7 +94,7 @@ public class UploadFileComment {
             placeholder.authorName = session.userName
             placeholder.comment = String(localized: "See attached files.", bundle: .core)
             placeholder.createdAt = Date()
-            placeholder.id = "placeholder-\(UploadFileComment.placeholderSuffix)"
+            placeholder.id = "placeholder-\(self.batchID)"
             placeholder.userID = self.userID
             if let attempt = self.attempt {
                 placeholder.attemptFromAPI = NSNumber(value: attempt)
@@ -101,20 +102,41 @@ public class UploadFileComment {
             do {
                 try self.context.save()
                 self.placeholderID = placeholder.id
-                UploadFileComment.placeholderSuffix += 1
             } catch {
                 self.callback(nil, error)
             }
         }
-        env.uploadManager.upload(batch: batchID, to: uploadContext)
+        sendFiles()
+    }
+
+    private func sendFiles() {
+        guard isRetry else {
+            return env.uploadManager.upload(batch: batchID, to: uploadContext)
+        }
+        // The server keeps the files that it got, and their copies on the phone are gone. Only the others go out again.
+        if let files, !files.isEmpty, files.allSatisfy({ $0.isUploaded }) {
+            self.files = nil
+            putComment(files: files)
+        } else {
+            env.uploadManager.retry(batchID: batchID)
+        }
+    }
+
+    private func putComment(files: UploadManager.Store) {
+        putComment(fileIDs: files.compactMap { $0.id })
     }
 
     func putComment(fileIDs: [String]) {
+        // Another person can have logged in since the start, and the comment must not go out in their name.
+        guard let api = sender.map({ env.uploadManager.api(of: $0) }) ?? env.api else {
+            return fail(nil)
+        }
         let body = PutSubmissionGradeRequest.Body(comment: .init(fileIDs: fileIDs, forGroup: isGroup, attempt: attempt))
-        task = env.api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, _, error in
+        task = api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, _, error in
+            _ = api
             self.task = nil
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
-                return self.callback(nil, error)
+                return self.fail(error)
             }
             self.context.performAndWait {
                 let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: self.context)
@@ -127,5 +149,19 @@ public class UploadFileComment {
                 }
             }
         }
+    }
+
+    /// Without this, the list shows a comment that looks sent.
+    private func fail(_ error: Error?) {
+        context.performAndWait {
+            let id = placeholderID
+            let placeholder: SubmissionComment? = id.flatMap { context.first(where: #keyPath(SubmissionComment.id), equals: $0) }
+            guard let placeholder else { return }
+            context.delete(placeholder)
+            try? context.save()
+        }
+        placeholderID = nil
+        env.uploadManager.markCommentAsUnsent(batchID: batchID, error: error)
+        callback(nil, error)
     }
 }

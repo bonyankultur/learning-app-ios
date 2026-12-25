@@ -112,6 +112,50 @@ class UploadFileCommentTests: CoreTestCase {
         wait(for: [called], timeout: 1)
     }
 
+    func testFailureOfLastRequestShouldRemovePlaceholderAndAllowRetry() throws {
+        let context = UploadManager.shared.viewContext
+        let file = File.make(batchID: "5", removeID: true, session: currentSession, in: context)
+        file.context = upload.uploadContext
+        try context.save()
+        let request = PutSubmissionGradeRequest(
+            courseID: upload.courseID,
+            assignmentID: upload.assignmentID,
+            userID: upload.userID,
+            body: .init(comment: .init(fileIDs: ["1"], forGroup: upload.isGroup, attempt: nil), submission: nil)
+        )
+
+        // WHEN the file has arrived, but the comment has not
+        api.mock(request, error: NSError.instructureError("some error"))
+        let failed = expectation(description: "failure callback was called")
+        upload.fetch { comment, error in
+            XCTAssertNil(comment)
+            XCTAssertEqual(error?.localizedDescription, "some error")
+            failed.fulfill()
+        }
+        file.id = "1"
+        try context.save()
+        wait(for: [failed], timeout: 1)
+        // THEN
+        XCTAssertEqual((databaseClient.fetch() as [SubmissionComment]).count, 0)
+        XCTAssertEqual(
+            environment.uploadManager.unsentComments(courseID: "1", assignmentID: "2", userID: "3"),
+            [UnsentComment(batchID: "5", attempt: nil)]
+        )
+
+        // WHEN the same batch goes out again
+        api.mock(request, value: APISubmission.make(submission_comments: [ APISubmissionComment.make() ]))
+        let sent = expectation(description: "success callback was called")
+        UploadFileComment(env: environment, courseID: "1", assignmentID: "2", userID: "3", isGroup: false, batchID: "5", attempt: nil).fetch { comment, error in
+            XCTAssertNotNil(comment)
+            XCTAssertNil(error)
+            sent.fulfill()
+        }
+        wait(for: [sent], timeout: 1)
+        // THEN
+        XCTAssertEqual((databaseClient.fetch() as [SubmissionComment]).count, 1)
+        XCTAssertEqual(environment.uploadManager.unsentComments(courseID: "1", assignmentID: "2", userID: "3"), [])
+    }
+
     func testSuccessWithAttemptField() throws {
         lazy var upload = UploadFileComment(env: environment, courseID: "1", assignmentID: "2", userID: "3", isGroup: false, batchID: "5", attempt: 19)
         let context = UploadManager.shared.viewContext

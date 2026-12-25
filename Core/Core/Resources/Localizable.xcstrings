@@ -24559,6 +24559,16 @@
         }
       }
     },
+    "A comment with a file was not sent." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En kommentar med en fil skickades inte."
+          }
+        }
+      }
+    },
     "A description is required" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -431732,6 +431742,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您的訊息中有未儲存的變更。如果您現在離開，您目前的訊息將會遺失。"
+          }
+        }
+      }
+    },
+    "You logged out before your work was handed in. Hand it in again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du loggade ut innan ditt arbete var inlämnat. Lämna in det igen."
           }
         }
       }
