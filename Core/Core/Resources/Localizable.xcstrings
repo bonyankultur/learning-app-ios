@@ -66314,6 +66314,16 @@
         }
       }
     },
+    "Black" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svart"
+          }
+        }
+      }
+    },
     "Blocking" : {
       "localizations" : {
         "ar" : {
@@ -85207,6 +85217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "內容同步可使用行動數據，可能産生來自數據提供商的額外費用。"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsätt"
           }
         }
       }
@@ -130099,6 +130119,36 @@
         }
       }
     },
+    "Double tap to view attempt" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubbeltryck för att visa försöket"
+          }
+        }
+      }
+    },
+    "Double tap to view file" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubbeltryck för att visa filen"
+          }
+        }
+      }
+    },
+    "Double tap to view profile" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubbeltryck för att visa profilen"
+          }
+        }
+      }
+    },
     "Double-tap to collapse" : {
       "localizations" : {
         "ar" : {
@@ -151876,6 +151926,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法複製檔案"
+          }
+        }
+      }
+    },
+    "Failed to load courses" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurserna kunde inte laddas"
           }
         }
       }
@@ -188390,6 +188450,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加指引，協助學生完成作業。"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dold"
           }
         }
       }
@@ -245005,6 +245075,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無課程"
+          }
+        }
+      }
+    },
+    "No courses found" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga kurser hittades"
           }
         }
       }
@@ -430819,32 +430899,32 @@
         }
       }
     },
-    "You get a notice about hand-ins, comments and messages. A student's name is never shown in the notice." : {
+    "You get a notice about hand-ins and messages. You choose in the phone's settings if the text shows on a locked screen." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du får en notis om inlämningar, kommentarer och meddelanden. Elevens namn visas aldrig i notisen."
+            "value" : "Du får en notis om inlämningar och meddelanden. I telefonens inställningar väljer du om texten syns på låst skärm."
           }
         }
       }
     },
-    "You get a notice about new results, assignments and messages. Your child's name and results are never shown in the notice." : {
+    "You get a notice about new assignments, answers and messages. You choose in the phone's settings if the text shows on a locked screen." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du får en notis om nya resultat, uppgifter och meddelanden. Barnets namn och resultat visas aldrig i notisen."
+            "value" : "Du får en notis om nya uppgifter, svar och meddelanden. I telefonens inställningar väljer du om texten syns på låst skärm."
           }
         }
       }
     },
-    "You get a notice when there is an answer. Your result is never shown in the notice." : {
+    "You get a notice when your teacher has answered. You choose in the phone's settings if the text shows on a locked screen." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du får en notis när det finns ett svar. Ditt resultat visas aldrig i notisen."
+            "value" : "Du får en notis när din lärare har svarat. I telefonens inställningar väljer du om texten syns på låst skärm."
           }
         }
       }
