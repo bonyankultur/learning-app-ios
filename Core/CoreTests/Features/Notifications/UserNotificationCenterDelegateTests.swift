@@ -64,7 +64,7 @@ class UserNotificationCenterDelegateTests: CoreTestCase {
         )
 
         wait(for: [expectation], timeout: 1.0)
-        XCTAssertEqual(presentationOptions, [.banner, .sound])
+        XCTAssertEqual(presentationOptions, [.banner, .list, .sound])
     }
 
     func testDidReceiveResponse() {

@@ -32,7 +32,7 @@ class UserNotificationCenterDelegate: NSObject, UNUserNotificationCenterDelegate
         willPresent _: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .sound])
+        completionHandler([.banner, .list, .sound])
     }
 
     func userNotificationCenter(

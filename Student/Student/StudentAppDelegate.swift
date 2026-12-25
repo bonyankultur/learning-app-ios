@@ -513,7 +513,8 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         }
         // The system asks this only while the app is open in front.
         let isShown = LocalNotificationsInteractor.showsInOpenApp(notification.request, over: environment.topViewController)
-        completionHandler(isShown ? [.banner, .sound] : [])
+        // Without `.list` it is gone after some seconds, and the person never finds it again.
+        completionHandler(isShown ? [.banner, .list, .sound] : [])
     }
 
     func userNotificationCenter(
