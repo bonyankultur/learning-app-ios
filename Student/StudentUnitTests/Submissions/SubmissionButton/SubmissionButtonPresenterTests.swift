@@ -290,6 +290,7 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         let assignment = Assignment.make(from: .make(submission: .make(), submission_types: [ .media_recording ]))
         presenter.pickFiles(for: assignment, selectedSubmissionTypes: [ .media_recording ])
         let filePicker = try XCTUnwrap((router.presented as? UINavigationController)?.viewControllers.first as? FilePickerViewController)
+        filePicker.loadViewIfNeeded()
         let url = URL.Directories.temporary.appendingPathComponent("SubmissionButtonPresenterTests.m4a")
         try "some sound".write(to: url, atomically: true, encoding: .utf8)
         let file = try uploadManager.add(url: url, batchID: filePicker.batchID)

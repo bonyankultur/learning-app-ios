@@ -623,7 +623,7 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
             )
         )
         File.make(assignmentID: assignmentID, batchID: "assignment-\(assignmentID)",
-            removeID: removeID, taskID: taskID, userID: "1", uploadError: uploadError)
+            removeID: removeID, taskID: taskID, uploadError: uploadError, session: currentSession)
         api.mock(viewController.presenter!.assignments, value: assignment)
         XCTAssertEqual(viewController.presenter?.onlineUpload.count, 1)
     }
