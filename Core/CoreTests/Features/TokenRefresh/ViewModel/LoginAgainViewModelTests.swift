@@ -35,6 +35,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         testee
             .askUserToLogin(
                 host: "https://instructure.com",
+                owner: "some name",
                 rootViewController: rootViewController,
                 router: router
             )
@@ -54,6 +55,8 @@ class LoginAgainViewModelTests: CoreTestCase {
         // THEN
         waitUntil(5) { router.presented is UIAlertController }
         let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.title, "Log In Again")
+        XCTAssertEqual(alert.message, "Log in as some name to continue.")
         let okAction = try XCTUnwrap(alert.actions.first as? AlertAction)
 
         // WHEN - User taps on OK button
@@ -77,6 +80,7 @@ class LoginAgainViewModelTests: CoreTestCase {
         // WHEN - Asking for the dialog
         LoginAgainViewModel
             .showSessionExpiredDialog(
+                owner: "",
                 rootViewController: rootViewController,
                 router: router
             )

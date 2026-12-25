@@ -58,6 +58,7 @@ class LoginAgainInteractor {
 
         return loginAgainViewModel.askUserToLogin(
             host: host,
+            owner: oldSession.userName,
             rootViewController: rootViewController,
             router: AppEnvironment.shared.router
         )

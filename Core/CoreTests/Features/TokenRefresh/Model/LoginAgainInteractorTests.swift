@@ -168,7 +168,7 @@ class LoginAgainInteractorTests: CoreTestCase {
 
     func test_login_whenApiBelongsToAnotherAccountThanTheScreen_shouldAcceptOnlyItsOwner() throws {
         let personOnScreen = try XCTUnwrap(AppEnvironment.shared.currentSession)
-        let owner = LoginSession.mock(baseURL: personOnScreen.baseURL, userID: "some other id")
+        let owner = LoginSession.mock(baseURL: personOnScreen.baseURL, userID: "some other id", userName: "some owner")
         api.loginSession = owner
         LoginSession.add(owner)
 
@@ -177,6 +177,7 @@ class LoginAgainInteractorTests: CoreTestCase {
 
         // WHEN the owner logs in
         XCTAssertEqual(try resultOfLogin(with: owner), .success(owner))
+        XCTAssertEqual(mockLoginAgainViewModel.receivedOwner, "some owner")
     }
 
     func test_login_whenApiBelongsToChildView_shouldEndTheViewWithoutAsking() throws {
@@ -247,13 +248,16 @@ class LoginAgainInteractorTests: CoreTestCase {
 class LoginAgainViewModelMock: LoginAgainViewModel {
     var mockResultPublisher = PassthroughSubject<LoginSession, LoginAgainInteractor.LoginError>()
     var receivedRootViewController: UIViewController?
+    var receivedOwner: String?
 
     override func askUserToLogin(
         host: String,
+        owner: String,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
         receivedRootViewController = rootViewController
+        receivedOwner = owner
         return mockResultPublisher.first().eraseToAnyPublisher()
     }
 }

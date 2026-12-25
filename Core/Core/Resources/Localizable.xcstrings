@@ -220845,6 +220845,16 @@
         }
       }
     },
+    "Log in as %@ to continue." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga in som %@ för att fortsätta."
+          }
+        }
+      }
+    },
     "Log in with another account" : {
       "localizations" : {
         "sv" : {

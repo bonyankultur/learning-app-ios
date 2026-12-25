@@ -23,30 +23,30 @@ class LoginAgainViewModel {
 
     func askUserToLogin(
         host: String,
+        owner: String,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
         Just(())
             .receive(on: DispatchQueue.main)
-            .flatMap { Self.showSessionExpiredDialog(rootViewController: rootViewController, router: router) }
+            .flatMap { Self.showSessionExpiredDialog(owner: owner, rootViewController: rootViewController, router: router) }
             .flatMap { Self.showLoginWebViewController(host: host, rootViewController: rootViewController, router: router) }
             .eraseToAnyPublisher()
     }
 
     // MARK: - Private
 
+    /// - parameters:
+    ///   - owner: The name of the person who must log in. Several people can have an account on the same phone.
     internal static func showSessionExpiredDialog(
+        owner: String,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<Void, Never> {
         Future { promise in
-            let message = String(
-                localized: "You need to log in again.",
-                bundle: .core
-            )
             let alert = UIAlertController(
-                title: nil,
-                message: message,
+                title: owner.isEmpty ? nil : String(localized: "Log In Again", bundle: .core),
+                message: message(owner: owner),
                 preferredStyle: .alert
             )
             alert.addAction(AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
@@ -55,6 +55,11 @@ class LoginAgainViewModel {
             router.show(alert, from: rootViewController)
         }
         .eraseToAnyPublisher()
+    }
+
+    private static func message(owner: String) -> String {
+        guard !owner.isEmpty else { return String(localized: "You need to log in again.", bundle: .core) }
+        return String.localizedStringWithFormat(String(localized: "Log in as %@ to continue.", bundle: .core), owner)
     }
 
     internal static func showLoginWebViewController(
