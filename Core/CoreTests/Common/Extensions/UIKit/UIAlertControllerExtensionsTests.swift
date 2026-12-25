@@ -31,18 +31,17 @@ class UIAlertControllerExtensionsTests: CoreTestCase {
             cancelAction: { cancelActionCalled = true },
             retryAction: { retryActionCalled = true }
         )
-        let cancelAction = try XCTUnwrap(alert.actions.first { $0.style == .cancel } as? AlertAction)
+        let cancelAction = try XCTUnwrap(alert.actions.first { $0.style == .destructive } as? AlertAction)
         let retryAction = try XCTUnwrap(alert.actions.first { $0.style == .default } as? AlertAction)
         cancelAction.handler?(cancelAction)
         retryAction.handler?(retryAction)
 
         // THEN
         XCTAssertEqual(alert.preferredStyle, .alert)
-        XCTAssertEqual(alert.title, "Oops, something went wrong")
-        XCTAssertEqual(alert.message, "There was an error while logging you in. You can try again, or come back a bit later.")
-        XCTAssertEqual(alert.actions.count, 2)
-        XCTAssertEqual(cancelAction.title, "Logout")
-        XCTAssertEqual(retryAction.title, "Retry")
+        XCTAssertEqual(alert.title, "Could not connect")
+        XCTAssertEqual(alert.message, "Your account is still here. Try again, or come back a bit later.")
+        XCTAssertEqual(alert.actions.map(\.title), ["Retry", "Log Out"])
+        XCTAssertEqual(alert.preferredAction, retryAction)
         XCTAssertTrue(cancelActionCalled)
         XCTAssertTrue(retryActionCalled)
     }

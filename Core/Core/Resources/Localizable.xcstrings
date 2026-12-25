@@ -90117,6 +90117,16 @@
         }
       }
     },
+    "Could not connect" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att ansluta"
+          }
+        }
+      }
+    },
     "Could not launch tool. Please try again." : {
       "localizations" : {
         "ar" : {
@@ -221213,6 +221223,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登出"
+          }
+        }
+      }
+    },
+    "Log out %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logga ut %@"
           }
         }
       }
@@ -434358,6 +434378,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您已將其標示為完成。"
+          }
+        }
+      }
+    },
+    "Your account is still here. Try again, or come back a bit later." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditt konto finns kvar. Försök igen, eller kom tillbaka lite senare."
           }
         }
       }
