@@ -61,6 +61,15 @@ final class PickedMediaTests: CoreTestCase {
         XCTAssertEqual(file.filename, "Picture.jpg")
     }
 
+    func test_canBeGiven() {
+        for name in ["Picture.jpg", "Picture 2.jpg", "Film.mov", "Audio 12.m4a"] {
+            XCTAssertEqual(PickedMedia.canBeGiven(name), true, name)
+        }
+        for name in ["Picture of a house.jpg", "Pictures.jpg", "some name.txt", "2.jpg"] {
+            XCTAssertEqual(PickedMedia.canBeGiven(name), false, name)
+        }
+    }
+
     // MARK: - Private helpers
 
     private func write(_ name: String) throws -> URL {

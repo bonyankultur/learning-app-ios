@@ -1148,6 +1148,19 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.sendButtonActive, true)
     }
 
+    func test_addFile_whenTheAppHasGivenTheName_shouldNotTakeItForTheOneThatIsGone() {
+        let row: File = databaseClient.insert()
+        row.filename = "Picture.jpg"
+        row.uploadError = "some error"
+        interactor.attachments.send([row])
+        XCTAssertEqual(testee.isGone(row), true)
+
+        interactor.addedFile = databaseClient.insert()
+        testee.addFile(url: root.appendingPathComponent("Picture.jpg"))
+
+        XCTAssertEqual(interactor.removedFiles, [])
+    }
+
     func test_isGone_whenThereIsACopy_shouldBeFalse() throws {
         let file = try makeFile()
         XCTAssertEqual(testee.isGone(file), false)

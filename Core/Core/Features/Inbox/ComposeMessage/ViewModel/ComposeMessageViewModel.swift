@@ -1383,9 +1383,10 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     /// The person adds a file again that is gone. Its row has nothing more to say when the new one is in the list, and not before:
-    /// without any row the message could go out without its file.
+    /// without any row the message could go out without its file. Each new photo has the same name, so for that one the person decides.
     private func goneFile(named name: String) -> File? {
-        attachments.first { $0.shownName == name && isGone($0) }
+        if PickedMedia.canBeGiven(name) { return nil }
+        return attachments.first { $0.shownName == name && isGone($0) }
     }
 
     func deleteDraftButtonDidTap(_ viewController: WeakViewController) {
