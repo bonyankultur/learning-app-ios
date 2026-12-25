@@ -59,12 +59,14 @@ extension NSPersistentContainer {
                 return
             }
             container.setUp()
+        }
 
-            if dbUrl == UnsentWorkFolder.shared.database {
-                let context = container.newBackgroundContext()
-                UnsentWorkFolder.shared.moveOldUploads(in: context)
-                UnsentWorkFolder.shared.removeLostFiles(in: context)
-            }
+        // Not for a database in the memory: it knows no file, and then all of them would look lost.
+        if dbUrl == UnsentWorkFolder.shared.database, container.persistentStoreCoordinator.persistentStore(for: dbUrl) != nil {
+            let context = container.newBackgroundContext()
+            UnsentWorkFolder.shared.moveOldUploads(in: context)
+            UnsentWorkFolder.shared.restoreLostRecords(in: context)
+            UnsentWorkFolder.shared.removeLostFiles(in: context)
         }
         return container
     }

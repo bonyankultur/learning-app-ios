@@ -188,6 +188,70 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(Set(databaseClient.fetch() as [File]), [handIn, comment, chosenFile, runningUpload])
     }
 
+    // MARK: - Records beside the files
+
+    func test_restoreLostRecords_whenDatabaseIsNew_shouldMakeThemAgain() throws {
+        let date = Date.make(year: 2025, month: 9, day: 15)
+        let context = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: "some comment", attempt: 3)
+        let handIn = try makeWaitingFile(id: "id 1") {
+            $0.context = context
+            $0.batchID = "assignment-2"
+            $0.createdAt = date
+            $0.size = 42
+            $0.setUser(session: currentSession)
+        }
+        let copy = try XCTUnwrap(handIn.localFileURL)
+        testee.saveRecord(of: handIn)
+
+        // WHEN the database still has the record
+        testee.restoreLostRecords(in: databaseClient)
+        // THEN
+        XCTAssertEqual((databaseClient.fetch() as [File]).count, 1)
+
+        // WHEN it is empty
+        databaseClient.delete(handIn)
+        try databaseClient.save()
+        testee.restoreLostRecords(in: databaseClient)
+        testee.removeLostFiles(in: databaseClient)
+        // THEN
+        let files: [File] = databaseClient.fetch()
+        XCTAssertEqual(files.count, 1)
+        let file = try XCTUnwrap(files.first)
+        XCTAssertEqual(file.context, context)
+        XCTAssertEqual(file.batchID, "assignment-2")
+        XCTAssertEqual(file.createdAt, date)
+        XCTAssertEqual(file.size, 42)
+        XCTAssertEqual(file.filename, "name.txt")
+        XCTAssertEqual(file.userID, currentSession.userID)
+        XCTAssertEqual(file.localFileURL, copy)
+        XCTAssertEqual(text(at: copy), "some text")
+        XCTAssertNotNil(file.uploadError)
+    }
+
+    func test_saveRecord_whenFileIsDeleted_shouldForgetIt() throws {
+        let handIn = try makeWaitingFile(id: "id 1") { $0.context = .submission(courseID: "1", assignmentID: "2", comment: nil) }
+        testee.saveRecord(of: handIn)
+
+        databaseClient.delete(handIn)
+        testee.saveRecord(of: handIn)
+        try databaseClient.save()
+        testee.restoreLostRecords(in: databaseClient)
+
+        XCTAssertEqual(databaseClient.fetch() as [File], [])
+    }
+
+    func test_restoreLostRecords_whenCopyIsGone_shouldNotMakeIt() throws {
+        let handIn = try makeWaitingFile(id: "id 1") { $0.context = .submission(courseID: "1", assignmentID: "2", comment: nil) }
+        testee.saveRecord(of: handIn)
+        try testee.remove(XCTUnwrap(handIn.localFileURL))
+        databaseClient.delete(handIn)
+        try databaseClient.save()
+
+        testee.restoreLostRecords(in: databaseClient)
+
+        XCTAssertEqual(databaseClient.fetch() as [File], [])
+    }
+
     // MARK: - Address in the database
 
     func test_savedAddress_whenFolderOfTheAppChanges_shouldLeadToTheNewOne() throws {

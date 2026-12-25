@@ -75,6 +75,17 @@ extension UploadManager {
         setCommentError(message, batchID: batchID, in: database.newBackgroundContext())
     }
 
+    /// The server has the comment, so the phone forgets it.
+    func removeSentComment(batchID: String) {
+        let context = database.newBackgroundContext()
+        context.performAndWait {
+            let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+            files.compactMap { $0.localFileURL }.forEach { try? UnsentWorkFolder.shared.remove($0) }
+            context.delete(files)
+            try? context.save()
+        }
+    }
+
     /// Takes the fault of the last try away, so that it does not count for the new one.
     /// - returns: False if this is the first try.
     func prepareCommentForRetry(batchID: String) -> Bool {
