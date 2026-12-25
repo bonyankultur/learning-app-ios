@@ -101,6 +101,20 @@ class UploadManagerTests: CoreTestCase {
         badUser.batchID = good.batchID
         badUser.user = File.User(id: "bad", baseURL: currentSession.baseURL, masquerader: nil)
         try! context.save()
+        // The parent's view of the same person, and another person with the same number on another server
+        let childView = context.insert() as File
+        childView.filename = "childView.file"
+        childView.batchID = good.batchID
+        childView.setUser(session: LoginSession.make(
+            baseURL: currentSession.baseURL,
+            masquerader: currentSession.baseURL.appendingPathComponent("users/7"),
+            userID: currentSession.userID
+        ))
+        let otherServer = context.insert() as File
+        otherServer.filename = "otherServer.file"
+        otherServer.batchID = good.batchID
+        otherServer.setUser(session: LoginSession.make(baseURL: URL(string: "https://other.instructure.com")!, userID: currentSession.userID))
+        try! context.save()
         let store = manager.subscribe(batchID: good.batchID!) {}
         XCTAssertEqual(store.count, 1)
         XCTAssertEqual(store.first, good)

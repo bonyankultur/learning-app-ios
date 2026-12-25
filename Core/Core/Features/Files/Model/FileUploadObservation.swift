@@ -31,16 +31,18 @@ import CoreData
     }
 
     /**
-     - returns: A predicate that filters files where `userID` matches the user currently logged in and `batchID` matches the one received in parameter.
+     - returns: A predicate that filters files of the user currently logged in, where `batchID` matches the one received in parameter.
      */
     public func filesPredicate(batchID: String) -> NSPredicate {
-        let user = environment.currentSession.flatMap { NSPredicate(format: "%K == %@", #keyPath(File.userID), $0.userID) } ?? .all
-        return predicate(userPredicate: user, batchID: batchID)
+        guard let session = environment.currentSession else { return predicate(userPredicate: .all, batchID: batchID) }
+        return predicate(user: File.User(session: session), batchID: batchID)
     }
 
-    func predicate(userID: String, batchID: String) -> NSPredicate {
-        let user = NSPredicate(format: "%K == %@", #keyPath(File.userID), userID)
-        return predicate(userPredicate: user, batchID: batchID)
+    /// The number of the person is not enough. A child's own account and the parent's view of that child have the same one, and so can
+    /// two people on two servers.
+    func predicate(user: File.User, batchID: String) -> NSPredicate {
+        let userPredicate = user.savedForm.map { NSPredicate(format: "%K == %@", #keyPath(File.userRaw), $0 as NSData) }
+        return predicate(userPredicate: userPredicate ?? NSPredicate(value: false), batchID: batchID)
     }
 
     func predicate(userPredicate: NSPredicate, batchID: String) -> NSPredicate {

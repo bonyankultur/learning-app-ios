@@ -25,6 +25,23 @@ final public class File: NSManagedObject {
         let baseURL: URL
         let masquerader: URL?
 
+        init(id: String, baseURL: URL, masquerader: URL?) {
+            self.id = id
+            self.baseURL = baseURL
+            self.masquerader = masquerader
+        }
+
+        init(session: LoginSession) {
+            self.init(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader)
+        }
+
+        /// Always the same for the same person, so that the database can compare it.
+        var savedForm: Data? {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            return try? encoder.encode(self)
+        }
+
         static func == (lhs: User, rhs: LoginSession) -> Bool {
             return lhs.baseURL == rhs.baseURL &&
                 lhs.id == rhs.userID &&
@@ -150,7 +167,7 @@ final public class File: NSManagedObject {
     var user: User? {
         get { return userRaw.flatMap { try? JSONDecoder().decode(User.self, from: $0) } }
         set {
-            userRaw = newValue.flatMap { try? JSONEncoder().encode($0) }
+            userRaw = newValue?.savedForm
             userID = newValue?.id
         }
     }
@@ -184,7 +201,7 @@ final public class File: NSManagedObject {
     }
 
     public func setUser(session: LoginSession) {
-        self.user = File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader)
+        self.user = File.User(session: session)
     }
 }
 

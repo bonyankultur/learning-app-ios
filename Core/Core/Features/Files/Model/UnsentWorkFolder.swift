@@ -124,6 +124,8 @@ struct UnsentWorkFolder {
         context.performAndWait {
             let files: [File] = context.fetch(NSPredicate(format: "%K != nil", #keyPath(File.localFileURL)))
             for file in files {
+                // Older versions saved the person in another order, and the database compares it now.
+                if let user = file.user, user.savedForm != file.userRaw { file.user = user }
                 guard let url = file.localFileURL, let newURL = moveOldUpload(url) else { continue }
                 file.localFileURL = newURL
             }

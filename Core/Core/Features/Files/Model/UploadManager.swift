@@ -159,7 +159,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             do {
                 file.context = uploadContext
                 if let session = environment.currentSession {
-                    file.user = File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader)
+                    file.user = File.User(session: session)
                 }
                 file.uploadError = nil
                 UnsentWorkFolder.shared.setStoppedByLogin(false, for: file)
@@ -294,7 +294,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         Logger.shared.log()
         guard let session = environment.currentSession else { return }
         context.performAndWait {
-            let files: [File] = context.fetch(predicate(userID: session.userID, batchID: batchID))
+            let files: [File] = context.fetch(predicate(user: File.User(session: session), batchID: batchID))
             let taskIDs = files.map { $0.taskID }
             backgroundSession.getAllTasks { tasks in
                 for task in tasks where taskIDs.contains(task.taskID) {
@@ -305,7 +305,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             context.delete(files)
             try? context.save()
         }
-        removeNoticeIfAllHasArrived(of: File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader))
+        removeNoticeIfAllHasArrived(of: File.User(session: session))
     }
 
     /**
@@ -353,7 +353,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         guard let user = file.user else { return }
         var files = [file]
         if let batchID = file.batchID {
-            files = context.fetch(predicate(userID: user.id, batchID: batchID))
+            files = context.fetch(predicate(user: user, batchID: batchID))
         }
         guard files.allSatisfy({ $0.isUploaded }) else { return }
 
@@ -421,8 +421,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                                 self.didUploadFile.send(.success)
                                 SchoolTelemetry.handInDone(kind, bytes: bytes)
                                 self.tellOpenPages(about: submission, assignmentID: assignmentID, of: user)
-                                if let userID = file.userID, let batchID = file.batchID {
-                                    self.delete(userID: userID, batchID: batchID, in: self.context)
+                                if let batchID = file.batchID {
+                                    self.delete(user: user, batchID: batchID, in: self.context)
                                 }
                                 self.removeNoticeIfAllHasArrived(of: user)
 
@@ -478,8 +478,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
 
     /// The server has this work already.
     func forgetHandIn(_ work: StoppedWork, of session: LoginSession) {
-        delete(userID: session.userID, batchID: work.batchID, in: context)
-        removeNoticeIfAllHasArrived(of: File.User(id: session.userID, baseURL: session.baseURL, masquerader: session.masquerader))
+        delete(user: File.User(session: session), batchID: work.batchID, in: context)
+        removeNoticeIfAllHasArrived(of: File.User(session: session))
     }
 
     // MARK: - Notice of a failed hand-in
