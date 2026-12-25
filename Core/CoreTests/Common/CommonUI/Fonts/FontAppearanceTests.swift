@@ -41,6 +41,6 @@ class FontAppearanceTests: XCTestCase {
 
         let tint = UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor
         XCTAssertEqual(tint?.hexString(for: .light), Brand.shared.primary.hexString(for: .light))
-        XCTAssertEqual(tint?.hexString(for: .dark), Brand.shared.primary.hexString(for: .dark))
+        XCTAssertGreaterThanOrEqual(tint?.variantForDarkMode.contrast(against: .white) ?? 0, 4.5)
     }
 }

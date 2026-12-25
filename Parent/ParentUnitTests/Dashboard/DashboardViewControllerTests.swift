@@ -48,11 +48,6 @@ class DashboardViewControllerTests: ParentTestCase {
         XCTAssertEqual(vc.headerViewModel.state, .student(name: "Short Name (Pro/Noun)", avatarURL: nil))
         XCTAssertEqual(vc.headerViewModel.accessibilityHint, "Double tap to switch students")
         XCTAssertEqual(vc.studentListStack.arrangedSubviews.count, students.count + 1) // + add button
-        XCTAssertEqual(
-            vc.headerViewModel.backgroundColor.hexString,
-            ColorScheme.observee("1").color.hexString
-        )
-        // The child's colour is only on the button with the name.
         XCTAssertEqual(vc.view.tintColor.hexString, SchoolColor.tappable.hexString)
         XCTAssertEqual(vc.tabsController.viewControllers?[2].tabBarItem.badgeColor?.hexString, SchoolColor.tappable.hexString)
 

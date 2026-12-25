@@ -86,11 +86,6 @@ class ParentAppDelegate: UIResponder, UIApplicationDelegate {
         updateInterfaceStyle(for: window)
         CoreWebView.keepCookieAlive(for: environment)
         currentStudentID = environment.userDefaults?.parentCurrentStudentID
-        if currentStudentID == nil {
-            // UX requires that students are given color schemes in a specific order.
-            // The method call below ensures that we always start with the first color scheme.
-            ColorScheme.clear()
-        }
 
         Self.getPreferences(env: environment)
             .flatMap { user in Self.checkLocalizationChange(locale: user.locale) }

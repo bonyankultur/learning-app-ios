@@ -31,7 +31,6 @@ class StudentHeaderViewModel: ObservableObject {
     @Published private(set) var state: IconState = .addStudent
     /// The first name, for the pill. The state keeps the whole name for the initials and for VoiceOver.
     @Published private(set) var childName = ""
-    @Published private(set) var backgroundColor: Color = ColorScheme.observeeBlue.color.asColor
     @Published private(set) var badgeCount: Int = 0
     @Published private(set) var menuAccessibilityHint = ""
     @Published private(set) var isDropdownClosed = true
@@ -89,7 +88,6 @@ class StudentHeaderViewModel: ObservableObject {
                     name: Core.User.displayName(student.shortName, pronouns: student.pronouns),
                     avatarURL: student.avatarURL
                 )
-                backgroundColor = ColorScheme.observee(student.id).color.asColor
                 toggleDropdownState(isClosed: true)
                 let displayName = Core.User.displayName(student.shortName, pronouns: student.pronouns)
                 accessibilityLabel = String.localizedStringWithFormat(
@@ -112,7 +110,6 @@ class StudentHeaderViewModel: ObservableObject {
             .filter { $0 == nil }
             .sink { [unowned self] _ in
                 state = .addStudent
-                backgroundColor = ColorScheme.observeeBlue.color.asColor
                 accessibilityLabel = String(localized: "Add Student", bundle: .parent)
                 accessibilityHint = ""
             }
