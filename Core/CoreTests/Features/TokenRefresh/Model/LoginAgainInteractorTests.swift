@@ -110,6 +110,20 @@ class LoginAgainInteractorTests: CoreTestCase {
         }
     }
 
+    func test_reThrowsError_whenPersonHasLoggedOut() throws {
+        LoginSession.remove(try XCTUnwrap(api.loginSession))
+
+        XCTAssertThrowsError(
+            try testee.loginAgainOnExpiredRefreshToken(
+                tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
+                api: api
+            )
+        ) { error in
+            XCTAssertEqual(error as? AccessTokenRefreshInteractor.TokenError, .expiredRefreshToken)
+        }
+        XCTAssertNil(mockLoginAgainViewModel.receivedRootViewController)
+    }
+
     func test_reThrowsError_onUnknownError() {
         XCTAssertThrowsError(
             try testee.loginAgainOnExpiredRefreshToken(
@@ -156,6 +170,7 @@ class LoginAgainInteractorTests: CoreTestCase {
         let personOnScreen = try XCTUnwrap(AppEnvironment.shared.currentSession)
         let owner = LoginSession.mock(baseURL: personOnScreen.baseURL, userID: "some other id")
         api.loginSession = owner
+        LoginSession.add(owner)
 
         // WHEN the person on the screen logs in
         XCTAssertEqual(try resultOfLogin(with: personOnScreen), .failure(.loggedInWithDifferentUser))

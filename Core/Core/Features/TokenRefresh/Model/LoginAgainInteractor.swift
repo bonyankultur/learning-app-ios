@@ -40,7 +40,9 @@ class LoginAgainInteractor {
             let oldSession = api.loginSession,
             let host = oldSession.baseURL.host(percentEncoded: false),
             let rootViewController = AppEnvironment.shared.topViewController,
-            tokenRefreshError.isExpiredRefreshTokenError
+            tokenRefreshError.isExpiredRefreshTokenError,
+            // A person who has logged out must not be asked, and the next person must not see the question.
+            LoginSession.sessions.contains(oldSession)
         else {
             throw tokenRefreshError
         }
