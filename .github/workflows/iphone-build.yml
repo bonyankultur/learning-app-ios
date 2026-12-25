@@ -36,8 +36,8 @@ jobs:
     name: ${{ matrix.sdk == 'iphoneos' && 'Student app' || 'Student app for a simulator' }}
     # Standard Macs are free for public repositories only.
     if: ${{ !github.event.repository.private }}
-    # Keep the plain label. The "-large" and "-xlarge" Macs always cost money.
-    runs-on: macos-26
+    # Keep the plain label. It is a standard Mac, and free for public repositories. The "-large" and "-xlarge" Macs always cost money.
+    runs-on: xcode-27
     timeout-minutes: 60
     strategy:
       # The simulator build also says something if the other one fails.
@@ -46,7 +46,8 @@ jobs:
         # Two Macs side by side, so that both apps are ready in the time of one.
         sdk: ${{ fromJSON(inputs.give-the-app-back && '["iphoneos", "iphonesimulator"]' || '["iphoneos"]') }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      # The same Xcode as for the published app. An app from an older one looks and acts in another way on iOS 27.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: 1
       SDK: ${{ matrix.sdk }}
       GIVE_BACK: ${{ inputs.give-the-app-back }}
