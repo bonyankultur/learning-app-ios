@@ -90,6 +90,8 @@ jobs:
             -onlyUsePackageVersionsFromResolvedFile
 
       # "singlefile" compiles each file alone. With the usual whole-module way, one changed line compiles all of Core again.
+      # The scheme counts for the unit tests which lines ran. Without the three COVERAGE settings these counters are in the app too: Swift
+      # looks at the first one, and the last one is for the linker.
       # The simulator app keeps the signature without a certificate, because its keychain needs one. The iPhone app has none.
       - name: Build the app
         run: |
@@ -108,6 +110,7 @@ jobs:
             -showBuildTimingSummary \
             COMPILER_INDEX_STORE_ENABLE=NO \
             SWIFT_COMPILATION_MODE=singlefile \
+            ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO CLANG_COVERAGE_MAPPING_LINKER_ARGS=NO \
             "${options[@]}" 2>&1 \
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
@@ -120,8 +123,8 @@ jobs:
           app="$RUNNER_TEMP/derived-data/Build/Products/Release-$SDK/Student.app"
           scripts/keep-swedish.sh "$app"
           if [[ "$SDK" == iphoneos ]]; then
-            for program in Student Frameworks/{Core,TeacherKit,ParentKit}.framework/{Core,TeacherKit,ParentKit}; do
-              if [[ -f "$app/$program" ]]; then xcrun strip -Sx "$app/$program"; fi
+            for part in "$app" "$app"/Frameworks/*.framework; do
+              name=$(basename "$part"); xcrun strip -Sx "$part/${name%.*}"
             done
           else
             # The change above broke the signature. Without a new one the app does not start.
@@ -129,12 +132,12 @@ jobs:
           fi
           du -sh "$app"
 
-      # An update from upstream can bring back a link to a foreign company. The test menu may only be in an app that was asked for with it.
-      - name: Check that the app is independent
+      - name: Check the app
         run: |
-          options=(--before-dressing)
-          if [[ "$TEST_MENU" == true ]]; then options+=(--owner-test); fi
-          python3 scripts/check-independence.py "$RUNNER_TEMP/derived-data/Build/Products/Release-$SDK/Student.app" "${options[@]}"
+          options=()
+          if [[ "$GIVE_BACK" == true ]]; then options+=(--finished); fi
+          if [[ "$TEST_MENU" == true ]]; then options+=(--test-menu); fi
+          scripts/build-results/check.sh "$RUNNER_TEMP/derived-data/Build/Products/Release-$SDK" "${options[@]}"
 
       - name: Pack and encrypt what the run gives back
         if: ${{ inputs.give-the-app-back }}
