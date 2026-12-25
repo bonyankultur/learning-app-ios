@@ -568,3 +568,10 @@ private extension CGSize {
         CGSize(width: 8.5 * fittingDPI, height: 11 * fittingDPI)
     }
 }
+
+extension FilePickerViewController: HandInFaultPage {
+
+    public func showsFault(ofHandInTo assignmentID: String) -> Bool {
+        batchID == "assignment-\(assignmentID)" && files.contains { $0.uploadError != nil }
+    }
+}

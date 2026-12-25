@@ -549,6 +549,30 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         XCTAssertEqual(viewController.dueSection2?.subHeader.text, nil)
     }
 
+    // MARK: - Fault of a hand-in
+
+    func test_showsFault_shouldBeTrueOnlyForFailedHandInOfThisAssignment() {
+        load()
+
+        for state in [OnlineUploadState.failed, .reSubmissionFailed] {
+            viewController.presenter?.onlineUploadState = state
+            viewController.submittedView?.isHidden = false
+            XCTAssertEqual(viewController.showsFault(ofHandInTo: assignmentID), true)
+            XCTAssertEqual(viewController.showsFault(ofHandInTo: "42"), false)
+        }
+
+        // WHEN the row with the fault is not there
+        viewController.submittedView?.isHidden = true
+        // THEN
+        XCTAssertEqual(viewController.showsFault(ofHandInTo: assignmentID), false)
+
+        for state in [OnlineUploadState.staged, .uploading, .completed] {
+            viewController.presenter?.onlineUploadState = state
+            viewController.submittedView?.isHidden = false
+            XCTAssertEqual(viewController.showsFault(ofHandInTo: assignmentID), false)
+        }
+    }
+
     // MARK: - Private helpers
 
     private func setupFileForSubmittedLabel(removeID: Bool = false, taskID: String? = nil, uploadError: String? = nil, apiAssignment: APIAssignment? = nil) {

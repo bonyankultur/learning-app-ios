@@ -17,6 +17,7 @@
 //
 
 import Combine
+import UIKit
 import UserNotifications
 
 public class LocalNotificationsInteractor {
@@ -33,16 +34,28 @@ public class LocalNotificationsInteractor {
     private static let handedInPrefix = "completed-submission-"
     private static let notHandedInPrefix = "failed-submission-"
 
-    /// The app shows by itself what happened to a hand-in, so the notice is only for a person who has left the app or locked the phone.
-    public static func isAboutHandIn(_ request: UNNotificationRequest) -> Bool {
-        [handedInPrefix, notHandedInPrefix].contains { request.identifier.hasPrefix($0) }
+    /// The app sets this, because an extension cannot ask the system for it. An open app must not say "Open the app".
+    public static var isAppInFront = false
+
+    /// Whether a notice shows while the app is open in front.
+    /// - parameters:
+    ///   - page: The page on top. If it shows the failed hand-in itself, no notice is necessary.
+    public static func showsInOpenApp(_ request: UNNotificationRequest, over page: UIViewController?) -> Bool {
+        if request.identifier.hasPrefix(handedInPrefix) { return false }
+        guard request.identifier.hasPrefix(notHandedInPrefix), let assignmentID = request.routeURL?.lastPathComponent else { return true }
+        return page?.isShowingFault(ofHandInTo: assignmentID) != true
+    }
+
+    private var tryAgain: String {
+        Self.isAppInFront
+            ? String(localized: "Try again.", bundle: .core)
+            : String(localized: "Open the app and try again.", bundle: .core)
     }
 
     // The texts come from this framework and not through `localizedUserNotificationString`. That one looks only in the app's
     // own bundle, and in the bundle of the extension that hands in, so our words were never found and the text stayed English.
 
     func sendFailedNotification(courseID: String, assignmentID: String, assignmentName: String?) {
-        let tryAgain = String(localized: "Open the app and try again.", bundle: .core)
         notify(
             identifier: Self.notHandedInPrefix + "\(courseID)-\(assignmentID)",
             title: String(localized: "Not handed in", bundle: .core),
@@ -65,7 +78,7 @@ public class LocalNotificationsInteractor {
         notify(
             identifier: "upload-manager",
             title: String(localized: "The file was not sent", bundle: .core),
-            body: String(localized: "Open the app and try again.", bundle: .core),
+            body: tryAgain,
             route: nil
         )
     }
@@ -149,6 +162,21 @@ public class LocalNotificationsInteractor {
                 }
             }
         }
+    }
+}
+
+/// A page that shows by itself that a hand-in has failed.
+public protocol HandInFaultPage {
+    func showsFault(ofHandInTo assignmentID: String) -> Bool
+}
+
+extension UIViewController {
+
+    /// Looks also in the pages inside this one, but only in those that are on the screen.
+    func isShowingFault(ofHandInTo assignmentID: String) -> Bool {
+        guard viewIfLoaded?.window != nil else { return false }
+        if let page = self as? HandInFaultPage, page.showsFault(ofHandInTo: assignmentID) { return true }
+        return children.contains { $0.isShowingFault(ofHandInTo: assignmentID) }
     }
 }
 

@@ -394197,6 +394197,16 @@
         }
       }
     },
+    "Try again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Försök igen."
+          }
+        }
+      }
+    },
     "Tuesdays" : {
       "localizations" : {
         "ar" : {

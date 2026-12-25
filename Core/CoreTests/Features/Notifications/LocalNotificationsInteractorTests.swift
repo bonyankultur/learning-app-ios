@@ -112,20 +112,64 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         XCTAssertEqual(notificationCenter.requests.last?.content.body, "Open the app and try again.")
     }
 
-    func test_isAboutHandIn_shouldBeTrueOnlyForHandIns() throws {
-        testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
-        XCTAssertEqual(LocalNotificationsInteractor.isAboutHandIn(try XCTUnwrap(notificationCenter.requests.last)), true)
+    func test_sendFailedNotification_whenAppIsInFront_shouldNotSayOpenTheApp() {
+        LocalNotificationsInteractor.isAppInFront = true
+        addTeardownBlock { LocalNotificationsInteractor.isAppInFront = false }
 
-        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
-        XCTAssertEqual(LocalNotificationsInteractor.isAboutHandIn(try XCTUnwrap(notificationCenter.requests.last)), true)
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: "some assignmentName")
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "some assignmentName. Try again.")
 
-        // a file without an assignment
         testee.sendFailedNotification()
-        XCTAssertEqual(LocalNotificationsInteractor.isAboutHandIn(try XCTUnwrap(notificationCenter.requests.last)), false)
+        XCTAssertEqual(notificationCenter.requests.last?.content.body, "Try again.")
+    }
 
-        // a push has an identifier from the system
-        let push = UNNotificationRequest(identifier: "some id", title: "some title", body: "some body", route: nil)
-        XCTAssertEqual(LocalNotificationsInteractor.isAboutHandIn(push), false)
+    func test_showsInOpenApp_shouldBeFalseOnlyForSuccess() {
+        // WHEN the hand-in has succeeded
+        testee.sendCompletedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
+        // THEN
+        XCTAssertEqual(showsLastNoticeInOpenApp(over: UIViewController()), false)
+
+        // WHEN the hand-in has failed
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
+        // THEN
+        XCTAssertEqual(showsLastNoticeInOpenApp(over: UIViewController()), true)
+        XCTAssertEqual(showsLastNoticeInOpenApp(over: nil), true)
+
+        // WHEN a file without an assignment has failed
+        testee.sendFailedNotification()
+        // THEN
+        XCTAssertEqual(showsLastNoticeInOpenApp(over: UIViewController()), true)
+
+        // WHEN it is a push
+        testee.notify(identifier: "some id", title: "some title", body: "some body", route: nil)
+        // THEN
+        XCTAssertEqual(showsLastNoticeInOpenApp(over: UIViewController()), true)
+    }
+
+    func test_showsInOpenApp_whenPageShowsFault_shouldBeFalse() {
+        testee.sendFailedNotification(courseID: "7", assignmentID: "42", assignmentName: nil)
+        let page = FaultPage()
+        let container = UINavigationController(rootViewController: page)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+
+        // WHEN the page is not on the screen
+        page.assignmentID = "42"
+        // THEN
+        XCTAssertEqual(showsLastNoticeInOpenApp(over: container), true)
+
+        // WHEN the page is on the screen
+        window.rootViewController = container
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(showsLastNoticeInOpenApp(over: container), false)
+
+        // WHEN the page shows another assignment
+        page.assignmentID = "100"
+        // THEN
+        XCTAssertEqual(showsLastNoticeInOpenApp(over: container), true)
+
+        window.isHidden = true
     }
 
     func test_handInTexts_shouldExistInSwedish() throws {
@@ -137,10 +181,25 @@ class LocalNotificationsInteractorTests: CoreTestCase {
             "Not handed in": "Inte inlämnat",
             "Your assignment is handed in.": "Din uppgift är inlämnad.",
             "Open the app and try again.": "Öppna appen och försök igen.",
+            "Try again.": "Försök igen.",
             "The file was not sent": "Filen skickades inte"
         ]
         for (key, text) in texts {
             XCTAssertEqual(swedish.localizedString(forKey: key, value: nil, table: nil), text)
+        }
+    }
+
+    // MARK: - Private helpers
+
+    private func showsLastNoticeInOpenApp(over page: UIViewController?) -> Bool? {
+        notificationCenter.requests.last.map { LocalNotificationsInteractor.showsInOpenApp($0, over: page) }
+    }
+
+    private final class FaultPage: UIViewController, HandInFaultPage {
+        var assignmentID = ""
+
+        func showsFault(ofHandInTo assignmentID: String) -> Bool {
+            assignmentID == self.assignmentID
         }
     }
 }

@@ -180,6 +180,29 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
 
         XCTAssertEqual((UploadManager.shared as? MockUploadManager)?.cancelWasCalled, true)
     }
+
+    // MARK: - Fault of a hand-in
+
+    func test_showsFault_shouldBeTrueOnlyForFailedFilesOfThisAssignment() {
+        let testee = FilePickerViewController
+            .create(env: environment, batchID: "assignment-42", avPermissionInteractor: AVPermissionInteractorAlwaysGranted())
+        let context = UploadManager.shared.viewContext
+        let file: File = context.insert()
+        file.filename = "some file"
+        file.batchID = "assignment-42"
+        file.setUser(session: currentSession)
+        try? context.save()
+
+        // WHEN the file is not sent yet
+        XCTAssertEqual(testee.showsFault(ofHandInTo: "42"), false)
+
+        // WHEN the file has failed
+        file.uploadError = "some error"
+        try? context.save()
+        // THEN
+        XCTAssertEqual(testee.showsFault(ofHandInTo: "42"), true)
+        XCTAssertEqual(testee.showsFault(ofHandInTo: "7"), false)
+    }
 }
 
 struct AVPermissionInteractorAlwaysGranted: AVPermissionInteractor {

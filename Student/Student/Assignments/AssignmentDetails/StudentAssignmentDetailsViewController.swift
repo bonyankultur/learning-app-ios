@@ -825,3 +825,11 @@ private extension Optional where Wrapped == String {
             .isEmpty
     }
 }
+
+extension StudentAssignmentDetailsViewController: HandInFaultPage {
+
+    func showsFault(ofHandInTo assignmentID: String) -> Bool {
+        guard assignmentID == self.assignmentID, submittedView?.isHidden == false else { return false }
+        return presenter?.onlineUploadState == .failed || presenter?.onlineUploadState == .reSubmissionFailed
+    }
+}

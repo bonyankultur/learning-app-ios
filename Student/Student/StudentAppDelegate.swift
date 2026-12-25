@@ -196,6 +196,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     }
 
     func applicationDidEnterBackground(_: UIApplication) {
+        LocalNotificationsInteractor.isAppInFront = false
         Logger.shared.log()
         CoreWebView.stopCookieKeepAlive()
         BackgroundVideoPlayer.shared.background()
@@ -209,6 +210,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     }
 
     func applicationWillEnterForeground(_: UIApplication) {
+        LocalNotificationsInteractor.isAppInFront = true
         BackgroundVideoPlayer.shared.reconnect()
         PushNotificationsInteractor.shared.applicationDidComeToFront {
             UIApplication.shared.registerForPushNotifications()
@@ -510,7 +512,8 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
             return
         }
         // The system asks this only while the app is open in front.
-        completionHandler(LocalNotificationsInteractor.isAboutHandIn(notification.request) ? [] : [.banner, .sound])
+        let isShown = LocalNotificationsInteractor.showsInOpenApp(notification.request, over: environment.topViewController)
+        completionHandler(isShown ? [.banner, .sound] : [])
     }
 
     func userNotificationCenter(
