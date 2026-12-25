@@ -44,9 +44,9 @@ extension LoginSession {
         return sessions.first { $0.baseURL == originalBaseURL && $0.userID == originalUserID && $0.masquerader == nil }
     }
 
-    /// Forgets the child's views that this parent has left open on the phone.
+    /// Forgets the child's views that this parent has left open on the phone, together with their offline files.
     public func removeSavedChildViews() {
-        LoginSession.sessions.filter { $0.original(in: [self]) != nil }.forEach { LoginSession.remove($0) }
+        LoginSession.removeWithOfflineFiles { $0.original(in: [self]) != nil }
     }
 
     func childView(of child: APIUser) -> LoginSession {

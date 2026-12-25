@@ -244,6 +244,14 @@ public struct LoginSession: Codable, Hashable {
         setSessions(sessions, in: keychain)
     }
 
+    /// For accounts that do not get a logout of their own. Without this, their offline files would stay on the phone.
+    static func removeWithOfflineFiles(where isGone: (LoginSession) -> Bool) {
+        let removed = sessions.filter(isGone)
+        guard !removed.isEmpty else { return }
+        removed.forEach { remove($0) }
+        CourseSyncCleanupInteractor.deleteFolders(of: removed)
+    }
+
     public static func clearAll(in keychain: Keychain = .app) {
         for key in Key.allCases {
             keychain.removeData(for: key.rawValue)

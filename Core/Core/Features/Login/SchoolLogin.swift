@@ -79,8 +79,8 @@ public struct SchoolLogin {
 
     /// An account from another server, for example from an earlier version of the app, must not open again.
     public func forgetOtherServers() {
-        LoginSession.sessions
-            .filter { $0.baseURL.host() != baseURL?.host() || $0.baseURL.port != baseURL?.port }
-            .forEach { LoginSession.remove($0) }
+        // Without the address of the school, each account would look like one of another server.
+        guard let baseURL else { return }
+        LoginSession.removeWithOfflineFiles { $0.baseURL.host() != baseURL.host() || $0.baseURL.port != baseURL.port }
     }
 }

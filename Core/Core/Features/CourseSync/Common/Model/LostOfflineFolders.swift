@@ -74,16 +74,16 @@ public struct LostOfflineFolders {
         }
     }
 
-    // MARK: - Private helpers
-
     /// An account that must log in again is still in the list. The parent of a child's view stays too, also if only the view is saved.
-    private static func namesToKeep(of sessions: Set<LoginSession>) -> Set<String> {
+    static func namesToKeep(of sessions: Set<LoginSession>) -> Set<String> {
         let parents = sessions.compactMap { session -> LoginSession? in
             guard let baseURL = session.originalBaseURL, let userID = session.originalUserID else { return nil }
             return LoginSession(baseURL: baseURL, userID: userID, userName: "")
         }
         return Set((Array(sessions) + parents).map { $0.uniqueID.lowercased() })
     }
+
+    // MARK: - Private helpers
 
     /// - returns: False if a folder of somebody else can still be there.
     private func moveLostFolders(in root: URL, namesToKeep: Set<String>) -> Bool {
