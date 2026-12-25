@@ -149,6 +149,12 @@ final class RollCallSessionTests: TeacherTestCase {
         // THEN
         XCTAssertEqual(update(.make(id: "9", attendance: .present))?.attendance, .present)
 
+        // WHEN another phone cleared the mark that changes
+        mock("/statuses/9", method: "PUT", data: Data(), code: 404)
+        mock("/statuses", method: "POST", data: encoded(Status.make(id: "10", attendance: .present)))
+        // THEN
+        XCTAssertEqual(update(.make(id: "9", attendance: .present))?.id, "10")
+
         // WHEN the mark is taken away
         mock("/statuses/9", method: "DELETE", data: encoded(Status.make(id: "9", attendance: .present)))
         let cleared = update(.make(id: "9", attendance: nil))
