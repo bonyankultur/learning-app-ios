@@ -128,12 +128,12 @@ extension UploadManager {
     }
 
     /// The server has the comment, so the phone forgets it. Only a file that is not in the comment stays, and its page shows it.
-    func finishComment(batchID: String, answer: APISubmissionComment) {
+    func finishComment(batchID: String, answer: APISubmission) {
         let context = database.newBackgroundContext()
         let hasMissingFiles = context.performAndWait { () -> Bool in
             let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
             // Without its copy, nobody can send a file again.
-            let missing = MissingFiles.leftOut(of: files, in: answer).filter { file in
+            let missing = MissingFiles.leftOut(of: files, in: answer.submission_comments ?? []).filter { file in
                 file.localFileURL.map { FileManager.default.fileExists(atPath: $0.path) } == true
             }
             guard !missing.isEmpty else { return false }

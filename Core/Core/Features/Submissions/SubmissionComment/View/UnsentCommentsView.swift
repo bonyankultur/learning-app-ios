@@ -71,15 +71,14 @@ public struct UnsentCommentsView: View {
                     .font(.regular14)
                     .foregroundStyle(Color.textDanger)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if !comment.missingFileNames.isEmpty {
-                    Button { remove(comment) } label: {
-                        Image.xLine
-                            .scaledIcon(size: 16)
-                            .foregroundStyle(Color.textDark)
-                    }
-                    .accessibilityLabel(Text("Remove", bundle: .core))
-                    .accessibilityIdentifier("SubmissionComments.removeButton")
+                // Also for a comment that the server never takes. Else each logout would ask about it.
+                Button { remove(comment) } label: {
+                    Image.xLine
+                        .scaledIcon(size: 16)
+                        .foregroundStyle(Color.textDark)
                 }
+                .accessibilityLabel(Text("Remove", bundle: .core))
+                .accessibilityIdentifier("SubmissionComments.removeButton")
             }
             Button { send(comment) } label: {
                 Text(comment.buttonTitle)

@@ -85,12 +85,12 @@ extension MissingFiles {
 
 extension MissingFiles {
 
-    /// A file keeps its ID in a comment, so the answer also tells which ones are missing.
-    /// - returns: Empty if all files are there, or if the answer names none of them. Then nobody knows.
-    static func leftOut(of files: [File], in comment: APISubmissionComment) -> [File] {
-        let arrivedIDs = Set(comment.attachments?.map(\.id.value) ?? [])
-        let missing = files.filter { file in file.id.map(arrivedIDs.contains) != true }
-        return missing.count < files.count ? missing : []
+    /// A file keeps its ID in a comment and belongs to one comment only, so the answer also tells which ones are missing.
+    /// - parameters:
+    ///   - comments: All of the answer. Another person can have written one in the same moment.
+    static func leftOut(of files: [File], in comments: [APISubmissionComment]) -> [File] {
+        let arrivedIDs = Set(comments.flatMap { $0.attachments ?? [] }.map(\.id.value))
+        return files.filter { file in file.id.map(arrivedIDs.contains) != true }
     }
 }
 

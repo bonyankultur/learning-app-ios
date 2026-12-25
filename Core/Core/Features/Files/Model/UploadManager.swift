@@ -113,6 +113,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     ///   - uploadContext: The new one, if the person sends the work again.
     public func retry(batchID: String, to uploadContext: FileUploadContext? = nil) {
         context.performAndWait {
+            // Another context can have taken the numbers away.
+            context.refreshAllObjects()
             let files: [File] = context.fetch(filesPredicate(batchID: batchID))
             guard !isHandInOnItsWay(files) else { return }
             if let uploadContext { files.forEach { $0.context = uploadContext } }
