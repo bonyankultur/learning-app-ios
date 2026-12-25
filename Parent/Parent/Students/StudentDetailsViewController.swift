@@ -52,7 +52,7 @@ class StudentDetailsViewController: ScreenViewTrackableViewController, ErrorView
         self?.updateStudent()
     }
 
-    lazy var thresholds = env.subscribe(GetAlertThresholds(studentID: studentID)) { [weak self] in
+    lazy var thresholds: Store<GetAlertThresholds> = env.subscribe(GetAlertThresholds(studentID: studentID)) { [weak self] in
         guard let self, loadingCount == 0 else { return }
         // Without the saved choices, all switches are off, and the parent would think that there are no alerts.
         LoadErrorView.update(in: view, isShown: thresholds.hasOnlyError) { [weak self] in self?.refresh() }
