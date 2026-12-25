@@ -157,10 +157,10 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
 
         controller.viewDidAppear(false)
         XCTAssertEqual(router.presented is AudioRecorderViewController, true)
-        XCTAssertEqual(router.calls.count, 1)
+        XCTAssertEqual(router.viewControllerCalls.count, 1)
 
         controller.viewDidAppear(false)
-        XCTAssertEqual(router.calls.count, 1)
+        XCTAssertEqual(router.viewControllerCalls.count, 1)
     }
 
     func testRemoveFile() {
