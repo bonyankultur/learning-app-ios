@@ -20,7 +20,7 @@ import Combine
 import Foundation
 
 /// Which view one shared app opens after the login. The person's roles in their courses decide it.
-public enum AppRole: Equatable {
+public enum AppRole: String, Equatable {
     case student
     case teacher
     case parent
@@ -37,11 +37,40 @@ public enum AppRole: Equatable {
         }
     }
 
-    public static func ofCurrentUser(api: API) -> AnyPublisher<AppRole, Error> {
-        api.makeRequest(GetOwnEnrollmentTypesRequest())
+    /// Asks the server at each start, because a role can change. If it does not answer, the role of the last start counts, so that
+    /// saved courses open without a network. Without a saved role this fails: a teacher must not get the view of a student.
+    public static func ofCurrentUser(env: AppEnvironment) -> AnyPublisher<AppRole, Error> {
+        // The answer belongs to this person, also if another one logs in before it comes.
+        var defaults = env.userDefaults
+        let savedRole = defaults?.appRole
+
+        return env.api.exhaust(GetOwnEnrollmentTypesRequest())
             .receive(on: DispatchQueue.main)
             .map { response, _ in AppRole(enrollmentTypes: response.map(\.type)) }
+            .handleEvents(receiveOutput: { defaults?.appRole = $0 })
+            .tryCatch { error -> Just<AppRole> in
+                guard let savedRole, !error.isRefusal else { throw error }
+                return Just(savedRole)
+            }
             .eraseToAnyPublisher()
+    }
+}
+
+private extension Error {
+
+    /// The server has answered, and it does not accept this login. A saved role must not hide that.
+    var isRefusal: Bool {
+        let error = self as NSError
+        return self is APIError
+            || (error.domain == NSError.Constants.domain && [HttpError.unauthorized, HttpError.forbidden].contains(error.code))
+    }
+}
+
+extension SessionDefaults {
+
+    var appRole: AppRole? {
+        get { (self["appRole"] as? String).flatMap { AppRole(rawValue: $0) } }
+        set { self["appRole"] = newValue?.rawValue }
     }
 }
 

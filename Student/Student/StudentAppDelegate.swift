@@ -20,7 +20,6 @@ import AVKit
 import Combine
 import Core
 import SafariServices
-import TeacherKit
 import UIKit
 import UserNotifications
 import ParentKit
@@ -47,6 +46,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         return env
     }()
 
+    private lazy var roleView = RoleView(environment: environment)
     private var shouldSetK5StudentView = false
     /// A tapped push of another account: its page opens when that person's view is there.
     private var openAfterLogin: (session: LoginSession, open: () -> Void)?
@@ -149,7 +149,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
             }
             .flatMap { unownedSelf.getAppExperienceSummary() }
             .flatMap { experience in
-                AppRole.ofCurrentUser(api: unownedSelf.environment.api).map { (experience, $0) }
+                AppRole.ofCurrentUser(env: unownedSelf.environment).map { (experience, $0) }
             }
             .mapError { unownedSelf.mapSetupError(error: $0, session: session) }
             .sink(
@@ -431,20 +431,8 @@ extension StudentAppDelegate {
             .store(in: &subscriptions)
     }
 
-    /// The teacher's and the parent's view come from their own apps, with their own routes.
     private func setRootViewController(for role: AppRole) {
-        guard let window else { return }
-        let controller: UIViewController
-        if role == .teacher {
-            environment.app = .teacher
-            environment.router = TeacherExperience.appRouter
-            controller = TeacherExperience.makeRootViewController()
-        } else {
-            environment.app = .parent
-            environment.router = ParentExperience.appRouter
-            controller = ParentExperience.makeRootViewController(env: environment)
-            ParentExperience.loadWebLimit(env: environment)
-        }
+        guard let window, let controller = roleView.makeRootViewController(for: role) else { return }
         controller.view.layoutIfNeeded()
         UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
             window.rootViewController = controller
@@ -455,8 +443,7 @@ extension StudentAppDelegate {
 
     private func setTabBarControllerFor(experience: Experience, isStartup: Bool, session: LoginSession?) {
         // The upstream app has a second set of screens for its maker's own career product. This app is built without it.
-        AppEnvironment.shared.app = .student
-        AppEnvironment.shared.router = academicRouter
+        roleView.apply(.student)
         guard let window else { return }
         let userInterfaceStyle = AppEnvironment.shared.userDefaults?.academicInterfaceStyle ?? AppEnvironment.shared.userDefaults?.interfaceStyle
         window.updateInterfaceStyleWithoutTransition(userInterfaceStyle)
@@ -743,10 +730,7 @@ extension StudentAppDelegate: LoginDelegate {
 
     private func prepareForNextPerson() {
         shouldSetK5StudentView = false
-        environment.k5.userDidLogout()
-        // The next person can have another role.
-        environment.app = .student
-        environment.router = academicRouter
+        roleView.reset()
         // Pages in the app's own browser keep their logins apart from the rest of the app.
         SFSafariViewController.DataStore.default.clearWebsiteData {}
     }
