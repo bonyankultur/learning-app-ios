@@ -49,7 +49,7 @@ struct GroupCardViewModel: Identifiable, Equatable {
         self.environment = environment
     }
 
-    var hasMessageButton: Bool { environment.currentSession?.hasMessages != false }
+    var hasMessageButton: Bool { environment.currentSession?.canWriteMessages != false }
 
     func didTapCard(from controller: WeakViewController) {
         let route = "/groups/\(id)"

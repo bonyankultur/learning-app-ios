@@ -24,6 +24,7 @@ public struct MessageView: View {
 
     private var model: MessageViewModel
     private let isReplyButtonVisible: Bool
+    private let hasOptions: Bool
     private let isStudentAccessRestricted: Bool
     private let replyDidTap: () -> Void
     private let replyAllDidTap: () -> Void
@@ -33,6 +34,7 @@ public struct MessageView: View {
     public init(
         model: MessageViewModel,
         isReplyButtonVisible: Bool,
+        hasOptions: Bool,
         isStudentAccessRestricted: Bool,
         replyDidTap: @escaping () -> Void,
         replyAllDidTap: @escaping () -> Void,
@@ -44,6 +46,7 @@ public struct MessageView: View {
         self.isStudentAccessRestricted = isStudentAccessRestricted
         self.replyAllDidTap = replyAllDidTap
         self.isReplyButtonVisible = isReplyButtonVisible
+        self.hasOptions = hasOptions
         self.forwardDidTap = forwardDidTap
         self.deleteDidTap = deleteDidTap
     }
@@ -90,40 +93,42 @@ public struct MessageView: View {
                 replyIconButton
             }
 
-            Menu {
-                if isReplyButtonVisible {
-                    Button(.init("Reply", bundle: .core), image: .replyLine, action: replyDidTap)
-                        .accessibilityIdentifier("MessageDetails.reply")
+            if hasOptions {
+                Menu {
+                    if isReplyButtonVisible {
+                        Button(.init("Reply", bundle: .core), image: .replyLine, action: replyDidTap)
+                            .accessibilityIdentifier("MessageDetails.reply")
+
+                        if !isStudentAccessRestricted {
+                            Button(
+                                .init("Reply All", bundle: .core),
+                                image: .replyAllLine,
+                                action: replyAllDidTap
+                            )
+                            .accessibilityIdentifier("MessageDetails.replyAll")
+                        }
+                    }
+
+                    Button(.init("Forward", bundle: .core), image: .forwardLine, action: forwardDidTap)
+                        .accessibilityIdentifier("MessageDetails.forward")
 
                     if !isStudentAccessRestricted {
                         Button(
-                            .init("Reply All", bundle: .core),
-                            image: .replyAllLine,
-                            action: replyAllDidTap
+                            .init("Delete Message", bundle: .core),
+                            image: .trashLine,
+                            action: deleteDidTap
                         )
-                        .accessibilityIdentifier("MessageDetails.replyAll")
+                        .accessibilityIdentifier("MessageDetails.delete")
                     }
+                } label: {
+                    Image
+                        .moreLine
+                        .size(uiScale.iconScale * 20)
+                        .foregroundColor(.textDark)
+                        .padding(.horizontal, 6)
+                        .accessibilityLabel(Text("Conversation options", bundle: .core))
+                        .accessibilityIdentifier("MessageDetails.options")
                 }
-
-                Button(.init("Forward", bundle: .core), image: .forwardLine, action: forwardDidTap)
-                    .accessibilityIdentifier("MessageDetails.forward")
-
-                if !isStudentAccessRestricted {
-                    Button(
-                        .init("Delete Message", bundle: .core),
-                        image: .trashLine,
-                        action: deleteDidTap
-                    )
-                    .accessibilityIdentifier("MessageDetails.delete")
-                }
-            } label: {
-                Image
-                    .moreLine
-                    .size(uiScale.iconScale * 20)
-                    .foregroundColor(.textDark)
-                    .padding(.horizontal, 6)
-                    .accessibilityLabel(Text("Conversation options", bundle: .core))
-                    .accessibilityIdentifier("MessageDetails.options")
             }
         }
     }

@@ -200,6 +200,20 @@ class InboxViewModelTests: CoreTestCase {
         XCTAssertEqual(store.drafts(of: currentSession).count, 0)
     }
 
+    func test_childView_shouldShowMessagesButNoDraftsAndNoButtons() throws {
+        _ = try makeStoreWithDraft()
+        XCTAssertEqual(testee.isReadOnly, false)
+
+        currentSession = currentSession.childView(of: .make(id: "42"))
+        environment.currentSession = currentSession
+        _ = try makeStoreWithDraft()
+
+        XCTAssertEqual(testee.isReadOnly, true)
+        XCTAssertEqual(testee.messages.count, 1)
+        XCTAssertEqual(testee.drafts, [])
+        XCTAssertEqual(testee.emptyState.text, "")
+    }
+
     private func makeStoreWithDraft() throws -> MessageDraftStore {
         let root = workingDirectory.appendingPathComponent("InboxViewModelTests", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }

@@ -82,11 +82,13 @@ public struct InboxView: View, ScreenViewTrackable {
                 }
             }
 
-            ToolbarItem(placement: .topBarTrailing) {
-                if #available(iOS 26, *) {
-                    newMessageButton
-                } else {
-                    legacyNewMessageButton
+            if !model.isReadOnly {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if #available(iOS 26, *) {
+                        newMessageButton
+                    } else {
+                        legacyNewMessageButton
+                    }
                 }
             }
         }
@@ -139,10 +141,12 @@ public struct InboxView: View, ScreenViewTrackable {
                 .selected(when: model.selectedMessageId == message.id)
             )
             .swipeActions(edge: .trailing) {
-                if model.scopeDidChange.value == .archived {
-                    unarchiveButton(message: message)
-                } else {
-                    archiveButton(message: message)
+                if !model.isReadOnly {
+                    if model.scopeDidChange.value == .archived {
+                        unarchiveButton(message: message)
+                    } else {
+                        archiveButton(message: message)
+                    }
                 }
                 starButton(messageId: message.id, isCurrentlyStarred: message.isStarred)
             }

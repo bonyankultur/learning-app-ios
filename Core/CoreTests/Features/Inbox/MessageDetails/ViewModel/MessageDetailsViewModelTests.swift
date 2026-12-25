@@ -117,6 +117,24 @@ class MessageDetailsViewModelTests: CoreTestCase {
         XCTAssertFalse(mockInteractor.deleteConversationCalled)
     }
 
+    func test_childView_shouldBeReadOnly() {
+        XCTAssertEqual(testee.isReadOnly, false)
+        XCTAssertEqual(testee.isReplyButtonVisible, true)
+
+        environment.currentSession = currentSession.childView(of: .make(id: "42"))
+        testee = MessageDetailsViewModel(
+            interactor: mockInteractor,
+            studentAccessInteractor: mockStudentAccessInteractor,
+            myID: "42",
+            allowArchive: true,
+            env: environment
+        )
+
+        XCTAssertEqual(testee.isReadOnly, true)
+        XCTAssertEqual(testee.isReplyButtonVisible, false)
+        XCTAssertEqual(testee.messages.count, 1)
+    }
+
     func testForward() {
         let viewController = WeakViewController(UIViewController())
         testee.forwardTapped(viewController: viewController)

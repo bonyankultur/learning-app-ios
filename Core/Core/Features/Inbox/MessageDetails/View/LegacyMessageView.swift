@@ -24,12 +24,14 @@ public struct LegacyMessageView: View {
 
     private var model: MessageViewModel
     private let isReplyButtonVisible: Bool
+    private let hasOptions: Bool
     private var replyDidTap: () -> Void
     private var moreDidTap: () -> Void
 
     public init(
         model: MessageViewModel,
         isReplyButtonVisible: Bool,
+        hasOptions: Bool,
         replyDidTap: @escaping () -> Void,
         moreDidTap: @escaping () -> Void
     ) {
@@ -37,6 +39,7 @@ public struct LegacyMessageView: View {
         self.replyDidTap = replyDidTap
         self.moreDidTap = moreDidTap
         self.isReplyButtonVisible = isReplyButtonVisible
+        self.hasOptions = hasOptions
     }
 
     public var body: some View {
@@ -79,16 +82,18 @@ public struct LegacyMessageView: View {
             if isReplyButtonVisible {
                 replyIconButton
             }
-            Button {
-                moreDidTap()
-            } label: {
-                Image
-                    .moreLine
-                    .size(uiScale.iconScale * 20)
-                    .foregroundColor(.textDark)
-                    .padding(.horizontal, 6)
-                    .accessibilityLabel(Text("Conversation options", bundle: .core))
-                    .accessibilityIdentifier("MessageDetails.options")
+            if hasOptions {
+                Button {
+                    moreDidTap()
+                } label: {
+                    Image
+                        .moreLine
+                        .size(uiScale.iconScale * 20)
+                        .foregroundColor(.textDark)
+                        .padding(.horizontal, 6)
+                        .accessibilityLabel(Text("Conversation options", bundle: .core))
+                        .accessibilityIdentifier("MessageDetails.options")
+                }
             }
         }
     }

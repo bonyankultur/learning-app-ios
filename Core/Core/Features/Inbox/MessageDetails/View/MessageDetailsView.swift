@@ -46,10 +46,12 @@ public struct MessageDetailsView: View {
         }
         .refreshable(action: model.refreshDidTrigger.send)
         .toolbar {
-            if #available(iOS 26, *) {
-                moreButton
-            } else {
-                legacyMoreButton
+            if !model.isReadOnly {
+                if #available(iOS 26, *) {
+                    moreButton
+                } else {
+                    legacyMoreButton
+                }
             }
         }
         .navigationTitle(model.title, style: .global)
@@ -201,6 +203,7 @@ public struct MessageDetailsView: View {
                 if #available(iOS 26, *) {
                     MessageView(model: message,
                                 isReplyButtonVisible: model.isReplyButtonVisible,
+                                hasOptions: !model.isReadOnly,
                                 isStudentAccessRestricted: model.isStudentAccessRestricted,
                                 replyDidTap: { model.messageReplyTapped(message: message.conversationMessage, viewController: controller) },
                                 replyAllDidTap: { model.messageReplyAllTapped(message: message.conversationMessage, viewController: controller) },
@@ -211,6 +214,7 @@ public struct MessageDetailsView: View {
                 } else {
                     LegacyMessageView(model: message,
                                 isReplyButtonVisible: model.isReplyButtonVisible,
+                                hasOptions: !model.isReadOnly,
                                 replyDidTap: { model.replyTapped(message: message.conversationMessage, viewController: controller) },
                                 moreDidTap: { model.messageMoreTapped(message: message.conversationMessage, viewController: controller) })
                     .padding(16)

@@ -42,7 +42,7 @@ class StudentTabBarController: UITabBarController, SnackBarProvider {
             todoTab(),
             notificationsTab()
         ]
-        if let session = AppEnvironment.shared.currentSession, !session.isFakeStudent, session.hasMessages {
+        if let session = AppEnvironment.shared.currentSession, !session.isFakeStudent {
             viewControllers?.append(inboxTab())
         } else {
             // The number can still be the one of the person before.
