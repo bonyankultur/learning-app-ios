@@ -26,7 +26,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     public lazy var screenViewTrackingParameters = ScreenViewTrackingParameters(eventName: "/courses/\(courseID)/syllabus")
     public private(set) var env = AppEnvironment.shared
     public let refreshControl = UIRefreshControl()
-    public var webView = CoreWebView(features: [])
+    public var webView = PreparedSyllabusWebView.take() ?? CoreWebView(features: [])
     /// The text on the screen. The same text again would only move a person who reads back to the top.
     private var shownHTML: String?
     private(set) var textNavigation: WKNavigation?
@@ -50,6 +50,12 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
         controller.courseID = courseID
         controller.env = env
         return controller
+    }
+
+    /// Makes the first text show sooner. For a page that is already made, but not on the screen yet.
+    public func prepareWebView() {
+        guard !isViewLoaded else { return }
+        webView.prepareForText()
     }
 
     open override func viewDidLoad() {

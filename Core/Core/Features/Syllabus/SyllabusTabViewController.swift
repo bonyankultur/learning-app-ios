@@ -90,6 +90,8 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
             setupTitleViewInNavbar(title: title)
         }
         view.backgroundColor = UIColor.backgroundLightest
+        // It takes the prepared web view, which is gone when the page of the course has left the screen.
+        _ = syllabus
         emptyPandaViewController.view.backgroundColor = .backgroundLightest
         load()
 

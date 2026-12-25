@@ -115,6 +115,19 @@ class SyllabusViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.spinnerView.isHidden, true)
     }
 
+    func test_didCommit_whenItIsThePreparedPage_shouldNotCountAsTheText() {
+        let webView = MockWebView(features: [])
+        controller.webView = webView
+        api.mock(controller.courses, value: .make(syllabus_body: "text 1"))
+        let preparedPage = webView.loadHTMLString("prepared page")
+
+        controller.view.layoutIfNeeded()
+        webView.webView(webView, didCommit: preparedPage)
+
+        XCTAssertNotNil(controller.textNavigation)
+        XCTAssertNil(webView.tellTextIsDrawn)
+    }
+
     // MARK: - No text
 
     func test_emptyMessage_whenCourseHasNoText_shouldShowUntilThereIsOne() {

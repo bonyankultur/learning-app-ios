@@ -244,6 +244,13 @@ open class CoreWebView: WKWebView {
         return super.loadHTMLString(html(for: string), baseURL: baseURL)
     }
 
+    /// Starts the process of the web view and lets it read the font, so that the first real text does not wait for them. The page has
+    /// one letter that nobody sees, because a page without text does not read the font. It asks no server for anything. The address
+    /// is the same as for a real text, as another address can need another process.
+    func prepareForText() {
+        loadHTMLString("<p style=\"visibility: hidden\">a</p>")
+    }
+
     /// The page arrives before its text can be seen: the font comes after it, and the text is invisible until then. So the page itself
     /// tells when the font is there and two frames are drawn, as the first one can still be on its way. It does not wait for pictures,
     /// and it answers after three seconds at the latest, so that nothing in the page can hold the answer.

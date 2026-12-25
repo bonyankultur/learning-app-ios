@@ -129,6 +129,35 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(cells.map(\.label), ["Important Info"])
     }
 
+    // MARK: - Prepared syllabus
+
+    func test_preparedSyllabus_shouldBeThereOnlyWhileStudentSeesThePage() {
+        // WHEN the page is on the screen
+        let testee = makeLoadedViewModel(app: .student, defaultView: .syllabus)
+        // THEN
+        XCTAssertNotNil(PreparedSyllabusWebView.take())
+
+        // WHEN student comes back to it
+        testee.viewDidDisappear()
+        testee.viewDidAppear()
+        // THEN
+        XCTAssertNotNil(PreparedSyllabusWebView.take())
+
+        // WHEN another page is on the screen
+        testee.viewDidDisappear()
+        testee.viewDidAppear()
+        testee.viewDidDisappear()
+        // THEN
+        XCTAssertNil(PreparedSyllabusWebView.take())
+    }
+
+    func test_preparedSyllabus_whenCourseHasNone_shouldNotBeThere() {
+        let testee = makeLoadedViewModel(app: .student, defaultView: .modules)
+
+        XCTAssertEqual(labels(of: testee), ["some people"])
+        XCTAssertNil(PreparedSyllabusWebView.take())
+    }
+
     // MARK: - Home
 
     func test_home_whenItIsModules_shouldBeTheOnlyModulesRow() {

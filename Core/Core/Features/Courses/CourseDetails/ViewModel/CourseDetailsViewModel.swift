@@ -71,6 +71,7 @@ public class CourseDetailsViewModel: ObservableObject {
     private var attendanceToolRequest: APITask?
     private var isAttendanceToolKnown = false
     private var isOnScreen = false
+    private var preparedSyllabusWebView: PreparedSyllabusWebView?
     private lazy var customGradeStatuses = env.subscribe(GetCustomGradeStatuses(courseID: context.id))
     private lazy var colors = env.subscribe(GetCustomColors())
     private lazy var course = env.subscribe(GetCourse(courseID: context.id)) { [weak self] in
@@ -129,12 +130,14 @@ public class CourseDetailsViewModel: ObservableObject {
         headerViewModel.viewDidAppear()
         legacyHeaderViewModel.viewDidAppear()
         isOnScreen = true
+        prepareSyllabus()
         // A teacher can change the course at any time. So the page asks the server each time it opens, and shows the saved rows until the answer comes.
         load(force: !tabs.requested || isOld)
     }
 
     public func viewDidDisappear() {
         isOnScreen = false
+        preparedSyllabusWebView = nil
     }
 
     public func retryAfterError() {
@@ -325,6 +328,15 @@ public class CourseDetailsViewModel: ObservableObject {
         if let attendanceTool, cellViewModels.contains(where: { $0 is AttendanceCellViewModel }) {
             Self.attendanceIsNear?(context, attendanceTool)
         }
+        prepareSyllabus()
+    }
+
+    /// Once each time the page comes on the screen, if a student can open the syllabus from here.
+    private func prepareSyllabus() {
+        guard isOnScreen, !isTeacher, preparedSyllabusWebView == nil, case .data(let cellViewModels) = state else { return }
+        let isSyllabusHome = showHome && course.first?.defaultView == .syllabus
+        guard isSyllabusHome || cellViewModels.contains(where: { $0 is SyllabusCellViewModel }) else { return }
+        preparedSyllabusWebView = PreparedSyllabusWebView()
     }
 
     private var selectedTabID: String? {
