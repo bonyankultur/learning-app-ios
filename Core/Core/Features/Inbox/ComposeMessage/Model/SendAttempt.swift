@@ -103,7 +103,8 @@ struct SendAttempt: Codable {
         conversations.filter { conversation in
             isSameSubject(conversation)
                 && isAfterStart(conversation.last_authored_message_at, serverClock: serverClock)
-                && isBeginning(conversation.last_authored_message)
+                // The person can have written once more in it since, for example on a computer. Then the list shows that text.
+                && (isBeginning(conversation.last_authored_message) || conversation.message_count > 1)
                 && fitOfReceivers(conversation.audience, userID: userID) != .no
         }
     }

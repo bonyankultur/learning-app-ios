@@ -138,6 +138,20 @@ final class SendAttemptTests: XCTestCase {
         XCTAssertEqual(outcome(of: testee, in: [makeConversation(audience: ["1"])]), .unclear)
     }
 
+    func test_outcome_whenThePersonHasWrittenOnceMoreSince_shouldFindTheFirstMessage() {
+        let conversation = APIConversation.make(
+            subject: testData.subject,
+            last_authored_message: "some later text",
+            last_authored_message_at: testData.start.addingTimeInterval(60),
+            message_count: 2,
+            audience: ["1"],
+            messages: [makeMessage(at: 60, body: "some later text"), makeMessage()]
+        )
+
+        XCTAssertEqual(outcome(of: makeAttempt(), in: [conversation]), .sent)
+        XCTAssertEqual(outcome(of: makeAttempt(body: "other text"), in: [conversation]), .notSent)
+    }
+
     func test_outcome_whenSameTextHasGoneToAnotherPerson_shouldBeNotSent() {
         let conversations = [makeConversation(audience: ["2"])]
 
