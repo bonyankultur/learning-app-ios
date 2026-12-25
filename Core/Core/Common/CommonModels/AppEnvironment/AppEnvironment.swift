@@ -56,6 +56,8 @@ open class AppEnvironment {
     }
     /// True while an account works in the background, for example for the nightly download. It is the current one then, but nobody sees it.
     public private(set) var isLoggedInSilently = false
+    /// The account that a person has opened. It stays while another one works in the background, and it is nil if nobody has opened one.
+    private(set) var sessionOpenedByPerson: LoginSession?
     /// Open connections that a screen can use again, by a name that the screen chooses. They belong to the person who is logged in,
     /// so they go when that person changes or leaves, and they are never written to the phone.
     public var keptForPerson: [String: Any] = [:]
@@ -116,6 +118,7 @@ open class AppEnvironment {
         if isSilent {
             return
         }
+        sessionOpenedByPerson = session
 
         refreshWidgets()
         saveAccount(for: session)
@@ -135,6 +138,7 @@ open class AppEnvironment {
         // Nobody can send it after the logout, and the next person on the phone must not find it. A child's view is not a login: when it
         // ends, its work waits for the next time.
         if !session.isChildView { UnsentWork.remove(of: session, env: self) }
+        if session == sessionOpenedByPerson { sessionOpenedByPerson = nil }
 
         guard session == currentSession else {
             // An account that is removed on the start page. Its files must go too.
@@ -168,6 +172,7 @@ open class AppEnvironment {
         api = API()
         k5.userDidLogout()
         currentSession = nil
+        sessionOpenedByPerson = nil
         userDefaults = nil
     }
 
