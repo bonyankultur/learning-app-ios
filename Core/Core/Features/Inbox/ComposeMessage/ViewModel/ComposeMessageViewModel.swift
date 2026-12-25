@@ -70,12 +70,21 @@ final class ComposeMessageViewModel: ObservableObject {
     public var sendButtonActive: Bool {
         !recipients.isEmpty
         // After the first send the receivers are fixed.
-        && (deliveries != nil || families.isReadyToSend || families.hasOnlyEmptyGroups)
+        && (hasFixedReceivers || families.isReadyToSend || families.hasOnlyEmptyGroups)
         // The files of an opened draft are not all in the list yet, and the message must not go out without them.
         && missingFileCount == 0
         && (hasText || !attachments.isEmpty || isForward)
         && attachments.allSatisfy(\.isReadyToSend)
     }
+    /// The message to a group can be there already, and the page cannot change it. So it goes to those of that press once more, also if the
+    /// group is empty now or is deleted.
+    private var firstPress: MessageParameters? {
+        guard isWaitingForAnswer || isMaybeSent, recipients.contains(where: { $0.groupID != nil }) else { return nil }
+        return openAttempts.last?.parameters
+    }
+    /// What the group is now says nothing about this message.
+    var isForFirstPress: Bool { firstPress != nil }
+    private var hasFixedReceivers: Bool { deliveries != nil || isForFirstPress }
     /// The forwarded message is the reason to write, so it needs no text of the person. A reply includes messages too, but it needs one.
     private var isForward: Bool {
         kind == .forward
@@ -767,9 +776,10 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// A conversation can belong to no course. Canvas needs none for an answer, and if it refuses a message, the person hears it.
     private func messageParameters() -> MessageParameters {
+        let firstPress = firstPress
         let target = families.targets.count == 1 ? families.targets.first : nil
         // Who was in a group when the teacher chose it must never get the message. `families` has those of now.
-        let recipientIDs = Array(Set(target?.receiverIDs ?? recipients.filter { $0.groupID == nil }.flatMap { $0.ids }))
+        let recipientIDs = Array(Set(firstPress?.recipientIDs ?? target?.receiverIDs ?? recipients.filter { $0.groupID == nil }.flatMap { $0.ids }))
 
         // Canvas refuses a message without a text, also if it has a file, and spaces are no text for it. The button to send is active
         // without a text only for a forwarded message or if there is a file.
@@ -791,14 +801,14 @@ final class ComposeMessageViewModel: ObservableObject {
         let isExceedsRecipientsLimit = recipientIDs.count > maxRecipientCount
         // The guardians and the pupil share one conversation.
         let isIndividual = isExceedsRecipientsLimit || isBulkMessagingEnforcedBasedOnStudentAccessRestriction || sendIndividual
-        let bulkMessage = deliveries == nil && families.targets.isEmpty && isIndividual
+        let bulkMessage = firstPress?.bulkMessage ?? (deliveries == nil && families.targets.isEmpty && isIndividual)
 
         return MessageParameters(
             subject: subject,
             body: body,
             recipientIDs: recipientIDs,
             attachmentIDs: attachments.compactMap { $0.id },
-            context: target?.course ?? selectedContext?.context,
+            context: firstPress?.context ?? target?.course ?? selectedContext?.context,
             conversationID: draftRecorder?.opened?.conversationID ?? conversation?.id,
             bulkMessage: bulkMessage,
             includedMessages: includedMessageIDs(for: recipientIDs)
@@ -888,9 +898,9 @@ final class ComposeMessageViewModel: ObservableObject {
         self.viewController = viewController
         hasPressedSend = true
         // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
-        guard deliveries != nil || families.isReadyToSend || families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
+        guard hasFixedReceivers || families.isReadyToSend || families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
         startSending()
-        guard deliveries == nil, families.hasGroups else { return sendWithKnownFiles() }
+        guard !hasFixedReceivers, families.hasGroups else { return sendWithKnownFiles() }
         let unreachableText = families.unreachableText
         families.readAgain { [weak self] in
             guard let self, isSending else { return }
@@ -928,7 +938,7 @@ final class ComposeMessageViewModel: ObservableObject {
         isHeldForFiles = false
         startSending()
         countFilesOfAnswer()
-        if deliveries != nil || families.targets.count > 1 {
+        if deliveries != nil || firstPress == nil && families.targets.count > 1 {
             if deliveries == nil, !openAttempts.isEmpty {
                 lookBeforeFamilies(parameters)
             } else {
