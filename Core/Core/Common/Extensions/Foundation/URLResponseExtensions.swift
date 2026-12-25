@@ -40,6 +40,19 @@ extension URLResponse {
         return links
     }
 
+    /// When the server sent this answer, by its own clock.
+    var serverTime: Date? {
+        (self as? HTTPURLResponse)?.value(forHTTPHeaderField: "Date").flatMap { Self.serverTimeFormatter.date(from: $0) }
+    }
+
+    private static let serverTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return formatter
+    }()
+
     public var isUnauthorized: Bool {
         (self as? HTTPURLResponse)?.statusCode == 401
     }

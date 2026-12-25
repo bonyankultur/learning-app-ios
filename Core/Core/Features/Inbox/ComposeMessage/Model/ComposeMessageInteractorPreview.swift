@@ -72,6 +72,10 @@ public class ComposeMessageInteractorPreview: ComposeMessageInteractor {
         }
     }
 
+    func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {
+        Just(attempts.map { _ in .notSent }).setFailureType(to: Error.self).eraseToAnyPublisher()
+    }
+
     public func deleteFile(file: File) -> AnyPublisher<Void, Never> {
         return Just(()).eraseToAnyPublisher()
     }

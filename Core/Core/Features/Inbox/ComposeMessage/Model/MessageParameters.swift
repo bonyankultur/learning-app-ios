@@ -48,4 +48,17 @@ public struct MessageParameters {
         self.bulkMessage = bulkMessage
         self.includedMessages = includedMessages
     }
+
+    func to(_ recipientIDs: [String]) -> MessageParameters {
+        MessageParameters(
+            subject: subject,
+            body: body,
+            recipientIDs: recipientIDs,
+            attachmentIDs: attachmentIDs,
+            context: context,
+            conversationID: conversationID,
+            bulkMessage: bulkMessage,
+            includedMessages: includedMessages
+        )
+    }
 }

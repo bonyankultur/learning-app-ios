@@ -327483,6 +327483,16 @@
         }
       }
     },
+    "Send Again" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka igen"
+          }
+        }
+      }
+    },
     "Send comment" : {
       "localizations" : {
         "ar" : {
@@ -328265,6 +328275,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "給每個收件人發送一份個人訊息"
+          }
+        }
+      }
+    },
+    "Send it again?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skicka igen?"
           }
         }
       }
@@ -369258,6 +369278,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後一個 %@"
+          }
+        }
+      }
+    },
+    "The message may already have been sent." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet kan redan ha skickats."
           }
         }
       }

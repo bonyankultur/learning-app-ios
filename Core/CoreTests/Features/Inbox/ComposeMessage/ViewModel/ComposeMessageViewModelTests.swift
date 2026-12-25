@@ -913,6 +913,118 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(mockInteractor.isRetryCalled, true)
     }
 
+    // MARK: - Never two times
+
+    func test_retry_whenServerHasTheMessage_shouldNotSendItAgain() {
+        sendWithoutAnswer()
+        mockInteractor.outcomes = [.sent]
+
+        testee.didTapSend.accept(WeakViewController())
+        wait(for: [router.dismissExpectation], timeout: 5)
+
+        XCTAssertEqual(mockInteractor.sendCount, 1)
+        XCTAssertEqual(mockInteractor.askedAttempts.count, 1)
+        XCTAssertEqual(testee.isShowingSendAgainDialog, false)
+    }
+
+    func test_retry_whenServerDoesNotHaveTheMessage_shouldSendIt() {
+        sendWithoutAnswer()
+        mockInteractor.outcomes = [.notSent]
+
+        testee.didTapSend.accept(WeakViewController())
+        wait(for: [router.dismissExpectation], timeout: 5)
+
+        XCTAssertEqual(mockInteractor.sendCount, 2)
+    }
+
+    func test_retry_whenOnlySomeHaveItAndServerIsDone_shouldSendItToTheOthers() {
+        defer { Clock.reset() }
+        testee.selectedRecipients.send([Recipient(ids: ["1", "2"], name: "some name", avatarURL: nil)])
+        sendWithoutAnswer()
+        mockInteractor.outcomes = [.missing(recipientIDs: ["2"])]
+        Clock.mockNow(Date().addingTimeInterval(180))
+
+        testee.didTapSend.accept(WeakViewController())
+        wait(for: [router.dismissExpectation], timeout: 5)
+
+        XCTAssertEqual(mockInteractor.parameters?.recipientIDs, ["2"])
+        XCTAssertEqual(testee.isShowingSendAgainDialog, false)
+    }
+
+    func test_retry_whenOnlySomeHaveItAndServerCanBeAtWork_shouldAskAndSendItToTheOthers() {
+        testee.selectedRecipients.send([Recipient(ids: ["1", "2"], name: "some name", avatarURL: nil)])
+        sendWithoutAnswer()
+        mockInteractor.outcomes = [.missing(recipientIDs: ["2"])]
+
+        // WHEN the first try was just now
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isShowingSendAgainDialog }
+        // THEN
+        XCTAssertEqual(testee.isShowingSendAgainDialog, true)
+        XCTAssertEqual(mockInteractor.sendCount, 1)
+
+        // WHEN the person wants it
+        testee.sendAgainAlert.notifyCompletion(isConfirmed: true)
+        // THEN
+        XCTAssertEqual(mockInteractor.parameters?.recipientIDs, ["2"])
+    }
+
+    func test_retry_whenItIsNotKnown_shouldAskThePerson() {
+        for outcomes in [nil, [SendAttempt.Outcome.unclear]] {
+            testee = makeViewModel(options: .init(fromType: .new))
+            mockInteractor.sendCount = 0
+            sendWithoutAnswer()
+            mockInteractor.outcomes = outcomes
+
+            // WHEN there is no clear answer
+            testee.didTapSend.accept(WeakViewController())
+            waitUntil(5) { testee.isShowingSendAgainDialog }
+            // THEN
+            XCTAssertEqual(testee.isShowingSendAgainDialog, true)
+            XCTAssertEqual(testee.state, .data)
+            XCTAssertEqual(mockInteractor.sendCount, 1)
+
+            // WHEN the person wants it
+            testee.sendAgainAlert.notifyCompletion(isConfirmed: true)
+            // THEN
+            XCTAssertEqual(mockInteractor.sendCount, 2)
+        }
+    }
+
+    func test_retry_whenTextIsChangedAndServerHasTheOldOne_shouldAskThePerson() {
+        sendWithoutAnswer()
+        mockInteractor.outcomes = [.sent]
+        testee.bodyText = "other text"
+
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isShowingSendAgainDialog }
+
+        XCTAssertEqual(testee.isShowingSendAgainDialog, true)
+        XCTAssertEqual(mockInteractor.sendCount, 1)
+    }
+
+    func test_retry_whenMessageNeverLeftThePhone_shouldSendWithoutAsking() {
+        mockInteractor.error = URLError(.notConnectedToInternet)
+        sendWithoutAnswer()
+
+        testee.didTapSend.accept(WeakViewController())
+        wait(for: [router.dismissExpectation], timeout: 5)
+
+        XCTAssertEqual(mockInteractor.askedAttempts.count, 0)
+        XCTAssertEqual(mockInteractor.sendCount, 2)
+    }
+
+    /// The first try fails, and from then on the server answers.
+    private func sendWithoutAnswer() {
+        testee.isShowingErrorDialog = false
+        mockInteractor.isSuccessfulMockFuture = false
+        testee.bodyText = "some text"
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isShowingErrorDialog }
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        mockInteractor.isSuccessfulMockFuture = true
+    }
+
     // MARK: - Swipe
 
     func test_canCloseAtOnce_whenOnlyTheAppHasWritten_shouldBeTrue() {
@@ -1150,15 +1262,30 @@ private class ComposeMessageInteractorMock: ComposeMessageInteractor {
     var isCancelCalled = false
     var isRemoveFileCalled = false
     var parameters: MessageParameters?
+    var sendCount = 0
+    var error: Error = URLError(.timedOut)
+    /// Nil if the server does not answer.
+    var outcomes: [SendAttempt.Outcome]? = []
+    private(set) var askedAttempts: [SendAttempt] = []
+
+    func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {
+        askedAttempts = attempts
+        return Result { () throws -> [SendAttempt.Outcome] in
+            guard let outcomes else { throw URLError(.timedOut) }
+            return outcomes
+        }.publisher.eraseToAnyPublisher()
+    }
 
     func createConversation(parameters: Core.MessageParameters) -> Future<URLResponse?, any Error> {
         self.parameters = parameters
+        sendCount += 1
         isCreateConversationCalled = true
         return mockFuture
     }
 
     func addConversationMessage(parameters: Core.MessageParameters) -> Future<URLResponse?, any Error> {
         self.parameters = parameters
+        sendCount += 1
         isAddConversationMessageCalled = true
         return mockFuture
     }
@@ -1193,8 +1320,8 @@ private class ComposeMessageInteractorMock: ComposeMessageInteractor {
     }
 
     private var mockFailedFuture: Future<URLResponse?, Error> {
-        Future<URLResponse?, Error> { promise in
-            promise(.failure(NSError.internalError()))
+        Future<URLResponse?, Error> { [error] promise in
+            promise(.failure(error))
         }
     }
 

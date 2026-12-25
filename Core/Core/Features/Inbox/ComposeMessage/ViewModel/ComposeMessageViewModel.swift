@@ -38,6 +38,7 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published public private(set) var isSendIndividualToggleDisabled: Bool = false
     @Published public private(set) var isBulkMessagingEnforcedBasedOnStudentAccessRestriction: Bool = false
     @Published public var isShowingErrorDialog = false
+    @Published var isShowingSendAgainDialog = false
     @Published private(set) var searchedRecipients: [Recipient] = []
     @Published public private(set) var expandedIncludedMessageIds = [String]()
 
@@ -101,6 +102,12 @@ final class ComposeMessageViewModel: ObservableObject {
         confirmButtonTitle: String(localized: "Retry", bundle: .core),
         isDestructive: false
     )
+    let sendAgainAlert = ConfirmationAlertViewModel(
+        title: String(localized: "The message may already have been sent.", bundle: .core),
+        message: String(localized: "Send it again?", bundle: .core),
+        cancelButtonTitle: String(localized: "Cancel", bundle: .core),
+        confirmButtonTitle: String(localized: "Send Again", bundle: .core)
+    )
     let env: AppEnvironment
 
     // MARK: - Private
@@ -125,6 +132,9 @@ final class ComposeMessageViewModel: ObservableObject {
     private let maxRecipientCount = 100
     private var insertedSignature = ""
     private let playSuccess: () -> Void
+    /// What this page has tried to send without a clear answer.
+    private var openAttempts: [SendAttempt] = []
+    private var lastSentAt: Date?
     private var swipeGuard: ComposeMessageSwipeGuard?
 
     // MARK: Public interface
@@ -551,42 +561,7 @@ final class ComposeMessageViewModel: ObservableObject {
             .store(in: &subscriptions)
 
         didTapSend
-            .compactMap { [weak self] viewController -> (WeakViewController, MessageParameters, ComposeMessageOptions.MessageType)? in
-                guard let self else { return nil }
-                return (viewController, messageParameters(), messageType)
-            }
-            .handleEvents(receiveOutput: { [weak self] (viewController, _, _) in
-                self?.state = .loading
-                self?.viewController = viewController
-            })
-            .flatMap { [interactor] (viewController, params, type) in
-                switch type {
-                // In the old conversation Canvas gives a forwarded message to nobody, or it lets the new person into the conversation.
-                case .new, .forward:
-                    return interactor
-                        .createConversation(parameters: params)
-                        .map { _ in
-                            viewController
-                        }
-                        .replaceError(with: nil) // Replace the error to nil to avoid stop the pipeline(Publisher) in case error occurred for API so can make retry
-                case .reply, .replyAll:
-                    return interactor
-                        .addConversationMessage(parameters: params)
-                        .map { _ in
-                            viewController
-                        }
-                        .replaceError(with: nil)
-                }
-            }
-            .receive(on: scheduler)
-            .sink(receiveValue: { [weak self] viewController in
-                self?.state = .data
-                if let viewController {
-                    self?.didSendMessage(viewController: viewController)
-                } else {
-                    self?.didFailSendingMessage()
-                }
-            })
+            .sink { [weak self] viewController in self?.sendOnce(from: viewController) }
             .store(in: &subscriptions)
         didSelectFile.sink(receiveCompletion: { _ in }, receiveValue: { [weak self] (controller, url) in
             guard let url, let self else { return }
@@ -634,7 +609,107 @@ final class ComposeMessageViewModel: ObservableObject {
             }
             .store(in: &subscriptions)
     }
+
+    // MARK: Send
+
+    private var isAnswer: Bool {
+        switch messageType {
+        case .reply, .replyAll: true
+        // In the old conversation Canvas gives a forwarded message to nobody, or it lets the new person into the conversation.
+        case .new, .forward: false
+        }
+    }
+
+    /// Canvas would take the same message a second time. So after an attempt without a clear answer the app first asks what is there.
+    private func sendOnce(from viewController: WeakViewController) {
+        let parameters = messageParameters()
+        self.viewController = viewController
+        state = .loading
+        guard !openAttempts.isEmpty else { return send(parameters) }
+
+        let attempts = openAttempts
+        interactor
+            .outcomes(of: attempts)
+            .map(Optional.some)
+            .replaceError(with: nil)
+            .receive(on: scheduler)
+            .sink { [weak self] outcomes in
+                self?.sendAgain(parameters, after: attempts, outcomes: outcomes)
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func sendAgain(_ parameters: MessageParameters, after attempts: [SendAttempt], outcomes: [SendAttempt.Outcome]?) {
+        guard let outcomes, outcomes.count == attempts.count else { return askToSendAgain(parameters) }
+
+        var outcomeOfSame: SendAttempt.Outcome = .notSent
+        for (attempt, outcome) in zip(attempts, outcomes) {
+            if attempt.isSame(as: parameters, isAnswer: isAnswer) {
+                outcomeOfSame = outcome
+            } else if outcome != .notSent {
+                // The person has changed the message since then, and the older one has arrived.
+                return askToSendAgain(parameters)
+            }
+        }
+        switch outcomeOfSame {
+        case .notSent: send(parameters)
+        case .sent: didSendMessage(viewController: viewController)
+        case .missing(let recipientIDs):
+            let rest = parameters.to(recipientIDs)
+            // Canvas goes on with a long list of receivers after the phone has lost the connection.
+            let isServerDone = lastSentAt.map { Clock.now.timeIntervalSince($0) > 120 } ?? true
+            if isServerDone {
+                send(rest, isRest: true)
+            } else {
+                askToSendAgain(rest, isRest: true)
+            }
+        case .unclear: askToSendAgain(parameters)
+        }
+    }
+
+    private func askToSendAgain(_ parameters: MessageParameters, isRest: Bool = false) {
+        state = .data
+        isShowingSendAgainDialog = true
+        sendAgainAlert
+            .userConfirmation()
+            .sink { [weak self] in
+                self?.state = .loading
+                self?.send(parameters, isRest: isRest)
+            }
+            .store(in: &subscriptions)
+    }
+
+    /// - parameters:
+    ///   - isRest: The attempt for all receivers is an open one already, and it also finds this one.
+    private func send(_ parameters: MessageParameters, isRest: Bool = false) {
+        let attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
+        lastSentAt = attempt.startedAt
+        let request = isAnswer
+            ? interactor.addConversationMessage(parameters: parameters)
+            : interactor.createConversation(parameters: parameters)
+
+        request
+            .receive(on: scheduler)
+            .sink(
+                receiveCompletion: { [weak self] completion in
+                    guard let self, case .failure(let error) = completion else { return }
+                    let isKnown = openAttempts.contains { $0.isSame(as: parameters, isAnswer: attempt.isAnswer) }
+                    if !isRest, !isKnown, SendAttempt.canHaveArrived(after: error) {
+                        openAttempts.append(attempt)
+                    }
+                    state = .data
+                    didFailSendingMessage()
+                },
+                receiveValue: { [weak self] _ in
+                    guard let self else { return }
+                    didSendMessage(viewController: viewController)
+                }
+            )
+            .store(in: &subscriptions)
+    }
+
     private func didSendMessage(viewController: WeakViewController) {
+        state = .data
         // This page closes, and the line belongs on the page that comes back.
         let page = viewController.value.presentingViewController ?? viewController.value.parent
         env.router.dismiss(viewController) { [playSuccess] in

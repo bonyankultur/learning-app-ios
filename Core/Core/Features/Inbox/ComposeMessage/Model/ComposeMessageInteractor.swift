@@ -19,7 +19,7 @@
 import Combine
 import Foundation
 
-public protocol ComposeMessageInteractor {
+protocol ComposeMessageInteractor {
     // MARK: - Outputs
     var attachments: CurrentValueSubject<[File], Never> { get }
     var didUploadFiles: PassthroughSubject<Result<Void, Error>, Never> { get }
@@ -28,6 +28,10 @@ public protocol ComposeMessageInteractor {
     func createConversation(parameters: MessageParameters) -> Future<URLResponse?, Error>
 
     func addConversationMessage(parameters: MessageParameters) -> Future<URLResponse?, Error>
+
+    /// Asks the server whether it has these messages already.
+    /// - returns: One outcome for each attempt. An error if there is no answer.
+    func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>
 
     @discardableResult func addFile(url: URL) -> File?
 

@@ -203,6 +203,40 @@ class ComposeMessageInteractorLiveTests: CoreTestCase {
         XCTAssertTrue(attachments.contains(file))
     }
 
+    // MARK: - Outcomes
+
+    func test_outcomes_shouldAskForTheConversationOrForTheNewestSentOnes() throws {
+        let answer = HTTPURLResponse(
+            url: .make(), statusCode: 200, httpVersion: nil, headerFields: ["Date": "Mon, 15 Sep 2025 10:00:02 GMT"]
+        )
+        let sentAt = try XCTUnwrap(ISO8601DateFormatter().date(from: "2025-09-15T10:00:01Z"))
+        api.mock(
+            GetConversationRequest(id: "7", include: []),
+            value: .make(messages: [.make(created_at: sentAt, body: "some text", author_id: environment.currentSession?.userID ?? "")]),
+            response: answer
+        )
+        api.mock(GetConversationsRequest(include: [], perPage: 100, scope: .sent, filter: nil), value: [], response: answer)
+
+        XCTAssertSingleOutputEquals(
+            testee.outcomes(of: [makeAttempt(isAnswer: true), makeAttempt(isAnswer: false)]),
+            [.sent, .notSent]
+        )
+    }
+
+    func test_outcomes_whenServerDoesNotAnswer_shouldFail() {
+        api.mock(GetConversationRequest(id: "7", include: []), error: URLError(.timedOut))
+
+        XCTAssertFailure(testee.outcomes(of: [makeAttempt(isAnswer: true)]))
+    }
+
+    private func makeAttempt(isAnswer: Bool) -> SendAttempt {
+        .init(
+            parameters: .init(subject: "some subject", body: "some text", recipientIDs: ["1"], conversationID: "7", bulkMessage: false),
+            isAnswer: isAnswer,
+            startedAt: Date()
+        )
+    }
+
     func test_retry_shouldUploadOnlyAFileThatFailed() {
         let file = File.make(from: .make(id: "1"), removeID: true, in: uploadManager.viewContext)
 
