@@ -223,18 +223,28 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(asideFolders(), [])
     }
 
-    func test_takeBackWork_whenLastTryHasEndedTheApp_shouldNotTryAgain() throws {
+    func test_takeBackWork_whenTriesHaveEndedTheApp_shouldStopAfterTheSecondOne() throws {
         let handIn = FileUploadContext.submission(courseID: "1", assignmentID: "2", comment: nil, attempt: 3)
         LoginSession.add(currentSession)
         try makeDatabase(files: [("id 1", handIn, currentSession)])
         try write("some text", to: testee.oldUploads.appendingPathComponent("id 1/name.txt"))
         XCTAssertEqual(testee.setAsideDatabase(at: testee.database), true)
-        try write("", to: XCTUnwrap(asideFolders().first).appendingPathComponent("trying"))
+        let folder = try XCTUnwrap(asideFolders().first)
+        try write("", to: folder.appendingPathComponent("trying"))
+        try write("", to: folder.appendingPathComponent("trying again"))
 
+        // WHEN two tries have ended the app
         testee.takeBackWork(in: databaseClient)
-
+        // THEN
         XCTAssertEqual(databaseClient.fetch() as [File], [])
         XCTAssertEqual(asideFolders().count, 1)
+
+        // WHEN it was only one
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("trying again"))
+        testee.takeBackWork(in: databaseClient)
+        // THEN
+        XCTAssertEqual((databaseClient.fetch() as [File]).count, 1)
+        XCTAssertEqual(asideFolders(), [])
     }
 
     func test_takeBackWork_whenPersonHasLoggedOutAndInAgain_shouldNotBringTheWorkBack() throws {
