@@ -57,6 +57,8 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     /// The colour that the page gives for the edges of the screen. Such a page goes to all four edges and keeps its own texts free of the clock.
     /// Any other page stays below the bar.
     private var pageColor: UIColor?
+    /// What the page says about itself. A theme colour alone is no sign: Canvas's own pages have one too, and their top would be behind the bar.
+    private var pageGoesToTheEdges = false
     private lazy var edgeConstraints = [
         webView.topAnchor.constraint(equalTo: view.topAnchor),
         webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -70,9 +72,10 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         webView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
     ]
 
-    /// The clock and the battery stand on the page, so the page decides their colour, and not light or dark mode.
+    /// The clock and the battery stand on the page, so the page decides their colour, and not light or dark mode. Before iOS 26 they stand on
+    /// the bar.
     public override var preferredStatusBarStyle: UIStatusBarStyle {
-        guard let pageColor else { return .default }
+        guard #available(iOS 26, *), let pageColor else { return .default }
         return pageColor.contrast(against: .black) > pageColor.contrast(against: .white) ? .darkContent : .lightContent
     }
 
@@ -167,18 +170,30 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     }
 
     private func observeThemeColor() {
-        // Between two pages there is no colour for a moment. The page must not jump then, so "no colour" counts only when the new page says it.
-        themeColorObservation = webView.observe(\.themeColor, options: [.initial, .new]) { [weak self] webView, _ in
-            guard let color = webView.themeColor else { return }
-            performUIUpdate { self?.usePageColor(color) }
+        // Between two pages there is no colour for a moment. The page must not jump then, so only the answer of the new page takes it away.
+        themeColorObservation = webView.observe(\.themeColor, options: .new) { [weak self] _, _ in
+            performUIUpdate { self?.useThemeColor() }
         }
-        webView.handle("pageWithoutThemeColor") { [weak self] _ in performUIUpdate { self?.usePageColor(nil) } }
+        webView.handle("pageGoesToTheEdges") { [weak self] message in
+            let answer = message.body as? Bool == true
+            performUIUpdate {
+                self?.pageGoesToTheEdges = answer
+                if answer { self?.useThemeColor() } else { self?.usePageColor(nil) }
+            }
+        }
         // This runs before the pictures of the page are there. The end of the load would be too late, and the page would jump under the finger.
         webView.addScript("""
-        if (![...document.querySelectorAll('meta[name="theme-color"]')].some(meta => !meta.media || matchMedia(meta.media).matches)) {
-            window.webkit.messageHandlers.pageWithoutThemeColor.postMessage('')
-        }
+        window.webkit.messageHandlers.pageGoesToTheEdges.postMessage(
+            [...document.querySelectorAll('meta[name="viewport"]')].some(meta => meta.content.replaceAll(' ', '').includes('viewport-fit=cover'))
+            && [...document.querySelectorAll('meta[name="theme-color"]')].some(meta => !meta.media || matchMedia(meta.media).matches)
+        )
         """)
+    }
+
+    /// The colour and the answer of the page come in any order.
+    private func useThemeColor() {
+        guard pageGoesToTheEdges, let color = webView.themeColor else { return }
+        usePageColor(color)
     }
 
     func usePageColor(_ color: UIColor?) {

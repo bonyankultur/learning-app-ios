@@ -91,18 +91,47 @@ class LoginWebViewControllerTests: CoreTestCase {
         XCTAssertEqual(navigation.childForStatusBarStyle, controller)
     }
 
-    func test_themeColor_shouldComeFromThePage() {
+    func test_page_shouldGoToTheEdgesOnlyWithThemeColorAndCover() {
         showInWindow()
 
-        // WHEN
-        controller.webView.loadHTMLString("<html><head><meta name=\"theme-color\" content=\"#F8DA5B\"></head><body>page 1</body></html>", baseURL: url)
+        // WHEN the page covers the edges and has a colour
+        load(themeColor: "#F8DA5B", viewport: "width=device-width, viewport-fit=cover")
         // THEN
         waitUntil(30, shouldFail: true) { controller.preferredStatusBarStyle == .darkContent }
+        XCTAssertEqual(isPageAtTheEdges, true)
 
-        // WHEN the next page has none
-        controller.webView.loadHTMLString("<html><head></head><body>page 2</body></html>", baseURL: url)
+        // WHEN the next page has only a colour, as Canvas's own pages
+        load(themeColor: "#1D2B24", viewport: "width=device-width")
         // THEN
-        waitUntil(30, shouldFail: true) { controller.preferredStatusBarStyle == .default }
+        waitUntil(30, shouldFail: true) { !isPageAtTheEdges }
+        waitUntil(30, shouldFail: true) { !controller.webView.isLoading && controller.webView.themeColor != nil }
+        XCTAssertEqual(isPageAtTheEdges, false)
+        XCTAssertEqual(controller.preferredStatusBarStyle, .default)
+
+        // WHEN the next page covers the edges again
+        load(themeColor: "#F8DA5B", viewport: "width=device-width, viewport-fit=cover")
+        // THEN
+        waitUntil(30, shouldFail: true) { isPageAtTheEdges }
+        waitUntil(30, shouldFail: true) { controller.preferredStatusBarStyle == .darkContent }
+
+        // WHEN the next page has no colour
+        load(themeColor: nil, viewport: "width=device-width, viewport-fit=cover")
+        // THEN
+        waitUntil(30, shouldFail: true) { !isPageAtTheEdges }
+        XCTAssertEqual(controller.preferredStatusBarStyle, .default)
+    }
+
+    private var isPageAtTheEdges: Bool {
+        controller.view.layoutIfNeeded()
+        return controller.webView.frame == controller.view.bounds
+    }
+
+    private func load(themeColor: String?, viewport: String) {
+        let color = themeColor.map { "<meta name=\"theme-color\" content=\"\($0)\">" } ?? ""
+        controller.webView.loadHTMLString(
+            "<html><head><meta name=\"viewport\" content=\"\(viewport)\">\(color)</head><body>some text</body></html>",
+            baseURL: url
+        )
     }
 
     func test_toolbar_shouldNotHaveASecondBackButton() {
