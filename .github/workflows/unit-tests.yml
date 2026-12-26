@@ -96,25 +96,11 @@ jobs:
             | tee "$RUNNER_TEMP/output/build.log" \
             | xcbeautify --quiet
 
+      # After a red full run, the red classes run one more time, alone. The script says why.
       - name: Run the tests
         env:
           ONLY: ${{ inputs.only }}
-        run: |
-          plan=(); if [[ "$APP" == Core ]]; then plan=(-testPlan CoreTests); fi
-          classes=()
-          for name in $ONLY; do classes+=("-only-testing:$TARGET/$name"); done
-          if [[ -z "$ONLY" ]]; then classes=("-only-testing:$TARGET"); fi
-          xcodebuild test-without-building \
-            -workspace Canvas.xcworkspace \
-            -scheme "$APP" \
-            "${plan[@]}" \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-            -derivedDataPath "$RUNNER_TEMP/derived-data" \
-            -resultBundlePath "$RUNNER_TEMP/output/tests.xcresult" \
-            "${classes[@]}" 2>&1 \
-            | tee "$RUNNER_TEMP/output/test.log" \
-            | grep -E "error:|Test Case .* failed|Executed .* tests|\*\* TEST" || true
-          grep -q '\*\* TEST EXECUTE SUCCEEDED' "$RUNNER_TEMP/output/test.log"
+        run: python3 scripts/run-unit-tests.py
 
       - name: Keep the logs
         if: always()
