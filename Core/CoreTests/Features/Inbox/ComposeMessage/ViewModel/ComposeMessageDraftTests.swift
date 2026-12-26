@@ -152,6 +152,91 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.attempts.count, 0)
     }
 
+    func test_send_whenTheServerFailsAndDoesNotHaveIt_shouldSayNotSentAtOnce() {
+        write()
+        interactor.outcomes = [.notSent]
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(makeAnswer(500))
+        // THEN
+        XCTAssertEqual(interactor.lookCount, 1)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, false)
+        XCTAssertEqual(testee.isReadOnly, false)
+        XCTAssertEqual(testee.bodyText, testData.text)
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+        XCTAssertEqual(waitingDrafts.first?.attempts.count, 0)
+
+        // WHEN the person tries again
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(nil)
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 2)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_send_whenTheServerFailsButHasIt_shouldBeSent() {
+        write()
+        interactor.outcomes = [.sent]
+
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(makeAnswer(500))
+
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    func test_send_whenTheServerFailsAndDoesNotAnswerTheQuestion_shouldWaitAsAlways() {
+        write()
+        interactor.outcomes = []
+
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(makeAnswer(500))
+
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, true)
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+        XCTAssertEqual(waitingDrafts.map(\.state), [.waiting])
+    }
+
+    func test_send_whenAComputerOnTheWayFails_shouldWaitAsAlways() {
+        write()
+        interactor.outcomes = [.notSent]
+
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(makeAnswer(503))
+
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, true)
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+        XCTAssertEqual(waitingDrafts.map(\.state), [.waiting])
+    }
+
+    func test_send_whenTheServerFailsAfterAnOlderTryWithoutAnAnswer_shouldStillAskTheNextTime() {
+        addTeardownBlock { Clock.reset() }
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        Clock.mockNow(Date().addingTimeInterval(601))
+        interactor.outcomes = [.notSent]
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(makeAnswer(500))
+        // THEN the older one is still open
+        XCTAssertEqual(interactor.sendCount, 2)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(waitingDrafts.first?.attempts.map(\.sendCount), [nil])
+        interactor.outcomes = [.sent]
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.sendCount, 2)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    private func makeAnswer(_ status: Int) -> NSError {
+        .refused("some error", by: HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil))
+    }
+
     func test_openedDraft_whenItHasAnOpenAttempt_shouldAskTheServerFirst() {
         write()
         testee.didTapSend.accept(WeakViewController())

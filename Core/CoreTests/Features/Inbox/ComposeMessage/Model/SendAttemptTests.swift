@@ -63,6 +63,20 @@ final class SendAttemptTests: XCTestCase {
         }
     }
 
+    func test_isOver_shouldBeOnlyAfterAnAnswerOfTheServerItself() {
+        let answer = { status in
+            NSError.refused("some error", by: HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil))
+        }
+
+        XCTAssertEqual(SendAttempt.isOver(after: answer(500)), true)
+        // It can have saved the message before
+        XCTAssertEqual(SendAttempt.canHaveArrived(after: answer(500), seconds: 0.2), true)
+
+        for error in [answer(503) as Error, URLError(.timedOut), URLError(.networkConnectionLost), NSError.internalError()] {
+            XCTAssertEqual(SendAttempt.isOver(after: error), false, "\(error)")
+        }
+    }
+
     // MARK: - Same message
 
     func test_isSame() {

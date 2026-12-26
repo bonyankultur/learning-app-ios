@@ -54,10 +54,7 @@ public enum APIError: LocalizedError {
             }
 
             if let message = message {
-                return NSError.instructureError(
-                    message,
-                    code: NSError.errorCodeForHttpResponse(response)
-                )
+                return NSError.refused(message, by: response)
             }
         }
 
@@ -66,13 +63,7 @@ public enum APIError: LocalizedError {
         }
 
         if let response {
-            return NSError.instructureError(
-                String(
-                    localized: "There was an unexpected error. Please try again.",
-                    bundle: .core
-                ),
-                code: NSError.errorCodeForHttpResponse(response)
-            )
+            return NSError.refused(String(localized: "There was an unexpected error. Please try again.", bundle: .core), by: response)
         } else {
             return error
         }

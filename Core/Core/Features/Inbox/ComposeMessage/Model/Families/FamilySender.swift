@@ -111,9 +111,10 @@ final class FamilySender {
                     let seconds = Clock.now.timeIntervalSince(startedAt)
 
                     if SendAttempt.canHaveArrived(after: error, seconds: seconds) {
-                        askForOpenOnes(isAnyway: false) { sender, _ in
+                        askForOpenOnes(isAnyway: false, over: SendAttempt.isOver(after: error) ? (index, earlier) : nil) { sender, _ in
                             // The connection is bad, so the next one would only wait for a minute too.
-                            if sender.deliveries[index].state == .sent { sender.sendNext() } else { sender.end() }
+                            let isClear = sender.deliveries[index].state == .sent || sender.refused.contains(index)
+                            if isClear { sender.sendNext() } else { sender.end() }
                         }
                     } else {
                         deliveries[index].wasRefused(before: earlier)
@@ -129,7 +130,13 @@ final class FamilySender {
             .store(in: &subscriptions)
     }
 
-    private func askForOpenOnes(isAnyway: Bool, then next: @escaping (FamilySender, _ hasAnswer: Bool) -> Void) {
+    /// - parameters:
+    ///   - over: The server does not work on this one any more. If it is not there, it was refused.
+    private func askForOpenOnes(
+        isAnyway: Bool,
+        over: (index: Int, earlier: MessageDelivery)? = nil,
+        then next: @escaping (FamilySender, _ hasAnswer: Bool) -> Void
+    ) {
         let open = deliveries.indices.filter { deliveries[$0].state != .sent && deliveries[$0].canBeOnServer }
         let attempts = open.compactMap { deliveries[$0].attempt }
         guard !open.isEmpty else { return next(self, true) }
@@ -146,6 +153,9 @@ final class FamilySender {
                     let outcome = isComplete ? outcomes?[position] : nil
                     if outcome == .sent {
                         deliveries[index].didArrive()
+                    } else if outcome == .notSent, let over, over.index == index {
+                        deliveries[index].wasRefused(before: over.earlier)
+                        refused.insert(index)
                     } else {
                         deliveries[index].didNotFind(canGoOutAgain: isAnyway || outcome == .notSent && !deliveries[index].canStillArrive)
                     }

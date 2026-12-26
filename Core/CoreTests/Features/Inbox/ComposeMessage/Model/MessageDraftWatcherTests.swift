@@ -220,7 +220,44 @@ final class MessageDraftWatcherTests: CoreTestCase {
         XCTAssertEqual(askedOwners.count, 2)
     }
 
+    // MARK: - Page that has closed
+
+    func test_follow_whenTheServerHasFailed_shouldAskOnceAndSayTheTruth() throws {
+        // WHEN the message is not there
+        try followAnswer(500, outcomes: [.notSent])
+        // THEN
+        waitUntil(5) { store.drafts(of: currentSession).map(\.state) == [.notSent] }
+        XCTAssertEqual(store.drafts(of: currentSession).first?.attempts, [])
+
+        // WHEN it is
+        try followAnswer(500, outcomes: [.sent])
+        // THEN
+        waitUntil(5) { store.drafts(of: currentSession).isEmpty }
+    }
+
+    func test_follow_whenNothingIsClear_shouldWait() throws {
+        for (status, outcomes) in [(500, [SendAttempt.Outcome.unclear]), (500, []), (503, [.notSent])] {
+            try followAnswer(status, outcomes: outcomes)
+            drainMainQueue()
+
+            XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting])
+        }
+    }
+
     // MARK: - Private helpers
+
+    private func followAnswer(_ status: Int, outcomes: [SendAttempt.Outcome]) throws {
+        testee.start(env: environment)
+        self.outcomes = outcomes
+        var draft = makeDraft(id: "1", secondsAgo: 2)
+        // The server gets it, and the page closes
+        draft.lastSentAt = Clock.now
+        store.setOpen(true, "1")
+        try store.save(draft, of: currentSession)
+        let error = NSError.refused("some error", by: HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil))
+        testee.follow(Future { $0(.failure(error)) }, of: draft, earlier: ([], nil, nil, nil), owner: currentSession)
+        store.setOpen(false, "1")
+    }
 
     private func makeDraft(id: String, secondsAgo: TimeInterval) -> MessageDraft {
         let sentAt = Date().addingTimeInterval(-secondsAgo)
