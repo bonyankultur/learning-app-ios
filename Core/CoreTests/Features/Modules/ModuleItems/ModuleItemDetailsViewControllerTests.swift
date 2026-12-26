@@ -74,6 +74,43 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         XCTAssertFalse(controller.container.isHidden)
     }
 
+    func test_savedItem_shouldBeShownAtOnceAndStayWhenTheAnswerIsTheSame() {
+        router.mock("/courses/1/files/2?origin=module_item_details") { DetailViewController() }
+        let item = APIModuleItem.make(id: "3", module_id: "2", content: .file("2"), url: URL(string: "/courses/1/files/2")!)
+        ModuleItem.save(item, forCourse: "1", in: databaseClient)
+        let request = api.mock(controller.store, value: item)
+        request.suspend()
+
+        // WHEN
+        controller.view.layoutIfNeeded()
+        // THEN
+        let page = controller.children.first
+        XCTAssertEqual(page is DetailViewController, true)
+        page?.navigationItem.title = "some file"
+        XCTAssertEqual(controller.spinnerView.isHidden, true)
+
+        // WHEN the answer comes
+        request.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(controller.children.first, page)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        if #available(iOS 26, *) { XCTAssertEqual(controller.navigationItem.title, "some file") }
+    }
+
+    func test_savedItem_whenThereIsNoAnswer_shouldStay() {
+        router.mock("/courses/1/files/2?origin=module_item_details") { DetailViewController() }
+        let item = APIModuleItem.make(id: "3", module_id: "2", content: .file("2"), url: URL(string: "/courses/1/files/2")!)
+        ModuleItem.save(item, forCourse: "1", in: databaseClient)
+        api.mock(controller.store, error: URLError(.timedOut))
+
+        controller.view.layoutIfNeeded()
+        drainMainQueue()
+
+        XCTAssertEqual(controller.children.first is DetailViewController, true)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+    }
+
     func testExternalURL() {
         api.mock(controller.store, value: .make(
             id: "3",

@@ -163,6 +163,68 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
         XCTAssertEqual((controller.pages.currentPage as? ModuleItemDetailsViewController)?.itemID, "2")
     }
 
+    // MARK: - Before the answer
+
+    func test_savedItem_shouldOpenAtOnceAndGetItsButtonsLater() {
+        ModuleItem.save(.make(id: "2", module_id: "1"), forCourse: "1", in: databaseClient)
+        let request = api.mock(
+            GetModuleItemSequenceRequest(courseID: "1", assetType: .moduleItem, assetID: "2"),
+            value: .make(items: [.make(current: .make(id: "2", module_id: "1"), next: .make(id: "3", module_id: "1"))])
+        )
+        request.suspend()
+
+        // WHEN
+        controller.view.layoutIfNeeded()
+        // THEN
+        let page = controller.pages.currentPage as? ModuleItemDetailsViewController
+        XCTAssertEqual(page?.itemID, "2")
+        XCTAssertEqual(controller.buttonsHeightConstraint.constant, 56)
+        XCTAssertEqual(controller.nextButton.isHidden, true)
+
+        // WHEN the answer comes
+        request.resume()
+        waitUntil(5, shouldFail: true) { controller.nextButton.isHidden == false }
+        // THEN
+        XCTAssertEqual(controller.pages.currentPage, page)
+        XCTAssertEqual(controller.buttonsHeightConstraint.constant, 56)
+        XCTAssertEqual(controller.previousButton.isHidden, true)
+    }
+
+    func test_savedItem_whenThereIsNoAnswer_shouldStayWithoutButtons() {
+        ModuleItem.save(.make(id: "2", module_id: "1"), forCourse: "1", in: databaseClient)
+        api.mock(GetModuleItemSequenceRequest(courseID: "1", assetType: .moduleItem, assetID: "2"), error: URLError(.timedOut))
+
+        controller.view.layoutIfNeeded()
+        drainMainQueue()
+
+        XCTAssertEqual((controller.pages.currentPage as? ModuleItemDetailsViewController)?.itemID, "2")
+        XCTAssertEqual(controller.view.subviews.contains { $0 is LoadErrorView }, false)
+        XCTAssertEqual(controller.buttonsContainer.isHidden, true)
+    }
+
+    func test_savedItem_whenItIsOpenedByItsAddress_shouldOpenOnlyIfItStandsInOnePlace() {
+        let cases: [(assignments: [String], itemID: String?)] = [(["7"], "20"), (["7", "7"], nil), (["8"], nil)]
+        for (assignments, itemID) in cases {
+            let oldItems: [ModuleItem] = databaseClient.fetch()
+            databaseClient.delete(oldItems)
+            for (index, assignment) in assignments.enumerated() {
+                ModuleItem.save(.make(id: ID("2\(index)"), module_id: "1", content: .assignment(assignment)), forCourse: "1", in: databaseClient)
+            }
+            api.mock(GetModuleItemSequenceRequest(courseID: "1", assetType: .assignment, assetID: "7")).suspend()
+            let controller = ModuleItemSequenceViewController.create(
+                env: environment,
+                courseID: "1",
+                assetType: .assignment,
+                assetID: "7",
+                url: URLComponents(string: "/courses/1/assignments/7")!
+            )
+
+            controller.view.layoutIfNeeded()
+
+            XCTAssertEqual((controller.pages.currentPage as? ModuleItemDetailsViewController)?.itemID, itemID)
+        }
+    }
+
     func testUnsupportedItem() {
         api.mock(
             GetModuleItemSequenceRequest(courseID: "1", assetType: .moduleItem, assetID: "1"),
