@@ -640,15 +640,25 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         if window?.rootViewController is LoginNavigationController { return change() }
 
         environment.performAfterStartup { [weak self] in
-            UnsentPages.addDiscussions(to: UnsentPages.loss()) { loss in self?.askToChangeAccount(to: session, losing: loss, change: change) }
+            let shown = self?.environment.sessionOnScreen
+            UnsentPages.addDiscussions(to: UnsentPages.loss()) { loss in
+                // The person can have changed the account since.
+                guard let self, environment.sessionOnScreen == shown else { return }
+                askToChangeAccount(to: session, losing: loss, change: change)
+            }
         }
     }
 
     private func askToChangeAccount(to session: LoginSession, losing loss: UnsentPages.Loss, change: @escaping () -> Void) {
         guard window?.rootViewController?.presentedViewController != nil || loss != .nothing else { return change() }
+        let question = Self.questionToChangeAccount(to: session, losing: loss, change: change)
+        environment.topViewController?.present(question, animated: true)
+    }
+
+    static func questionToChangeAccount(to session: LoginSession, losing loss: UnsentPages.Loss, change: @escaping () -> Void) -> UIAlertController {
         let message = switch loss {
         case .nothing: String(localized: "Do you want to change to \(session.userName)?", bundle: .core)
-        case .discussion: String(localized: "Do you want to change to \(session.userName)? The answer in the discussion is not sent.", bundle: .core)
+        case .discussion: String(localized: "Do you want to change to \(session.userName)? Your answer in the discussion is not sent and can be lost if you change.", bundle: .core)
         case .recording: String(localized: "Do you want to change to \(session.userName)? The recording is not saved.", bundle: .core)
         case .unknown: String(localized: "Do you want to change to \(session.userName)? Anything that you have not sent or saved is lost.", bundle: .core)
         }
@@ -657,9 +667,10 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
             message: message,
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel", bundle: .core), style: .cancel))
-        alert.addAction(UIAlertAction(title: String(localized: "Change account", bundle: .core), style: .default) { _ in change() })
-        environment.topViewController?.present(alert, animated: true)
+        alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
+        let title = loss == .discussion ? String(localized: "Change Anyway", bundle: .core) : String(localized: "Change account", bundle: .core)
+        alert.addAction(AlertAction(title, style: .default) { _ in change() })
+        return alert
     }
 }
 

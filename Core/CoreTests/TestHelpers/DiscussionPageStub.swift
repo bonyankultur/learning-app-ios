@@ -25,10 +25,30 @@ enum DiscussionPageStub {
 
     final class WebView: CoreWebView {
         var answer: Bool? = false
+        /// Then the answer does not come before `giveAnswer`.
+        var isSlow = false
+        private var waiting: [(Bool?) -> Void] = []
 
         override func askForUnsentText(timeout: TimeInterval, completion: @escaping (Bool?) -> Void) {
-            completion(answer)
+            if isSlow { waiting.append(completion) } else { completion(answer) }
         }
+
+        func giveAnswer() {
+            let waiting = waiting
+            self.waiting = []
+            waiting.forEach { $0(answer) }
+        }
+    }
+
+    /// The person writes there an answer, and then looks at another tab.
+    static func openInTab(of window: UIWindow, env: AppEnvironment, isSlow: Bool = false) -> (tabs: UIViewController, webView: WebView) {
+        let discussion = make(env: env)
+        discussion.webView.answer = true
+        discussion.webView.isSlow = isSlow
+        let tabs = UITabBarController()
+        tabs.viewControllers = [UIViewController(), UINavigationController(rootViewController: discussion.page)]
+        window.rootViewController = tabs
+        return (tabs, discussion.webView)
     }
 
     static func make(env: AppEnvironment) -> (page: UIViewController, webView: WebView) {

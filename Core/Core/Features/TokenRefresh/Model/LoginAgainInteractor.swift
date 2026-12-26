@@ -25,6 +25,8 @@ class LoginAgainInteractor {
         case loggedInWithDifferentUser
         /// Another person wants to use the phone. The account stays, with all its work.
         case changedUser
+        /// The account is not on the screen any more, so nobody can answer for it. It stays on the phone.
+        case accountLeft
         /// From the login page back to the question
         case wentBack
     }

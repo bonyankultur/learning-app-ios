@@ -78,10 +78,19 @@ final class ChangeUserViewModel: ObservableObject {
         }
     }
 
+    /// The page with the choice has closed, and the person can open it again before a discussion has answered. The first choice counts.
+    private static var isAskingPages = false
+
     private static func warnIfSomethingIsLost(env: AppEnvironment, change: @escaping () -> Void) {
+        guard !isAskingPages else { return }
+        isAskingPages = true
+        let account = env.sessionOnScreen
+        // The account can also change without this choice, for example with a notice.
+        let changeIfStillThere = { if env.sessionOnScreen == account { change() } }
         UnsentPages.addDiscussions(to: UnsentPages.loss(env: env), env: env) { loss in
-            guard let page = env.topViewController else { return change() }
-            LoginAgainViewModel.confirmChangeOfUser(losing: loss, from: page, router: env.router, change: change)
+            isAskingPages = false
+            guard env.sessionOnScreen == account, let page = env.topViewController else { return changeIfStillThere() }
+            LoginAgainViewModel.confirmChangeOfUser(losing: loss, from: page, router: env.router, change: changeIfStillThere)
         }
     }
 

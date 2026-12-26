@@ -127939,22 +127939,22 @@
         }
       }
     },
-    "Do you want to change to %@? The answer in the discussion is not sent." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vill du byta till %@? Svaret i diskussionen är inte skickat."
-          }
-        }
-      }
-    },
     "Do you want to change to %@? The recording is not saved." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vill du byta till %@? Inspelningen är inte sparad."
+          }
+        }
+      }
+    },
+    "Do you want to change to %@? Your answer in the discussion is not sent and can be lost if you change." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du byta till %@? Ditt svar i diskussionen är inte skickat och kan försvinna om du byter."
           }
         }
       }
@@ -368265,16 +368265,6 @@
         }
       }
     },
-    "The answer in the discussion is not sent. Do you want to change user anyway?" : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Svaret i diskussionen är inte skickat. Vill du byta ändå?"
-          }
-        }
-      }
-    },
     "The app needs to restart to use the new language settings. Please relaunch the app." : {
       "localizations" : {
         "ar" : {
@@ -435479,6 +435469,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ditt konto finns kvar. Försök igen, eller kom tillbaka lite senare."
+          }
+        }
+      }
+    },
+    "Your answer in the discussion is not sent. It can be lost if you change user." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditt svar i diskussionen är inte skickat. Det kan försvinna om du byter."
+          }
+        }
+      }
+    },
+    "Your answer in the discussion is not sent. It is lost if you leave." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditt svar i diskussionen är inte skickat. Det försvinner om du lämnar."
           }
         }
       }

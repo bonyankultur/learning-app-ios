@@ -60,6 +60,24 @@ final class LogoutQuestionTests: CoreTestCase {
         XCTAssertEqual(answers, ["cancel", "logout"])
     }
 
+    func test_ask_whenAnAnswerIsWrittenInADiscussion_shouldAskFirst() throws {
+        let discussion = DiscussionPageStub.openInTab(of: window, env: environment)
+
+        // WHEN
+        ask()
+        // THEN
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.message, "You have things that are not sent. They are deleted if you log out.")
+        XCTAssertEqual(answers, [])
+
+        // WHEN the person only reads
+        discussion.webView.answer = false
+        ask()
+        // THEN
+        XCTAssertEqual(answers, ["logout"])
+        XCTAssertEqual(router.viewControllerCalls.count, 1)
+    }
+
     func test_removeSavedAccount_whenWorkWaits_shouldAskFirst() throws {
         try addHandIn()
         let testee = SchoolStartViewModel(loginDelegate: login, env: environment, sessions: [currentSession])

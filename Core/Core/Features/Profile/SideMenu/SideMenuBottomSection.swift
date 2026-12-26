@@ -167,8 +167,11 @@ struct SideMenuBottomSection: View {
     func stopActing() {
         guard let loginDelegate = env.loginDelegate, let session = AppEnvironment.shared.sessionOnScreen else { return }
         guard session.isChildView else { return loginDelegate.stopActing(as: session) }
-        let question = ActAsUserOverlay.leaveQuestion(for: session, loginDelegate: loginDelegate)
-        env.router.show(question, from: controller.value, options: .modal())
+        UnsentPages.addDiscussions(to: .nothing, env: env) { loss in
+            guard AppEnvironment.shared.sessionOnScreen == session else { return }
+            let question = ActAsUserOverlay.leaveQuestion(for: session, losing: loss, loginDelegate: loginDelegate)
+            env.router.show(question, from: controller.value, options: .modal())
+        }
     }
 
     func route(to: String, options: RouteOptions = .push) {

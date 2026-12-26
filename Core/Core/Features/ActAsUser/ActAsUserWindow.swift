@@ -134,6 +134,7 @@ class ActAsUserOverlay: UIView {
     static let roomForButton = gapAboveBar + buttonSize + 20
 
     weak var loginDelegate: LoginDelegate?
+    private var isAskingPages = false
     private let pagesWithRoom = NSHashTable<UIViewController>.weakObjects()
     /// From the lower edge of the screen to the button, as it was when nothing lay over the page.
     private var marginOnRoot: CGFloat?
@@ -262,15 +263,23 @@ class ActAsUserOverlay: UIView {
     }
 
     @objc func stopActing() {
-        guard let viewController = window?.rootViewController?.topMostViewController() else { return }
-        guard let session = AppEnvironment.shared.sessionOnScreen else { return }
-        viewController.present(Self.leaveQuestion(for: session, loginDelegate: loginDelegate), animated: true)
+        guard !isAskingPages, let session = AppEnvironment.shared.sessionOnScreen else { return }
+        isAskingPages = true
+        UnsentPages.addDiscussions(to: .nothing) { [weak self] loss in
+            guard let self else { return }
+            isAskingPages = false
+            guard AppEnvironment.shared.sessionOnScreen == session else { return }
+            let question = Self.leaveQuestion(for: session, losing: loss, loginDelegate: loginDelegate)
+            window?.rootViewController?.topMostViewController()?.present(question, animated: true)
+        }
     }
 
     /// The round button and the menu ask the same.
-    static func leaveQuestion(for session: LoginSession, loginDelegate: LoginDelegate?) -> UIAlertController {
+    /// - parameters:
+    ///   - loss: The web pages of a child's view keep nothing on the phone, so an answer in a discussion is gone for good.
+    static func leaveQuestion(for session: LoginSession, losing loss: UnsentPages.Loss, loginDelegate: LoginDelegate?) -> UIAlertController {
         let title: String
-        let message: String
+        var message: String
         let leaveTitle: String
         if session.isFakeStudent {
             title = String(localized: "Leave Student View", bundle: .core)
@@ -280,6 +289,11 @@ class ActAsUserOverlay: UIView {
             title = session.leaveChildViewTitle
             message = String(localized: "You will return to your own account.", bundle: .core)
             leaveTitle = String(localized: "Leave", bundle: .core)
+        }
+        switch loss {
+        case .nothing: break
+        case .discussion: message = String(localized: "Your answer in the discussion is not sent. It is lost if you leave.", bundle: .core)
+        case .recording, .unknown: message = String(localized: "Anything that you have not sent or saved is lost.", bundle: .core)
         }
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(AlertAction(leaveTitle, style: .default) { [weak loginDelegate] _ in

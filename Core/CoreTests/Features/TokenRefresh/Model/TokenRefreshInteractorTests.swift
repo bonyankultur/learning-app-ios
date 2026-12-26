@@ -308,6 +308,21 @@ class TokenRefreshInteractorTests: CoreTestCase {
         }
     }
 
+    func test_accountLeft_shouldAnswerTheRequestsAndChangeNothingElse() {
+        let loginAgainViewModel = askWithRealQuestion()
+        AppEnvironment.shared.currentSession = expiredSession
+        login.session = otherAccount
+        let sentTokens = failRefresh()
+
+        loginAgainViewModel.mockResultPublisher.send(completion: .failure(.accountLeft))
+        waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() && !sentTokens().isEmpty }
+
+        XCTAssertEqual(sentTokens(), ["oldAccessToken"])
+        XCTAssertEqual(login.userChanged, false)
+        XCTAssertEqual(login.session, otherAccount)
+        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "oldAccessToken oldRefreshToken"])
+    }
+
     func test_mark_shouldStandInTheListAlsoAfterANewStart() {
         _ = askWithRealQuestion()
         AppEnvironment.shared.currentSession = expiredSession
