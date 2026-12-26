@@ -52,6 +52,26 @@ class AddressbookRecipientViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.allRecipient.displayName, "All in some role")
     }
 
+    func test_allRecipient_shouldBeWithoutTheSender() {
+        // WHEN there are others
+        testee = makeViewModel(canSelectAllRecipient: true, senderID: "1")
+        // THEN the sender can still choose their own name
+        XCTAssertEqual(testee.allRecipient.ids, ["2", "3"])
+        XCTAssertEqual(testee.recipients.count, 3)
+
+        // WHEN the sender is the only one
+        recipients = [recipients[0]]
+        testee = makeViewModel(canSelectAllRecipient: true, roleName: "Teachers", senderID: "1")
+        // THEN
+        XCTAssertEqual(testee.allRecipient.ids, [])
+        XCTAssertEqual(testee.isAllRecipientButtonVisible, true)
+
+        // WHEN it is another role, which has no words for that
+        testee = makeViewModel(canSelectAllRecipient: true, roleName: "Course Designers", senderID: "1")
+        // THEN
+        XCTAssertEqual(testee.isAllRecipientButtonVisible, false)
+    }
+
     func test_numberOfPeople_shouldHaveAWordForOne() {
         XCTAssertEqual(String(localized: "\(1) People", bundle: .core), "1 Person")
         XCTAssertEqual(String(localized: "\(7) People", bundle: .core), "7 People")
@@ -78,12 +98,13 @@ class AddressbookRecipientViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.listCount, 3)
     }
 
-    private func makeViewModel(canSelectAllRecipient: Bool, roleName: String = "Students") -> AddressbookRecipientViewModel {
+    private func makeViewModel(canSelectAllRecipient: Bool, roleName: String = "Students", senderID: String? = nil) -> AddressbookRecipientViewModel {
         .init(
             router: environment.router,
             roleName: roleName,
             recipients: recipients.map { Recipient(searchRecipient: $0) },
             canSelectAllRecipient: canSelectAllRecipient,
+            senderID: senderID,
             recipientDidSelect: .init(),
             selectedRecipients: .init([])
         )

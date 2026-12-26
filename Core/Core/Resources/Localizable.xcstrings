@@ -370262,6 +370262,16 @@
         }
       }
     },
+    "The message was not sent. There are no other teachers in the course." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet skickades inte. Det finns inga andra lärare i kursen."
+          }
+        }
+      }
+    },
     "The message was not sent. There are no students in the group right now." : {
       "localizations" : {
         "sv" : {

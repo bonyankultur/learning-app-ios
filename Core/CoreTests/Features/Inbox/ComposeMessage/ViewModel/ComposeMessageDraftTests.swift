@@ -1030,6 +1030,51 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
     }
 
+    // MARK: - No other teacher
+
+    func test_send_whenThereIsNoOtherTeacher_shouldSayItAndSendNothing() {
+        write()
+        let allTeachers = Recipient(ids: [], name: "All Teachers", avatarURL: nil)
+        testee.selectedRecipients.send([allTeachers])
+        XCTAssertEqual(testee.sendButtonActive, true)
+        XCTAssertNil(testee.nobodyText)
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isSending, false)
+        XCTAssertEqual(testee.nobodyText, "The message was not sent. There are no other teachers in the course.")
+        XCTAssertEqual(testee.bodyText, testData.text)
+
+        // WHEN somebody else gets it too
+        testee.selectedRecipients.send([allTeachers, testData.recipient])
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertNil(testee.nobodyText)
+        XCTAssertEqual(interactor.parameters?.recipientIDs, testData.recipient.ids)
+    }
+
+    func test_pillDetail_whenThereIsNoOtherTeacher_shouldNotSpeakOfStudents() {
+        openPageOfTeacherWithTwoFamilies()
+        let allTeachers = Recipient(ids: [], name: "All Teachers", avatarURL: nil)
+
+        testee.selectedRecipients.send([allTeachers, testData.recipient])
+
+        XCTAssertEqual(testee.families.state, .ready)
+        XCTAssertNil(testee.pillDetail(for: allTeachers))
+        XCTAssertEqual(testee.families.pillText(for: allTeachers), "All Teachers")
+    }
+
+    func test_send_whenThePersonChoosesTheirOwnName_shouldSendIt() {
+        write()
+        testee.selectedRecipients.send([Recipient(id: currentSession.userID, name: "own name", avatarURL: nil)])
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.parameters?.recipientIDs, [currentSession.userID])
+    }
+
     // MARK: - Who gets it
 
     func test_openList_shouldReadTheGroupAgain() {
