@@ -216,13 +216,17 @@ public class Store<U: UseCase>: NSObject, NSFetchedResultsControllerDelegate, Ob
         allObjectsSubject.send(all)
     }
 
+    /// - parameters:
+    ///   - condition: Called with each answer. If a page fails, also a later one, it is called with nil, so that a list can stop its ring.
     @discardableResult
     public func exhaust(force: Bool = true,
                         while condition: @escaping (U.Response?) -> Bool = { _ in true }
     ) -> Self {
         refresh(force: force) { [weak self] response in
             if let response = response, condition(response) {
-                self?.exhaustNext(while: condition)
+                self?.exhaustNext(while: condition) { [weak self] in
+                    if self?.error != nil { _ = condition(nil) }
+                }
             } else {
                 _ = condition(nil)
             }
