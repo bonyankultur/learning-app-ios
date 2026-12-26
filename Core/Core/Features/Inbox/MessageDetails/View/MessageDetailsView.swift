@@ -223,9 +223,9 @@ public struct MessageDetailsView: View {
                             moreDidTap: {}
                         )
                     }
-                    // Where the other messages have "Reply". The button over all of it takes the tap.
-                    if answer.canOpen {
-                        Text("Retry", bundle: .core)
+                    // The button over all of it takes the tap.
+                    if let linkText = answer.linkText {
+                        Text(linkText)
                             .font(.regular16)
                             .foregroundStyle(Color(Brand.shared.linkColor))
                             .accessibilityHidden(true)
@@ -242,7 +242,7 @@ public struct MessageDetailsView: View {
                         Color.clear
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel([answer.state.title, String(localized: "Retry", bundle: .core)].joined(separator: ", "))
+                    .accessibilityLabel([answer.state.title, answer.linkText].compactMap { $0 }.joined(separator: ", "))
                     .accessibilityIdentifier("MessageDetails.openAnswer")
                 }
             }

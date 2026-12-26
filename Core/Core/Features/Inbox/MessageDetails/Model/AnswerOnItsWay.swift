@@ -30,6 +30,13 @@ struct AnswerOnItsWay: Identifiable, Equatable {
     /// The page of the draft has the way to go on. While the message can still arrive, there is nothing to do.
     var canOpen: Bool { state != .waiting }
 
+    /// What stands under it, where the other messages have "Reply".
+    var linkText: String? {
+        guard canOpen else { return nil }
+        // Perhaps it has arrived, and a new try would send it a second time. So the page comes first.
+        return state == .maybeSent ? String(localized: "Open", bundle: .core) : String(localized: "Retry", bundle: .core)
+    }
+
     /// - returns: Nil for a draft that the person has not sent, and for anything but an answer in this conversation.
     init?(draft: MessageDraft, conversationID: String) {
         // A forwarded message knows its old conversation too, but it goes to another one.

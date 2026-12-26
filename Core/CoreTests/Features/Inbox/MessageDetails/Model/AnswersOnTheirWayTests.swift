@@ -90,6 +90,7 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         // THEN
         XCTAssertEqual(testee.rows.value.first?.state, .waiting)
         XCTAssertEqual(testee.rows.value.first?.canOpen, false)
+        XCTAssertEqual(testee.rows.value.first?.linkText, nil)
 
         // WHEN it is no longer expected
         try save("1", secondsAgo: 601)
@@ -97,6 +98,7 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         // THEN
         XCTAssertEqual(testee.rows.value.first?.state, .maybeSent)
         XCTAssertEqual(testee.rows.value.first?.canOpen, true)
+        XCTAssertEqual(testee.rows.value.first?.linkText, "Open")
 
         // WHEN the server has said no
         try save("1", isRefused: true)
@@ -104,6 +106,7 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         // THEN
         XCTAssertEqual(testee.rows.value.first?.state, .notSent)
         XCTAssertEqual(testee.rows.value.first?.canOpen, true)
+        XCTAssertEqual(testee.rows.value.first?.linkText, "Retry")
         XCTAssertEqual(testee.rows.value.first?.text, testData.text)
     }
 
