@@ -61,7 +61,7 @@ extension View {
 
     /// Put it on all that a `.sheet` shows, if nothing is lost when the sheet closes. The page around a sheet belongs to the system, so
     /// that page can not say it.
-    func losesNothingWhenClosed() -> some View {
+    public func losesNothingWhenClosed() -> some View {
         background(LosesNothingMark().accessibilityHidden(true))
     }
 }

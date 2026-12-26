@@ -23,6 +23,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
 
     @StateObject private var viewModel: AttendanceViewModel
     @State private var isCalendarVisible = false
+    @State private var isCallHomeVisible = false
     @Environment(\.appEnvironment) private var env
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Not used in the body: it draws the texts again when the text size changes.
@@ -42,7 +43,10 @@ struct AttendanceScreen: View, ScreenViewTrackable {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) { groupMenu }
-                ToolbarItem(placement: .topBarTrailing) { calendarButton }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    calendarButton
+                    callHomeButton
+                }
             }
             .snackBar(viewModel: viewModel.snackBarViewModel)
             .onAppear {
@@ -237,6 +241,19 @@ struct AttendanceScreen: View, ScreenViewTrackable {
         }
     }
 
+    /// Always active, also when the list has not come: the sheet then shows the way to the reception.
+    private var callHomeButton: some View {
+        Button {
+            isCallHomeVisible = true
+        } label: {
+            Image(systemName: "phone")
+                .foregroundStyle(Color.textDarkest)
+        }
+        .accessibilityLabel(Text("Call Home", bundle: .teacher))
+        .identifier("Attendance.callHomeButton")
+        .sheet(isPresented: $isCallHomeVisible) { CallHomeScreen(viewModel: viewModel) }
+    }
+
     private var chosenDate: Binding<Date> {
         Binding(
             get: { viewModel.date },
@@ -248,13 +265,17 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     }
 }
 
-private struct MainButtonStyle: ButtonStyle {
+struct MainButtonStyle: ButtonStyle {
+    /// For the second way on a page.
+    var isPale = false
+    var height: CGFloat = 50
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.bold16)
-            .foregroundStyle(Color(Brand.shared.buttonPrimaryText))
-            .frame(minHeight: 50)
-            .background(Color(Brand.shared.buttonPrimaryBackground), in: Capsule())
+            .foregroundStyle(Color(isPale ? Brand.shared.linkColor : Brand.shared.buttonPrimaryText))
+            .frame(minHeight: height)
+            .background(Color(Brand.shared.buttonPrimaryBackground).opacity(isPale ? 0.12 : 1), in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }

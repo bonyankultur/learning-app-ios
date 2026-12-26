@@ -246,6 +246,7 @@ extension TelemetryScrubber {
         case attendanceRight = "attendance right"
         case attendanceMark = "attendance mark"
         case attendanceRest = "attendance rest"
+        case attendanceContacts = "attendance contacts"
         /// The way into the attendance tool: Canvas gives the address of the server and a link, its page has a form, and the
         /// tool takes the form.
         case attendanceAddress = "attendance address"
@@ -358,7 +359,7 @@ extension TelemetryScrubber {
         AudioPlayerViewController AudioRecorderViewController CalendarEventDetailsScreen \
         CalendarEventDetailsViewController CalendarToDoDetailsScreen ComposeMessageViewModel \
         ConferenceListViewController CoreWebViewContentErrorView CourseDetailsViewController \
-        CourseInvitationCardView CourseListViewController \
+        EmergencyContactsViewModel CourseInvitationCardView CourseListViewController \
         CourseNavigationViewController CustomizeCourseView DashboardViewController DiscussionDetailsViewController \
         DiscussionListViewController DiscussionReplyViewController EditCalendarEventScreen EditCalendarToDoScreen \
         FileDetailsViewController FileEditorView FileListViewController FilePickerViewController \

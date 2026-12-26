@@ -191,6 +191,10 @@ func report(_ text: String = "", requests: [String] = log.requests, pages: [Stri
     FaultReport(text: text, picture: nil, personName: "Test Pupil", facts: ["App: 1"], requests: requests, pages: pages).message
 }
 
+// Nobody may read whose family somebody has called, not even from the school's own server.
+send("https://school.test:8443/courses/42/students/4711/emergency_contacts")
+expect(log.requests.joined(), "")
+
 send("https://school.test:8443/api/v1/courses/12/files/secret-homework.pdf?access_token=secret-token&page=2#secret-place", status: 404)
 expect("\(log.requests.count)", "1")
 expect(log.requests[0].contains(" PUT /api/v1/courses/12/files/{name} 404, ") ? "yes" : log.requests[0], "yes")

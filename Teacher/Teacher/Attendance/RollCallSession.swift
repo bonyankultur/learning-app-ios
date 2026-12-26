@@ -99,8 +99,22 @@ final class RollCallSession {
     func fetchGroups(completed: @escaping (Result<[AttendanceGroup], RollCallError>) -> Void) {
         send(path: "/courses/\(context.id)/sections") { [self] result in
             let groups: Result<[AttendanceGroup], RollCallError> = result.decoded(by: decoder)
-            if case .success(let groups) = groups { knownGroups = groups }
+            if case .success(let groups) = groups {
+                knownGroups = groups
+                if env.currentSession?.uniqueID == personID {
+                    env.userDefaults?.receptionPhone = groups.compactMap(\.receptionPhone).first
+                }
+            }
             completed(groups)
+        }
+    }
+
+    /// The people to call when something has happened to a pupil. The server writes down who has asked, so ask only for one pupil, and only
+    /// when the teacher wants to see them. Nothing of the answer stays on the phone.
+    func fetchEmergencyContacts(studentID: String, completed: @escaping (Result<[EmergencyContact], RollCallError>) -> Void) {
+        send(path: "/courses/\(context.id)/students/\(studentID)/emergency_contacts") { [decoder] result in
+            let answer: Result<EmergencyContact.Answer, RollCallError> = result.decoded(by: decoder)
+            completed(answer.map { $0.contacts.sorted { $0.order < $1.order } })
         }
     }
 
@@ -261,6 +275,8 @@ final class RollCallSession {
                     return finishOpening(.failure(.failed))
                 }
                 let config = URLSessionConfiguration.ephemeral
+                // Not even in the memory: an answer can have the phone numbers of a family.
+                config.urlCache = nil
                 config.httpAdditionalHeaders = [ "X-CSRF-Token": code ]
                 for cookie in browser.urlSession.configuration.httpCookieStorage?.cookies ?? [] {
                     config.httpCookieStorage?.setCookie(cookie)

@@ -70,7 +70,7 @@ enum TestMenuPicture {
         guard let root = window.rootViewController, !(root is LoginNavigationController) else { return false }
         let pages = root.withPresentedPages.flatMap(\.withPagesInside)
         guard !pages.contains(where: { $0 is LoginWebViewController || $0 is SFSafariViewController }) else { return false }
-        return !window.visibleViews.contains { ($0 as? UITextInputTraits)?.isSecureTextEntry == true }
+        return !window.visibleViews.contains { ($0 as? UITextInputTraits)?.isSecureTextEntry == true || $0 is PrivatePageMarkView }
     }
 }
 

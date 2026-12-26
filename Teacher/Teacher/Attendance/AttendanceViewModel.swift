@@ -51,9 +51,28 @@ final class AttendanceViewModel: ObservableObject {
     var hasUnmarked: Bool { rows.contains { $0.mark.attendance == nil } }
     var isToday: Bool { Calendar.current.isDate(date, inSameDayAs: Clock.now) }
 
+    private var groupName: String? { groups.count > 1 ? group?.name : nil }
+
+    // MARK: - Call home
+
+    var classAndGroup: String { [className, groupName].compactMap { $0 }.joined(separator: " · ") }
+    var receptionPhone: PhoneNumber? { session.env.userDefaults?.receptionPhone.map { PhoneNumber($0) } }
+
+    /// Nil if the list is there, or on its way.
+    var callHomeProblem: CallHomeProblem? {
+        switch state {
+        case .loading, .data: nil
+        case .empty: .noPupils
+        case .failed, .refused: isOffline() ? .offline : .failed
+        }
+    }
+
+    func makeContacts(of pupil: CallHomePupil) -> EmergencyContactsViewModel {
+        EmergencyContactsViewModel(pupil: pupil, session: session, isOffline: isOffline)
+    }
+
     /// The group only if there is a choice, and the day only if it is not today.
     var subtitle: String {
-        let groupName = groups.count > 1 ? group?.name : nil
         let day = isToday ? nil : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         return [groupName, day].compactMap { $0 }.joined(separator: " · ")
     }
@@ -62,6 +81,7 @@ final class AttendanceViewModel: ObservableObject {
 
     private let session: RollCallSession
     private let haptics: AttendanceHaptics
+    private let isOffline: () -> Bool
     /// The screen can stay open over night. It then goes on to the new day, but not away from a day that the teacher chose.
     private var followsToday = true
     private var loadCount = 0
@@ -72,9 +92,14 @@ final class AttendanceViewModel: ObservableObject {
         self?.update()
     }
 
-    init(session: RollCallSession, haptics: AttendanceHaptics = AttendanceHapticsLive()) {
+    init(
+        session: RollCallSession,
+        haptics: AttendanceHaptics = AttendanceHapticsLive(),
+        isOffline: @escaping () -> Bool = { OfflineModeAssembly.make().isNetworkOffline() }
+    ) {
         self.session = session
         self.haptics = haptics
+        self.isOffline = isOffline
     }
 
     // MARK: - Inputs
