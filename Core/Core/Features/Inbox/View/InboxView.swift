@@ -231,11 +231,11 @@ public struct InboxView: View, ScreenViewTrackable {
                 : Text("Mark as unread", bundle: .core)
             } icon: {
                 (isMarkAsReadAction ? Image.markReadLine : Image.nextUnreadLine)
-                    .foregroundColor(.textLightest)
+                    .foregroundColor(.textLightest.variantForLightMode)
             }
             .labelStyle(.iconOnly)
         }
-        .tint(.backgroundInfo)
+        .tint(.brandPrimaryGround)
     }
 
     private var loadingIndicator: some View {

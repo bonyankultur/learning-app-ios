@@ -292,7 +292,7 @@ extension DiscussionListViewController: UITableViewDataSource, UITableViewDelega
             action = UIContextualAction(style: .normal, title: title) { [weak self] (_, _, handler) in
                 self?.togglePinned(at: indexPath, completionHandler: handler)
             }
-            action.backgroundColor = .backgroundInfo
+            action.backgroundColor = Brand.shared.primaryGround
             actions.append(action)
         }
         guard !actions.isEmpty else { return nil }

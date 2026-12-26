@@ -40,7 +40,7 @@ class SubmissionCommentTextCell: UITableViewCell {
         self.comment = comment
         commentLabel?.setText(comment.comment, lineHeight: .body)
         if isOwn {
-            chatBubbleView?.tintColor = .ownCommentBubble
+            chatBubbleView?.tintColor = Brand.shared.primaryGround
             commentLabel?.textColor = .white
         }
 
@@ -87,18 +87,5 @@ class SubmissionCommentTextCell: UITableViewCell {
     @objc func tapAttachment(sender: UIButton) {
         guard let attachments = comment?.attachments.flatMap(Array.init) else { return }
         onTapAttachment?(attachments[sender.tag])
-    }
-}
-
-extension UIColor {
-
-    /// The colour of the school, but always dark enough for white text. The one for dark mode is lighter, because it is made for text on a dark
-    /// page.
-    static var ownCommentBubble: UIColor {
-        let color = Brand.shared.primary
-        return .getColor(
-            dark: color.variantForDarkMode.darkenToEnsureContrast(against: .white).variantForDarkMode,
-            light: color.variantForLightMode.darkenToEnsureContrast(against: .white).variantForLightMode
-        )
     }
 }
