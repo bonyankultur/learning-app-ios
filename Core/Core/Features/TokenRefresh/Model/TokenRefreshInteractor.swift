@@ -130,6 +130,11 @@ class TokenRefreshInteractor {
                     case LoginAgainInteractor.LoginError.canceledByUser, LoginAgainInteractor.LoginError.loggedInWithDifferentUser:
                         uself.cancelWaitingRequests()
                         uself.logoutUser(oldSession: oldLoginSession)
+                    case LoginAgainInteractor.LoginError.changedUser:
+                        // The requests go out once more with the old token of this account, so that each caller gets the refusal. What
+                        // the person has not sent stays, and it knows that only the login was missing.
+                        uself.isLoginRefused = true
+                        uself.changeUserAfterWaitingRequests()
                     default:
                         uself.isLoginRefused = error.isExpiredRefreshTokenError
                         uself.releaseWaitingRequests()
@@ -166,8 +171,24 @@ class TokenRefreshInteractor {
         }
     }
 
-    private func releaseWaitingRequests() {
+    /// The start page takes the place of `api`, and requests that wait would go away with it, without an answer to their callers.
+    private func changeUserAfterWaitingRequests() {
+        releaseWaitingRequests { [api, mainThread] in
+            mainThread.schedule {
+                withExtendedLifetime(api) {
+                    AppEnvironment.shared.loginDelegate?.changeUser()
+                }
+            }
+        }
+    }
+
+    /// - parameters:
+    ///   - completion: Called when all of them have gone out. Their answers come later.
+    private func releaseWaitingRequests(completion: (() -> Void)? = nil) {
         waitingRequestsQueue.isSuspended = false
+        if let completion {
+            waitingRequestsQueue.addBarrierBlock(completion)
+        }
         waitingRequestsQueue.addOperation { [weak waitingRequestsQueue] in
             waitingRequestsQueue?.isSuspended = true
         }

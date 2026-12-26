@@ -21,10 +21,14 @@ import UIKit
 
 class LoginAgainViewModel {
 
+    /// - parameters:
+    ///   - canChangeUser: The phone has the account of another person too. Without a way to it, that person would stand before a login that
+    ///     only the owner knows.
     func askUserToLogin(
         host: String,
         owner: String,
         wrongPerson: String?,
+        canChangeUser: Bool,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
@@ -34,12 +38,24 @@ class LoginAgainViewModel {
                 Self.showSessionExpiredDialog(
                     owner: owner,
                     wrongPerson: wrongPerson,
+                    canChangeUser: canChangeUser,
                     rootViewController: rootViewController,
                     router: router
                 )
             }
             .flatMap {
                 Self.showLoginWebViewController(host: host, owner: owner, rootViewController: rootViewController, router: router)
+            }
+            .catch { [self] error -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> in
+                guard error == .wentBack else { return Fail(error: error).eraseToAnyPublisher() }
+                return askUserToLogin(
+                    host: host,
+                    owner: owner,
+                    wrongPerson: wrongPerson,
+                    canChangeUser: canChangeUser,
+                    rootViewController: rootViewController,
+                    router: router
+                )
             }
             .eraseToAnyPublisher()
     }
@@ -52,6 +68,7 @@ class LoginAgainViewModel {
     internal static func showSessionExpiredDialog(
         owner: String,
         wrongPerson: String?,
+        canChangeUser: Bool = false,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<Void, LoginAgainInteractor.LoginError> {
@@ -68,6 +85,11 @@ class LoginAgainViewModel {
                 alert.addAction(logIn)
                 // The main way, so iOS fills it with the colour of the school, see `updateTintAppearance`.
                 alert.preferredAction = logIn
+                if canChangeUser {
+                    alert.addAction(AlertAction(String(localized: "Change User", bundle: .core), style: .default) { _ in
+                        promise(.failure(.changedUser))
+                    })
+                }
                 if let wrongPerson {
                     // Without the right login, the account of the owner leaves the phone.
                     alert.addAction(AlertAction(logoutTitle(owner: owner, wrongPerson: wrongPerson), style: .destructive) { _ in
@@ -168,6 +190,15 @@ class LoginAgainViewModel {
             )
             showAsText(cancelButton)
             controller.navigationItem.rightBarButtonItem = cancelButton
+            controller.navigationItem.leftBarButtonItem = UIBarButtonItemWithCompletion(
+                title: String(localized: "Cancel", bundle: .core),
+                style: .plain,
+                actionHandler: { [unowned controller] in
+                    router.dismiss(controller) {
+                        promise(.failure(.wentBack))
+                    }
+                }
+            )
 
             router.show(
                 controller,

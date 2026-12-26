@@ -172,6 +172,36 @@ class LoginAgainInteractorTests: CoreTestCase {
         XCTAssertEqual(result, .success(owner))
     }
 
+    // MARK: - Another person on the same phone
+
+    func test_login_shouldOfferToChangeTheUserOnlyIfThereIsAnother() throws {
+        let owner = LoginSession.mock(userID: "id 1")
+        api.loginSession = owner
+        AppEnvironment.shared.currentSession = owner
+        let ask = { [self] in
+            try testee.loginAgainOnExpiredRefreshToken(
+                tokenRefreshError: AccessTokenRefreshInteractor.TokenError.expiredRefreshToken,
+                api: api
+            )
+            .sink(receiveCompletion: { _ in }, receiveValue: { _ in })
+            .store(in: &subscriptions)
+        }
+        LoginSession.clearAll()
+        LoginSession.add(owner)
+
+        // WHEN there is one account, and a child's view of it
+        LoginSession.add(owner.childView(of: .make(id: "42")))
+        try ask()
+        // THEN
+        XCTAssertEqual(mockLoginAgainViewModel.receivedCanChangeUser, false)
+
+        // WHEN there is another one
+        LoginSession.add(.mock(userID: "id 2"))
+        try ask()
+        // THEN
+        XCTAssertEqual(mockLoginAgainViewModel.receivedCanChangeUser, true)
+    }
+
     // MARK: - Account in the background
 
     func test_login_whenSomeoneElseIsOnTheScreen_shouldNotAsk() {
@@ -294,17 +324,20 @@ class LoginAgainViewModelMock: LoginAgainViewModel {
     var receivedRootViewController: UIViewController?
     var receivedOwner: String?
     var receivedWrongPerson: String?
+    var receivedCanChangeUser: Bool?
 
     override func askUserToLogin(
         host: String,
         owner: String,
         wrongPerson: String?,
+        canChangeUser: Bool,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
         receivedRootViewController = rootViewController
         receivedOwner = owner
         receivedWrongPerson = wrongPerson
+        receivedCanChangeUser = canChangeUser
         return mockResultPublisher.first().eraseToAnyPublisher()
     }
 }

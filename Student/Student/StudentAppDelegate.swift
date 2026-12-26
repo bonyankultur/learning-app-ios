@@ -372,6 +372,8 @@ extension StudentAppDelegate {
     }
 
     private func showErrorAlert(error: Error, session: LoginSession) {
+        // The person has left this account since, for example at the question to log in again. The next one must not see its error.
+        guard environment.sessionOnScreen == session else { return }
         if case LoginError.childViewRefused = error {
             SchoolTelemetry.loginFailed(.setup, reason: .refused)
             ChildAccessCheck.shared.verify(session, mustLeave: true)
@@ -750,6 +752,8 @@ extension StudentAppDelegate: LoginDelegate {
         }
         prepareForNextPerson()
         guard let window, window.isShowingLoginStartViewController == false else { return }
+        // The question to log in again can stand over an open page.
+        window.rootViewController?.dismiss(animated: false)
         analyticsHandler.endTracking()
         LoginViewModel().showLoginView(on: window, loginDelegate: self, app: .student)
     }
