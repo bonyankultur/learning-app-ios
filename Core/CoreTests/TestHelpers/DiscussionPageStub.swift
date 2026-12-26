@@ -40,6 +40,18 @@ enum DiscussionPageStub {
         }
     }
 
+    /// The web page is not in the view of SwiftUI: that gives a warning, and at the first one XCTest stops the main thread for six seconds.
+    private final class Page: CoreHostingController<EmbeddedWebPageContainerScreen> {
+        let webView = WebView()
+        private lazy var pageView: UIView = {
+            let view = UIView()
+            view.addSubview(webView)
+            return view
+        }()
+
+        override var viewIfLoaded: UIView? { pageView }
+    }
+
     /// The person writes there an answer, and then looks at another tab.
     static func openInTab(of window: UIWindow, env: AppEnvironment, isSlow: Bool = false) -> (tabs: UIViewController, webView: WebView) {
         let discussion = make(env: env)
@@ -52,14 +64,12 @@ enum DiscussionPageStub {
     }
 
     static func make(env: AppEnvironment) -> (page: UIViewController, webView: WebView) {
-        let page = DiscussionsAssembly.makeDiscussionEditViewController(
+        let viewModel = EmbeddedWebPageContainerViewModel(
             context: .group("42"),
-            topicID: "7",
-            isAnnouncement: false,
-            environment: env
+            webPageModel: DiscussionEditWebViewModel(discussionId: "7", isAnnouncement: false),
+            env: env
         )
-        let webView = WebView()
-        page.view.addSubview(webView)
-        return (page, webView)
+        let page = Page(EmbeddedWebPageContainerScreen(viewModel: viewModel, isPullToRefreshEnabled: false), env: env)
+        return (page, page.webView)
     }
 }

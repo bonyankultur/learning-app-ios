@@ -19,6 +19,9 @@
 import Foundation
 import XCTest
 
+/// - parameters:
+///   - timeout: Only the time in which the main thread was free to work counts. One turn of it can take seconds on a busy Mac, for example when
+///     XCTest looks up the code of a first warning. All that waits for the main thread gets its turn only after that.
 public func waitUntil(
     _ timeout: TimeInterval = 10,
     shouldFail: Bool = false,
@@ -27,14 +30,17 @@ public func waitUntil(
     failureMessage: @autoclosure () -> String = "waitUntil timed out",
     predicate: () -> Bool
 ) {
-    let deadline = Date().addingTimeInterval(timeout)
+    let turn: TimeInterval = 0.1
+    var timeLeft = timeout
     while !predicate() {
-        if Date() > deadline {
+        if timeLeft <= 0 {
             if shouldFail {
                 XCTFail(failureMessage(), file: (file), line: line)
             }
             break
         }
-        RunLoop.current.run(until: Date() + 0.1)
+        let start = Date()
+        RunLoop.current.run(until: start + turn)
+        timeLeft -= min(Date().timeIntervalSince(start), turn)
     }
 }
