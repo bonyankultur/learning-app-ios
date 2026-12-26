@@ -151,6 +151,12 @@ struct SubmissionCommentListCell: View {
                 .accessibilityLabel(viewModel.accessibilityLabelForCommentAttachment(file))
                 .accessibilityHint(Text("Double tap to view file", bundle: .core))
             }
+            ForEach(Array(viewModel.namesOfFilesOnTheirWay.enumerated()), id: \.offset) { _, name in
+                Text(name)
+                    .font(.medium14)
+                    .foregroundStyle(Color.textDark)
+                    .padding(.top, Size.attachmentSpacing)
+            }
         case .audio(let url):
             AudioPlayer(url: url)
                 .identifier("SubmissionComments.audioCell.\(viewModel.id)")

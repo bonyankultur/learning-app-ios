@@ -88,6 +88,8 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
         userSettingsStore = ReactiveStore(
             useCase: GetUserSettings(userID: "self")
         )
+
+        SubmissionComment.removeLeftOver(in: env.database)
     }
 
     // MARK: - Get methods

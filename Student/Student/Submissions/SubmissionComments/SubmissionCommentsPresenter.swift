@@ -70,6 +70,7 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
     }
 
     func viewIsReady() {
+        SubmissionComment.removeLeftOver(in: env.database)
         assignment.refresh()
         featuresStore.refresh()
         commentsStore.refresh()

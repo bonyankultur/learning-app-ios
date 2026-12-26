@@ -20,6 +20,8 @@ import Foundation
 
 extension SubmissionComment {
     public var accessibilityLabelForHeader: String {
+        if isOnItsWay { return [createdAtLocalizedString, comment].joined(separator: ", ") }
+
         if let attempt {
             let attemptString = String.format(attemptNumber: attempt)
             let submissionInfo = String.localizedStringWithFormat(

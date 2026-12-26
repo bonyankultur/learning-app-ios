@@ -339,7 +339,8 @@ extension SubmissionCommentsViewController: UITableViewDataSource, UITableViewDe
 
         let reuseID = isFromAuthor ? "myComment" : "theirComment"
         let cell: SubmissionCommentTextCell = tableView.dequeue(withID: reuseID, for: indexPath)
-        cell.update(comment: comment, isOwn: isFromAuthor)
+        let fileNames = env.uploadManager.namesOfFiles(ofCommentOnItsWay: comment)
+        cell.update(comment: comment, isOwn: isFromAuthor, namesOfFilesOnTheirWay: fileNames)
         cell.onTapAttachment = { [weak self] file in
             guard let self = self else { return }
             self.presenter?.showAttachment(file, from: self)
