@@ -78,7 +78,7 @@ public class ContextCardViewModel: ObservableObject {
     }
 
     /// What the page says when it has nothing to show.
-    var loadFailure: LoadFailure { LoadFailure(user.error ?? course.error) }
+    var loadFailure: LoadFailure { LoadFailure(user.error ?? course.error ?? gradingPeriods.error) }
 
     public func reload() {
         pending = true

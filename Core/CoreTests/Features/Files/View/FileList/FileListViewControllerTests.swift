@@ -159,6 +159,64 @@ class FileListViewControllerTests: CoreTestCase {
         XCTAssertNil(controller.tableView.indexPathForSelectedRow)
     }
 
+    // MARK: - Search
+
+    func test_search_whenItIsTakenBack_shouldShowTheFilesWithoutWhatTheSearchHasLeft() {
+        openFolder()
+        let request = api.mock(GetFilesRequest(context: .currentUser, searchTerm: "some name"), value: [])
+        request.suspend()
+
+        // WHEN it is taken back before the answer
+        type("some name")
+        XCTAssertEqual(controller.loadingView.isHidden, false)
+        type("")
+        // THEN
+        XCTAssertEqual(controller.loadingView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 2), 2)
+
+        // WHEN it had no result
+        request.resume()
+        type("some name")
+        waitUntil(5, shouldFail: true) { controller.emptyView.isHidden == false }
+        type("")
+        // THEN
+        XCTAssertEqual(controller.emptyView.isHidden, true)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 2), 2)
+    }
+
+    func test_search_whenTheFolderCouldNotBeUpdated_shouldNotSaySoUnderTheResults() throws {
+        openFolder()
+        api.mock(GetFilesRequest(context: Context(.folder, id: "2")), error: URLError(.timedOut))
+        api.mock(GetFoldersRequest(context: Context(.folder, id: "2")), error: URLError(.timedOut))
+        controller.refresh()
+        waitUntil(5, shouldFail: true) { isNotUpdatedLineShown }
+        api.mock(GetFilesRequest(context: .currentUser, searchTerm: "some name"), value: [.make()])
+
+        // WHEN
+        type("some name")
+        // THEN
+        XCTAssertEqual(isNotUpdatedLineShown, false)
+
+        // WHEN the files are there again
+        type("")
+        // THEN
+        XCTAssertEqual(isNotUpdatedLineShown, true)
+    }
+
+    private var isNotUpdatedLineShown: Bool { controller.view.subviews.contains { $0 is NotUpdatedLine } }
+
+    private func openFolder() {
+        controller.view.layoutIfNeeded()
+        controller.viewWillAppear(false)
+        waitUntil(5, shouldFail: true) { controller.tableView.numberOfRows(inSection: 2) == 2 }
+    }
+
+    private func type(_ text: String) {
+        controller.searchBar.text = text
+        controller.searchBar.delegate?.searchBar?(controller.searchBar, textDidChange: text)
+    }
+
     func testCourseContext() {
         api.mock(GetCourse(courseID: "1"), value: .make())
         controller = FileListViewController.create(env: environment, context: .course("1"))

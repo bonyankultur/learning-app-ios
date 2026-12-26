@@ -331,7 +331,14 @@ extension FileListViewController: UISearchBarDelegate {
 
     func search() {
         results = []
-        guard let searchTerm = searchTerm else { return tableView.reloadData() }
+        // It is about the folder and not about the results.
+        showNotUpdatedLine(false, under: tableView)
+        guard let searchTerm = searchTerm else {
+            // The search can have left its ring, "No Results" or an error over the files.
+            emptyView.isHidden = true
+            tableView.reloadData()
+            return items == nil ? updateFolder() : update()
+        }
         loadingView.isHidden = false
         emptyView.isHidden = true
         errorView.isHidden = true
