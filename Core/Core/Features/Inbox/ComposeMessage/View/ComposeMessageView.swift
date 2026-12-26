@@ -688,6 +688,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         .foregroundColor(.textDarkest)
                         .frame(width: 24, height: 24)
                         .padding(.horizontal, defaultHorizontalPaddingValue)
+                        // Nobody can press it then. If the text is always fixed, the whole part is dim already.
+                        .opacity(model.isReadOnly && !model.isMessageDisabled ? RecipientPillView.dimmedOpacity : 1)
                 }
                 .accessibility(label: Text("Add attachment", bundle: .core))
                 .accessibilityIdentifier("ComposeMessage.attachment")

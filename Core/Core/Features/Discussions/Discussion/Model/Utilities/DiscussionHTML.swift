@@ -605,9 +605,9 @@ public enum DiscussionHTML {
     }
     .\(Styles.read),
     .\(Styles.unread) {
-        background: \(Styles.color(.backgroundInfo, style: .dark));
+        background: \(Styles.color(\.primary, style: .dark));
         border-radius: 3px;
-        color: \(Styles.color(.backgroundInfo, style: .dark));
+        color: \(Styles.color(\.primary, style: .dark));
         height: 6px;
         -webkit-margin-start: -8px;
         overflow: hidden;
@@ -829,9 +829,9 @@ public enum DiscussionHTML {
     }
     .\(Styles.read),
     .\(Styles.unread) {
-        background: \(Styles.color(.backgroundInfo));
+        background: \(Styles.color(\.primary));
         border-radius: 3px;
-        color: \(Styles.color(.backgroundInfo));
+        color: \(Styles.color(\.primary));
         height: 6px;
         -webkit-margin-start: -8px;
         overflow: hidden;
