@@ -363,6 +363,31 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(notification?.routeURL?.absoluteString, "/courses/1/assignments/2")
     }
 
+    func test_complete_whenTheTeacherHasChangedTheKindsOfFiles_shouldAskForThemAndSayWhy() throws {
+        let file = try makeUploadedFile(of: currentSession)
+        file.localFileURL = URL(fileURLWithPath: "/some name.txt")
+        try context.save()
+        Assignment.make(from: .make(allowed_extensions: ["txt"], id: "2"), in: databaseClient)
+        let error = NSError.instructureError("some text of the server", code: HttpError.badRequest)
+        let request = GetAssignment(courseID: "1", assignmentID: "2", include: [.submission])
+
+        // WHEN the assignment still takes it
+        api.mock(request, value: .make(allowed_extensions: ["txt"], id: "2"))
+        manager.complete(file: file, error: error, step: .uploadAddress)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(KeptReason(uploadError: file.uploadError), nil)
+
+        // WHEN it does not
+        api.mock(request, value: .make(allowed_extensions: ["pdf"], id: "2"))
+        manager.complete(file: file, error: error, step: .uploadAddress)
+        // THEN
+        waitUntil(5, shouldFail: true) {
+            context.refresh(file, mergeChanges: true)
+            return KeptReason(uploadError: file.uploadError) == .wrongKindOfFile
+        }
+    }
+
     func testReasonShouldComeFromTheNumberOfTheFaultAndTheAssignment() throws {
         let file = try makeUploadedFile(of: currentSession)
         file.localFileURL = URL(fileURLWithPath: "/some name.TXT")

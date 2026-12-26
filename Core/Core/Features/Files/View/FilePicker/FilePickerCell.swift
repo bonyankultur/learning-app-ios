@@ -36,6 +36,8 @@ class FilePickerCell: UITableViewCell {
     var allowedExtensions: [String] = []
     /// Set it before the file. Nil for files that are not a failed hand-in.
     var failedHandIn: FailedHandIn?
+    /// Set it before the file. Nil if the assignment takes the file.
+    var wrongKindText: String?
 
     var file: File? {
         didSet {
@@ -45,7 +47,9 @@ class FilePickerCell: UITableViewCell {
                 removeButton.accessibilityLabel = String.localizedStringWithFormat(String(localized: "Remove %@", bundle: .core), filename)
             }
             removeButton.isHidden = file?.isUploading == true
-            if let file, let failedHandIn {
+            if let wrongKindText {
+                showFault(wrongKindText)
+            } else if let file, let failedHandIn {
                 switch failedHandIn.row(of: file) {
                 case .failed(let text): showFault(text)
                 case .ready: showText(String(localized: "Ready to hand in.", bundle: .core))
