@@ -26,6 +26,11 @@ class AddressbookInteractorLive: AddressbookInteractor {
     public var canSelectAllRecipient = CurrentValueSubject<Bool, Never>(false)
     let groups = CurrentValueSubject<[Recipient], Never>([])
     var error: Error? { recipientStore.error ?? permissionStore.error }
+    var isNotUpdated: AnyPublisher<Bool, Never> {
+        recipientStore.notUpdatedPublisher
+            .combineLatest(permissionStore.notUpdatedPublisher) { $0 || $1 }
+            .eraseToAnyPublisher()
+    }
 
     // MARK: - Private
 

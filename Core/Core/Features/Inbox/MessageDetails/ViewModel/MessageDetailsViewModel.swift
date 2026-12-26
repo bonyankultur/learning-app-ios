@@ -22,6 +22,7 @@ import Foundation
 class MessageDetailsViewModel: ObservableObject {
     // MARK: - Outputs
     @Published public private(set) var state: StoreState = .loading
+    @Published private(set) var isNotUpdated = false
     @Published public private(set) var subject: String = ""
     @Published public private(set) var messages: [MessageViewModel] = []
     @Published public private(set) var conversations: [Conversation] = []
@@ -369,6 +370,8 @@ class MessageDetailsViewModel: ObservableObject {
     }
 
     private func setupOutputBindings() {
+        interactor.isNotUpdated
+            .assign(to: &$isNotUpdated)
         interactor.state
             .assign(to: &$state)
         interactor.subject

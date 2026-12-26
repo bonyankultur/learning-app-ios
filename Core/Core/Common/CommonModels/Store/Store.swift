@@ -118,11 +118,17 @@ public class Store<U: UseCase>: NSObject, NSFetchedResultsControllerDelegate, Ob
     public private(set) lazy var statePublisher: AnyPublisher<StoreState, Never> = stateSubject
         .receive(on: DispatchQueue.main)
         .eraseToAnyPublisher()
+    /// See `isNotUpdated`. While the page asks again, the last value stays.
+    public private(set) lazy var notUpdatedPublisher: AnyPublisher<Bool, Never> = notUpdatedSubject
+        .removeDuplicates()
+        .receive(on: DispatchQueue.main)
+        .eraseToAnyPublisher()
     public private(set) lazy var hasNextPagePublisher: AnyPublisher<Bool, Never> = hasNextPageSubject
         .receive(on: DispatchQueue.main)
         .eraseToAnyPublisher()
     private let allObjectsSubject = CurrentValueSubject<[U.Model], Never>([])
     private let stateSubject = CurrentValueSubject<StoreState, Never>(.loading)
+    private let notUpdatedSubject = CurrentValueSubject<Bool, Never>(false)
     private let hasNextPageSubject = CurrentValueSubject<Bool, Never>(false)
     private let offlineModeInteractor: OfflineModeInteractor
 
@@ -358,6 +364,7 @@ public class Store<U: UseCase>: NSObject, NSFetchedResultsControllerDelegate, Ob
         guard requested, !pending else { return }
         // Saved data stays on the page when the server gives no answer.
         stateSubject.send(state)
+        notUpdatedSubject.send(isNotUpdated)
     }
 
     // MARK: - NSFetchedResultsControllerDelegate

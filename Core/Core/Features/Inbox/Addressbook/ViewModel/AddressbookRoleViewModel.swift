@@ -24,6 +24,7 @@ import UIKit
 class AddressbookRoleViewModel: ObservableObject {
     // MARK: - Outputs
     @Published public private(set) var state: StoreState = .loading
+    @Published private(set) var isNotUpdated = false
     @Published public private(set) var recipients: [Recipient] = []
     @Published public private(set) var selectedRecipients: [Recipient] = []
     @Published public private(set) var roles: [String] = []
@@ -113,6 +114,8 @@ class AddressbookRoleViewModel: ObservableObject {
     private func setupOutputBindings(selectedRecipients: CurrentValueSubject<[Recipient], Never>) {
         interactor.state
             .assign(to: &$state)
+        interactor.isNotUpdated
+            .assign(to: &$isNotUpdated)
         interactor.recipients
             .map { searchRecipients in
                 searchRecipients.map { Recipient(searchRecipient: $0) }

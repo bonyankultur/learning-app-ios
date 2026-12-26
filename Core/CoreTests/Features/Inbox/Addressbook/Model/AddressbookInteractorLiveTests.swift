@@ -18,6 +18,7 @@
 
 import Combine
 @testable import Core
+import TestsFoundation
 import XCTest
 
 class AddressbookInteractorLiveTests: CoreTestCase {
@@ -37,6 +38,19 @@ class AddressbookInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.state.value, .data)
         XCTAssertEqual(testee.recipients.value.count, 2)
         XCTAssertEqual(testee.recipients.value.first?.name, "Recipient 1")
+    }
+
+    func test_isNotUpdated_whenTheServerDoesNotAnswer_shouldBeTrueAndThePeopleStay() {
+        api.mock(GetSearchRecipients(context: context.context), error: URLError(.timedOut))
+        var isNotUpdated = false
+        let subscription = testee.isNotUpdated.sink { isNotUpdated = $0 }
+
+        XCTAssertFinish(testee.refresh())
+
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        XCTAssertEqual(testee.state.value, .data)
+        XCTAssertEqual(testee.recipients.value.count, 2)
+        subscription.cancel()
     }
 
     func test_groups_shouldComeOnlyIfThePersonCanChooseThem() {

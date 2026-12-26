@@ -41,6 +41,7 @@ public struct MessageDetailsView: View {
             }
         }
         .refreshable(action: model.refreshDidTrigger.send)
+        .notUpdatedLine(isShown: model.isNotUpdated)
         .toolbar {
             if !model.isReadOnly {
                 if #available(iOS 26, *) {

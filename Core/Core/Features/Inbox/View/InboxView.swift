@@ -69,6 +69,7 @@ public struct InboxView: View, ScreenViewTrackable {
                     .listStyle(PlainListStyle())
                     .animation(.default, value: model.messages)
                     .animation(.default, value: model.drafts)
+                    .notUpdatedLine(isShown: model.isNotUpdated)
                 }
             }
         }

@@ -24,6 +24,8 @@ public protocol MessageDetailsInteractor {
     var state: CurrentValueSubject<StoreState, Never> { get }
     /// Why the state is `error`, if it is known.
     var error: Error? { get }
+    /// The last update failed, and the page shows what is saved.
+    var isNotUpdated: AnyPublisher<Bool, Never> { get }
     var subject: CurrentValueSubject<String, Never> { get }
     var messages: CurrentValueSubject<[ConversationMessage], Never> { get }
     var conversation: CurrentValueSubject<[Conversation], Never> { get }
@@ -41,4 +43,5 @@ public protocol MessageDetailsInteractor {
 
 public extension MessageDetailsInteractor {
     var error: Error? { nil }
+    var isNotUpdated: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
 }

@@ -45,6 +45,23 @@ final class DashboardCourseCardListInteractorLiveTests: CoreTestCase {
         subscription.cancel()
     }
 
+    func test_isNotUpdated_whenTheServerDoesNotAnswer_shouldBeTrueAndTheCardsStay() {
+        mockCourses([.make(id: "42")])
+        let testee = DashboardCourseCardListInteractorLive(env: environment, showOnlyTeacherEnrollment: false)
+        var isNotUpdated = false
+        let subscription = testee.isNotUpdated.sink { isNotUpdated = $0 }
+        waitUntil(5, shouldFail: true) { testee.state.value == .data }
+        XCTAssertEqual(isNotUpdated, false)
+
+        api.mock(GetDashboardCards.coursesRequest, error: URLError(.timedOut))
+        XCTAssertFinish(testee.refresh())
+
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        XCTAssertEqual(testee.state.value, .data)
+        XCTAssertEqual(testee.courseCardList.value.map(\.id), ["42"])
+        subscription.cancel()
+    }
+
     // MARK: - Private helpers
 
     /// - returns: The request of the cards.

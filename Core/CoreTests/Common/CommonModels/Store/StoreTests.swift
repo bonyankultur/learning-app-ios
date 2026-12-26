@@ -385,6 +385,32 @@ class StoreTests: CoreTestCase {
         subscription.cancel()
     }
 
+    func test_notUpdatedPublisher_shouldBeTrueOnlyWhenSavedDataStaysAfterAnError() {
+        // WHEN nothing is saved
+        var testee = environment.subscribe(TestUseCase(requestError: NSError.instructureError("some error")))
+        testee.refresh(force: true)
+        drainMainQueue()
+        // THEN
+        XCTAssertFirstValue(testee.notUpdatedPublisher) { XCTAssertEqual($0, false) }
+
+        // WHEN something is saved
+        Course.save(.make(id: "7"), in: databaseClient)
+        try? databaseClient.save()
+        testee = environment.subscribe(TestUseCase(requestError: NSError.instructureError("some error")))
+        testee.refresh(force: true)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertFirstValue(testee.notUpdatedPublisher) { XCTAssertEqual($0, true) }
+
+        // WHEN the server answers
+        testee = environment.subscribe(TestUseCase(courses: [.make(id: "7")]))
+        testee.refresh(force: true)
+        drainMainQueue()
+        // THEN
+        XCTAssertFirstValue(testee.notUpdatedPublisher) { XCTAssertEqual($0, false) }
+    }
+
     func testStateUpdatesToEmptyIfEntityRemovedFromContext() {
         let course = Course.save(.make(id: "1"), in: databaseClient)
         try! databaseClient.save()

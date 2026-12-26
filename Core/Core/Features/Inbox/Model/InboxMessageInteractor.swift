@@ -23,6 +23,8 @@ public protocol InboxMessageInteractor {
     var state: CurrentValueSubject<StoreState, Never> { get }
     /// Why the state is `error`, if it is known.
     var error: Error? { get }
+    /// The last update failed, and the page shows what is saved.
+    var isNotUpdated: AnyPublisher<Bool, Never> { get }
     var messages: CurrentValueSubject<[InboxMessageListItem], Never> { get }
     var courses: CurrentValueSubject<[InboxCourse], Never> { get }
     var hasNextPage: CurrentValueSubject<Bool, Never> { get }
@@ -38,4 +40,5 @@ public protocol InboxMessageInteractor {
 
 public extension InboxMessageInteractor {
     var error: Error? { nil }
+    var isNotUpdated: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
 }
