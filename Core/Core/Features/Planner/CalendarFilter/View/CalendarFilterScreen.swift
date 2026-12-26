@@ -31,6 +31,7 @@ public struct CalendarFilterScreen: View, ScreenViewTrackable {
     public var body: some View {
         BaseScreen(
             state: viewModel.state,
+            loadFailure: viewModel.loadFailure,
             refreshAction: viewModel.refresh
         ) { _ in
             ConditionallyLazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {

@@ -30,7 +30,7 @@ public struct CalendarToDoDetailsScreen: View {
     public var body: some View {
         let isContextColorBackground = if #available(iOS 26, *) { false } else { true }
 
-        BaseScreen(state: viewModel.state, config: .notRefreshable) { _ in
+        BaseScreen(state: viewModel.state, loadFailure: viewModel.loadFailure, config: .notRefreshable) { _ in
             eventContent
         }
         .navBarItems(

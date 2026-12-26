@@ -33,6 +33,7 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
     private let env: AppEnvironment
     private let conversationID: String
     private let conversationStore: Store<GetConversation>
+    public var error: Error? { conversationStore.error }
 
     public init(env: AppEnvironment, conversationID: String) {
         self.env = env

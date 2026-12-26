@@ -109,7 +109,7 @@ public struct ContextCardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal)
             } else {
-                AUI.StateMessage.failedPage { model.reload() }
+                AUI.StateMessage.failedPage(model.loadFailure, reload: model.reload)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

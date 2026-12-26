@@ -31,6 +31,7 @@ public struct CalendarEventDetailsScreen: View, ScreenViewTrackable {
     public var body: some View {
         BaseScreen(
             state: viewModel.state,
+            loadFailure: viewModel.loadFailure,
             refreshAction: viewModel.reload
         ) { _ in
             eventContent

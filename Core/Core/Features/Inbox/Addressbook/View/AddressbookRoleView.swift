@@ -41,7 +41,7 @@ struct AddressbookRoleView: View, ScreenViewTrackable {
             case .data:
                 listView
             case .empty, .error:
-                AUI.StateMessage.failedPage { Task { await viewModel.refresh() } }
+                AUI.StateMessage.failedPage(viewModel.loadFailure) { Task { await viewModel.refresh() } }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding()
             }

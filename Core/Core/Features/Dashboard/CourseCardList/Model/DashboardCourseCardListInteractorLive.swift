@@ -22,6 +22,8 @@ public protocol DashboardCourseCardListInteractor {
     // MARK: - Outputs
 
     var state: CurrentValueSubject<StoreState, Never> { get }
+    /// Why the state is `error`, if it is known.
+    var error: Error? { get }
     var courseCardList: CurrentValueSubject<[DashboardCard], Never> { get }
 
     // MARK: - Inputs
@@ -33,11 +35,16 @@ public protocol DashboardCourseCardListInteractor {
     init(env: AppEnvironment, showOnlyTeacherEnrollment: Bool)
 }
 
+public extension DashboardCourseCardListInteractor {
+    var error: Error? { nil }
+}
+
 public class DashboardCourseCardListInteractorLive: DashboardCourseCardListInteractor {
     // MARK: - Outputs
 
     public let state = CurrentValueSubject<StoreState, Never>(.loading)
     public let courseCardList: CurrentValueSubject<[DashboardCard], Never> = .init([])
+    public var error: Error? { courseCardListStore.error ?? courseListStore.error }
 
     // MARK: - Private State
 

@@ -43,6 +43,9 @@ class AssignmentDueDatesViewModel: ObservableObject {
             .assign(to: &$dueDates)
     }
 
+    /// What the page says in the state `error`.
+    var loadFailure: LoadFailure { LoadFailure(interactor.error) }
+
     func retryAfterError() {
         interactor.refresh()
     }

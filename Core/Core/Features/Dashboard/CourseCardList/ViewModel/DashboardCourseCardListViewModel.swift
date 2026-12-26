@@ -46,6 +46,9 @@ public class DashboardCourseCardListViewModel: ObservableObject {
             .assign(to: &$shouldShowSettingsButton)
     }
 
+    /// What the page says in the state `error`.
+    var loadFailure: LoadFailure { LoadFailure(interactor.error) }
+
     public func refresh() -> AnyPublisher<Void, Never> {
         interactor.refresh()
             .eraseToAnyPublisher()

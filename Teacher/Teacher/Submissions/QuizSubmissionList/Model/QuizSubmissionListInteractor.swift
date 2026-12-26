@@ -22,6 +22,8 @@ import Combine
 public protocol QuizSubmissionListInteractor {
     // MARK: - Outputs
     var state: CurrentValueSubject<StoreState, Never> { get }
+    /// Why the state is `error`, if it is known.
+    var error: Error? { get }
     var submissions: CurrentValueSubject<[QuizSubmissionListItem], Never> { get }
     var quizTitle: CurrentValueSubject<String, Never> { get }
     var courseID: String { get }
@@ -31,4 +33,8 @@ public protocol QuizSubmissionListInteractor {
     // MARK: - Inputs
     func refresh() -> Future<Void, Never>
     func setFilter(_ scope: QuizSubmissionListFilter) -> Future<Void, Never>
+}
+
+public extension QuizSubmissionListInteractor {
+    var error: Error? { nil }
 }

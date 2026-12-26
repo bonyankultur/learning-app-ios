@@ -33,6 +33,7 @@ struct TodoListScreen: View {
     var body: some View {
         BaseScreen(
             state: viewModel.state,
+            loadFailure: viewModel.loadFailure,
             config: viewModel.screenConfig,
             refreshAction: { completion in
                 viewModel.refresh(

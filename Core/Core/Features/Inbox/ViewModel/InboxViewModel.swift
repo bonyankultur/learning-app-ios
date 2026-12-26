@@ -157,6 +157,9 @@ public class InboxViewModel: ObservableObject {
     }
 
     /// A message without an answer can have arrived since.
+    /// What the page says in the state `error`.
+    var loadFailure: LoadFailure { LoadFailure(messageInteractor.error) }
+
     func retryAfterError() {
         // The refresh starts a moment later.
         state = .loading

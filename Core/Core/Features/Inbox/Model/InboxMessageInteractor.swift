@@ -21,6 +21,8 @@ import Combine
 public protocol InboxMessageInteractor {
     // MARK: - Outputs
     var state: CurrentValueSubject<StoreState, Never> { get }
+    /// Why the state is `error`, if it is known.
+    var error: Error? { get }
     var messages: CurrentValueSubject<[InboxMessageListItem], Never> { get }
     var courses: CurrentValueSubject<[InboxCourse], Never> { get }
     var hasNextPage: CurrentValueSubject<Bool, Never> { get }
@@ -32,4 +34,8 @@ public protocol InboxMessageInteractor {
     func setScope(_ scope: InboxMessageScope) -> Future<Void, Never>
     func updateState(message: InboxMessageListItem, state: ConversationWorkflowState) -> Future<Void, Never>
     func loadNextPage() -> Future<Void, Never>
+}
+
+public extension InboxMessageInteractor {
+    var error: Error? { nil }
 }

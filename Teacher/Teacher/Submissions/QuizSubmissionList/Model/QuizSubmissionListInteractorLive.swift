@@ -26,6 +26,7 @@ public class QuizSubmissionListInteractorLive: QuizSubmissionListInteractor {
     public var quizTitle = CurrentValueSubject<String, Never>("")
     public let courseID: String
     public let quizID: String
+    public var error: Error? { submissionsStore.error ?? usersStore.error ?? quizStore.error }
 
     // MARK: - Private
     private var subscriptions = Set<AnyCancellable>()

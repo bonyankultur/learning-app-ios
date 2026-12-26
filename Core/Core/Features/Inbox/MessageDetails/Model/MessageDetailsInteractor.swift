@@ -22,6 +22,8 @@ import Foundation
 public protocol MessageDetailsInteractor {
     // MARK: - Outputs
     var state: CurrentValueSubject<StoreState, Never> { get }
+    /// Why the state is `error`, if it is known.
+    var error: Error? { get }
     var subject: CurrentValueSubject<String, Never> { get }
     var messages: CurrentValueSubject<[ConversationMessage], Never> { get }
     var conversation: CurrentValueSubject<[Conversation], Never> { get }
@@ -35,4 +37,8 @@ public protocol MessageDetailsInteractor {
     func updateState(messageId: String, state: ConversationWorkflowState) -> Future<URLResponse?, Error>
     func deleteConversation(conversationId: String) -> Future<URLResponse?, Error>
     func deleteConversationMessage(conversationId: String, messageId: String) -> Future<URLResponse?, Error>
+}
+
+public extension MessageDetailsInteractor {
+    var error: Error? { nil }
 }

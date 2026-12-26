@@ -26,6 +26,8 @@ public class CalendarToDoDetailsViewModel: ObservableObject {
     public let navigationTitle = String(localized: "To-do", bundle: .core)
 
     @Published private(set) var state: ScreenState = .data
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
     @Published public private(set) var title: String?
     @Published public private(set) var date: String?
     @Published public private(set) var description: String?
@@ -86,10 +88,11 @@ public class CalendarToDoDetailsViewModel: ObservableObject {
                     switch $0 {
                     case .finished:
                         break
-                    case .failure:
+                    case .failure(let error):
                         if let plannable = self.plannable {
                             self.updateValues(with: plannable)
                         } else {
+                            self.loadFailure = LoadFailure(error)
                             self.state = .error
                         }
                     }

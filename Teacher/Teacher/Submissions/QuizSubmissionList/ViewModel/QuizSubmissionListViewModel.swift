@@ -63,6 +63,9 @@ class QuizSubmissionListViewModel: ObservableObject {
         setupInputBindings(router: router)
     }
 
+    /// What the page says in the state `error`.
+    var loadFailure: LoadFailure { LoadFailure(interactor.error) }
+
     func retryAfterError() {
         // The refresh starts a moment later.
         state = .loading

@@ -50,6 +50,9 @@ public class GroupContextCardViewModel: ObservableObject {
         load()
     }
 
+    /// What the page says when it has nothing to show.
+    var loadFailure: LoadFailure { LoadFailure(group.error) }
+
     public func reload() {
         pending = true
         load()

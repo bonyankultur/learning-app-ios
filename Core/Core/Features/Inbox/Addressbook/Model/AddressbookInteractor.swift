@@ -22,10 +22,16 @@ protocol AddressbookInteractor {
     // MARK: - Outputs
 
     var state: CurrentValueSubject<StoreState, Never> { get }
+    /// Why the state is `error`, if it is known.
+    var error: Error? { get }
     var recipients: CurrentValueSubject<[SearchRecipient], Never> { get }
     var canSelectAllRecipient: CurrentValueSubject<Bool, Never> { get }
     /// They can come later than the people, or not at all.
     var groups: CurrentValueSubject<[Recipient], Never> { get }
 
     func refresh() -> Future<Void, Never>
+}
+
+extension AddressbookInteractor {
+    var error: Error? { nil }
 }

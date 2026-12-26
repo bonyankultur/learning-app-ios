@@ -23,6 +23,7 @@ public class AssignmentDueDatesInteractorLive: AssignmentDueDatesInteractor {
     // MARK: - Outputs
     public var state = CurrentValueSubject<StoreState, Never>(.loading)
     public var dueDates = CurrentValueSubject<[AssignmentDate], Never>([])
+    public var error: Error? { assignmentStore.error }
 
     // MARK: - Private
     private var subscriptions = Set<AnyCancellable>()
