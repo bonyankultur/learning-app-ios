@@ -192,6 +192,179 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.lockedView.isHidden, true)
     }
 
+    func test_lock_whenAnItemIsDoneDuringTheQuestion_shouldAskOnlyOneMoreTime() {
+        var questions = 0
+        var answersWithLock = 2
+        let request = mockItem { [unowned self] in
+            questions += 1
+            return makeItem(isLocked: questions <= answersWithLock)
+        }
+        controller.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { controller.lockedView.isHidden == false }
+        XCTAssertEqual(questions, 1)
+
+        // WHEN another item is done while the page waits, and the answer is older than that
+        request.suspend()
+        postItemDone()
+        postItemDone()
+        request.resume()
+        // THEN
+        waitUntil(5, shouldFail: true) { controller.children.first is DetailViewController }
+        XCTAssertEqual(questions, 3)
+
+        // WHEN the lock stays
+        questions = 0
+        answersWithLock = .max
+        controller = makeController()
+        controller.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { controller.lockedView.isHidden == false }
+        request.suspend()
+        postItemDone()
+        postItemDone()
+        request.resume()
+        waitForLateAnswers()
+        // THEN
+        XCTAssertEqual(questions, 3)
+        XCTAssertEqual(controller.lockedView.isHidden, false)
+    }
+
+    func test_lock_whenItTakesTheInnerPageAway_shouldTakeItsButtonsToo() {
+        let request = api.mock(controller.store, value: makeItem(isLocked: true, completionRequirement: .make(type: .must_mark_done, completed: false)))
+        saveItem(completionRequirement: .make(type: .must_mark_done, completed: false))
+        request.suspend()
+        controller.view.layoutIfNeeded()
+        controller.children.first?.navigationItem.rightBarButtonItems = [UIBarButtonItem()]
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItems?.count, 2)
+
+        request.resume()
+
+        waitUntil(5, shouldFail: true) { controller.lockedView.isHidden == false }
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItems ?? [], [])
+    }
+
+    // MARK: - Seen
+
+    func test_seen_whenThePersonHasLeftBeforeTheContentCame_shouldNotCount() {
+        // WHEN the page still had its ring
+        var isSeen = mockSeen()
+        let request = mockItem { [unowned self] in makeItem(isLocked: false, completionRequirement: mustView) }
+        request.suspend()
+        controller.view.layoutIfNeeded()
+        controller.personDidLeave()
+        request.resume()
+        waitForLateAnswers()
+        // THEN
+        XCTAssertEqual(isSeen(), false)
+        XCTAssertEqual(controller.children.isEmpty, true)
+
+        // WHEN the page was locked
+        isSeen = mockSeen()
+        var isLocked = true
+        mockItem { [unowned self] in makeItem(isLocked: isLocked, completionRequirement: mustView) }
+        controller = makeController()
+        controller.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { controller.lockedView.isHidden == false }
+        controller.personDidLeave()
+        isLocked = false
+        postItemDone()
+        waitForLateAnswers()
+        // THEN
+        XCTAssertEqual(isSeen(), false)
+        XCTAssertEqual(controller.children.isEmpty, true)
+    }
+
+    func test_seen_whenThePageIsCovered_shouldCountOnlyWhenThePersonComesBack() {
+        let isSeen = mockSeen()
+        let request = mockItem { [unowned self] in makeItem(isLocked: false, completionRequirement: mustView) }
+        request.suspend()
+        controller.view.layoutIfNeeded()
+
+        // WHEN the answer comes behind another page
+        controller.viewDidDisappear(false)
+        request.resume()
+        waitForLateAnswers()
+        // THEN
+        XCTAssertEqual(isSeen(), false)
+
+        // WHEN
+        controller.viewWillAppear(false)
+        // THEN
+        waitUntil(5, shouldFail: true) { isSeen() }
+    }
+
+    func test_lock_whenThePageIsCovered_shouldAskOnlyWhenThePersonComesBack() {
+        var questions = 0
+        mockItem { [unowned self] in
+            questions += 1
+            return makeItem(isLocked: questions == 1)
+        }
+        controller.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { controller.lockedView.isHidden == false }
+
+        // WHEN
+        controller.viewDidDisappear(false)
+        postItemDone()
+        waitForLateAnswers()
+        // THEN
+        XCTAssertEqual(questions, 1)
+
+        // WHEN
+        controller.viewWillAppear(false)
+        // THEN
+        waitUntil(5, shouldFail: true) { controller.children.first is DetailViewController }
+        XCTAssertEqual(questions, 2)
+    }
+
+    func test_seen_whenTheAccountChangesBeforeTheAnswer_shouldGoOutForThePersonOfThePage() {
+        environment.api = API(.make(accessToken: "some token 1", userID: "7"))
+        var authorization: String?
+        api.mock(PostMarkModuleItemRead(courseID: "1", moduleID: "2", moduleItemID: "3")) { request in
+            authorization = request.value(forHTTPHeaderField: "Authorization")
+            return (nil, nil, nil)
+        }
+        saveItem(completionRequirement: mustView)
+        let request = mockItem { [unowned self] in makeItem(isLocked: false, completionRequirement: mustView) }
+        request.suspend()
+        controller.view.layoutIfNeeded()
+
+        // WHEN
+        environment.api = API(.make(accessToken: "some token 2", userID: "42"))
+        request.resume()
+
+        // THEN
+        waitUntil(5, shouldFail: true) { authorization != nil }
+        XCTAssertEqual(authorization, "Bearer some token 1")
+    }
+
+    // MARK: - Private helpers
+
+    private var mustView: CompletionRequirement { .make(type: .must_view, completed: false) }
+
+    /// - returns: Tells if the app has sent that the item is seen.
+    private func mockSeen() -> () -> Bool {
+        var isSeen = false
+        api.mock(PostMarkModuleItemRead(courseID: "1", moduleID: "2", moduleItemID: "3")) { _ in
+            isSeen = true
+            return (nil, nil, nil)
+        }
+        return { isSeen }
+    }
+
+    @discardableResult
+    private func mockItem(_ answer: @escaping () -> APIModuleItem) -> APIMock {
+        router.mock("/courses/1/pages/2?origin=module_item_details") { DetailViewController() }
+        return api.mock(GetModuleItem(courseID: "1", moduleID: "2", itemID: "3").request) { _ in (answer(), nil, nil) }
+    }
+
+    private func postItemDone() {
+        NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)
+    }
+
+    /// For something that must not happen.
+    private func waitForLateAnswers() {
+        RunLoop.current.run(until: Date() + 0.5)
+    }
+
     private func makeController() -> ModuleItemDetailsViewController {
         .create(env: environment, courseID: "1", moduleID: "2", itemID: "3")
     }

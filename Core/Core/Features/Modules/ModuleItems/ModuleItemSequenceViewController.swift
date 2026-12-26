@@ -204,6 +204,8 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
 
     internal func setCurrentPage(_ page: UIViewController, direction: PagesViewController.Direction? = nil) {
         pages.currentPage?.pauseWebViewPlayback()
+        // The old page stays loaded beside the new one for the move, and still hears the server.
+        (pages.currentPage as? ModuleItemDetailsViewController)?.personDidLeave()
         pages.setCurrentPage(page, direction: direction)
         hasPage = true
         navigationItem.rightBarButtonItems = rightBarButtonItems

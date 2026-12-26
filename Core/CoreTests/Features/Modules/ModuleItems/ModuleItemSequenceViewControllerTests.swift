@@ -261,6 +261,35 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.navigationItem.title, "some title")
     }
 
+    func test_oldPage_whenThePersonGoesToThePreviousItem_shouldNotOpenBehindIt() throws {
+        let page = UIViewController()
+        router.mock("/courses/1/pages/7?origin=module_item_details") { page }
+        var isLocked = true
+        api.mock(GetModuleItem(courseID: "1", moduleID: "1", itemID: "2").request) { _ in
+            let item = APIModuleItem.make(
+                id: "2",
+                module_id: "1",
+                content: .page("7"),
+                url: URL(string: "/courses/1/pages/7"),
+                content_details: .make(locked_for_user: isLocked)
+            )
+            return (item, nil, nil)
+        }
+        controller.view.layoutIfNeeded()
+        let oldPage = try XCTUnwrap(controller.pages.currentPage as? ModuleItemDetailsViewController)
+        waitUntil(5, shouldFail: true) { oldPage.lockedView.isHidden == false }
+
+        // WHEN the person goes back and does the item before
+        controller.previousButton.sendActions(for: .primaryActionTriggered)
+        XCTAssertNotEqual(controller.pages.currentPage, oldPage)
+        isLocked = false
+        NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)
+        RunLoop.current.run(until: Date() + 0.5)
+
+        // THEN
+        XCTAssertEqual(page.parent, nil)
+    }
+
     private func saveModule(items: [APIModuleItem]) {
         Module.save(.make(id: "1", items: items), forCourse: "1", in: databaseClient)
         try? databaseClient.save()
