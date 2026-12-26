@@ -59,9 +59,8 @@ extension NSError {
 
     static func refused(_ message: String, by response: URLResponse?) -> NSError {
         var userInfo: [String: Any] = [NSLocalizedDescriptionKey: message]
-        if let status = (response as? HTTPURLResponse)?.statusCode, (500..<600).contains(status), !isNoAnswer(response) {
-            userInfo[hasServerFailedKey] = true
-        }
+        // Some computers on the way use other numbers from 501 to 599 for "no answer".
+        if (response as? HTTPURLResponse)?.statusCode == 500 { userInfo[hasServerFailedKey] = true }
         return NSError(domain: Constants.domain, code: errorCodeForHttpResponse(response), userInfo: userInfo)
     }
 
