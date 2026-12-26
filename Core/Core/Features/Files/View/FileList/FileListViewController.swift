@@ -248,6 +248,7 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
         loadingView.isHidden = !items.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = items.pending || !items.isEmpty || items.error != nil
         errorView.update(isShown: items.hasOnlyError, error: items.error)
+        showNotUpdatedLine(items.isNotUpdated, under: tableView)
         tableView.reloadData()
     }
 

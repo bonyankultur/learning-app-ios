@@ -140,6 +140,7 @@ public class DiscussionListViewController: ScreenViewTrackableViewController, Co
         loadingView.isHidden = topics.state != .loading || refreshControl.isRefreshing
         emptyView.isHidden = topics.state != .empty
         errorView.update(isShown: topics.hasOnlyError, error: topics.error)
+        showNotUpdatedLine(topics.isNotUpdated, under: tableView)
         tableView.reloadData()
 
         if !selectedFirstTopic, topics.state != .loading, let firstTopic = topics.first, let url = firstTopic.htmlURL {

@@ -111,6 +111,7 @@ public class QuizListViewController: ScreenViewTrackableViewController, ColoredN
         loadingView.isHidden = quizzes.state != .loading || refreshControl.isRefreshing
         emptyView.isHidden = quizzes.state != .empty
         errorView.update(isShown: quizzes.hasOnlyError, error: quizzes.error)
+        showNotUpdatedLine(quizzes.isNotUpdated, under: tableView)
         tableView.reloadData()
 
         if !selectedFirstQuiz, quizzes.state != .loading, let url = quizzes.first?.htmlURL {

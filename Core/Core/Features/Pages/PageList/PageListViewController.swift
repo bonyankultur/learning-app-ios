@@ -128,6 +128,7 @@ public class PageListViewController: ScreenViewTrackableViewController, ColoredN
         loadingView.isHidden = !isLoading || !isEmpty || refreshControl.isRefreshing
         emptyView.isHidden = pages.error != nil || isLoading || !frontPage.isEmpty || !pages.isEmpty
         errorView.update(isShown: !isLoading && isEmpty && pages.error != nil, error: pages.error)
+        showNotUpdatedLine(!isLoading && !isEmpty && pages.error != nil, under: tableView)
         let selected = tableView.indexPathForSelectedRow
         tableView.reloadData()
         tableView.selectRow(at: selected, animated: false, scrollPosition: .none) // preserve prior selection

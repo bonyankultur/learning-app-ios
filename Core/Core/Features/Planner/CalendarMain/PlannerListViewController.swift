@@ -101,6 +101,7 @@ public class PlannerListViewController: UIViewController {
         spinnerView.isHidden = true
         emptyStateView.isHidden = plannables?.error != nil || plannables?.isEmpty != true
         errorView.update(isShown: plannables?.hasOnlyError == true, error: plannables?.error)
+        showNotUpdatedLine(plannables?.isNotUpdated == true, under: tableView)
         tableView.reloadData()
         reselectRowAfterReload()
         accessibilityFocusOnDetailsIfNeeded()

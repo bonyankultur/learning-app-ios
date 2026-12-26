@@ -112,6 +112,13 @@ class PeopleListViewControllerTests: CoreTestCase {
 
         XCTAssertEqual(controller.errorView.isHidden, true)
         XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 2)
+        XCTAssertEqual(controller.view.subviews.contains { $0 is NotUpdatedLine }, true)
+
+        // WHEN the server answers again
+        api.mock(controller.users, value: [.make()])
+        controller.refresh()
+        // THEN
+        XCTAssertEqual(controller.view.subviews.contains { $0 is NotUpdatedLine }, false)
     }
 
     func testFilter() {

@@ -147,6 +147,7 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
         } else {
             errorView.update(isShown: !pending && modules.hasOnlyError, error: modules.error)
         }
+        showNotUpdatedLine(modules.isNotUpdated && !isPageDisabled, under: tableView)
         tableView.tableFooterView?.setNeedsLayout()
         reloadTable()
         scrollToModule()

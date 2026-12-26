@@ -154,6 +154,7 @@ public class PeopleListViewController: ScreenViewTrackableViewController, Colore
         spinnerView.isHidden = !users.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = users.pending || !users.isEmpty || users.error != nil
         errorView.update(isShown: users.hasOnlyError, error: users.error)
+        showNotUpdatedLine(users.isNotUpdated, under: tableView)
         tableView.reloadData()
 
         if accessibilityFocusAfterReload != nil {

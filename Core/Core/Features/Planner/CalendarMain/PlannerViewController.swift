@@ -301,7 +301,7 @@ public class PlannerViewController: VisibilityObservedViewController {
         )
         created?(newList)
         newList.loadViewIfNeeded()
-        newList.tableView.contentInset = list.tableView.contentInset
+        newList.tableView.contentInset.top = list.tableView.contentInset.top
         listPageController.setCurrentPage(newList, direction: date < list.start ? .reverse : .forward)
 
         // update Today button if needed alongside list update
@@ -376,7 +376,7 @@ extension PlannerViewController: PagesViewControllerDataSource, PagesViewControl
         )
         newList.loadViewIfNeeded()
         newList.tableView.verticalScrollIndicatorInsets = list.tableView.verticalScrollIndicatorInsets
-        newList.tableView.contentInset = list.tableView.contentInset
+        newList.tableView.contentInset.top = list.tableView.contentInset.top
         newList.title = DateFormatter.localizedString(from: newList.start, dateStyle: .long, timeStyle: .none)
         return newList
     }
