@@ -103,12 +103,21 @@ struct UnsentWorkFolder {
                 #keyPath(File.id),
                 #keyPath(File.taskID), UploadManager.handInTaskID
             ))
-            for file in files.filter({ $0.batchID != nil && $0.isFoundAgain }) + commentsWithoutAnswer(in: context) {
+            let interrupted = files.filter { $0.batchID != nil && $0.isFoundAgain } + commentsWithoutAnswer(in: context)
+            let runningComments = commentsInUpload(in: context)
+            for file in interrupted where !(file.isPartOfComment && file.batchID.map(runningComments.contains) == true) {
                 file.uploadError = String(localized: "There was an unexpected error. Please try again.", bundle: .core)
                 file.taskID = nil
             }
             if context.hasChanges { try? context.save() }
         }
+    }
+
+    /// The system still uploads one of their files. When it ends, the upload manager marks all files together. Until then the comment is on its
+    /// way, and a button to try again would send its files a second time.
+    private func commentsInUpload(in context: NSManagedObjectContext) -> Set<String> {
+        let files: [File] = context.fetch(NSPredicate(format: "%K != nil AND %K != nil", #keyPath(File.batchID), #keyPath(File.taskID)))
+        return Set(files.filter { $0.isPartOfComment }.compactMap { $0.batchID })
     }
 
     /// The server has the files of these comments, but perhaps not the comments. A comment that has arrived leaves no file here. Only the
