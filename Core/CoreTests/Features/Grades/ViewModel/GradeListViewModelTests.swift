@@ -186,6 +186,7 @@ class GradeListViewModelTests: CoreTestCase {
         // THEN it asks the server and shows the saved grades
         XCTAssertEqual(interactor.ignoreCacheOfCalls, [true])
         XCTAssertEqual(testee.state, .data(gradeListData))
+        XCTAssertEqual(testee.isNotUpdated, false)
 
         // WHEN the answer comes
         interactor.answer.send(emptySections)
@@ -200,6 +201,7 @@ class GradeListViewModelTests: CoreTestCase {
         interactor.answer.send(completion: .failure(NSError.internalError()))
 
         XCTAssertEqual(testee.state, .data(gradeListData))
+        XCTAssertEqual(testee.isNotUpdated, true)
     }
 
     func test_appReturnsToFront_shouldAskAgainWhenGradesAreOlderThanAMinute() {

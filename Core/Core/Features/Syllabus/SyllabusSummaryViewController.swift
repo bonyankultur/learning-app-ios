@@ -124,6 +124,7 @@ public class SyllabusSummaryViewController: UITableViewController {
         }
 
         showLoadError(isLoading: false)
+        if !isPending { showNotUpdatedLine(summary.isNotUpdated, under: tableView) }
         if summary.isEmpty, !summary.hasOnlyError {
             tableView.backgroundColor = .clear
             addChild(emptyPandaViewController)

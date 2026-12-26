@@ -41,6 +41,7 @@ public class CourseDetailsViewModel: ObservableObject {
     /// The first row of a course that opens with its modules. It looks like the rows below it. Nil if the course has another home page.
     @Published private(set) var modulesHomeCell: CourseDetailsCellViewModel?
     @Published private(set) var isHomeroom = false
+    @Published private(set) var isNotUpdated = false
     /// The courses of a class. Empty when this course is not a class.
     @Published private(set) var homeroomCourses: [DashboardCard] = []
     @Published private(set) var isForSmallChildren = false
@@ -323,6 +324,7 @@ public class CourseDetailsViewModel: ObservableObject {
         updateCellSelectionStates(on: cellViewModels, selectedIndex: selectionViewModel.selectedIndex)
         updateCellOfflineSupport(on: cellViewModels)
         state = .data(cellViewModels)
+        if !self.tabs.pending { isNotUpdated = self.tabs.isNotUpdated }
 
         if let index = cellViewModels.firstIndex(where: { $0.tabID == openTabID }) {
             // The open row can have another place in the new list.

@@ -75,6 +75,7 @@ public struct GradeListScreen: View, ScreenViewTrackable {
             .background(pageColor)
             .accessibilityHidden(isScoreEditorPresented)
             .refreshable(action: viewModel.pullToRefreshDidTrigger.accept)
+            .notUpdatedLine(isShown: viewModel.isNotUpdated)
 
             whatIfScoreEditorView
         }

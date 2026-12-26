@@ -22,6 +22,7 @@ import Foundation
 class AssignmentDueDatesViewModel: ObservableObject {
     // MARK: - Outputs
     @Published public private(set) var state: StoreState = .loading
+    @Published private(set) var isNotUpdated = false
     @Published public private(set) var dueDates: [AssignmentDueDateItemViewModel] = []
     public let title = String(localized: "Due Dates", bundle: .core)
 
@@ -34,6 +35,8 @@ class AssignmentDueDatesViewModel: ObservableObject {
 
         interactor.state
             .assign(to: &$state)
+        interactor.isNotUpdated
+            .assign(to: &$isNotUpdated)
         interactor.dueDates
             .map { dueDates in
                 dueDates.map {

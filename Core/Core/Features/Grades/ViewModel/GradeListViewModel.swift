@@ -46,6 +46,12 @@ public final class GradeListViewModel: ObservableObject {
     @Published private(set) var courseColor: UIColor?
     @Published private(set) var totalGradeText: String?
     @Published private(set) var state: ViewState = .initialLoading
+    @Published private var hasFailedUpdate = false
+    /// The last update failed, and the page shows the grades that it has.
+    var isNotUpdated: Bool {
+        guard case .data = state else { return false }
+        return hasFailedUpdate
+    }
     /// What the page says in the state `error`.
     private(set) var loadFailure = LoadFailure.serverFault
     @Published public var isWhatIfScoreModeOn = false
@@ -204,6 +210,7 @@ public final class GradeListViewModel: ObservableObject {
 
     /// Grades that are on the screen are better than an error.
     private func showError() {
+        hasFailedUpdate = true
         switch state {
         case .data, .empty: break
         case .initialLoading, .error: state = .error
@@ -263,6 +270,7 @@ public final class GradeListViewModel: ObservableObject {
             } else {
                 if ignoreCache {
                     self?.lastAnswer = Clock.now
+                    self?.hasFailedUpdate = false
                 }
                 self?.state = newState
             }

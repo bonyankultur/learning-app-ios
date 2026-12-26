@@ -67,6 +67,23 @@ class SyllabusSummaryViewControllerTests: CoreTestCase {
         waitUntil(5, shouldFail: true) { controller.tableView.numberOfRows(inSection: 0) == 0 }
     }
 
+    func test_notUpdatedLine_whenTheServerDoesNotAnswer_shouldShowUnderTheSavedSummary() {
+        api.mock(controller.course, value: .make(id: ID(courseID)))
+        api.mock(controller.summary.useCase.assignmentsRequest, value: [])
+        api.mock(controller.summary.useCase.subAssignmentsRequest, value: [])
+        api.mock(controller.summary.useCase.eventsRequest, value: [.make(id: "7", type: .event, context_code: "course_\(courseID)")])
+        api.mock(controller.summary.useCase.ungradedItemsRequest, value: [])
+        controller.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { controller.tableView.numberOfRows(inSection: 0) == 1 }
+        XCTAssertEqual(controller.view.subviews.contains { $0 is NotUpdatedLine }, false)
+
+        api.mock(controller.summary.useCase.assignmentsRequest, error: URLError(.timedOut))
+        controller.summary.exhaust(force: true)
+
+        waitUntil(5, shouldFail: true) { controller.view.subviews.contains { $0 is NotUpdatedLine } }
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
+    }
+
     func testLayout() {
         let date = Date.make(year: 2020, month: 2, day: 12)
         let assignment = APICalendarEvent.make(

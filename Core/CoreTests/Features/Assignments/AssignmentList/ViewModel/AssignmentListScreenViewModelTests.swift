@@ -392,6 +392,14 @@ class AssignmentListScreenViewModelTests: CoreTestCase {
 
         XCTAssertEqual(testee.state, .data)
         XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
+        XCTAssertEqual(testee.isNotUpdated, true)
+
+        // WHEN the server answers again
+        mockAssignments(ids: ["1"])
+        testee.refresh {}
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.isNotUpdated, false)
     }
 
     func test_state_whenRequestFailsAndNothingIsSaved_shouldBeErrorUntilNextAnswer() {

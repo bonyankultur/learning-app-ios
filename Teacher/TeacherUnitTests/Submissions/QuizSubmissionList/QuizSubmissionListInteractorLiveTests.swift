@@ -18,6 +18,7 @@
 
 import Combine
 import CoreData
+import TestsFoundation
 import XCTest
 @testable import Core
 @testable import Teacher
@@ -80,15 +81,19 @@ class QuizSubmissionListInteractorLiveTests: TeacherTestCase {
     func testRefresh() {
         let quizSubmissionUsersRequest = GetQuizSubmissionUsers(courseID: courseID)
         api.mock(quizSubmissionUsersRequest, value: nil, response: nil, error: NSError.instructureError("Failed"))
+        var isNotUpdated = false
+        testee.isNotUpdated.sink { isNotUpdated = $0 }.store(in: &subscriptions)
         performRefresh()
-        waitForState(.error)
+        // The saved students stay, with a quiet line.
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        XCTAssertEqual(testee.state.value, .data)
+        XCTAssertEqual(testee.submissions.value.map { $0.name }, ["First", "Second"])
 
         api.mock(quizSubmissionUsersRequest, value: [.make(id: ID("5"), name: "Fifth")])
         performRefresh()
-        waitForState(.data)
-
+        waitUntil(5, shouldFail: true) { testee.submissions.value.map { $0.name } == ["Fifth"] }
+        waitUntil(5, shouldFail: true) { !isNotUpdated }
         XCTAssertEqual(testee.state.value, .data)
-        XCTAssertEqual(testee.submissions.value.map { $0.name }, ["Fifth"])
     }
 
     func testCreateMessageUserInfo() {

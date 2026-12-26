@@ -123,6 +123,7 @@ class ActivityStreamViewController: ScreenViewTrackableViewController {
         ) { [weak self] in self?.refresh() }
         guard !isDataLoading() else { return }
         tableView.refreshControl?.endRefreshing()
+        showNotUpdatedLine(activities.isNotUpdated, under: tableView)
         tableView.reloadData()
         emptyStateContainer.isHidden = !activities.isEmpty
     }

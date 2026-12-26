@@ -99,6 +99,27 @@ final class SubmissionListViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.state, .empty)
     }
 
+    func test_isNotUpdated_whenSavedSubmissionsStayAfterAnError_shouldBeTrue() {
+        let submissions = TestConstants.createSubmissions(in: databaseClient, count: 2) { submission, index, client in
+            submission.userID = "user \(index)"
+            submission.user = User.save(.make(id: ID("user \(index)"), name: "name \(index)"), in: client)
+            submission.workflowState = .submitted
+        }
+
+        // WHEN
+        interactor.didFailToLoadSubmissions = true
+        interactor.submissionsSubject.send(submissions)
+        // THEN
+        XCTAssertEqual(viewModel.state, .data)
+        XCTAssertEqual(viewModel.isNotUpdated, true)
+
+        // WHEN the server answers again
+        interactor.didFailToLoadSubmissions = false
+        interactor.submissionsSubject.send(submissions)
+        // THEN
+        XCTAssertEqual(viewModel.isNotUpdated, false)
+    }
+
     func testFetchSubmissionsSuccess() {
         // Given
         let mocks = TestConstants.createSubmissions(

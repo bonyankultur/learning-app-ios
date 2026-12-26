@@ -25,6 +25,8 @@ class SubmissionListViewModel: ObservableObject {
 
     let screenConfig = BaseScreenConfig(refreshable: false)
     @Published private(set) var state: ScreenState = .loading
+    /// The last update failed, and the page shows what is saved.
+    @Published private(set) var isNotUpdated = false
 
     @Published var searchText: String = ""
     @Published var statusFilters: Set<SubmissionStatusFilter>
@@ -125,6 +127,12 @@ class SubmissionListViewModel: ObservableObject {
                 return interactor.didFailToLoadSubmissions ? .error : .empty
             })
             .assign(to: &$state)
+
+        interactor
+            .submissions
+            .receive(on: scheduler)
+            .map { [interactor] list in !list.isEmpty && interactor.didFailToLoadSubmissions }
+            .assign(to: &$isNotUpdated)
 
         Publishers
             .CombineLatest4($statusFilters, $scoreBasedFilters, $sectionFilters, $differentiationTagFilters)

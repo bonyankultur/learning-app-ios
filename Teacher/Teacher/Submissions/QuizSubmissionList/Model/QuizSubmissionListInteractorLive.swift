@@ -27,6 +27,12 @@ public class QuizSubmissionListInteractorLive: QuizSubmissionListInteractor {
     public let courseID: String
     public let quizID: String
     public var error: Error? { submissionsStore.error ?? usersStore.error ?? quizStore.error }
+    public var isNotUpdated: AnyPublisher<Bool, Never> {
+        Publishers
+            .CombineLatest3(usersStore.notUpdatedPublisher, submissionsStore.notUpdatedPublisher, quizStore.notUpdatedPublisher)
+            .map { $0 || $1 || $2 }
+            .eraseToAnyPublisher()
+    }
 
     // MARK: - Private
     private var subscriptions = Set<AnyCancellable>()

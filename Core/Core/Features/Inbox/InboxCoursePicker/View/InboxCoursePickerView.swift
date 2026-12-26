@@ -39,6 +39,7 @@ public struct InboxCoursePickerView: View {
         .refreshable {
             await viewModel.refresh()
         }
+        .notUpdatedLine(isShown: viewModel.state == .data && viewModel.isNotUpdated)
         .font(.regular12)
         .foregroundColor(.textDarkest)
         .frame(maxWidth: .infinity)

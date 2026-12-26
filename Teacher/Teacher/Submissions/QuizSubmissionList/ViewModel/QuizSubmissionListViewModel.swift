@@ -24,6 +24,7 @@ import Foundation
 class QuizSubmissionListViewModel: ObservableObject {
     // MARK: - Outputs
     @Published public private(set) var state: StoreState = .loading
+    @Published private(set) var isNotUpdated = false
     @Published public private(set) var submissions: [QuizSubmissionListItemViewModel] = []
     @Published public private(set) var filter: QuizSubmissionListFilter
     @Published public var isShowingFilterSelector = false
@@ -79,6 +80,8 @@ class QuizSubmissionListViewModel: ObservableObject {
     private func setupOutputBindings() {
         interactor.state
             .assign(to: &$state)
+        interactor.isNotUpdated
+            .assign(to: &$isNotUpdated)
         interactor.submissions
             .map { submissions in
                 submissions.map {

@@ -24,6 +24,8 @@ public protocol QuizSubmissionListInteractor {
     var state: CurrentValueSubject<StoreState, Never> { get }
     /// Why the state is `error`, if it is known.
     var error: Error? { get }
+    /// The last update failed, and the page shows what is saved.
+    var isNotUpdated: AnyPublisher<Bool, Never> { get }
     var submissions: CurrentValueSubject<[QuizSubmissionListItem], Never> { get }
     var quizTitle: CurrentValueSubject<String, Never> { get }
     var courseID: String { get }
@@ -37,4 +39,5 @@ public protocol QuizSubmissionListInteractor {
 
 public extension QuizSubmissionListInteractor {
     var error: Error? { nil }
+    var isNotUpdated: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
 }

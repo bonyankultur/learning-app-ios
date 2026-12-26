@@ -251,6 +251,7 @@ class CourseDetailsViewModelTests: CoreTestCase {
         drainMainQueue()
 
         XCTAssertEqual(labels(of: testee), ["some people", "some modules"])
+        XCTAssertEqual(testee.isNotUpdated, true)
     }
 
     func test_selection_whenNewRowsComeAboveIt_shouldStayOnItsRow() {
