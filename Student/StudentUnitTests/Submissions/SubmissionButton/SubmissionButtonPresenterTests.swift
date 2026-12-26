@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import CoreData
 import XCTest
 @testable import Student
 @testable import Core
@@ -296,12 +297,48 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(filePicker?.utis.contains { $0.isImage }, true)
     }
 
+    /// The app writes the answer in the background, and the page reads another context. The new kinds must be there when the answer comes.
+    func test_askForKindsOfFiles_withTheDatabaseOfTheApp_shouldKnowTheNewKindsInTheAnswer() throws {
+        let container = NSPersistentContainer.create(appGroup: nil, session: .make(userID: Foundation.UUID().uuidString))
+        addTeardownBlock { container.destroy() }
+        env.database = container
+        let assignment = Assignment.make(
+            from: .make(allowed_extensions: ["pdf"], submission_types: [.online_upload]),
+            in: container.viewContext
+        )
+        presenter.pickFiles(for: assignment, selectedSubmissionTypes: [.online_upload])
+        let nav = try XCTUnwrap(router.presented as? UINavigationController)
+        let filePicker = try XCTUnwrap(nav.viewControllers.first as? FilePickerViewController)
+
+        // More than one time, because a wrong order would not show each time.
+        for number in 1...20 {
+            let takesPictures = number % 2 == 1
+            api.mock(
+                GetAssignment(courseID: "1", assignmentID: "1", include: [.submission]),
+                value: .make(allowed_extensions: takesPictures ? ["pdf", "jpg"] : ["pdf"], submission_types: [.online_upload])
+            )
+            var sourcesInAnswer: [FilePickerSource]?
+
+            filePicker.askForKindsOfFiles? { sourcesInAnswer = filePicker.sources }
+
+            waitUntil(5, shouldFail: true) { sourcesInAnswer != nil }
+            XCTAssertEqual(sourcesInAnswer, takesPictures ? [.files, .library, .camera, .documentScan] : [.files, .documentScan], "\(number)")
+        }
+    }
+
     private func sources(allowedExtensions: [String]) -> [FilePickerSource]? {
         pickFiles(allowedExtensions: allowedExtensions)?.sources
     }
 
     private func pickFiles(allowedExtensions: [String]) -> FilePickerViewController? {
-        let assignment = Assignment.make(from: .make(allowed_extensions: allowedExtensions, submission_types: [.online_upload]))
+        // `make` would add a second assignment with the ID of the one from `setUp`, and an answer of the server could go to the wrong one.
+        let assignment = Assignment.save(
+            .make(allowed_extensions: allowedExtensions, submission_types: [.online_upload]),
+            in: databaseClient,
+            updateSubmission: false,
+            updateScoreStatistics: false
+        )
+        try? databaseClient.save()
         presenter.pickFiles(for: assignment, selectedSubmissionTypes: [.online_upload])
         return (router.presented as? UINavigationController)?.viewControllers.first as? FilePickerViewController
     }
