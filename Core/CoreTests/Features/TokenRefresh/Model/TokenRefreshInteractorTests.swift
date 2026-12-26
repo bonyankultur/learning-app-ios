@@ -318,6 +318,9 @@ class TokenRefreshInteractorTests: CoreTestCase {
         waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() && !sentTokens().isEmpty }
 
         XCTAssertEqual(sentTokens(), ["oldAccessToken"])
+        // What was not sent goes out by itself after the next login
+        let refusal = HTTPURLResponse(url: .make(), statusCode: 401, httpVersion: nil, headerFields: nil)
+        XCTAssertEqual(testee.isStoppedByLogin(refusal), true)
         XCTAssertEqual(login.userChanged, false)
         XCTAssertEqual(login.session, otherAccount)
         XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "oldAccessToken oldRefreshToken"])

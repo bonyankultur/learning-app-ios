@@ -254,18 +254,29 @@ class LoginAgainViewModelTests: CoreTestCase {
 
     // MARK: - Wait for a discussion
 
-    func test_changeUser_whenAnotherPageOpensDuringTheWait_shouldWarnAboveIt() throws {
+    func test_changeUser_whenAnotherPageOpensDuringTheWait_shouldAskAndLogInAboveIt() throws {
         let discussion = DiscussionPageStub.openInTab(of: window, env: environment, isSlow: true)
-        var failure: LoginAgainInteractor.LoginError?
-        ask { failure = $0 }
+        var result: LoginSession?
+        LoginAgainViewModel()
+            .askUserToLogin(
+                host: "https://instructure.com",
+                owner: "name 1",
+                wrongPerson: nil,
+                canChangeUser: true,
+                loss: .nothing,
+                rootViewController: discussion.tabs,
+                router: router
+            )
+            .sink(receiveCompletion: { _ in }, receiveValue: { result = $0 })
+            .store(in: &subscriptions)
+        waitUntil(5, shouldFail: true) { router.presented is UIAlertController }
 
         // WHEN
         try tap(1, in: XCTUnwrap(router.presented as? UIAlertController))
         let otherPage = UIViewController()
         discussion.tabs.present(otherPage, animated: false)
-        // THEN nothing has changed yet
+        // THEN nothing has come yet
         XCTAssertEqual(router.viewControllerCalls.count, 1)
-        XCTAssertEqual(failure, nil)
 
         // WHEN
         discussion.webView.giveAnswer()
@@ -277,10 +288,46 @@ class LoginAgainViewModelTests: CoreTestCase {
         // WHEN the person wants to keep the answer
         try tap(0, in: warning)
         // THEN
-        XCTAssertEqual((router.presented as? UIAlertController)?.title, "Log In Again")
+        let question = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(question.title, "Log In Again")
         XCTAssertEqual(router.lastShownFromVC, otherPage)
-        XCTAssertEqual(failure, nil)
+
+        // WHEN
+        try tap(0, in: question)
+        // THEN
+        waitUntil(5, shouldFail: true) { router.presented is LoginWebViewController }
+        XCTAssertEqual(router.lastShownFromVC, otherPage)
+
+        // WHEN
+        try XCTUnwrap(router.presented as? LoginWebViewController).loginCompletion?(newSession)
+        // THEN
+        XCTAssertEqual(result, newSession)
         discussion.tabs.dismiss(animated: false)
+    }
+
+    func test_loginPage_whenItClosesWithoutATap_shouldEndWithAnAnswer() {
+        let account = environment.currentSession
+        for (nextAccount, expected) in [(account, .wentBack), (LoginSession.make(userID: "42"), .accountLeft)] as [(LoginSession?, LoginAgainInteractor.LoginError)] {
+            environment.currentSession = account
+            var failure: LoginAgainInteractor.LoginError?
+            LoginAgainViewModel
+                .showLoginWebViewController(host: "some host", owner: "name 1", rootViewController: rootViewController, router: router)
+                .sink(
+                    receiveCompletion: { completion in
+                        if case .failure(let error) = completion { failure = error }
+                    },
+                    receiveValue: { _ in }
+                )
+                .store(in: &subscriptions)
+            XCTAssertEqual(router.presented is LoginWebViewController, true)
+
+            // WHEN nobody holds the page any more
+            environment.currentSession = nextAccount
+            autoreleasepool { router.viewControllerCalls.removeAll() }
+            // THEN
+            waitUntil(5, shouldFail: true) { failure != nil }
+            XCTAssertEqual(failure, expected)
+        }
     }
 
     func test_changeUser_whenTheAccountHasLeftDuringTheWait_shouldEndWithoutAQuestion() throws {
