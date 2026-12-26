@@ -117,8 +117,9 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         colors.refresh()
     }
 
-    public override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
+    /// Not in viewWillAppear: a swipe back that the person stops halfway comes there too, and the end of an old "did disappear" can come after it.
+    public override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
         guard isCovered else { return }
         isCovered = false
         if shownContent != nil { isSeen = true }

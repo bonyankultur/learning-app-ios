@@ -287,7 +287,7 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual(isSeen(), false)
 
         // WHEN
-        controller.viewWillAppear(false)
+        controller.viewDidAppear(false)
         // THEN
         waitUntil(5, shouldFail: true) { isSeen() }
     }
@@ -309,7 +309,7 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual(questions, 1)
 
         // WHEN
-        controller.viewWillAppear(false)
+        controller.viewDidAppear(false)
         // THEN
         waitUntil(5, shouldFail: true) { controller.children.first is DetailViewController }
         XCTAssertEqual(questions, 2)
