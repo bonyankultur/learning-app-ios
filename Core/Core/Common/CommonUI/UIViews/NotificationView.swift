@@ -53,15 +53,15 @@ public class NotificationView: UIView {
         container.backgroundColor = .backgroundLightest
         container.layer.cornerRadius = 8
         container.layer.borderWidth = 1
-        container.layer.borderColor = UIColor.backgroundInfo.cgColor
+        container.layer.borderColor = Brand.shared.primaryGround.cgColor
         container.layer.masksToBounds = true
         background.addSubview(container)
 
         let icon = UIImageView(image: .infoSolid)
         icon.translatesAutoresizingMaskIntoConstraints = false
         icon.contentMode = .center
-        icon.backgroundColor = .backgroundInfo
-        icon.tintColor = .textLightest
+        icon.backgroundColor = Brand.shared.primaryGround
+        icon.tintColor = .white
         container.addSubview(icon)
 
         messageLabel.translatesAutoresizingMaskIntoConstraints = false

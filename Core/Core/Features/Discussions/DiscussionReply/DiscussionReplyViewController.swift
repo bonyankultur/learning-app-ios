@@ -54,7 +54,7 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
         ])
 
         let label = UILabel()
-        label.backgroundColor = .backgroundInfo
+        label.backgroundColor = Brand.shared.primaryGround
         label.clipsToBounds = true
         label.layer.cornerRadius = 6
         label.font = .systemFont(ofSize: 10, weight: .semibold)

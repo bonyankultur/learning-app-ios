@@ -28,11 +28,11 @@ struct ConferenceCard: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack {
-                Image.infoLine.foregroundColor(.textLightest)
+                Image.infoLine.foregroundColor(.textLightest.variantForLightMode)
                     .padding(.horizontal, 8).padding(.top, 10)
                 Spacer()
             }
-                .background(Color.backgroundInfo)
+                .background(Color.brandPrimaryGround)
                 .onTapGesture(perform: join)
             Button(action: join, label: {
                 VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +53,7 @@ struct ConferenceCard: View {
                 .accessibility(label: Text("Dismiss \(conference.title)", bundle: .core))
                 .identifier("LiveConference.\(conference.id).dismissButton")
         }
-            .background(RoundedRectangle(cornerRadius: 4).stroke(Color.backgroundInfo))
+            .background(RoundedRectangle(cornerRadius: 4).stroke(Color.brandPrimaryGround))
             .background(Color.backgroundLightest)
             .cornerRadius(4)
     }
