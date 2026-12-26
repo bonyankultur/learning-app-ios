@@ -45,6 +45,7 @@ struct CommentLibraryScreen: View {
             case .loading:
                 ProgressView()
                     .progressViewStyle(.indeterminateCircle())
+                    .tellsWhenSlow()
                     .frame(maxHeight: .infinity)
             case .empty:
                 emptyView

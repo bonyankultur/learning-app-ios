@@ -185,7 +185,7 @@ class CourseListViewControllerTests: ParentTestCase {
         // THEN
         XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
         XCTAssertEqual(controller.errorView.isHidden, true)
-        XCTAssertEqual(quietLine, "Could not update. Pull down to try again.")
+        XCTAssertEqual(quietLine, "Could not update.")
     }
 
     private var quietLine: String? {

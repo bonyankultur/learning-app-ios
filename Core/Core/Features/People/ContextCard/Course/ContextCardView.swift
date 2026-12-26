@@ -75,6 +75,7 @@ public struct ContextCardView: View {
         if model.pending {
             ProgressView()
                 .progressViewStyle(.indeterminateCircle())
+                .tellsWhenSlow()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             if let course = model.course.first, let apiUser = model.apiUser, let enrollment = model.enrollment {

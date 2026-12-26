@@ -244,6 +244,7 @@ public struct InboxView: View, ScreenViewTrackable {
     private var loadingIndicator: some View {
         ProgressView()
             .progressViewStyle(.indeterminateCircle())
+            .tellsWhenSlow()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accentColor(Color(Brand.shared.primary))
             .listRowInsets(EdgeInsets())

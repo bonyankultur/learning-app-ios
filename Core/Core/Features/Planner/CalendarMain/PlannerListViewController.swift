@@ -56,6 +56,7 @@ public class PlannerListViewController: UIViewController {
 
         emptyStateHeader.text = String(localized: "No Events Today!", bundle: .core)
         emptyStateSubHeader.text = String(localized: "It looks like a great day to rest, relax, and recharge.", bundle: .core)
+        spinnerView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.retryAfterError() }
 
         refreshControl.addTarget(self, action: #selector(plannerListWillRefresh), for: .primaryActionTriggered)

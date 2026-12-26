@@ -53,6 +53,7 @@ public struct InboxCoursePickerView: View {
             VStack {
                 ProgressView()
                     .progressViewStyle(.indeterminateCircle())
+                    .tellsWhenSlow()
                     .padding(12)
             }
         case .data:

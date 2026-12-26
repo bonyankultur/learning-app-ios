@@ -415,6 +415,29 @@ class AssignmentListScreenViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
     }
 
+    func test_state_whenTheServerIsSilent_shouldBeErrorWithoutASecondWait() {
+        let gradingPeriods = GetGradingPeriods(courseID: "1")
+        api.mock(gradingPeriods, error: URLError(.timedOut))
+        let request = mockAssignments(ids: ["1"])
+        request.suspend()
+
+        let testee = AssignmentListScreenViewModel(env: environment, context: .course("1"))
+        drainMainQueue()
+
+        XCTAssertEqual(testee.state, .error)
+        XCTAssertEqual(testee.loadFailure, .noNetwork)
+        XCTAssertEqual(request.queue.count, 0)
+
+        // WHEN the server answers again
+        api.mock(gradingPeriods, value: [])
+        request.resume()
+        testee.retryAfterError()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.sections.flatMap(\.rows).count, 1)
+    }
+
     func test_appReturnsToFront_shouldAskAgainWhenListIsOlderThanAMinute() {
         let now = Date.make(year: 2025, month: 9, day: 15)
         Clock.mockNow(now)

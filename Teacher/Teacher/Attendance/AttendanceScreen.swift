@@ -68,6 +68,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
         case .loading:
             ProgressView()
                 .progressViewStyle(.indeterminateCircle())
+                .tellsWhenSlow()
         case .data:
             list
         case .empty:

@@ -77,4 +77,25 @@ class CircleProgressViewTests: CoreTestCase {
         XCTAssertNil(view.layer.animation(forKey: view.rotateKey))
         XCTAssertNil(view.fill.animation(forKey: view.morphKey))
     }
+
+    func test_tellsWhenSlow_shouldShowALineAfterSomeTimeUntilTheRingGoes() {
+        let page = UIViewController()
+        window.rootViewController = page
+        let view = CircleProgressView(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        view.slowDelay = 0.1
+        page.view.addSubview(view)
+        XCTAssertNil(view.slowLabel)
+
+        // WHEN
+        view.tellsWhenSlow = true
+        // THEN
+        waitUntil(5, shouldFail: true) { view.slowLabel != nil }
+        XCTAssertEqual(view.slowLabel?.text, "This is taking longer than usual.")
+        XCTAssertEqual(view.slowLabel?.superview, page.view)
+
+        // WHEN
+        view.isHidden = true
+        // THEN
+        XCTAssertNil(view.slowLabel)
+    }
 }

@@ -39,6 +39,7 @@ public struct CourseSettingsView: View, ScreenViewTrackable {
             case .loading:
                 ProgressView()
                     .progressViewStyle(.indeterminateCircle())
+                    .tellsWhenSlow()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .ready, .saving:
                 editor(width: geometry.size.width)

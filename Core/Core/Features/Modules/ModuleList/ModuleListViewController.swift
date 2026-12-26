@@ -90,6 +90,7 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
 
         emptyMessageLabel.text = String(localized: "There are no modules to display yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Modules", bundle: .core)
+        spinnerView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)

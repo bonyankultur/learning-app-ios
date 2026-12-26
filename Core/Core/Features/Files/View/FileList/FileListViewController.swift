@@ -139,6 +139,7 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
         emptyImageView.image = UIImage(named: Panda.FilePicker.name, in: .core, compatibleWith: nil)
         emptyMessageLabel.text = String(localized: "This folder is empty.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Files", bundle: .core)
+        loadingView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         loadingView.color = nil

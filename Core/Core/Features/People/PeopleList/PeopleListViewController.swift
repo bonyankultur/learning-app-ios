@@ -89,6 +89,7 @@ public class PeopleListViewController: ScreenViewTrackableViewController, Colore
 
         emptyMessageLabel.text = String(localized: "We couldn’t find somebody like that.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Results", bundle: .core)
+        spinnerView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         searchBar.placeholder = String(localized: "Search", bundle: .core)

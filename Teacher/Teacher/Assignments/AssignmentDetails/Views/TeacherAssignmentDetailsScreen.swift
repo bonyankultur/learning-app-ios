@@ -87,6 +87,7 @@ public struct TeacherAssignmentDetailsScreen: View, ScreenViewTrackable {
             ZStack {
                 ProgressView()
                     .progressViewStyle(.indeterminateCircle())
+                    .tellsWhenSlow()
             }
         } else /* Assignment not found, perhaps recently deleted */ {
             Spacer().onAppear { env.router.dismiss(controller) }

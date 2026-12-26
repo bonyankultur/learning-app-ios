@@ -171,6 +171,10 @@ public class AssignmentListScreenViewModel: ObservableObject {
         if gradingPeriods.pending {
             // Saved assignments do not wait for the grading periods, because those are saved with them.
             guard assignmentGroups == nil, hasSavedAssignments else { return }
+        } else if assignmentGroups == nil, (gradingPeriods.error as NSError?)?.isNoAnswer == true, !hasSavedAssignments {
+            // The assignments ask for the same grading periods first, so the person would wait for the same time-out again.
+            state = .error
+            return
         }
 
         let currentGradingPeriod = gradingPeriods.filter {
@@ -501,11 +505,14 @@ public class AssignmentListScreenViewModel: ObservableObject {
 extension AssignmentListScreenViewModel {
 
     /// What the page says in the state `error`.
-    var loadFailure: LoadFailure { LoadFailure(assignmentGroups?.error) }
+    var loadFailure: LoadFailure {
+        LoadFailure(assignmentGroups == nil ? gradingPeriods.error : assignmentGroups?.error)
+    }
 
     func retryAfterError() {
         state = .loading
-        assignmentGroups?.refresh(force: true)
+        guard let assignmentGroups else { return gradingPeriods.refresh(force: true) }
+        assignmentGroups.refresh(force: true)
     }
 
     public func refresh(completion: @escaping () -> Void) {

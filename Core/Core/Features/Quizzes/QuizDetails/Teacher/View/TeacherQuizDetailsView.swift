@@ -54,6 +54,7 @@ public struct TeacherQuizDetailsView<ViewModel: TeacherQuizDetailsViewModel>: Vi
             ZStack {
                 ProgressView()
                     .progressViewStyle(.indeterminateCircle())
+                    .tellsWhenSlow()
             }
         case .error:
             // Quiz not found, perhaps recently deleted

@@ -130,6 +130,7 @@ public struct AssignmentListScreen: View, ScreenViewTrackable {
         Spacer()
         ProgressView()
             .progressViewStyle(.indeterminateCircle())
+            .tellsWhenSlow()
         Spacer()
     }
 

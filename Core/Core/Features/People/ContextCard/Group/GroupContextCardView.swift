@@ -58,6 +58,7 @@ public struct GroupContextCardView: View {
         if model.pending {
             ProgressView()
                 .progressViewStyle(.indeterminateCircle())
+                .tellsWhenSlow()
         } else {
             if let user = model.user.first, let group = model.group.first {
                 VStack(spacing: 10) {
