@@ -17,6 +17,7 @@
 //
 
 @testable import Core
+import TestsFoundation
 import XCTest
 
 class LocalNotificationsInteractorTests: CoreTestCase {
@@ -228,7 +229,7 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         testee.sendFailedNotification(courseID: "7", assignmentID: "42", of: nil)
         let page = FaultPage()
         let container = UINavigationController(rootViewController: page)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+        let window = UIWindow.inTestScene(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
 
         // WHEN the page is not on the screen
         page.assignmentID = "42"
@@ -261,7 +262,7 @@ class LocalNotificationsInteractorTests: CoreTestCase {
             messages = messagesOnServer
             completion()
         })
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+        let window = UIWindow.inTestScene(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
         window.rootViewController = page
         window.isHidden = false
         window.layoutIfNeeded()

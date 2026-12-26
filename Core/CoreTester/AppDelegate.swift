@@ -47,3 +47,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
 }
+
+/// iOS 27 stops an app at its start if it was built with Xcode 27 and has no scene.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene, let appDelegate = UIApplication.shared.delegate as? AppDelegate else { return }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIStoryboard(name: "Main", bundle: .main).instantiateInitialViewController()
+        window.makeKeyAndVisible()
+        appDelegate.window = window
+    }
+}

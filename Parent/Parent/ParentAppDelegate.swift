@@ -40,6 +40,7 @@ class ParentAppDelegate: UIResponder, UIApplicationDelegate {
     private lazy var analyticsHandler: AnalyticsHandler = .live(environment: environment)
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        if NSClassFromString("XCTestCase") != nil { return true }
         LoginSession.migrateSessionsToBeAccessibleWhenDeviceIsLocked()
         Analytics.shared.handler = analyticsHandler
         CacheManager.resetAppIfNecessary()
@@ -288,5 +289,25 @@ extension ParentAppDelegate: UNUserNotificationCenterDelegate {
 extension ParentAppDelegate {
     func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
         return false
+    }
+}
+
+/// iOS 27 stops an app at its start if it was built with Xcode 27 and has no scene. This app only hosts the unit tests, so its scene does
+/// no more than show a window. The published app has `StudentSceneDelegate`.
+class ParentSceneDelegate: UIResponder, UIWindowSceneDelegate {
+
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        if NSClassFromString("XCTestCase") != nil {
+            // An empty page, because no page of the app may do something beside a test.
+            window = UIWindow(windowScene: scene)
+            window?.rootViewController = UIViewController()
+        } else {
+            window = (UIApplication.shared.delegate as? ParentAppDelegate)?.window
+            window?.windowScene = scene
+        }
+        window?.makeKeyAndVisible()
     }
 }

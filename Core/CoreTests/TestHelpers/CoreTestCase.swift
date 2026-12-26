@@ -56,7 +56,7 @@ class CoreTestCase: XCTestCase {
         isDirectory: true
     )
 
-    private(set) lazy var window = UIWindow()
+    private(set) lazy var window = UIWindow.inTestScene()
 
     override func setUpWithError() throws {
         try super.setUpWithError()

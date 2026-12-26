@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import TestsFoundation
 import XCTest
 @testable import Core
 
@@ -27,7 +28,7 @@ class HorizontalMenuViewControllerTests: XCTestCase {
     override func setUp() {
         super.setUp()
         mock = Mock()
-        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        window = UIWindow.inTestScene(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
     }
 
     override func tearDown() {
