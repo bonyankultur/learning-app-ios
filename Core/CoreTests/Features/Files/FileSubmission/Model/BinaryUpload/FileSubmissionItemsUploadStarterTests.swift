@@ -22,6 +22,11 @@ import XCTest
 
 class FileSubmissionItemsUploadStarterTests: CoreTestCase {
 
+    /// With a host, as each real one. iOS 27 writes an address without a host in another way than older ones.
+    private static let uploadURL = URL(string: "https://some-school.example/uploadURL")!
+    /// The app adds this to each address of an upload.
+    private static let sentURL = URL(string: "https://some-school.example/uploadURL?no_verifiers=1")!
+
     func testFailsIfSubmissionNotFoundInCoreData() {
         // MARK: - GIVEN
         let invalidSubmissionID: NSManagedObjectID = (databaseClient.insert() as FileUploadItem).objectID
@@ -74,10 +79,10 @@ class FileSubmissionItemsUploadStarterTests: CoreTestCase {
         let submission: FileSubmission = databaseClient.insert()
         let item: FileUploadItem = databaseClient.insert()
         item.localFileURL = URL(string: "/localFile.txt")!
-        item.uploadTarget = FileUploadTarget(upload_url: URL(string: "/uploadURL")!, upload_params: [:])
+        item.uploadTarget = FileUploadTarget(upload_url: Self.uploadURL, upload_params: [:])
         item.fileSubmission = submission
 
-        let apiMock = api.mock(url: URL(string: "///uploadURL?no_verifiers=1")!, method: .post)
+        let apiMock = api.mock(url: Self.sentURL, method: .post)
         apiMock.suspend()
 
         let completionEvent = expectation(description: "completion event fire")
@@ -112,12 +117,12 @@ class FileSubmissionItemsUploadStarterTests: CoreTestCase {
         let item: FileUploadItem = databaseClient.insert()
         item.apiID = "id1"
         item.localFileURL = URL(string: "/localFile.txt")!
-        item.uploadTarget = FileUploadTarget(upload_url: URL(string: "/uploadURL")!, upload_params: [:])
+        item.uploadTarget = FileUploadTarget(upload_url: Self.uploadURL, upload_params: [:])
         item.uploadError = "error"
         item.bytesUploaded = 1
         item.fileSubmission = submission
 
-        let apiMock = api.mock(url: URL(string: "///uploadURL")!)
+        let apiMock = api.mock(url: Self.sentURL, method: .post)
         apiMock.suspend()
 
         let completionEvent = expectation(description: "completion event fire")

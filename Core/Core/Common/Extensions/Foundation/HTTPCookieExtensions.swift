@@ -43,11 +43,8 @@ extension HTTPCookie {
     /// The default equality check returns false even when all properties match
     /// so we created this custom comparison to test property equality between this and another cookie.
     public func isEqualProperties(to anotherCookie: HTTPCookie?) -> Bool {
-        guard let anotherCookie,
-              properties?.count == anotherCookie.properties?.count
-        else {
-            return false
-        }
+        // The number of fields does not count: the system can add fields of its own, as iOS 27 does.
+        guard let anotherCookie else { return false }
 
         return version == anotherCookie.version &&
                name == anotherCookie.name &&
