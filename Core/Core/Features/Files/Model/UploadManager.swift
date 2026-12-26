@@ -131,6 +131,11 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     submit(file: file, courseID: courseID, assignmentID: assignmentID, comment: comment, attempt: attempt)
                 }
             } else {
+                if uploadContext != nil {
+                    // `upload` clears only the files that it sends. An old error of another one would make the whole work look failed.
+                    files.filter { $0.isUploaded }.forEach { $0.uploadError = nil }
+                    try? context.save()
+                }
                 if case .submission? = uploadContext, let file = files.first {
                     SchoolTelemetry.handInStarted(file.handInKind, bytes: nonCompletedFiles.totalBytes)
                 }

@@ -515,6 +515,48 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.compactMap(\.id), ["5"])
     }
 
+    func test_forgetNumbersOfLostFiles_whenHandInIsAlreadyOnItsWay_shouldKeepTheNumber() throws {
+        try addUploadedFile(of: currentSession, id: "5", taskID: nil, uploadError: "some error")
+        let file = try XCTUnwrap(files.first)
+        let question = api.mock(GetFileRequest(context: nil, fileID: "5", include: []), error: NSError.internalError())
+        question.suspend()
+        var isDone = false
+        uploadManager.forgetNumbersOfLostFiles(inWorkOf: file) { isDone = true }
+
+        // WHEN an earlier press has started the hand-in before the answer comes
+        file.taskID = UploadManager.handInTaskID
+        question.resume()
+        waitUntil(5, shouldFail: true) { isDone }
+
+        // THEN
+        XCTAssertEqual(file.id, "5")
+    }
+
+    func test_retry_whenOneFileIsOnTheServer_shouldTakeItsOldErrorAway() throws {
+        let manager = makeManager()
+        let stopped = KeptReason.stoppedByPerson.text
+        try addUploadedFile(of: currentSession, id: "5", taskID: nil, uploadError: stopped)
+        try addUploadedFile(of: currentSession, id: nil, taskID: nil, uploadError: stopped)
+        let address = api.mock(PostFileUploadTargetRequest(
+            context: handInContext,
+            body: .init(name: "name.txt", on_duplicate: .rename, parent_folder_path: nil, size: 42)
+        ), error: NSError.internalError())
+        address.suspend()
+
+        // WHEN
+        manager.retry(batchID: "assignment-2", to: handInContext)
+        // THEN
+        XCTAssertEqual(files.map(\.uploadError), [nil, nil])
+        XCTAssertEqual(files.filter(\.isUploading).map(\.id), [nil])
+
+        // WHEN the other file fails again
+        address.resume()
+        waitUntil(10, shouldFail: true) { files.containsError }
+        // THEN
+        XCTAssertEqual(files.filter { $0.uploadError != nil }.map(\.id), [nil])
+        XCTAssertEqual(files.compactMap(\.uploadError), ["The file could not be uploaded. It is still here."])
+    }
+
     func test_handIn_whenOnlyTheRefusedFileGoesUpAgain_shouldHaveBothNumbers() throws {
         let manager = makeManager()
         // A file that has arrived keeps its number beside the mark
