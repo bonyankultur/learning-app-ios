@@ -333,6 +333,36 @@ final class FamilyInteractorTests: CoreTestCase {
         }
     }
 
+    func test_live_whenTheSenderIsOneOfEverybody_shouldNotWriteToThem() {
+        let me = currentSession.userID
+        let teachers = [me, "9"].map { APICoursePerson(id: ID($0), name: "teacher \($0)", login_id: nil, integration_id: nil) }
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), value: [testData.pupil2, testData.pupil3])
+        api.mock(GetLoginRightsRequest(course: testData.course), value: .init(view_user_logins: true, read_sis: true))
+        api.mock(
+            GetGuardiansRequest(userID: me, course: testData.course, pupilIDs: ["2", "3"]),
+            value: makeResponse([makeGuardian("4", of: ["2", "3"])])
+        )
+        let everybody = Recipient(ids: ["2", "3", "4", me, "9"], name: "everybody", avatarURL: nil)
+        let testee = FamilyInteractorLive(env: environment)
+
+        // WHEN there is another teacher
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: teachers)
+        // THEN
+        XCTAssertFirstValue(testee.receivers(for: [everybody], in: testData.course)) { receivers in
+            XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["2", "4"], ["3", "4"], ["9"]])
+            XCTAssertEqual(ReceiverList(of: everybody, in: receivers.targets)?.countText, "2 students + 1 guardian + 1 teacher")
+        }
+
+        // WHEN the sender is the only one
+        let withoutOthers = Recipient(ids: ["2", "3", "4", me], name: "everybody", avatarURL: nil)
+        api.mock(GetCoursePeopleRequest(course: testData.course, role: .teachers), value: [teachers[0]])
+        // THEN
+        XCTAssertFirstValue(testee.receivers(for: [withoutOthers], in: testData.course)) { receivers in
+            XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["2", "4"], ["3", "4"]])
+            XCTAssertEqual(ReceiverList(of: withoutOthers, in: receivers.targets)?.countText, "2 students + 1 guardian")
+        }
+    }
+
     func test_live_whenTheGroupCannotBeRead_shouldFail() {
         mockCourse(guardians: [], ofPupils: ["1"])
         api.mock(GetGroupUsersRequest(groupID: "7", isActiveOnly: true), error: URLError(.timedOut))
