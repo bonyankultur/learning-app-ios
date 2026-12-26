@@ -79,6 +79,18 @@ final class SchoolStartViewModelTests: CoreTestCase {
         XCTAssertEqual(window.rootViewController is LoadingViewController, true)
     }
 
+    func test_open_whenLoginHasEndedSinceThePageOpened_shouldKeepTheMarkAndTheNewestToken() {
+        LoginSession.clearAll()
+        defer { LoginSession.clearAll() }
+        LoginSession.add(testData.older)
+        LoginSession.markAsEnded(testData.older)
+
+        testee.open(testData.older)
+
+        XCTAssertEqual(delegate.loggedIn, [testData.older])
+        XCTAssertEqual(delegate.loggedIn.first?.needsLogin, true)
+    }
+
     func test_open_whenPhoneHasNoNetwork_shouldStayOnTheStartPage() {
         OfflineModeAssembly.mock(OfflineModeInteractorMock(mockIsInOfflineMode: true))
 

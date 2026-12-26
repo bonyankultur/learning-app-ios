@@ -38,6 +38,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 owner: "some name",
                 wrongPerson: nil,
                 canChangeUser: false,
+                hasPageOnTop: false,
                 rootViewController: rootViewController,
                 router: router
             )
@@ -180,6 +181,54 @@ class LoginAgainViewModelTests: CoreTestCase {
         }
     }
 
+    func test_dialog_whenPageCanHoldSomethingNotSent_shouldWarnBeforeTheUserChanges() throws {
+        var failure: LoginAgainInteractor.LoginError?
+        LoginAgainViewModel
+            .showSessionExpiredDialog(
+                owner: "name 1",
+                wrongPerson: nil,
+                canChangeUser: true,
+                hasPageOnTop: true,
+                rootViewController: rootViewController,
+                router: router
+            )
+            .sink(
+                receiveCompletion: { completion in
+                    if case .failure(let error) = completion { failure = error }
+                },
+                receiveValue: { _ in }
+            )
+            .store(in: &subscriptions)
+        let question = try XCTUnwrap(router.presented as? UIAlertController)
+
+        // WHEN
+        try tap(1, in: question)
+        // THEN
+        let warning = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(warning.message, "Anything that you have not sent or saved is lost.")
+        XCTAssertEqual(warning.actions.map(\.title), ["Cancel", "Change User"])
+        XCTAssertEqual(failure, nil)
+
+        // WHEN the person wants to keep it
+        try tap(0, in: warning)
+        // THEN the first question is there again, and nothing has closed
+        let nextQuestion = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(nextQuestion.actions.map(\.title), ["Log In", "Change User"])
+        XCTAssertEqual(failure, nil)
+        XCTAssertNil(router.dismissed)
+
+        // WHEN
+        try tap(1, in: nextQuestion)
+        try tap(1, in: XCTUnwrap(router.presented as? UIAlertController))
+        // THEN
+        XCTAssertEqual(failure, .changedUser)
+    }
+
+    private func tap(_ index: Int, in alert: UIAlertController) throws {
+        let action = try XCTUnwrap(alert.actions[index] as? AlertAction)
+        action.handler?(action)
+    }
+
     func test_loginPage_whenPersonGoesBack_shouldAskAgain() throws {
         var isCompleted = false
         LoginAgainViewModel()
@@ -188,6 +237,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 owner: "name 1",
                 wrongPerson: nil,
                 canChangeUser: true,
+                hasPageOnTop: false,
                 rootViewController: rootViewController,
                 router: router
             )
