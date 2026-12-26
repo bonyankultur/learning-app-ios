@@ -61,7 +61,7 @@ final public class SubmissionComment: NSManagedObject {
     }
 
     public var createdAtLocalizedString: String {
-        if isOnItsWay { return String(localized: "Sending…", bundle: .core) }
+        if isOnItsWay { return String(localized: "On its way", bundle: .core, comment: "In place of the time, for a comment that the server does not have yet") }
         guard let createdAt = createdAt else { return "" }
         return DateFormatter.localizedString(from: createdAt, dateStyle: .long, timeStyle: .short)
     }

@@ -262746,6 +262746,17 @@
         }
       }
     },
+    "On its way" : {
+      "comment" : "In place of the time, for a comment that the server does not have yet",
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickas …"
+          }
+        }
+      }
+    },
     "On Paper" : {
       "localizations" : {
         "ar" : {

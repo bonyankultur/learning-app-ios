@@ -52,13 +52,13 @@ class SubmissionCommentTests: CoreTestCase {
     func test_createdAtLocalizedString_whenTheServerDoesNotHaveIt_shouldSayThatItIsBeingSent() {
         let comment = SubmissionComment.make(from: .make(id: "7"))
         XCTAssertEqual(comment.isOnItsWay, false)
-        XCTAssertNotEqual(comment.createdAtLocalizedString, "Sending…")
+        XCTAssertNotEqual(comment.createdAtLocalizedString, "On its way")
 
         comment.id = SubmissionComment.placeholderID("some batch")
         comment.comment = "some text"
         XCTAssertEqual(comment.isOnItsWay, true)
-        XCTAssertEqual(comment.createdAtLocalizedString, "Sending…")
-        XCTAssertEqual(comment.accessibilityLabelForHeader, "Sending…, some text")
+        XCTAssertEqual(comment.createdAtLocalizedString, "On its way")
+        XCTAssertEqual(comment.accessibilityLabelForHeader, "On its way, some text")
     }
 
     func test_namesOfFiles_shouldBeThoseOfTheCommentOnItsWay() throws {
