@@ -45,6 +45,19 @@ final class DashboardCourseCardListInteractorLiveTests: CoreTestCase {
         subscription.cancel()
     }
 
+    func test_state_whenAllCardsCome_shouldChangeOneTimeFromLoadingToData() {
+        mockCourses([.make(id: "42")])
+        let testee = DashboardCourseCardListInteractorLive(env: environment, showOnlyTeacherEnrollment: false)
+        var states: [StoreState] = []
+        let subscription = testee.state.sink { states.append($0) }
+
+        waitUntil(5, shouldFail: true) { states.last == .data }
+        drainMainQueue()
+
+        XCTAssertEqual(states.filter { $0 != .loading }, [.data])
+        subscription.cancel()
+    }
+
     func test_isNotUpdated_whenTheServerDoesNotAnswer_shouldBeTrueAndTheCardsStay() {
         mockCourses([.make(id: "42")])
         let testee = DashboardCourseCardListInteractorLive(env: environment, showOnlyTeacherEnrollment: false)

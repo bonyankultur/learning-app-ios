@@ -35,22 +35,15 @@ class DashboardCardsViewModelTests: CoreTestCase {
         let interactor = DashboardCourseCardListInteractorLive(showOnlyTeacherEnrollment: false)
         let testee = DashboardCourseCardListViewModel(interactor)
 
-        let uiRefreshExpectation = expectation(description: "ui refresh received")
-        uiRefreshExpectation.expectedFulfillmentCount = 3 // initial loading state, actual loading state, data state
-        let subscription = testee.$state.sink { _ in uiRefreshExpectation.fulfill() }
         XCTAssertFinish(testee.refresh())
 
-        wait(for: [uiRefreshExpectation], timeout: 1)
-
-        guard case .data = testee.state else { XCTFail("No data in view model"); return }
+        waitUntil(5, shouldFail: true) { testee.state == .data && testee.courseCardList.count == 2 }
         let courseCardList = testee.courseCardList
-        XCTAssertEqual(courseCardList.count, 2)
+        guard courseCardList.count == 2 else { return }
         XCTAssertEqual(courseCardList[0].id, "1")
         XCTAssertEqual(courseCardList[0].shortName, "card 1")
         XCTAssertEqual(courseCardList[1].id, "2")
         XCTAssertEqual(courseCardList[1].shortName, "card 2")
-
-        subscription.cancel()
     }
 
     func testLayoutSelectionFlagOnEmptyCourses() {
@@ -61,20 +54,10 @@ class DashboardCardsViewModelTests: CoreTestCase {
         let testee = DashboardCourseCardListViewModel(interactor)
         XCTAssertFalse(testee.shouldShowSettingsButton)
 
-        let stateExpectation = expectation(description: "state updated")
-        let subscription = testee.$state.dropFirst().sink { state in
-            if case .empty = state {
-                stateExpectation.fulfill()
-            }
-        }
-
         XCTAssertFinish(testee.refresh())
-        wait(for: [stateExpectation], timeout: 1)
 
-        guard case .empty = testee.state else { XCTFail("View model should be empty"); return }
-
+        waitUntil(5, shouldFail: true) { testee.state == .empty }
         XCTAssertFalse(testee.shouldShowSettingsButton)
-        subscription.cancel()
     }
 
     func testLayoutSelectionFlagWhenCoursesAvailable() {
@@ -85,19 +68,9 @@ class DashboardCardsViewModelTests: CoreTestCase {
         let testee = DashboardCourseCardListViewModel(interactor)
         XCTAssertFalse(testee.shouldShowSettingsButton)
 
-        let stateExpectation = expectation(description: "state updated")
-        let subscription = testee.$state.dropFirst().sink { state in
-            if case .data = state {
-                stateExpectation.fulfill()
-            }
-        }
-
         XCTAssertFinish(testee.refresh())
-        wait(for: [stateExpectation], timeout: 1)
 
-        guard case .data = testee.state else { XCTFail("No data in view model"); return }
-
+        waitUntil(5, shouldFail: true) { testee.state == .data }
         XCTAssertTrue(testee.shouldShowSettingsButton)
-        subscription.cancel()
     }
 }

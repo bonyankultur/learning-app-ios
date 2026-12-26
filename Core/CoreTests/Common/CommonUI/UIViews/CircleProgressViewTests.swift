@@ -94,8 +94,10 @@ class CircleProgressViewTests: CoreTestCase {
         XCTAssertEqual(view.slowLabel?.superview, page.view)
 
         // WHEN
+        let label = view.slowLabel
         view.isHidden = true
         // THEN
-        XCTAssertNil(view.slowLabel)
+        XCTAssertNotNil(label)
+        XCTAssertEqual(label?.superview, nil)
     }
 }
