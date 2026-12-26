@@ -110,6 +110,9 @@ private struct EmergencyContactsView: View {
             .background(Color.backgroundLightest)
             .navigationTitle(viewModel.pupil.name)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) { AUI.NavigationBarTitleView(title: viewModel.pupil.name) }
+            }
             .onAppear(perform: viewModel.pageDidAppear)
             .onDisappear(perform: viewModel.pageDidDisappear)
     }
@@ -133,20 +136,28 @@ private struct EmergencyContactsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // If nobody answers.
                     ReceptionView(phone: reception, isOnlyWay: false)
+                    if dynamicTypeSize.isAccessibilitySize { savedLine }
                 }
                 .padding(20)
             }
             .safeAreaInset(edge: .bottom) {
-                Text("It is saved that you have opened the contacts.", bundle: .teacher)
-                    .font(.regular13)
-                    .foregroundStyle(Color.textDark)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
-                    .background(Color.backgroundLightest)
+                // With the largest texts it would take a third of the page away from the contacts. It then scrolls with them, as the last thing.
+                if !dynamicTypeSize.isAccessibilitySize {
+                    savedLine
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
+                        .background(Color.backgroundLightest)
+                }
             }
         }
+    }
+
+    private var savedLine: some View {
+        Text("It is saved that you have opened the contacts.", bundle: .teacher)
+            .font(.regular13)
+            .foregroundStyle(Color.textDark)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
     }
 
     private func row(_ contact: EmergencyContact, isFirst: Bool) -> some View {
@@ -161,11 +172,7 @@ private struct EmergencyContactsView: View {
                     .foregroundStyle(Color.textDark)
             }
             if let phone = contact.phone {
-                Text(phone.text)
-                    .font(.regular20)
-                    .foregroundStyle(Color.textDarkest)
-                    // Only the person copies it. The copy is the system's own, so the app cannot keep it from their other devices.
-                    .textSelection(.enabled)
+                PhoneNumberText(phone: phone)
                     .padding(.top, 8)
             }
             if let call = caller.action(for: contact.phone) {
@@ -181,6 +188,8 @@ private struct CallHomeProblemView: View {
     let problem: CallHomeProblem
     let reception: PhoneNumber?
     let tryAgain: () -> Void
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 12) {
@@ -225,6 +234,8 @@ private struct ReceptionView: View {
     let phone: PhoneNumber?
     /// See `PhoneCaller.way`.
     let isOnlyWay: Bool
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let caller = PhoneCaller()
 
     init(phone: PhoneNumber?, isOnlyWay: Bool = true) {
@@ -240,21 +251,56 @@ private struct ReceptionView: View {
                 kind: isOnlyWay ? .main : .quiet,
                 action: caller.action(for: phone) ?? {}
             )
+        case .number where !isOnlyWay:
+            likeContact
         case .number, .words:
             VStack(spacing: 8) {
                 Text("Contact the reception.", bundle: .teacher)
                     .font(.regular17)
-                if let phone {
-                    Text(phone.text)
-                        .font(.regular20)
-                        .textSelection(.enabled)
-                }
+                    .foregroundStyle(Color.textDarkest)
+                    .multilineTextAlignment(.center)
+                if let phone { PhoneNumberText(phone: phone) }
             }
-            .foregroundStyle(Color.textDarkest)
-            .multilineTextAlignment(.center)
         case .nothing:
             SwiftUI.EmptyView()
         }
+    }
+
+    /// Without a button the reception is one more number to read, so it stands in the list as the contacts do.
+    private var likeContact: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            AUI.Divider()
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Reception", bundle: .teacher)
+                    .font(.semibold20)
+                    .foregroundStyle(Color.textDarkest)
+                    .accessibilityAddTraits(.isHeader)
+                if let phone {
+                    PhoneNumberText(phone: phone)
+                        .padding(.top, 8)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // With the space of the page above it, the same distance as between two contacts.
+        .padding(.top, 10)
+    }
+}
+
+/// Always on one line: a number in two parts is easy to read or to dial wrong.
+private struct PhoneNumberText: View {
+    let phone: PhoneNumber
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Text(phone.text)
+            .font(.regular20)
+            .foregroundStyle(Color.textDarkest)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            // Only the person copies it. The copy is the system's own, so the app cannot keep it from their other devices.
+            .textSelection(.enabled)
     }
 }
 
@@ -262,6 +308,8 @@ private struct CallButton: View {
     let title: Text
     let kind: MainButtonStyle.Kind
     let action: () -> Void
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button(action: action) {
