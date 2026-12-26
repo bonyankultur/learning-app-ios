@@ -133,7 +133,9 @@ class CalendarEventDetailsViewController: UIViewController, ColoredNavViewProtoc
     }
 
     func update() {
-        LoadErrorView.update(in: view, isShown: events.hasOnlyError, error: events.error) { [weak self] in self?.refresh() }
+        LoadErrorView.update(in: view, isShown: events.hasOnlyError, isLoading: events.isLoadingFirstTime, error: events.error) { [weak self] in
+            self?.refresh()
+        }
         guard let event = events.first else { return }
         if let title = event.contextNameWithClass {
             navigationItem.title = title

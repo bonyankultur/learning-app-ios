@@ -50,11 +50,13 @@ public class Store<U: UseCase>: NSObject, NSFetchedResultsControllerDelegate, Ob
     public var hasNextPage: Bool { next != nil }
 
     public var state: StoreState {
-        error != nil ? .error :
         !isEmpty ? .data :
-        !requested || pending ? .loading :
+        isLoadingFirstTime ? .loading :
+        error != nil ? .error :
         .empty
     }
+    /// The page has nothing to show and waits for an answer, so it shows a ring. Also in a new try: the error of the last one stays until then.
+    public var isLoadingFirstTime: Bool { isEmpty && (!requested || pending) }
 
     /**
      `true` if the `refresh(force: false)` method will return data from the permanent store without any API calls.
@@ -310,6 +312,8 @@ public class Store<U: UseCase>: NSObject, NSFetchedResultsControllerDelegate, Ob
         willChange()
         requested = true
         pending = true
+        // The person has seen the error, and now the page tries again.
+        if stateSubject.value == .error, isEmpty { stateSubject.send(.loading) }
         notify()
 
         if offlineModeInteractor.isOfflineModeEnabled() {
@@ -348,14 +352,7 @@ public class Store<U: UseCase>: NSObject, NSFetchedResultsControllerDelegate, Ob
 
     private func publishState() {
         guard requested, !pending else { return }
-        var state: StoreState = .data
-
-        if error != nil {
-            state = .error
-        } else if isEmpty {
-            state = .empty
-        }
-
+        // Saved data stays on the page when the server gives no answer.
         stateSubject.send(state)
     }
 

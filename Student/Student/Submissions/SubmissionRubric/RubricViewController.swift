@@ -245,7 +245,9 @@ extension RubricViewController: RubricViewProtocol {
     }
 
     func showLoadError(_ error: Error?) {
-        LoadErrorView.update(in: view, isShown: error != nil, error: error) { [weak self] in self?.presenter.viewIsReady() }
+        LoadErrorView.update(in: view, isShown: error != nil, isLoading: presenter.isLoadingFirstTime, error: error) { [weak self] in
+            self?.presenter.viewIsReady()
+        }
     }
 }
 

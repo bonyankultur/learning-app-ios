@@ -49,7 +49,7 @@ public struct QuizSubmissionListView: View, ScreenViewTrackable {
                         case .empty:
                             emptyView(height: 0.9 * geometry.size.height)
                         case .error:
-                            AUI.StateMessage.failedPage { model.refreshDidTrigger.send {} }
+                            AUI.StateMessage.failedPage(reload: model.retryAfterError)
                                 .frame(maxWidth: .infinity, minHeight: 0.9 * geometry.size.height)
                                 .listRowSeparator(.hidden)
                         case .loading:

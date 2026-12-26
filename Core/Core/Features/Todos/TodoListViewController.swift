@@ -86,11 +86,11 @@ public class TodoListViewController: ScreenViewTrackableViewController, ErrorVie
     }
 
     func update() {
-        guard todos.requested && !todos.pending && !todos.hasNextPage else { return }
-
         emptyView.isHidden = todos.state != .empty
         errorView.update(isShown: todos.hasOnlyError, error: todos.error)
-        loadingView.isHidden = todos.state != .loading || tableView.refreshControl?.isRefreshing == true
+        loadingView.isHidden = !todos.isLoadingFirstTime || tableView.refreshControl?.isRefreshing == true
+        guard todos.requested && !todos.pending && !todos.hasNextPage else { return }
+
         TabBarBadgeCounts.todoListCount = todos.reduce(into: UInt(0)) { badgeCount, todo in
             badgeCount += todo.needsGradingCount > 0 ? todo.needsGradingCount : 1
         }

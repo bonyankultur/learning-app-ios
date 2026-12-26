@@ -112,7 +112,7 @@ public class ConferenceListViewController: ScreenViewTrackableViewController, Co
     }
 
     func update() {
-        spinnerView.isHidden = !conferences.pending || !conferences.isEmpty || conferences.error != nil || refreshControl.isRefreshing
+        spinnerView.isHidden = !conferences.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = conferences.pending || !conferences.isEmpty || conferences.error != nil
         errorView.update(isShown: conferences.hasOnlyError, error: conferences.error)
         tableView.reloadData()

@@ -229,7 +229,10 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
         loadViewIfNeeded()
         // Without the old text, a person who changes it would send only the new part, and the rest would be lost.
         let error = topic.onlyError ?? replyToEntry?.onlyError ?? editEntry?.onlyError
-        LoadErrorView.update(in: view, isShown: error != nil, error: error) { [weak self] in self?.refreshAfterViewIsReady() }
+        let isLoading = topic.isLoadingFirstTime || editEntry?.isLoadingFirstTime == true
+        LoadErrorView.update(in: view, isShown: error != nil, isLoading: isLoading, error: error) { [weak self] in
+            self?.refreshAfterViewIsReady()
+        }
         guard let topic = topic.first else { return }
         loadingView.isHidden = replyToEntry?.pending != true || replyToEntry?.isEmpty != false
         navigationItem.rightBarButtonItems = topic.canAttach && editEntryID == nil

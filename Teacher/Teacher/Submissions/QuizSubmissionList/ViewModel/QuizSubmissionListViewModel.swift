@@ -63,6 +63,12 @@ class QuizSubmissionListViewModel: ObservableObject {
         setupInputBindings(router: router)
     }
 
+    func retryAfterError() {
+        // The refresh starts a moment later.
+        state = .loading
+        refreshDidTrigger.send {}
+    }
+
     public func submissionDidTap() {
         showError = true
     }

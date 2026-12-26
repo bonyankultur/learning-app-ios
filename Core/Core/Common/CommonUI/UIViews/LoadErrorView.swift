@@ -19,27 +19,37 @@
 import SwiftUI
 import UIKit
 
-/// Covers a page that could not load and has nothing saved. Without this, the page looks empty, or as if it still loads.
-/// It brings `AUI.StateMessage` to the pages that are not made with SwiftUI.
+/// Covers a page that has nothing to show: with a ring while it loads, and with the reason if it could not load. Without this, the page looks
+/// empty. It brings `AUI.StateMessage` to the pages that are not made with SwiftUI.
 public final class LoadErrorView: UIView {
-    let failure: LoadFailure
+    /// Nil while the page loads.
+    let failure: LoadFailure?
     private let retry: () -> Void
 
-    /// Puts the error on a page, or takes it away when the page has something to show.
+    /// Puts the ring or the error on a page, or takes it away when the page has something to show.
     /// - parameters:
     ///   - area: The part of the page to cover. Nil covers all of `view`.
+    ///   - isShown: True for the error.
+    ///   - isLoading: True for the ring, see `Store.isLoadingFirstTime`. A page that has a ring of its own does not need it.
     ///   - error: Decides what the page says and if it has a button. Nil if the server has answered without what the page needs.
     ///   - retry: Must load again and then call this function with the result.
-    public static func update(in view: UIView, over area: UIView? = nil, isShown: Bool, error: Error? = nil, retry: @escaping () -> Void) {
+    public static func update(
+        in view: UIView,
+        over area: UIView? = nil,
+        isShown: Bool,
+        isLoading: Bool = false,
+        error: Error? = nil,
+        retry: @escaping () -> Void
+    ) {
         let current = view.subviews.lazy.compactMap { $0 as? LoadErrorView }.first
-        guard isShown else {
+        guard isShown || isLoading else {
             current?.removeFromSuperview()
             return
         }
-        let failure = LoadFailure(error)
-        guard current?.failure != failure else { return }
+        let failure = isShown ? LoadFailure(error) : nil
+        if let current, current.failure == failure { return }
         current?.removeFromSuperview()
-        view.reportFailedPage()
+        if isShown { view.reportFailedPage() }
 
         // In a scroll view, the edges are those of its content. The error belongs to the part that is on the screen.
         let frame = area == nil ? (view as? UIScrollView)?.frameLayoutGuide : nil
@@ -55,14 +65,21 @@ public final class LoadErrorView: UIView {
         ])
     }
 
-    private init(failure: LoadFailure, retry: @escaping () -> Void) {
+    private init(failure: LoadFailure?, retry: @escaping () -> Void) {
         self.failure = failure
         self.retry = retry
         super.init(frame: .zero)
         backgroundColor = .backgroundLightest
 
         let content = UIHostingConfiguration {
-            AUI.StateMessage.failedPage(failure, reportsError: false) { [weak self] in self?.didTapRetry() }
+            if let failure {
+                AUI.StateMessage.failedPage(failure, reportsError: false) { [weak self] in self?.didTapRetry() }
+            } else {
+                ProgressView()
+                    .progressViewStyle(.indeterminateCircle(color: .brandPrimary))
+                    .tellsWhenSlow()
+                    .frame(maxWidth: .infinity)
+            }
         }
         .margins(.all, 0)
         .makeContentView()
@@ -80,7 +97,7 @@ public final class LoadErrorView: UIView {
     }
 
     func didTapRetry() {
-        // The page itself shows that it loads.
+        // The page now shows its ring, see `update`.
         removeFromSuperview()
         retry()
     }

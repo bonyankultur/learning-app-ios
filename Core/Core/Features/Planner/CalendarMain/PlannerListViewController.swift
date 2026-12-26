@@ -78,7 +78,6 @@ public class PlannerListViewController: UIViewController {
     }
 
     @objc func retryAfterError() {
-        refreshControl.beginRefreshing()
         delegate?.plannerListWillRefresh()
     }
 
@@ -91,6 +90,8 @@ public class PlannerListViewController: UIViewController {
         plannables = delegate.flatMap { env.subscribe($0.getPlannables(from: start, to: end)) { [weak self] in
             self?.updatePlannables()
         } }
+        spinnerView.isHidden = plannables?.isEmpty != true || refreshControl.isRefreshing
+        if !spinnerView.isHidden { emptyStateView.isHidden = true }
         plannables?.refresh(force: force)
     }
 

@@ -85,11 +85,13 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         store.refresh(force: true)
         course.refresh()
         colors.refresh()
-        spinnerView.isHidden = true
+        spinnerView.isHidden = !store.pending
+        spinnerView.tellsWhenSlow = true
     }
 
     private func update() {
         guard store.requested, !store.pending, !isMarkingModule else { return }
+        spinnerView.isHidden = true
         let itemViewController = self.itemViewController()
         let showLocked = env.app != .teacher && item?.visibleWhenLocked != true && item?.lockedForUser == true
         lockedView.isHidden = !showLocked
@@ -200,6 +202,8 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     }
 
     @objc private func retryButtonPressed() {
+        errorView.isHidden = true
+        spinnerView.isHidden = false
         store.refresh(force: true)
     }
 

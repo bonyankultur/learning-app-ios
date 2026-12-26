@@ -170,9 +170,9 @@ class CalendarFilterViewModelTests: CoreTestCase {
         let statesExpectation = expectation(description: "states received")
         let subscription = testee
             .$state
-            .collect(3)
+            .collect(4)
             .sink { states in
-                XCTAssertEqual(states, [.loading, .error, .data])
+                XCTAssertEqual(states, [.loading, .error, .loading, .data])
                 statesExpectation.fulfill()
             }
 

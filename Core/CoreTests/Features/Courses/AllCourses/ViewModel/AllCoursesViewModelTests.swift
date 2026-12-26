@@ -44,6 +44,26 @@ class AllCoursesViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.state, .error)
     }
 
+    func test_retryAfterError_shouldLoadWithANewInteractor() {
+        let newInteractor = AllCoursesInteractorMock()
+        testee = AllCoursesViewModel(mockInteractor, makeInteractor: { newInteractor })
+        testee.filter.send("some filter")
+        mockInteractor.sections.send(completion: .failure(NSError.instructureError("some error")))
+        XCTAssertEqual(testee.state, .error)
+
+        // WHEN
+        testee.retryAfterError()
+        // THEN
+        XCTAssertEqual(testee.state, .loading)
+        XCTAssertEqual(newInteractor.filter, "some filter")
+
+        // WHEN
+        let sections = AllCoursesSections(groups: [.make(id: "42")])
+        newInteractor.sections.send(sections)
+        // THEN
+        XCTAssertEqual(testee.state, .data(sections))
+    }
+
     func testDataState() {
         let data = AllCoursesSections(
             courses: .init(future: [.make(courseId: "future", enrollmentState: "future")]),

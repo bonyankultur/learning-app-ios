@@ -36,6 +36,27 @@ class AssignmentDueDatesViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.state, .error)
     }
 
+    func test_retryAfterError_shouldShowTheRingUntilTheAnswerComes() {
+        let useCase = GetAssignment(courseID: "1", assignmentID: "2")
+        api.mock(useCase, error: NSError.instructureError("some error"))
+        testee = AssignmentDueDatesViewModel(
+            interactor: AssignmentDueDatesInteractorLive(env: environment, courseID: "1", assignmentID: "2")
+        )
+        waitUntil(5, shouldFail: true) { testee.state == .error }
+
+        // WHEN
+        let request = api.mock(useCase, value: .make(course_id: "1", id: "2"))
+        request.suspend()
+        testee.retryAfterError()
+        // THEN
+        waitUntil(5, shouldFail: true) { testee.state == .loading }
+
+        // WHEN
+        request.resume()
+        // THEN
+        waitUntil(5, shouldFail: true) { testee.state == .data }
+    }
+
     func testReadsInteractorData() {
         let dueDates = [
             AssignmentDate.save(.make(id: "1"), assignmentID: "1", in: databaseClient),

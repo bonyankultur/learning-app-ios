@@ -214,7 +214,9 @@ class ParentAssignmentDetailsViewController: UIViewController, CoreWebViewLinkDe
     }
 
     func update() {
-        LoadErrorView.update(in: view, isShown: assignment.hasOnlyError, error: assignment.error) { [weak self] in self?.refresh() }
+        LoadErrorView.update(in: view, isShown: assignment.hasOnlyError, isLoading: assignment.isLoadingFirstTime, error: assignment.error) { [weak self] in
+            self?.refresh()
+        }
         guard let assignment = assignment.first else { return }
 
         let submissions = assignment.submissions ?? []

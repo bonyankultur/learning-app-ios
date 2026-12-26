@@ -139,6 +139,8 @@ public final class CalendarEventDetailsViewModel: ObservableObject {
         refreshCompletion: (() -> Void)? = nil,
         ignoreCache: Bool = false
     ) {
+        // Nothing is on the page, so it shows the ring.
+        if state == .error { state = .loading }
         interactor
             .getCalendarEvent(id: eventId, ignoreCache: ignoreCache)
             .sink { [weak self] completion in
@@ -146,7 +148,7 @@ public final class CalendarEventDetailsViewModel: ObservableObject {
                 refreshCompletion?()
                 switch completion {
                 case .finished: state = .data
-                case .failure: state = .error
+                case .failure: state = calendarEvent.value == nil ? .error : .data
                 }
             } receiveValue: { [weak self] (event, contextColor) in
                 guard let self else { return }

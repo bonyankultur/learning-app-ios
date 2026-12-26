@@ -82,6 +82,8 @@ class AddressbookInteractorLive: AddressbookInteractor {
 
     public func refresh() -> Future<Void, Never> {
         loadGroups()
+        // The page waits for both, so a failed one must be asked again.
+        if permissionStore.error != nil { permissionStore.refresh(force: true) }
         return recipientStore.refreshWithFuture(force: true)
     }
 }

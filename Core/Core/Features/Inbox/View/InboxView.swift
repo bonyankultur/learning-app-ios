@@ -57,7 +57,7 @@ public struct InboxView: View, ScreenViewTrackable {
                         case .empty:
                             panda(geometry: geometry, data: model.emptyState)
                         case .error:
-                            AUI.StateMessage.failedPage { model.refreshDidTrigger.send {} }
+                            AUI.StateMessage.failedPage(reload: model.retryAfterError)
                                 .frame(width: geometry.size.width, height: geometry.size.height)
                                 .listRowInsets(EdgeInsets())
                                 .listRowSeparator(.hidden)

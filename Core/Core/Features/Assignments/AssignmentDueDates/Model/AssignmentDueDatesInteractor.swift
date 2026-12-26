@@ -23,4 +23,11 @@ public protocol AssignmentDueDatesInteractor {
     // MARK: - Outputs
     var state: CurrentValueSubject<StoreState, Never> { get }
     var dueDates: CurrentValueSubject<[AssignmentDate], Never> { get }
+
+    // MARK: - Inputs
+    func refresh()
+}
+
+public extension AssignmentDueDatesInteractor {
+    func refresh() {}
 }

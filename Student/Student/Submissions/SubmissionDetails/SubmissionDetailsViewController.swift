@@ -157,7 +157,10 @@ class SubmissionDetailsViewController: ScreenViewTrackableViewController, Submis
     }
 
     func showLoadError(_ error: Error?) {
-        LoadErrorView.update(in: view, isShown: error != nil, error: error) { [weak self] in self?.presenter?.viewIsReady() }
+        let isLoading = presenter?.isLoadingFirstTime == true
+        LoadErrorView.update(in: view, isShown: error != nil, isLoading: isLoading, error: error) { [weak self] in
+            self?.presenter?.viewIsReady()
+        }
     }
 
     func reloadNavBar() {

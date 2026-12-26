@@ -114,11 +114,17 @@ class ActivityStreamViewController: ScreenViewTrackableViewController {
     }
 
     func update() {
+        let isLoading = activities.isEmpty && isDataLoading() && tableView.refreshControl?.isRefreshing != true
+        LoadErrorView.update(
+            in: view,
+            isShown: activities.hasOnlyError && !isDataLoading(),
+            isLoading: isLoading,
+            error: activities.error
+        ) { [weak self] in self?.refresh() }
         guard !isDataLoading() else { return }
         tableView.refreshControl?.endRefreshing()
         tableView.reloadData()
         emptyStateContainer.isHidden = !activities.isEmpty
-        LoadErrorView.update(in: view, isShown: activities.hasOnlyError, error: activities.error) { [weak self] in self?.refresh() }
     }
 
     func cacheCourses() {

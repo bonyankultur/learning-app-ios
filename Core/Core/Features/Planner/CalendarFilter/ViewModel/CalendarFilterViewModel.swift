@@ -70,6 +70,8 @@ public class CalendarFilterViewModel: ObservableObject {
         ignoreCache: Bool,
         completionCallback: (() -> Void)? = nil
     ) {
+        // Nothing is on the page, so it shows the ring.
+        if state == .error { state = .loading }
         interactor
             .load(ignoreCache: ignoreCache)
             .sink { [weak self] completion in
@@ -78,7 +80,7 @@ public class CalendarFilterViewModel: ObservableObject {
                 case .finished:
                     state = interactor.filters.value.isEmpty ? .empty : .data
                 case .failure:
-                    state = .error
+                    state = interactor.filters.value.isEmpty ? .error : .data
                 }
                 completionCallback?()
             } receiveValue: {}

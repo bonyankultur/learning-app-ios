@@ -115,6 +115,7 @@ open class SyllabusViewController: ScreenViewTrackableViewController, CoreWebVie
     private func addSpinner() {
         showSpinner(false)
         spinnerView.translatesAutoresizingMaskIntoConstraints = false
+        spinnerView.tellsWhenSlow = true
         view.addSubview(spinnerView)
         NSLayoutConstraint.activate([
             spinnerView.widthAnchor.constraint(equalToConstant: 40),

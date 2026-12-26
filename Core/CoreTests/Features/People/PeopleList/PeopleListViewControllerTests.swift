@@ -88,9 +88,18 @@ class PeopleListViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.errorView.content, .failure(.noNetwork))
 
         // WHEN
-        api.mock(controller.users, value: [.make()])
+        let request = api.mock(controller.users, value: [.make()])
+        request.suspend()
         controller.errorView.retry()
+        // THEN the page waits for the answer
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.emptyView.isHidden, true)
+        XCTAssertEqual(controller.spinnerView.isHidden, false)
+
+        // WHEN it comes
+        request.resume()
         // THEN
+        waitUntil(5, shouldFail: true) { controller.spinnerView.isHidden }
         XCTAssertEqual(controller.errorView.isHidden, true)
         XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
     }

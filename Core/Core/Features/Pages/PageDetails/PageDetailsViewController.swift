@@ -178,7 +178,7 @@ open class PageDetailsViewController: ScreenViewTrackableViewController, Colored
     }
 
     private func updatePages() {
-        LoadErrorView.update(in: view, isShown: pages.hasOnlyError, error: pages.error) { [weak self] in self?.refresh() }
+        LoadErrorView.update(in: view, isShown: pages.hasOnlyError, isLoading: pages.isLoadingFirstTime, error: pages.error) { [weak self] in self?.refresh() }
         guard let page = pages.first else { return }
         localPages = env.subscribe(scope: .where(#keyPath(Page.id), equals: page.id)) { [weak self] in
             self?.update()

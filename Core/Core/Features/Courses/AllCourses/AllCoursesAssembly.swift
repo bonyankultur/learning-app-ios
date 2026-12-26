@@ -36,9 +36,12 @@ public enum AllCoursesAssembly {
     }
 
     public static func makeCourseListViewController(env: AppEnvironment) -> UIViewController {
-        let interactor = makeInteractor(env: env)
-        interactor.loadAsync()
-        let viewModel = AllCoursesViewModel(interactor)
+        let makeLoadingInteractor = { () -> AllCoursesInteractor in
+            let interactor = makeInteractor(env: env)
+            interactor.loadAsync()
+            return interactor
+        }
+        let viewModel = AllCoursesViewModel(makeLoadingInteractor(), makeInteractor: makeLoadingInteractor)
         return CoreHostingController(AllCoursesView(viewModel: viewModel))
     }
 
