@@ -134,15 +134,18 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
             isSeen = true
             return (nil, nil, nil)
         }
-        var controller: ModuleItemDetailsViewController? = makeController()
         let request = api.mock(GetModuleItem(courseID: "1", moduleID: "2", itemID: "3"), value: item)
         request.suspend()
-        controller?.view.layoutIfNeeded()
-        weak var page = controller
-        XCTAssertEqual(isSeen, false)
+        weak var page: ModuleItemDetailsViewController?
 
-        // WHEN
-        controller = nil
+        // WHEN the person leaves. Without the pool, the storyboard holds the page until the end of the test.
+        autoreleasepool {
+            let controller = makeController()
+            controller.view.layoutIfNeeded()
+            page = controller
+        }
+        XCTAssertNotNil(page)
+        XCTAssertEqual(isSeen, false)
         request.resume()
         // THEN
         waitUntil(5, shouldFail: true) { isSeen }
@@ -192,9 +195,9 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.lockedView.isHidden, true)
     }
 
-    func test_lock_whenAnItemIsDoneDuringTheQuestion_shouldAskOnlyOneMoreTime() {
+    func test_lock_whenAnItemIsDoneDuringTheQuestion_shouldAskOneMoreTime() {
         var questions = 0
-        var answersWithLock = 2
+        let answersWithLock = 2
         let request = mockItem { [unowned self] in
             questions += 1
             return makeItem(isLocked: questions <= answersWithLock)
@@ -211,13 +214,18 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         // THEN
         waitUntil(5, shouldFail: true) { controller.children.first is DetailViewController }
         XCTAssertEqual(questions, 3)
+    }
 
-        // WHEN the lock stays
-        questions = 0
-        answersWithLock = .max
-        controller = makeController()
+    func test_lock_whenItStaysAfterAnItemIsDone_shouldAskOnlyOneMoreTime() {
+        var questions = 0
+        let request = mockItem { [unowned self] in
+            questions += 1
+            return makeItem(isLocked: true)
+        }
         controller.view.layoutIfNeeded()
         waitUntil(5, shouldFail: true) { controller.lockedView.isHidden == false }
+
+        // WHEN
         request.suspend()
         postItemDone()
         postItemDone()
