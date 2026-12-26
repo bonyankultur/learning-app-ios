@@ -155,6 +155,17 @@ extension File {
     /// The server has got it in a try that failed because of another file. It waits for the next one, as a file that was only chosen.
     public var waitsForAnotherFile: Bool { isUploaded && context == nil && uploadError == nil && !isUploading }
 
+    /// The words for a file that was only chosen, if the assignment does not take its kind. Nil if it can go out.
+    /// - parameters:
+    ///   - allowedExtensions: What the assignment takes. Empty if it takes all.
+    func wrongKindText(allowedExtensions: [String]) -> String? {
+        guard uploadError == nil, !isUploaded, !isUploading, !allowedExtensions.isEmpty, let localFileURL else { return nil }
+        // Two names for one kind. The server decides if it takes both.
+        let kind = { (name: String) in name.lowercased() == "jpeg" ? "jpg" : name.lowercased() }
+        guard !allowedExtensions.map(kind).contains(kind(localFileURL.pathExtension)) else { return nil }
+        return KeptReason.wrongKindOfFile.text(allowedExtensions: allowedExtensions)
+    }
+
     /// Why no server takes this file. Nil if the fault is not in the file.
     public func unusableFileText(allowedExtensions: [String]) -> String? {
         guard let reason = KeptReason(uploadError: uploadError), reason.isAboutTheFile else { return nil }
@@ -199,6 +210,22 @@ extension UploadManager {
             if !assignment.hasAttemptsLeft { return .noAttemptsLeft }
             return assignment.lockAt.map { $0 <= Clock.now } == true ? .closedAssignment : nil
         }
+    }
+
+    /// The teacher can have changed the assignment since the page loaded it. So after a refused file that has no reason here, the app asks
+    /// the server for the assignment one time, and then it can compare again.
+    /// - parameters:
+    ///   - completion: Called only if the assignment has come and is saved.
+    func askForAssignment(of file: File, refusedWith error: Error, at step: TelemetryScrubber.Step, completion: @escaping () -> Void) {
+        let nsError = error as NSError
+        guard nsError.domain == NSError.Constants.domain, nsError.code == HttpError.badRequest, step != .submission,
+              case let .submission(courseID, assignmentID, _, _)? = file.context,
+              let user = file.user, let session = environment.currentSession, user == session
+        else { return }
+        GetAssignment(courseID: courseID, assignmentID: assignmentID, include: [.submission])
+            .fetch(environment: environment, force: true) { assignment, _, failure in
+                if assignment != nil, failure == nil { completion() }
+            }
     }
 }
 

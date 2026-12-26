@@ -841,6 +841,20 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                 file.localFileURL = nil
             }
             try? context.save()
+            if let error, KeptReason(uploadError: file.uploadError) == nil {
+                let text = file.uploadError
+                let fileID = file.objectID
+                askForAssignment(of: file, refusedWith: error, at: step) { [weak self] in
+                    self?.context.performAndWait {
+                        // The person can have started another try in the meantime, or taken the file away.
+                        guard let self, let file = self.savedFile(fileID), file.uploadError == text,
+                              let reason = self.reason(for: error, step: step, of: file)
+                        else { return }
+                        file.uploadError = reason.text
+                        try? self.context.save()
+                    }
+                }
+            }
             if let error {
                 didUploadFile.send(.failure(error))
                 if case let .submission(courseID, assignmentID, _, _)? = file.context {

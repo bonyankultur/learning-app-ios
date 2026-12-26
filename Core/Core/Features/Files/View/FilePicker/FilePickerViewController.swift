@@ -96,6 +96,9 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     public var nextAttempt: () -> NextAttempt = { .free }
     /// The endings that the assignment takes, for the text of a file that it refuses. Asked again each time for the same reason.
     public var allowedExtensions: () -> [String] = { [] }
+    /// A file that the assignment does not take is marked before it goes out. False for a recording, which has its own kind.
+    public var checksKindOfFiles = false
+    private var hasWrongKindOfFile: Bool { files.contains { wrongKindText(of: $0) != nil } }
     /// After the only wrong file is deleted, the page stays open for another one. False for an assignment that opens the recorder.
     public var canChooseOtherFile = false
     /// Files of a failed hand-in are on the page, and the phone can have the only copy. So "Cancel" asks first. A file that was only chosen
@@ -258,7 +261,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             let reason = files.compactMap { KeptReason(uploadError: $0.uploadError) }.first
             if hasMissingFiles {
                 if nextAttempt() != .notPossible { toolbarItems.append(makeRetryItem(title: submitAllAgainTitle)) }
-            } else if files.allSatisfy(\.canBeSentAgain) {
+            } else if files.allSatisfy(\.canBeSentAgain), !hasWrongKindOfFile {
                 let title = reason == .newerSubmission
                     ? String(localized: "Submit anyway", bundle: .core)
                     : String(localized: "Retry", bundle: .core)
@@ -274,7 +277,7 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
             navigationItem.leftBarButtonItem = UIBarButtonItem(title: String(localized: "Cancel", bundle: .core), style: .plain, target: self, action: cancel)
             navigationItem.leftBarButtonItem?.accessibilityIdentifier = "FilePicker.cancelButton"
             let submitButton = UIBarButtonItem(title: submitButtonTitle, style: .done, target: self, action: #selector(submit))
-            submitButton.isEnabled = delegate?.canSubmit(self) == true
+            submitButton.isEnabled = delegate?.canSubmit(self) == true && !hasWrongKindOfFile
             submitButton.accessibilityIdentifier = "FilePicker.submitButton"
             navigationItem.rightBarButtonItem = submitButton
         }
@@ -399,7 +402,13 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
     @objc
     func submit() {
+        // A page with one file hands in by itself.
+        guard !hasWrongKindOfFile else { return }
         delegate?.submit(self)
+    }
+
+    private func wrongKindText(of file: File) -> String? {
+        checksKindOfFiles ? file.wrongKindText(allowedExtensions: allowedExtensions()) : nil
     }
 
     @objc
@@ -665,6 +674,7 @@ extension FilePickerViewController: UITableViewDelegate, UITableViewDataSource {
         cell.filesOfWork = files.all
         cell.allowedExtensions = allowedExtensions()
         cell.failedHandIn = failedHandIn
+        cell.wrongKindText = files[indexPath.row].flatMap { wrongKindText(of: $0) }
         cell.file = files[indexPath.row]
         if hasMissingFiles, nextAttempt() == .notPossible {
             cell.subtitleLabel.text = [cell.subtitleLabel.text, MissingFiles.writeToTeacher].compactMap { $0 }.joined(separator: " ")

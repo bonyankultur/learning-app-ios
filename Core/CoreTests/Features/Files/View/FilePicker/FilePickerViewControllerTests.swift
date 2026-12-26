@@ -168,6 +168,32 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(router.viewControllerCalls.count, 1)
     }
 
+    func test_wrongKindOfFile_shouldBeMarkedBeforeItGoesOut() throws {
+        controller.checksKindOfFiles = true
+        controller.allowedExtensions = { ["pdf", "png"] }
+        controller.view.layoutIfNeeded()
+        let url = URL.Directories.temporary.appendingPathComponent("FilePickerViewControllerTests-kind.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+
+        // WHEN
+        controller.add(url, source: .files)
+        waitUntil(5, shouldFail: true) { controller.files.count == 1 }
+        controller.update()
+        controller.submit()
+        // THEN
+        let cell = controller.tableView.dataSource?.tableView(controller.tableView, cellForRowAt: IndexPath(row: 0, section: 0)) as? FilePickerCell
+        XCTAssertEqual(cell?.subtitleLabel.text, "The assignment takes pdf or png.")
+        XCTAssertEqual(cell?.removeButton.isHidden, false)
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.isEnabled, false)
+        XCTAssertEqual(submitted, false)
+
+        // WHEN the assignment takes it
+        controller.allowedExtensions = { ["pdf", "TXT"] }
+        controller.update()
+        // THEN
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.isEnabled, true)
+    }
+
     func test_keepsUnsentWork_shouldBeFalseWhenAFileIsChosen() throws {
         controller.view.layoutIfNeeded()
         XCTAssertEqual(controller.keepsUnsentWork, true)
