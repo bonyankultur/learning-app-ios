@@ -465,10 +465,15 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
             changeSubmittedIconVisibility(to: false)
             return
         case .staged:
-            submittedLabel?.text = String(localized: "Submission In Progress...", bundle: .student)
+            // Nothing goes up. The files wait until the person presses the button to hand in.
+            submittedLabel?.text = String(localized: "Not handed in yet", bundle: .student)
             submittedLabel?.textColor = .textDarkest
             submittedDetailsLabel?.isHidden = true
-            fileSubmissionButton?.setTitle(String(localized: "Tap to view progress", bundle: .student), for: .normal)
+            let count = presenter?.onlineUpload.count ?? 1
+            let title = count > 1
+                ? String.localizedStringWithFormat(String(localized: "%lld files are chosen. Tap to continue.", bundle: .student), count)
+                : String(localized: "One file is chosen. Tap to continue.", bundle: .student)
+            fileSubmissionButton?.setTitle(title, for: .normal)
             changeSubmittedIconVisibility(to: false)
             return
         case .completed:

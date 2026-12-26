@@ -766,7 +766,12 @@ extension FilePickerViewController: FilePickerCellDelegate {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(String(localized: "Remove", bundle: .core), style: .default, handler: { [weak self] _ in
-            self?.env.uploadManager.cancel(file: file)
+            guard let self else { return }
+            // While the question was open, the app can have started to send the work.
+            guard canChooseOtherFile, files.containsError, !hasMissingFiles, !files.containsUploading else {
+                return env.uploadManager.cancel(file: file)
+            }
+            env.uploadManager.delete(file, fromFailedHandIn: files.all)
         }))
         env.router.show(alert, from: self, options: .modal())
     }

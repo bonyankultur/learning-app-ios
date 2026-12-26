@@ -140,6 +140,8 @@ class StudentAssignmentDetailsPresenter {
         }
     }
     var didChangeOnlineUploadState: ((OnlineUploadState?) -> Void)?
+    /// The card names the number, and that can change without another state.
+    private var chosenFileCount = 0
 
     var lockExplanation: String {
         guard let assignment = assignment else { return "" }
@@ -254,7 +256,10 @@ class StudentAssignmentDetailsPresenter {
         } else if onlineUpload.first(where: { $0.isUploading }) != nil {
             onlineUploadState = .uploading
         } else {
+            let isOnlyNewNumber = onlineUploadState == .staged && chosenFileCount != onlineUpload.count
+            chosenFileCount = onlineUpload.count
             onlineUploadState = .staged
+            if isOnlyNewNumber { update() }
         }
     }
 

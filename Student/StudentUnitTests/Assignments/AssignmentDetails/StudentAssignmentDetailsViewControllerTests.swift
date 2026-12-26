@@ -368,8 +368,15 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         setupFileForSubmittedLabel(removeID: true)
         load()
 
-        XCTAssertEqual(viewController.submittedLabel?.text, "Submission In Progress...")
-        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "Tap to view progress")
+        XCTAssertEqual(viewController.submittedLabel?.text, "Not handed in yet")
+        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "One file is chosen. Tap to continue.")
+
+        // WHEN the person chooses one more
+        File.make(from: .make(id: "some other id"), batchID: "assignment-\(assignmentID)", removeID: true, session: currentSession)
+        viewController.presenter?.onlineUpload.refresh()
+        viewController.presenter?.updateOnlineUpload()
+        // THEN
+        XCTAssertEqual(viewController.fileSubmissionButton?.title(for: .normal), "2 files are chosen. Tap to continue.")
     }
 
     func testNeedsGradingAndGraded() {
