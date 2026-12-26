@@ -163,6 +163,12 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+      # After the app is kept, so that a slow simulator does not cost the whole build. The run gets red all the same.
+      - name: Start the app two times
+        if: ${{ matrix.sdk == 'iphonesimulator' }}
+        timeout-minutes: 15
+        run: scripts/build-results/start-check.sh "$RUNNER_TEMP/derived-data/Build/Products/Release-iphonesimulator/Student.app"
+
       - name: Keep the build log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
