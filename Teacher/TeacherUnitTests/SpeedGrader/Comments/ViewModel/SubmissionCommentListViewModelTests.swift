@@ -293,7 +293,8 @@ class SubmissionCommentListViewModelTests: TeacherTestCase {
         ))
 
         // WHEN the teacher types, and the page opens again
-        makeViewModel(draft: draft).comment.value = "some text"
+        let closedPage = makeViewModel(draft: draft)
+        withExtendedLifetime(closedPage) { closedPage.comment.value = "some text" }
         let testee = makeViewModel(draft: draft)
         // THEN
         XCTAssertEqual(testee.comment.value, "some text")

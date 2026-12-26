@@ -33,6 +33,7 @@ final class UnsentPagesTests: CoreTestCase {
 
     override func setUp() {
         super.setUp()
+        UnsentRecording.forgetAll()
         root = UIViewController()
         window.rootViewController = root
     }
