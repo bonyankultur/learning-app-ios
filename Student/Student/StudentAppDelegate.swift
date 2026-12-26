@@ -641,7 +641,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
 
         environment.performAfterStartup { [weak self] in
             let shown = self?.environment.sessionOnScreen
-            UnsentPages.addDiscussions(to: UnsentPages.loss()) { loss in
+            UnsentPages.addDiscussions(to: UnsentPages.loss()) { [weak self] loss in
                 // The person can have changed the account since.
                 guard let self, environment.sessionOnScreen == shown else { return }
                 askToChangeAccount(to: session, losing: loss, change: change)
