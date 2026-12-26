@@ -289,11 +289,9 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         let stateReached = expectation(description: "state reached")
         testee
             .state
-            .sink { state in
-                if state == expectedState {
-                    stateReached.fulfill()
-                }
-            }
+            // The same state can come again later in the test.
+            .first { $0 == expectedState }
+            .sink { _ in stateReached.fulfill() }
             .store(in: &subscriptions)
         wait(for: [stateReached], timeout: 3)
     }
