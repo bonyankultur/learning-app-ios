@@ -109,6 +109,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         }
         .sheet(isPresented: $model.isImagePickerVisible) {
             AttachmentPickerAssembly.makeImagePicker(onSelect: model.addFile)
+                .losesNothingWhenClosed()
         }
         .fullScreenCover(isPresented: $model.isTakePhotoVisible) {
             AttachmentPickerAssembly.makeImageRecorder(onSelect: model.addFile)
@@ -117,6 +118,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         .sheet(isPresented: $model.isAudioRecordVisible) {
             AttachmentPickerAssembly.makeAudioRecorder(env: model.env, onSelect: model.addFile)
                 .interactiveDismissDisabled()
+                // A recording has a warning of its own, see `UnsentRecording`.
+                .losesNothingWhenClosed()
         }
         .alert(
             Text("Save this message as a draft?", bundle: .core),
@@ -517,7 +520,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .sheet(item: $model.openedList) { ReceiverListView(model: model, opened: $0) }
+        .sheet(item: $model.openedList) { ReceiverListView(model: model, opened: $0).losesNothingWhenClosed() }
     }
 
     private var courseSelectorAccessibilityLabel: Text {
@@ -631,7 +634,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             // The names behind a group are for reading, so that button works on a locked page too.
             .disabled(recipient.isList ? model.looksSending : model.isReadOnly)
         }
-        .sheet(item: $families.openedFamily) { FamilyNamesView(model: families, family: $0) }
+        .sheet(item: $families.openedFamily) { FamilyNamesView(model: families, family: $0).losesNothingWhenClosed() }
         .readingFrame { frame in
             recipientViewHeight = frame.height
         }

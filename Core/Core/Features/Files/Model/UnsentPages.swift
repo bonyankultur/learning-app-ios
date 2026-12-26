@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import PhotosUI
 import UIKit
 
 /// A page that keeps what a person makes there, so that it is still there after the page has closed.
@@ -45,7 +46,7 @@ public enum UnsentPages {
     public static func loss(env: AppEnvironment = .shared) -> Loss {
         let recordings = UnsentRecording.all
         let others = pages(env: env).filter { page in !recordings.contains { $0.page === page } }
-        guard others.allSatisfy({ ($0 as? KeepsUnsentWork)?.keepsUnsentWork == true }) else { return .unknown }
+        guard others.allSatisfy(losesNothing) else { return .unknown }
         return recordings.isEmpty ? .nothing : .recording
     }
 
@@ -55,14 +56,32 @@ public enum UnsentPages {
         pages(env: env).forEach { ($0 as? KeepsUnsentWork)?.willCloseForAnotherUser() }
     }
 
+    static func losesNothing(_ page: UIViewController) -> Bool {
+        switch page {
+        case let page as KeepsUnsentWork: page.keepsUnsentWork
+        // The files and pictures of the phone stay where they are.
+        case is UIDocumentPickerViewController, is PHPickerViewController: true
+        // The camera can hold a picture or a film that the person has not used yet, and it does not say so.
+        case let picker as UIImagePickerController: picker.sourceType != .camera
+        default: page.viewIfLoaded?.hasLosesNothingMark ?? false
+        }
+    }
+
     private static func pages(env: AppEnvironment) -> [UIViewController] {
         var pages: [UIViewController] = []
         var next = env.window?.rootViewController?.presentedViewController
         while let page = next {
             next = page.presentedViewController
             if page is UIAlertController { continue }
-            pages += (page as? UINavigationController)?.viewControllers ?? [page]
+            // The camera and the library are navigation controllers too, but the pages in them belong to the system.
+            let inside = page is UIImagePickerController ? nil : (page as? UINavigationController)?.viewControllers
+            pages += inside ?? [page]
         }
         return pages
     }
+}
+
+extension BottomSheetPickerViewController: KeepsUnsentWork {
+    /// It only asks what comes next.
+    var keepsUnsentWork: Bool { true }
 }

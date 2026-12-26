@@ -16,8 +16,13 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
+import CombineExt
 @testable import Core
+import PhotosUI
+import SwiftUI
 import TestsFoundation
+import UniformTypeIdentifiers
 import XCTest
 
 final class UnsentPagesTests: CoreTestCase {
@@ -107,6 +112,76 @@ final class UnsentPagesTests: CoreTestCase {
         XCTAssertEqual(page.closeCount, 1)
     }
 
+    // MARK: - Pages above a draft
+
+    func test_loss_whenReceiversAreChosenAboveAMessage_shouldLookOnlyAtTheMessage() {
+        let message = Page()
+        root.present(message, animated: false)
+        waitUntil(5, shouldFail: true) { message.viewIfLoaded?.window != nil && !message.isBeingPresented }
+        message.present(UINavigationController(rootViewController: makeReceiversPage()), animated: false)
+        waitUntil(5, shouldFail: true) { message.presentedViewController != nil }
+
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+
+        // WHEN the message is not saved
+        message.keepsUnsentWork = false
+        // THEN
+        XCTAssertEqual(UnsentPages.loss(env: environment), .unknown)
+    }
+
+    func test_losesNothing_whenAPageOnlyOffersAChoice_shouldBeTrue() {
+        let people = AddressBookAssembly.makeAddressbookRecipientViewController(
+            recipientContext: .init(name: "some name", context: .course("42")),
+            roleName: "some role",
+            recipients: [],
+            canSelectAllRecipient: false,
+            recipientDidSelect: .init(),
+            selectedRecipients: .init([]),
+            env: environment
+        )
+        let courses = InboxCoursePickerAssembly.makeInboxCoursePickerViewController(env: environment, selected: nil) { _ in }
+        let canvasFiles = CoreHostingController(
+            AttachmentPickerAssembly.makeCanvasFilePicker(router: router) { _ in },
+            env: environment
+        )
+
+        let pages: [UIViewController] = [
+            makeReceiversPage(),
+            people,
+            courses,
+            canvasFiles,
+            BottomSheetPickerViewController.create(),
+            UIDocumentPickerViewController(forOpeningContentTypes: [.item]),
+            PHPickerViewController(configuration: .init()),
+            UIImagePickerController()
+        ]
+
+        XCTAssertEqual(pages.filter { !UnsentPages.losesNothing($0) }, [])
+    }
+
+    func test_losesNothing_whenPageIsTheCamera_shouldBeFalse() {
+        XCTAssertEqual(UnsentPages.losesNothing(Camera()), false)
+    }
+
+    func test_loss_whenASheetSaysNothing_shouldBeUnknown() {
+        open(Color.clear.sheet(isPresented: .constant(true)) { Text(verbatim: "some text") })
+
+        XCTAssertEqual(UnsentPages.loss(env: environment), .unknown)
+    }
+
+    func test_loss_whenASheetLosesNothing_shouldBeNothing() {
+        open(Color.clear.sheet(isPresented: .constant(true)) { Text(verbatim: "some text").losesNothingWhenClosed() })
+
+        waitUntil(5) { UnsentPages.loss(env: environment) == .nothing }
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+    }
+
+    func test_loss_whenAFileOfThePhoneIsChosen_shouldBeNothing() {
+        open(Color.clear.fileImporter(isPresented: .constant(true), allowedContentTypes: [.item]) { _ in })
+
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+    }
+
     // MARK: - Message
 
     func test_messagePage_shouldKeepItsWork() throws {
@@ -115,5 +190,33 @@ final class UnsentPagesTests: CoreTestCase {
         let testee = try XCTUnwrap(page as? KeepsUnsentWork)
 
         XCTAssertEqual(testee.keepsUnsentWork, true)
+    }
+
+    // MARK: - Private helpers
+
+    /// A simulator has no camera, and a real picker then stops the app.
+    private final class Camera: UIImagePickerController {
+        override var sourceType: SourceType {
+            get { .camera }
+            set {}
+        }
+    }
+
+    private func makeReceiversPage() -> UIViewController {
+        AddressBookAssembly.makeAddressbookRoleViewController(
+            recipientContext: .init(name: "some name", context: .course("42")),
+            teacherOnly: false,
+            canChooseGroups: false,
+            didSelectRecipient: .init(),
+            selectedRecipients: .init([]),
+            env: environment
+        )
+    }
+
+    /// Waits until the page on top of this one is there.
+    private func open<Content: View>(_ content: Content) {
+        let page = UIHostingController(rootView: content)
+        window.rootViewController = page
+        waitUntil(5, shouldFail: true) { page.presentedViewController?.viewIfLoaded?.window != nil }
     }
 }
