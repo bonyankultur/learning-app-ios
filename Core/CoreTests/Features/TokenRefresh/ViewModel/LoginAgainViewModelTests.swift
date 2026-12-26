@@ -379,6 +379,9 @@ class LoginAgainViewModelTests: CoreTestCase {
         let cancelButton = try XCTUnwrap(loginController.navigationItem.rightBarButtonItem as? UIBarButtonItemWithCompletion)
         XCTAssertEqual(cancelButton.title, "Log out some name")
         XCTAssertEqual(cancelButton.customView?.accessibilityLabel, "Log out some name")
+        // The page behind the buttons can be a picture.
+        XCTAssertEqual(cancelButton.customView?.backgroundColor, .backgroundLightest)
+        XCTAssertEqual(loginController.navigationItem.leftBarButtonItem?.customView?.backgroundColor, .backgroundLightest)
         (cancelButton.customView as? UIButton)?.sendActions(for: .primaryActionTriggered)
 
         wait(for: [streamFailed], timeout: 5)

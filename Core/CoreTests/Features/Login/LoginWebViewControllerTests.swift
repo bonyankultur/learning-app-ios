@@ -49,6 +49,71 @@ class LoginWebViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.webView.configuration.websiteDataStore.isPersistent, false)
     }
 
+    // MARK: - Page to the edges
+
+    func test_layout_withoutThemeColor_shouldStayBelowTheBar() {
+        showInWindow()
+
+        controller.usePageColor(nil)
+        controller.view.layoutIfNeeded()
+
+        XCTAssertGreaterThan(controller.view.safeAreaInsets.top, 0)
+        XCTAssertEqual(controller.webView.frame, controller.view.safeAreaLayoutGuide.layoutFrame)
+        XCTAssertEqual(controller.preferredStatusBarStyle, .default)
+    }
+
+    func test_layout_withThemeColor_shouldGoToTheEdges() {
+        showInWindow()
+        controller.usePageColor(nil)
+
+        controller.usePageColor(.yellow)
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.webView.frame, controller.view.bounds)
+        XCTAssertEqual(controller.webView.scrollView.contentInsetAdjustmentBehavior, .never)
+    }
+
+    func test_statusBar_shouldBeReadableOnThePage() {
+        let navigation = LoginNavigationController(rootViewController: controller)
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(navigation.childForStatusBarStyle, nil)
+
+        // WHEN the page is light
+        controller.usePageColor(UIColor(hexString: "#F8DA5B"))
+        // THEN
+        XCTAssertEqual(controller.preferredStatusBarStyle, .darkContent)
+        XCTAssertEqual(navigation.childForStatusBarStyle, controller)
+
+        // WHEN the page is dark
+        controller.usePageColor(UIColor(hexString: "#1D2B24"))
+        // THEN
+        XCTAssertEqual(controller.preferredStatusBarStyle, .lightContent)
+        XCTAssertEqual(navigation.childForStatusBarStyle, controller)
+    }
+
+    func test_themeColor_shouldComeFromThePage() {
+        showInWindow()
+
+        // WHEN
+        controller.webView.loadHTMLString("<html><head><meta name=\"theme-color\" content=\"#F8DA5B\"></head><body>page 1</body></html>", baseURL: url)
+        // THEN
+        waitUntil(30, shouldFail: true) { controller.preferredStatusBarStyle == .darkContent }
+
+        // WHEN the next page has none
+        controller.webView.loadHTMLString("<html><head></head><body>page 2</body></html>", baseURL: url)
+        // THEN
+        waitUntil(30, shouldFail: true) { controller.preferredStatusBarStyle == .default }
+    }
+
+    func test_toolbar_shouldNotHaveASecondBackButton() {
+        let navigation = showInWindow()
+
+        controller.viewWillAppear(false)
+
+        XCTAssertEqual(navigation.isToolbarHidden, true)
+        XCTAssertEqual(controller.toolbarItems?.isEmpty ?? true, true)
+    }
+
     // MARK: - Load error
 
     func test_loadError_whenNoPageHasLoaded_shouldOfferToLoadAgain() {
@@ -92,6 +157,14 @@ class LoginWebViewControllerTests: CoreTestCase {
 
         XCTAssertEqual(loadErrorView, nil)
         XCTAssertEqual(router.presented, nil)
+    }
+
+    @discardableResult
+    private func showInWindow() -> UINavigationController {
+        let navigation = UINavigationController(rootViewController: controller)
+        window.rootViewController = navigation
+        window.layoutIfNeeded()
+        return navigation
     }
 
     private var loadErrorView: LoadErrorView? {
