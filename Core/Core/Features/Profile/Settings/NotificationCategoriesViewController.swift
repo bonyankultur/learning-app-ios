@@ -86,7 +86,12 @@ class NotificationCategoriesViewController: UIViewController, ErrorViewControlle
     }
 
     func reloadData() {
-        if let error = categories.error {
+        if !categories.pending {
+            tableView.showNotUpdatedHeader(categories.isNotUpdated && isNotificationsEnabled)
+        }
+        // With saved switches the header says it. Without them the page has nothing to show.
+        if let error = categories.onlyError {
+            tableView.refreshControl?.endRefreshing()
             return showError(error)
         }
         var groups: [String: (index: Int, name: String, rows: [NotificationCategory])] = [:]

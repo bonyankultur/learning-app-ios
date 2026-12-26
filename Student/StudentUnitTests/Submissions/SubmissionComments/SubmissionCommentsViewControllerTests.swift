@@ -98,6 +98,45 @@ class SubmissionCommentsViewControllerTests: StudentTestCase {
         XCTAssertEqual(controller.addCommentTextView.text, "some text")
     }
 
+    func test_notUpdatedLine_whenAnUpdateFails_shouldStandAboveTheFieldAndKeepTheText() throws {
+        mockComments(ids: ["7"])
+        controller.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { controller.presenter?.comments.isEmpty == false }
+        controller.addCommentTextView.text = "some text"
+        XCTAssertNil(notUpdatedLine)
+
+        // WHEN
+        api.mock(controller.presenter!.commentsStore, error: URLError(.timedOut))
+        controller.presenter?.commentsStore.refresh(force: true)
+        // THEN
+        waitUntil(5, shouldFail: true) { notUpdatedLine != nil }
+        controller.view.layoutIfNeeded()
+        let line = try XCTUnwrap(notUpdatedLine)
+        XCTAssertEqual(line.frame.maxY, controller.addCommentView.frame.minY, accuracy: 0.5)
+        // The list is upside down.
+        XCTAssertEqual(tableView.contentInset.top, line.bounds.height, accuracy: 0.5)
+        XCTAssertEqual(controller.addCommentTextView.text, "some text")
+        XCTAssertEqual(controller.presenter?.comments.contains { $0.id == "7" }, true)
+
+        // WHEN the keyboard moves the field
+        controller.keyboardSpace.constant += 200
+        controller.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(line.frame.maxY, controller.addCommentView.frame.minY, accuracy: 0.5)
+
+        // WHEN the server answers again
+        mockComments(ids: ["7"])
+        controller.presenter?.commentsStore.refresh(force: true)
+        // THEN
+        waitUntil(5, shouldFail: true) { notUpdatedLine == nil }
+        XCTAssertEqual(tableView.contentInset.top, 0)
+        XCTAssertEqual(controller.addCommentTextView.text, "some text")
+    }
+
+    private var notUpdatedLine: NotUpdatedLine? {
+        controller.view.subviews.lazy.compactMap { $0 as? NotUpdatedLine }.first
+    }
+
     // MARK: - Draft
 
     func test_typedComment_shouldBeThereAgainUntilItHasArrived() throws {
