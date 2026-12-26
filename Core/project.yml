@@ -7,7 +7,8 @@ options:
   groupSortPosition: top
   bundleIdPrefix: com.instructure.icanvas
   deploymentTarget:
-    iOS: 18.0
+    # The newest iOS only, in all parts of the app. The checks for older systems in the code stay, so that updates from upstream still fit.
+    iOS: 27.0
   createIntermediateGroups: true
 settings:
   CODE_SIGN_STYLE: Automatic

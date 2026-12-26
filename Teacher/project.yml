@@ -5,7 +5,7 @@ options:
   groupSortPosition: top
   bundleIdPrefix: com.instructure.ios.teacher
   deploymentTarget:
-    iOS: 18.0
+    iOS: 27.0
   createIntermediateGroups: true
   fileTypes:
     "icon":

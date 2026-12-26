@@ -22,7 +22,8 @@ import PackageDescription
 let package = Package(
     name: "BusinessLogic",
     platforms: [
-        .iOS(.v18)
+        // As text, because the short name for iOS 27 needs newer package tools than the first line of this file asks for.
+        .iOS("27.0")
     ],
     products: [
         .library(
