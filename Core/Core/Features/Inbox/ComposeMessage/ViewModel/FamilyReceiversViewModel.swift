@@ -281,4 +281,12 @@ final class FamilyReceiversViewModel: ObservableObject {
         guardianToConfirm = nil
         update()
     }
+
+    /// The teacher has taken a receiver out. A pupil who comes back later gets all guardians again, because nothing on the page would say
+    /// that one is missing. A pupil who is still in a chosen group has not left.
+    func forgetRemovals(exceptFor recipients: [Recipient]) {
+        let pupilsOfNow = recipients.compactMap(\.groupID).flatMap { found?.pupilIDsByGroup[$0] ?? [] }
+        let pupilIDs = Set(recipients.flatMap(\.ids) + pupilsOfNow)
+        removedGuardianIDs = removedGuardianIDs.filter { pupilIDs.contains($0.key) }
+    }
 }
