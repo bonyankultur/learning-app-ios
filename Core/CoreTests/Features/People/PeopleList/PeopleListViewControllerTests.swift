@@ -81,6 +81,30 @@ class PeopleListViewControllerTests: CoreTestCase {
         XCTAssertEqual(cell?.nameLabel.text, "George")
     }
 
+    func test_error_whenNothingIsSaved_shouldSayWhatHelpsAndLoadAgain() {
+        api.mock(controller.users, error: URLError(.timedOut))
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(controller.errorView.isHidden, false)
+        XCTAssertEqual(controller.errorView.content, .failure(.noNetwork))
+
+        // WHEN
+        api.mock(controller.users, value: [.make()])
+        controller.errorView.retry()
+        // THEN
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
+    }
+
+    func test_error_whenPeopleAreOnThePage_shouldKeepThem() {
+        controller.view.layoutIfNeeded()
+
+        api.mock(controller.users, error: URLError(.timedOut))
+        controller.refresh()
+
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 2)
+    }
+
     func testFilter() {
         controller.view.layoutIfNeeded()
         XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 2)

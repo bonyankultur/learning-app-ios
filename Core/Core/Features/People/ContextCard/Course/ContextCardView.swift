@@ -108,7 +108,7 @@ public struct ContextCardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal)
             } else {
-                AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: { model.reload() })
+                AUI.StateMessage.failedPage { model.reload() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

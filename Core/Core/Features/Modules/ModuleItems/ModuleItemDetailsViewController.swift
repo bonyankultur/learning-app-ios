@@ -79,7 +79,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         }
         Analytics.shared.logEvent("module_item", parameters: ["moduleID": moduleID!, "itemID": itemID!])
         errorView.isHidden = true
-        errorView.retryButton.addTarget(self, action: #selector(retryButtonPressed), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.retryButtonPressed() }
         lockedView.isHidden = true
         lockExplanation.backgroundColor = .clear
         store.refresh(force: true)
@@ -97,7 +97,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         if let lockExplanation = item?.lockExplanation {
             self.lockExplanation.loadHTMLString("<p class=\"lock-explanation\">\(lockExplanation)</p>")
         }
-        errorView.isHidden = itemViewController != nil && store.error == nil
+        errorView.update(isShown: itemViewController == nil || store.error != nil, error: store.error)
         container.isHidden = !lockedView.isHidden || !errorView.isHidden
         children.forEach { $0.unembed() }
         if let viewController = itemViewController, !container.isHidden {

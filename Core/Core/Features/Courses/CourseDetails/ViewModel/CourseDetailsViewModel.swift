@@ -140,6 +140,9 @@ public class CourseDetailsViewModel: ObservableObject {
         preparedSyllabusWebView = nil
     }
 
+    /// What the page says when it has no rows to show.
+    var loadFailure: LoadFailure { LoadFailure(tabs.error) }
+
     public func retryAfterError() {
         state = .loading
         Task {

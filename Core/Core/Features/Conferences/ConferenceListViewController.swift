@@ -66,8 +66,7 @@ public class ConferenceListViewController: ScreenViewTrackableViewController, Co
 
         emptyMessageLabel.text = String(localized: "There are no conferences to display yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Conferences", bundle: .core)
-        errorView.messageLabel.text = String(localized: "There was an error loading conferences. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         tableView.backgroundColor = .backgroundLightest
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
@@ -114,7 +113,7 @@ public class ConferenceListViewController: ScreenViewTrackableViewController, Co
     func update() {
         spinnerView.isHidden = !conferences.pending || !conferences.isEmpty || conferences.error != nil || refreshControl.isRefreshing
         emptyView.isHidden = conferences.pending || !conferences.isEmpty || conferences.error != nil
-        errorView.isHidden = conferences.error == nil
+        errorView.update(isShown: conferences.hasOnlyError, error: conferences.error)
         tableView.reloadData()
     }
 

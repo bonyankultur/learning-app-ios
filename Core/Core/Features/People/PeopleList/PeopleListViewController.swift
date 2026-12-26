@@ -89,8 +89,7 @@ public class PeopleListViewController: ScreenViewTrackableViewController, Colore
 
         emptyMessageLabel.text = String(localized: "We couldn’t find somebody like that.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Results", bundle: .core)
-        errorView.messageLabel.text = String(localized: "There was an error loading people. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         searchBar.placeholder = String(localized: "Search", bundle: .core)
         searchBar.backgroundColor = .backgroundLightest
@@ -153,7 +152,7 @@ public class PeopleListViewController: ScreenViewTrackableViewController, Colore
     func update() {
         spinnerView.isHidden = !users.pending || !users.isEmpty || users.error != nil || refreshControl.isRefreshing
         emptyView.isHidden = users.pending || !users.isEmpty || users.error != nil
-        errorView.isHidden = users.error == nil
+        errorView.update(isShown: users.hasOnlyError, error: users.error)
         tableView.reloadData()
 
         if accessibilityFocusAfterReload != nil {

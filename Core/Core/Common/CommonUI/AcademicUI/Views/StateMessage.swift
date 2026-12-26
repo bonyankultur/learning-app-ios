@@ -48,11 +48,14 @@ extension AUI {
 
         /// For a whole page that could not load and has nothing saved. It has room to say what the person can do. If a new try cannot
         /// help, there is no button.
+        /// - Parameters:
+        ///   - failure: The default is for a page that does not know the reason.
+        ///   - reload: Nil if the page has no way to load again.
         public static func failedPage(
-            _ failure: LoadFailure,
+            _ failure: LoadFailure = .serverFault,
             reportsError: Bool = true,
             file: StaticString = #fileID,
-            reload: @escaping () -> Void
+            reload: (() -> Void)?
         ) -> StateMessage {
             let advice: Text? = switch failure {
             case .noNetwork: Text("Check the network and try again.", bundle: .core)

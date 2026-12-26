@@ -86,8 +86,7 @@ public class DiscussionListViewController: ScreenViewTrackableViewController, Co
 
         emptyMessageLabel.text = String(localized: "It looks like discussions haven’t been created in this space yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Discussions", bundle: .core)
-        errorView.messageLabel.text = String(localized: "There was an error loading discussions. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         loadingView.color = nil
 
@@ -139,7 +138,7 @@ public class DiscussionListViewController: ScreenViewTrackableViewController, Co
     func update() {
         loadingView.isHidden = topics.state != .loading || refreshControl.isRefreshing
         emptyView.isHidden = topics.state != .empty
-        errorView.isHidden = topics.state != .error
+        errorView.update(isShown: topics.hasOnlyError, error: topics.error)
         tableView.reloadData()
 
         if !selectedFirstTopic, topics.state != .loading, let firstTopic = topics.first, let url = firstTopic.htmlURL {

@@ -112,12 +112,8 @@ public struct AllCoursesView: View, ScreenViewTrackable {
 
     @ViewBuilder
     func errorView(width: CGFloat, height: CGFloat) -> some View {
-        ZStack {
-            Text("Something went wrong", bundle: .core)
-                .font(.regular16).foregroundColor(.textDanger)
-                .multilineTextAlignment(.center)
-        }
-        .frame(minWidth: width, minHeight: height)
+        AUI.StateMessage.failedPage { viewModel.refresh {} }
+            .frame(minWidth: width, minHeight: height)
     }
 
     @ViewBuilder

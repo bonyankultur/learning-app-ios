@@ -75,8 +75,7 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
 
         emptyMessageLabel.text = String(localized: "It looks like announcements haven’t been created in this space yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Announcements", bundle: .core)
-        errorView.messageLabel.text = String(localized: "There was an error loading announcements. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         loadingView.color = nil
 
@@ -151,8 +150,7 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
     func update() {
         loadingView.isHidden = topics.state != .loading || refreshControl.isRefreshing
         emptyView.isHidden = topics.state != .empty
-        // Saved announcements are better than an error.
-        errorView.isHidden = !topics.hasOnlyError
+        errorView.update(isShown: topics.hasOnlyError, error: topics.error)
         tableView.reloadData(
             rowID: { shownIDs[safeIndex: $0.row] },
             update: { shownIDs = topics.all.map { $0.id } },

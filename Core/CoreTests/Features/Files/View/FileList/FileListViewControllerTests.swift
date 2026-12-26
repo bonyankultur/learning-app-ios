@@ -223,7 +223,7 @@ class FileListViewControllerTests: CoreTestCase {
         api.mock(controller.folder, value: [
             .make(full_name: "my files/Folder Z", id: "2", name: "Folder Z", parent_folder_id: "1")
         ])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.errorView.retry()
         XCTAssertEqual(controller.tableView.numberOfRows(inSection: 2), 2)
 
         if #available(iOS 26, *) {
@@ -235,11 +235,11 @@ class FileListViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.path, "Folder Z")
         XCTAssertEqual(controller.folder.useCase.path, "Folder Z")
 
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.errorView.retry()
         XCTAssertEqual(controller.tableView.numberOfRows(inSection: 2), 2)
 
         api.mock(controller.folder, value: [])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.errorView.retry()
         XCTAssert(router.dismissed === controller)
     }
 

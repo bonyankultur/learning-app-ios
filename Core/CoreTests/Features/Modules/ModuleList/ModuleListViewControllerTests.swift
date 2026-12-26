@@ -244,10 +244,10 @@ class ModuleListViewControllerTests: CoreTestCase {
         api.mock(GetModulesRequest(courseID: "1", include: []), error: NSError.internalError())
         loadView()
         XCTAssertEqual(viewController.errorView.isHidden, false)
-        XCTAssertEqual(viewController.errorView.messageLabel.text, "There was an error loading modules.")
+        XCTAssertEqual(viewController.errorView.content, .failure(.serverFault))
 
         mockRequests(modules: [])
-        viewController.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        viewController.errorView.retry()
         drainMainQueue()
         XCTAssertEqual(viewController.errorView.isHidden, true)
         XCTAssertEqual(viewController.emptyView.isHidden, false)
@@ -646,7 +646,7 @@ class ModuleListViewControllerTests: CoreTestCase {
         loadView()
         XCTAssertFalse(viewController.errorView.isHidden)
         XCTAssertTrue(viewController.emptyView.isHidden)
-        XCTAssertEqual(viewController.errorView.messageLabel.text, "This page has been disabled for this course.")
+        XCTAssertEqual(viewController.errorView.content, .message("This page has been disabled for this course."))
         XCTAssertEqual(viewController.tableView!.dataSource!.numberOfSections?(in: viewController.tableView!), 0)
     }
 

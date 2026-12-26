@@ -169,12 +169,12 @@ class CourseListViewControllerTests: ParentTestCase {
         controller.viewWillAppear(false)
         // THEN
         XCTAssertEqual(controller.errorView.isHidden, false)
-        XCTAssertEqual(controller.errorView.messageLabel.text, "There was an error loading courses. Pull to refresh to try again.")
+        XCTAssertEqual(controller.errorView.content, .failure(.serverFault))
         XCTAssertEqual(quietLine, nil)
 
         // WHEN the server answers
         api.mock(controller.courses, value: [.make(id: "1", enrollments: [.make(id: nil, course_id: "1")])])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.errorView.retry()
         // THEN
         XCTAssertEqual(controller.errorView.isHidden, true)
         XCTAssertEqual(quietLine, nil)

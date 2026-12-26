@@ -56,11 +56,11 @@ class StudentListViewControllerTests: ParentTestCase {
 
         api.mock(controller.students, error: NSError.internalError())
         controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
-        XCTAssertEqual(controller.errorView.isHidden, false)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 2)
 
         api.mock(controller.students, value: [])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
-        XCTAssertEqual(controller.errorView.isHidden, true)
+        controller.errorView.retry()
         XCTAssertEqual(controller.emptyView.isHidden, false)
 
         XCTAssertNoThrow(controller.viewWillDisappear(false))

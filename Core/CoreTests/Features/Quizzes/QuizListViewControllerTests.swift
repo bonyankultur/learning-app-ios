@@ -123,12 +123,11 @@ class QuizListViewControllerTests: CoreTestCase {
 
         api.mock(controller.quizzes, error: NSError.internalError())
         controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
-        XCTAssertEqual(controller.errorView.isHidden, false)
-        XCTAssertEqual(controller.errorView.messageLabel.text, "There was an error loading quizzes. Pull to refresh to try again.")
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfSections, 4)
 
         api.mock(controller.quizzes, value: [])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
-        XCTAssertEqual(controller.errorView.isHidden, true)
+        controller.errorView.retry()
         XCTAssertEqual(controller.emptyView.isHidden, false)
         XCTAssertEqual(controller.emptyTitleLabel.text, "No Quizzes")
         XCTAssertEqual(controller.emptyMessageLabel.text, "It looks like quizzes haven’t been created in this space yet.")

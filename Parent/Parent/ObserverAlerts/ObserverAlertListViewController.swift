@@ -37,6 +37,7 @@ class ObserverAlertListViewController: UIViewController {
             update()
         }
     }
+    private var loadError: Error?
     private var alerts: [ObserverAlert] = []
     private var thresholds: [AlertThreshold] = []
     private lazy var interactor = ObserverAlertsInteractor(studentID: studentID)
@@ -54,8 +55,7 @@ class ObserverAlertListViewController: UIViewController {
 
         emptyMessageLabel.text = String(localized: "There's nothing to be notified of yet.", bundle: .parent)
         emptyTitleLabel.text = String(localized: "No Alerts", bundle: .parent)
-        errorView.messageLabel.text = String(localized: "There was an error loading alerts. Pull to refresh to try again.", bundle: .parent)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         tableView.backgroundColor = .backgroundLightest
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
@@ -81,7 +81,7 @@ class ObserverAlertListViewController: UIViewController {
     private func update() {
         loadingView.isHidden = (state != .loading)
         emptyView.isHidden = (state != .empty)
-        errorView.isHidden = (state != .error)
+        errorView.update(isShown: state == .error, error: loadError)
         tableView.reloadData()
         updateTabBarBadgeCount()
     }
@@ -101,8 +101,10 @@ class ObserverAlertListViewController: UIViewController {
                 switch completion {
                 case .finished:
                     state = alerts.isEmpty ? .empty : .data
-                case .failure:
-                    state = .error
+                case .failure(let error):
+                    loadError = error
+                    // The alerts that are on the page already are better than an error.
+                    state = alerts.isEmpty ? .error : .data
                 }
                 refreshControl.endRefreshing()
             } receiveValue: { [weak self] (alerts, thresholds) in

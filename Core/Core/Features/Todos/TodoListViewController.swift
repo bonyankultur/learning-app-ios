@@ -62,8 +62,7 @@ public class TodoListViewController: ScreenViewTrackableViewController, ErrorVie
         emptyDescLabel.text = String(localized: "Your To-do list is empty. Time to recharge.", bundle: .core)
         emptyTitleLabel.text = String(localized: "Well Done!", bundle: .core)
         emptyView.accessibilityLabel = "\(emptyTitleLabel.text!) \(emptyDescLabel.text!)"
-        errorView.messageLabel.text = String(localized: "There was an error loading To-do items. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         profileButton.accessibilityLabel = String(localized: "Profile Menu", bundle: .core)
         profileButton.accessibilityValue = String(localized: "Closed", bundle: .core)
@@ -89,7 +88,7 @@ public class TodoListViewController: ScreenViewTrackableViewController, ErrorVie
         guard todos.requested && !todos.pending && !todos.hasNextPage else { return }
 
         emptyView.isHidden = todos.state != .empty
-        errorView.isHidden = todos.state != .error
+        errorView.update(isShown: todos.hasOnlyError, error: todos.error)
         loadingView.isHidden = todos.state != .loading || tableView.refreshControl?.isRefreshing == true
         TabBarBadgeCounts.todoListCount = todos.reduce(into: UInt(0)) { badgeCount, todo in
             badgeCount += todo.needsGradingCount > 0 ? todo.needsGradingCount : 1
@@ -123,7 +122,7 @@ public class TodoListViewController: ScreenViewTrackableViewController, ErrorVie
         if emptyView.isHidden == false {
             announcement = emptyView.accessibilityLabel
         } else if errorView.isHidden == false {
-            announcement = errorView.messageLabel.text
+            announcement = String(localized: "Could Not Load", bundle: .core)
         } else {
             announcement = String.localizedStringWithFormat(String(localized: "%d items", bundle: .core), todos.count)
         }

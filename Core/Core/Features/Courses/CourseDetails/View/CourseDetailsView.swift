@@ -46,9 +46,9 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
             GeometryReader { geometry in
                 VStack(spacing: 0) {
                     switch viewModel.state {
-                    case .empty(let title, let message):
+                    case .empty:
                         imageHeader(geometry: geometry)
-                        errorView(title: title, message: message)
+                        errorView
                     case .loading:
                         imageHeader(geometry: geometry)
                         loadingView
@@ -79,9 +79,9 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
             GeometryReader { geometry in
                 VStack(spacing: 0) {
                     switch viewModel.state {
-                    case .empty(let title, let message):
+                    case .empty:
                         legacyImageHeader(geometry: geometry)
-                        errorView(title: title, message: message)
+                        errorView
                     case .loading:
                         legacyImageHeader(geometry: geometry)
                         loadingView
@@ -169,27 +169,9 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
         .accessibilityIdentifier("courses-details.home-cell")
     }
 
-    @ViewBuilder
-    private func errorView(title: String, message: String) -> some View {
-        Spacer()
-        SwiftUI.Group {
-            Text(title)
-                .font(.bold20)
-            Text(message)
-                .font(.regular16)
-        }
-        .multilineTextAlignment(.center)
-        .foregroundColor(.textDarkest)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 5)
-        Button {
-            viewModel.retryAfterError()
-        } label: {
-            Text("Retry", bundle: .core)
-                .padding(.top, 15)
-                .foregroundColor(Color(Brand.shared.linkColor))
-        }
-        Spacer()
+    private var errorView: some View {
+        AUI.StateMessage.failedPage(viewModel.loadFailure, reload: viewModel.retryAfterError)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder

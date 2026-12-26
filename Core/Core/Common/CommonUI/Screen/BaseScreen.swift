@@ -117,9 +117,9 @@ public struct BaseScreen<Content>: View where Content: View {
             case .loading:
                 loadingIndicator(showOverlay: false)
             case .error:
-                panda(config: config.errorPandaConfig, reload: canReload ? { refreshAction {} } : nil)
+                errorPage
             case .empty:
-                panda(config: config.emptyPandaConfig)
+                message { InteractivePanda(config: config.emptyPandaConfig) }
             case .data(let loadingOverlay):
                 if loadingOverlay {
                     data.disabled(true)
@@ -142,11 +142,20 @@ public struct BaseScreen<Content>: View where Content: View {
             )
     }
 
-    private func panda(config pandaConfig: InteractivePanda.Config, reload: (() -> Void)? = nil)
-    -> some View {
+    @ViewBuilder
+    private var errorPage: some View {
+        let reload: (() -> Void)? = canReload ? { refreshAction {} } : nil
+        if AppEnvironment.shared.app == .horizon {
+            message { InteractivePanda(config: config.errorPandaConfig, reload: reload) }
+        } else {
+            message { AUI.StateMessage.failedPage(reload: reload) }
+        }
+    }
+
+    private func message<Message: View>(@ViewBuilder _ message: @escaping () -> Message) -> some View {
         GeometryReader { geometry in
             ScrollView {
-                InteractivePanda(config: pandaConfig, reload: reload)
+                message()
                     .frame(
                         minWidth: geometry.size.width,
                         minHeight: geometry.size.height,

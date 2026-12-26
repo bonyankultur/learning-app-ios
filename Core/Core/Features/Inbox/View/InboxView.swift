@@ -57,7 +57,10 @@ public struct InboxView: View, ScreenViewTrackable {
                         case .empty:
                             panda(geometry: geometry, data: model.emptyState)
                         case .error:
-                            panda(geometry: geometry, data: model.errorState, reload: { model.refreshDidTrigger.send {} })
+                            AUI.StateMessage.failedPage { model.refreshDidTrigger.send {} }
+                                .frame(width: geometry.size.width, height: geometry.size.height)
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
                         case .loading:
                             loadingIndicator
                         }
@@ -250,13 +253,11 @@ public struct InboxView: View, ScreenViewTrackable {
     private func panda(geometry: GeometryProxy,
                        data: (scene: PandaScene,
                               title: String,
-                              text: String),
-                       reload: (() -> Void)? = nil)
+                              text: String))
     -> some View {
         InteractivePanda(scene: data.scene,
                          title: Text(data.title),
-                         subtitle: Text(data.text),
-                         reload: reload)
+                         subtitle: Text(data.text))
             .frame(width: geometry.size.width,
                    height: geometry.size.height,
                    alignment: .center)
