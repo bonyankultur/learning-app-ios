@@ -52,6 +52,8 @@ public class GetQuizSubmission: APIUseCase {
 
 public class GetAllQuizSubmissions: CollectionUseCase {
     public typealias Model = QuizSubmission
+    // The compiler does not find it by itself, because of `makeRequest` below.
+    public typealias Response = GetAllQuizSubmissionsRequest.Response
 
     public let courseID: String
     public let quizID: String
