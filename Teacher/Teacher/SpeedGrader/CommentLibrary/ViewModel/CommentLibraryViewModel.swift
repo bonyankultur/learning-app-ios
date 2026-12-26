@@ -33,6 +33,8 @@ class CommentLibraryViewModel: ObservableObject {
 
     private let env = AppEnvironment.shared
     private var subscriptions = Set<AnyCancellable>()
+    /// Only the answer to the newest question counts. The teacher can type more before an answer comes.
+    private var questionNumber = 0
 
     init(comment: CurrentValueSubject<String, Never>) {
         self.comment = comment
@@ -87,20 +89,21 @@ extension CommentLibraryViewModel {
     @MainActor
     public func refresh() async {
         state = .loading
+        questionNumber += 1
+        let number = questionNumber
 
         let userId = env.currentSession?.userID ?? ""
-        let query = comment.value
-        let requestable = GetCommentLibraryRequest(query: query, userId: userId)
+        let requestable = GetCommentLibraryRequest(query: comment.value, userId: userId)
 
         do {
             let response = try await env.api.makeRequest(requestable)
+            guard number == questionNumber else { return }
             let newComments = response.comments.map { LibraryComment(id: $0.id, text: $0.comment)}
             comments = newComments
             endCursor = response.pageInfo?.nextCursor
             state = comments.isEmpty ? .empty : .data
         } catch {
-            // The teacher can have typed more since, and then the answer to that decides.
-            guard query == comment.value else { return }
+            guard number == questionNumber else { return }
             loadFailure = LoadFailure(error)
             state = .error
         }
@@ -109,6 +112,7 @@ extension CommentLibraryViewModel {
     @MainActor
     public func fetchNextPage() async {
         guard let endCursor else { return }
+        let number = questionNumber
 
         let userId = env.currentSession?.userID ?? ""
         let requestable = GetCommentLibraryRequest(
@@ -117,7 +121,7 @@ extension CommentLibraryViewModel {
             cursor: endCursor
         )
 
-        if let response = try? await env.api.makeRequest(requestable) {
+        if let response = try? await env.api.makeRequest(requestable), number == questionNumber {
             let newComments = response.comments.map { LibraryComment(id: $0.id, text: $0.comment)}
             let allComments = comments + newComments
             comments = allComments
