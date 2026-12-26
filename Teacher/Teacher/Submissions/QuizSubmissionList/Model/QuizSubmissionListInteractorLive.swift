@@ -27,15 +27,12 @@ public class QuizSubmissionListInteractorLive: QuizSubmissionListInteractor {
     public let courseID: String
     public let quizID: String
     public var error: Error? { submissionsStore.error ?? usersStore.error ?? quizStore.error }
-    public var isNotUpdated: AnyPublisher<Bool, Never> {
-        Publishers
-            .CombineLatest3(usersStore.notUpdatedPublisher, submissionsStore.notUpdatedPublisher, quizStore.notUpdatedPublisher)
-            .map { $0 || $1 || $2 }
-            .eraseToAnyPublisher()
-    }
+    public var isNotUpdated: AnyPublisher<Bool, Never> { notUpdated.removeDuplicates().eraseToAnyPublisher() }
 
     // MARK: - Private
     private var subscriptions = Set<AnyCancellable>()
+    private let notUpdated = CurrentValueSubject<Bool, Never>(false)
+    private let env: AppEnvironment
     private let usersStore: Store<GetQuizSubmissionUsers>
     private let submissionsStore: Store<GetAllQuizSubmissions>
     private let quizStore: Store<GetQuiz>
@@ -47,6 +44,7 @@ public class QuizSubmissionListInteractorLive: QuizSubmissionListInteractor {
     public init(env: AppEnvironment,
                 courseID: String,
                 quizID: String) {
+        self.env = env
         self.context = Context(.course, id: courseID)
         self.usersStore = env.subscribe(GetQuizSubmissionUsers(courseID: courseID))
         self.submissionsStore = env.subscribe(GetAllQuizSubmissions(courseID: courseID, quizID: quizID))
@@ -73,20 +71,9 @@ public class QuizSubmissionListInteractorLive: QuizSubmissionListInteractor {
 
         Publishers
             .CombineLatest4(usersStore.statePublisher, submissionsStore.statePublisher, quizStore.statePublisher, submissions)
-            .map {values in
-                let storeStates = [values.0, values.1, values.2]
-                let submissions = values.3
-                if storeStates.contains(.loading) {
-                    return .loading
-                } else if storeStates.contains(.error) {
-                    return .error
-                } else if storeStates.contains(.data), !submissions.isEmpty {
-                    return .data
-                } else {
-                    return .empty
-                }
+            .sink { [weak self] users, submissions, quiz, items in
+                self?.update(users: users, submissions: submissions, quiz: quiz, items: items)
             }
-            .subscribe(state)
             .store(in: &subscriptions)
 
         quizStore
@@ -101,6 +88,26 @@ public class QuizSubmissionListInteractorLive: QuizSubmissionListInteractor {
         usersStore.exhaust()
         quizStore.refresh()
         courseStore.refresh()
+    }
+
+    private func update(users: StoreState, submissions: StoreState, quiz: StoreState, items: [QuizSubmissionListItem]) {
+        // A list on the screen stays there while an empty answer is asked for again.
+        let isListShown = [.data, .empty].contains(state.value) && hasKnownAnswer
+        if users == .loading || quiz == .loading || (submissions == .loading && !isListShown) {
+            state.send(.loading)
+        } else if users == .error || quiz == .error || (submissionsStore.error != nil && !hasKnownAnswer) {
+            state.send(.error)
+        } else {
+            // An answer without submissions is an answer too, so a failed update does not take the students away.
+            state.send(items.isEmpty ? .empty : .data)
+        }
+        notUpdated.send(error != nil)
+    }
+
+    /// The server has said at least one time who has answered this quiz. Without that, a list would say of each student that they have not.
+    /// Single submissions can be saved by other pages, so they are no proof.
+    private var hasKnownAnswer: Bool {
+        submissionsStore.useCase.lastAnswer(in: env.database.viewContext) != nil
     }
 
     public func createMessageUserInfo() -> Future<[String: Any], Never> {

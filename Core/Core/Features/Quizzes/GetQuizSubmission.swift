@@ -73,6 +73,29 @@ public class GetAllQuizSubmissions: CollectionUseCase {
         .where(#keyPath(QuizSubmission.quizID), equals: quizID, orderBy: #keyPath(QuizSubmission.userID), ascending: false)
     }
 
+    /// All pages are saved together or not at all. With only some of them, a list would say that the other students have not answered.
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        loadPages(from: request, after: [], api: environment.api, completionHandler: completionHandler)
+    }
+
+    private func loadPages<Page: APIRequestable>(
+        from page: Page,
+        after earlier: [APIQuizSubmission],
+        api: API,
+        completionHandler: @escaping RequestCallback
+    ) where Page.Response == GetAllQuizSubmissionsRequest.Response {
+        api.makeRequest(page) { response, urlResponse, error in
+            guard let response, error == nil else {
+                return completionHandler(nil, urlResponse, error ?? NSError.internalError())
+            }
+            let submissions = earlier + response.quiz_submissions
+            if let urlResponse, let next = page.getNext(from: urlResponse) {
+                return self.loadPages(from: next, after: submissions, api: api, completionHandler: completionHandler)
+            }
+            completionHandler(.init(quiz_submissions: submissions, submissions: nil), urlResponse, nil)
+        }
+    }
+
     public func write(response: GetAllQuizSubmissionsRequest.Response?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         response?.quiz_submissions.forEach { item in
             QuizSubmission.save(item, in: client)

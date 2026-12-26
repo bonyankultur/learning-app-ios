@@ -96,6 +96,50 @@ class QuizSubmissionListInteractorLiveTests: TeacherTestCase {
         XCTAssertEqual(testee.state.value, .data)
     }
 
+    // MARK: - What the page knows about the answers
+
+    func test_state_whenNobodyHasAnsweredAndTheUpdateFails_shouldKeepTheStudents() {
+        let submissions = GetAllQuizSubmissions(courseID: courseID, quizID: quizID)
+        api.mock(submissions, value: .init(quiz_submissions: [], submissions: nil))
+        performRefresh()
+        var states: [StoreState] = []
+        testee.state.sink { states.append($0) }.store(in: &subscriptions)
+        var isNotUpdated = false
+        testee.isNotUpdated.sink { isNotUpdated = $0 }.store(in: &subscriptions)
+
+        // WHEN
+        api.mock(submissions, error: URLError(.timedOut))
+        performRefresh()
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        performRefresh()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(Set(states), [.data])
+        XCTAssertEqual(testee.submissions.value.map(\.name), ["First", "Second"])
+        XCTAssertEqual(isNotUpdated, true)
+
+        // WHEN the server answers again
+        api.mock(submissions, value: .init(quiz_submissions: [], submissions: nil))
+        performRefresh()
+        // THEN
+        waitUntil(5, shouldFail: true) { !isNotUpdated }
+        XCTAssertEqual(testee.state.value, .data)
+    }
+
+    func test_state_whenTheServerHasNeverSaidWhoHasAnswered_shouldBeError() {
+        let otherQuizID = "7"
+        api.mock(GetQuizRequest(courseID: courseID, quizID: otherQuizID), value: .make(id: ID(otherQuizID)))
+        api.mock(GetAllQuizSubmissions(courseID: courseID, quizID: otherQuizID), error: URLError(.timedOut))
+        // Another page has saved a single one.
+        QuizSubmission.save(.make(id: "42", quiz_id: ID(otherQuizID), user_id: "1", workflow_state: .complete), in: databaseClient)
+        try? databaseClient.save()
+
+        testee = QuizSubmissionListInteractorLive(env: environment, courseID: courseID, quizID: otherQuizID)
+
+        waitForState(.error)
+        XCTAssertNotNil(testee.error)
+    }
+
     func testCreateMessageUserInfo() {
         let expectedRecipients = [
             ["id": "1", "name": "First", "avatar_url": nil],
