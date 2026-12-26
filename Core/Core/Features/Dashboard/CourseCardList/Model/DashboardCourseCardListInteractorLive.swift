@@ -82,6 +82,8 @@ public class DashboardCourseCardListInteractorLive: DashboardCourseCardListInter
         .combineLatest(courseCardListStore.statePublisher) { combinedState, cardsState in
             combinedState == .error || combinedState == .loading ? combinedState : cardsState
         }
+        // The cards speak through both publishers, so the old state comes a second time before the new one.
+        .removeDuplicates()
         .subscribe(state)
         .store(in: &subscriptions)
 

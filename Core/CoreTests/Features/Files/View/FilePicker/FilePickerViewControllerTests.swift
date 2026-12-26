@@ -194,6 +194,8 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
     }
 
     func test_wrongKindOfFile_shouldBeMarkedBeforeItGoesOut() throws {
+        // Without it the button is never on, and the test would prove nothing.
+        controller.delegate = self
         controller.checksKindOfFiles = true
         controller.allowedExtensions = { ["pdf", "png"] }
         controller.view.layoutIfNeeded()
@@ -220,6 +222,8 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
     }
 
     func test_wrongKindOfFile_shouldAskForTheKindsOneTime() throws {
+        // Without it the button is never on, and the test would prove nothing.
+        controller.delegate = self
         var kinds = ["pdf"]
         var completions: [() -> Void] = []
         controller.checksKindOfFiles = true

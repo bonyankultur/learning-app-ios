@@ -165,9 +165,17 @@ class CalendarEventDetailsViewModelTests: CoreTestCase {
         let testee = makeViewModel()
         XCTAssertEqual(testee.isMoreButtonEnabled, true)
 
+        // WHEN a refresh fails, the event stays on the page
         interactor.getCalendarEventResult = .failure(NSError.internalError())
         testee.reload {}
-        XCTAssertEqual(testee.isMoreButtonEnabled, false)
+        // THEN
+        XCTAssertEqual(testee.isMoreButtonEnabled, true)
+    }
+
+    func test_isMoreButtonEnabled_whenNothingIsShown_shouldBeFalse() {
+        interactor.getCalendarEventResult = .failure(NSError.internalError())
+
+        XCTAssertEqual(makeViewModel().isMoreButtonEnabled, false)
     }
 
     func testShouldShowMenuButton() {
