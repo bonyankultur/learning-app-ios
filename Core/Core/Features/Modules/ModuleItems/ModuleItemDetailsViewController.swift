@@ -52,6 +52,14 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     private var item: ModuleItem? { store.first }
     private var observations: [NSKeyValueObservation]?
     private var isMarkingModule = false
+    private var isMarkingAsViewed = false
+    /// What is on the page now. The answer of the server only changes the page if it says something else than the saved item.
+    private var shownContent: Content?
+
+    private struct Content: Equatable {
+        let type: ModuleItemType?
+        let url: URL?
+    }
     private var isOfflineStudioItem: Bool {
         guard
             offlineModeInteractor.isNetworkOffline(),
@@ -82,39 +90,50 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         errorView.retry = { [weak self] in self?.retryButtonPressed() }
         lockedView.isHidden = true
         lockExplanation.backgroundColor = .clear
+        spinnerView.isHidden = false
+        spinnerView.tellsWhenSlow = true
         store.refresh(force: true)
         course.refresh()
         colors.refresh()
-        spinnerView.isHidden = !store.pending
-        spinnerView.tellsWhenSlow = true
     }
 
     private func update() {
-        guard store.requested, !store.pending, !isMarkingModule else { return }
-        spinnerView.isHidden = true
-        let itemViewController = self.itemViewController()
+        // The list of the modules has saved the item, so its page does not wait for the answer.
+        guard store.requested, !store.isLoadingFirstTime, !isMarkingModule else { return }
         let showLocked = env.app != .teacher && item?.visibleWhenLocked != true && item?.lockedForUser == true
         lockedView.isHidden = !showLocked
         lockedTitleLabel.text = item?.title
         if let lockExplanation = item?.lockExplanation {
             self.lockExplanation.loadHTMLString("<p class=\"lock-explanation\">\(lockExplanation)</p>")
         }
-        errorView.update(isShown: itemViewController == nil || store.error != nil, error: store.error)
-        container.isHidden = !lockedView.isHidden || !errorView.isHidden
-        children.forEach { $0.unembed() }
-        if let viewController = itemViewController, !container.isHidden {
-            embed(viewController, in: container)
-            navigationItem.rightBarButtonItems = []
-            observations = syncNavigationBar(with: viewController)
-            NotificationCenter.default.post(name: .moduleItemViewDidLoad, object: nil, userInfo: [
-                "moduleID": moduleID!,
-                "itemID": itemID!
-            ])
-            if item?.completionRequirementType == .must_view, item?.completed == false, item?.lockedForUser == false {
-                markAsViewed()
-            }
+        showContent(showLocked ? nil : item.map { Content(type: $0.type, url: $0.url) })
+        // The saved item can be one that the app cannot show. Only the answer tells.
+        let isEmpty = shownContent == nil && !showLocked
+        spinnerView.isHidden = !isEmpty || !store.pending
+        errorView.update(isShown: isEmpty && !store.pending, error: store.error)
+        container.isHidden = shownContent == nil
+        // The saved item can be old, so only the answer counts here.
+        if shownContent != nil, !store.pending, store.error == nil,
+           item?.completionRequirementType == .must_view, item?.completed == false, item?.lockedForUser == false {
+            markAsViewed()
         }
         updateNavBar()
+    }
+
+    private func showContent(_ content: Content?) {
+        if let content, content == shownContent { return }
+        children.forEach { $0.unembed() }
+        observations = nil
+        shownContent = nil
+        guard let content, let viewController = itemViewController() else { return }
+        shownContent = content
+        embed(viewController, in: container)
+        navigationItem.rightBarButtonItems = item?.completionRequirementType == .must_mark_done ? [optionsButton] : []
+        observations = syncNavigationBar(with: viewController)
+        NotificationCenter.default.post(name: .moduleItemViewDidLoad, object: nil, userInfo: [
+            "moduleID": moduleID!,
+            "itemID": itemID!
+        ])
     }
 
     private func updateNavBar() {
@@ -150,14 +169,15 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         }
 
         if #available(iOS 26, *) {
-            navigationItem.title = title
+            // The inner page can have a better one, for example the name of the file.
+            navigationItem.title = children.first?.navigationItem.title ?? title
         } else {
             setupTitleViewInNavbar(title: title)
         }
 
-        if item?.completionRequirementType == .must_mark_done {
-            navigationItem.rightBarButtonItems = []
-            navigationItem.rightBarButtonItems?.append(optionsButton)
+        // The inner page can have buttons too, and they stay.
+        if item?.completionRequirementType == .must_mark_done, navigationItem.rightBarButtonItems?.contains(optionsButton) != true {
+            navigationItem.rightBarButtonItems = (navigationItem.rightBarButtonItems ?? []) + [optionsButton]
         }
     }
 
@@ -237,8 +257,11 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     }
 
     private func markAsViewed() {
+        guard !isMarkingAsViewed else { return }
+        isMarkingAsViewed = true
         let request = PostMarkModuleItemRead(courseID: courseID, moduleID: moduleID, moduleItemID: itemID)
         env.api.makeRequest(request) { [weak self] _, _, error in performUIUpdate {
+            self?.isMarkingAsViewed = false
             if error == nil {
                 self?.isMarkingModule = true
                 NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)

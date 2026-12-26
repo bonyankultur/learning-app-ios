@@ -43,6 +43,8 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
 
     let pages = PagesViewController()
     private var hasPage = false
+    /// The answer opens another page only if it names another item.
+    private var openedItemID: String?
     private var observations: [NSKeyValueObservation]?
 
     private lazy var store = env.subscribe(GetModuleItemSequence(courseID: courseID, assetType: assetType, assetID: assetID)) { [weak self] in
@@ -102,8 +104,37 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
             }
         }
 
+        openKnownItem()
+
         // force refresh because we don't provide a refresh control
         store.refresh(force: true)
+    }
+
+    /// The page does not wait for the question which items stand beside it. The two buttons have their place from the start, so that nothing
+    /// moves when they come.
+    private func openKnownItem() {
+        guard let item = knownItem else { return }
+        openedItemID = item.id
+        setCurrentPage(ModuleItemDetailsViewController.create(env: env, courseID: courseID, moduleID: item.moduleID, itemID: item.id))
+        showSequenceButtons(prev: sequence?.prev != nil, next: sequence?.next != nil, keepsPlace: true)
+    }
+
+    /// The item, if an earlier answer or the list of the modules has saved it. Nil if the same thing stands in more than one place, because
+    /// only the server knows which one it means.
+    private var knownItem: (id: String, moduleID: String)? {
+        if let current = sequence?.current { return (current.id, current.moduleID) }
+        let assetType: AssetType = self.assetType
+        let items: [ModuleItem] = env.database.viewContext.fetch(NSPredicate(key: #keyPath(ModuleItem.courseID), equals: courseID))
+        let matches = items.filter { item in
+            if assetType == .moduleItem { return item.id == assetID }
+            return switch (assetType, item.type) {
+            case (.file, .file(let id)), (.discussion, .discussion(let id)), (.assignment, .assignment(let id)), (.quiz, .quiz(let id)),
+                 (.page, .page(let id)), (.externalTool, .externalTool(let id, _)): id == assetID
+            default: false
+            }
+        }
+        guard matches.count == 1, let match = matches.first else { return nil }
+        return (match.id, match.moduleID)
     }
 
     private func update(embed: Bool) {
@@ -111,9 +142,12 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
             if !hasPage { LoadErrorView.update(in: view, isShown: false, isLoading: true) {} }
             return
         }
-        if embed {
+        if embed, !hasPage || (sequence?.current.map { $0.id != openedItemID } ?? false) {
             let viewController = createCurrentViewController()
-            if let viewController { setCurrentPage(viewController) }
+            if let viewController {
+                openedItemID = sequence?.current?.id
+                setCurrentPage(viewController)
+            }
             LoadErrorView.update(in: view, isShown: viewController == nil && store.hasOnlyError, error: store.error) { [weak self] in
                 self?.store.refresh(force: true)
             }
@@ -143,8 +177,8 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
         }
     }
 
-    private func showSequenceButtons(prev: Bool, next: Bool) {
-        let show = prev || next
+    private func showSequenceButtons(prev: Bool, next: Bool, keepsPlace: Bool = false) {
+        let show = prev || next || keepsPlace
         self.buttonsContainer.isHidden = show == false
         self.buttonsHeightConstraint.constant = show ? 56 : 0
         previousButton.isHidden = prev == false
@@ -160,6 +194,8 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
         store = env.subscribe(GetModuleItemSequence(courseID: courseID, assetType: .moduleItem, assetID: item.id)) { [weak self] in
             self?.update(embed: false)
         }
+        // Without a saved answer the buttons stay as they are until the new one comes.
+        if let sequence { showSequenceButtons(prev: sequence.prev != nil, next: sequence.next != nil) }
         store.refresh(force: true)
     }
 
