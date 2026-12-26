@@ -92,9 +92,11 @@ class WKHTTPCookieStoreExtensionsTests: XCTestCase {
             cookieStore.getAllCookies(),
             timeout: 10,
             assertions: { [cookie, cookie2] resultCookies in
-                let expected = Set([cookie, cookie2])
-                let result = Set(resultCookies)
-                XCTAssertEqual(expected, result)
+                XCTAssertEqual(resultCookies.count, 2)
+                for expected in [cookie, cookie2] {
+                    let result = resultCookies.first { $0.name == expected.name }
+                    XCTAssertEqual(expected.isEqualProperties(to: result), true)
+                }
             }
         )
     }
