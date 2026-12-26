@@ -33,6 +33,8 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     @IBOutlet weak var spinnerView: CircleProgressView!
 
     private var env: AppEnvironment = .defaultValue
+    /// The login of the person who has opened the page. The page can live until the answer comes, and the account can change before that.
+    private var api: API!
 
     private lazy var optionsButton = UIBarButtonItem(image: UIImage.moreLine, style: .plain, target: self, action: #selector(optionsButtonPressed))
 
@@ -56,12 +58,25 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     /// The page itself, while the saved item is on it and the answer is on its way. The person can read it and go on before that, and the item
     /// must count as seen all the same. Else the next one can stay locked.
     private var selfUntilAnswer: ModuleItemDetailsViewController?
+    /// Another item has taken the place of this page. The page can still be loaded beside it.
+    private var hasLeft = false
+    /// Another page or another tab is in front of this one, and the person can come back to it.
+    private var isCovered = false
+    /// The person has had the content before their eyes. Only then the item counts as seen.
+    private var isSeen = false
+    /// An item was done, and the server can open the lock of this one now.
+    private var hasToAskAgain = false
     /// What is on the page now. The answer of the server only changes the page if it says something else than the saved item.
     private var shownContent: Content?
 
     private struct Content: Equatable {
         let type: ModuleItemType?
         let url: URL?
+    }
+    private var isLocked: Bool { env.app != .teacher && item?.visibleWhenLocked != true && item?.lockedForUser == true }
+    /// The item is gone, or the person may not see it any more. After any other fault the page stays.
+    private var isRefused: Bool {
+        store.error.map { $0.isNotFound || $0.isForbidden || $0.isUnauthorized } == true
     }
     private var isOfflineStudioItem: Bool {
         guard
@@ -74,6 +89,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     public static func create(env: AppEnvironment, courseID: String, moduleID: String, itemID: String) -> Self {
         let controller = loadFromStoryboard()
         controller.env = env
+        controller.api = env.api
         controller.courseID = courseID
         controller.moduleID = moduleID
         controller.itemID = itemID
@@ -101,27 +117,56 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         colors.refresh()
     }
 
+    public override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        guard isCovered else { return }
+        isCovered = false
+        if shownContent != nil { isSeen = true }
+        update()
+        askAgainIfLocked()
+    }
+
+    public override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        isCovered = true
+    }
+
+    /// Call it before another item takes the place of this page.
+    func personDidLeave() {
+        hasLeft = true
+    }
+
     private func refreshItem() {
-        store.refresh(force: true) { [weak self] _ in self?.selfUntilAnswer = nil }
+        store.refresh(force: true) { [weak self] _ in
+            self?.askAgainIfLocked()
+            self?.selfUntilAnswer = nil
+        }
         if store.pending, shownContent != nil { selfUntilAnswer = self }
     }
 
     /// The item before this one can open the lock, and the server can hear of it after the answer for this page.
     @objc private func requirementCompleted() {
         performUIUpdate { [weak self] in
-            guard let self, !lockedView.isHidden, !store.pending else { return }
-            refreshItem()
+            self?.hasToAskAgain = true
+            self?.askAgainIfLocked()
         }
+    }
+
+    /// One time for each item that was done, so that a lock that stays makes no loop. If an answer is on its way, the server can have written
+    /// it before that, so the page waits for it and then asks one more time.
+    private func askAgainIfLocked() {
+        guard hasToAskAgain, !store.pending, !isCovered, !hasLeft else { return }
+        hasToAskAgain = false
+        if !lockedView.isHidden { refreshItem() }
     }
 
     private func update() {
         // The list of the modules has saved the item, so its page does not wait for the answer.
         guard store.requested, !store.isLoadingFirstTime, !isMarkingModule else { return }
-        let isLocked = env.app != .teacher && item?.visibleWhenLocked != true && item?.lockedForUser == true
+        // The person has gone on before there was something to see. It must not open behind the next page.
+        guard !hasLeft || shownContent != nil else { return }
         // A saved lock can be open since, so it shows only after an answer, or in the offline mode.
         let showLocked = isLocked && !store.pending && store.error == nil
-        // The item is gone, or the person may not see it any more. After any other fault the page stays.
-        let isRefused = store.error.map { $0.isNotFound || $0.isForbidden || $0.isUnauthorized } == true
         lockedView.isHidden = !showLocked
         lockedTitleLabel.text = item?.title
         if let lockExplanation = item?.lockExplanation {
@@ -134,7 +179,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         errorView.update(isShown: isEmpty && !store.pending, error: store.error)
         container.isHidden = shownContent == nil
         // The saved item can be old, so only the answer counts here.
-        if shownContent != nil, !store.pending, store.error == nil,
+        if shownContent != nil, isSeen, !store.pending, store.error == nil,
            item?.completionRequirementType == .must_view, item?.completed == false, item?.lockedForUser == false {
             markAsViewed()
         }
@@ -145,9 +190,15 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         if let content, content == shownContent { return }
         children.forEach { $0.unembed() }
         observations = nil
+        // The buttons of the old inner page go with it.
+        if shownContent != nil { navigationItem.rightBarButtonItems = [] }
         shownContent = nil
-        guard let content, let viewController = itemViewController() else { return }
+        guard let content, let viewController = itemViewController() else {
+            isSeen = false
+            return
+        }
         shownContent = content
+        if !isCovered { isSeen = true }
         embed(viewController, in: container)
         navigationItem.rightBarButtonItems = item?.completionRequirementType == .must_mark_done ? [optionsButton] : []
         observations = syncNavigationBar(with: viewController)
@@ -197,7 +248,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         }
 
         // The inner page can have buttons too, and they stay.
-        if item?.completionRequirementType == .must_mark_done, navigationItem.rightBarButtonItems?.contains(optionsButton) != true {
+        if item?.completionRequirementType == .must_mark_done, !isLocked, !isRefused, navigationItem.rightBarButtonItems?.contains(optionsButton) != true {
             navigationItem.rightBarButtonItems = (navigationItem.rightBarButtonItems ?? []) + [optionsButton]
         }
     }
@@ -266,7 +317,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     private func markAsDone() {
         spinnerView.isHidden = false
         let request = PutMarkModuleItemDone(courseID: courseID, moduleID: moduleID, moduleItemID: itemID, done: item?.completed == false)
-        env.api.makeRequest(request) { [weak self] _, _, error in performUIUpdate {
+        api.makeRequest(request) { [weak self] _, _, error in performUIUpdate {
             self?.spinnerView.isHidden = true
             if let error = error {
                 self?.showError(error)
@@ -281,7 +332,9 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         guard !isMarkingAsViewed else { return }
         isMarkingAsViewed = true
         let request = PostMarkModuleItemRead(courseID: courseID, moduleID: moduleID, moduleItemID: itemID)
-        env.api.makeRequest(request) { [weak self] _, _, error in performUIUpdate {
+        // The page can be gone before the answer. An `API` that nobody holds does not renew an old login.
+        api.makeRequest(request) { [weak self, api] _, _, error in performUIUpdate {
+            withExtendedLifetime(api) {}
             self?.isMarkingAsViewed = false
             if error == nil {
                 self?.isMarkingModule = true
