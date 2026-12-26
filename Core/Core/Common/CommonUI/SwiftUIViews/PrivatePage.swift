@@ -42,7 +42,7 @@ public final class PrivatePageMarkView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         let center = NotificationCenter.default
-        center.addObserver(self, selector: #selector(coverPage), name: UIApplication.willResignActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(putCover), name: UIApplication.willResignActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(uncoverPage), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
@@ -60,10 +60,10 @@ public final class PrivatePageMarkView: UIView {
 
     /// The page can open in the moment in which the person leaves the app. The message for that has come already then.
     func coverPage(ifNotActive state: UIScene.ActivationState?) {
-        if let state, state != .foregroundActive { coverPage() }
+        if let state, state != .foregroundActive { putCover() }
     }
 
-    @objc private func coverPage() {
+    @objc private func putCover() {
         guard cover == nil, let window else { return }
         let cover = UIView(frame: window.bounds)
         cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
