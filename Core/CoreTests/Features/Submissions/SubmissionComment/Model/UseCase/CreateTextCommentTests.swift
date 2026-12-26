@@ -156,6 +156,29 @@ class CreateTextCommentTests: CoreTestCase {
         XCTAssertEqual(id, "8")
     }
 
+    func test_fetch_whenServerChangesTheWords_shouldNotTakeTheCommentOfAnotherPerson() {
+        api.mock(PutSubmissionGradeRequest(
+            courseID: create.courseID,
+            assignmentID: create.assignmentID,
+            userID: create.userID,
+            body: .init(comment: .init(text: "comment", forGroup: create.isGroup, attempt: nil), submission: nil)
+        ), value: APISubmission.make(
+            submission_comments: [
+                .make(id: "8", author_id: ID(currentSession.userID), comment: "some changed text"),
+                .make(id: "9", author_id: "some other id", comment: "some other text")
+            ]
+        ))
+        let called = expectation(description: "called")
+
+        create.fetch { [weak self] comment, _ in
+            self?.comment = comment
+            called.fulfill()
+        }
+
+        wait(for: [called], timeout: 5)
+        XCTAssertEqual(comment?.id, "8")
+    }
+
     func testSuccessWithAttemptField() {
         lazy var create = CreateTextComment(
             env: environment,

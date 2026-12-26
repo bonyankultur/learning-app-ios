@@ -123,6 +123,8 @@ public class CreateTextComment {
             }
             self.database.performWriteTask { client in
                 let own = SubmissionComment.own(self.text, of: self.writerID, in: comments, client: client)
+                    // The server can change the words. Without this, the last comment of another person would take the place of the own one.
+                    ?? comments.last { $0.author_id?.value == self.writerID }
                 let comment = SubmissionComment.save(own ?? last, for: submission, replacing: self.placeholderID, in: client)
                 var e: Error?
                 defer {
