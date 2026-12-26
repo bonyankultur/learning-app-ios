@@ -105,7 +105,9 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     public var checksKindOfFiles = false
     /// Asks the server for the kinds, and then calls the function that it gets. A teacher can add a kind while the page is open.
     public var askForKindsOfFiles: ((@escaping () -> Void) -> Void)?
-    private var hasAskedForKinds = false
+    private var hasAskedForWrongKind = false
+    private var isAskingForKinds = false
+    private var lastQuestionForKinds: Date?
     private var phoneKinds: PhoneFileKinds { PhoneFileKinds(allowedExtensions: checksKindOfFiles ? allowedExtensions() : []) }
     private var photoExtension: String { phoneKinds.photoExtension ?? "jpg" }
     private var hasWrongKindOfFile: Bool { files.contains { wrongKindText(of: $0) != nil } }
@@ -171,6 +173,14 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
         update()
         files.refresh()
+
+        NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                // Below an open picker the page is not in front. It asks when the picker closes.
+                guard let self, presentedViewController == nil else { return }
+                askForKinds()
+            }
+            .store(in: &subscriptions)
     }
 
     private func showSources() {
@@ -206,6 +216,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
 
     open override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // Also after the camera and the scanner, which cover the whole page. The other pickers are sheets, and the page does not appear again.
+        askForKinds()
         // Only once: this screen appears again after the recorder. It then shows the progress, or the retry button after a failed upload.
         guard startsWithRecorder else { return }
         startsWithRecorder = false
@@ -217,13 +229,26 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         updateProgressBar()
         updateBarButtons()
         tableView.reloadData()
-        askForKindsOnce()
+        if !hasAskedForWrongKind, hasWrongKindOfFile { hasAskedForWrongKind = askForKinds() }
     }
 
-    private func askForKindsOnce() {
-        guard !hasAskedForKinds, hasWrongKindOfFile, let askForKindsOfFiles else { return }
-        hasAskedForKinds = true
-        askForKindsOfFiles { [weak self] in self?.update() }
+    /// The system greys the files that do not fit, so nobody can choose one of a kind that the teacher has just added. So the page asks each
+    /// time it comes to the front, and says nothing about it. Without an answer all stays as it is.
+    /// - returns: False if it does not ask now.
+    @discardableResult
+    private func askForKinds() -> Bool {
+        guard checksKindOfFiles, !isAskingForKinds, shownProgress == nil, let askForKindsOfFiles else { return false }
+        // The question would go out with the login of the other account.
+        guard !AppEnvironment.shared.isBusyForAnotherAccount else { return false }
+        let now = Clock.now
+        if let lastQuestionForKinds, now.timeIntervalSince(lastQuestionForKinds) < 30 { return false }
+        lastQuestionForKinds = now
+        isAskingForKinds = true
+        askForKindsOfFiles { [weak self] in
+            self?.isAskingForKinds = false
+            self?.update()
+        }
+        return true
     }
 
     func updateProgressBar() {
@@ -497,6 +522,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         case .library:
             let libraryController = PHPickerViewController(configuration: createPHPickerViewConfig())
             libraryController.delegate = self
+            // A swipe down closes it without a word to its own delegate.
+            libraryController.presentationController?.delegate = self
             env.router.show(libraryController, from: self, options: .modal())
         case .files:
             let documentTypes = utis.compactMap { $0.uttype }
@@ -533,7 +560,7 @@ extension FilePickerViewController: KeepsUnsentWork {
 
 extension FilePickerViewController: AudioRecorderDelegate {
     public func cancel(_ controller: AudioRecorderViewController) {
-        controller.dismiss(animated: true, completion: nil)
+        controller.dismiss(animated: true) { [weak self] in self?.askForKinds() }
     }
 
     public func send(_ controller: AudioRecorderViewController, url: URL) {
@@ -541,6 +568,7 @@ extension FilePickerViewController: AudioRecorderDelegate {
             guard let self else { return }
             let file = recordingName.map { RecordingFile.rename(url, to: $0) } ?? url
             add(file, source: .audio)
+            askForKinds()
         })
     }
 }
@@ -568,12 +596,24 @@ extension FilePickerViewController: UIDocumentPickerDelegate {
 
     public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         for url in urls { add(url, source: .files) }
+        askForKinds()
+    }
+
+    public func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        askForKinds()
+    }
+}
+
+extension FilePickerViewController: UIAdaptivePresentationControllerDelegate {
+    public func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        askForKinds()
     }
 }
 
 extension FilePickerViewController: PHPickerViewControllerDelegate {
     public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
+        askForKinds()
         for result in results {
             let itemProvider = result.itemProvider
             if itemProvider.canLoadObject(ofClass: UIImage.self) {
