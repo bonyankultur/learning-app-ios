@@ -183,6 +183,11 @@ public class RichContentEditorViewController: UIViewController {
         webView.evaluateJavaScript("editor.setHTML(\(CoreWebView.jsString(html)))")
     }
 
+    /// The text comes back if the system ends the web page of the editor and it loads again. The editor itself does not change now.
+    func remember(_ html: String) {
+        self.html = html
+    }
+
     public func getHTML(_ callback: @escaping (String) -> Void) {
         webView.evaluateJavaScript("editor.getHTML()") { (value, _) in
             callback(value as? String ?? "")

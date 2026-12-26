@@ -1,0 +1,41 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import UIKit
+
+/// A page that keeps what a person makes there, so that it is still there after the page has closed.
+protocol KeepsUnsentWork: UIViewController {
+    /// False while something is not saved, for example because the phone is full.
+    var keepsUnsentWork: Bool { get }
+}
+
+/// The pages that lie over the first one. Most of them can hold a text or a recording that is only there.
+public enum UnsentPages {
+
+    /// If true, a person must hear it before these pages close.
+    public static func canLoseSomething(env: AppEnvironment = .shared) -> Bool {
+        var next = env.window?.rootViewController?.presentedViewController
+        while let page = next {
+            next = page.presentedViewController
+            if page is UIAlertController { continue }
+            let pages = (page as? UINavigationController)?.viewControllers ?? [page]
+            guard pages.allSatisfy({ ($0 as? KeepsUnsentWork)?.keepsUnsentWork == true }) else { return true }
+        }
+        return false
+    }
+}

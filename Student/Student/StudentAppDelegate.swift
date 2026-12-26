@@ -643,7 +643,9 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
             guard let self, window?.rootViewController?.presentedViewController != nil else { return change() }
             let alert = UIAlertController(
                 title: String(localized: "This notice belongs to another account", bundle: .core),
-                message: String(localized: "Do you want to change to \(session.userName)? Anything that you have not sent or saved is lost.", bundle: .core),
+                message: UnsentPages.canLoseSomething()
+                    ? String(localized: "Do you want to change to \(session.userName)? Anything that you have not sent or saved is lost.", bundle: .core)
+                    : String(localized: "Do you want to change to \(session.userName)?", bundle: .core),
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: String(localized: "Cancel", bundle: .core), style: .cancel))

@@ -31,17 +31,37 @@ class TextSubmissionViewControllerTests: CoreTestCase {
     )))
 
     class MockEditor: RichContentEditorViewController {
+        var currentHTML = "<b>submission</b>"
+        var openedHTML: String?
+
         override func getHTML(_ callback: @escaping (String) -> Void) {
-            callback("<b>submission</b>")
+            callback(currentHTML)
+        }
+
+        override func setHTML(_ html: String) {
+            openedHTML = html
         }
     }
+
+    private var editor: MockEditor { controller.editor as! MockEditor }
+    private let place = TextDraftStore.Place(kind: .handIn, assignmentID: "1", userID: "1")
+    private var drafts: TextDraftStore {
+        let root = workingDirectory.appendingPathComponent("TextSubmissionViewControllerTests", isDirectory: true)
+        return TextDraftStore(folder: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+    }
+    private var draft: String? { drafts.text(at: place, of: currentSession) }
 
     override func setUp() {
         super.setUp()
         environment.app = .student
+        openPage()
+    }
+
+    private func openPage() {
         controller = TextSubmissionViewController
             .create(env: environment, courseID: "1", assignmentID: "1", userID: "1")
         controller.editor = MockEditor()
+        controller.drafts = drafts
         navigation = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()
     }
@@ -73,5 +93,121 @@ class TextSubmissionViewControllerTests: CoreTestCase {
         XCTAssertTrue(submit.isEnabled)
         _ = submit.target?.perform(submit.action)
         XCTAssertNil(router.presented)
+    }
+
+    // MARK: - Draft
+
+    func test_draft_shouldBeSavedWhileThePersonWritesAndBeThereAgain() {
+        XCTAssertEqual(editor.openedHTML, nil)
+        // The editor has loaded, and nothing is written yet
+        controller.rce(editor, canSubmit: false)
+        XCTAssertEqual(controller.keepsUnsentWork, true)
+
+        // WHEN
+        controller.rce(editor, canSubmit: true)
+        // THEN
+        XCTAssertEqual(controller.keepsUnsentWork, false)
+        waitUntil(5, shouldFail: true) { draft == "<b>submission</b>" }
+        XCTAssertEqual(controller.keepsUnsentWork, true)
+
+        // WHEN the app has ended, and the page opens again
+        openPage()
+        // THEN
+        XCTAssertEqual(editor.openedHTML, "<b>submission</b>")
+
+        // WHEN the new editor is still empty, because it loads
+        editor.currentHTML = ""
+        controller.rce(editor, canSubmit: false)
+        controller.viewWillDisappear(false)
+        // THEN
+        XCTAssertEqual(draft, "<b>submission</b>")
+    }
+
+    func test_draft_whenPersonTakesTheTextAway_shouldGo() {
+        controller.rce(editor, canSubmit: true)
+        controller.viewWillDisappear(false)
+        XCTAssertEqual(draft, "<b>submission</b>")
+
+        editor.currentHTML = "<br>"
+        controller.rce(editor, canSubmit: false)
+        controller.viewWillDisappear(false)
+
+        XCTAssertEqual(draft, nil)
+    }
+
+    func test_draft_whenEditorDoesNotAnswer_shouldStay() {
+        controller.rce(editor, canSubmit: true)
+        controller.viewWillDisappear(false)
+
+        editor.currentHTML = ""
+        controller.viewWillDisappear(false)
+
+        XCTAssertEqual(draft, "<b>submission</b>")
+    }
+
+    func test_draft_shouldStayAfterARefusedHandInAndGoAfterItHasArrived() {
+        controller.rce(editor, canSubmit: true)
+
+        // WHEN
+        api.mock(request, error: NSError.instructureError("some error"))
+        controller.submit()
+        // THEN
+        XCTAssertEqual(draft, "<b>submission</b>")
+
+        // WHEN
+        api.mock(request, value: .make())
+        controller.submit()
+        waitUntil(5, shouldFail: true) { draft == nil }
+        controller.viewWillDisappear(false)
+        // THEN
+        XCTAssertEqual(draft, nil)
+    }
+
+    func test_draft_whenPersonHasLoggedOut_shouldNotComeBack() {
+        controller.rce(editor, canSubmit: true)
+
+        environment.userDidLogout(session: currentSession)
+        LoginSession.remove(currentSession)
+        controller.viewWillDisappear(false)
+
+        XCTAssertEqual(draft, nil)
+    }
+
+    // MARK: - Cancel
+
+    func test_cancel_whenNothingIsWritten_shouldCloseAtOnce() {
+        controller.cancel()
+
+        XCTAssertNil(router.presented)
+        XCTAssertEqual(router.dismissed, controller)
+    }
+
+    func test_cancel_whenThereIsText_shouldAsk() throws {
+        controller.rce(editor, canSubmit: true)
+
+        // WHEN
+        controller.cancel()
+        // THEN
+        XCTAssertNil(router.dismissed)
+        let question = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(question.title, "Save this text as a draft?")
+        XCTAssertEqual(question.actions.map(\.title), ["Save Draft", "Delete", "Continue Writing"])
+
+        // WHEN
+        try tap(0, in: question)
+        // THEN
+        XCTAssertEqual(router.dismissed, controller)
+        XCTAssertEqual(draft, "<b>submission</b>")
+
+        // WHEN
+        try tap(1, in: question)
+        controller.viewWillDisappear(false)
+        // THEN
+        XCTAssertEqual(draft, nil)
+    }
+
+    private func tap(_ index: Int, in alert: UIAlertController) throws {
+        let action = try XCTUnwrap(alert.actions[index] as? AlertAction)
+        action.handler?(action)
     }
 }
