@@ -145,7 +145,7 @@ class APIErrorTests: XCTestCase {
     func test_hasServerFailed_shouldBeOnlyForTheServerOfTheSchool() {
         let json = Data(#"{"message": "some message"}"#.utf8)
         // 503 can come from a computer on the way, also with a message
-        for (status, hasFailed) in [500: true, 501: true, 200: false, 400: false, 409: false, 502: false, 503: false, 504: false, 520: false] {
+        for (status, hasFailed) in [500: true, 200: false, 400: false, 409: false, 501: false, 502: false, 503: false, 504: false, 520: false, 599: false] {
             let response = HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil)
 
             for data in [json, nil] {
