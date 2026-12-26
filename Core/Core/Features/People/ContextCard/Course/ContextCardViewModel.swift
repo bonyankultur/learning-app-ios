@@ -104,6 +104,11 @@ public class ContextCardViewModel: ObservableObject {
 
     func gradingPeriodsDidUpdate() {
         if gradingPeriods.pending == false && gradingPeriods.requested {
+            // The next question would only wait for the same time-out again.
+            guard (gradingPeriods.error as NSError?)?.isNoAnswer != true else {
+                enrollmentsAPICallResponsePending = false
+                return updateLoadingState()
+            }
             currentGradingPeriodID = gradingPeriods.all.current?.id
             let request = GetEnrollmentsRequest(context: context, gradingPeriodID: currentGradingPeriodID, states: [ .active ])
             // The answer belongs to the person who asked, also if another one has the app open when it comes.

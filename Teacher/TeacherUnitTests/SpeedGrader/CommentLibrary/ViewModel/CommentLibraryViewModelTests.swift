@@ -22,6 +22,21 @@ import XCTest
 
 class CommentLibraryViewModelTests: TeacherTestCase {
 
+    func test_refresh_whenTheServerIsSilent_shouldShowTheErrorUntilTheNextAnswer() {
+        let request = GetCommentLibraryRequest(userId: "1")
+        api.mock(request, error: URLError(.timedOut))
+        let testee = CommentLibraryViewModel(comment: .init(""))
+        testee.refresh {}
+        waitUntil(5, shouldFail: true) { testee.state == .error }
+
+        // WHEN the teacher tries again
+        let empty = APICommentLibraryResponse.CommentBankConnection(nodes: [], pageInfo: nil)
+        api.mock(request, value: APICommentLibraryResponse(data: .init(user: .init(id: "1", commentBankItems: empty))))
+        testee.retryAfterError()
+        // THEN
+        waitUntil(5, shouldFail: true) { testee.state == .empty }
+    }
+
     func testFetchComments() {
         // Given
         api.mock(GetUserSettingsRequest(userID: "self"),

@@ -48,6 +48,18 @@ final class ContextCardViewModelTests: CoreTestCase {
         XCTAssertEqual(makeViewModel(userID: "7").shouldShowMessageButton, false)
     }
 
+    func test_gradingPeriodsDidUpdate_whenTheServerIsSilent_shouldNotAskForMore() {
+        api.mock(GetGradingPeriods(courseID: "1"), error: URLError(.timedOut))
+        let request = api.mock(GetEnrollmentsRequest(context: .course("1"), gradingPeriodID: nil, states: [.active]))
+        request.suspend()
+        let testee = makeViewModel(userID: "7")
+
+        testee.gradingPeriods.refresh(force: true)
+        waitUntil(5, shouldFail: true) { testee.gradingPeriods.error != nil }
+
+        XCTAssertEqual(request.queue.count, 0)
+    }
+
     // MARK: - Private helpers
 
     private func mockPermission(canSend: Bool) {

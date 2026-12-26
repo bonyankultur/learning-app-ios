@@ -33,15 +33,11 @@ struct ModuleFilePermissionEditorView: View {
             case .loading:
                 ProgressView()
                     .progressViewStyle(.indeterminateCircle())
+                    .tellsWhenSlow()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             case .error:
-                InteractivePanda(
-                    scene: FilesPanda(),
-                    title: Text("Something went wrong", bundle: .core),
-                    subtitle: Text("There was an unexpected error. Please try again.", bundle: .core)
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-                .onAppear { SchoolTelemetry.seen(.screen) }
+                AUI.StateMessage.failedPage(viewModel.loadFailure, reload: viewModel.retryAfterError)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             case .data:
                 form
             }

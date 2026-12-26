@@ -67,12 +67,11 @@ class CourseSyncSelectorViewModel: ObservableObject {
         noItems: (
             title: String(localized: "No Course Content", bundle: .core),
             message: String(localized: "The course content will be listed here, and then you can make them available for offline usage.", bundle: .core)
-        ),
-        error: (
-            title: String(localized: "Something went wrong", bundle: .core),
-            message: String(localized: "There was an unexpected error.", bundle: .core)
         )
     )
+
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
 
     // MARK: - Input
 
@@ -236,7 +235,8 @@ class CourseSyncSelectorViewModel: ObservableObject {
                 state = .data
                 leftNavBarButtonVisible = true
             }, receiveCompletion: { [unowned self] result in
-                if case .failure = result {
+                if case .failure(let error) = result {
+                    loadFailure = LoadFailure(error)
                     state = .error
                 }
             })

@@ -30,6 +30,7 @@ class InboxCoursePickerInteractorLive: InboxCoursePickerInteractor {
     private var subscriptions = Set<AnyCancellable>()
     private let courseListStore: Store<GetCourses>
     private let groupListStore: Store<GetGroups>
+    public var error: Error? { courseListStore.error ?? groupListStore.error }
 
     public init(env: AppEnvironment) {
         self.courseListStore = env.subscribe(GetCourses())

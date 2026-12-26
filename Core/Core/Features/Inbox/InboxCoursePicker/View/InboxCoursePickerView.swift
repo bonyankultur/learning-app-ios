@@ -62,9 +62,9 @@ public struct InboxCoursePickerView: View {
                 groups(viewModel.groups)
             }
         case .empty, .error:
-            Text("Some error occured", bundle: .core)
-                .font(.regular17)
-                .foregroundColor(.textDarkest)
+            AUI.StateMessage.failedPage(viewModel.loadFailure) { Task { await viewModel.refresh() } }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
         }
     }
 

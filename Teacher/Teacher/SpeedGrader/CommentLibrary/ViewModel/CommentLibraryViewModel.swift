@@ -23,6 +23,8 @@ import SwiftUI
 class CommentLibraryViewModel: ObservableObject {
 
     @Published private(set) var state: ScreenState = .loading
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
     @Published private(set) var comments: [LibraryComment] = []
     @Published var endCursor: String?
 
@@ -56,6 +58,10 @@ class CommentLibraryViewModel: ObservableObject {
         }
     }
 
+    func retryAfterError() {
+        refresh {}
+    }
+
     func loadNextPage(completion: @escaping () -> Void) {
         Task { @MainActor in
             await self.fetchNextPage()
@@ -83,7 +89,8 @@ extension CommentLibraryViewModel {
         state = .loading
 
         let userId = env.currentSession?.userID ?? ""
-        let requestable = GetCommentLibraryRequest(query: comment.value, userId: userId)
+        let query = comment.value
+        let requestable = GetCommentLibraryRequest(query: query, userId: userId)
 
         do {
             let response = try await env.api.makeRequest(requestable)
@@ -91,7 +98,12 @@ extension CommentLibraryViewModel {
             comments = newComments
             endCursor = response.pageInfo?.nextCursor
             state = comments.isEmpty ? .empty : .data
-        } catch { }
+        } catch {
+            // The teacher can have typed more since, and then the answer to that decides.
+            guard query == comment.value else { return }
+            loadFailure = LoadFailure(error)
+            state = .error
+        }
     }
 
     @MainActor

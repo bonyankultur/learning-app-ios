@@ -52,7 +52,8 @@ struct CommentLibraryScreen: View {
             case .data:
                 commentList
             case .error:
-                emptyView // not handled
+                AUI.StateMessage.failedPage(viewModel.loadFailure, reload: viewModel.retryAfterError)
+                    .frame(maxHeight: .infinity)
             }
 
             CommentInputView(

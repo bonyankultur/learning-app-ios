@@ -87,8 +87,10 @@ public struct TeacherQuizEditorView<ViewModel: TeacherQuizEditorViewModel>: View
                 oneQuestionSection
                 accessCodeSection
                 assignmentOverridesSection
-            case .error(let errorMessage):
-                EmptyPanda(.Unsupported, title: Text("Something went wrong", bundle: .core), message: Text(errorMessage))
+            case .error(let failure):
+                AUI.StateMessage.failedPage(failure, reload: viewModel.retryAfterError)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
             default:
                 Spacer()
             }
@@ -321,7 +323,7 @@ struct QuizEditor_Previews: PreviewProvider {
         TeacherQuizEditorView(viewModel: viewModel)
             .previewLayout(.sizeThatFits)
 
-        TeacherQuizEditorView(viewModel: TeacherQuizEditorViewModelPreview(state: .error("Error")))
+        TeacherQuizEditorView(viewModel: TeacherQuizEditorViewModelPreview(state: .error(.serverFault)))
             .previewLayout(.sizeThatFits)
     }
 }

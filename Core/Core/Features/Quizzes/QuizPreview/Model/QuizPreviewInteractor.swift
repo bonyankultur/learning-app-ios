@@ -27,4 +27,13 @@ public enum QuizPreviewInteractorState: Equatable {
 
 public protocol QuizPreviewInteractor {
     var state: CurrentValueSubject<QuizPreviewInteractorState, Never> { get }
+    /// Why the state is `error`, if it is known.
+    var error: Error? { get }
+
+    func refresh()
+}
+
+public extension QuizPreviewInteractor {
+    var error: Error? { nil }
+    func refresh() {}
 }

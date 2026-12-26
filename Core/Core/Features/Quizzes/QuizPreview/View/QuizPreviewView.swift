@@ -32,9 +32,7 @@ public struct QuizPreviewView: View {
             case .loading:
                 loadingIndicator
             case .error:
-                InteractivePanda(scene: QuizzesPanda(),
-                                 title: viewModel.errorTitle,
-                                 subtitle: viewModel.errorDescription)
+                AUI.StateMessage.failedPage(viewModel.loadFailure, reload: viewModel.retryAfterError)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.backgroundLightest)
             case .data(let launchURL):
@@ -60,6 +58,7 @@ public struct QuizPreviewView: View {
     private var loadingIndicator: some View {
         ProgressView()
             .progressViewStyle(.indeterminateCircle())
+            .tellsWhenSlow()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.backgroundLightest)
     }

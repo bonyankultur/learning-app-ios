@@ -43,6 +43,7 @@ public protocol TeacherQuizEditorViewModel: ObservableObject {
     var assignmentOverrides: [AssignmentOverridesEditor.Override] { get set }
     var shouldShowPublishedToggle: Bool { get }
 
+    func retryAfterError()
     func doneTapped(router: Router, viewController: WeakViewController)
     func quizTypeTapped(router: Router, viewController: WeakViewController)
     func assignmentGroupTapped(router: Router, viewController: WeakViewController)
@@ -53,6 +54,6 @@ public protocol TeacherQuizEditorViewModel: ObservableObject {
 
 public enum QuizEditorViewModelState: Equatable {
     case loading
-    case error(String)
+    case error(LoadFailure)
     case ready
 }

@@ -48,9 +48,8 @@ struct CourseSyncSelectorView: View {
     private var content: some View {
         switch viewModel.state {
         case .error:
-            InteractivePanda(scene: NoResultsPanda(),
-                             title: Text(viewModel.labels.error.title),
-                             subtitle: Text(viewModel.labels.error.message))
+            // The list gives nothing more after an error. The person closes the page and opens it again.
+            AUI.StateMessage.failedPage(viewModel.loadFailure, reload: nil)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .loading:
             VStack(spacing: 12) {

@@ -21,8 +21,6 @@ import SwiftUI
 public class QuizPreviewViewModel: ObservableObject {
     @Published public var state: QuizPreviewInteractorState = .loading
     public let navigationTitle = String(localized: "Quiz Preview", bundle: .core)
-    public let errorTitle = String(localized: "Something Went Wrong", bundle: .core)
-    public let errorDescription = String(localized: "We couldn't load the quiz preview.\nPlease try again later.", bundle: .core)
     /** After the submission the top of the page is the quiz properties so we scroll down to the results. */
     public let scrollToResultsJS =
     """
@@ -40,5 +38,12 @@ public class QuizPreviewViewModel: ObservableObject {
         interactor
             .state
             .assign(to: &$state)
+    }
+
+    /// What the page says in the state `error`.
+    var loadFailure: LoadFailure { LoadFailure(interactor.error) }
+
+    func retryAfterError() {
+        interactor.refresh()
     }
 }
