@@ -101,7 +101,8 @@ final class RollCallSession {
             let groups: Result<[AttendanceGroup], RollCallError> = result.decoded(by: decoder)
             if case .success(let groups) = groups {
                 knownGroups = groups
-                if env.currentSession?.uniqueID == personID {
+                // The number is for all classes, and a class without groups says nothing about it.
+                if !groups.isEmpty, env.currentSession?.uniqueID == personID {
                     env.userDefaults?.receptionPhone = groups.compactMap(\.receptionPhone).first
                 }
             }
@@ -180,9 +181,11 @@ final class RollCallSession {
 
             api.makeRequest(request, refreshToken: false) { [self] data, response, error in performUIUpdate { [self] in
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 200
-                if canOpenAgain, Self.isSessionOver(code: code, data: data) {
+                if Self.isSessionOver(code: code, data: data) {
                     // Another request can have opened the session again in the meantime.
                     if case .active(let current) = state, current === api { state = .closed }
+                    // It is no answer about the rights of the teacher, so the teacher can try again.
+                    guard canOpenAgain else { return completed(.failure(.failed)) }
                     return send(path: path, method: method, body: body, canOpenAgain: false, completed: completed)
                 }
                 if code == 403 { return completed(.failure(.refused)) }

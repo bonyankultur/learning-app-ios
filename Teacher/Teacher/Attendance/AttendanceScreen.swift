@@ -266,16 +266,33 @@ struct AttendanceScreen: View, ScreenViewTrackable {
 }
 
 struct MainButtonStyle: ButtonStyle {
-    /// For the second way on a page.
-    var isPale = false
+    enum Kind {
+        case main
+        /// For the second way on a page.
+        case pale
+        /// Only text, for a way that few people need.
+        case quiet
+    }
+
+    var kind = Kind.main
     var height: CGFloat = 50
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.bold16)
-            .foregroundStyle(Color(isPale ? Brand.shared.linkColor : Brand.shared.buttonPrimaryText))
+            .foregroundStyle(Color(kind == .main ? Brand.shared.buttonPrimaryText : Brand.shared.linkColor))
             .frame(minHeight: height)
-            .background(Color(Brand.shared.buttonPrimaryBackground).opacity(isPale ? 0.12 : 1), in: Capsule())
+            .background(Color(Brand.shared.buttonPrimaryBackground).opacity(groundOpacity), in: Capsule())
+            // A button without a ground can be pressed beside its words too.
+            .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
+    }
+
+    private var groundOpacity: Double {
+        switch kind {
+        case .main: 1
+        case .pale: 0.12
+        case .quiet: 0
+        }
     }
 }

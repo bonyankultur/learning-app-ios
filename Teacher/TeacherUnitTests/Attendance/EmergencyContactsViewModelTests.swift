@@ -132,7 +132,51 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
         XCTAssertEqual(problems.map(\.canTryAgain), [false, true, false, true, false])
     }
 
+    // MARK: - Wait
+
+    func test_wait_shouldBeLongAfterItsLimit() {
+        let testee = CallHomeWait(limit: 0.1)
+        testee.start()
+        XCTAssertEqual(testee.isLong, false)
+
+        waitUntil(5, shouldFail: true) { testee.isLong }
+
+        // WHEN the answer has come
+        testee.stop()
+        XCTAssertEqual(testee.isLong, false)
+    }
+
+    func test_wait_whenTheAnswerComesInTime_shouldNotBecomeLong() {
+        let testee = CallHomeWait(limit: 0.1)
+        testee.start()
+
+        testee.stop()
+
+        waitUntil(0.5) { testee.isLong }
+        XCTAssertEqual(testee.isLong, false)
+    }
+
     // MARK: - Private
+
+    func test_contacts_whenTheTeacherGoesFromOnePupilToAnother_shouldBeThoseOfTheSecond() {
+        let first = mock(testData.answer)
+        first.suspend()
+        let list = AttendanceViewModel(session: session)
+        testee = list.makeContacts(of: .init(id: "4711", name: "first last"))
+        testee.pageDidAppear()
+        testee.pageDidDisappear()
+
+        // WHEN
+        let next = list.makeContacts(of: .init(id: "4712", name: "other last"))
+        let request = URLRequest(url: URL(string: "/courses/42/students/4712/emergency_contacts", relativeTo: session.baseURL)!)
+        api.mock(request, data: Data("{\"emergency_contacts\": []}".utf8))
+        next.pageDidAppear()
+        first.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(next.state, .problem(.noContacts(firstName: "other")))
+        XCTAssertEqual(testee.state, .loading)
+    }
 
     func test_contacts_whenThePageCloses_shouldBeForgotten() {
         mock(testData.answer)

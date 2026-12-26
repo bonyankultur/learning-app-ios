@@ -72,6 +72,23 @@ final class EmergencyContactTests: XCTestCase {
         XCTAssertEqual(called.count, 1)
     }
 
+    func test_wayToReception() {
+        let phone = PhoneNumber("+46701740699")
+
+        // WHEN the device can call
+        var testee = PhoneCaller(canCall: { true }, open: { _ in })
+        XCTAssertEqual(testee.way(toReception: phone, isOnlyWay: true), .button)
+        XCTAssertEqual(testee.way(toReception: phone, isOnlyWay: false), .button)
+        XCTAssertEqual(testee.way(toReception: nil, isOnlyWay: true), .words)
+        XCTAssertEqual(testee.way(toReception: nil, isOnlyWay: false), .nothing)
+
+        // WHEN it cannot
+        testee = PhoneCaller(canCall: { false }, open: { _ in })
+        XCTAssertEqual(testee.way(toReception: phone, isOnlyWay: true), .number)
+        XCTAssertEqual(testee.way(toReception: phone, isOnlyWay: false), .number)
+        XCTAssertEqual(testee.way(toReception: nil, isOnlyWay: false), .nothing)
+    }
+
     // MARK: - Private helpers
 
     private func makeContact(name: String = "some name", relation: String? = nil) -> EmergencyContact {

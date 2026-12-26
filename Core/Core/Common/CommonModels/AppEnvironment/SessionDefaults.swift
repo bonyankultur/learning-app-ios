@@ -75,6 +75,12 @@ public struct SessionDefaults: Equatable {
         set { self["submitAssignmentID"] = newValue }
     }
 
+    /// Which tool of a class is the attendance, by the ID of the context. So the way to "Call Home" is there without the internet too.
+    public var attendanceToolIDs: [String: String] {
+        get { self["attendanceToolIDs"] as? [String: String] ?? [:] }
+        set { self["attendanceToolIDs"] = newValue }
+    }
+
     /// So that a teacher can call the reception without the internet too.
     public var receptionPhone: String? {
         get { return self["receptionPhone"] as? String }

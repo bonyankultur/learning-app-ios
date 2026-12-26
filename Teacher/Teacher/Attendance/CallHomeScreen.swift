@@ -23,11 +23,12 @@ import SwiftUI
 struct CallHomeScreen: View {
     @ObservedObject var viewModel: AttendanceViewModel
     @Environment(\.dismiss) private var dismiss
+    @State private var path: [CallHomePupil] = []
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: onePupil) {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.backgroundLightest)
@@ -41,10 +42,17 @@ struct CallHomeScreen: View {
                 }
                 .navigationDestination(for: CallHomePupil.self) { pupil in
                     EmergencyContactsView(viewModel: viewModel.makeContacts(of: pupil), reception: viewModel.receptionPhone)
+                        // Another pupil is always another page, so that nobody sees the contacts of the one before.
+                        .id(pupil)
                 }
         }
         .keepsContentPrivate()
         .losesNothingWhenClosed()
+    }
+
+    /// Two fast taps would open two pages, and the server would write down two times that somebody has looked.
+    private var onePupil: Binding<[CallHomePupil]> {
+        Binding(get: { path }, set: { path = Array($0.prefix(1)) })
     }
 
     @ViewBuilder
@@ -115,11 +123,16 @@ private struct EmergencyContactsView: View {
             CallHomeProblemView(problem: problem, reception: reception, tryAgain: viewModel.load)
         case .contacts(let contacts):
             ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    ForEach(contacts, id: \.order) { contact in
-                        if contact != contacts.first { AUI.Divider() }
-                        row(contact, isFirst: contact == contacts.first)
+                VStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 26) {
+                        ForEach(contacts, id: \.order) { contact in
+                            if contact != contacts.first { AUI.Divider() }
+                            row(contact, isFirst: contact == contacts.first)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // If nobody answers.
+                    ReceptionView(phone: reception, isOnlyWay: false)
                 }
                 .padding(20)
             }
@@ -151,11 +164,12 @@ private struct EmergencyContactsView: View {
                 Text(phone.text)
                     .font(.regular20)
                     .foregroundStyle(Color.textDarkest)
+                    // Only the person copies it. The copy is the system's own, so the app cannot keep it from their other devices.
                     .textSelection(.enabled)
                     .padding(.top, 8)
             }
             if let call = caller.action(for: contact.phone) {
-                CallButton(title: Text("Call \(contact.firstName)", bundle: .teacher), isPale: !isFirst, action: call)
+                CallButton(title: Text("Call \(contact.firstName)", bundle: .teacher), kind: isFirst ? .main : .pale, action: call)
                     .padding(.top, 12)
             }
         }
@@ -181,7 +195,7 @@ private struct CallHomeProblemView: View {
                     Text("Retry", bundle: .teacher)
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(MainButtonStyle(isPale: true, height: 56))
+                .buttonStyle(MainButtonStyle(kind: .pale, height: 56))
                 .identifier("CallHome.retryButton")
             }
         }
@@ -189,34 +203,44 @@ private struct CallHomeProblemView: View {
     }
 }
 
-/// The usual ring. Nobody has to wait for it: after some seconds the way to the reception is there too.
+/// The usual ring, and the way to the reception if it takes long.
 private struct CallHomeWaitView: View {
     let reception: PhoneNumber?
-    @State private var isSlow = false
+    @StateObject private var wait = CallHomeWait()
 
     var body: some View {
         VStack(spacing: 24) {
             ProgressView()
                 .progressViewStyle(.indeterminateCircle())
                 .tellsWhenSlow()
-            if isSlow { ReceptionView(phone: reception) }
+            if wait.isLong { ReceptionView(phone: reception) }
         }
         .padding(.horizontal, 24)
-        .task {
-            // It is cancelled when the ring goes away.
-            guard (try? await Task.sleep(for: .seconds(10))) != nil else { return }
-            withAnimation { isSlow = true }
-        }
+        .onAppear(perform: wait.start)
+        .onDisappear(perform: wait.stop)
     }
 }
 
 private struct ReceptionView: View {
     let phone: PhoneNumber?
+    /// See `PhoneCaller.way`.
+    let isOnlyWay: Bool
+    private let caller = PhoneCaller()
+
+    init(phone: PhoneNumber?, isOnlyWay: Bool = true) {
+        self.phone = phone
+        self.isOnlyWay = isOnlyWay
+    }
 
     var body: some View {
-        if let call = PhoneCaller().action(for: phone) {
-            CallButton(title: Text("Call Reception", bundle: .teacher), isPale: false, action: call)
-        } else {
+        switch caller.way(toReception: phone, isOnlyWay: isOnlyWay) {
+        case .button:
+            CallButton(
+                title: Text("Call Reception", bundle: .teacher),
+                kind: isOnlyWay ? .main : .quiet,
+                action: caller.action(for: phone) ?? {}
+            )
+        case .number, .words:
             VStack(spacing: 8) {
                 Text("Contact the reception.", bundle: .teacher)
                     .font(.regular17)
@@ -228,26 +252,29 @@ private struct ReceptionView: View {
             }
             .foregroundStyle(Color.textDarkest)
             .multilineTextAlignment(.center)
+        case .nothing:
+            EmptyView()
         }
     }
 }
 
 private struct CallButton: View {
     let title: Text
-    let isPale: Bool
+    let kind: MainButtonStyle.Kind
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: "phone.fill")
+                    .imageScale(kind == .quiet ? .small : .medium)
                     .accessibilityHidden(true)
                 title
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(MainButtonStyle(isPale: isPale, height: 56))
+        .buttonStyle(MainButtonStyle(kind: kind, height: kind == .quiet ? 50 : 56))
         .identifier("CallHome.callButton")
     }
 }

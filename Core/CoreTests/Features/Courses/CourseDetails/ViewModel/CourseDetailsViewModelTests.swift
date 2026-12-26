@@ -48,6 +48,38 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(toolsThatAreNear(isClass: false), [])
     }
 
+    // MARK: - Attendance without the internet
+
+    func test_attendanceRow_whenTheServerDoesNotAnswer_shouldComeFromTheLastAnswer() {
+        XCTAssertEqual(hasAttendanceRow(cellsWithAttendanceTool(app: .teacher, isClass: true)), true)
+
+        // WHEN the app starts again without the internet
+        XCTAssertEqual(hasAttendanceRow(cellsWithAttendanceTool(app: .teacher, isClass: true, tools: nil)), true)
+
+        // WHEN another person has logged in
+        let defaults = environment.userDefaults
+        environment.userDefaults = SessionDefaults(sessionID: "some other session")
+        XCTAssertEqual(hasAttendanceRow(cellsWithAttendanceTool(app: .teacher, isClass: true, tools: nil)), false)
+        environment.userDefaults = defaults
+
+        // WHEN the server says that the class has no such tool any more
+        XCTAssertEqual(hasAttendanceRow(cellsWithAttendanceTool(app: .teacher, isClass: true, tools: [])), false)
+        XCTAssertEqual(hasAttendanceRow(cellsWithAttendanceTool(app: .teacher, isClass: true, tools: nil)), false)
+    }
+
+    private func hasAttendanceRow(_ cells: [CourseDetailsCellViewModel]?) -> Bool {
+        cells?.contains { $0 is AttendanceCellViewModel } == true
+    }
+
+    private static let attendanceTool = CourseNavigationTool(
+        id: "2",
+        context_name: nil,
+        context_id: nil,
+        course_navigation: nil,
+        name: "some name",
+        url: URL(string: "https://RollCall.some.domain.com/launch")!
+    )
+
     private func toolsThatAreNear(isClass: Bool) -> [String?] {
         var tools: [String?] = []
         CourseDetailsViewModel.attendanceIsNear = { _, tool in tools.append(tool.id) }
@@ -62,7 +94,13 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(cells?.contains { $0.label == "some attendance" }, false)
     }
 
-    private func cellsWithAttendanceTool(app: AppEnvironment.App, isClass: Bool) -> [CourseDetailsCellViewModel]? {
+    /// - parameters:
+    ///   - tools: Nil if the server does not answer.
+    private func cellsWithAttendanceTool(
+        app: AppEnvironment.App,
+        isClass: Bool,
+        tools: [CourseNavigationTool]? = [CourseDetailsViewModelTests.attendanceTool]
+    ) -> [CourseDetailsCellViewModel]? {
         AppEnvironment.shared.app = app
         api.mock(GetContextPermissions(context: .course("1"), permissions: [.useStudentView]), value: .make(use_student_view: true))
         api.mock(GetCourse(courseID: "1"), value: .make(default_view: .syllabus))
@@ -74,9 +112,11 @@ class CourseDetailsViewModelTests: CoreTestCase {
             .make(assetString: "course_1", courseCode: "some code", id: "1", isHomeroom: isClass)
         ])
         // The answer must come after the request, as from a real server. Else the page waits for it forever.
-        let toolsRequest = api.mock(GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]), value: [
-            .init(id: "2", context_name: nil, context_id: nil, course_navigation: nil, name: "some name", url: URL(string: "https://RollCall.some.domain.com/launch")!)
-        ])
+        let toolsRequest = api.mock(
+            GetCourseNavigationToolsRequest(courseContextsCodes: ["course_1"]),
+            value: tools,
+            error: tools == nil ? URLError(.notConnectedToInternet) : nil
+        )
         toolsRequest.suspend()
 
         let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
