@@ -24,10 +24,10 @@ import TestsFoundation
 
 class ParentSubmissionInteractorTests: ParentTestCase {
 
-    func testLoadsParentSubmissionWebsite() {
+    func testLoadsParentSubmissionWebsite() throws {
         let parentID = "parentID"
         let studentID = "studentID"
-        let host = "testHost"
+        let host = "some-school.example"
         let loginSession = LoginSession(
             baseURL: URL(string: "https://\(host)/api/v1")!,
             userID: parentID,
@@ -54,28 +54,21 @@ class ParentSubmissionInteractorTests: ParentTestCase {
             loginSession: loginSession,
             api: api
         )
-        let expectedCookie = HTTPCookie(
-            properties: [
-                .name: "k5_observed_user_for_\(parentID)",
-                .value: studentID,
-                .domain: host,
-                .path: "/",
-                .version: 1
-            ]
-        )!
 
         // WHEN
         XCTAssertFinish(testee.loadParentFeedbackView(webView: mockWebView), timeout: 30)
 
         // THEN
         wait(for: [sessionRequested], timeout: 1)
-        XCTAssertSingleOutput(
-            mockWebView.configuration.websiteDataStore.httpCookieStore.getAllCookies(),
-            timeout: 30,
-            assertions: { cookies in
-                XCTAssertTrue(expectedCookie.isEqualProperties(to: cookies.first))
-            }
-        )
+        waitUntil(30, shouldFail: true) { mockWebView.cookiesAtLoad != nil }
+        let cookies = try XCTUnwrap(mockWebView.cookiesAtLoad)
+        // The log then shows how this iOS writes a cookie. All names here are invented.
+        print("COOKIES when the page starts to load:", cookies)
+        let cookie = try XCTUnwrap(cookies.first { $0.name == "k5_observed_user_for_\(parentID)" })
+        // Only what the server needs. The version and the other fields belong to the system, and they can change with it.
+        XCTAssertEqual(cookie.value, studentID)
+        XCTAssertEqual(cookie.domain, host)
+        XCTAssertEqual(cookie.path, "/")
         XCTAssertEqual(mockWebView.receivedRequestToLoad, URLRequest(url: expectedSessionURL))
         XCTAssertEqual(mockWebView.isLoadingChecked, true)
     }
@@ -84,6 +77,8 @@ class ParentSubmissionInteractorTests: ParentTestCase {
 private class MockWebView: WKWebView {
     private(set) var receivedRequestToLoad: URLRequest?
     private(set) var isLoadingChecked = false
+    /// The page needs the cookie with its first request, so a cookie that comes later does not count.
+    private(set) var cookiesAtLoad: [HTTPCookie]?
 
     init() {
         let config = WKWebViewConfiguration()
@@ -102,6 +97,7 @@ private class MockWebView: WKWebView {
 
     override func load(_ request: URLRequest) -> WKNavigation? {
         receivedRequestToLoad = request
+        configuration.websiteDataStore.httpCookieStore.getAllCookies { [weak self] in self?.cookiesAtLoad = $0 }
         return nil
     }
 }
