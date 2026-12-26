@@ -253,7 +253,7 @@ private struct ReceptionView: View {
             .foregroundStyle(Color.textDarkest)
             .multilineTextAlignment(.center)
         case .nothing:
-            EmptyView()
+            SwiftUI.EmptyView()
         }
     }
 }
