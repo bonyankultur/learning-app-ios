@@ -39,13 +39,12 @@ jobs:
     # Standard Macs are free for public repositories only, so the job is skipped
     # if this repository is ever made private.
     if: ${{ !github.event.repository.private }}
-    # Keep the plain label. The "-large" and "-xlarge" Macs always cost money.
-    runs-on: macos-26
+    # Keep the plain label. It is a standard Mac, and free for public repositories. The "-large" and "-xlarge" Macs always cost money.
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
-      # The upstream project builds with Xcode 26.4. The default on this image is newer.
-      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
-      SIMULATOR_RUNTIME: com.apple.CoreSimulator.SimRuntime.iOS-26-4
+      # The same Xcode as for the published app. The app needs iOS 27, so an older Xcode or simulator can not take it.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       SIMULATOR_NAME: iPhone 17
       HOMEBREW_NO_AUTO_UPDATE: 1
 
@@ -89,13 +88,18 @@ jobs:
       # long download and build.
       - name: Choose the simulator
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r \
-            --arg runtime "$SIMULATOR_RUNTIME" --arg name "$SIMULATOR_NAME" \
-            '[.devices[$runtime][]? | select(.name == $name) | .udid][0] // empty')
-          if [[ -z "$id" ]]; then
-            echo "::error::$SIMULATOR_NAME is not available for $SIMULATOR_RUNTIME"
+          # The newest iOS 27 of this Mac, because an update of GitHub's image can replace it.
+          chosen=$(xcrun simctl list devices available -j | jq -r --arg name "$SIMULATOR_NAME" '
+            [.devices | to_entries[] | select(.key | test("SimRuntime\\.iOS-27-"))
+              | (.key | capture("iOS-(?<system>[0-9-]+)$").system | split("-") | map(tonumber)) as $system
+              | .value[] | select(.name == $name) | {$system, udid, name}]
+            | sort_by(.system) | last // empty | "\(.udid) iOS \(.system | map(tostring) | join(".")), \(.name)"')
+          if [[ -z "$chosen" ]]; then
+            echo "::error::$SIMULATOR_NAME with iOS 27 is not available"
             exit 1
           fi
+          id=${chosen%% *}
+          echo "SIMULATOR ${chosen#* }"
           echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
           # The first start takes about 8 minutes, so it runs beside the next steps.
           xcrun simctl boot "$id"
