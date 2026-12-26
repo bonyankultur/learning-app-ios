@@ -125,7 +125,7 @@ class LoginAgainViewModel {
                 }
                 router.show(alert, from: page)
             }
-            ask(from: rootViewController)
+            ask(from: AppEnvironment.shared.topViewController ?? rootViewController)
         }
         .eraseToAnyPublisher()
     }
@@ -226,11 +226,17 @@ class LoginAgainViewModel {
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
-        Future { promise in
+        let account = AppEnvironment.shared.sessionOnScreen
+        return Future { promise in
+            let goBack = { promise(.failure(AppEnvironment.shared.sessionOnScreen == account ? .wentBack : .accountLeft)) }
+            // The page can also close without a tap, or not open at all. After an answer this does nothing: the first one counts.
+            let question = OpenQuestion(whenGone: goBack)
             let controller = LoginWebViewController.create(loginDelegate: nil, method: .normalLogin)
             controller.loginCompletion = { [unowned controller] newSession in
-                router.dismiss(controller) {
-                    promise(.success(newSession))
+                withExtendedLifetime(question) {
+                    router.dismiss(controller) {
+                        promise(.success(newSession))
+                    }
                 }
             }
             let logoutButton = UIBarButtonItemWithCompletion(
@@ -251,9 +257,7 @@ class LoginAgainViewModel {
                 title: String(localized: "Cancel", bundle: .core),
                 style: .plain,
                 actionHandler: { [unowned controller] in
-                    router.dismiss(controller) {
-                        promise(.failure(.wentBack))
-                    }
+                    router.dismiss(controller, completion: goBack)
                 }
             )
             showOnGround(cancelButton, textColor: Brand.shared.linkColor)
@@ -261,7 +265,8 @@ class LoginAgainViewModel {
 
             router.show(
                 controller,
-                from: rootViewController,
+                // The question can have come back above another page.
+                from: AppEnvironment.shared.topViewController ?? rootViewController,
                 options: .modal(
                     isDismissable: false,
                     embedInNav: true,

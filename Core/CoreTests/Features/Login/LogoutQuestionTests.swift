@@ -78,6 +78,28 @@ final class LogoutQuestionTests: CoreTestCase {
         XCTAssertEqual(router.viewControllerCalls.count, 1)
     }
 
+    func test_ask_whenTheDiscussionIsSlow_shouldAskOnlyOnce() {
+        let discussion = DiscussionPageStub.openInTab(of: window, env: environment, isSlow: true)
+
+        ask()
+        ask()
+        discussion.webView.giveAnswer()
+
+        XCTAssertEqual(answers, ["cancel"])
+        XCTAssertEqual(router.viewControllerCalls.count, 1)
+    }
+
+    func test_ask_whenTheAccountChangesDuringTheWait_shouldNotAskTheNextPerson() {
+        let discussion = DiscussionPageStub.openInTab(of: window, env: environment, isSlow: true)
+
+        ask()
+        environment.currentSession = .make(userID: "42")
+        discussion.webView.giveAnswer()
+
+        XCTAssertEqual(answers, ["cancel"])
+        XCTAssertNil(router.presented)
+    }
+
     func test_removeSavedAccount_whenWorkWaits_shouldAskFirst() throws {
         try addHandIn()
         let testee = SchoolStartViewModel(loginDelegate: login, env: environment, sessions: [currentSession])

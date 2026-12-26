@@ -135,6 +135,10 @@ class TokenRefreshInteractor {
                         // the person has not sent stays, and it knows that only the login was missing.
                         uself.isLoginRefused = true
                         uself.changeUserAfterWaitingRequests()
+                    case LoginAgainInteractor.LoginError.accountLeft:
+                        // The same, but the user has changed already.
+                        uself.isLoginRefused = true
+                        uself.releaseWaitingRequests()
                     default:
                         uself.isLoginRefused = error.isExpiredRefreshTokenError
                         uself.releaseWaitingRequests()

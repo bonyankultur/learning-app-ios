@@ -23,7 +23,8 @@ public enum LogoutQuestion {
 
     /// Asks an open discussion too, see `UnsentPages`.
     /// - parameters:
-    ///   - cancel: Also called if the question goes away without an answer.
+    ///   - cancel: Also called if the question goes away without an answer, or if it does not come: another one waits for a discussion, or
+    ///     the account has changed during the wait.
     ///   - logout: Called at once if nothing waits, or when the person wants to log out all the same.
     public static func ask(
         for session: LoginSession,
@@ -36,12 +37,18 @@ public enum LogoutQuestion {
             return show(env: env, from: controller ?? env.topViewController, cancel: cancel, logout: logout)
         }
         guard session == env.sessionOnScreen else { return logout() }
+        guard !isAskingPages else { return cancel() }
+        isAskingPages = true
         UnsentPages.addDiscussions(to: .nothing, env: env) { loss in
+            isAskingPages = false
+            guard session == env.sessionOnScreen else { return cancel() }
             guard loss != .nothing else { return logout() }
             // Another page can have opened since.
             show(env: env, from: env.topViewController ?? controller, cancel: cancel, logout: logout)
         }
     }
+
+    private static var isAskingPages = false
 
     private static func show(
         env: AppEnvironment,
