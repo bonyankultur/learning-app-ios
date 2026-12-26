@@ -30,6 +30,8 @@ protocol SubmissionCommentsViewProtocol: AnyObject {
     func reload()
     func showError(_ error: Error)
     func updateUnsentComments()
+    /// The comment did not arrive.
+    func giveBack(_ text: String)
 }
 
 class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
@@ -54,6 +56,7 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
     private(set) var unsentComments = [UnsentComment]()
     private var unsentCommentsSubscription: AnyCancellable?
     private var attempt: Int?
+    var draft: CommentDraft?
     lazy var assignment = env.subscribe(GetAssignment(courseID: context.id, assignmentID: assignmentID)) {}
 
     init(env: AppEnvironment, view: SubmissionCommentsViewProtocol, context: Context, assignmentID: String, userID: String, submissionID: String) {
@@ -63,6 +66,7 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
         self.submissionID = submissionID
         self.view = view
         self.userID = userID
+        self.draft = CommentDraft(assignmentID: assignmentID, userID: userID, env: env)
     }
 
     func viewIsReady() {
@@ -114,8 +118,11 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
             isGroup: assignment.first?.gradedIndividually == false,
             text: text,
             attempt: attempt
-        ).fetch { [weak self] comment, error in
+        ).fetch { [weak self, draft] comment, error in
+            // Also when the page is closed: else the next one would offer a comment that is there already.
+            if error == nil, comment != nil { draft?.didArrive(text) }
             if error != nil || comment == nil {
+                performUIUpdate { self?.view?.giveBack(text) }
                 self?.view?.showError(error ?? NSError.instructureError(String(localized: "Could not save the comment", bundle: .student)))
             } else {
                 UIAccessibility.announce(String(localized: "Comment sent successfully", bundle: .student))

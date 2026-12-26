@@ -44,6 +44,7 @@ enum SubmissionCommentsAssembly {
             currentUserId: env.currentSession?.userID,
             contextColor: contextColor,
             interactor: interactor,
+            draft: CommentDraft(assignmentID: assignment.id, userID: latestSubmission.userID, env: env),
             env: env
         )
     }

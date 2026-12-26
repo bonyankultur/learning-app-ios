@@ -93,11 +93,24 @@ public class CreateTextComment {
         }
     }
 
+    private func removePlaceholder() {
+        guard let placeholderID else { return }
+        self.placeholderID = nil
+        database.performWriteTask { client in
+            let placeholder: SubmissionComment? = client.first(where: #keyPath(SubmissionComment.id), equals: placeholderID)
+            guard let placeholder else { return }
+            client.delete(placeholder)
+            try? client.save()
+        }
+    }
+
     func putComment() {
         let body = PutSubmissionGradeRequest.Body(comment: .init(text: text, forGroup: isGroup, attempt: attempt))
         task = api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, _, error in
             self.task = nil
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
+                // Without this, the list shows a comment that looks sent.
+                if error != nil { self.removePlaceholder() }
                 return self.callback(nil, error)
             }
             self.database.performWriteTask { client in

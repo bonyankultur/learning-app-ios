@@ -96,6 +96,7 @@ class SubmissionCommentsViewController: UIViewController, ErrorViewController {
         )
 
         presenter?.viewIsReady()
+        if let text = presenter?.draft?.text { giveBack(text) }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -111,8 +112,9 @@ class SubmissionCommentsViewController: UIViewController, ErrorViewController {
         // The text stays in the field, so that the person can send it later.
         guard !AppEnvironment.shared.isBusyForAnotherAccount else { return showError(UnsentComment.notPossibleNow) }
         presenter?.addComment(text: text)
+        // The draft stays until the comment has arrived.
         addCommentTextView.text = ""
-        textViewDidChange(addCommentTextView)
+        updateCommentField()
     }
 
     @IBAction func addMediaButtonPressed(_ sender: UIButton) {
@@ -215,6 +217,13 @@ extension SubmissionCommentsViewController: UIImagePickerControllerDelegate, UIN
 }
 
 extension SubmissionCommentsViewController: SubmissionCommentsViewProtocol {
+    func giveBack(_ text: String) {
+        // The person can have started the next one.
+        guard addCommentTextView.text.isEmpty else { return }
+        addCommentTextView.text = text
+        updateCommentField()
+    }
+
     func updateUnsentComments() {
         updateEmptyContainer()
         guard let presenter, !presenter.unsentComments.isEmpty else {
@@ -342,9 +351,14 @@ extension SubmissionCommentsViewController: UITableViewDataSource, UITableViewDe
 
 extension SubmissionCommentsViewController: UITextViewDelegate {
     func textViewDidChange(_ textView: UITextView) {
-        addCommentButton.isEnabled = !(textView.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        presenter?.draft?.keep(textView.text)
+        updateCommentField()
+    }
+
+    private func updateCommentField() {
+        addCommentButton.isEnabled = !(addCommentTextView.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         addCommentButton.alpha = addCommentButton.isEnabled ? 1 : 0.5
-        textView.adjustHeight(to: 10, heightConstraints: addCommentTextViewHeightConstraint)
+        addCommentTextView.adjustHeight(to: 10, heightConstraints: addCommentTextViewHeightConstraint)
     }
 }
 

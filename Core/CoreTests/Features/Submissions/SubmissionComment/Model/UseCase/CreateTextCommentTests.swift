@@ -78,6 +78,20 @@ class CreateTextCommentTests: CoreTestCase {
         XCTAssertNotNil(error)
     }
 
+    func test_fetch_whenServerRefusesIt_shouldNotLeaveACommentThatLooksSent() {
+        api.mock(PutSubmissionGradeRequest(
+            courseID: create.courseID,
+            assignmentID: create.assignmentID,
+            userID: create.userID,
+            body: .init(comment: .init(text: "comment", forGroup: create.isGroup, attempt: nil), submission: nil)
+        ), error: NSError.internalError())
+
+        create.fetch(create.callback)
+
+        waitUntil(5, shouldFail: true) { error != nil }
+        waitUntil(5, shouldFail: true) { (databaseClient.fetch() as [SubmissionComment]).isEmpty }
+    }
+
     func testPlaceholderCreated() {
         let called = expectation(description: "called")
         create.fetch { [weak self] comment, error in

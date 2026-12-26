@@ -98,6 +98,54 @@ class SubmissionCommentsViewControllerTests: StudentTestCase {
         XCTAssertEqual(controller.addCommentTextView.text, "some text")
     }
 
+    // MARK: - Draft
+
+    func test_typedComment_shouldBeThereAgainUntilItHasArrived() throws {
+        let root = URL.Directories.temporary.appendingPathComponent("SubmissionCommentsViewControllerTests", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let store = TextDraftStore(folder: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        let draft = try XCTUnwrap(CommentDraft(assignmentID: assignmentID, userID: userID, env: env, store: store))
+        let request = PutSubmissionGradeRequest(
+            courseID: context.id,
+            assignmentID: assignmentID,
+            userID: userID,
+            body: .init(comment: .init(text: "some text", forGroup: true, attempt: nil), submission: nil)
+        )
+        controller.presenter?.draft = draft
+        controller.view.layoutIfNeeded()
+
+        // WHEN
+        controller.addCommentTextView.text = "some text"
+        controller.textViewDidChange(controller.addCommentTextView)
+        // THEN
+        XCTAssertEqual(draft.text, "some text")
+
+        // WHEN the page opens again
+        let newPage = SubmissionCommentsViewController.create(
+            env: env, context: context, assignmentID: assignmentID, userID: userID, submissionID: submissionID,
+            submissionPresenter: submissionPresenter
+        )
+        newPage.presenter?.draft = draft
+        newPage.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(newPage.addCommentTextView.text, "some text")
+        XCTAssertEqual(newPage.addCommentButton.isEnabled, true)
+
+        // WHEN the server refuses it
+        api.mock(request, error: NSError.instructureError("some error"))
+        newPage.addCommentButtonPressed(newPage.addCommentButton)
+        // THEN
+        waitUntil(5, shouldFail: true) { newPage.addCommentTextView.text == "some text" }
+        XCTAssertEqual(draft.text, "some text")
+
+        // WHEN it arrives
+        api.mock(request, value: .make(submission_comments: [.make(comment: "some text")]))
+        newPage.addCommentButtonPressed(newPage.addCommentButton)
+        // THEN
+        XCTAssertEqual(newPage.addCommentTextView.text, "")
+        waitUntil(5, shouldFail: true) { draft.text == nil }
+    }
+
     // MARK: - Colours
 
     func test_ownComment_shouldHaveTheColourOfTheSchoolAndWhiteText() {

@@ -25,6 +25,7 @@ class SubmissionCommentsView: SubmissionCommentsViewProtocol {
     var didReload = false
     var expectReload: XCTestExpectation?
     func updateUnsentComments() {}
+    func giveBack(_ text: String) {}
 
     func reload() {
         didReload = true
