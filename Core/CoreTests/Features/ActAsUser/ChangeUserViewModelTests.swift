@@ -44,17 +44,13 @@ final class ChangeUserViewModelTests: CoreTestCase {
     }
 
     func test_logInWithAnotherAccount_whenAnAnswerInADiscussionIsLost_shouldAskFirst() throws {
-        let discussion = DiscussionPageStub.make(env: environment)
-        discussion.webView.answer = true
-        let tabs = UITabBarController()
-        tabs.viewControllers = [UIViewController(), UINavigationController(rootViewController: discussion.page)]
-        window.rootViewController = tabs
+        _ = DiscussionPageStub.openInTab(of: window, env: environment)
 
         // WHEN
         testee.logInWithAnotherAccount(from: WeakViewController(UIViewController()))
         // THEN
         let alert = try XCTUnwrap(router.presented as? UIAlertController)
-        XCTAssertEqual(alert.message, "The answer in the discussion is not sent. Do you want to change user anyway?")
+        XCTAssertEqual(alert.message, "Your answer in the discussion is not sent. It can be lost if you change user.")
         XCTAssertEqual(login.userChanged, false)
 
         // WHEN
@@ -62,5 +58,55 @@ final class ChangeUserViewModelTests: CoreTestCase {
         change.handler?(change)
         // THEN
         XCTAssertEqual(login.userChanged, true)
+    }
+    // MARK: - Child and parent
+
+    func test_select_whenAnAnswerInADiscussionIsLost_shouldAskFirst() throws {
+        let parent = LoginSession.make(userID: "7")
+        let child = parent.childView(of: .make(id: "42"))
+        for (shown, chosen) in [(parent, child), (child, parent)] {
+            LoginSession.clearAll()
+            LoginSession.add(parent)
+            LoginSession.add(shown)
+            environment.currentSession = shown
+            login.session = shown
+            testee = ChangeUserViewModel(env: environment)
+            _ = DiscussionPageStub.openInTab(of: window, env: environment)
+
+            // WHEN
+            testee.select(.init(session: chosen, isShown: false), from: WeakViewController())
+            // THEN
+            let alert = try XCTUnwrap(router.presented as? UIAlertController)
+            XCTAssertEqual(login.session, shown)
+
+            // WHEN
+            let change = try XCTUnwrap(alert.actions.last as? AlertAction)
+            change.handler?(change)
+            // THEN
+            XCTAssertNotEqual(login.session, shown)
+        }
+    }
+
+    // MARK: - Wait for the discussion
+
+    func test_choice_whenAnotherOneFollowsDuringTheWait_shouldCountOnlyTheFirst() {
+        let discussion = DiscussionPageStub.openInTab(of: window, env: environment, isSlow: true)
+
+        testee.logInWithAnotherAccount(from: WeakViewController())
+        ChangeUserViewModel(env: environment).logInWithAnotherAccount(from: WeakViewController())
+        discussion.webView.giveAnswer()
+
+        XCTAssertEqual(router.viewControllerCalls.count, 1)
+    }
+
+    func test_choice_whenTheAccountHasChangedDuringTheWait_shouldDoNothing() {
+        let discussion = DiscussionPageStub.openInTab(of: window, env: environment, isSlow: true)
+
+        testee.logInWithAnotherAccount(from: WeakViewController())
+        environment.currentSession = .make(userID: "42")
+        discussion.webView.giveAnswer()
+
+        XCTAssertNil(router.presented)
+        XCTAssertEqual(login.userChanged, false)
     }
 }

@@ -489,6 +489,9 @@ open class CoreWebView: WKWebView {
     ///
     /// The editor of Canvas is a frame. It knows what it was opened with, and an old answer that nobody has changed does not count. A field
     /// for a search is no answer, so only the large fields count. Those cannot tell what they were opened with.
+    ///
+    /// Two things are perhaps not seen: an answer that has only an attached file, because the file stands beside the editor, and a text in
+    /// the HTML view of the editor. Nobody has tried them on a real page yet.
     static let hasUnsentTextScript = #"""
         (() => {
             const all = selector => [...document.querySelectorAll(selector)]

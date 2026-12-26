@@ -180,6 +180,26 @@ final class ActAsUserWindowTests: CoreTestCase {
         page.dismiss(animated: false)
     }
 
+    func test_stopActing_whenAnAnswerInADiscussionIsLost_shouldNameIt() {
+        let discussion = DiscussionPageStub.openInTab(of: testee, env: environment, isSlow: true)
+        show(discussion.tabs)
+
+        // WHEN the person taps two times
+        testee.overlay.stopActing()
+        testee.overlay.stopActing()
+        // THEN
+        XCTAssertNil(discussion.tabs.presentedViewController)
+
+        // WHEN
+        discussion.webView.giveAnswer()
+        // THEN
+        let question = discussion.tabs.presentedViewController as? UIAlertController
+        XCTAssertEqual(question?.message, "Your answer in the discussion is not sent. It is lost if you leave.")
+        XCTAssertEqual(question?.actions.map(\.title), ["Leave", "Cancel"])
+        XCTAssertNil(question?.presentedViewController)
+        discussion.tabs.dismiss(animated: false)
+    }
+
     // MARK: - Room below the last row
 
     func test_room_whenButtonStandsOnPage_shouldEndPageAboveIt() {

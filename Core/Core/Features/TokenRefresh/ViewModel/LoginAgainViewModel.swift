@@ -77,42 +77,62 @@ class LoginAgainViewModel {
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<Void, LoginAgainInteractor.LoginError> {
-        Future { promise in
-            func ask() {
+        let account = AppEnvironment.shared.sessionOnScreen
+        return Future { promise in
+            // Other requests wait for the answer, so each way must end with one.
+            func askAgain() {
+                guard AppEnvironment.shared.sessionOnScreen == account else { return promise(.failure(.accountLeft)) }
+                ask(from: AppEnvironment.shared.topViewController ?? rootViewController)
+            }
+            func ask(from page: UIViewController) {
+                let question = OpenQuestion(whenGone: askAgain)
                 let alert = UIAlertController(
                     title: owner.isEmpty ? nil : String(localized: "Log In Again", bundle: .core),
                     message: message(owner: owner, wrongPerson: wrongPerson),
                     preferredStyle: .alert
                 )
-                let logIn = AlertAction(String(localized: "Log In", bundle: .core), style: .default) { _ in
-                    promise(.success)
-                }
+                let logIn = AlertAction(
+                    String(localized: "Log In", bundle: .core),
+                    style: .default,
+                    handler: question.answered { promise(.success) }
+                )
                 alert.addAction(logIn)
                 // The main way, so iOS fills it with the colour of the school, see `updateTintAppearance`.
                 alert.preferredAction = logIn
                 if canChangeUser {
-                    alert.addAction(AlertAction(String(localized: "Change User", bundle: .core), style: .default) { _ in
+                    let title = String(localized: "Change User", bundle: .core)
+                    alert.addAction(AlertAction(title, style: .default, handler: question.answered {
                         UnsentPages.addDiscussions(to: loss) { loss in
-                            confirmChangeOfUser(losing: loss, from: rootViewController, router: router, cancel: ask) {
+                            // Another page can have opened since, or another account.
+                            guard AppEnvironment.shared.sessionOnScreen == account else { return promise(.failure(.accountLeft)) }
+                            confirmChangeOfUser(
+                                losing: loss,
+                                from: AppEnvironment.shared.topViewController ?? rootViewController,
+                                router: router,
+                                cancel: askAgain
+                            ) {
                                 promise(.failure(.changedUser))
                             }
                         }
-                    })
+                    }))
                 }
                 if let wrongPerson {
                     // Without the right login, the account of the owner leaves the phone.
-                    alert.addAction(AlertAction(logoutTitle(owner: owner, wrongPerson: wrongPerson), style: .destructive) { _ in
-                        confirmLogout(from: rootViewController, cancel: ask) { promise(.failure(.canceledByUser)) }
-                    })
+                    let title = logoutTitle(owner: owner, wrongPerson: wrongPerson)
+                    alert.addAction(AlertAction(title, style: .destructive, handler: question.answered {
+                        confirmLogout(from: page, cancel: askAgain) { promise(.failure(.canceledByUser)) }
+                    }))
                 }
-                router.show(alert, from: rootViewController)
+                router.show(alert, from: page)
             }
-            ask()
+            ask(from: rootViewController)
         }
         .eraseToAnyPublisher()
     }
 
     /// Asks only if something is lost.
+    /// - parameters:
+    ///   - cancel: Also called if the question goes away without an answer.
     static func confirmChangeOfUser(
         losing loss: UnsentPages.Loss,
         from controller: UIViewController,
@@ -124,13 +144,14 @@ class LoginAgainViewModel {
         switch loss {
         case .nothing: return change()
         case .recording: message = String(localized: "The recording is not saved. Do you want to change user anyway?", bundle: .core)
-        case .discussion: message = String(localized: "The answer in the discussion is not sent. Do you want to change user anyway?", bundle: .core)
+        case .discussion: message = String(localized: "Your answer in the discussion is not sent. It can be lost if you change user.", bundle: .core)
         case .unknown: message = String(localized: "Anything that you have not sent or saved is lost.", bundle: .core)
         }
+        let question = OpenQuestion(whenGone: cancel)
         let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel) { _ in cancel() })
+        alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel, handler: question.answered(cancel)))
         let title = loss == .unknown ? String(localized: "Change User", bundle: .core) : String(localized: "Change Anyway", bundle: .core)
-        alert.addAction(AlertAction(title, style: .default) { _ in change() })
+        alert.addAction(AlertAction(title, style: .default, handler: question.answered(change)))
         router.show(alert, from: controller)
     }
 
