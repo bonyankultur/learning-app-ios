@@ -24,6 +24,8 @@ public protocol AssignmentDueDatesInteractor {
     var state: CurrentValueSubject<StoreState, Never> { get }
     /// Why the state is `error`, if it is known.
     var error: Error? { get }
+    /// The last update failed, and the page shows what is saved.
+    var isNotUpdated: AnyPublisher<Bool, Never> { get }
     var dueDates: CurrentValueSubject<[AssignmentDate], Never> { get }
 
     // MARK: - Inputs
@@ -32,5 +34,6 @@ public protocol AssignmentDueDatesInteractor {
 
 public extension AssignmentDueDatesInteractor {
     var error: Error? { nil }
+    var isNotUpdated: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
     func refresh() {}
 }

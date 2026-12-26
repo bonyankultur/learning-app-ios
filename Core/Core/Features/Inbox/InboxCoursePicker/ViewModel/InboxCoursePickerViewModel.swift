@@ -25,6 +25,7 @@ class InboxCoursePickerViewModel: ObservableObject {
     @Published public private(set) var courses: [Course] = []
     @Published public private(set) var groups: [Group] = []
     @Published public private(set) var state: StoreState = .loading
+    @Published private(set) var isNotUpdated = false
     public let snackbarViewModel = SnackBarViewModel()
 
     // MARK: - Input / Output
@@ -86,6 +87,8 @@ class InboxCoursePickerViewModel: ObservableObject {
     private func setupOutputBindings() {
         interactor.state
             .assign(to: &$state)
+        interactor.isNotUpdated
+            .assign(to: &$isNotUpdated)
         interactor.courses
             .assign(to: &$courses)
         interactor.groups

@@ -64,6 +64,35 @@ class ActivityStreamViewControllerTests: StudentTestCase {
         XCTAssertEqual(controller.activities.count, 1)
     }
 
+    func test_notUpdatedLine_whenTheServerDoesNotAnswer_shouldShowUnderTheSavedList() {
+        controller.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { !isLoading && !controller.activities.isEmpty }
+        let count = controller.activities.count
+        XCTAssertEqual(isNotUpdatedLineShown, false)
+
+        // WHEN
+        api.mock(controller.activities, error: URLError(.timedOut))
+        controller.refresh()
+        // THEN
+        waitUntil(5, shouldFail: true) { isNotUpdatedLineShown }
+        XCTAssertEqual(controller.activities.count, count)
+
+        // WHEN the server answers again
+        waitUntil(5, shouldFail: true) { !isLoading }
+        api.mock(controller.activities, value: [.make(id: "7")])
+        controller.refresh()
+        // THEN
+        waitUntil(5, shouldFail: true) { !isNotUpdatedLineShown }
+    }
+
+    private var isLoading: Bool {
+        controller.activities.pending || controller.courses.pending || controller.colors.pending
+    }
+
+    private var isNotUpdatedLineShown: Bool {
+        controller.view.subviews.contains { $0 is NotUpdatedLine }
+    }
+
     func testLayout() {
         _ = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()

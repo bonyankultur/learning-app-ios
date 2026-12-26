@@ -37,6 +37,7 @@ public class AssignmentListScreenViewModel: ObservableObject {
     // MARK: - Outputs
 
     @Published public private(set) var state: ScreenState = .loading
+    @Published private(set) var isNotUpdated = false
     @Published private(set) var sections: [AssignmentListSection] = []
     @Published public private(set) var courseColor: UIColor?
     @Published public private(set) var courseName: String?
@@ -335,6 +336,7 @@ public class AssignmentListScreenViewModel: ObservableObject {
 
         self.sections = sections
         state = (sections.isEmpty ? .empty : .data)
+        if !assignmentGroups.pending { isNotUpdated = assignmentGroups.isNotUpdated }
     }
 
     private func filterAssignmentsStudent(_ assignments: [Assignment]) -> [Assignment] {

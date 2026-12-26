@@ -18,6 +18,7 @@
 
 import Combine
 import CoreData
+import TestsFoundation
 import XCTest
 @testable import Core
 
@@ -60,6 +61,19 @@ class AssignmentDueDatesInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.state.value, .data)
         XCTAssertEqual(testee.dueDates.value.count, 3)
         XCTAssertEqual(testee.dueDates.value.first?.title, "april")
+    }
+
+    func test_isNotUpdated_whenTheServerDoesNotAnswer_shouldBeTrueAndTheDatesStay() {
+        api.mock(GetAssignment(courseID: courseID, assignmentID: assignmentID), error: URLError(.timedOut))
+        var isNotUpdated = false
+        let subscription = testee.isNotUpdated.sink { isNotUpdated = $0 }
+
+        testee.refresh()
+
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        XCTAssertEqual(testee.state.value, .data)
+        XCTAssertEqual(testee.dueDates.value.count, 3)
+        subscription.cancel()
     }
 
     private func waitForState(_ state: StoreState) {

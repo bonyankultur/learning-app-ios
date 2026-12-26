@@ -25,6 +25,8 @@ import SwiftUI
 class TodoListViewModel: ObservableObject {
     @Published private(set) var items: [TodoGroupViewModel] = []
     @Published private(set) var state: ScreenState = .loading
+    /// The last update failed, and the page shows what it has.
+    @Published private(set) var isNotUpdated = false
     /// What the page says in the state `error`.
     private(set) var loadFailure = LoadFailure.serverFault
     @Published private(set) var filterIcon: Image = .filterLine
@@ -127,9 +129,14 @@ class TodoListViewModel: ObservableObject {
             .receive(on: scheduler)
             .sink(
                 receiveCompletion: { [weak self] in
-                    if let self, case .failure(let error) = $0 {
-                        loadFailure = LoadFailure(error)
-                        state = items.isEmpty ? .error : .data
+                    if let self {
+                        if case .failure(let error) = $0 {
+                            loadFailure = LoadFailure(error)
+                            state = items.isEmpty ? .error : .data
+                            isNotUpdated = !items.isEmpty
+                        } else {
+                            isNotUpdated = false
+                        }
                     }
                     completion?()
                 },

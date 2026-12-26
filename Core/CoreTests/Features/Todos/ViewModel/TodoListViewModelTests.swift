@@ -177,6 +177,33 @@ class TodoListViewModelTests: CoreTestCase {
         waitForExpectations(timeout: 1.0)
     }
 
+    func test_isNotUpdated_whenRefreshFails_shouldBeTrueOnlyWithItems() {
+        // WHEN there are items
+        interactor.todoGroups.send([TodoGroupViewModel(date: Date.make(year: 2025, month: 9, day: 15), items: [.make(plannableId: "7")])])
+        interactor.refreshResult = .failure(NSError.internalError())
+        testee.refresh(ignorePlannablesCache: true, ignoreCoursesCache: false)
+        testScheduler.advance()
+        // THEN
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.isNotUpdated, true)
+
+        // WHEN the server answers again
+        interactor.refreshResult = .success(())
+        testee.refresh(ignorePlannablesCache: true, ignoreCoursesCache: false)
+        testScheduler.advance()
+        // THEN
+        XCTAssertEqual(testee.isNotUpdated, false)
+
+        // WHEN there are no items
+        interactor.todoGroups.send([])
+        interactor.refreshResult = .failure(NSError.internalError())
+        testee.refresh(ignorePlannablesCache: true, ignoreCoursesCache: false)
+        testScheduler.advance()
+        // THEN
+        XCTAssertEqual(testee.state, .error)
+        XCTAssertEqual(testee.isNotUpdated, false)
+    }
+
     // MARK: - User Actions
 
     func test_didTapItem_withPlannerNote_showsDetails() {

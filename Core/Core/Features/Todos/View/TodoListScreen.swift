@@ -52,6 +52,7 @@ struct TodoListScreen: View {
             }
         }
         .clipped()
+        .notUpdatedLine(isShown: viewModel.state == .data && viewModel.isNotUpdated)
         .scrollDisabled(isCellSwiping)
         .navigationBarItems(leading: profileMenuButton, trailing: filterButton)
         .snackBar(viewModel: viewModel.snackBar)

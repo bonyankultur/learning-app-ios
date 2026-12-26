@@ -211,6 +211,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
         .refreshable {
             await viewModel.refresh()
         }
+        .notUpdatedLine(isShown: viewModel.isNotUpdated)
     }
 
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")
@@ -247,6 +248,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
             .refreshable {
                 await viewModel.refresh()
             }
+            .notUpdatedLine(isShown: viewModel.isNotUpdated)
         }
     }
 

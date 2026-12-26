@@ -59,6 +59,7 @@ public struct QuizSubmissionListView: View, ScreenViewTrackable {
                     .refreshable(action: model.refreshDidTrigger.send)
                     .listStyle(PlainListStyle())
                     .animation(.default, value: model.submissions)
+                    .notUpdatedLine(isShown: model.state == .data && model.isNotUpdated)
                 }
             }
         }

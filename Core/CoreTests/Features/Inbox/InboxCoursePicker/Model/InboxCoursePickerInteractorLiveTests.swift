@@ -18,6 +18,7 @@
 
 import Combine
 @testable import Core
+import TestsFoundation
 import XCTest
 
 class InboxCoursePickerInteractorLiveTests: CoreTestCase {
@@ -37,6 +38,20 @@ class InboxCoursePickerInteractorLiveTests: CoreTestCase {
 
         XCTAssertEqual(testee.courses.value.map(\.name), ["Course 1", "Course 2", "Course 3 (favorite)"])
         XCTAssertEqual(testee.groups.value.first?.name, "Group 1")
+    }
+
+    func test_isNotUpdated_whenTheServerDoesNotAnswer_shouldBeTrueAndTheCoursesStay() {
+        api.mock(GetCourses(), error: URLError(.timedOut))
+        var isNotUpdated = false
+        let stateSubscription = testee.isNotUpdated.sink { isNotUpdated = $0 }
+
+        let refreshSubscription = testee.refresh().sink { _ in }
+
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        XCTAssertEqual(testee.state.value, .data)
+        XCTAssertEqual(testee.courses.value.count, 3)
+        stateSubscription.cancel()
+        refreshSubscription.cancel()
     }
 
     private func mockData() {

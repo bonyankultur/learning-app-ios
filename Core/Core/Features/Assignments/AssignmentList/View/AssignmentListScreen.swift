@@ -149,6 +149,7 @@ public struct AssignmentListScreen: View, ScreenViewTrackable {
             }
         }
         .refreshable(action: viewModel.refresh)
+        .notUpdatedLine(isShown: viewModel.isNotUpdated)
     }
 
     private func setupDefaultSplitDetailView(_ routeUrl: String) {

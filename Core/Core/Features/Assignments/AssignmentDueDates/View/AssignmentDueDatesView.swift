@@ -44,6 +44,7 @@ public struct AssignmentDueDatesView: View {
                     .padding(.vertical, 24)
             }
         }
+        .notUpdatedLine(isShown: model.state == .data && model.isNotUpdated)
         .background(Color.backgroundLightest)
         .navigationTitle(model.title, style: .color(nil))
     }

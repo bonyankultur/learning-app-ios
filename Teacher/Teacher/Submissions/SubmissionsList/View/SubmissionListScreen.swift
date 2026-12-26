@@ -54,6 +54,7 @@ struct SubmissionListScreen: View, ScreenViewTrackable {
             },
             content: { _ in listView }
         )
+        .notUpdatedLine(isShown: viewModel.isNotUpdated)
         .toolbar { toolbarContent }
         .navigationTitle(Text("Submissions", bundle: .teacher))
     }
