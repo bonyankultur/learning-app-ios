@@ -21,6 +21,7 @@ import Foundation
 
 public class GetQuizSubmissionUsers: CollectionUseCase {
     public typealias Model = QuizSubmissionUser
+    public typealias Response = [APIUser]
 
     public let courseID: String
 
