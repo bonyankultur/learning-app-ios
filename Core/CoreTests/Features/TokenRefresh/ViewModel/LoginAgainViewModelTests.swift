@@ -38,7 +38,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 owner: "some name",
                 wrongPerson: nil,
                 canChangeUser: false,
-                hasPageOnTop: false,
+                canLoseSomething: false,
                 rootViewController: rootViewController,
                 router: router
             )
@@ -188,7 +188,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 owner: "name 1",
                 wrongPerson: nil,
                 canChangeUser: true,
-                hasPageOnTop: true,
+                canLoseSomething: true,
                 rootViewController: rootViewController,
                 router: router
             )
@@ -237,7 +237,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 owner: "name 1",
                 wrongPerson: nil,
                 canChangeUser: true,
-                hasPageOnTop: false,
+                canLoseSomething: false,
                 rootViewController: rootViewController,
                 router: router
             )

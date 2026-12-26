@@ -36,7 +36,8 @@ enum UnsentWork {
         [
             env.uploadManager,
             SharedHandIns(env: env),
-            MessageDraftStore()
+            MessageDraftStore(),
+            TextDraftStore()
         ]
     }
 

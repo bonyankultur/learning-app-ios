@@ -38,6 +38,23 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
 
     private let submissionRetrialState = SubmissionRetrialState()
 
+    // MARK: - Draft
+    var drafts = TextDraftStore()
+    /// The person who writes. Another account can be open when an answer comes.
+    private var owner: LoginSession?
+    private var savedHTML: String?
+    /// False until the editor has had a text. Before that, an empty editor only means that it still loads.
+    private var hasHadText = false
+    private var canSubmit = false
+    private var isUploading = false
+    /// The text has arrived, or the person has deleted it. So nothing saves it any more.
+    private var isFinished = false
+    private var waitingSave: DispatchWorkItem?
+    private var draftPlace: TextDraftStore.Place? {
+        guard !isHorizonApp, let assignmentID, let userID else { return nil }
+        return .init(kind: .handIn, assignmentID: assignmentID, userID: userID)
+    }
+
     // MARK: - Public Properties
     public var didSetHtmlContent: ((String) -> Void) = { _ in}
 
@@ -47,6 +64,7 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
         controller.courseID = courseID
         controller.userID = userID
         controller.env = env
+        controller.owner = env.root.sessionOnScreen
         controller.editor = RichContentEditorViewController
             .create(env: env, context: .course(courseID), uploadTo: .myFiles)
         return controller
@@ -76,6 +94,7 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
         if htmlContent.isNotEmpty, isHorizonApp {
             editor.setHTML(htmlContent)
         }
+        openDraft()
     }
 
     public override func viewDidAppear(_ animated: Bool) {
@@ -83,8 +102,21 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
         keyboard = KeyboardTransitioning(view: view, space: keyboardSpace)
     }
 
+    public override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        saveDraft()
+    }
+
+    /// The editor calls this after each change, and also when only the cursor moves.
     public func rce(_ editor: RichContentEditorViewController, canSubmit: Bool) {
         navigationItem.rightBarButtonItem?.isEnabled = canSubmit
+        self.canSubmit = canSubmit
+        if canSubmit { hasHadText = true }
+        saveDraftSoon()
+    }
+
+    public func rce(_ editor: RichContentEditorViewController, isUploading: Bool) {
+        self.isUploading = isUploading
     }
 
     public func rce(_ editor: RichContentEditorViewController, didError error: Error) {
@@ -115,7 +147,14 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
             submitButton.accessibilityIdentifier = "TextSubmission.submitButton"
             submitButton.isEnabled = false
             navigationItem.rightBarButtonItem = submitButton
-            addCancelButton(side: .left)
+            let cancelButton = UIBarButtonItem(
+                title: String(localized: "Cancel", bundle: .core),
+                style: .plain,
+                target: self,
+                action: #selector(cancel)
+            )
+            cancelButton.accessibilityIdentifier = "screen.dismiss"
+            navigationItem.leftBarButtonItem = cancelButton
         }
     }
 
@@ -140,6 +179,8 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
         }
         editor.getHTML { [weak self] (html: String) in
             guard let self else { return }
+            // The answer can stay away, or the app can end before it.
+            keepDraft(html)
             CreateSubmission(
                 context: .course(courseID),
                 assignmentID: assignmentID,
@@ -153,10 +194,105 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
                     if let error = error {
                         self.showError(error)
                     } else {
+                        self.deleteDraft()
                         self.dismiss(animated: true, completion: nil)
                     }
                 }
             })
+        }
+    }
+}
+
+// MARK: - Draft
+
+extension TextSubmissionViewController: KeepsUnsentWork {
+
+    var keepsUnsentWork: Bool {
+        !hasHadText || (savedHTML != nil && waitingSave == nil && !isUploading)
+    }
+
+    private func openDraft() {
+        guard let draftPlace, let owner else { return }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(saveDraft), name: UIApplication.willResignActiveNotification, object: nil
+        )
+        guard let html = drafts.text(at: draftPlace, of: owner) else { return }
+        savedHTML = html
+        editor.setHTML(html)
+    }
+
+    /// Not after a pause but while the person writes, so that a phone that goes out takes one second at most.
+    private func saveDraftSoon() {
+        guard draftPlace != nil, hasHadText, !isFinished, waitingSave == nil else { return }
+        let save = DispatchWorkItem { [weak self] in self?.saveDraft() }
+        waitingSave = save
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: save)
+    }
+
+    @objc private func saveDraft() {
+        waitingSave?.cancel()
+        guard draftPlace != nil, hasHadText, !isFinished else { return waitingSave = nil }
+        // The page can close before the editor answers.
+        editor.getHTML { [self] html in
+            waitingSave = nil
+            keepDraft(html)
+        }
+    }
+
+    private func keepDraft(_ html: String) {
+        // After a logout nothing of this person may come back to the phone.
+        guard let draftPlace, let owner, !isFinished, owner == env.root.sessionOnScreen || LoginSession.sessions.contains(owner) else { return }
+        guard canSubmit || isUploading else {
+            // The person has taken the whole text away.
+            guard hasHadText else { return }
+            savedHTML = nil
+            hasHadText = false
+            editor.remember("")
+            return drafts.remove(at: draftPlace, of: owner)
+        }
+        // An editor that does not answer gives an empty text too.
+        guard !html.isEmpty, html != savedHTML else { return }
+        savedHTML = drafts.save(html, at: draftPlace, of: owner) ? html : nil
+        editor.remember(html)
+    }
+
+    private func deleteDraft() {
+        isFinished = true
+        waitingSave?.cancel()
+        guard let draftPlace, let owner else { return }
+        drafts.remove(at: draftPlace, of: owner)
+    }
+
+    @objc func cancel() {
+        guard canSubmit || isUploading else {
+            deleteDraft()
+            return env.router.dismiss(self)
+        }
+        let alert = UIAlertController(
+            title: String(localized: "Save this text as a draft?", bundle: .core),
+            message: nil,
+            preferredStyle: .alert
+        )
+        alert.addAction(AlertAction(String(localized: "Save Draft", bundle: .core), style: .default) { [weak self] _ in
+            self?.closeWithDraft()
+        })
+        alert.addAction(AlertAction(String(localized: "Delete", bundle: .core), style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            deleteDraft()
+            env.router.dismiss(self)
+        })
+        alert.addAction(AlertAction(String(localized: "Continue Writing", bundle: .core), style: .cancel))
+        env.router.show(alert, from: self, options: .modal())
+    }
+
+    private func closeWithDraft() {
+        editor.getHTML { [weak self] html in
+            guard let self else { return }
+            keepDraft(html)
+            guard savedHTML != nil else {
+                return showAlert(title: String(localized: "The draft could not be saved", bundle: .core), message: nil)
+            }
+            env.router.dismiss(self)
         }
     }
 }
