@@ -175,12 +175,15 @@ public class UploadFileComment {
     }
 
     private func finish(with comment: APISubmissionComment, for submission: APISubmission) {
-        UploadManager.commentsInProgress.removeTasks(fileIDs: [batchID])
         env.uploadManager.finishComment(batchID: batchID, answer: submission)
         context.performAndWait {
             let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: self.context)
             var e: Error?
-            defer { self.callback(comment, e) }
+            defer {
+                // Only now. A list that opens before the save would take the comment for one that nobody sends.
+                UploadManager.commentsInProgress.removeTasks(fileIDs: [self.batchID])
+                self.callback(comment, e)
+            }
             do {
                 try self.context.save()
             } catch {

@@ -47,6 +47,7 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
     private let submissionCommentsStore: ReactiveStore<GetSubmissionComments>
     private let featureFlagsStore: ReactiveStore<GetEnabledFeatureFlags>
     private let userSettingsStore: ReactiveStore<GetUserSettings>
+    private var subscriptions = Set<AnyCancellable>()
 
     // MARK: - Init
 
@@ -101,9 +102,22 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
     }
 
     func getComments() -> AnyPublisher<[SubmissionComment], Error> {
-        submissionCommentsStore
+        let comments = submissionCommentsStore
             .getEntities(keepObservingDatabaseChanges: true)
             .eraseToAnyPublisher()
+        askServerForNewComments()
+        return comments
+    }
+
+    /// The saved comments show at once. A comment can have come since, also an own one whose answer the app did not get. An old list asks
+    /// the server by itself.
+    private func askServerForNewComments() {
+        GetSubmissionComments(context: .course(courseId), assignmentID: assignmentId, userID: submissionUserId)
+            .hasCacheExpired(environment: env)
+            .filter { hasExpired in !hasExpired }
+            .flatMap { [submissionCommentsStore] _ in submissionCommentsStore.forceRefresh() }
+            .sink { _ in }
+            .store(in: &subscriptions)
     }
 
     func getIsAssignmentEnhancementsEnabled() -> AnyPublisher<Bool, Error> {

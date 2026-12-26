@@ -73,7 +73,8 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
         SubmissionComment.removeLeftOver(env: env)
         assignment.refresh()
         featuresStore.refresh()
-        commentsStore.refresh()
+        // The saved comments show at once. A comment can have come since, also an own one whose answer the app did not get.
+        commentsStore.refresh(force: true)
         view?.reload()
 
         updateUnsentComments()

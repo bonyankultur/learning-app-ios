@@ -77,6 +77,38 @@ class SubmissionCommentsInteractorTests: TeacherTestCase {
         }
     }
 
+    func test_getComments_whenTheyAreSaved_shouldStillAskTheServerForNewOnes() {
+        mockComments(ids: ["c1"])
+        XCTAssertFirstValue(testee.getComments()) { comments in
+            XCTAssertEqual(comments.map(\.id), ["c1"])
+        }
+
+        // WHEN a comment has come since, and the page opens again
+        mockComments(ids: ["c1", "c2"])
+        testee = makeInteractor()
+        var ids: [String] = []
+        let subscription = testee.getComments().sink { _ in } receiveValue: { ids = $0.map(\.id) }
+
+        // THEN
+        waitUntil(5, shouldFail: true) { Set(ids) == ["c1", "c2"] }
+        subscription.cancel()
+    }
+
+    private func mockComments(ids: [String]) {
+        api.mock(
+            GetSubmissionComments(
+                context: .course(TestConstants.courseId),
+                assignmentID: TestConstants.assignmentId,
+                userID: TestConstants.submissionUserId
+            ),
+            value: .make(
+                assignment_id: TestConstants.assignmentId,
+                submission_comments: ids.map { .make(id: $0) },
+                user_id: TestConstants.submissionUserId
+            )
+        )
+    }
+
     func test_getIsAssignmentEnhancementsEnabled() {
         api.mock(
             GetEnabledFeatureFlags(context: .course(TestConstants.courseId)),
