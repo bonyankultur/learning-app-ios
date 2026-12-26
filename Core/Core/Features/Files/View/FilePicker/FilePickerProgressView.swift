@@ -65,10 +65,10 @@ class FilePickerProgressView: UIView {
         progressView.pinToLeftAndRightOfSuperview()
         progressView.addConstraintsWithVFL("V:[header]-(pad)-[view]", views: ["header": header], metrics: metrics)
 
-        progressView.tintColor = .textInfo
+        progressView.tintColor = Brand.shared.primary
         header.font = .scaledNamedFont(.medium16)
         header.textAlignment = .center
-        header.textColor = .textInfo
+        header.textColor = Brand.shared.primary
 
         header.text = String(localized: "Uploading...", bundle: .core)
         progressView.backgroundColor = .backgroundLight

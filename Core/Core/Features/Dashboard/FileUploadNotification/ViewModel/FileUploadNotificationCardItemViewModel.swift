@@ -42,7 +42,7 @@ public final class FileUploadNotificationCardItemViewModel: ObservableObject, Id
 
         var color: Color {
             switch self {
-            case .uploading: return .backgroundInfo
+            case .uploading: return .brandPrimaryGround
             case .success: return .backgroundSuccess
             case .failure: return .backgroundDanger
             }

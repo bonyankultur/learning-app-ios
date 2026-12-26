@@ -112,7 +112,7 @@ struct FileUploadNotificationCard: View {
     private var progressView: some View {
         ProgressView()
             .progressViewStyle(
-                .indeterminateBar(color: .textInfo)
+                .indeterminateBar(color: .brandPrimary)
             )
             .padding(.top, 8)
     }

@@ -29,7 +29,9 @@ class FileUploadNotificationCardItemViewModelTests: CoreTestCase {
         // Then
         XCTAssertEqual(viewModel.state.text, "Uploading Submission")
         XCTAssertEqual(viewModel.state.image, Image.share)
-        XCTAssertEqual(viewModel.state.color, Color.backgroundInfo)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            XCTAssertEqual(UIColor(viewModel.state.color).hexString(for: style), Brand.shared.primaryGround.hexString(for: style))
+        }
     }
 
     func testSuccessStateProperties() {
