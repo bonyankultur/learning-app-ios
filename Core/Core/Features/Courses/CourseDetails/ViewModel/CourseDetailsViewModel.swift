@@ -68,7 +68,7 @@ public class CourseDetailsViewModel: ObservableObject {
     private var isTeacher: Bool { env.app == .teacher }
     private let context: Context
     private var attendanceTool: CourseNavigationTool?
-    /// From an earlier answer. Only for the time in which the server does not answer.
+    /// From an earlier answer, for the time in which the server has not answered yet.
     private var savedAttendanceToolID: String?
     private var attendanceToolID: String? { attendanceTool?.id ?? savedAttendanceToolID }
     private var attendanceToolRequest: APITask?
@@ -385,6 +385,11 @@ public class CourseDetailsViewModel: ObservableObject {
         let request = GetCourseNavigationToolsRequest(courseContextsCodes: [context.canvasContextID])
         // Those of the person who asks. Another one can be on the screen when the answer comes.
         let defaults = AppEnvironment.shared.userDefaults
+        // With a weak connection the answer can take a minute, and a teacher with a hurt child must not wait for it.
+        if !isAttendanceToolKnown, let savedID = defaults?.attendanceToolIDs[context.canvasContextID] {
+            savedAttendanceToolID = savedID
+            isAttendanceToolKnown = true
+        }
         attendanceToolRequest = AppEnvironment.shared.api.makeRequest(request) { [weak self] tools, _, _ in
             performUIUpdate {
                 self?.handleAttendanceToolResponse(tools, defaults: defaults)

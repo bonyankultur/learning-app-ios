@@ -67,18 +67,57 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(hasAttendanceRow(cellsWithAttendanceTool(app: .teacher, isClass: true, tools: nil)), false)
     }
 
+    func test_attendanceRow_whenTheServerHasNotAnsweredYet_shouldComeFromTheLastAnswer() {
+        var rowsBefore: [CourseDetailsCellViewModel]?
+        let toolsOfAnswers = [[Self.attendanceTool], [], [Self.makeAttendanceTool(id: "3")]]
+        for tools in toolsOfAnswers {
+            environment.userDefaults?.attendanceToolIDs = ["course_1": "2"]
+
+            let rows = cellsWithAttendanceTool(app: .teacher, isClass: true, tools: tools, hasOtherTool: true) { rowsBefore = $0 }
+
+            // WHEN the answer is on its way
+            XCTAssertEqual(attendanceRows(rowsBefore), ["some attendance"])
+            // THEN no row moves when it comes
+            XCTAssertEqual(rows?.map(\.label), rowsBefore?.map(\.label))
+            // WHEN it names the same tool, none, or another one
+            switch tools.first?.id {
+            case "2": XCTAssertEqual(attendanceRows(rows), ["some attendance"])
+            case "3": XCTAssertEqual(attendanceRows(rows), ["other attendance"])
+            default: XCTAssertEqual(attendanceRows(rows), [])
+            }
+            XCTAssertEqual(environment.userDefaults?.attendanceToolIDs["course_1"], tools.first?.id)
+        }
+    }
+
+    func test_attendanceRow_whenThereIsNoLastAnswer_shouldWaitForTheServer() {
+        var rowsBefore: [CourseDetailsCellViewModel]?
+
+        let rows = cellsWithAttendanceTool(app: .teacher, isClass: true) { rowsBefore = $0 }
+
+        XCTAssertEqual(rowsBefore?.contains { $0.label == "some attendance" }, false)
+        XCTAssertEqual(attendanceRows(rows), ["some attendance"])
+    }
+
+    private func attendanceRows(_ cells: [CourseDetailsCellViewModel]?) -> [String]? {
+        cells?.filter { $0 is AttendanceCellViewModel }.map(\.label)
+    }
+
     private func hasAttendanceRow(_ cells: [CourseDetailsCellViewModel]?) -> Bool {
         cells?.contains { $0 is AttendanceCellViewModel } == true
     }
 
-    private static let attendanceTool = CourseNavigationTool(
-        id: "2",
-        context_name: nil,
-        context_id: nil,
-        course_navigation: nil,
-        name: "some name",
-        url: URL(string: "https://RollCall.some.domain.com/launch")!
-    )
+    private static let attendanceTool = makeAttendanceTool(id: "2")
+
+    private static func makeAttendanceTool(id: String) -> CourseNavigationTool {
+        CourseNavigationTool(
+            id: id,
+            context_name: nil,
+            context_id: nil,
+            course_navigation: nil,
+            name: "some name",
+            url: URL(string: "https://RollCall.some.domain.com/launch")!
+        )
+    }
 
     private func toolsThatAreNear(isClass: Bool) -> [String?] {
         var tools: [String?] = []
@@ -99,15 +138,24 @@ class CourseDetailsViewModelTests: CoreTestCase {
     private func cellsWithAttendanceTool(
         app: AppEnvironment.App,
         isClass: Bool,
-        tools: [CourseNavigationTool]? = [CourseDetailsViewModelTests.attendanceTool]
+        tools: [CourseNavigationTool]? = [CourseDetailsViewModelTests.attendanceTool],
+        hasOtherTool: Bool = false,
+        beforeTheAnswer: ([CourseDetailsCellViewModel]?) -> Void = { _ in }
     ) -> [CourseDetailsCellViewModel]? {
         AppEnvironment.shared.app = app
         api.mock(GetContextPermissions(context: .course("1"), permissions: [.useStudentView]), value: .make(use_student_view: true))
         api.mock(GetCourse(courseID: "1"), value: .make(default_view: .syllabus))
+        let otherTool = APITab.make(
+            id: ID("context_external_tool_3"),
+            html_url: URL(string: "/3")!,
+            label: "other attendance",
+            type: .external,
+            position: 4
+        )
         api.mock(GetContextTabs(context: .course("1")), value: [
             .make(id: "people", label: "some people", position: 2),
             .make(id: ID("context_external_tool_2"), html_url: URL(string: "/2")!, label: "some attendance", type: .external, position: 3)
-        ])
+        ] + (hasOtherTool ? [otherTool] : []))
         api.mock(GetDashboardCards(), value: [
             .make(assetString: "course_1", courseCode: "some code", id: "1", isHomeroom: isClass)
         ])
@@ -121,9 +169,14 @@ class CourseDetailsViewModelTests: CoreTestCase {
 
         let testee = CourseDetailsViewModel(context: .course("1"), offlineModeInteractor: mockOfflineModeInteractor)
         testee.viewDidAppear()
+        drainMainQueue()
+        beforeTheAnswer(rows(of: testee))
         toolsRequest.resume()
         drainMainQueue()
+        return rows(of: testee)
+    }
 
+    private func rows(of testee: CourseDetailsViewModel) -> [CourseDetailsCellViewModel]? {
         guard case .data(let cells) = testee.state else { return nil }
         return cells
     }
