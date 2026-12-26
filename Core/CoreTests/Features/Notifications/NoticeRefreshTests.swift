@@ -17,6 +17,7 @@
 //
 
 @testable import Core
+import TestsFoundation
 import XCTest
 
 final class NoticeRefreshTests: XCTestCase {
@@ -34,7 +35,7 @@ final class NoticeRefreshTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+        window = UIWindow.inTestScene(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
         scrollView = UIScrollView(frame: window.bounds)
         scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.contentSize = CGSize(width: 300, height: 2000)

@@ -36,7 +36,7 @@ class TeacherTestCase: XCTestCase {
     var router = TestRouter()
     var logger = TestLogger()
 
-    let window = UIWindow()
+    private(set) lazy var window = UIWindow.inTestScene()
 
     override func setUp() {
         super.setUp()

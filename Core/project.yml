@@ -78,6 +78,8 @@ targets:
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.instructure.CoreTester
       CODE_SIGN_ENTITLEMENTS: CoreTester/CoreTester.entitlements
+      # It has a scene delegate, and that asks for the running app.
+      APPLICATION_EXTENSION_API_ONLY: false
     sources:
       - path: CoreTester
     dependencies:
@@ -88,6 +90,9 @@ targets:
         createIntermediateGroups: true
     type: framework
     platform: iOS
+    settings:
+      # Only tests use it, and they need the scene of the running app for their windows.
+      APPLICATION_EXTENSION_API_ONLY: false
     dependencies:
       - sdk: XCTest.framework
       - target: Core

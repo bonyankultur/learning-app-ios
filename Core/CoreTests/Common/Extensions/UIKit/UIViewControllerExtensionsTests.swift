@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import TestsFoundation
 import XCTest
 import UIKit
 @testable import Core
@@ -58,7 +59,7 @@ class UIViewControllerExtensionsTests: XCTestCase {
     }
 
     func test_pagesOnScreen_shouldHaveOnlyWhatAPersonCanSee() {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let window = UIWindow.inTestScene(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
         let below = UIViewController()
         let onTop = UIViewController()
         let inside = UIViewController()
@@ -83,7 +84,7 @@ class UIViewControllerExtensionsTests: XCTestCase {
     }
 
     func test_pagesOnScreen_whenPagesStandBesideEachOther_shouldHaveOnlyTheCurrentOne() {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let window = UIWindow.inTestScene(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
         let pages = PagesViewController()
         let page1 = UIViewController()
         let page2 = UIViewController()

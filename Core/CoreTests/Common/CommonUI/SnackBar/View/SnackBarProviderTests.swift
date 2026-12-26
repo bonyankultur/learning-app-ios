@@ -93,7 +93,7 @@ class SnackBarProviderTests: XCTestCase {
     // MARK: - Private helpers
 
     private func makeWindow(_ page: UIViewController) -> UIWindow {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        let window = UIWindow.inTestScene(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
         window.rootViewController = page
         window.isHidden = false
         window.layoutIfNeeded()
