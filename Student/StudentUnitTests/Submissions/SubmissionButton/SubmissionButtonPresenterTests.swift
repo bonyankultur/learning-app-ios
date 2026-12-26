@@ -383,6 +383,45 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(uploadManager.uploadWasCalled, false)
     }
 
+    func test_retry_whenOneOfTwoFilesWasRefused_shouldUploadOnlyThatOne() throws {
+        let files = try ["name 1.txt", "name 2.txt"].map { name in
+            let url = URL.Directories.temporary.appendingPathComponent(name)
+            try "some text".write(to: url, atomically: true, encoding: .utf8)
+            let file = try uploadManager.add(url: url, batchID: presenter.batchID)
+            file.context = .submission(courseID: "1", assignmentID: "1", comment: nil, attempt: 1)
+            return file
+        }
+        files[0].id = "7"
+        files[1].uploadError = "some error"
+        try databaseClient.save()
+        filePicker.files.refresh()
+        api.mock(GetFileRequest(context: nil, fileID: "7", include: []), value: .make(id: "7"))
+
+        // WHEN
+        presenter.retry(filePicker)
+        waitUntil(5, shouldFail: true) { uploadManager.uploadWasCalled }
+        // THEN
+        XCTAssertEqual(uploadManager.uploadedFileNames, [files[1].filename])
+        XCTAssertEqual(files[0].id, "7")
+
+        // WHEN the person takes the refused file away, chooses another one, and presses "Submit"
+        uploadManager.uploadedFileNames = []
+        files[1].uploadError = nil
+        try databaseClient.save()
+        presenter.submit(filePicker)
+        waitUntil(5, shouldFail: true) { !uploadManager.uploadedFileNames.isEmpty }
+        // THEN
+        XCTAssertEqual(uploadManager.uploadedFileNames, [files[1].filename])
+
+        // WHEN the server has lost the first one
+        uploadManager.uploadedFileNames = []
+        api.mock(GetFileRequest(context: nil, fileID: "7", include: []), error: NSError.internalError())
+        presenter.retry(filePicker)
+        waitUntil(5, shouldFail: true) { !uploadManager.uploadedFileNames.isEmpty }
+        // THEN
+        XCTAssertEqual(Set(uploadManager.uploadedFileNames), Set(files.map(\.filename)))
+    }
+
     func testRetryFileUpload() {
         XCTAssertNoThrow(presenter.retry(filePicker))
     }

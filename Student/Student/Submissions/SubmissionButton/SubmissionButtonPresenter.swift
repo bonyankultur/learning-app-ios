@@ -277,6 +277,8 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         }
         if isMediaRecording {
             submitMediaRecording(controller)
+        } else if let file = controller.files.first, controller.files.contains(where: { $0.isUploaded }) {
+            submitAgain(controller, file: file)
         } else {
             uploadManager.upload(batch: batchID, to: uploadContext(for: assignment))
         }
@@ -291,13 +293,13 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         )
     }
 
-    /// Uploads the files only if the server does not have them any more.
+    /// Uploads only the files that the server does not have.
     private func submitAgain(_ controller: FilePickerViewController, file: File) {
         guard let assignment, !isMediaRecording else { return submit(controller) }
-        uploadManager.hasServerAllFiles(ofWorkOf: file) { [weak self, weak controller] hasAllFiles in
-            guard let self, let controller else { return }
+        uploadManager.forgetNumbersOfLostFiles(inWorkOf: file) { [weak self, weak controller] in
+            guard let self, let controller, let file = controller.files.first else { return }
             // The app can have another account open since the question, and that one can have files for the same assignment.
-            guard hasAllFiles, let file = controller.files.first, uploadManager.isOfOpenAccount(file) else { return submit(controller) }
+            guard uploadManager.isOfOpenAccount(file) else { return sayNotPossibleNow(on: controller) }
             uploadManager.retry(batchID: batchID, to: uploadContext(for: assignment))
         }
     }

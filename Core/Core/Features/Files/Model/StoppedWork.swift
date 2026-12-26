@@ -338,27 +338,31 @@ extension UploadManager {
 
 extension UploadManager {
 
-    /// After a refused hand-in, the server can still have the files. A second upload would give them another name there. But a hand-in
-    /// without one of them would not be complete, so each file must be there.
-    public func hasServerAllFiles(ofWorkOf file: File, completion: @escaping (Bool) -> Void) {
-        guard let batchID = file.batchID, let user = file.user else { return completion(false) }
+    /// The server can still have files of a hand-in that did not go out. A second upload would give them another name there, and the
+    /// teacher would see it. But a hand-in without one of them would not be complete. So this takes the number away only from the files
+    /// that the server does not have, and the next try uploads only these.
+    public func forgetNumbersOfLostFiles(inWorkOf file: File, completion: @escaping () -> Void) {
+        guard let batchID = file.batchID, let user = file.user else { return completion() }
         let files: [File] = viewContext.fetch(predicate(user: user, batchID: batchID))
-        guard !files.isEmpty, files.isAllUploaded else { return completion(false) }
 
         let group = DispatchGroup()
-        var isComplete = true
-        for fileID in files.compactMap({ $0.id }) {
+        for file in files {
+            guard let fileID = file.id else { continue }
             group.enter()
             environment.api.makeRequest(GetFileRequest(context: nil, fileID: fileID, include: [])) { answer, _, error in
                 performUIUpdate {
                     // The server can also answer with a file that has taken the place of this one. And it leaves a hidden file out of the
                     // hand-in without a word.
-                    if answer?.id.value != fileID || answer?.hidden == true || error != nil { isComplete = false }
+                    let isThere = answer?.id.value == fileID && answer?.hidden != true && error == nil
+                    if !isThere, file.managedObjectContext != nil { file.id = nil }
                     group.leave()
                 }
             }
         }
-        group.notify(queue: .main) { completion(isComplete) }
+        group.notify(queue: .main) { [viewContext] in
+            if viewContext.hasChanges { try? viewContext.save() }
+            completion()
+        }
     }
 }
 
