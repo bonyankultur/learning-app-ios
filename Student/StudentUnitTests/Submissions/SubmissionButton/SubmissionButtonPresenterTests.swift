@@ -330,8 +330,11 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         presenter.retry(filePicker)
         // THEN
         waitUntil(5, shouldFail: true) { uploadManager.uploadWasCalled }
+        XCTAssertEqual(file.id, nil)
 
         // WHEN the server has it
+        file.id = "7"
+        try databaseClient.save()
         uploadManager.uploadWasCalled = false
         api.mock(request, value: .make(submission: .make(attachments: [.make(id: "7")])))
         presenter.retry(filePicker)
