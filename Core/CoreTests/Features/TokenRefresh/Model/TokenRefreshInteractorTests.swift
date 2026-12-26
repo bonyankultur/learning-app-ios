@@ -263,6 +263,65 @@ class TokenRefreshInteractorTests: CoreTestCase {
         XCTAssertEqual(savedMark(of: expiredSession), nil)
     }
 
+    // MARK: - Another person takes the phone
+
+    func test_changeUser_shouldAnswerTheRequestsAndKeepTheAccount() throws {
+        let loginAgainViewModel = askWithRealQuestion()
+        AppEnvironment.shared.currentSession = expiredSession
+        login.session = expiredSession
+        let sentTokens = failRefresh()
+        XCTAssertEqual(loginAgainViewModel.receivedCanChangeUser, true)
+        XCTAssertEqual(sentTokens(), [])
+
+        // WHEN
+        loginAgainViewModel.mockResultPublisher.send(completion: .failure(.changedUser))
+        waitUntil(10, shouldFail: true) { login.userChanged }
+
+        // THEN each request has gone out before the start page comes, and only with the old token of its own account
+        XCTAssertEqual(sentTokens(), ["oldAccessToken"])
+        XCTAssertEqual(testee.isTokenRefreshInProgress(), false)
+        // Nobody is logged out, and the list says who must log in again
+        XCTAssertEqual(login.session, expiredSession)
+        XCTAssertEqual(savedTokens, ["token 1 refresh token 1", "oldAccessToken oldRefreshToken"])
+        XCTAssertEqual(savedMark(of: expiredSession), true)
+        // What was not sent knows that only the login was missing
+        let refusal = HTTPURLResponse(url: .make(), statusCode: 401, httpVersion: nil, headerFields: nil)
+        XCTAssertEqual(testee.isStoppedByLogin(refusal), true)
+    }
+
+    func test_changeUser_whenOldRequestIsRefusedLater_shouldNotAskAgain() {
+        let loginAgainViewModel = askWithRealQuestion()
+        AppEnvironment.shared.currentSession = expiredSession
+        _ = failRefresh()
+        loginAgainViewModel.mockResultPublisher.send(completion: .failure(.changedUser))
+        waitUntil(10, shouldFail: true) { login.userChanged }
+        loginAgainViewModel.receivedRootViewController = nil
+
+        // WHEN nobody is logged in, and then another person
+        for session in [nil, otherAccount] {
+            AppEnvironment.shared.currentSession = session
+            let sentTokens = failRefresh()
+            waitUntil(10, shouldFail: true) { !testee.isTokenRefreshInProgress() && !sentTokens().isEmpty }
+            // THEN
+            XCTAssertNil(loginAgainViewModel.receivedRootViewController)
+            XCTAssertEqual(sentTokens(), ["oldAccessToken"])
+        }
+    }
+
+    func test_mark_shouldStandInTheListAlsoAfterANewStart() {
+        _ = askWithRealQuestion()
+        AppEnvironment.shared.currentSession = expiredSession
+        _ = failRefresh()
+
+        // WHEN the app starts again and opens the account
+        LoginSession.sessions.first { $0 == expiredSession }.map { LoginSession.add($0.bumpLastUsedAt()) }
+        let startPage = SchoolStartViewModel(loginDelegate: login)
+
+        // THEN
+        XCTAssertEqual(startPage.accounts.map { AccountRow(session: $0) {}.loginLine }, ["Log In Again", nil])
+        XCTAssertEqual(startPage.accounts.first, expiredSession)
+    }
+
     private func savedMark(of account: LoginSession) -> Bool? {
         LoginSession.sessions.first { $0 == account }?.needsLogin
     }

@@ -23,6 +23,10 @@ class LoginAgainInteractor {
     enum LoginError: Error {
         case canceledByUser
         case loggedInWithDifferentUser
+        /// Another person wants to use the phone. The account stays, with all its work.
+        case changedUser
+        /// From the login page back to the question
+        case wentBack
     }
 
     private let loginAgainViewModel: LoginAgainViewModel
@@ -75,6 +79,7 @@ class LoginAgainInteractor {
             host: host,
             owner: oldSession.userName,
             wrongPerson: wrongPerson,
+            canChangeUser: LoginSession.savedAccounts().contains { $0 != oldSession },
             rootViewController: rootViewController,
             router: AppEnvironment.shared.router
         )

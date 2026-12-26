@@ -37,6 +37,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 host: "https://instructure.com",
                 owner: "some name",
                 wrongPerson: nil,
+                canChangeUser: false,
                 rootViewController: rootViewController,
                 router: router
             )
@@ -144,6 +145,74 @@ class LoginAgainViewModelTests: CoreTestCase {
         logoutAction.handler?(logoutAction)
         // THEN
         XCTAssertEqual(failure, .canceledByUser)
+    }
+
+    func test_dialog_whenThereIsAnotherAccount_shouldOfferToChangeTheUser() throws {
+        var failure: LoginAgainInteractor.LoginError?
+        for (wrongPerson, titles) in [
+            (nil, ["Log In", "Change User"]),
+            ("name 2", ["Log In", "Change User", "Log out name 1"])
+        ] as [(String?, [String])] {
+            LoginAgainViewModel
+                .showSessionExpiredDialog(
+                    owner: "name 1",
+                    wrongPerson: wrongPerson,
+                    canChangeUser: true,
+                    rootViewController: rootViewController,
+                    router: router
+                )
+                .sink(
+                    receiveCompletion: { completion in
+                        if case .failure(let error) = completion { failure = error }
+                    },
+                    receiveValue: { _ in }
+                )
+                .store(in: &subscriptions)
+            let alert = try XCTUnwrap(router.presented as? UIAlertController)
+            XCTAssertEqual(alert.actions.map(\.title), titles)
+            XCTAssertEqual(alert.preferredAction, alert.actions.first)
+
+            // WHEN
+            let changeUser = try XCTUnwrap(alert.actions[1] as? AlertAction)
+            changeUser.handler?(changeUser)
+            // THEN
+            XCTAssertEqual(failure, .changedUser)
+        }
+    }
+
+    func test_loginPage_whenPersonGoesBack_shouldAskAgain() throws {
+        var isCompleted = false
+        LoginAgainViewModel()
+            .askUserToLogin(
+                host: "https://instructure.com",
+                owner: "name 1",
+                wrongPerson: nil,
+                canChangeUser: true,
+                rootViewController: rootViewController,
+                router: router
+            )
+            .sink(receiveCompletion: { _ in isCompleted = true }, receiveValue: { _ in })
+            .store(in: &subscriptions)
+        waitUntil(5, shouldFail: true) { router.presented is UIAlertController }
+        let question = try XCTUnwrap(router.presented as? UIAlertController)
+        let logIn = try XCTUnwrap(question.actions.first as? AlertAction)
+        logIn.handler?(logIn)
+        waitUntil(5, shouldFail: true) { router.presented is LoginWebViewController }
+
+        // WHEN
+        let page = try XCTUnwrap(router.presented as? LoginWebViewController)
+        let cancel = try XCTUnwrap(page.navigationItem.leftBarButtonItem as? UIBarButtonItemWithCompletion)
+        XCTAssertEqual(cancel.title, "Cancel")
+        cancel.buttonDidTap(sender: cancel)
+
+        // THEN
+        XCTAssertEqual(router.dismissed, page)
+        waitUntil(5, shouldFail: true) { router.presented is UIAlertController }
+        let nextQuestion = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertNotEqual(nextQuestion, question)
+        XCTAssertEqual(nextQuestion.message, "Log in as name 1 to continue.")
+        XCTAssertEqual(nextQuestion.actions.map(\.title), ["Log In", "Change User"])
+        XCTAssertEqual(isCompleted, false)
     }
 
     func test_dialog_whenOneNameIsUnknown_shouldOfferLogoutWithoutName() throws {
