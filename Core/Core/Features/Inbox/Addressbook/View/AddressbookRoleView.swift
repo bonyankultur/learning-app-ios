@@ -78,7 +78,7 @@ struct AddressbookRoleView: View, ScreenViewTrackable {
         } label: {
             Text("Done", bundle: .core)
                 .font(.regular16)
-                .foregroundColor(.accentColor)
+                .toolbarItemForegroundStyle(Color.accentColor)
                 .accessibilityIdentifier("Inbox.addRecipient.done")
         }
     }

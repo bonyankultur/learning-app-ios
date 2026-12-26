@@ -80,7 +80,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
 
     public override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .textLightest.variantForLightMode
+        view.backgroundColor = .backgroundLightest
         SchoolTelemetry.cover(view)
         setupNavigateBackInWebViewToolbar()
         setupWebView()
@@ -111,7 +111,10 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor).isActive = true
         webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor).isActive = true
         webView.accessibilityIdentifier = "LoginWeb.webView"
-        webView.backgroundColor = .textLightest.variantForLightMode
+        webView.backgroundColor = .backgroundLightest
+        webView.underPageBackgroundColor = .backgroundLightest
+        // Until the first page is there, a web view would be white in dark mode too.
+        webView.isOpaque = false
         webView.customUserAgent = UserAgent.safari.description
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -312,6 +315,8 @@ extension LoginWebViewController: WKNavigationDelegate {
 
     public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         hideIndeterminateLoadingIndicator()
+        // A page without a colour of its own has black text, so it needs the white ground of a web view.
+        webView.isOpaque = true
 
         if let login = mdmLogin {
             mdmLogin = nil
