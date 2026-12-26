@@ -86,10 +86,10 @@ public enum ComposeMessageAssembly {
 #endif
 }
 
-extension CoreHostingController: KeepsUnsentWork where Content == ComposeMessageView {
-    var keepsUnsentWork: Bool { rootView.content.model.isSavedAsDraft }
+extension ComposeMessageView: KeepsUnsentWorkView {
+    var keepsUnsentWork: Bool { model.isSavedAsDraft }
 
     func willCloseForAnotherUser() {
-        rootView.content.model.willCloseForAnotherUser()
+        model.willCloseForAnotherUser()
     }
 }
