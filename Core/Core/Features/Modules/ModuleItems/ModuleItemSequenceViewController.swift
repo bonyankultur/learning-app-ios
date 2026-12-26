@@ -119,13 +119,15 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
         showSequenceButtons(prev: sequence?.prev != nil, next: sequence?.next != nil, keepsPlace: true)
     }
 
-    /// The item, if an earlier answer or the list of the modules has saved it. Nil if the same thing stands in more than one place, because
+    /// The item, if an earlier answer or the list of the modules has saved it. An item that was taken out of its module stays in the database
+    /// without a module, and does not count. Nil if the same thing stands in more than one place, because
     /// only the server knows which one it means.
     private var knownItem: (id: String, moduleID: String)? {
         if let current = sequence?.current { return (current.id, current.moduleID) }
         let assetType: AssetType = self.assetType
         let items: [ModuleItem] = env.database.viewContext.fetch(NSPredicate(key: #keyPath(ModuleItem.courseID), equals: courseID))
         let matches = items.filter { item in
+            guard item.module != nil else { return false }
             if assetType == .moduleItem { return item.id == assetID }
             return switch (assetType, item.type) {
             case (.file, .file(let id)), (.discussion, .discussion(let id)), (.assignment, .assignment(let id)), (.quiz, .quiz(let id)),
@@ -142,7 +144,8 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
             if !hasPage { LoadErrorView.update(in: view, isShown: false, isLoading: true) {} }
             return
         }
-        if embed, !hasPage || (sequence?.current.map { $0.id != openedItemID } ?? false) {
+        let isAnotherItem = store.error == nil && sequence != nil && sequence?.current?.id != openedItemID
+        if embed, !hasPage || isAnotherItem {
             let viewController = createCurrentViewController()
             if let viewController {
                 openedItemID = sequence?.current?.id

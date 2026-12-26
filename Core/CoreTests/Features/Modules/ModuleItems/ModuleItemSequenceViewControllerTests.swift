@@ -166,7 +166,7 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
     // MARK: - Before the answer
 
     func test_savedItem_shouldOpenAtOnceAndGetItsButtonsLater() {
-        ModuleItem.save(.make(id: "2", module_id: "1"), forCourse: "1", in: databaseClient)
+        saveModule(items: [.make(id: "2", module_id: "1")])
         let request = api.mock(
             GetModuleItemSequenceRequest(courseID: "1", assetType: .moduleItem, assetID: "2"),
             value: .make(items: [.make(current: .make(id: "2", module_id: "1"), next: .make(id: "3", module_id: "1"))])
@@ -191,7 +191,7 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
     }
 
     func test_savedItem_whenThereIsNoAnswer_shouldStayWithoutButtons() {
-        ModuleItem.save(.make(id: "2", module_id: "1"), forCourse: "1", in: databaseClient)
+        saveModule(items: [.make(id: "2", module_id: "1")])
         api.mock(GetModuleItemSequenceRequest(courseID: "1", assetType: .moduleItem, assetID: "2"), error: URLError(.timedOut))
 
         controller.view.layoutIfNeeded()
@@ -205,11 +205,9 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
     func test_savedItem_whenItIsOpenedByItsAddress_shouldOpenOnlyIfItStandsInOnePlace() {
         let cases: [(assignments: [String], itemID: String?)] = [(["7"], "20"), (["7", "7"], nil), (["8"], nil)]
         for (assignments, itemID) in cases {
-            let oldItems: [ModuleItem] = databaseClient.fetch()
-            databaseClient.delete(oldItems)
-            for (index, assignment) in assignments.enumerated() {
-                ModuleItem.save(.make(id: ID("2\(index)"), module_id: "1", content: .assignment(assignment)), forCourse: "1", in: databaseClient)
-            }
+            saveModule(items: assignments.enumerated().map { index, assignment in
+                .make(id: ID("2\(index)"), module_id: "1", content: .assignment(assignment))
+            })
             api.mock(GetModuleItemSequenceRequest(courseID: "1", assetType: .assignment, assetID: "7")).suspend()
             let controller = ModuleItemSequenceViewController.create(
                 env: environment,
@@ -223,6 +221,49 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
 
             XCTAssertEqual((controller.pages.currentPage as? ModuleItemDetailsViewController)?.itemID, itemID)
         }
+    }
+
+    func test_savedItem_whenItIsInNoModuleAnyMore_shouldNotOpen() {
+        saveModule(items: [.make(id: "2", module_id: "1")])
+        // The database keeps the item then.
+        saveModule(items: [])
+        api.mock(GetModuleItemSequenceRequest(courseID: "1", assetType: .moduleItem, assetID: "2")).suspend()
+
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.pages.currentPage is ModuleItemDetailsViewController, false)
+    }
+
+    func test_savedItem_whenTheAnswerKnowsNoItem_shouldOpenThePageItself() {
+        let page = UIViewController()
+        page.navigationItem.title = "some title"
+        router.mock("/courses/1/assignments/7?origin=module_item_details") { page }
+        saveModule(items: [.make(id: "20", module_id: "1", content: .assignment("7"))])
+        let request = api.mock(
+            GetModuleItemSequenceRequest(courseID: "1", assetType: .assignment, assetID: "7"),
+            value: .make(items: [.make(current: nil)])
+        )
+        request.suspend()
+        let controller = ModuleItemSequenceViewController.create(
+            env: environment,
+            courseID: "1",
+            assetType: .assignment,
+            assetID: "7",
+            url: URLComponents(string: "/courses/1/assignments/7")!
+        )
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual((controller.pages.currentPage as? ModuleItemDetailsViewController)?.itemID, "20")
+
+        // WHEN
+        request.resume()
+        // THEN
+        waitUntil(5, shouldFail: true) { controller.pages.currentPage == page }
+        XCTAssertEqual(controller.navigationItem.title, "some title")
+    }
+
+    private func saveModule(items: [APIModuleItem]) {
+        Module.save(.make(id: "1", items: items), forCourse: "1", in: databaseClient)
+        try? databaseClient.save()
     }
 
     func testUnsupportedItem() {
