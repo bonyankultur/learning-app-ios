@@ -111,7 +111,7 @@ struct FamilyInteractorLive: FamilyInteractor {
                 let names = teachers.body.reduce(into: addressBook.names) { $0[$1.id.value] = $1.name }
                 let pupils = pupils.body.filter { chosenIDs.contains($0.id.value) }
                 guard !pupils.isEmpty else {
-                    var receivers = Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false)
+                    var receivers = Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false, senderID: userID)
                     if hasGroups { receivers.course = course }
                     receivers.names = names
                     receivers.otherGuardianIDs = addressBook.guardianIDs
@@ -130,7 +130,8 @@ struct FamilyInteractorLive: FamilyInteractor {
                             pupils: pupils,
                             guardians: guardians,
                             teacherIDs: teacherIDs,
-                            areLoginsKnown: rights.body.areComplete
+                            areLoginsKnown: rights.body.areComplete,
+                            senderID: userID
                         )
                         receivers.course = course
                         receivers.names = names
@@ -172,7 +173,8 @@ struct FamilyInteractorLive: FamilyInteractor {
         pupils: [APICoursePerson],
         guardians: [APIGuardiansResponse.Guardian],
         teacherIDs: Set<String>,
-        areLoginsKnown: Bool
+        areLoginsKnown: Bool,
+        senderID: String? = nil
     ) -> FamilyReceivers {
         let families = pupils.map { pupil in
             PupilFamily(
@@ -189,7 +191,9 @@ struct FamilyInteractorLive: FamilyInteractor {
         let part = { (isIncluded: (String) -> Bool) in
             // Of a group, only the pupils of the course get the message.
             recipients.filter { $0.groupID == nil }.compactMap { recipient -> Recipient? in
-                let ids = recipient.ids.filter { !familyIDs.contains($0) && isIncluded($0) }
+                // "Everybody in the course" has the sender too. The teachers get a message of their own, and to the sender alone Canvas would
+                // make one more conversation.
+                let ids = recipient.ids.filter { !familyIDs.contains($0) && $0 != senderID && isIncluded($0) }
                 if ids.isEmpty { return nil }
                 return ids == recipient.ids ? recipient : Recipient(ids: ids, name: recipient.displayName, avatarURL: recipient.avatarURL)
             }
