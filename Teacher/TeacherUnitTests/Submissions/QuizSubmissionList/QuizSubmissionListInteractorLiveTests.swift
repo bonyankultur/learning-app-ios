@@ -102,13 +102,20 @@ class QuizSubmissionListInteractorLiveTests: TeacherTestCase {
         let submissions = GetAllQuizSubmissions(courseID: courseID, quizID: quizID)
         api.mock(submissions, value: .init(quiz_submissions: [], submissions: nil))
         performRefresh()
+        // The database of the tests writes where the page reads, so the page hears that all students are deleted before they come back. The
+        // app writes in the background, see `GetQuizSubmissionUsersTests`. So this waits for the students, and without a network nobody
+        // writes them again.
+        drainMainQueue()
+        waitUntil(5, shouldFail: true) { testee.state.value == .data }
         var states: [StoreState] = []
         testee.state.sink { states.append($0) }.store(in: &subscriptions)
         var isNotUpdated = false
         testee.isNotUpdated.sink { isNotUpdated = $0 }.store(in: &subscriptions)
 
-        // WHEN
+        // WHEN there is no network
         api.mock(submissions, error: URLError(.timedOut))
+        api.mock(GetQuizSubmissionUsers(courseID: courseID), error: URLError(.timedOut))
+        api.mock(GetQuizRequest(courseID: courseID, quizID: quizID), error: URLError(.timedOut))
         performRefresh()
         waitUntil(5, shouldFail: true) { isNotUpdated }
         performRefresh()
@@ -118,12 +125,19 @@ class QuizSubmissionListInteractorLiveTests: TeacherTestCase {
         XCTAssertEqual(testee.submissions.value.map(\.name), ["First", "Second"])
         XCTAssertEqual(isNotUpdated, true)
 
+        // WHEN only the question for the answers fails
+        api.mock(GetQuizSubmissionUsers(courseID: courseID), value: [.make(id: ID("5"), name: "Fifth")])
+        api.mock(GetQuizRequest(courseID: courseID, quizID: quizID), value: .make(id: ID(quizID), title: "test quiz"))
+        performRefresh()
+        // THEN
+        waitUntil(5, shouldFail: true) { testee.submissions.value.map(\.name) == ["Fifth"] && testee.state.value == .data }
+        XCTAssertEqual(isNotUpdated, true)
+
         // WHEN the server answers again
         api.mock(submissions, value: .init(quiz_submissions: [], submissions: nil))
         performRefresh()
         // THEN
-        waitUntil(5, shouldFail: true) { !isNotUpdated }
-        XCTAssertEqual(testee.state.value, .data)
+        waitUntil(5, shouldFail: true) { !isNotUpdated && testee.state.value == .data }
     }
 
     func test_state_whenTheServerHasNeverSaidWhoHasAnswered_shouldBeError() {
