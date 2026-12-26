@@ -100,6 +100,7 @@ struct FamilyInteractorLive: FamilyInteractor {
             return Just(FamilyReceivers(families: [], teachers: [], others: recipients)).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
 
+        let namesInAddressBook = names(of: chosenIDs)
         return api.exhaust(GetCoursePeopleRequest(course: course, role: .pupils))
             .zip(
                 api.exhaust(GetCoursePeopleRequest(course: course, role: .teachers)),
@@ -107,10 +108,12 @@ struct FamilyInteractorLive: FamilyInteractor {
             )
             .flatMap { pupils, teachers, rights -> AnyPublisher<FamilyReceivers, Error> in
                 let teacherIDs = Set(teachers.body.map(\.id.value))
+                let names = teachers.body.reduce(into: namesInAddressBook) { $0[$1.id.value] = $1.name }
                 let pupils = pupils.body.filter { chosenIDs.contains($0.id.value) }
                 guard !pupils.isEmpty else {
                     var receivers = Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false)
                     if hasGroups { receivers.course = course }
+                    receivers.names = names
                     return Just(receivers)
                         .setFailureType(to: Error.self)
                         .eraseToAnyPublisher()
@@ -129,11 +132,18 @@ struct FamilyInteractorLive: FamilyInteractor {
                             areLoginsKnown: rights.body.areComplete
                         )
                         receivers.course = course
+                        receivers.names = names
                         return receivers
                     }
                     .eraseToAnyPublisher()
             }
             .eraseToAnyPublisher()
+    }
+
+    private func names(of ids: Set<String>) -> [String: String] {
+        let predicate = NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids)
+        let people: [SearchRecipient] = env.database.viewContext.fetch(predicate)
+        return people.reduce(into: [:]) { $0[$1.id] = $1.name }
     }
 
     /// The address book has the roles already. So a message to teachers or guardians does not wait for lists that it does not need.

@@ -932,6 +932,28 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.count, 0)
     }
 
+    func test_group_whileItIsReadBeforeTheSend_shouldChangeOnlyTheTitle() {
+        openPageOfTeacherWithAGroup(of: ["2", "3", "4"], unreached: ["4"])
+        let group = testee.recipients[0]
+        let before = (testee.families.state, testee.families.hasStatus, testee.families.unreachableText, testee.pillDetail(for: group))
+
+        // WHEN the server needs some time
+        familyInteractor.isSlow = true
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.barTitle, "Sending…")
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.families.state, before.0)
+        XCTAssertEqual(testee.families.hasStatus, before.1)
+        XCTAssertEqual(testee.families.unreachableText, before.2)
+        XCTAssertEqual(testee.pillDetail(for: group), before.3)
+
+        // WHEN the teacher wants to see the names now
+        testee.openList(of: group)
+        // THEN
+        XCTAssertNil(testee.openedList)
+    }
+
     func test_group_whenItCannotBeReadAgain_shouldSendNothingAndKeepTheText() {
         openPageOfTeacherWithAGroup(of: ["2", "3"])
 
@@ -969,6 +991,85 @@ final class ComposeMessageDraftTests: CoreTestCase {
         testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
+    }
+
+    // MARK: - Who gets it
+
+    func test_openList_shouldReadTheGroupAgain() {
+        openPageOfTeacherWithAGroup(of: ["2", "3"])
+        let group = testee.recipients[0]
+        XCTAssertEqual(testee.pillDetail(for: group), "2 students")
+
+        // WHEN a pupil has left the group
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["3"])
+        testee.openList(of: group)
+        // THEN
+        XCTAssertEqual(testee.openedList?.title, "group 7")
+        XCTAssertEqual(testee.list(of: group)?.pupils.map(\.id), ["3"])
+        XCTAssertEqual(testee.pillDetail(for: group), "1 student")
+
+        // WHEN the teacher sends
+        testee.didTapSend.accept(WeakViewController())
+        // THEN it goes to those on the page
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["3"])
+    }
+
+    func test_pillDetail_whenTheGuardiansAreNotKnown_shouldKeepThePlace() {
+        openPageOfTeacherWithAGroup(of: ["2"])
+
+        familyInteractor.receivers = nil
+        testee.families.retry()
+
+        XCTAssertEqual(testee.pillDetail(for: testee.recipients[0]), "")
+        XCTAssertNil(testee.pillDetail(for: testData.recipient))
+    }
+
+    func test_list_whenAPartIsSent_shouldHaveThoseOfTheFirstPress() {
+        openPageOfTeacherWithAGroup(of: ["2", "3"])
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(nil)
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+
+        // WHEN the group has changed, and the teacher opens the draft
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["4"])
+        openWaitingDraft()
+        testee.openList(of: testee.recipients[0])
+        // THEN
+        XCTAssertEqual(testee.list(of: testee.recipients[0])?.pupils.map(\.name), ["name 2", "name 3"])
+        XCTAssertEqual(testee.pillDetail(for: testee.recipients[0]), "2 students")
+    }
+
+    func test_list_whenTheMessageToOneFamilyCanBeThere_shouldHaveThoseOfTheFirstPress() {
+        addTeardownBlock { Clock.reset() }
+        openPageOfTeacherWithAGroup(of: ["2"])
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        leaveTheApp()
+
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["3", "4"])
+        Clock.mockNow(Date().addingTimeInterval(700))
+        openWaitingDraft()
+
+        XCTAssertEqual(testee.isMaybeSent, true)
+        XCTAssertEqual(testee.list(of: testee.recipients[0])?.pupils.map(\.id), ["2"])
+    }
+
+    func test_unreachedDidTap_shouldOpenTheListThatHasAllOfThem() {
+        openPageOfTeacherWithAGroup(of: ["2", "3", "4", "5"], unreached: ["3", "4", "5"])
+
+        // WHEN they are all in the group
+        testee.unreachedDidTap()
+        // THEN
+        XCTAssertEqual(testee.openedList?.recipient?.groupID, "7")
+
+        // WHEN one is chosen alone
+        familyInteractor.receivers?.pupilIDsByGroup = ["7": ["2", "3", "4"]]
+        testee.families.retry()
+        testee.unreachedDidTap()
+        // THEN
+        XCTAssertNil(testee.openedList?.recipient)
+        XCTAssertEqual(testee.openedList?.title, "Recipients")
+        XCTAssertEqual(testee.list(of: nil)?.unreached.count, 3)
     }
 
     func test_group_whenAllPupilsHaveLeftIt_shouldSendNothing() {
@@ -1215,17 +1316,17 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(sendCenter.isRunning(id), false)
     }
 
-    private func openPageOfTeacherWithAGroup(of pupilIDs: [String]) {
+    private func openPageOfTeacherWithAGroup(of pupilIDs: [String], unreached: [String] = []) {
         environment.app = .teacher
-        familyInteractor.receivers = makeReceivers(ofGroupWith: pupilIDs)
+        familyInteractor.receivers = makeReceivers(ofGroupWith: pupilIDs, unreached: unreached)
         open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
         write()
         testee.selectedRecipients.send([Recipient(groupID: "7", name: "group 7", pupilIDs: pupilIDs)])
     }
 
-    private func makeReceivers(ofGroupWith pupilIDs: [String]) -> FamilyReceivers {
+    private func makeReceivers(ofGroupWith pupilIDs: [String], unreached: [String] = []) -> FamilyReceivers {
         FamilyReceivers(
-            families: pupilIDs.map { PupilFamily(pupil: .init(id: $0, name: "name \($0)", avatarURL: nil), guardians: [], hasLogin: true) },
+            families: pupilIDs.map { PupilFamily(pupil: .init(id: $0, name: "name \($0)", avatarURL: nil), guardians: [], hasLogin: !unreached.contains($0)) },
             teachers: [],
             others: [],
             pupilIDsByGroup: ["7": pupilIDs]
@@ -2011,8 +2112,11 @@ private final class GroupReceiversInteractorMock: GroupReceiversInteractor {
 private final class FamilyInteractorStub: FamilyInteractor {
     /// Nil if the server does not answer.
     var receivers: FamilyReceivers?
+    /// The answer does not come before the end of the test.
+    var isSlow = false
 
     func receivers(for recipients: [Recipient], in course: Context) -> AnyPublisher<FamilyReceivers, Error> {
+        if isSlow { return Empty(completeImmediately: false).eraseToAnyPublisher() }
         guard let receivers else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
         return Just(receivers).setFailureType(to: Error.self).eraseToAnyPublisher()
     }

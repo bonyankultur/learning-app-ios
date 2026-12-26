@@ -25,24 +25,28 @@ public struct RecipientPillView: View {
 
     private let recipient: Recipient
     private let text: String
+    private let detail: String?
     private let didTap: (() -> Void)?
     private let removeDidTap: ((Recipient) -> Void)?
     private let isRemovalDimmed: Bool
 
     /// - parameters:
     ///   - text: Nil for the name of the receiver.
+    ///   - detail: A second line for a receiver of more than one person. Then nothing is cut. Empty if it comes later.
     ///   - didTap: Nil if there is nothing more to see.
     ///   - removeDidTap: Nil if the person can only read who gets the message.
     ///   - isRemovalDimmed: The page turns the button off for some time, for example while the message goes out.
     public init(
         recipient: Recipient,
         text: String? = nil,
+        detail: String? = nil,
         didTap: (() -> Void)? = nil,
         isRemovalDimmed: Bool = false,
         removeDidTap: ((Recipient) -> Void)?
     ) {
         self.recipient = recipient
         self.text = text ?? recipient.displayName
+        self.detail = detail
         self.didTap = didTap
         self.removeDidTap = removeDidTap
         self.isRemovalDimmed = isRemovalDimmed
@@ -59,47 +63,83 @@ public struct RecipientPillView: View {
             .font(.regular12)
             .foregroundColor(.textDarkest)
             .accessibilityElement(children: .ignore)
-            .accessibility(label: Text(text))
-            .accessibility(hint: didTap == nil ? Text("Double tap to remove", bundle: .core) : Text("Shows the guardians", bundle: .core))
+            .accessibility(label: Text(accessibilityText))
+            .accessibility(hint: didTap == nil && detail == nil ? Text("Double tap to remove", bundle: .core) : hintOfTap)
             .accessibilityAction {
                 if let didTap {
                     didTap()
-                } else {
+                } else if detail == nil {
+                    // A group that is not read yet has its page in a moment. The same tap must not remove it now.
                     removeDidTap(recipient)
                 }
             }
             .accessibilityAction(named: Text("Remove", bundle: .core)) {
                 removeDidTap(recipient)
             }
+        } else if let didTap {
+            Button(action: didTap) { pill }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(accessibilityText))
+                .accessibilityHint(hintOfTap)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { didTap() }
         } else {
             pill
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(text))
+                .accessibilityLabel(Text(accessibilityText))
         }
+    }
+
+    private var accessibilityText: String {
+        [text, detail?.nilIfEmpty].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    private var hintOfTap: Text {
+        detail == nil ? Text("Shows the guardians", bundle: .core) : Text("Shows who gets the message", bundle: .core)
     }
 
     private var pill: some View {
         HStack(spacing: 0) {
             Avatar(name: recipient.displayName, url: recipient.avatarURL, size: 26)
                 .padding(.trailing, 10)
-            Text(text)
-                .font(.regular14)
-                .foregroundColor(.textDark)
+            texts
                 .padding(.trailing, 10)
-                .truncationMode(.tail)
-                .lineLimit(1)
                 .accessibilityIdentifier("ComposeMessage.recipientPill.\(recipient.ids.first ?? "all\(recipient.displayName)")")
             if let removeDidTap {
                 removeButton(removeDidTap)
                     .opacity(isRemovalDimmed ? Self.dimmedOpacity : 1)
+                    .disabled(isRemovalDimmed)
                     .padding(.trailing, 10)
             }
         }
         .padding(5)
         .overlay(
-            RoundedRectangle(cornerRadius: 100)
+            RoundedRectangle(cornerRadius: detail == nil ? 100 : 20)
                 .stroke(Color.textDark, lineWidth: 0.5)
         )
+    }
+
+    @ViewBuilder
+    private var texts: some View {
+        if let detail {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text)
+                    .font(.regular14)
+                    .foregroundColor(.textDarkest)
+                // A space keeps the height of the line.
+                Text(detail.nilIfEmpty ?? " ")
+                    .font(.regular12)
+                    .foregroundColor(.textDark)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text(text)
+                .font(.regular14)
+                .foregroundColor(.textDark)
+                .truncationMode(.tail)
+                .lineLimit(1)
+        }
     }
 
     private func removeButton(_ removeDidTap: @escaping (Recipient) -> Void) -> some View {

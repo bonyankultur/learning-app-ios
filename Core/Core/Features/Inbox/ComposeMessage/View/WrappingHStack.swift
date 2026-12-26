@@ -51,7 +51,7 @@ public struct WrappingHStack<Model, V>: View where Model: Hashable, V: View {
     private func generateContent(in geometry: GeometryProxy) -> some View {
         var width = CGFloat.zero
         var height = CGFloat.zero
-        var previousHight = CGFloat.zero
+        var rowHeight = CGFloat.zero
 
         return ZStack(alignment: .topLeading) {
             ForEach(self.models, id: \.self) { models in
@@ -61,15 +61,18 @@ public struct WrappingHStack<Model, V>: View where Model: Hashable, V: View {
                     .alignmentGuide(.leading, computeValue: { dimension in
                         if (abs(width - dimension.width) > geometry.size.width) {
                             width = 0
-                            height -= previousHight
+                            height -= rowHeight
+                            rowHeight = 0
                         }
+                        // A row is as high as its highest one, also if that is not the last.
+                        rowHeight = max(rowHeight, dimension.height)
                         let result = width
                         if models == self.models.last! {
                             width = 0
+                            rowHeight = 0
                         } else {
                             width -= dimension.width
                         }
-                        previousHight = dimension.height
                         return result
                     })
                     .alignmentGuide(.top, computeValue: { _ in

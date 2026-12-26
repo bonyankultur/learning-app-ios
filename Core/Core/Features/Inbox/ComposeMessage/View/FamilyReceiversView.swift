@@ -21,6 +21,7 @@ import SwiftUI
 /// What the teacher must know about the guardians before the message goes out.
 struct FamilyStatusView: View {
     @ObservedObject var model: FamilyReceiversViewModel
+    var showUnreached: () -> Void = {}
 
     var body: some View {
         SwiftUI.Group {
@@ -53,8 +54,18 @@ struct FamilyStatusView: View {
                             .foregroundStyle(Color.textDanger)
                     }
                     if let text = model.unreachableText {
-                        Text(text)
-                            .foregroundStyle(Color.textDanger)
+                        if model.hasManyUnreached {
+                            Button(action: showUnreached) {
+                                Text(text)
+                                    .underline()
+                                    .foregroundStyle(Color.textDanger)
+                                    .frame(minHeight: 44)
+                            }
+                            .accessibilityHint(Text("Shows who gets the message", bundle: .core))
+                        } else {
+                            Text(text)
+                                .foregroundStyle(Color.textDanger)
+                        }
                     }
                     if let text = model.maybeUnreadText {
                         Text(text)

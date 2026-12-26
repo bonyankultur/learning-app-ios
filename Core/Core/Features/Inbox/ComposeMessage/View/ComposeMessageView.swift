@@ -480,7 +480,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         VStack(spacing: 0) {
             if model.selectedContext != nil || model.alwaysShowRecipients {
                 toView
-                    .disabled(model.isReadOnly)
                 if let text = model.reachText {
                     Text(text)
                         .font(.regular14)
@@ -494,7 +493,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 }
                 // Its button must work on a page that is only for reading too.
                 if families.hasStatus, !model.isForFirstPress {
-                    FamilyStatusView(model: families)
+                    FamilyStatusView(model: families, showUnreached: model.unreachedDidTap)
                         .padding(.horizontal, defaultHorizontalPaddingValue)
                         .padding(.bottom, defaultVerticalPaddingValue)
                 }
@@ -509,6 +508,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .sheet(item: $model.openedList) { ReceiverListView(model: model, opened: $0) }
     }
 
     private var courseSelectorAccessibilityLabel: Text {
@@ -567,12 +567,14 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         .readingFrame { frame in
                             searchTextFieldHeight = frame.height - 5
                         }
+                        .disabled(model.isReadOnly)
                 }
             }
             Spacer()
 
             if model.isCourseVisible {
                 addRecipientButton
+                    .disabled(model.isReadOnly)
                     .opacity(areReceiverButtonsDimmed ? RecipientPillView.dimmedOpacity : 1)
                     .frame(maxHeight: .infinity, alignment: .top)
             }
@@ -599,18 +601,26 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             .accessibilityIdentifier("ComposeMessage.to")
     }
 
+    private func didTap(on recipient: Recipient) -> (() -> Void)? {
+        if let family = model.families.family(of: recipient) { return { model.families.openedFamily = family } }
+        return recipient.isList && model.list(of: recipient) != nil ? { model.openList(of: recipient) } : nil
+    }
+
     private var recipientsView: some View {
         WrappingHStack(models: model.recipients) { recipient in
             // Without the search a person who is removed could not come back.
             RecipientPillView(
                 recipient: recipient,
                 text: model.families.pillText(for: recipient),
-                didTap: model.families.family(of: recipient).map { family in { model.families.openedFamily = family } },
+                detail: model.pillDetail(for: recipient),
+                didTap: didTap(on: recipient),
                 isRemovalDimmed: areReceiverButtonsDimmed,
                 removeDidTap: model.isCourseVisible ? { recipient in
                     model.didRemoveRecipient.accept(recipient)
                 } : nil
             )
+            // The names behind a group are for reading, so that button works on a locked page too.
+            .disabled(recipient.isList ? model.looksSending : model.isReadOnly)
         }
         .sheet(item: $families.openedFamily) { FamilyNamesView(model: families, family: $0) }
         .readingFrame { frame in

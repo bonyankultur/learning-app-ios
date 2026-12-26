@@ -3468,16 +3468,6 @@
         }
       }
     },
-    "%@ and their guardians" : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ och deras vårdnadshavare"
-          }
-        }
-      }
-    },
     "%@ Auto" : {
       "comment" : "Weekly Auto / Daily Auto Synchronization Frequency",
       "localizations" : {
@@ -17378,6 +17368,16 @@
         }
       }
     },
+    "%lld guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld vårdnadshavare"
+          }
+        }
+      }
+    },
     "%lld Items" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -19171,6 +19171,16 @@
         }
       }
     },
+    "%lld more" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld till"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "comment" : "Example: 1 of 3",
       "localizations" : {
@@ -20001,6 +20011,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld elever"
+          }
+        }
+      }
+    },
+    "%lld students do not get the message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld elever får inte meddelandet."
           }
         }
       }
@@ -23072,6 +23092,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "🛠開發人員選單"
+          }
+        }
+      }
+    },
+    "1 guardian" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 vårdnadshavare"
           }
         }
       }
@@ -127859,6 +127889,16 @@
         }
       }
     },
+    "Does not get the message" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Får inte meddelandet"
+          }
+        }
+      }
+    },
     "Does Not Repeat" : {
       "localizations" : {
         "ar" : {
@@ -178585,6 +178625,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Gets the message" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Får meddelandet"
           }
         }
       }
@@ -248044,6 +248094,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從影像選擇器中找不到影像"
+          }
+        }
+      }
+    },
+    "no login of their own" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ingen egen inloggning"
           }
         }
       }
@@ -335414,6 +335474,16 @@
         }
       }
     },
+    "Shows who gets the message" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visar vem som får meddelandet"
+          }
+        }
+      }
+    },
     "Shuffle Answers" : {
       "localizations" : {
         "ar" : {
@@ -372446,6 +372516,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingen vårdnadshavare finns för %@. Eleven kan sakna egen inloggning."
+          }
+        }
+      }
+    },
+    "There is no guardian." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen vårdnadshavare finns."
           }
         }
       }

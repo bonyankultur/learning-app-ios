@@ -26,6 +26,8 @@ struct SendAttempt: Codable, Equatable {
     let startedAt: Date
     /// How many times the person has sent it. Each of them can arrive. Nil means once.
     private(set) var sendCount: Int?
+    /// The family that it went to, if it went to one. Its names are for the person who looks at it later.
+    var target: MessageTarget?
 
     /// What the server says about an attempt.
     enum Outcome: Equatable {
