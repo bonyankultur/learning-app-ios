@@ -62,7 +62,7 @@ struct CourseSyncProgressInfoView: View {
         if case .finishedSuccessfully = viewModel.state {
             return .textSuccess
         } else {
-            return .backgroundInfo
+            return .brandPrimary
         }
     }
 

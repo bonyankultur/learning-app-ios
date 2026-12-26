@@ -67,11 +67,11 @@ public struct OfflineListCellView: View {
                 case .selected:
                     Image.completeSolid
                         .size(20)
-                        .foregroundColor(.textInfo)
+                        .foregroundColor(.brandPrimary)
                 case .partiallySelected:
                     Image.partialSolid
                         .size(20)
-                        .foregroundColor(.textInfo)
+                        .foregroundColor(.brandPrimary)
                 }
             }.frame(width: 32, height: 32)
                 .padding(.leading, 24)
@@ -110,7 +110,7 @@ public struct OfflineListCellView: View {
                         .determinateCircle(
                             size: 20,
                             lineWidth: 2,
-                            color: .backgroundInfo
+                            color: .brandPrimary
                         )
                     )
                     .accessibilityHidden(true)
@@ -123,7 +123,7 @@ public struct OfflineListCellView: View {
                         .indeterminateCircle(
                             size: 20,
                             lineWidth: 2,
-                            color: .backgroundInfo
+                            color: .brandPrimary
                         )
                     )
                     .accessibilityHidden(true)
@@ -133,7 +133,7 @@ public struct OfflineListCellView: View {
         case .downloaded:
             Image.checkLine
                 .size(24)
-                .foregroundColor(.textDarkest)
+                .foregroundColor(.textSuccess)
                 .accessibilityHidden(true)
                 .padding(.leading, 30)
         case .error:
