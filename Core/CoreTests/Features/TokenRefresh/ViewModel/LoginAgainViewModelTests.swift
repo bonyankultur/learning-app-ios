@@ -26,6 +26,17 @@ class LoginAgainViewModelTests: CoreTestCase {
     let rootViewController = UIViewController()
     let newSession = LoginSession.make(refreshToken: "refreshed!")
 
+    override func setUp() {
+        super.setUp()
+        // As in the app: the page that is on top asks. The questions come above the top page of the window.
+        window.rootViewController = rootViewController
+    }
+
+    override func tearDown() {
+        subscriptions = []
+        super.tearDown()
+    }
+
     func test_loginFlow() throws {
         let testee = LoginAgainViewModel()
         let newSessionReceived = expectation(description: "New session received")
