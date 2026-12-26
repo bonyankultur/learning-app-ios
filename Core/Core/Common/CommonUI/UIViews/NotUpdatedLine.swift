@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import SwiftUI
 import UIKit
 
 /// The saved list stays on the page when an update fails. It can still be right, so the person only gets this quiet line at the bottom.
@@ -86,6 +87,28 @@ extension UIViewController {
             line.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             line.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
+    }
+}
+
+extension View {
+
+    /// The same line for a page in SwiftUI. Put it on the list itself, so that the last row can scroll free of it.
+    /// - parameters:
+    ///   - isShown: See `Store.notUpdatedPublisher`.
+    public func notUpdatedLine(isShown: Bool) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            if isShown {
+                Text("Could not update.", bundle: .core)
+                    .font(.regular14)
+                    .foregroundStyle(Color.textDark)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.backgroundLightest, ignoresSafeAreaEdges: [])
+                    .accessibilityIdentifier("NotUpdatedLine")
+            }
+        }
     }
 }
 

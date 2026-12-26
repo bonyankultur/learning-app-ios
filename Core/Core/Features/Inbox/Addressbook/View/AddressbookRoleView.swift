@@ -53,6 +53,7 @@ struct AddressbookRoleView: View, ScreenViewTrackable {
         .refreshable {
             await viewModel.refresh()
         }
+        .notUpdatedLine(isShown: viewModel.isNotUpdated)
         .background(Color.backgroundLightest)
         .navigationBarItems(trailing: doneButton)
         .navigationTitle(viewModel.title, style: .modal)

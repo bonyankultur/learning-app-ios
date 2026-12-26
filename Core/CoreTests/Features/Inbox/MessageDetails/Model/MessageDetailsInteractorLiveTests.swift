@@ -18,6 +18,7 @@
 
 import Combine
 @testable import Core
+import TestsFoundation
 import XCTest
 
 class MessageDetailsInteractorLiveTests: CoreTestCase {
@@ -49,13 +50,17 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
     func testRefresh() {
         let getConversationRequest = GetConversationRequest(id: conversationID, include: [.participant_avatars])
         api.mock(getConversationRequest, value: nil, response: nil, error: NSError.instructureError("Failed"))
+        var isNotUpdated = false
+        testee.isNotUpdated.sink { isNotUpdated = $0 }.store(in: &subscriptions)
         XCTAssertFinish(testee.refresh())
-        waitForState(.error)
+        // The saved message stays, with a quiet line.
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        XCTAssertEqual(testee.state.value, .data)
 
         mockConversation()
 
         XCTAssertFinish(testee.refresh())
-        waitForState(.data)
+        waitUntil(5, shouldFail: true) { !isNotUpdated }
 
         XCTAssertEqual(testee.state.value, .data)
         XCTAssertEqual(testee.subject.value, "Subject")

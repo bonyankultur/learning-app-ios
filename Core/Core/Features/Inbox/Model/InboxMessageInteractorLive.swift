@@ -28,6 +28,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
 
     public let isParentApp: Bool
     public var error: Error? { messageListStore.error }
+    public var isNotUpdated: AnyPublisher<Bool, Never> { messageListStore.notUpdatedPublisher }
 
     // MARK: - Private State
     private var subscriptions = Set<AnyCancellable>()

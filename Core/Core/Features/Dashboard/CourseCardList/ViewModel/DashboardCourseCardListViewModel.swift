@@ -29,6 +29,7 @@ public class DashboardCourseCardListViewModel: ObservableObject {
     @Published public private(set) var shouldShowSettingsButton = false
     @Published public private(set) var courseCardList = [DashboardCard]()
     @Published public private(set) var state = StoreState.loading
+    @Published private(set) var isNotUpdated = false
 
     // MARK: - Init
 
@@ -37,6 +38,9 @@ public class DashboardCourseCardListViewModel: ObservableObject {
 
         interactor.state
             .assign(to: &$state)
+
+        interactor.isNotUpdated
+            .assign(to: &$isNotUpdated)
 
         interactor.courseCardList
             .assign(to: &$courseCardList)

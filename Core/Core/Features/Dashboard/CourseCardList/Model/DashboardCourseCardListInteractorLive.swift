@@ -24,6 +24,8 @@ public protocol DashboardCourseCardListInteractor {
     var state: CurrentValueSubject<StoreState, Never> { get }
     /// Why the state is `error`, if it is known.
     var error: Error? { get }
+    /// The last update failed, and the page shows what is saved.
+    var isNotUpdated: AnyPublisher<Bool, Never> { get }
     var courseCardList: CurrentValueSubject<[DashboardCard], Never> { get }
 
     // MARK: - Inputs
@@ -37,6 +39,7 @@ public protocol DashboardCourseCardListInteractor {
 
 public extension DashboardCourseCardListInteractor {
     var error: Error? { nil }
+    var isNotUpdated: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
 }
 
 public class DashboardCourseCardListInteractorLive: DashboardCourseCardListInteractor {
@@ -45,6 +48,11 @@ public class DashboardCourseCardListInteractorLive: DashboardCourseCardListInter
     public let state = CurrentValueSubject<StoreState, Never>(.loading)
     public let courseCardList: CurrentValueSubject<[DashboardCard], Never> = .init([])
     public var error: Error? { courseCardListStore.error ?? courseListStore.error }
+    public var isNotUpdated: AnyPublisher<Bool, Never> {
+        courseCardListStore.notUpdatedPublisher
+            .combineLatest(courseListStore.notUpdatedPublisher) { $0 || $1 }
+            .eraseToAnyPublisher()
+    }
 
     // MARK: - Private State
 

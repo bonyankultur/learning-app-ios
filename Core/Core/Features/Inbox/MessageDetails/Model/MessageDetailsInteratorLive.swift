@@ -34,6 +34,7 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
     private let conversationID: String
     private let conversationStore: Store<GetConversation>
     public var error: Error? { conversationStore.error }
+    public var isNotUpdated: AnyPublisher<Bool, Never> { conversationStore.notUpdatedPublisher }
 
     public init(env: AppEnvironment, conversationID: String) {
         self.env = env

@@ -24,6 +24,8 @@ protocol AddressbookInteractor {
     var state: CurrentValueSubject<StoreState, Never> { get }
     /// Why the state is `error`, if it is known.
     var error: Error? { get }
+    /// The last update failed, and the page shows what is saved.
+    var isNotUpdated: AnyPublisher<Bool, Never> { get }
     var recipients: CurrentValueSubject<[SearchRecipient], Never> { get }
     var canSelectAllRecipient: CurrentValueSubject<Bool, Never> { get }
     /// They can come later than the people, or not at all.
@@ -34,4 +36,5 @@ protocol AddressbookInteractor {
 
 extension AddressbookInteractor {
     var error: Error? { nil }
+    var isNotUpdated: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
 }

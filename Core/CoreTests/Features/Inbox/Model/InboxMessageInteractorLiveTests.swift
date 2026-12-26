@@ -191,14 +191,18 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         // Given -2
         api.mock(url: URL(string: "https://next.url?no_verifiers=1")!, error: NSError.instructureError("2nd page error"))
 
+        var isNotUpdated = false
+        testee.isNotUpdated.sink { isNotUpdated = $0 }.store(in: &subscriptions)
+
         // When
         testee
             .loadNextPage()
             .sink()
             .store(in: &subscriptions)
 
-        // Then
-        waitForState(.error)
+        // Then the messages of the first page stay, with a quiet line
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        XCTAssertEqual(testee.state.value, .data)
     }
 
     // MARK: - Sent messages without an answer

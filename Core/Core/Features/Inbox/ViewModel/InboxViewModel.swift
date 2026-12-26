@@ -22,6 +22,7 @@ import SwiftUI
 public class InboxViewModel: ObservableObject {
     // MARK: - Outputs
     @Published public private(set) var state: StoreState = .loading
+    @Published private(set) var isNotUpdated = false
     @Published public private(set) var messages: [InboxMessageListItemViewModel] = []
     /// The messages that wait on this phone. They stand above the others, whatever filter is chosen.
     @Published private(set) var drafts: [InboxMessageListItemViewModel] = []
@@ -224,6 +225,8 @@ public class InboxViewModel: ObservableObject {
     private func bindDataSourceOutputsToSelf() {
         messageInteractor.state
             .assign(to: &$state)
+        messageInteractor.isNotUpdated
+            .assign(to: &$isNotUpdated)
         messageInteractor.messages
             .map { messages in
                 messages.map {
