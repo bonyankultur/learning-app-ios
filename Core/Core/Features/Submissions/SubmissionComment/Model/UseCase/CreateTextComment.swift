@@ -32,6 +32,7 @@ public class CreateTextComment {
     /// The login and the database of the person who has written the comment. The account can change before the answer comes.
     private lazy var api: API = env.api
     private lazy var database = env.database
+    private var writerID: String?
 
     private static var placeholderSuffix = 1
 
@@ -70,6 +71,7 @@ public class CreateTextComment {
             return self.callback(nil, NSError.internalError()) // There should always be a current user.
         }
         database.performWriteTask { client in
+            self.writerID = session.userID
             let placeholder: SubmissionComment = client.insert()
             placeholder.assignmentID = self.assignmentID
             placeholder.authorAvatarURL = session.userAvatarURL
@@ -110,7 +112,7 @@ public class CreateTextComment {
         let body = PutSubmissionGradeRequest.Body(comment: .init(text: text, forGroup: isGroup, attempt: attempt))
         task = api.makeRequest(PutSubmissionGradeRequest(courseID: courseID, assignmentID: assignmentID, userID: userID, body: body)) { data, _, error in
             self.task = nil
-            guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
+            guard error == nil, let submission = data, let comments = submission.submission_comments, let last = comments.last else {
                 // Without this, the list shows a comment that looks sent.
                 if error != nil {
                     self.removePlaceholder()
@@ -120,7 +122,8 @@ public class CreateTextComment {
                 return self.callback(nil, error)
             }
             self.database.performWriteTask { client in
-                let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: client)
+                let own = SubmissionComment.own(self.text, of: self.writerID, in: comments, client: client)
+                let comment = SubmissionComment.save(own ?? last, for: submission, replacing: self.placeholderID, in: client)
                 var e: Error?
                 defer {
                     if let id = self.placeholderID { TextCommentsInProgress.remove(id) }

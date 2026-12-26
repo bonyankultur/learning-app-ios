@@ -128,6 +128,34 @@ class CreateTextCommentTests: CoreTestCase {
         XCTAssertNil(error)
     }
 
+    func test_fetch_whenLastCommentIsOfAnotherPerson_shouldFindTheOwnOne() {
+        let writerID = ID(currentSession.userID)
+        // The same words were there before.
+        SubmissionComment.make(from: .make(id: "7", author_id: writerID))
+        api.mock(PutSubmissionGradeRequest(
+            courseID: create.courseID,
+            assignmentID: create.assignmentID,
+            userID: create.userID,
+            body: .init(comment: .init(text: "comment", forGroup: create.isGroup, attempt: nil), submission: nil)
+        ), value: APISubmission.make(
+            submission_comments: [
+                .make(id: "7", author_id: writerID),
+                .make(id: "8", author_id: writerID),
+                .make(id: "9", author_id: "some other id", comment: "some other text")
+            ]
+        ))
+        let called = expectation(description: "called")
+        var id: String?
+
+        create.fetch { comment, _ in
+            id = comment?.id
+            called.fulfill()
+        }
+
+        wait(for: [called], timeout: 5)
+        XCTAssertEqual(id, "8")
+    }
+
     func testSuccessWithAttemptField() {
         lazy var create = CreateTextComment(
             env: environment,

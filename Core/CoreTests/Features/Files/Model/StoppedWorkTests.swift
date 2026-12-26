@@ -413,6 +413,21 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(manager.unsentComments(courseID: "1", assignmentID: "2", userID: "3").count, 1)
     }
 
+    func test_unsentComments_whenOneFileIsRefusedAndAnotherOneStillGoesUp_shouldWait() throws {
+        let manager = makeManager()
+        environment.uploadManager = manager
+        try addUploadedFile(of: currentSession, id: nil, taskID: nil, uploadError: "some error", context: commentContext)
+        try addUploadedFile(of: currentSession, id: "5", taskID: "task 1", context: commentContext)
+        XCTAssertEqual(manager.unsentComments(courseID: "1", assignmentID: "2", userID: "3"), [])
+        XCTAssertEqual(manager.isCommentOnItsWay(batchID: "assignment-2"), true)
+
+        // WHEN the last upload ends
+        endUpload(taskID: "task 1", in: manager)
+        // THEN
+        XCTAssertEqual(manager.unsentComments(courseID: "1", assignmentID: "2", userID: "3").count, 1)
+        XCTAssertEqual(manager.isCommentOnItsWay(batchID: "assignment-2"), false)
+    }
+
     private var comments: [SubmissionComment] {
         databaseClient.refreshAllObjects()
         return databaseClient.fetch()

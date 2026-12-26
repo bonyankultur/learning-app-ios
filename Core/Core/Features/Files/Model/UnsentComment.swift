@@ -101,13 +101,21 @@ extension UploadManager {
         return context.performAndWait {
             let files: [File] = context.fetch(predicate, sortDescriptors: oldestFirst)
             var comments: [UnsentComment] = []
+            // One file can be refused while the system still uploads another one. The person can only try again when all have ended.
+            let filesOnTheirWay: [File] = context.fetch(NSPredicate(
+                format: "%K == %@ AND %K != nil AND %K == nil",
+                #keyPath(File.userID), session.userID,
+                #keyPath(File.taskID),
+                #keyPath(File.uploadError)
+            ))
+            let batchesOnTheirWay = Set(filesOnTheirWay.compactMap { $0.batchID })
             let missingFiles = Dictionary(grouping: files.filter { $0.missingFiles != nil }) { $0.batchID }
 
             for file in files {
                 guard let user = file.user, user == session, let batchID = file.batchID,
                       case let .submissionComment(fileCourseID, fileAssignmentID, fileUserID, attempt)? = file.context,
                       fileCourseID == courseID, fileAssignmentID == assignmentID, fileUserID == userID,
-                      !comments.contains(where: { $0.batchID == batchID })
+                      !batchesOnTheirWay.contains(batchID), !comments.contains(where: { $0.batchID == batchID })
                 else { continue }
                 let names = missingFiles[batchID]?.map(\.nameOnPhone) ?? []
                 let filesOfComment = files.filter { $0.batchID == batchID }
