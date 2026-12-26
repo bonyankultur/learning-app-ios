@@ -30,12 +30,16 @@ class SubmissionCommentHeaderCell: UITableViewCell {
         backgroundColor = .backgroundLightest
     }
 
-    func update(comment: SubmissionComment) {
+    /// - parameters:
+    ///   - isOwn: The person who looks has written it.
+    func update(comment: SubmissionComment, isOwn: Bool) {
         backgroundColor = .backgroundLightest
         authorAvatarView?.name = comment.authorName
         authorAvatarView?.url = comment.authorAvatarURL
         authorNameLabel?.text = User.displayName(comment.authorName, pronouns: comment.authorPronouns)
         createdAtLabel?.text = comment.createdAtLocalizedString
+        // The corner of the bubble below.
+        if isOwn { chatBubbleView?.tintColor = .ownCommentBubble }
         chatBubbleView?.isHidden = comment.attempt != nil || comment.mediaURL != nil
 
         isAccessibilityElement = true
