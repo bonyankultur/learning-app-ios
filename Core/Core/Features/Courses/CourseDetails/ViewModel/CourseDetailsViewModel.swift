@@ -68,7 +68,9 @@ public class CourseDetailsViewModel: ObservableObject {
     private var isTeacher: Bool { env.app == .teacher }
     private let context: Context
     private var attendanceTool: CourseNavigationTool?
-    private var attendanceToolID: String? { attendanceTool?.id }
+    /// From an earlier answer. Only for the time in which the server does not answer.
+    private var savedAttendanceToolID: String?
+    private var attendanceToolID: String? { attendanceTool?.id ?? savedAttendanceToolID }
     private var attendanceToolRequest: APITask?
     private var isAttendanceToolKnown = false
     private var isOnScreen = false
@@ -381,19 +383,26 @@ public class CourseDetailsViewModel: ObservableObject {
     private func requestAttendanceTool() {
         guard attendanceToolRequest == nil else { return }
         let request = GetCourseNavigationToolsRequest(courseContextsCodes: [context.canvasContextID])
+        // Those of the person who asks. Another one can be on the screen when the answer comes.
+        let defaults = AppEnvironment.shared.userDefaults
         attendanceToolRequest = AppEnvironment.shared.api.makeRequest(request) { [weak self] tools, _, _ in
             performUIUpdate {
-                self?.handleAttendanceToolResponse(tools)
+                self?.handleAttendanceToolResponse(tools, defaults: defaults)
             }
         }
     }
 
-    /// - parameter tools: Nil if the request failed. Then the last known tool stays.
-    private func handleAttendanceToolResponse(_ tools: [CourseNavigationTool]?) {
+    /// - parameter tools: Nil if the request failed. Then the last known tool stays, also the one from before the app was started.
+    private func handleAttendanceToolResponse(_ tools: [CourseNavigationTool]?, defaults: SessionDefaults?) {
         attendanceToolRequest = nil
         isAttendanceToolKnown = true
         if let tools {
             attendanceTool = tools.first { $0.isAttendance }
+            savedAttendanceToolID = nil
+            var defaults = defaults
+            defaults?.attendanceToolIDs[context.canvasContextID] = attendanceTool?.id
+        } else {
+            savedAttendanceToolID = defaults?.attendanceToolIDs[context.canvasContextID]
         }
         updateTabs()
     }

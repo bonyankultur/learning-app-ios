@@ -44,6 +44,21 @@ final class PrivatePageTests: CoreTestCase {
         XCTAssertNil(cover.superview)
     }
 
+    func test_page_whenItOpensWhileThePersonLeavesTheApp_shouldBeCovered() throws {
+        window.rootViewController = UIHostingController(rootView: Text(verbatim: "some text").keepsContentPrivate())
+        waitUntil(5, shouldFail: true) { mark != nil }
+        let testee = try XCTUnwrap(mark)
+
+        testee.coverPage(ifNotActive: .foregroundActive)
+        testee.coverPage(ifNotActive: nil)
+        XCTAssertNil(testee.cover)
+
+        testee.coverPage(ifNotActive: .foregroundInactive)
+        XCTAssertNotNil(testee.cover)
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertNil(testee.cover)
+    }
+
     func test_cover_whenThePageCloses_shouldGo() throws {
         window.rootViewController = UIHostingController(rootView: Text(verbatim: "some text").keepsContentPrivate())
         waitUntil(5, shouldFail: true) { mark != nil }

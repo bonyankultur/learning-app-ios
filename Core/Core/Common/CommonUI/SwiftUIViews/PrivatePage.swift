@@ -55,6 +55,12 @@ public final class PrivatePageMarkView: UIView {
         // The page has closed while it was covered.
         guard window != nil else { return uncoverPage() }
         if let page = viewController?.view { SchoolTelemetry.cover(page) }
+        coverPage(ifNotActive: window?.windowScene?.activationState)
+    }
+
+    /// The page can open in the moment in which the person leaves the app. The message for that has come already then.
+    func coverPage(ifNotActive state: UIScene.ActivationState?) {
+        if let state, state != .foregroundActive { coverPage() }
     }
 
     @objc private func coverPage() {

@@ -293,7 +293,73 @@ final class RollCallSessionTests: TeacherTestCase {
         ])
     }
 
+    func test_fetchEmergencyContacts_whenServerForgotTheSession_shouldOpenItAgainOnce() {
+        let answer = Data("{\"emergency_contacts\": []}".utf8)
+        for (answers, expected) in [([openAgain, answer], .success([])), ([openAgain, openAgain], .failure(.failed))]
+            as [([Data], Result<[EmergencyContact], RollCallError>)] {
+            mockTools([tool])
+            mockLaunch()
+            api.mock(formRequest, data: securityPage, response: firstPage)
+            open()
+            var askCount = 0
+            let request = request("/courses/42/students/4711/emergency_contacts")
+            api.mock(withData: request) { [openAgain] _ in
+                defer { askCount += 1 }
+                let data = answers[min(askCount, 1)]
+                return (data, HTTPURLResponse(url: request.url!, statusCode: data == openAgain ? 403 : 200, httpVersion: nil, headerFields: nil), nil)
+            }
+            var result: Result<[EmergencyContact], RollCallError>?
+
+            testee.fetchEmergencyContacts(studentID: "4711") { result = $0 }
+
+            waitUntil(5, shouldFail: true) { result != nil }
+            XCTAssertEqual(result, expected)
+            XCTAssertEqual(askCount, 2)
+            // The next try opens it again
+            XCTAssertEqual(isClosed, expected == .failure(.failed))
+        }
+    }
+
+    // MARK: - Number of the reception
+
+    func test_receptionPhone_whenAClassHasNoGroups_shouldStay() {
+        open()
+        environment.userDefaults?.receptionPhone = "+46701740699"
+
+        // WHEN
+        mock("/courses/42/sections", data: Data("[]".utf8))
+        XCTAssertEqual(fetchGroups(), .success([]))
+        // THEN
+        XCTAssertEqual(environment.userDefaults?.receptionPhone, "+46701740699")
+
+        // WHEN the school has taken it away
+        mock("/courses/42/sections", data: Data("[{\"id\": \"13\", \"name\": \"some group\"}]".utf8))
+        _ = fetchGroups()
+        // THEN
+        XCTAssertEqual(environment.userDefaults?.receptionPhone, nil)
+    }
+
+    func test_receptionPhone_whenTheAccountHasChanged_shouldNotBeSavedForTheNextPerson() {
+        open()
+        let request = request("/courses/42/sections")
+        let answer = api.mock(
+            request,
+            data: Data("[{\"id\": \"13\", \"name\": \"some group\", \"reception_phone\": \"+46701740699\"}]".utf8)
+        )
+        answer.suspend()
+        testee.fetchGroups { _ in }
+
+        environment.currentSession = .make(userID: "77")
+        environment.userDefaults = SessionDefaults(sessionID: "some other session")
+        answer.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(environment.userDefaults?.receptionPhone, nil)
+    }
+
     // MARK: - Private helpers
+
+    private var openAgain: Data { Data("{\"error\": \"open_again\"}".utf8) }
 
     private var isClosed: Bool {
         if case .closed = testee.state { true } else { false }

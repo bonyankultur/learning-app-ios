@@ -111,12 +111,19 @@ final class AttendanceViewModelTests: TeacherTestCase {
         appear()
         XCTAssertEqual(testee.receptionPhone?.text, "070-174 06 99")
 
-        // WHEN the app starts again, and nothing comes from the server
-        mock("/courses/42/sections", data: nil, code: 500)
+        // WHEN the app starts again without the internet: the tool does not open
         session = .init(context: .course("42"), toolID: "7", env: environment)
-        testee = .init(session: session, haptics: haptics)
+        testee = .init(session: session, haptics: haptics) { true }
+        appear()
         // THEN
+        XCTAssertEqual(testee.state, .failed)
+        XCTAssertEqual(testee.callHomeProblem, .offline)
         XCTAssertEqual(testee.receptionPhone?.text, "070-174 06 99")
+
+        // WHEN another person logs in
+        environment.userDefaults = SessionDefaults(sessionID: "some other session")
+        // THEN
+        XCTAssertEqual(testee.receptionPhone, nil)
     }
 
     // MARK: - Loading
