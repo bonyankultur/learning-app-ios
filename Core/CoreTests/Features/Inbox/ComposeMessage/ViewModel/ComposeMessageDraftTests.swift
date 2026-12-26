@@ -738,6 +738,77 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.count, 0)
     }
 
+    func test_guardians_whenThePupilIsTakenOutAndComesBack_shouldAllGetTheMessage() {
+        openPageWithAFilledInFamily()
+        let group = Recipient(groupID: "7", name: "group 7", pupilIDs: ["1"])
+        removeGuardian(testData.guardian, ofFamilyAt: 0)
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "5"]])
+
+        // WHEN the pupil comes back alone
+        testee.didRemoveRecipient.accept(testData.recipient)
+        testee.didSelectRecipient.accept(testData.recipient)
+        // THEN
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+
+        // WHEN the pupil comes back with a group
+        removeGuardian(testData.guardian, ofFamilyAt: 0)
+        testee.didRemoveRecipient.accept(testData.recipient)
+        familyInteractor.receivers?.pupilIDsByGroup = ["7": ["1"]]
+        testee.didSelectRecipient.accept(group)
+        // THEN
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+    }
+
+    func test_guardians_whenThePupilIsStillInAChosenGroup_shouldStayAway() {
+        openPageWithAFilledInFamily()
+        // Somebody has come into the group since the teacher chose it
+        let group = Recipient(groupID: "7", name: "group 7", pupilIDs: ["3"])
+        familyInteractor.receivers?.pupilIDsByGroup = ["7": ["1"]]
+        testee.didSelectRecipient.accept(group)
+        removeGuardian(testData.guardian, ofFamilyAt: 0)
+
+        // WHEN
+        testee.didRemoveRecipient.accept(testData.recipient)
+        // THEN
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "5"]])
+
+        // WHEN the group goes too
+        testee.didRemoveRecipient.accept(group)
+        testee.didSelectRecipient.accept(testData.recipient)
+        // THEN
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+    }
+
+    func test_guardians_whenAnotherPupilIsTakenOut_shouldStayAwayAlsoInAnOpenedDraft() {
+        openPageOfTeacherWithTwoFamilies()
+        testee.didSelectRecipient.accept(Recipient(id: "2", name: "name 2", avatarURL: nil))
+        removeGuardian(testData.guardian, ofFamilyAt: 0)
+        removeGuardian(Recipient(id: "5", name: "guardian 5", avatarURL: nil), ofFamilyAt: 1)
+        leaveTheApp()
+        openWaitingDraft()
+        XCTAssertEqual(testee.families.removedGuardianIDs, ["1": ["4"], "2": ["5"]])
+
+        testee.didRemoveRecipient.accept(testData.recipient)
+
+        XCTAssertEqual(testee.families.removedGuardianIDs, ["2": ["5"]])
+        XCTAssertEqual(testee.families.targets.last?.receiverIDs, ["2"])
+    }
+
+    func test_guardians_whenTheTeacherChoosesACourse_shouldAllComeBack() {
+        openPageWithAFilledInFamily()
+        removeGuardian(testData.guardian, ofFamilyAt: 0)
+
+        testee.courseDidSelect(selectedContext: .init(name: "some name", context: .course("42")), viewController: WeakViewController())
+        testee.didSelectRecipient.accept(testData.recipient)
+
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+    }
+
+    private func removeGuardian(_ guardian: Recipient, ofFamilyAt index: Int) {
+        testee.families.openedFamily = testee.families.receivers?.families[index]
+        testee.families.removeButtonDidTap(guardian)
+    }
+
     private func openPageWithAFilledInFamily(isFilledIn: Bool = true) {
         environment.app = .teacher
         let guardians = [testData.guardian, Recipient(id: "5", name: "guardian 5", avatarURL: nil)]
