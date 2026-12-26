@@ -245,7 +245,7 @@ class StudentAssignmentDetailsPresenter {
             } else {
                 onlineUploadState = .failed
             }
-        } else if onlineUpload.allSatisfy({ $0.isUploaded }) {
+        } else if onlineUpload.allSatisfy({ $0.isUploaded && !$0.waitsForAnotherFile }) {
             // All files are uploaded, but we don't know if they are submitted to the assignment or not.
             // This is not trivial to check because if there's a resubmission then the assignment is
             // already in a submitted state so we wait for the successful submission notification

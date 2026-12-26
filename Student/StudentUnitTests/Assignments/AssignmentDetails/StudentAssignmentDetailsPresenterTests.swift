@@ -539,6 +539,28 @@ class StudentAssignmentDetailsPresenterTests: StudentTestCase {
         wait(for: [expectation], timeout: 1)
     }
 
+    func test_onlineUploadState_whenFileWaitsForAnotherOne_shouldNotLookOnItsWay() throws {
+        let assignment = Assignment.make()
+        let url = URL.Directories.temporary.appendingPathComponent("assignment-details-waiting.txt")
+        FileManager.default.createFile(atPath: url.path, contents: "test".data(using: .utf8), attributes: nil)
+        let file = try UploadManager.shared.add(url: url, batchID: "assignment-\(assignment.id)")
+        file.id = "7"
+        try UploadManager.shared.viewContext.save()
+        presenter.onlineUpload.refresh()
+
+        // WHEN the file of an earlier try waits
+        presenter.updateOnlineUpload()
+        // THEN
+        XCTAssertEqual(presenter.onlineUploadState, .staged)
+
+        // WHEN all files are there, and the hand-in goes out
+        file.context = .submission(courseID: "1", assignmentID: assignment.id, comment: nil)
+        try UploadManager.shared.viewContext.save()
+        presenter.updateOnlineUpload()
+        // THEN
+        XCTAssertEqual(presenter.onlineUploadState, .uploading)
+    }
+
     func testLockExplanationBeforeUnlockDate() {
         Assignment.make(from: APIAssignment.make(
             locked_for_user: true,

@@ -402,14 +402,14 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
     }
 
     /// Deletes the files that no new try can hand in. The others wait then like files that the person has just chosen, so another one can
-    /// come to them.
+    /// come to them. They keep their numbers, so that the next try does not upload them again.
     func deleteFilesToReplace(in files: [File]) {
         let filesToReplace = files.filter { $0.mustBeReplaced }
         guard !filesToReplace.isEmpty else { return }
         viewContext.performAndWait {
             for file in files where !file.mustBeReplaced {
-                file.id = nil
                 file.uploadError = nil
+                if file.isUploaded { file.context = nil }
             }
             try? viewContext.save()
         }
@@ -462,7 +462,7 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         }
 
         // One file can be ready while another one is still on its way.
-        guard !assignmentFiles.containsUploading else { return }
+        guard !assignmentFiles.containsUploading, !assignmentFiles.contains(where: { $0.waitsForAnotherFile }) else { return }
         removeOldReasons(from: assignmentFiles, of: assignment)
         // The hand-in only goes out with all files. If one of them has failed, the others are ready, and they are not a fault.
         guard assignmentFiles.isAllUploaded else { return }

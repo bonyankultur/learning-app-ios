@@ -80,6 +80,8 @@ class SubmissionButtonPresenter: NSObject {
     lazy var flags = env.subscribe(GetEnabledFeatureFlags(context: .currentUser)) {}
 
     private let mediaSubmissionState = SubmissionRetrialState()
+    /// The answer decides what goes out. Until it comes, another press does nothing.
+    private var isAskingServer = false
 
     init(env: AppEnvironment, view: SubmissionButtonViewProtocol, assignmentID: String) {
         self.env = env
@@ -270,7 +272,7 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     }
 
     func submit(_ controller: FilePickerViewController) {
-        guard let assignment = assignment else { return }
+        guard !isAskingServer, let assignment = assignment else { return }
         // The upload takes the files of the open account, and those are not the ones on this page then.
         if let file = controller.files.first, !uploadManager.isOfOpenAccount(file) {
             return sayNotPossibleNow(on: controller)
@@ -296,7 +298,9 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     /// Uploads only the files that the server does not have.
     private func submitAgain(_ controller: FilePickerViewController, file: File) {
         guard let assignment, !isMediaRecording else { return submit(controller) }
+        isAskingServer = true
         uploadManager.forgetNumbersOfLostFiles(inWorkOf: file) { [weak self, weak controller] in
+            self?.isAskingServer = false
             guard let self, let controller, let file = controller.files.first else { return }
             // The app can have another account open since the question, and that one can have files for the same assignment.
             guard uploadManager.isOfOpenAccount(file) else { return sayNotPossibleNow(on: controller) }
@@ -337,8 +341,11 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
     }
 
     func retry(_ controller: FilePickerViewController) {
+        guard !isAskingServer else { return }
         guard let file = controller.files.first, uploadManager.isOfOpenAccount(file) else { return submit(controller) }
+        isAskingServer = true
         uploadManager.askServer(aboutHandInOf: file) { [weak self, weak controller] answer in
+            self?.isAskingServer = false
             guard let self, let controller else { return }
             switch answer {
             case .hasArrived: env.router.dismiss(controller)

@@ -635,6 +635,7 @@ class UploadManagerTests: CoreTestCase {
         let file = File(context: context)
         file.batchID = "assignment-testAssignmentID"
         file.id = "uploadedToFileServerID"
+        file.context = .submission(courseID: "1", assignmentID: "testAssignmentID", comment: nil)
         file.filename = "testFileName"
         file.setUser(session: environment.currentSession!)
         XCTAssertNoThrow(try context.save())
@@ -644,6 +645,28 @@ class UploadManagerTests: CoreTestCase {
 
         XCTAssertNotNil(file.uploadError)
         XCTAssertEqual(file.id, "uploadedToFileServerID")
+    }
+
+    func test_cleanup_whenFileWaitsForAnotherOne_shouldNotCallItFailed() throws {
+        let assignment = Assignment.save(.make(id: ID("2")), in: context, updateSubmission: false, updateScoreStatistics: false)
+        let uploaded = try makeUploadedFile(of: currentSession)
+        uploaded.taskID = nil
+        let tooLarge = try makeUploadedFile(of: currentSession)
+        tooLarge.taskID = nil
+        tooLarge.id = nil
+        tooLarge.uploadError = KeptReason.tooLarge.text
+        try context.save()
+
+        manager.deleteFilesToReplace(in: [uploaded, tooLarge])
+        waitUntil(5, shouldFail: true) {
+            context.refreshAllObjects()
+            return (context.fetch() as [File]).filter { $0.batchID == "assignment-2" }.count == 1
+        }
+        manager.cleanupDanglingFiles(assignment: assignment)
+
+        XCTAssertEqual(uploaded.uploadError, nil)
+        XCTAssertEqual(uploaded.id, "1")
+        XCTAssertEqual(uploaded.waitsForAnotherFile, true)
     }
 
     func test_cleanup_whenAnotherFileHasFailed_shouldLeaveTheUploadedOneAsItIs() throws {

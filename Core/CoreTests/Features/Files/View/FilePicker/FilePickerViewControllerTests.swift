@@ -280,6 +280,7 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         let file = try showFailedFile(error: KeptReason.tooLarge.text)
         let otherFile = try showFailedFile(error: "some error")
         otherFile.id = "some id"
+        otherFile.bytesSent = 9
         otherFile.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
         try UploadManager.shared.viewContext.save()
 
@@ -289,7 +290,10 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
 
         XCTAssertEqual(controller.files.all, [otherFile])
         XCTAssertEqual(otherFile.uploadError, nil)
-        XCTAssertEqual(otherFile.id, nil)
+        // The next try does not upload it again
+        XCTAssertEqual(otherFile.id, "some id")
+        XCTAssertEqual(otherFile.waitsForAnotherFile, true)
+        XCTAssertEqual(controller.progressView.isHidden, true)
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Submit")
         // It can be the only copy, so "Cancel" asks.
         let shownPages = router.viewControllerCalls.count
