@@ -150,6 +150,8 @@ On GitHub, start the workflow `Unit tests` by hand. It takes the part to test an
 gh workflow run unit-tests.yml --ref next -f app=Parent -f only="ParentExperienceTests"
 ```
 
+After a red run of a whole part, its red classes run once more, alone. A test that is green then stands in the log as "RED UNDER LOAD, GREEN ALONE".
+
 Without a Mac, `.github/workflows/scan.yml` shows how to check the style and the syntax of the Swift files on Linux.
 
 ## Open Source Licenses Used
