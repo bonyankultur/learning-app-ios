@@ -250,6 +250,175 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.isEnabled, true)
     }
 
+    // MARK: - Question for the kinds
+
+    private static let testData = (
+        date: Date.make(year: 2025, month: 9, day: 15),
+        secondsBetweenQuestions: TimeInterval(30)
+    )
+
+    func test_askForKinds_whenThePageOpens_shouldAsk() {
+        let questions = openPageThatAsks()
+
+        XCTAssertEqual(questions.count, 1)
+    }
+
+    func test_askForKinds_whenTheAppComesBack_shouldAsk() {
+        let questions = openPageThatAsks()
+        questions.answer()
+        passTime()
+
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+
+        XCTAssertEqual(questions.count, 2)
+    }
+
+    func test_askForKinds_whenAPickerCloses_shouldAsk() throws {
+        let questions = openPageThatAsks()
+
+        // WHEN the files close without a choice
+        questions.answer()
+        passTime()
+        controller.select(source: .files)
+        let documents = try XCTUnwrap(router.presented as? UIDocumentPickerViewController)
+        documents.delegate?.documentPickerWasCancelled?(documents)
+        // THEN
+        XCTAssertEqual(questions.count, 2)
+
+        // WHEN the files close with a choice
+        questions.answer()
+        passTime()
+        documents.delegate?.documentPicker?(documents, didPickDocumentsAt: [])
+        // THEN
+        XCTAssertEqual(questions.count, 3)
+
+        // WHEN the library closes with a swipe
+        questions.answer()
+        passTime()
+        controller.select(source: .library)
+        let library = try XCTUnwrap(router.presented as? PHPickerViewController)
+        let presentation = try XCTUnwrap(library.presentationController)
+        presentation.delegate?.presentationControllerDidDismiss?(presentation)
+        // THEN
+        XCTAssertEqual(questions.count, 4)
+
+        // WHEN the library closes with its button
+        questions.answer()
+        passTime()
+        library.delegate?.picker(library, didFinishPicking: [])
+        // THEN
+        XCTAssertEqual(questions.count, 5)
+    }
+
+    func test_askForKinds_whenAQuestionIsOpen_shouldNotAskAnotherOne() {
+        let questions = openPageThatAsks()
+        passTime()
+
+        // WHEN
+        controller.viewDidAppear(false)
+        // THEN
+        XCTAssertEqual(questions.count, 1)
+
+        // WHEN
+        questions.answer()
+        controller.viewDidAppear(false)
+        // THEN
+        XCTAssertEqual(questions.count, 2)
+    }
+
+    func test_askForKinds_whenTheLastQuestionIsNew_shouldWait() {
+        let questions = openPageThatAsks()
+        questions.answer()
+
+        // WHEN
+        Clock.mockNow(Self.testData.date.addingTimeInterval(Self.testData.secondsBetweenQuestions - 1))
+        controller.viewDidAppear(false)
+        // THEN
+        XCTAssertEqual(questions.count, 1)
+
+        // WHEN
+        Clock.mockNow(Self.testData.date.addingTimeInterval(Self.testData.secondsBetweenQuestions))
+        controller.viewDidAppear(false)
+        // THEN
+        XCTAssertEqual(questions.count, 2)
+    }
+
+    func test_askForKinds_whenThePageDoesNotCheckTheKinds_shouldNotAsk() {
+        let questions = openPageThatAsks(checksKindOfFiles: false)
+
+        XCTAssertEqual(questions.count, 0)
+    }
+
+    func test_askForKinds_whenAKindIsAdded_shouldChangeTheButtonsAndKeepTheFiles() throws {
+        controller.sources = [.files]
+        let questions = openPageThatAsks()
+        try chooseFile(named: "FilePickerViewControllerTests-added.txt")
+        let files = controller.files.all
+
+        questions.answer { [controller] in controller.sources = [.files, .library] }
+
+        XCTAssertEqual(sourceButtons, ["FilePicker.libraryButton", "FilePicker.filesButton"])
+        XCTAssertEqual(controller.files.count, 1)
+        XCTAssertEqual(controller.files.all, files)
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.isEnabled, true)
+    }
+
+    func test_askForKinds_whenAKindIsRemoved_shouldMarkTheFileThatNoLongerFits() throws {
+        let questions = openPageThatAsks()
+        try chooseFile(named: "FilePickerViewControllerTests-removed.txt")
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.isEnabled, true)
+
+        questions.answer { [controller] in controller.allowedExtensions = { ["pdf", "png"] } }
+
+        XCTAssertEqual(controller.files.count, 1)
+        let file = try XCTUnwrap(controller.files.first)
+        XCTAssertEqual(try row(of: file).subtitleLabel.text, "The assignment takes pdf or png.")
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.isEnabled, false)
+    }
+
+    /// Keeps the questions of the page, so that a test can say when the answer comes.
+    private final class Questions {
+        private(set) var count = 0
+        private var completion: (() -> Void)?
+
+        func ask(_ completion: @escaping () -> Void) {
+            count += 1
+            self.completion = completion
+        }
+
+        func answer(change: () -> Void = {}) {
+            change()
+            let lastCompletion = completion
+            completion = nil
+            lastCompletion?()
+        }
+    }
+
+    private func openPageThatAsks(checksKindOfFiles: Bool = true) -> Questions {
+        Clock.mockNow(Self.testData.date)
+        addTeardownBlock { Clock.reset() }
+        let questions = Questions()
+        controller.delegate = self
+        controller.checksKindOfFiles = checksKindOfFiles
+        controller.allowedExtensions = { ["pdf", "txt"] }
+        controller.askForKindsOfFiles = { questions.ask($0) }
+        controller.view.layoutIfNeeded()
+        controller.viewDidAppear(false)
+        return questions
+    }
+
+    private func passTime() {
+        Clock.mockNow(Clock.now.addingTimeInterval(Self.testData.secondsBetweenQuestions))
+    }
+
+    private func chooseFile(named name: String) throws {
+        let url = URL.Directories.temporary.appendingPathComponent(name)
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        controller.add(url, source: .files)
+        waitUntil(5, shouldFail: true) { controller.files.count == 1 }
+        controller.update()
+    }
+
     func test_keepsUnsentWork_shouldBeFalseWhenAFileIsChosen() throws {
         controller.view.layoutIfNeeded()
         XCTAssertEqual(controller.keepsUnsentWork, true)

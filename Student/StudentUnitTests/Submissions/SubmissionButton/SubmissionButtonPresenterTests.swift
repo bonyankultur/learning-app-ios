@@ -297,6 +297,22 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(filePicker?.utis.contains { $0.isImage }, true)
     }
 
+    func test_askForKindsOfFiles_whenTheServerDoesNotAnswer_shouldChangeNothingAndSayNothing() {
+        let filePicker = pickFiles(allowedExtensions: ["pdf"])
+        let utis = filePicker?.utis
+        let shownPages = router.viewControllerCalls.count
+        api.mock(GetAssignment(courseID: "1", assignmentID: "1", include: [.submission]), error: NSError.internalError())
+        var isAnswered = false
+
+        filePicker?.askForKindsOfFiles? { isAnswered = true }
+
+        waitUntil(5, shouldFail: true) { isAnswered }
+        XCTAssertEqual(filePicker?.sources, [.files, .documentScan])
+        XCTAssertEqual(filePicker?.utis, utis)
+        XCTAssertEqual(filePicker?.allowedExtensions(), ["pdf"])
+        XCTAssertEqual(router.viewControllerCalls.count, shownPages)
+    }
+
     /// The app writes the answer in the background, and the page reads another context. The new kinds must be there when the answer comes.
     func test_askForKindsOfFiles_withTheDatabaseOfTheApp_shouldKnowTheNewKindsInTheAnswer() throws {
         let container = NSPersistentContainer.create(appGroup: nil, session: .make(userID: Foundation.UUID().uuidString))
