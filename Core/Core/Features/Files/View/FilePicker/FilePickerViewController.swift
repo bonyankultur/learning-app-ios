@@ -98,6 +98,9 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     public var allowedExtensions: () -> [String] = { [] }
     /// A file that the assignment does not take is marked before it goes out. False for a recording, which has its own kind.
     public var checksKindOfFiles = false
+    /// Asks the server for the kinds, and then calls the function that it gets. A teacher can add a kind while the page is open.
+    public var askForKindsOfFiles: ((@escaping () -> Void) -> Void)?
+    private var hasAskedForKinds = false
     private var hasWrongKindOfFile: Bool { files.contains { wrongKindText(of: $0) != nil } }
     /// After the only wrong file is deleted, the page stays open for another one. False for an assignment that opens the recorder.
     public var canChooseOtherFile = false
@@ -207,6 +210,13 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         updateProgressBar()
         updateBarButtons()
         tableView.reloadData()
+        askForKindsOnce()
+    }
+
+    private func askForKindsOnce() {
+        guard !hasAskedForKinds, hasWrongKindOfFile, let askForKindsOfFiles else { return }
+        hasAskedForKinds = true
+        askForKindsOfFiles { [weak self] in self?.update() }
     }
 
     func updateProgressBar() {
