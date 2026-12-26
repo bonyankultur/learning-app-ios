@@ -297,7 +297,7 @@ extension SubmissionCommentsViewController: UITableViewDataSource, UITableViewDe
         if indexPath.row % 2 == 1 {
             let reuseID = isFromAuthor ? "myHeader" : "theirHeader"
             let cell: SubmissionCommentHeaderCell = tableView.dequeue(withID: reuseID, for: indexPath)
-            cell.update(comment: comment)
+            cell.update(comment: comment, isOwn: isFromAuthor)
             cell.transform = CGAffineTransform(scaleX: 1, y: -1)
             return cell
         }
@@ -330,7 +330,7 @@ extension SubmissionCommentsViewController: UITableViewDataSource, UITableViewDe
 
         let reuseID = isFromAuthor ? "myComment" : "theirComment"
         let cell: SubmissionCommentTextCell = tableView.dequeue(withID: reuseID, for: indexPath)
-        cell.update(comment: comment)
+        cell.update(comment: comment, isOwn: isFromAuthor)
         cell.onTapAttachment = { [weak self] file in
             guard let self = self else { return }
             self.presenter?.showAttachment(file, from: self)

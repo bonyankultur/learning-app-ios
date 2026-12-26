@@ -98,14 +98,49 @@ class SubmissionCommentsViewControllerTests: StudentTestCase {
         XCTAssertEqual(controller.addCommentTextView.text, "some text")
     }
 
+    // MARK: - Colours
+
+    func test_ownComment_shouldHaveTheColourOfTheSchoolAndWhiteText() {
+        useBrand(primary: "#0F5F63")
+        mockComments(ids: ["1"], authorID: env.currentSession?.userID)
+        controller.view.layoutIfNeeded()
+
+        let count = tableView.dataSource?.tableView(tableView, numberOfRowsInSection: 0) ?? 0
+        let cells = (0..<count).map { cell(atRow: $0) as UITableViewCell }
+        let row = cells.firstIndex { $0 is SubmissionCommentTextCell }
+        let textCell = row.flatMap { cells[$0] as? SubmissionCommentTextCell }
+        let headerCell = row.flatMap { cells[$0 + 1] as? SubmissionCommentHeaderCell }
+
+        XCTAssertEqual(textCell?.chatBubbleView?.tintColor.hexString(for: .light), Brand.shared.primary.hexString(for: .light))
+        XCTAssertEqual(headerCell?.chatBubbleView?.tintColor.hexString(for: .light), Brand.shared.primary.hexString(for: .light))
+        XCTAssertEqual(textCell?.commentLabel?.textColor, .white)
+    }
+
+    func test_ownCommentBubble_shouldBeReadableInLightAndDarkMode() {
+        // A dark, a middle and a light colour of a school
+        for primary in ["#0F5F63", "#008EE2", "#FFD54A"] {
+            useBrand(primary: primary)
+            let ground = UIColor.ownCommentBubble
+
+            XCTAssertGreaterThanOrEqual(UIColor.white.contrast(against: ground.variantForLightMode), 4.5, primary)
+            XCTAssertGreaterThanOrEqual(UIColor.white.contrast(against: ground.variantForDarkMode), 4.5, primary)
+        }
+    }
+
     // MARK: - Private helpers
 
-    private func mockComments(ids: [String]) {
+    private func useBrand(primary: String) {
+        let brand = Brand.shared
+        addTeardownBlock { Brand.shared = brand }
+        Brand.shared = Brand(response: .make(button_primary_text: "#ffffff", primary: primary), headerImage: nil, institutionLogo: nil)
+    }
+
+    private func mockComments(ids: [String], authorID: String? = "1") {
         api.mock(controller.presenter!.commentsStore, value: .make(
             assignment_id: assignmentID,
             attempt: 1,
             id: submissionID,
-            submission_comments: ids.map { .make(id: $0, comment: "some comment") },
+            submission_comments: ids.map { .make(id: $0, author_id: ID(authorID), comment: "some comment") },
             user_id: userID
         ))
     }

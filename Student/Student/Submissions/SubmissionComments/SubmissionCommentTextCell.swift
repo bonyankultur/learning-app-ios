@@ -32,11 +32,17 @@ class SubmissionCommentTextCell: UITableViewCell {
         backgroundColor = .backgroundLightest
     }
 
-    func update(comment: SubmissionComment) {
+    /// - parameters:
+    ///   - isOwn: The person who looks has written it.
+    func update(comment: SubmissionComment, isOwn: Bool) {
         guard !comment.isFault else { return }
 
         self.comment = comment
         commentLabel?.setText(comment.comment, lineHeight: .body)
+        if isOwn {
+            chatBubbleView?.tintColor = .ownCommentBubble
+            commentLabel?.textColor = .white
+        }
 
         accessibilityIdentifier = "SubmissionComments.textCell.\(comment.id)"
         let hasAttachements = comment.attachments?.isNotEmpty ?? false
@@ -81,5 +87,18 @@ class SubmissionCommentTextCell: UITableViewCell {
     @objc func tapAttachment(sender: UIButton) {
         guard let attachments = comment?.attachments.flatMap(Array.init) else { return }
         onTapAttachment?(attachments[sender.tag])
+    }
+}
+
+extension UIColor {
+
+    /// The colour of the school, but always dark enough for white text. The one for dark mode is lighter, because it is made for text on a dark
+    /// page.
+    static var ownCommentBubble: UIColor {
+        let color = Brand.shared.primary
+        return .getColor(
+            dark: color.variantForDarkMode.darkenToEnsureContrast(against: .white).variantForDarkMode,
+            light: color.variantForLightMode.darkenToEnsureContrast(against: .white).variantForLightMode
+        )
     }
 }
