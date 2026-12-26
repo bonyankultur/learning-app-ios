@@ -22,12 +22,18 @@ public protocol AllCoursesInteractor {
     // MARK: - Outputs
 
     var sections: PassthroughSubject<AllCoursesSections, Error> { get }
+    /// Why the last update failed. The saved sections stay all the same.
+    var error: AnyPublisher<Error?, Never> { get }
 
     // MARK: - Inputs
 
     func loadAsync()
     func refresh() -> AnyPublisher<Void, Never>
     func setFilter(_ filter: String) -> AnyPublisher<Void, Never>
+}
+
+public extension AllCoursesInteractor {
+    var error: AnyPublisher<Error?, Never> { Just<Error?>(nil).eraseToAnyPublisher() }
 }
 
 public class AllCoursesInteractorLive: AllCoursesInteractor {
@@ -39,6 +45,11 @@ public class AllCoursesInteractorLive: AllCoursesInteractor {
     // MARK: - Outputs
 
     public let sections = PassthroughSubject<AllCoursesSections, Error>()
+    public var error: AnyPublisher<Error?, Never> {
+        courseListInteractor.error
+            .combineLatest(groupListInteractor.error) { $0 ?? $1 }
+            .eraseToAnyPublisher()
+    }
 
     // MARK: - Private State
 

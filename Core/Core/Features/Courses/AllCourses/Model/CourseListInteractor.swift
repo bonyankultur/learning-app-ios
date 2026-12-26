@@ -29,12 +29,18 @@ public protocol CourseListInteractor {
         ),
         Error
     >
+    /// Why the last update failed. The saved courses stay all the same.
+    var error: AnyPublisher<Error?, Never> { get }
 
     // MARK: - Inputs
 
     func loadAsync()
     func refresh() -> AnyPublisher<Void, Never>
     func setFilter(_ filter: String) -> AnyPublisher<Void, Never>
+}
+
+public extension CourseListInteractor {
+    var error: AnyPublisher<Error?, Never> { Just<Error?>(nil).eraseToAnyPublisher() }
 }
 
 public class CourseListInteractorLive: CourseListInteractor {
@@ -47,6 +53,9 @@ public class CourseListInteractorLive: CourseListInteractor {
     private let activeCoursesStore: ReactiveStore<GetAllCoursesCourseListUseCase>
     private let pastCoursesStore: ReactiveStore<GetAllCoursesCourseListUseCase>
     private let futureCoursesStore: ReactiveStore<GetAllCoursesCourseListUseCase>
+    private let savedActiveCourses: SavedDataStore<GetAllCoursesCourseListUseCase>
+    private let savedPastCourses: SavedDataStore<GetAllCoursesCourseListUseCase>
+    private let savedFutureCourses: SavedDataStore<GetAllCoursesCourseListUseCase>
     private let searchQuery = CurrentValueSubject<String, Error>("")
     private var subscriptions = Set<AnyCancellable>()
 
@@ -66,6 +75,17 @@ public class CourseListInteractorLive: CourseListInteractor {
         futureCoursesStore = ReactiveStore(
             useCase: GetAllCoursesCourseListUseCase(enrollmentState: .invited_or_pending)
         )
+
+        savedActiveCourses = SavedDataStore(activeCoursesStore)
+        savedPastCourses = SavedDataStore(pastCoursesStore)
+        savedFutureCourses = SavedDataStore(futureCoursesStore)
+    }
+
+    public var error: AnyPublisher<Error?, Never> {
+        Publishers
+            .CombineLatest3(savedActiveCourses.error, savedPastCourses.error, savedFutureCourses.error)
+            .map { $0 ?? $1 ?? $2 }
+            .eraseToAnyPublisher()
     }
 
     public func getCourses() -> AnyPublisher<
@@ -78,16 +98,19 @@ public class CourseListInteractorLive: CourseListInteractor {
     > {
 
         return Publishers.CombineLatest3(
-            activeCoursesStore
-                .getEntities(keepObservingDatabaseChanges: true)
+            savedActiveCourses
+                .entities()
+                .setFailureType(to: Error.self)
                 .filter(with: searchQuery)
                 .map { $0.itemsInSchoolOrder },
-            pastCoursesStore
-                .getEntities(keepObservingDatabaseChanges: true)
+            savedPastCourses
+                .entities()
+                .setFailureType(to: Error.self)
                 .filter(with: searchQuery)
                 .map { $0.itemsInSchoolOrder },
-            futureCoursesStore
-                .getEntities(keepObservingDatabaseChanges: true)
+            savedFutureCourses
+                .entities()
+                .setFailureType(to: Error.self)
                 .filter(with: searchQuery)
                 .map { $0.itemsInSchoolOrder }
         )
@@ -114,9 +137,9 @@ public class CourseListInteractorLive: CourseListInteractor {
 
     public func refresh() -> AnyPublisher<Void, Never> {
         Publishers.CombineLatest3(
-            activeCoursesStore.forceRefresh(),
-            pastCoursesStore.forceRefresh(),
-            futureCoursesStore.forceRefresh()
+            savedActiveCourses.refresh(),
+            savedPastCourses.refresh(),
+            savedFutureCourses.refresh()
         )
         .mapToVoid()
         .eraseToAnyPublisher()

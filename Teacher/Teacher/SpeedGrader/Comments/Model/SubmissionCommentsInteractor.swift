@@ -23,6 +23,8 @@ import Foundation
 protocol SubmissionCommentsInteractor: AnyObject {
     func getSubmissionAttempts() -> AnyPublisher<[Submission], Error>
     func getComments() -> AnyPublisher<[SubmissionComment], Error>
+    /// The last question for the comments failed. The saved ones stay all the same.
+    func getIsNotUpdated() -> AnyPublisher<Bool, Never>
     func getIsAssignmentEnhancementsEnabled() -> AnyPublisher<Bool, Error>
     func getIsCommentLibraryEnabled() -> AnyPublisher<Bool, Error>
     func getUnsentComments() -> AnyPublisher<[UnsentComment], Never>
@@ -44,9 +46,10 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
     private let env: AppEnvironment
 
     private let localSubmissionsStore: ReactiveStore<GetSubmissionAttemptsLocal>
-    private let submissionCommentsStore: ReactiveStore<GetSubmissionComments>
-    private let featureFlagsStore: ReactiveStore<GetEnabledFeatureFlags>
-    private let userSettingsStore: ReactiveStore<GetUserSettings>
+    // A failed question for one of these must not take the comments away.
+    private let submissionCommentsStore: SavedDataStore<GetSubmissionComments>
+    private let featureFlagsStore: SavedDataStore<GetEnabledFeatureFlags>
+    private let userSettingsStore: SavedDataStore<GetUserSettings>
     private var subscriptions = Set<AnyCancellable>()
 
     // MARK: - Init
@@ -72,23 +75,23 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
             environment: env
         )
 
-        submissionCommentsStore = ReactiveStore(
+        submissionCommentsStore = SavedDataStore(ReactiveStore(
             useCase: GetSubmissionComments(
                 context: .course(courseId),
                 assignmentID: assignmentId,
                 userID: submissionUserId
             ),
             environment: env
-        )
+        ))
 
-        featureFlagsStore = ReactiveStore(
+        featureFlagsStore = SavedDataStore(ReactiveStore(
             useCase: GetEnabledFeatureFlags(context: .course(courseId)),
             environment: env
-        )
+        ))
 
-        userSettingsStore = ReactiveStore(
+        userSettingsStore = SavedDataStore(ReactiveStore(
             useCase: GetUserSettings(userID: "self")
-        )
+        ))
 
         SubmissionComment.removeLeftOver(env: env)
     }
@@ -103,10 +106,18 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
 
     func getComments() -> AnyPublisher<[SubmissionComment], Error> {
         let comments = submissionCommentsStore
-            .getEntities(keepObservingDatabaseChanges: true)
+            .entities()
+            .setFailureType(to: Error.self)
             .eraseToAnyPublisher()
         askServerForNewComments()
         return comments
+    }
+
+    func getIsNotUpdated() -> AnyPublisher<Bool, Never> {
+        submissionCommentsStore.error
+            .map { $0 != nil }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
     }
 
     /// The saved comments show at once. A comment can have come since, also an own one whose answer the app did not get. An old list asks
@@ -115,22 +126,24 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
         GetSubmissionComments(context: .course(courseId), assignmentID: assignmentId, userID: submissionUserId)
             .hasCacheExpired(environment: env)
             .filter { hasExpired in !hasExpired }
-            .flatMap { [submissionCommentsStore] _ in submissionCommentsStore.forceRefresh() }
+            .flatMap { [submissionCommentsStore] _ in submissionCommentsStore.refresh() }
             .sink { _ in }
             .store(in: &subscriptions)
     }
 
     func getIsAssignmentEnhancementsEnabled() -> AnyPublisher<Bool, Error> {
         featureFlagsStore
-            .getEntities(keepObservingDatabaseChanges: true)
+            .entities()
             .map { $0.isFeatureFlagEnabled(.assignmentEnhancements) }
+            .setFailureType(to: Error.self)
             .eraseToAnyPublisher()
     }
 
     func getIsCommentLibraryEnabled() -> AnyPublisher<Bool, Error> {
         userSettingsStore
-            .getEntities()
+            .entities()
             .map { $0.first?.commentLibrarySuggestionsEnabled ?? false }
+            .setFailureType(to: Error.self)
             .eraseToAnyPublisher()
     }
 

@@ -47,6 +47,7 @@ public struct AllCoursesView: View, ScreenViewTrackable {
                 }
             }
             .refreshable(action: viewModel.refresh)
+            .notUpdatedLine(isShown: viewModel.isNotUpdated)
         }
         .background(Color.backgroundLightest.edgesIgnoringSafeArea(.all))
         .navigationTitle(String(localized: "Classes and Courses", bundle: .core), style: .global)

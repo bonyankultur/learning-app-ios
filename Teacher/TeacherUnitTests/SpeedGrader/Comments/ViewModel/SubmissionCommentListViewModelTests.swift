@@ -121,6 +121,28 @@ class SubmissionCommentListViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.state, .data)
     }
 
+    func test_isNotUpdated_whenTheQuestionFails_shouldKeepTheCommentsAndTheTypedText() {
+        let comments = PassthroughSubject<[SubmissionComment], Error>()
+        interactor.getCommentsResult = comments.eraseToAnyPublisher()
+        let testee = makeViewModel()
+        comments.send([SubmissionComment(context: databaseClient)])
+        testee.comment.send("some text")
+
+        // WHEN
+        interactor.isNotUpdated.send(true)
+        comments.send(completion: .failure(MockError()))
+        // THEN
+        XCTAssertEqual(testee.isNotUpdated, true)
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.cellViewModels.count, 1)
+        XCTAssertEqual(testee.comment.value, "some text")
+
+        // WHEN the next question works
+        interactor.isNotUpdated.send(false)
+        // THEN
+        XCTAssertEqual(testee.isNotUpdated, false)
+    }
+
     // MARK: - contextColor
 
     func test_contextColor() {

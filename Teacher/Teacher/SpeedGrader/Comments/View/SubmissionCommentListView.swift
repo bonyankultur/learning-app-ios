@@ -59,6 +59,8 @@ struct SubmissionCommentListView: View {
             }
             .background(Color.backgroundLightest)
             .scaleEffect(y: viewModel.state == .data ? -1 : 1)
+            // The comments stand in the page of the student, so the line has its place at their end, above the field.
+            if viewModel.isNotUpdated { NotUpdatedText() }
             sendingError
             commentInputView
         }

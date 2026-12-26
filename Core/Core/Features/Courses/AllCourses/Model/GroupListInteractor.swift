@@ -22,12 +22,18 @@ public protocol GroupListInteractor {
     // MARK: - Outputs
 
     func getGroups() -> AnyPublisher<[AllCoursesGroupItem], Error>
+    /// Why the last update failed. The saved groups stay all the same.
+    var error: AnyPublisher<Error?, Never> { get }
 
     // MARK: - Inputs
 
     func loadAsync()
     func refresh() -> AnyPublisher<Void, Never>
     func setFilter(_ filter: String) -> AnyPublisher<Void, Never>
+}
+
+public extension GroupListInteractor {
+    var error: AnyPublisher<Error?, Never> { Just<Error?>(nil).eraseToAnyPublisher() }
 }
 
 public class GroupListInteractorLive: GroupListInteractor {
@@ -38,6 +44,7 @@ public class GroupListInteractorLive: GroupListInteractor {
     // MARK: - Private properties
 
     private let groupListStore: ReactiveStore<GetAllCoursesGroupListUseCase>
+    private let savedGroups: SavedDataStore<GetAllCoursesGroupListUseCase>
     private let searchQuery = CurrentValueSubject<String, Error>("")
     private var subscriptions = Set<AnyCancellable>()
 
@@ -49,6 +56,7 @@ public class GroupListInteractorLive: GroupListInteractor {
         groupListStore = ReactiveStore(
             useCase: GetAllCoursesGroupListUseCase()
         )
+        savedGroups = SavedDataStore(groupListStore)
     }
 
     // MARK: - Outputs
@@ -59,8 +67,9 @@ public class GroupListInteractorLive: GroupListInteractor {
                 .setFailureType(to: Error.self)
                 .eraseToAnyPublisher()
         }
-        return groupListStore
-            .getEntities(keepObservingDatabaseChanges: true)
+        return savedGroups
+            .entities()
+            .setFailureType(to: Error.self)
             .filter(with: searchQuery)
             .map { groups in
                 groups
@@ -69,6 +78,8 @@ public class GroupListInteractorLive: GroupListInteractor {
             }
             .eraseToAnyPublisher()
     }
+
+    public var error: AnyPublisher<Error?, Never> { savedGroups.error }
 
     // MARK: - Inputs
 
@@ -86,7 +97,7 @@ public class GroupListInteractorLive: GroupListInteractor {
         guard shouldListGroups else {
             return Just(()).eraseToAnyPublisher()
         }
-        return groupListStore.forceRefresh()
+        return savedGroups.refresh()
     }
 
     public func setFilter(_ filter: String) -> AnyPublisher<Void, Never> {

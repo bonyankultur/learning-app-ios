@@ -94,6 +94,30 @@ class SubmissionCommentsInteractorTests: TeacherTestCase {
         subscription.cancel()
     }
 
+    func test_getComments_whenTheServerDoesNotAnswer_shouldGiveTheSavedOnes() {
+        mockComments(ids: ["c1"])
+        XCTAssertFirstValue(testee.getComments()) { comments in
+            XCTAssertEqual(comments.map(\.id), ["c1"])
+        }
+        let request = GetSubmissionComments(
+            context: .course(TestConstants.courseId),
+            assignmentID: TestConstants.assignmentId,
+            userID: TestConstants.submissionUserId
+        )
+        api.mock(request, error: URLError(.timedOut))
+        var isNotUpdated = false
+        var subscriptions = Set<AnyCancellable>()
+
+        // WHEN the page opens again
+        testee = makeInteractor()
+        var ids: [String] = []
+        testee.getIsNotUpdated().sink { isNotUpdated = $0 }.store(in: &subscriptions)
+        testee.getComments().sink { _ in } receiveValue: { ids = $0.map(\.id) }.store(in: &subscriptions)
+
+        // THEN
+        waitUntil(5, shouldFail: true) { isNotUpdated && ids == ["c1"] }
+    }
+
     private func mockComments(ids: [String]) {
         api.mock(
             GetSubmissionComments(

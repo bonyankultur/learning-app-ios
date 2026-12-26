@@ -18,6 +18,7 @@
 
 import Combine
 @testable import Core
+import TestsFoundation
 import XCTest
 
 class CourseListInteractorLiveTests: CoreTestCase {
@@ -92,6 +93,22 @@ class CourseListInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(list.active.map { $0.courseId }, ["4"])
         XCTAssertEqual(list.past.map { $0.courseId }, ["2"])
         XCTAssertEqual(list.future.map { $0.courseId }, ["3"])
+    }
+
+    func test_refresh_whenOneQuestionFails_shouldKeepAllCourses() {
+        var ids: [[String]] = []
+        var error: Error?
+        testee.getCourses()
+            .sink { _ in } receiveValue: { ids = [$0.active, $0.past, $0.future].map { $0.map(\.courseId) } }
+            .store(in: &subscriptions)
+        testee.error.sink { error = $0 }.store(in: &subscriptions)
+        waitUntil(5, shouldFail: true) { ids == [["1"], ["2"], ["3"]] }
+
+        api.mock(GetAllCoursesCourseListUseCase(enrollmentState: .completed), error: URLError(.timedOut))
+        testee.refresh().sink().store(in: &subscriptions)
+
+        waitUntil(5, shouldFail: true) { error != nil }
+        XCTAssertEqual(ids, [["1"], ["2"], ["3"]])
     }
 
     func test_getCourses_shouldHaveTheOrderOfTheFirstPage() {
