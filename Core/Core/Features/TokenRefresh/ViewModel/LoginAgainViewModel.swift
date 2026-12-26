@@ -242,8 +242,11 @@ class LoginAgainViewModel {
             let logoutButton = UIBarButtonItemWithCompletion(
                 // Without a login, the account leaves the phone.
                 title: logoutTitle(owner: owner),
-                actionHandler: { [unowned controller] in
-                    confirmLogout(from: controller) {
+                actionHandler: { [weak controller] in
+                    guard let controller else { return }
+                    confirmLogout(from: controller) { [weak controller] in
+                        // The question can come late, when the person has closed the login page already.
+                        guard let controller else { return }
                         router.dismiss(controller) {
                             promise(.failure(.canceledByUser))
                         }
