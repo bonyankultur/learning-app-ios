@@ -390,6 +390,7 @@ final class ComposeMessageViewModel: ObservableObject {
             context: $selectedContext.map { $0?.context }.eraseToAnyPublisher(),
             isNeeded: { context in !isAnswer && GuardianRule.includesGuardians(sender: app, context: context) },
             removedGuardianIDs: draftRecorder?.opened?.removedGuardianIDs ?? [:],
+            leftPupilIDs: Set(draftRecorder?.opened?.leftPupilIDs ?? []),
             scheduler: scheduler
         )
     }
@@ -1616,6 +1617,7 @@ final class ComposeMessageViewModel: ObservableObject {
             signature: insertedSignature,
             isIndividual: sendIndividual,
             removedGuardianIDs: families.removedGuardianIDs,
+            leftPupilIDs: families.leftPupilIDs.sorted(),
             attachments: files.attachments,
             attempts: openAttempts,
             deliveries: deliveries,

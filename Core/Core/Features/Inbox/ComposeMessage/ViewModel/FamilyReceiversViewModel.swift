@@ -50,7 +50,8 @@ final class FamilyReceiversViewModel: ObservableObject {
     /// By the ID of the pupil. The draft keeps it.
     private(set) var removedGuardianIDs: [String: [String]]
     /// Pupils whose own pill the teacher has taken out, until it is known if a chosen group still has them.
-    private var leftPupilIDs = Set<String>()
+    /// The draft keeps it.
+    private(set) var leftPupilIDs: Set<String>
 
     private var found: FamilyReceivers?
     /// Who has a pill of the own.
@@ -71,9 +72,11 @@ final class FamilyReceiversViewModel: ObservableObject {
         context: AnyPublisher<Context?, Never>,
         isNeeded: @escaping (Context?) -> Bool,
         removedGuardianIDs: [String: [String]] = [:],
+        leftPupilIDs: Set<String> = [],
         scheduler: AnySchedulerOf<DispatchQueue> = .main
     ) {
         self.removedGuardianIDs = removedGuardianIDs
+        self.leftPupilIDs = leftPupilIDs
 
         recipients.removeDuplicates()
             .combineLatest(context.removeDuplicates(), didTapRetry.prepend(()))
@@ -281,6 +284,8 @@ final class FamilyReceiversViewModel: ObservableObject {
     func remove(_ guardian: Recipient) {
         guard let pupilID = openedFamily?.pupil.ids.first else { return }
         removedGuardianIDs[pupilID, default: []] += guardian.ids
+        // A new choice for a pupil who has come back.
+        leftPupilIDs.remove(pupilID)
         guardianToConfirm = nil
         update()
     }

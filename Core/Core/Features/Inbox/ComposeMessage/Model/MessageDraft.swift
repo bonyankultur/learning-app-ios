@@ -91,6 +91,9 @@ struct MessageDraft: Codable {
     var isIndividual: Bool
     /// The guardians that the teacher has taken away, by the ID of the pupil.
     var removedGuardianIDs: [String: [String]]?
+    /// The pupils of these whom the teacher has taken out, as long as it is not known if a chosen group has them. An older draft has no such
+    /// list.
+    var leftPupilIDs: [String]?
     var attachments: [Attachment]
     /// Those without an answer. The last one belongs to `sentContent`, and the others can have an older text.
     var attempts: [SendAttempt]
