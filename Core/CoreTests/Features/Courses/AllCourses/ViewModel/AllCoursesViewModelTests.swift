@@ -65,6 +65,41 @@ class AllCoursesViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.state, .data(sections))
     }
 
+    func test_state_whenAnUpdateFails_shouldKeepTheSectionsWithTheLine() {
+        let sections = AllCoursesSections(groups: [.make(id: "42")])
+        mockInteractor.sections.send(sections)
+
+        // WHEN
+        mockInteractor.errorSubject.send(URLError(.timedOut))
+        // THEN
+        XCTAssertEqual(testee.state, .data(sections))
+        XCTAssertEqual(testee.isNotUpdated, true)
+
+        // WHEN a search finds nothing
+        testee.filter.send("some filter")
+        mockInteractor.sections.send(AllCoursesSections())
+        // THEN
+        XCTAssertEqual(testee.state, .data(AllCoursesSections()))
+
+        // WHEN the server answers again
+        mockInteractor.sections.send(sections)
+        mockInteractor.errorSubject.send(nil)
+        // THEN
+        XCTAssertEqual(testee.state, .data(sections))
+        XCTAssertEqual(testee.isNotUpdated, false)
+    }
+
+    func test_state_whenTheFirstLoadFailsAndNothingIsSaved_shouldBeError() {
+        mockInteractor.errorSubject.send(URLError(.timedOut))
+        XCTAssertEqual(testee.state, .loading)
+
+        mockInteractor.sections.send(AllCoursesSections())
+
+        XCTAssertEqual(testee.state, .error)
+        XCTAssertEqual(testee.loadFailure, .noNetwork)
+        XCTAssertEqual(testee.isNotUpdated, false)
+    }
+
     func testDataState() {
         let data = AllCoursesSections(
             courses: .init(future: [.make(courseId: "future", enrollmentState: "future")]),
@@ -104,6 +139,8 @@ class AllCoursesInteractorMock: AllCoursesInteractor {
     private(set) var filter = ""
 
     var sections = PassthroughSubject<Core.AllCoursesSections, Error>()
+    let errorSubject = CurrentValueSubject<Error?, Never>(nil)
+    var error: AnyPublisher<Error?, Never> { errorSubject.eraseToAnyPublisher() }
 
     // MARK: - Inputs
 

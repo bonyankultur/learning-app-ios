@@ -31,6 +31,7 @@ class SubmissionCommentListViewModel: ObservableObject {
     @Published private(set) var cellViewModels: [SubmissionCommentListCellViewModel] = []
     @Published private(set) var isCommentLibraryEnabled: Bool = false
     @Published private(set) var unsentComments: [UnsentComment] = []
+    @Published private(set) var isNotUpdated = false
 
     // comment currently entered in comment input view
     let comment: CurrentValueSubject<String, Never>
@@ -123,8 +124,8 @@ class SubmissionCommentListViewModel: ObservableObject {
         .receive(on: scheduler)
         .sinkFailureOrValue(
             receiveFailure: { [weak self] _ in
-                self?.state = .error
-                self?.cellViewModels = []
+                guard let self, cellViewModels.isEmpty else { return }
+                state = .error
             },
             receiveValue: { [weak self] models in
                 self?.state = models.isEmpty ? .empty : .data
@@ -132,6 +133,10 @@ class SubmissionCommentListViewModel: ObservableObject {
             }
         )
         .store(in: &subscriptions)
+
+        interactor.getIsNotUpdated()
+            .receive(on: scheduler)
+            .assign(to: &$isNotUpdated)
 
         interactor.getUnsentComments()
             .receive(on: scheduler)

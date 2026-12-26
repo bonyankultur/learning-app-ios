@@ -30,6 +30,7 @@ public class AllCoursesViewModel: ObservableObject {
     // MARK: - Outputs
 
     @Published public private(set) var state: ViewState = .loading
+    @Published private(set) var isNotUpdated = false
     /// What the page says in the state `error`.
     private(set) var loadFailure = LoadFailure.serverFault
 
@@ -42,9 +43,10 @@ public class AllCoursesViewModel: ObservableObject {
     private var interactor: AllCoursesInteractor
     private let makeInteractor: (() -> AllCoursesInteractor)?
     private var subscriptions = Set<AnyCancellable>()
+    private var sectionsSubscription: AnyCancellable?
 
     /// - parameters:
-    ///   - makeInteractor: The interactor gives nothing more after an error, so a new try needs a new one, which loads at once.
+    ///   - makeInteractor: For the button of the error page. A new interactor loads at once, and the page starts again with its ring.
     public init(_ interactor: AllCoursesInteractor, makeInteractor: (() -> AllCoursesInteractor)? = nil) {
         self.interactor = interactor
         self.makeInteractor = makeInteractor
@@ -63,20 +65,37 @@ public class AllCoursesViewModel: ObservableObject {
     }
 
     private func showSections() {
-        interactor
+        // After "Retry" only the new interactor speaks.
+        sectionsSubscription = interactor
             .sections
-            .map { [filter] in
-                if filter.value.isEmpty {
-                    return $0.isEmpty ? ViewState.empty : ViewState.data($0)
-                } else {
-                    return ViewState.data($0)
-                }
-            }
-            .catch { [weak self] error in
-                self?.loadFailure = LoadFailure(error)
-                return Just(ViewState.error)
-            }
-            .assign(to: &$state)
+            .combineLatest(interactor.error.setFailureType(to: Error.self))
+            .sinkFailureOrValue(
+                receiveFailure: { [weak self] error in self?.showOnlyError(error) },
+                receiveValue: { [weak self] sections, error in self?.show(sections, error: error) }
+            )
+    }
+
+    private func show(_ sections: AllCoursesSections, error: Error?) {
+        if let error { loadFailure = LoadFailure(error) }
+        // With a search, an empty list only says that nothing fits. But if there was no list before, nobody knows that after an error.
+        let hasNothing = sections.isEmpty && (filter.value.isEmpty || (error != nil && !isListShown))
+        isNotUpdated = error != nil && !hasNothing
+        if hasNothing {
+            state = error == nil ? .empty : .error
+        } else {
+            state = .data(sections)
+        }
+    }
+
+    private func showOnlyError(_ error: Error) {
+        loadFailure = LoadFailure(error)
+        isNotUpdated = isListShown
+        if !isListShown { state = .error }
+    }
+
+    private var isListShown: Bool {
+        guard case .data = state else { return false }
+        return true
     }
 
     func retryAfterError() {

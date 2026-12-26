@@ -41,6 +41,13 @@ final class SubmissionCommentsInteractorMock: SubmissionCommentsInteractor {
         return getCommentsResult ?? Publishers.typedJust([])
     }
 
+    // MARK: - getIsNotUpdated
+
+    let isNotUpdated = CurrentValueSubject<Bool, Never>(false)
+    func getIsNotUpdated() -> AnyPublisher<Bool, Never> {
+        isNotUpdated.eraseToAnyPublisher()
+    }
+
     // MARK: - getIsAssignmentEnhancementsEnabled
 
     var getIsAssignmentEnhancementsEnabledCallsCount: Int = 0

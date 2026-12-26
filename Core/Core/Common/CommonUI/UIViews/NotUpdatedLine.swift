@@ -97,18 +97,26 @@ extension View {
     ///   - isShown: See `Store.notUpdatedPublisher`.
     public func notUpdatedLine(isShown: Bool) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
-            if isShown {
-                Text("Could not update.", bundle: .core)
-                    .font(.regular14)
-                    .foregroundStyle(Color.textDark)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
-                    .background(Color.backgroundLightest, ignoresSafeAreaEdges: [])
-                    .accessibilityIdentifier("NotUpdatedLine")
-            }
+            if isShown { NotUpdatedText() }
         }
+    }
+}
+
+/// The line itself, for a page where it stands between two parts.
+public struct NotUpdatedText: View {
+
+    public init() {}
+
+    public var body: some View {
+        Text("Could not update.", bundle: .core)
+            .font(.regular14)
+            .foregroundStyle(Color.textDark)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background(Color.backgroundLightest, ignoresSafeAreaEdges: [])
+            .accessibilityIdentifier("NotUpdatedLine")
     }
 }
 
