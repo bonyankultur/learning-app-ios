@@ -511,8 +511,11 @@ extension AssignmentListScreenViewModel {
 
     func retryAfterError() {
         state = .loading
-        guard let assignmentGroups else { return gradingPeriods.refresh(force: true) }
-        assignmentGroups.refresh(force: true)
+        if let assignmentGroups {
+            assignmentGroups.refresh(force: true)
+        } else {
+            gradingPeriods.refresh(force: true)
+        }
     }
 
     public func refresh(completion: @escaping () -> Void) {
