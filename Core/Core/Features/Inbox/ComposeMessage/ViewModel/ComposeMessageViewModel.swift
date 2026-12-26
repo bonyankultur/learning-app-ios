@@ -577,7 +577,7 @@ final class ComposeMessageViewModel: ObservableObject {
     func courseDidSelect(selectedContext: RecipientContext?, viewController: WeakViewController) {
         self.selectedContext = selectedContext
         selectedRecipients.value.removeAll()
-        families.forgetRemovals(exceptFor: [])
+        families.receiverDidLeave(leaving: [])
 
         if let context = selectedContext?.context, autoTeacherSelect {
             selectedRecipients.send([.init(id: "\(context.canvasContextID)_teachers", name: String(localized: "Teachers", bundle: .core), avatarURL: nil)])
@@ -722,7 +722,7 @@ final class ComposeMessageViewModel: ObservableObject {
                 // The groups have a list of their own.
                 if recipient.groupID == nil { allRecipients.value.append(recipient) }
                 selectedRecipients.value.removeAll { $0 == recipient }
-                families.forgetRemovals(exceptFor: selectedRecipients.value)
+                families.receiverDidLeave(leaving: selectedRecipients.value)
                 UIAccessibility.announce(String(localized: "Removed successfully", bundle: .core))
             }
             .store(in: &subscriptions)
