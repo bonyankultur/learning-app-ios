@@ -40,7 +40,13 @@ struct ReceiverList: Equatable {
     /// Without a login and without a guardian.
     let unreached: [Person]
     let pupils: [Person]
-    /// For example the teachers, if the receiver is everybody in the course.
+
+    // If the receiver is everybody in the course:
+
+    let teachers: [Person]
+    /// Their child does not get the message, or the school does not know it.
+    let otherGuardians: [Person]
+    /// The app does not know the role of these.
     let others: [Person]
 
     /// - parameters:
@@ -54,16 +60,19 @@ struct ReceiverList: Equatable {
         }
 
         var pupils: [Person] = []
-        var names: [String: String] = [:]
+        var teachers: [String: String] = [:]
+        var guardians: [String: String] = [:]
+        var others: [String: String] = [:]
         for target in targets {
-            guard let people = target.isFamily ? target.guardians : target.colleagues else { return nil }
-            for person in people + (target.colleagues ?? []) {
-                person.ids.first.map { names[$0] = person.displayName }
-            }
+            target.teachers?.forEach { teachers[$0.ids.first ?? ""] = $0.displayName }
+            target.guardians?.forEach { guardians[$0.ids.first ?? ""] = $0.displayName }
+            if let other = target.other { others[other.ids.first ?? ""] = other.displayName }
             guard target.isFamily, let pupilID = target.receiverIDs.first else { continue }
-            names[pupilID] = target.name
+            guard let familyGuardians = target.guardians else { return nil }
+            // One of the pupils can belong to another receiver.
+            others[pupilID] = target.name
             if isMember(pupilID, target.groupIDs ?? []) {
-                pupils.append(Person(id: pupilID, name: target.name, guardians: people, hasLogin: target.hasLogin))
+                pupils.append(Person(id: pupilID, name: target.name, guardians: familyGuardians, hasLogin: target.hasLogin))
             }
         }
 
@@ -75,28 +84,50 @@ struct ReceiverList: Equatable {
         case let recipient? where recipient.groupID != nil: Set<String>()
         case let recipient?: receiverIDs.intersection(recipient.ids)
         }
-        let others = otherIDs.compactMap { id in names[id].map { Person(id: id, name: $0) } }
-        guard others.count == otherIDs.count else { return nil }
+        // The same person can be a teacher here and the guardian of a pupil.
+        let teacherIDs = otherIDs.intersection(teachers.keys)
+        let guardianIDs = otherIDs.subtracting(teacherIDs).intersection(guardians.keys)
+        let restIDs = otherIDs.subtracting(teacherIDs).subtracting(guardianIDs)
+        guard restIDs.isSubset(of: others.keys) else { return nil }
+        let people = { (ids: Set<String>, names: [String: String]) in ids.map { Person(id: $0, name: names[$0] ?? "") }.sortedByName() }
 
         self.pupils = pupils.sortedByName()
-        self.others = others.sortedByName()
+        self.teachers = people(teacherIDs, teachers)
+        otherGuardians = people(guardianIDs, guardians)
+        self.others = people(restIDs, others)
         self.unreached = unreached
             .filter { isMember($0.family.pupil.ids.first ?? "", $0.groupIDs) }
             .map { Person(id: $0.family.pupil.ids.first ?? "", name: $0.family.pupil.displayName, hasLogin: false) }
             .sortedByName()
     }
 
+    var isEmpty: Bool {
+        [unreached, pupils, teachers, otherGuardians, others].allSatisfy(\.isEmpty)
+    }
+
     /// A guardian of two pupils counts once.
     var countText: String {
-        if pupils.isEmpty, unreached.isEmpty, !others.isEmpty { return String(localized: "\(others.count) People", bundle: .core) }
-
-        let guardianCount = Set(pupils.flatMap(\.guardians).flatMap(\.ids)).count
-        var parts = [pupils.count == 1 ? String(localized: "1 student", bundle: .core) : String(localized: "\(pupils.count) students", bundle: .core)]
-        if guardianCount == 1 {
-            parts.append(String(localized: "1 guardian", bundle: .core))
-        } else if guardianCount > 1 {
-            parts.append(String(localized: "\(guardianCount) guardians", bundle: .core))
+        let guardianCount = Set(pupils.flatMap(\.guardians).flatMap(\.ids)).count + otherGuardians.count
+        var parts: [String] = []
+        switch pupils.count {
+        // Else the line would not say that nobody gets it.
+        case 0 where !unreached.isEmpty || guardianCount + teachers.count + others.count == 0:
+            parts.append(String(localized: "\(0) students", bundle: .core))
+        case 0: break
+        case 1: parts.append(String(localized: "1 student", bundle: .core))
+        default: parts.append(String(localized: "\(pupils.count) students", bundle: .core))
         }
+        switch guardianCount {
+        case 0: break
+        case 1: parts.append(String(localized: "1 guardian", bundle: .core))
+        default: parts.append(String(localized: "\(guardianCount) guardians", bundle: .core))
+        }
+        switch teachers.count {
+        case 0: break
+        case 1: parts.append(String(localized: "1 teacher", bundle: .core))
+        default: parts.append(String(localized: "\(teachers.count) teachers", bundle: .core))
+        }
+        if parts.isEmpty { return String(localized: "\(others.count) People", bundle: .core) }
         if !others.isEmpty { parts.append(String(localized: "\(others.count) more", bundle: .core)) }
         return parts.joined(separator: " + ")
     }

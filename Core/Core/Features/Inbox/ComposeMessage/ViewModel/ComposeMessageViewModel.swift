@@ -118,7 +118,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     func openList(of recipient: Recipient?) {
         // After the send the page closes, and a list over it would hold it back.
-        guard !looksSending else { return }
+        guard !looksSending, list(of: recipient) != nil else { return }
         openedList = OpenedList(recipient: recipient)
         // Somebody can have come or gone since.
         if !hasFixedReceivers { families.readAgain() }
@@ -1341,7 +1341,10 @@ final class ComposeMessageViewModel: ObservableObject {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
 
         var attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
-        if families.targets.count == 1 { attempt.target = families.targets.first }
+        // On a locked page the group can be another one now than in this message.
+        if families.targets.count == 1, let target = families.targets.first, Set(target.receiverIDs) == Set(parameters.recipientIDs) {
+            attempt.target = target
+        }
         let earlier = (attempts: openAttempts, sentContent: sentContent, lastSentAt: lastSentAt, isKnownMissing: isKnownMissing)
         lastSentAt = attempt.startedAt
         isKnownMissing = nil
@@ -1353,6 +1356,8 @@ final class ComposeMessageViewModel: ObservableObject {
         if let index = openAttempts.firstIndex(where: { $0.isSame(as: whole, isAnswer: attempt.isAnswer) }) {
             var known = openAttempts.remove(at: index)
             known.countOneMore()
+            // The same people can be behind another receiver now, for example a group.
+            if let target = attempt.target { known.target = target }
             openAttempts.append(known)
         } else if !isRest {
             openAttempts.append(attempt)

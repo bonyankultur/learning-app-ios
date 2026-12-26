@@ -172,7 +172,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     }
 
     /// Then the line has only their number, and the list has the names.
-    var hasManyUnreached: Bool { unreached.count > 2 }
+    var hasManyUnreached: Bool { unreached.count > 2 && list(of: nil) != nil }
 
     /// - parameters:
     ///   - recipient: Nil for all of them.

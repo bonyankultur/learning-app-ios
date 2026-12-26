@@ -322,12 +322,14 @@ final class FamilyInteractorTests: CoreTestCase {
             GetCoursePeopleRequest(course: testData.course, role: .teachers),
             value: [APICoursePerson(id: "9", name: "teacher 9", login_id: nil, integration_id: nil)]
         )
-        let everybody = Recipient(ids: ["1", "9"], name: "everybody", avatarURL: nil)
+        SearchRecipient.save(.make(id: "8", common_courses: ["42": ["ObserverEnrollment"]]), filter: "", in: databaseClient)
+        let everybody = Recipient(ids: ["1", "9", "8"], name: "everybody", avatarURL: nil)
 
         XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: [everybody], in: testData.course)) { receivers in
             let list = ReceiverList(of: everybody, in: receivers.targets)
             XCTAssertEqual(list?.pupils.map(\.name), ["pupil 1"])
-            XCTAssertEqual(list?.others.map(\.name), ["teacher 9"])
+            XCTAssertEqual(list?.teachers.map(\.name), ["teacher 9"])
+            XCTAssertEqual(list?.otherGuardians.map(\.id), ["8"])
         }
     }
 

@@ -1054,6 +1054,44 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.list(of: testee.recipients[0])?.pupils.map(\.id), ["2"])
     }
 
+    func test_list_whenThePupilWasChosenAloneBefore_shouldHaveThemInTheGroupToo() {
+        addTeardownBlock { Clock.reset() }
+        openPageOfTeacherWithAGroup(of: ["2"])
+        let group = testee.recipients[0]
+        familyInteractor.receivers?.pupilIDsByGroup = [:]
+        testee.selectedRecipients.send([Recipient(id: "2", name: "name 2", avatarURL: nil)])
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        Clock.mockNow(Date().addingTimeInterval(601))
+
+        // WHEN the same message goes to a group with only this pupil
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["2"])
+        testee.selectedRecipients.send([group])
+        interactor.outcomes = [.notSent]
+        testee.didTapSend.accept(WeakViewController())
+        interactor.answer(URLError(.timedOut))
+        leaveTheApp()
+        Clock.mockNow(Date().addingTimeInterval(1300))
+        openWaitingDraft()
+
+        // THEN
+        XCTAssertEqual(testee.isMaybeSent, true)
+        XCTAssertEqual(testee.pillDetail(for: group), "1 student")
+    }
+
+    func test_unreachedDidTap_whenANameIsMissing_shouldNotOpenAnEmptyPage() {
+        openPageOfTeacherWithAGroup(of: ["2", "3", "4"], unreached: ["2", "3", "4"])
+
+        familyInteractor.receivers?.others = [Recipient(ids: ["7", "8"], name: "everybody", avatarURL: nil)]
+        testee.families.retry()
+        testee.unreachedDidTap()
+
+        // The group has its own list, but nobody knows all receivers
+        XCTAssertEqual(testee.families.hasManyUnreached, false)
+        XCTAssertEqual(testee.families.unreachableText?.contains("name 2"), true)
+        XCTAssertNil(testee.list(of: nil))
+    }
+
     func test_unreachedDidTap_shouldOpenTheListThatHasAllOfThem() {
         openPageOfTeacherWithAGroup(of: ["2", "3", "4", "5"], unreached: ["3", "4", "5"])
 
