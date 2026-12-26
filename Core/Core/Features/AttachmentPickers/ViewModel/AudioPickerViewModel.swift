@@ -60,6 +60,7 @@ class AudioPickerViewModel: NSObject, ObservableObject {
     private let router: Router
     private var subscriptions = Set<AnyCancellable>()
     private var onSelect: (URL) -> Void
+    private var unsentRecording: UnsentRecording?
 
     public init(router: Router, interactor: AudioPickerInteractor, onSelect: @escaping (URL) -> Void = { _ in }) {
         self.router = router
@@ -179,6 +180,7 @@ class AudioPickerViewModel: NSObject, ObservableObject {
     private func setupControlBindings() {
         cancelButtonDidTap
             .sink { [weak self] viewController in
+                self?.unsentRecording = nil
                 self?.interactor.cancel()
                 self?.router.dismiss(viewController)
             }
@@ -186,6 +188,7 @@ class AudioPickerViewModel: NSObject, ObservableObject {
 
         useAudioButtonDidTap
             .sink { [weak self] _ in
+                self?.unsentRecording = nil
                 if let url = self?.interactor.url {
                     self?.onSelect(url)
                 }
@@ -194,6 +197,7 @@ class AudioPickerViewModel: NSObject, ObservableObject {
 
         retakeButtonDidTap
             .sink { [weak self] _ in
+                self?.unsentRecording = nil
                 self?.interactor.retakeAudio()
                 self?.isReplay = false
                 self?.isLimitReached = false
@@ -205,6 +209,12 @@ class AudioPickerViewModel: NSObject, ObservableObject {
     private func setupRecordBindings(interactor: AudioPickerInteractor) {
         recordAudioButtonDidTap
             .sink { [weak self] _ in
+                // This recorder is always a page of its own, and the person has just touched it.
+                let page = AppEnvironment.shared.window?.rootViewController?.topMostViewController()
+                self?.unsentRecording = .init(page: page) { [weak self] in
+                    self?.interactor.cancel()
+                    self?.unsentRecording = nil
+                }
                 self?.interactor.startRecording()
                 self?.isRecording = true
             }

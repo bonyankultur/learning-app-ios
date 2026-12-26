@@ -158,6 +158,8 @@ const editor = window.editor = {
             let mediaID = mediaEmbed.id.replace('media_object_', '')
             mediaEmbed.outerHTML = `<img src='${videoPreviewURL}' alt="" data-media_comment_id="${mediaID}" />`
         }
+        // The app must know at once that there is a text, and not only when the person touches it.
+        editor.postState()
     },
 
     insertHTML (html) {

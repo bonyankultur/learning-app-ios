@@ -138,7 +138,17 @@ class SubmissionCommentsViewControllerTests: StudentTestCase {
         waitUntil(5, shouldFail: true) { newPage.addCommentTextView.text == "some text" }
         XCTAssertEqual(draft.text, "some text")
 
+        // WHEN the person has typed the next one before the refusal
+        newPage.addCommentTextView.text = "some other text"
+        newPage.textViewDidChange(newPage.addCommentTextView)
+        newPage.giveBack("some text")
+        // THEN
+        XCTAssertEqual(newPage.addCommentTextView.text, "some text\n\nsome other text")
+        XCTAssertEqual(draft.text, "some text\n\nsome other text")
+
         // WHEN it arrives
+        newPage.addCommentTextView.text = "some text"
+        newPage.textViewDidChange(newPage.addCommentTextView)
         api.mock(request, value: .make(submission_comments: [.make(comment: "some text")]))
         newPage.addCommentButtonPressed(newPage.addCommentButton)
         // THEN

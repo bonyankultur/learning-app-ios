@@ -133,7 +133,7 @@ struct SubmissionCommentListView: View {
         viewModel.comment.value = ""
         viewModel.sendTextComment(text) { result in
             if result.isFailure {
-                viewModel.comment.value = text
+                viewModel.comment.value = CommentDraft.text(text, before: viewModel.comment.value)
             }
             handleSendCommentResult(result)
         }

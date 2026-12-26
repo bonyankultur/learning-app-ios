@@ -33,6 +33,7 @@ class TextSubmissionViewControllerTests: CoreTestCase {
     class MockEditor: RichContentEditorViewController {
         var currentHTML = "<b>submission</b>"
         var openedHTML: String?
+        var loadAgainCount = 0
 
         override func getHTML(_ callback: @escaping (String) -> Void) {
             callback(currentHTML)
@@ -40,6 +41,15 @@ class TextSubmissionViewControllerTests: CoreTestCase {
 
         override func setHTML(_ html: String) {
             openedHTML = html
+        }
+
+        override func loadAgain() {
+            loadAgainCount += 1
+        }
+
+        /// As the web page says it after a change.
+        func say(isEmpty: Bool) {
+            updateState(["isEmpty": isEmpty, "isUploading": false])
         }
     }
 
@@ -128,11 +138,23 @@ class TextSubmissionViewControllerTests: CoreTestCase {
         controller.viewWillDisappear(false)
         XCTAssertEqual(draft, "<b>submission</b>")
 
-        editor.currentHTML = "<br>"
-        controller.rce(editor, canSubmit: false)
+        editor.currentHTML = ""
+        editor.say(isEmpty: true)
         controller.viewWillDisappear(false)
 
         XCTAssertEqual(draft, nil)
+    }
+
+    func test_draft_whenTheEditorLoadsAgain_shouldStay() {
+        editor.say(isEmpty: false)
+        controller.viewWillDisappear(false)
+        XCTAssertEqual(draft, "<b>submission</b>")
+
+        // It has not said anything about the text yet
+        editor.updateState(nil)
+        controller.viewWillDisappear(false)
+
+        XCTAssertEqual(draft, "<b>submission</b>")
     }
 
     func test_draft_whenEditorDoesNotAnswer_shouldStay() {
@@ -163,6 +185,22 @@ class TextSubmissionViewControllerTests: CoreTestCase {
         XCTAssertEqual(draft, nil)
     }
 
+    func test_submit_whenTheEditorDoesNotAnswer_shouldSendNothingAndKeepTheDraft() throws {
+        editor.say(isEmpty: false)
+        controller.viewWillDisappear(false)
+        api.mock(request, value: .make())
+
+        editor.currentHTML = ""
+        controller.submit()
+
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.title, "The text was not submitted")
+        XCTAssertEqual(alert.message, "Check the text and try again.")
+        XCTAssertEqual(editor.loadAgainCount, 1)
+        XCTAssertEqual(draft, "<b>submission</b>")
+        XCTAssertNil(router.dismissed)
+    }
+
     func test_draft_whenPersonHasLoggedOut_shouldNotComeBack() {
         controller.rce(editor, canSubmit: true)
 
@@ -180,6 +218,30 @@ class TextSubmissionViewControllerTests: CoreTestCase {
 
         XCTAssertNil(router.presented)
         XCTAssertEqual(router.dismissed, controller)
+    }
+
+    func test_cancel_whenTheEditorHasSaidNothingYet_shouldCloseAndKeepTheDraft() {
+        editor.say(isEmpty: false)
+        controller.viewWillDisappear(false)
+        openPage()
+
+        // WHEN it still loads
+        controller.cancel()
+        // THEN
+        XCTAssertEqual(router.dismissed, controller)
+        XCTAssertEqual(draft, "<b>submission</b>")
+
+        // WHEN it has loaded, but not said anything about the text
+        editor.updateState(nil)
+        controller.cancel()
+        // THEN
+        XCTAssertEqual(draft, "<b>submission</b>")
+
+        // WHEN the person has taken the text away
+        editor.say(isEmpty: true)
+        controller.cancel()
+        // THEN
+        XCTAssertEqual(draft, nil)
     }
 
     func test_cancel_whenThereIsText_shouldAsk() throws {

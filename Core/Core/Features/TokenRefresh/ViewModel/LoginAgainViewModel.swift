@@ -24,13 +24,13 @@ class LoginAgainViewModel {
     /// - parameters:
     ///   - canChangeUser: The phone has the account of another person too. Without a way to it, that person would stand before a login that
     ///     only the owner knows.
-    ///   - canLoseSomething: The page under the question can hold a text or a recording that it does not keep. It closes when the user changes.
+    ///   - loss: What the pages under the question do not keep. They close when the user changes.
     func askUserToLogin(
         host: String,
         owner: String,
         wrongPerson: String?,
         canChangeUser: Bool,
-        canLoseSomething: Bool,
+        loss: UnsentPages.Loss,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
@@ -41,7 +41,7 @@ class LoginAgainViewModel {
                     owner: owner,
                     wrongPerson: wrongPerson,
                     canChangeUser: canChangeUser,
-                    canLoseSomething: canLoseSomething,
+                    loss: loss,
                     rootViewController: rootViewController,
                     router: router
                 )
@@ -56,7 +56,7 @@ class LoginAgainViewModel {
                     owner: owner,
                     wrongPerson: wrongPerson,
                     canChangeUser: canChangeUser,
-                    canLoseSomething: canLoseSomething,
+                    loss: loss,
                     rootViewController: rootViewController,
                     router: router
                 )
@@ -73,7 +73,7 @@ class LoginAgainViewModel {
         owner: String,
         wrongPerson: String?,
         canChangeUser: Bool = false,
-        canLoseSomething: Bool = false,
+        loss: UnsentPages.Loss = .nothing,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<Void, LoginAgainInteractor.LoginError> {
@@ -92,8 +92,8 @@ class LoginAgainViewModel {
                 alert.preferredAction = logIn
                 if canChangeUser {
                     alert.addAction(AlertAction(String(localized: "Change User", bundle: .core), style: .default) { _ in
-                        guard canLoseSomething else { return promise(.failure(.changedUser)) }
-                        confirmChangeOfUser(from: rootViewController, router: router, cancel: ask) { promise(.failure(.changedUser)) }
+                        guard loss != .nothing else { return promise(.failure(.changedUser)) }
+                        confirmChangeOfUser(losing: loss, from: rootViewController, router: router, cancel: ask) { promise(.failure(.changedUser)) }
                     })
                 }
                 if let wrongPerson {
@@ -110,18 +110,23 @@ class LoginAgainViewModel {
     }
 
     private static func confirmChangeOfUser(
+        losing loss: UnsentPages.Loss,
         from controller: UIViewController,
         router: Router,
         cancel: @escaping () -> Void,
         change: @escaping () -> Void
     ) {
+        let isRecording = loss == .recording
         let alert = UIAlertController(
             title: nil,
-            message: String(localized: "Anything that you have not sent or saved is lost.", bundle: .core),
+            message: isRecording
+                ? String(localized: "The recording is not saved. Do you want to change user anyway?", bundle: .core)
+                : String(localized: "Anything that you have not sent or saved is lost.", bundle: .core),
             preferredStyle: .alert
         )
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel) { _ in cancel() })
-        alert.addAction(AlertAction(String(localized: "Change User", bundle: .core), style: .default) { _ in change() })
+        let title = isRecording ? String(localized: "Change Anyway", bundle: .core) : String(localized: "Change User", bundle: .core)
+        alert.addAction(AlertAction(title, style: .default) { _ in change() })
         router.show(alert, from: controller)
     }
 

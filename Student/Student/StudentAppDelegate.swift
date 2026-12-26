@@ -625,6 +625,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         let change = { [weak self] in
             guard let self, let window else { return }
             openAfterLogin = (session, open)
+            UnsentPages.willCloseForAnotherUser(env: environment)
             ParentExperience.removeReminders(of: environment.sessionOnScreen, whenChangingTo: session)
             if let shown = environment.sessionOnScreen, shown.isChildView, shown.original() == session {
                 // A notice of the parent opens as the parent, and the child's view is closed for good.
@@ -639,13 +640,16 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         if window?.rootViewController is LoginNavigationController { return change() }
 
         environment.performAfterStartup { [weak self] in
-            // A page on top can hold a text or a recording that is not sent yet.
-            guard let self, window?.rootViewController?.presentedViewController != nil else { return change() }
+            let loss = UnsentPages.loss()
+            guard let self, window?.rootViewController?.presentedViewController != nil || loss != .nothing else { return change() }
+            let message = switch loss {
+            case .nothing: String(localized: "Do you want to change to \(session.userName)?", bundle: .core)
+            case .recording: String(localized: "Do you want to change to \(session.userName)? The recording is not saved.", bundle: .core)
+            case .unknown: String(localized: "Do you want to change to \(session.userName)? Anything that you have not sent or saved is lost.", bundle: .core)
+            }
             let alert = UIAlertController(
                 title: String(localized: "This notice belongs to another account", bundle: .core),
-                message: UnsentPages.canLoseSomething()
-                    ? String(localized: "Do you want to change to \(session.userName)? Anything that you have not sent or saved is lost.", bundle: .core)
-                    : String(localized: "Do you want to change to \(session.userName)?", bundle: .core),
+                message: message,
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: String(localized: "Cancel", bundle: .core), style: .cancel))
@@ -744,7 +748,10 @@ extension StudentAppDelegate {
 extension StudentAppDelegate: LoginDelegate {
     func changeUser() {
         // The question to log in again can stand over an open page. It closes while its own account is still there.
-        if window?.isShowingLoginStartViewController == false { window?.rootViewController?.dismiss(animated: false) }
+        if window?.isShowingLoginStartViewController == false {
+            UnsentPages.willCloseForAnotherUser(env: environment)
+            window?.rootViewController?.dismiss(animated: false)
+        }
         LoginSession.startsWithStartPage = true
         ParentExperience.removeReminders(of: environment.sessionOnScreen)
         // Nobody stays open behind the start page. The login is still saved, but a child's view is not a login.

@@ -53,6 +53,8 @@ public class RichContentEditorViewController: UIViewController {
     }
 
     var selection: CGRect = .zero
+    /// True only if the web page of the editor has said that it holds nothing. Before it has loaded, it has said nothing at all.
+    private(set) var isKnownEmpty = false
     public var context = Context.currentUser
     public var uploadContext = FileUploadContext.myFiles
     private var focusObserver: AnyCancellable?
@@ -188,6 +190,12 @@ public class RichContentEditorViewController: UIViewController {
         self.html = html
     }
 
+    /// If the system has ended the web page of the editor, nothing else loads it again.
+    func loadAgain() {
+        loadHTML()
+    }
+
+    /// The text is empty too if the web page does not answer.
     public func getHTML(_ callback: @escaping (String) -> Void) {
         webView.evaluateJavaScript("editor.getHTML()") { (value, _) in
             callback(value as? String ?? "")
@@ -199,6 +207,7 @@ public class RichContentEditorViewController: UIViewController {
         toolbar.updateState(state)
         let isEmpty = state?["isEmpty"] as? Bool ?? true
         let isUploading = state?["isUploading"] as? Bool ?? false
+        isKnownEmpty = state != nil && isEmpty && !isUploading
         delegate?.rce(self, canSubmit: !isEmpty && !isUploading)
         delegate?.rce(self, isUploading: isUploading)
     }

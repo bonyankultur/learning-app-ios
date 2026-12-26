@@ -498,6 +498,11 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     }
 }
 
+extension FilePickerViewController: KeepsUnsentWork {
+    /// Nothing is lost before a file is chosen, so a recording on top of this page can have its own warning.
+    var keepsUnsentWork: Bool { files.isEmpty }
+}
+
 extension FilePickerViewController: AudioRecorderDelegate {
     public func cancel(_ controller: AudioRecorderViewController) {
         controller.dismiss(animated: true, completion: nil)

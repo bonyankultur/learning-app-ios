@@ -22,20 +22,47 @@ import UIKit
 protocol KeepsUnsentWork: UIViewController {
     /// False while something is not saved, for example because the phone is full.
     var keepsUnsentWork: Bool { get }
+    /// The page closes because the user changes, and not with a button of its own.
+    func willCloseForAnotherUser()
+}
+
+extension KeepsUnsentWork {
+    func willCloseForAnotherUser() {}
 }
 
 /// The pages that lie over the first one. Most of them can hold a text or a recording that is only there.
 public enum UnsentPages {
 
-    /// If true, a person must hear it before these pages close.
-    public static func canLoseSomething(env: AppEnvironment = .shared) -> Bool {
+    /// What goes away if these pages close now.
+    public enum Loss {
+        case nothing
+        case recording
+        /// The app does not know what is on a page, or a page could not save it.
+        case unknown
+    }
+
+    /// If it is not `nothing`, a person must hear it before these pages close.
+    public static func loss(env: AppEnvironment = .shared) -> Loss {
+        let recordings = UnsentRecording.all
+        let others = pages(env: env).filter { page in !recordings.contains { $0.page === page } }
+        guard others.allSatisfy({ ($0 as? KeepsUnsentWork)?.keepsUnsentWork == true }) else { return .unknown }
+        return recordings.isEmpty ? .nothing : .recording
+    }
+
+    /// Call it before the pages close for another user, while the account of this one is still open.
+    public static func willCloseForAnotherUser(env: AppEnvironment = .shared) {
+        UnsentRecording.all.forEach { $0.discard() }
+        pages(env: env).forEach { ($0 as? KeepsUnsentWork)?.willCloseForAnotherUser() }
+    }
+
+    private static func pages(env: AppEnvironment) -> [UIViewController] {
+        var pages: [UIViewController] = []
         var next = env.window?.rootViewController?.presentedViewController
         while let page = next {
             next = page.presentedViewController
             if page is UIAlertController { continue }
-            let pages = (page as? UINavigationController)?.viewControllers ?? [page]
-            guard pages.allSatisfy({ ($0 as? KeepsUnsentWork)?.keepsUnsentWork == true }) else { return true }
+            pages += (page as? UINavigationController)?.viewControllers ?? [page]
         }
-        return false
+        return pages
     }
 }

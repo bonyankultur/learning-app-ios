@@ -179,6 +179,14 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
         }
         editor.getHTML { [weak self] (html: String) in
             guard let self else { return }
+            guard !html.isEmpty else {
+                // The button is only active with a text, so the web page of the editor has ended. The kept text comes back with a new one.
+                editor.loadAgain()
+                return showAlert(
+                    title: String(localized: "The text was not submitted", bundle: .core),
+                    message: String(localized: "Check the text and try again.", bundle: .core)
+                )
+            }
             // The answer can stay away, or the app can end before it.
             keepDraft(html)
             CreateSubmission(
@@ -242,7 +250,7 @@ extension TextSubmissionViewController: KeepsUnsentWork {
     private func keepDraft(_ html: String) {
         // After a logout nothing of this person may come back to the phone.
         guard let draftPlace, let owner, !isFinished, owner == env.root.sessionOnScreen || LoginSession.sessions.contains(owner) else { return }
-        guard canSubmit || isUploading else {
+        if editor.isKnownEmpty {
             // The person has taken the whole text away.
             guard hasHadText else { return }
             savedHTML = nil
@@ -250,7 +258,7 @@ extension TextSubmissionViewController: KeepsUnsentWork {
             editor.remember("")
             return drafts.remove(at: draftPlace, of: owner)
         }
-        // An editor that does not answer gives an empty text too.
+        // An editor that still loads or does not answer gives an empty text too.
         guard !html.isEmpty, html != savedHTML else { return }
         savedHTML = drafts.save(html, at: draftPlace, of: owner) ? html : nil
         editor.remember(html)
@@ -265,7 +273,8 @@ extension TextSubmissionViewController: KeepsUnsentWork {
 
     @objc func cancel() {
         guard canSubmit || isUploading else {
-            deleteDraft()
+            // An editor that has not loaded yet has said nothing about the text, so an older draft stays.
+            if editor.isKnownEmpty { deleteDraft() }
             return env.router.dismiss(self)
         }
         let alert = UIAlertController(

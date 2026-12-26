@@ -54,7 +54,23 @@ public struct CommentDraft {
         store.remove(at: place, of: owner)
     }
 
+    /// The next comment can have taken the place of this one, and the page can be closed. So both are kept.
+    public func didNotArrive(_ text: String) {
+        let next = self.text ?? ""
+        guard trimmed(next) != trimmed(text) else { return }
+        keep(Self.text(text, before: next))
+    }
+
+    /// The comment that did not arrive, and after an empty line the one that the person has started since.
+    public static func text(_ refused: String, before next: String) -> String {
+        trimmed(next).isEmpty ? refused : refused + "\n\n" + next
+    }
+
     private func trimmed(_ text: String) -> String {
+        Self.trimmed(text)
+    }
+
+    private static func trimmed(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

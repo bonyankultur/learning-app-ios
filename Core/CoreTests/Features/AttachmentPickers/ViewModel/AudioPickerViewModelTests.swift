@@ -50,6 +50,24 @@ class AudioPickerViewModelTests: CoreTestCase {
         XCTAssertTrue(testee.isRecording)
     }
 
+    func test_recording_shouldCountAsUnsentUntilThePersonUsesOrDeletesIt() {
+        window.rootViewController = UIViewController()
+        let ways: [() -> Void] = [
+            { self.testee.retakeButtonDidTap.accept(()) },
+            { self.testee.useAudioButtonDidTap.accept(WeakViewController()) },
+            { self.testee.cancelButtonDidTap.accept(WeakViewController()) }
+        ]
+        for end in ways {
+            XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+
+            testee.recordAudioButtonDidTap.accept(())
+            XCTAssertEqual(UnsentPages.loss(env: environment), .recording)
+
+            end()
+        }
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+    }
+
     func testPlayback() {
         testee.recordAudioButtonDidTap.accept(())
 

@@ -218,9 +218,8 @@ extension SubmissionCommentsViewController: UIImagePickerControllerDelegate, UIN
 
 extension SubmissionCommentsViewController: SubmissionCommentsViewProtocol {
     func giveBack(_ text: String) {
-        // The person can have started the next one.
-        guard addCommentTextView.text.isEmpty else { return }
-        addCommentTextView.text = text
+        addCommentTextView.text = CommentDraft.text(text, before: addCommentTextView.text)
+        presenter?.draft?.keep(addCommentTextView.text)
         updateCommentField()
     }
 

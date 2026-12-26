@@ -45,6 +45,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
     let player = AudioPlayerViewController.create()
     var recorder: AVAudioRecorder?
     private var recordingStart: Date?
+    private var unsentRecording: UnsentRecording?
     var timer: CADisplayLink?
     public lazy var url = URL.Directories.temporary.appendingPathComponent("\(UUID.string).m4a")
 
@@ -92,6 +93,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
             recorder?.delegate = self
             if recorder?.record(forDuration: RecordingLimit.duration) == true {
                 recordingStart = Clock.now
+                unsentRecording = .init(page: self) { [weak self] in self?.discard() }
                 timer = CADisplayLink(target: self, selector: #selector(tick))
                 timer?.add(to: RunLoop.main, forMode: RunLoop.Mode.common)
                 clearButton?.isHidden = true
@@ -139,8 +141,20 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
         }
     }
 
+    private func discard() {
+        timer?.invalidate()
+        timer = nil
+        recorder?.delegate = nil
+        recorder?.stop()
+        recorder = nil
+        player.pause()
+        try? FileManager.default.removeItem(at: url)
+        unsentRecording = nil
+    }
+
     @IBAction func clear(_ sender: UIButton) {
         try? FileManager.default.removeItem(at: url)
+        unsentRecording = nil
         borderView?.isHidden = false
         clearButton?.isHidden = true
         player.pause()
@@ -153,6 +167,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
     }
 
     @IBAction func send(_ sender: UIButton) {
+        unsentRecording = nil
         delegate?.send(self, url: url)
     }
 
@@ -161,6 +176,11 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
         recorder?.stop()
         delegate?.cancel(self)
     }
+}
+
+extension AudioRecorderViewController: KeepsUnsentWork {
+    /// Only a recording can be lost here.
+    var keepsUnsentWork: Bool { unsentRecording == nil }
 }
 
 extension AudioRecorderViewController: AVAudioRecorderDelegate {
