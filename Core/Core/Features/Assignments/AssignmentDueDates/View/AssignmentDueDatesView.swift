@@ -38,9 +38,9 @@ public struct AssignmentDueDatesView: View {
                     }
                 }
             case .empty, .error:
-                Text("Something went wrong", bundle: .core)
-                    .font(.regular16).foregroundColor(.textDanger)
-                    .multilineTextAlignment(.center)
+                AUI.StateMessage.failedPage(reload: nil)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
             }
         }
         .background(Color.backgroundLightest)

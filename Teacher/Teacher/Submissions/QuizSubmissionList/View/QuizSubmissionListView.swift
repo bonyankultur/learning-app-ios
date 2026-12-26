@@ -49,7 +49,9 @@ public struct QuizSubmissionListView: View, ScreenViewTrackable {
                         case .empty:
                             emptyView(height: 0.9 * geometry.size.height)
                         case .error:
-                            Text("There was an error loading submissions. Pull to refresh to try again.", bundle: .teacher)
+                            AUI.StateMessage.failedPage { model.refreshDidTrigger.send {} }
+                                .frame(maxWidth: .infinity, minHeight: 0.9 * geometry.size.height)
+                                .listRowSeparator(.hidden)
                         case .loading:
                             SwiftUI.EmptyView()
                         }

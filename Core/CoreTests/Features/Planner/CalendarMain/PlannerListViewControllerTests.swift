@@ -202,9 +202,9 @@ class PlannerListViewControllerTests: CoreTestCase, PlannerListDelegate {
         controller.view.layoutIfNeeded()
 
         XCTAssertEqual(controller.errorView.isHidden, false)
-        XCTAssertEqual(controller.errorView.messageLabel.text, "There was an error loading events. Pull to refresh to try again.")
+        XCTAssertEqual(controller.errorView.content, .failure(.serverFault))
 
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.errorView.retry()
         XCTAssertTrue(willRefresh)
 
         api.mock(getPlannablesRequest(from: start, to: end), value: [])

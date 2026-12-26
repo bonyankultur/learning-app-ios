@@ -151,11 +151,12 @@ class ObserverAlertListViewControllerTests: ParentTestCase {
 
         api.mock(GetObserverAlerts(studentID: "1"), error: NSError.internalError())
         controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
-        XCTAssertEqual(controller.errorView.isHidden, false)
-        XCTAssertEqual(controller.errorView.messageLabel.text, "There was an error loading alerts. Pull to refresh to try again.")
+        drainMainQueue()
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 4)
 
         api.mock(GetObserverAlerts(studentID: "1"), value: [])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.errorView.retry()
         drainMainQueue()
         XCTAssertEqual(controller.emptyView.isHidden, false)
         XCTAssertEqual(controller.emptyTitleLabel.text, "No Alerts")

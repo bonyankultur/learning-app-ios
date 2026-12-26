@@ -57,8 +57,7 @@ class StudentListViewController: ScreenViewTrackableViewController {
 
         emptyMessageLabel.text = String(localized: "Add students at the top.", bundle: .parent)
         emptyTitleLabel.text = String(localized: "No Students", bundle: .parent)
-        errorView.messageLabel.text = String(localized: "There was an error loading students. Pull to refresh to try again.", bundle: .parent)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
 
@@ -81,7 +80,7 @@ class StudentListViewController: ScreenViewTrackableViewController {
     func update() {
         loadingView.isHidden = !students.pending || !students.isEmpty || students.error != nil || refreshControl.isRefreshing
         emptyView.isHidden = students.pending || !students.isEmpty || students.error != nil
-        errorView.isHidden = students.error == nil
+        errorView.update(isShown: students.hasOnlyError, error: students.error)
         tableView.reloadData()
     }
 

@@ -90,7 +90,7 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
 
         emptyMessageLabel.text = String(localized: "There are no modules to display yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Modules", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
         spinnerView.color = color
@@ -141,14 +141,10 @@ public final class ModuleListViewController: ScreenViewTrackableViewController, 
         let isListShown = !modules.isEmpty && !isPageDisabled
         spinnerView.isHidden = !pending || refreshControl.isRefreshing || isListShown
         emptyView.isHidden = modules.pending || !modules.isEmpty || modules.error != nil || isPageDisabled
-        errorView.isHidden = pending || (!modules.hasOnlyError && !isPageDisabled)
-
-        if isPageDisabled {
-            errorView.messageLabel.text = String(localized: "This page has been disabled for this course.", bundle: .core)
-            errorView.retryButton.isHidden = true
+        if isPageDisabled, !pending {
+            errorView.update(message: String(localized: "This page has been disabled for this course.", bundle: .core))
         } else {
-            errorView.messageLabel.text = String(localized: "There was an error loading modules.", bundle: .core)
-            errorView.retryButton.isHidden = false
+            errorView.update(isShown: !pending && modules.hasOnlyError, error: modules.error)
         }
         tableView.tableFooterView?.setNeedsLayout()
         reloadTable()

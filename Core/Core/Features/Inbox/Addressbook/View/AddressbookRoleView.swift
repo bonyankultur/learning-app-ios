@@ -41,8 +41,7 @@ struct AddressbookRoleView: View, ScreenViewTrackable {
             case .data:
                 listView
             case .empty, .error:
-                Text("There was an error loading recipients.\nPull to refresh to try again.", bundle: .core)
-                    .foregroundColor(.textDark)
+                AUI.StateMessage.failedPage { Task { await viewModel.refresh() } }
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding()
             }

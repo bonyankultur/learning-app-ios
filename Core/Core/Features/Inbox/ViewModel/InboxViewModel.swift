@@ -49,10 +49,6 @@ public class InboxViewModel: ObservableObject {
     /// True in the child's view. It shows the messages, but it has no buttons to write, delete or archive one, and no drafts.
     let isReadOnly: Bool
 
-    public let errorState = (scene: NoResultsPanda() as PandaScene,
-                             title: String(localized: "Could Not Load", bundle: .core),
-                             text: String(localized: "Pull to refresh to try again", bundle: .core))
-
     // MARK: - Inputs
     public let refreshDidTrigger = PassthroughSubject<() -> Void, Never>()
     public let menuDidTap = PassthroughSubject<WeakViewController, Never>()

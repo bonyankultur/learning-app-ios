@@ -56,8 +56,7 @@ public class PlannerListViewController: UIViewController {
 
         emptyStateHeader.text = String(localized: "No Events Today!", bundle: .core)
         emptyStateSubHeader.text = String(localized: "It looks like a great day to rest, relax, and recharge.", bundle: .core)
-        errorView.messageLabel.text = String(localized: "There was an error loading events. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(retryAfterError), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.retryAfterError() }
 
         refreshControl.addTarget(self, action: #selector(plannerListWillRefresh), for: .primaryActionTriggered)
         spinnerView.color = nil
@@ -99,7 +98,7 @@ public class PlannerListViewController: UIViewController {
         refreshControl.endRefreshing()
         spinnerView.isHidden = true
         emptyStateView.isHidden = plannables?.error != nil || plannables?.isEmpty != true
-        errorView.isHidden = plannables?.error == nil
+        errorView.update(isShown: plannables?.hasOnlyError == true, error: plannables?.error)
         tableView.reloadData()
         reselectRowAfterReload()
         accessibilityFocusOnDetailsIfNeeded()

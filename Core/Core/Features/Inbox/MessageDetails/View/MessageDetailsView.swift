@@ -35,13 +35,9 @@ public struct MessageDetailsView: View {
             case .data:
                 detailsView
             case .empty, .error:
-                VStack(alignment: .center, spacing: 0) {
-                    Text("There was an error loading the message. Pull to refresh to try again.", bundle: .core)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 12)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 24)
+                AUI.StateMessage.failedPage { model.refreshDidTrigger.send {} }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
             }
         }
         .refreshable(action: model.refreshDidTrigger.send)

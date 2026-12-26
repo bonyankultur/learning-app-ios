@@ -65,8 +65,7 @@ public class QuizListViewController: ScreenViewTrackableViewController, ColoredN
 
         emptyMessageLabel.text = String(localized: "It looks like quizzes haven’t been created in this space yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Quizzes", bundle: .core)
-        errorView.messageLabel.text = String(localized: "There was an error loading quizzes. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         loadingView.color = nil
 
@@ -110,7 +109,7 @@ public class QuizListViewController: ScreenViewTrackableViewController, ColoredN
         }
         loadingView.isHidden = quizzes.state != .loading || refreshControl.isRefreshing
         emptyView.isHidden = quizzes.state != .empty
-        errorView.isHidden = quizzes.state != .error
+        errorView.update(isShown: quizzes.hasOnlyError, error: quizzes.error)
         tableView.reloadData()
 
         if !selectedFirstQuiz, quizzes.state != .loading, let url = quizzes.first?.htmlURL {

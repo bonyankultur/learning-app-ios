@@ -213,7 +213,7 @@ class AnnouncementListViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.errorView.isHidden, false)
 
         api.mock(controller.topics, value: [])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.errorView.retry()
         XCTAssertEqual(controller.errorView.isHidden, true)
         XCTAssertEqual(controller.emptyView.isHidden, false)
     }

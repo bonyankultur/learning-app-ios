@@ -79,8 +79,7 @@ public class PageListViewController: ScreenViewTrackableViewController, ColoredN
 
         emptyMessageLabel.text = String(localized: "There are no pages to display yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Pages", bundle: .core)
-        errorView.messageLabel.text = String(localized: "There was an error loading pages. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
         view.backgroundColor = .backgroundLightest
@@ -126,7 +125,7 @@ public class PageListViewController: ScreenViewTrackableViewController, ColoredN
         let isLoading = !frontPage.requested || frontPage.pending || !pages.requested || pages.pending
         loadingView.isHidden = pages.error != nil || !isLoading || refreshControl.isRefreshing
         emptyView.isHidden = pages.error != nil || isLoading || !frontPage.isEmpty || !pages.isEmpty
-        errorView.isHidden = pages.error == nil
+        errorView.update(isShown: pages.hasOnlyError && frontPage.isEmpty, error: pages.error)
         let selected = tableView.indexPathForSelectedRow
         tableView.reloadData()
         tableView.selectRow(at: selected, animated: false, scrollPosition: .none) // preserve prior selection

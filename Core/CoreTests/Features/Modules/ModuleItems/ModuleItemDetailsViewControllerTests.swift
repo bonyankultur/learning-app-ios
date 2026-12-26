@@ -69,7 +69,7 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         XCTAssertTrue(controller.container.isHidden)
 
         api.mock(controller.store, value: .make(id: "3", url: URL(string: "/")))
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
+        controller.errorView.retry()
         XCTAssertTrue(controller.errorView.isHidden)
         XCTAssertFalse(controller.container.isHidden)
     }

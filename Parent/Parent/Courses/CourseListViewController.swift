@@ -66,8 +66,7 @@ class CourseListViewController: UIViewController {
 
         emptyMessageLabel.text = String(localized: "Your child’s courses might not be published yet.", bundle: .parent)
         emptyTitleLabel.text = String(localized: "No Courses", bundle: .parent)
-        errorView.messageLabel.text = String(localized: "There was an error loading courses. Pull to refresh to try again.", bundle: .parent)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         spinnerView.color = nil
         tableView.backgroundColor = .backgroundLightest
@@ -92,7 +91,7 @@ class CourseListViewController: UIViewController {
     func update() {
         spinnerView.isHidden = !courses.pending || !courses.isEmpty || courses.error != nil || refreshControl.isRefreshing
         emptyView.isHidden = courses.pending || !courses.isEmpty || courses.error != nil
-        errorView.isHidden = courses.error == nil || !courses.isEmpty
+        errorView.update(isShown: courses.hasOnlyError, error: courses.error)
         updateRows()
         tableView.reloadData()
     }

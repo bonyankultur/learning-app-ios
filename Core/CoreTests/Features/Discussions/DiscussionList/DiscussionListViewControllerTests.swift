@@ -257,11 +257,11 @@ class DiscussionListViewControllerTests: CoreTestCase {
 
         api.mock(controller.topics, error: NSError.internalError())
         controller.tableView.refreshControl?.sendActions(for: .primaryActionTriggered)
-        XCTAssertEqual(controller.errorView.isHidden, false)
+        XCTAssertEqual(controller.errorView.isHidden, true)
+        XCTAssertEqual(controller.tableView.numberOfRows(inSection: 0), 1)
 
         api.mock(controller.topics, value: [])
-        controller.errorView.retryButton.sendActions(for: .primaryActionTriggered)
-        XCTAssertEqual(controller.errorView.isHidden, true)
+        controller.errorView.retry()
         XCTAssertEqual(controller.emptyView.isHidden, false)
     }
 

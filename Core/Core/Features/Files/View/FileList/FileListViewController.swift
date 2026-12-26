@@ -139,8 +139,7 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
         emptyImageView.image = UIImage(named: Panda.FilePicker.name, in: .core, compatibleWith: nil)
         emptyMessageLabel.text = String(localized: "This folder is empty.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Files", bundle: .core)
-        errorView.messageLabel.text = String(localized: "There was an error loading files. Pull to refresh to try again.", bundle: .core)
-        errorView.retryButton.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)
+        errorView.retry = { [weak self] in self?.refresh() }
 
         loadingView.color = nil
 
@@ -217,7 +216,7 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
         }
 
         loadingView.isHidden = !folder.pending || !folder.isEmpty || folder.error != nil || refreshControl.isRefreshing
-        errorView.isHidden = folder.error == nil
+        errorView.update(isShown: folder.hasOnlyError, error: folder.error)
         let title = (path.isEmpty ? nil : folder.first?.name) ?? String(localized: "Files", bundle: .core)
 
         if #available(iOS 26, *) {
@@ -247,7 +246,7 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
         guard let items = items, searchTerm == nil else { return }
         loadingView.isHidden = !items.pending || !items.isEmpty || items.error != nil || refreshControl.isRefreshing
         emptyView.isHidden = items.pending || !items.isEmpty || items.error != nil
-        errorView.isHidden = items.error == nil
+        errorView.update(isShown: items.hasOnlyError, error: items.error)
         tableView.reloadData()
     }
 
@@ -345,7 +344,7 @@ extension FileListViewController: UISearchBarDelegate {
         self.results = results
         loadingView.isHidden = true
         emptyView.isHidden = !results.isEmpty
-        errorView.isHidden = error == nil
+        errorView.update(isShown: error != nil, error: error)
         tableView.reloadData()
     }
 }

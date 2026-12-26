@@ -86,7 +86,7 @@ public struct GroupContextCardView: View {
                     UIAccessibility.post(notification: .screenChanged, argument: nil)
                 }
             } else {
-                AUI.StateMessage(Text("Could Not Load", bundle: .core), reload: { model.reload() })
+                AUI.StateMessage.failedPage { model.reload() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
