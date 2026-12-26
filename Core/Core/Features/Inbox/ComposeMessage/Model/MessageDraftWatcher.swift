@@ -100,16 +100,39 @@ public final class MessageDraftWatcher {
             .receive(on: DispatchQueue.main)
             .sink(
                 receiveCompletion: { [weak self] completion in
-                    guard let self, case .failure(let error) = completion,
-                          !SendAttempt.canHaveArrived(after: error, seconds: Clock.now.timeIntervalSince(start)),
-                          isAsItWas(draft, of: owner)
-                    else { return }
-                    // The server has said no, so there is nothing to wait for.
-                    var refused = draft
-                    (refused.attempts, refused.sentContent, refused.lastSentAt, refused.isKnownMissing) = earlier
-                    try? store.save(refused, of: owner)
+                    guard let self, case .failure(let error) = completion else { return }
+                    if !SendAttempt.canHaveArrived(after: error, seconds: Clock.now.timeIntervalSince(start)) {
+                        wasRefused(draft, earlier: earlier, of: owner)
+                    } else if SendAttempt.isOver(after: error) {
+                        askOnce(for: draft, earlier: earlier, of: owner)
+                    }
                 },
                 receiveValue: { [weak self] _ in self?.didFind(draft, of: owner) }
+            )
+            .store(in: &followed)
+    }
+
+    /// The server has said no, so there is nothing to wait for.
+    private func wasRefused(_ draft: MessageDraft, earlier: Earlier, of session: LoginSession) {
+        guard isAsItWas(draft, of: session) else { return }
+        var refused = draft
+        (refused.attempts, refused.sentContent, refused.lastSentAt, refused.isKnownMissing) = earlier
+        try? store.save(refused, of: session)
+    }
+
+    private func askOnce(for draft: MessageDraft, earlier: Earlier, of session: LoginSession) {
+        guard let env else { return }
+        ask(env, session, draft.attempts.suffix(1))
+            .receive(on: DispatchQueue.main)
+            .sink(
+                receiveCompletion: { _ in },
+                receiveValue: { [weak self] outcomes in
+                    if outcomes == [.sent] {
+                        self?.didFind(draft, of: session)
+                    } else if outcomes == [.notSent] {
+                        self?.wasRefused(draft, earlier: earlier, of: session)
+                    }
+                }
             )
             .store(in: &followed)
     }

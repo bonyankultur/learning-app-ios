@@ -55,6 +55,20 @@ extension NSError {
         ])
     }
 
+    private static let hasServerFailedKey = "hasServerFailed"
+
+    static func refused(_ message: String, by response: URLResponse?) -> NSError {
+        var userInfo: [String: Any] = [NSLocalizedDescriptionKey: message]
+        if let status = (response as? HTTPURLResponse)?.statusCode, (500..<600).contains(status), !isNoAnswer(response) {
+            userInfo[hasServerFailedKey] = true
+        }
+        return NSError(domain: Constants.domain, code: errorCodeForHttpResponse(response), userInfo: userInfo)
+    }
+
+    /// The server of the school itself has answered that something went wrong there. Its code is not enough to know: other answers have the
+    /// same one.
+    var hasServerFailed: Bool { userInfo[Self.hasServerFailedKey] as? Bool == true }
+
     /// The status alone says if a server has taken a file. The body can be a web page, XML or empty, and it has no words for a person.
     /// - returns: Nil if the server has the file, or if it leads to another address.
     static func refusedUpload(_ response: URLResponse?) -> NSError? {

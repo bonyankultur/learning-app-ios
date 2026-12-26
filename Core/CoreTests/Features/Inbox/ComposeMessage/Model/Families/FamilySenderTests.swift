@@ -148,6 +148,54 @@ final class FamilySenderTests: CoreTestCase {
         XCTAssertEqual(outcome, .onlyOpenOnes)
     }
 
+    func test_serverError_whenOneFamilyDoesNotHaveIt_shouldGoOnWithTheOthers() {
+        errors = ["2": Self.makeAnswer(500)]
+
+        // WHEN
+        let deliveries = run(makeDeliveries("1", "2", "3"))
+        // THEN
+        XCTAssertEqual(sent, ["1", "2", "3"])
+        XCTAssertEqual(outcome, .notAll(names: ["name 2"]))
+        XCTAssertEqual(deliveries.map(\.state), [.sent, .waiting, .sent])
+        XCTAssertEqual(deliveries.map(\.canStillArrive), [false, false, false])
+
+        // WHEN the person tries again at once
+        errors = [:]
+        run(deliveries)
+        // THEN
+        XCTAssertEqual(sent, ["1", "2", "3", "2"])
+        XCTAssertEqual(outcome, .all)
+    }
+
+    func test_serverError_whenTheServerHasIt_shouldNotSendItAgain() {
+        errors = ["2": Self.makeAnswer(500)]
+        outcomes = ["2": .sent]
+
+        run(makeDeliveries("1", "2", "3"))
+
+        XCTAssertEqual(sent, ["1", "2", "3"])
+        XCTAssertEqual(outcome, .all)
+    }
+
+    func test_serverError_whenItIsNotClear_shouldWaitAsAlways() {
+        errors = ["2": Self.makeAnswer(500)]
+        outcomes = ["2": .unclear]
+
+        let deliveries = run(makeDeliveries("1", "2", "3"))
+
+        XCTAssertEqual(sent, ["1", "2"])
+        XCTAssertEqual(deliveries.map(\.state), [.sent, .open, .waiting])
+    }
+
+    func test_serverError_fromAComputerOnTheWay_shouldWaitAsAlways() {
+        errors = ["2": Self.makeAnswer(503)]
+
+        let deliveries = run(makeDeliveries("1", "2", "3"))
+
+        XCTAssertEqual(sent, ["1", "2"])
+        XCTAssertEqual(deliveries.map(\.state), [.sent, .open, .waiting])
+    }
+
     func test_noNetwork_shouldStopAndLoseNothing() {
         errors = ["2": URLError(.cannotFindHost)]
 
@@ -256,6 +304,10 @@ final class FamilySenderTests: CoreTestCase {
         )
         testee.start(isAnyway: isAnyway)
         return testee.deliveries
+    }
+
+    private static func makeAnswer(_ status: Int) -> NSError {
+        .refused("some error", by: HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil))
     }
 
     private func makeDeliveries(_ ids: String...) -> [MessageDelivery] {

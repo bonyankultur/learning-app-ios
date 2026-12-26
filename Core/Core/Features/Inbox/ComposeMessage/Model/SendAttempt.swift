@@ -74,6 +74,12 @@ struct SendAttempt: Codable, Equatable {
         return error.domain != NSError.Constants.domain || !refusals.contains(error.code)
     }
 
+    /// The server has answered, so it does not work on this message any more. It can still have saved it before something went wrong. Only a
+    /// question that goes out after this answer can say that.
+    static func isOver(after error: Error) -> Bool {
+        (error as NSError).hasServerFailed
+    }
+
     static func neverLeft(_ error: Error, seconds: TimeInterval) -> Bool {
         let error = error as NSError
         guard error.domain == NSURLErrorDomain else { return false }

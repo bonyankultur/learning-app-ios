@@ -1153,7 +1153,13 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// - parameters:
     ///   - isAfterSend: The app asks by itself, because the send has just ended without an answer.
-    private func look(for parameters: MessageParameters, isAfterSend: Bool = false, isSecondLook: Bool = false) {
+    ///   - refused: What was known before a send that the server does not work on any more. If the message is not there, it was refused.
+    private func look(
+        for parameters: MessageParameters,
+        isAfterSend: Bool = false,
+        refused: MessageDraftWatcher.Earlier? = nil,
+        isSecondLook: Bool = false
+    ) {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
 
         let attempts = openAttempts
@@ -1166,6 +1172,11 @@ final class ComposeMessageViewModel: ObservableObject {
                 guard let self else { return }
                 switch result {
                 case .success(let outcomes) where outcomes.count == attempts.count:
+                    if let refused, outcomes.last == .notSent {
+                        (openAttempts, sentContent, lastSentAt, isKnownMissing) = refused
+                        try? saveDraft()
+                        return didFailSendingMessage()
+                    }
                     sendAgain(parameters, after: zip(attempts, outcomes).map { ($0, $1) }, isSecondLook: isSecondLook)
                 case .failure(let error) where !isAfterSend && SendAttempt.neverLeft(error, seconds: 0):
                     // Without a network nothing can be sent either.
@@ -1322,7 +1333,9 @@ final class ComposeMessageViewModel: ObservableObject {
                     if !isAnswerMissing { (openAttempts, sentContent, lastSentAt, isKnownMissing) = earlier }
                     try? saveDraft()
                     if isAnswerMissing {
-                        look(for: messageParameters(), isAfterSend: true)
+                        // A part of a message is there already, so the whole one cannot be refused any more.
+                        let isRefusal = !isRest && SendAttempt.isOver(after: error)
+                        look(for: messageParameters(), isAfterSend: true, refused: isRefusal ? earlier : nil)
                     } else {
                         didFailSendingMessage()
                     }

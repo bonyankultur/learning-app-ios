@@ -142,6 +142,20 @@ class APIErrorTests: XCTestCase {
         }
     }
 
+    func test_hasServerFailed_shouldBeOnlyForTheServerOfTheSchool() {
+        let json = Data(#"{"message": "some message"}"#.utf8)
+        // 503 can come from a computer on the way, also with a message
+        for (status, hasFailed) in [500: true, 501: true, 200: false, 400: false, 409: false, 502: false, 503: false, 504: false, 520: false] {
+            let response = HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil)
+
+            for data in [json, nil] {
+                let error = APIError.from(data: data, response: response, error: NSError.instructureError("some error")) as NSError
+
+                XCTAssertEqual(error.hasServerFailed, hasFailed, "\(status)")
+            }
+        }
+    }
+
     func test_isNoAnswer_whenFileOnThePhoneIsMissing_shouldBeFalse() {
         XCTAssertEqual(NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist).isNoAnswer, false)
         XCTAssertEqual(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled).isNoAnswer, false)
