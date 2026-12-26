@@ -45,26 +45,36 @@ final class ChangePersonViewModel {
     func open(_ person: Person) {
         guard !person.isOpen else { return closeMenu() }
         guard isOnline else { return }
-        closeMenu()
-        if let shown = env.currentSession, shown.isChildView, shown.original() == person.session {
-            // The parent comes back from the child's view and has not left the phone.
-            env.loginDelegate?.stopActing(as: shown)
-            return
+        askToChange { [env] in
+            if let shown = env.currentSession, shown.isChildView, shown.original() == person.session {
+                // The parent comes back from the child's view and has not left the phone.
+                UnsentPages.willCloseForAnotherUser(env: env)
+                env.window?.rootViewController?.dismiss(animated: false)
+                env.loginDelegate?.stopActing(as: shown)
+                return
+            }
+            env.loginDelegate?.changeUser()
+            env.window?.rootViewController = LoadingViewController.create()
+            env.loginDelegate?.userDidLogin(session: person.session.bumpLastUsedAt())
         }
-        env.loginDelegate?.changeUser()
-        env.window?.rootViewController = LoadingViewController.create()
-        env.loginDelegate?.userDidLogin(session: person.session.bumpLastUsedAt())
     }
 
     func logInWithAnotherAccount() {
         guard isOnline else { return }
-        closeMenu()
-        env.loginDelegate?.changeUser()
-        // The start page turns onto the screen first. It also asks again if there is a network, and that takes a moment.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [env] in
-            guard env.window?.isShowingLoginStartViewController == true else { return }
-            (env.window?.rootViewController as? LoginNavigationController)?.logIn()
+        askToChange { [env] in
+            env.loginDelegate?.changeUser()
+            // The start page turns onto the screen first. It also asks again if there is a network, and that takes a moment.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                guard env.window?.isShowingLoginStartViewController == true else { return }
+                (env.window?.rootViewController as? LoginNavigationController)?.logIn()
+            }
         }
+    }
+
+    /// The same question as "Byt användare" in the side menu. The pages below the menu stay open until the answer, because they can hold
+    /// something that is not sent.
+    private func askToChange(_ change: @escaping () -> Void) {
+        closeMenu { [env] in UnsentPages.askBeforeChangeOfUser(env: env, change: change) }
     }
 
     /// Without a network no account opens, and the only way back from there is a logout.
@@ -74,9 +84,10 @@ final class ChangePersonViewModel {
         return false
     }
 
-    /// Closes also what was open below the menu.
-    private func closeMenu() {
-        env.window?.rootViewController?.dismiss(animated: false)
+    private func closeMenu(completion: @escaping () -> Void = {}) {
+        let menu = env.window?.rootViewController?.withPresentedPages.first { $0 is TestMenuController }
+        guard let pageBelow = menu?.presentingViewController else { return completion() }
+        pageBelow.dismiss(animated: false, completion: completion)
     }
 }
 

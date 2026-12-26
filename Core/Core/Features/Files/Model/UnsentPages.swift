@@ -81,6 +81,25 @@ public enum UnsentPages {
         }
     }
 
+    /// The page with the choice has closed, and the person can open it again before a discussion has answered. The first choice counts.
+    private static var isAskingBeforeChange = false
+
+    /// For each menu in which a person chooses another user. Close that menu first: it is a page on top too.
+    /// - parameters:
+    ///   - change: Called at once if nothing is lost, or when the person wants to change all the same.
+    public static func askBeforeChangeOfUser(env: AppEnvironment, change: @escaping () -> Void) {
+        guard !isAskingBeforeChange else { return }
+        isAskingBeforeChange = true
+        let account = env.sessionOnScreen
+        // The account can also change without this choice, for example with a notice.
+        let changeIfStillThere = { if env.sessionOnScreen == account { change() } }
+        addDiscussions(to: loss(env: env), env: env) { loss in
+            isAskingBeforeChange = false
+            guard env.sessionOnScreen == account, let page = env.topViewController else { return changeIfStillThere() }
+            LoginAgainViewModel.confirmChangeOfUser(losing: loss, from: page, router: env.router, change: changeIfStillThere)
+        }
+    }
+
     private static func discussions(in page: UIViewController?) -> [CoreWebView] {
         guard let page else { return [] }
         // The app shows only discussions with this screen.

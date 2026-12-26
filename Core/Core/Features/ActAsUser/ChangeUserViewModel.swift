@@ -59,7 +59,7 @@ final class ChangeUserViewModel: ObservableObject {
     func select(_ person: Person, from controller: WeakViewController) {
         env.router.dismiss(controller) { [env, shown] in
             guard !person.isShown, let shown, let delegate = env.loginDelegate else { return }
-            Self.warnIfSomethingIsLost(env: env) {
+            UnsentPages.askBeforeChangeOfUser(env: env) {
                 if !person.session.isChildView {
                     delegate.stopActing(as: shown)
                     return
@@ -74,23 +74,7 @@ final class ChangeUserViewModel: ObservableObject {
 
     func logInWithAnotherAccount(from controller: WeakViewController) {
         env.router.dismiss(controller) { [env] in
-            Self.warnIfSomethingIsLost(env: env) { env.loginDelegate?.changeUser() }
-        }
-    }
-
-    /// The page with the choice has closed, and the person can open it again before a discussion has answered. The first choice counts.
-    private static var isAskingPages = false
-
-    private static func warnIfSomethingIsLost(env: AppEnvironment, change: @escaping () -> Void) {
-        guard !isAskingPages else { return }
-        isAskingPages = true
-        let account = env.sessionOnScreen
-        // The account can also change without this choice, for example with a notice.
-        let changeIfStillThere = { if env.sessionOnScreen == account { change() } }
-        UnsentPages.addDiscussions(to: UnsentPages.loss(env: env), env: env) { loss in
-            isAskingPages = false
-            guard env.sessionOnScreen == account, let page = env.topViewController else { return changeIfStillThere() }
-            LoginAgainViewModel.confirmChangeOfUser(losing: loss, from: page, router: env.router, change: changeIfStillThere)
+            UnsentPages.askBeforeChangeOfUser(env: env) { env.loginDelegate?.changeUser() }
         }
     }
 

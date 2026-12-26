@@ -63,6 +63,8 @@ final class ChangePersonViewModelTests: StudentTestCase {
         env.currentSession = testData.parent
         LoginSession.sessions = [testData.teacher, testData.parent, childView]
         Clock.mockNow(testData.now)
+        // The recorder of another test can still be there.
+        UnsentRecording.forgetAll()
     }
 
     override func tearDown() {
@@ -140,6 +142,51 @@ final class ChangePersonViewModelTests: StudentTestCase {
         testee.logInWithAnotherAccount()
 
         XCTAssertEqual(delegate.calls, [])
+    }
+
+    // MARK: - Question
+
+    func test_open_whenSomethingIsNotSent_shouldAskAsTheSideMenuDoes() throws {
+        let recording = UnsentRecording(page: nil) {}
+        try withExtendedLifetime(recording) {
+            let testee = ChangePersonViewModel(env: env)
+
+            // WHEN
+            testee.open(testee.persons[1])
+            // THEN
+            let question = try XCTUnwrap(router.presented as? UIAlertController)
+            XCTAssertEqual(question.message, "The recording is not saved. Do you want to change user anyway?")
+            XCTAssertEqual(question.actions.map(\.title), ["Cancel", "Change Anyway"])
+            XCTAssertEqual(delegate.calls, [])
+
+            // WHEN
+            let change = try XCTUnwrap(question.actions.last as? AlertAction)
+            change.handler?(change)
+            // THEN
+            XCTAssertEqual(delegate.calls, [.changeUser, .login(testData.teacher)])
+        }
+    }
+
+    func test_logInWithAnotherAccount_whenAPageHoldsSomething_shouldKeepItOpenUntilTheAnswer() throws {
+        let scene = UIWindow.inTestScene()
+        scene.rootViewController = UIViewController()
+        scene.isHidden = false
+        env.window = scene
+        let page = UIViewController()
+        scene.rootViewController?.present(page, animated: false)
+        waitUntil(5, shouldFail: true) { page.viewIfLoaded?.window != nil && !page.isBeingPresented }
+        page.present(TestMenuController(picture: nil, env: env), animated: false)
+        waitUntil(5, shouldFail: true) { page.presentedViewController?.viewIfLoaded?.window != nil && page.presentedViewController?.isBeingPresented == false }
+
+        ChangePersonViewModel(env: env).logInWithAnotherAccount()
+
+        waitUntil(5, shouldFail: true) { router.presented is UIAlertController }
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "Anything that you have not sent or saved is lost.")
+        XCTAssertNil(page.presentedViewController)
+        XCTAssertNotNil(page.presentingViewController)
+        XCTAssertEqual(delegate.calls, [])
+        scene.rootViewController?.dismiss(animated: false)
+        scene.isHidden = true
     }
 
     // MARK: - Another account
