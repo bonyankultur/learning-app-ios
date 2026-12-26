@@ -27,7 +27,8 @@ final class ComposeMessageDraftTests: CoreTestCase {
     private static let testData = (
         text: "some text",
         subject: "some subject",
-        recipient: Recipient(id: "1", name: "name 1", avatarURL: nil)
+        recipient: Recipient(id: "1", name: "name 1", avatarURL: nil),
+        guardian: Recipient(id: "4", name: "guardian 4", avatarURL: nil)
     )
     private lazy var testData = Self.testData
 
@@ -690,6 +691,65 @@ final class ComposeMessageDraftTests: CoreTestCase {
 
         XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1"]])
         XCTAssertEqual(testee.canCloseAtOnce, true)
+    }
+
+    func test_guardians_whenTheTeacherOnlyTakesOneAway_shouldBeAChangeThatTheDraftKeeps() {
+        openPageWithAFilledInFamily()
+        // WHEN the teacher has changed nothing
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+        XCTAssertEqual(waitingDrafts.count, 0)
+
+        // WHEN
+        testee.families.openedFamily = testee.families.receivers?.families.first
+        testee.families.removeButtonDidTap(testData.guardian)
+        // THEN
+        XCTAssertEqual(testee.canCloseAtOnce, false)
+        XCTAssertEqual(testee.isSavedAsDraft, true)
+        XCTAssertEqual(waitingDrafts.first?.removedGuardianIDs, ["1": ["4"]])
+
+        // WHEN another person has used the phone, and the teacher opens the draft again and only looks at it
+        testee.willCloseForAnotherUser()
+        openWaitingDraft()
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+        testee.willCloseForAnotherUser()
+        openWaitingDraft()
+        // THEN the guardian still gets nothing
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "5"]])
+        testee.bodyText = testData.text
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.parameters?.recipientIDs.sorted(), ["1", "5"])
+    }
+
+    func test_guardians_whenThePupilIsTakenAwayToo_shouldNotLeaveAnEmptyDraft() {
+        openPageWithAFilledInFamily(isFilledIn: false)
+        testee.selectedRecipients.send([testData.recipient])
+        testee.families.openedFamily = testee.families.receivers?.families.first
+        testee.families.removeButtonDidTap(testData.guardian)
+        XCTAssertEqual(testee.isSavedAsDraft, true)
+        XCTAssertEqual(waitingDrafts.count, 1)
+
+        testee.selectedRecipients.send([])
+        leaveTheApp()
+
+        XCTAssertEqual(testee.canCloseAtOnce, true)
+        XCTAssertEqual(waitingDrafts.count, 0)
+    }
+
+    private func openPageWithAFilledInFamily(isFilledIn: Bool = true) {
+        environment.app = .teacher
+        let guardians = [testData.guardian, Recipient(id: "5", name: "guardian 5", avatarURL: nil)]
+        familyInteractor.receivers = FamilyReceivers(
+            families: [PupilFamily(pupil: testData.recipient, guardians: guardians, hasLogin: true)],
+            teachers: [],
+            others: []
+        )
+        open(.init(fieldsContents: .init(
+            selectedContext: .init(name: "some name", context: .course("42")),
+            selectedRecipients: isFilledIn ? [testData.recipient] : []
+        )))
     }
 
     func test_familyAnswer_shouldIncludeAGuardianWhoMissedTheMessageOnlyIfItIsTheirPupil() {

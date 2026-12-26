@@ -107,14 +107,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 break
             }
         }
-        .sheet(isPresented: $model.isImagePickerVisible) {
-            AttachmentPickerAssembly.makeImagePicker(onSelect: model.addFile)
-                .losesNothingWhenClosed()
-        }
-        .fullScreenCover(isPresented: $model.isTakePhotoVisible) {
-            AttachmentPickerAssembly.makeImageRecorder(onSelect: model.addFile)
-                .ignoresSafeArea()
-        }
+        .sheet(isPresented: $model.isImagePickerVisible) { photoLibrary }
+        .fullScreenCover(isPresented: $model.isTakePhotoVisible) { camera }
         .sheet(isPresented: $model.isAudioRecordVisible) {
             AttachmentPickerAssembly.makeAudioRecorder(env: model.env, onSelect: model.addFile)
                 .interactiveDismissDisabled()
@@ -448,6 +442,17 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             .resizable()
             .frame(width: 40 * uiScale.iconScale, height: 40 * uiScale.iconScale)
             .foregroundStyle(model.sendButtonActive ? .accentColor : Color.backgroundMedium)
+    }
+
+    var photoLibrary: some View {
+        AttachmentPickerAssembly.makeImagePicker(onSelect: model.addFile)
+            .losesNothingWhenClosed()
+    }
+
+    /// Without the mark of the other sheets: a picture that the person has not used yet is lost.
+    var camera: some View {
+        AttachmentPickerAssembly.makeImageRecorder(onSelect: model.addFile)
+            .ignoresSafeArea()
     }
 
     private var addRecipientButton: some View {

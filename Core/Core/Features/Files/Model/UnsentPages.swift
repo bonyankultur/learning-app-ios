@@ -46,6 +46,9 @@ public enum UnsentPages {
     public static func loss(env: AppEnvironment = .shared) -> Loss {
         let recordings = UnsentRecording.all
         let others = pages(env: env).filter { page in !recordings.contains { $0.page === page } }
+        // Only the pages on top are asked. A picker of the system that lies directly over a tab can belong to a web page there, such as a
+        // discussion, in which the person has written something.
+        if let first = others.first, isPickerOfTheSystem(first) { return .unknown }
         guard others.allSatisfy(losesNothing) else { return .unknown }
         return recordings.isEmpty ? .nothing : .recording
     }
@@ -59,12 +62,15 @@ public enum UnsentPages {
     static func losesNothing(_ page: UIViewController) -> Bool {
         switch page {
         case let page as KeepsUnsentWork: page.keepsUnsentWork
-        // The files and pictures of the phone stay where they are.
-        case is UIDocumentPickerViewController, is PHPickerViewController: true
         // The camera can hold a picture or a film that the person has not used yet, and it does not say so.
         case let picker as UIImagePickerController: picker.sourceType != .camera
-        default: page.viewIfLoaded?.hasLosesNothingMark ?? false
+        // The files and pictures of the phone stay where they are.
+        default: isPickerOfTheSystem(page) || page.viewIfLoaded?.hasLosesNothingMark == true
         }
+    }
+
+    private static func isPickerOfTheSystem(_ page: UIViewController) -> Bool {
+        page is UIDocumentPickerViewController || page is PHPickerViewController || page is UIImagePickerController
     }
 
     private static func pages(env: AppEnvironment) -> [UIViewController] {

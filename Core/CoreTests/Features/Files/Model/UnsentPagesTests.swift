@@ -176,10 +176,32 @@ final class UnsentPagesTests: CoreTestCase {
         XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
     }
 
-    func test_loss_whenAFileOfThePhoneIsChosen_shouldBeNothing() {
-        open(Color.clear.fileImporter(isPresented: .constant(true), allowedContentTypes: [.item]) { _ in })
+    func test_loss_whenAFileOfThePhoneIsChosen_shouldBeNothingOnlyAboveASavedPage() {
+        let picker = Color.clear.fileImporter(isPresented: .constant(true), allowedContentTypes: [.item]) { _ in }
 
+        // WHEN it lies over a page that keeps its work
+        let page = SavedPage(rootView: picker)
+        root.present(page, animated: false)
+        waitUntil(5, shouldFail: true) { page.presentedViewController?.viewIfLoaded?.window != nil }
+        // THEN
         XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+    }
+
+    func test_loss_whenAPickerLiesOverATab_shouldBeUnknown() {
+        // The person can have written something in a web page of the tab, and nobody asks that one.
+        let pickers: [UIViewController] = [
+            UIDocumentPickerViewController(forOpeningContentTypes: [.item]),
+            PHPickerViewController(configuration: .init()),
+            UIImagePickerController()
+        ]
+        for picker in pickers {
+            root = UIViewController()
+            window.rootViewController = root
+            root.present(picker, animated: false)
+            waitUntil(5, shouldFail: true) { root.presentedViewController != nil }
+
+            XCTAssertEqual(UnsentPages.loss(env: environment), .unknown)
+        }
     }
 
     // MARK: - Message
@@ -193,6 +215,10 @@ final class UnsentPagesTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private final class SavedPage<Content: View>: UIHostingController<Content>, KeepsUnsentWork {
+        var keepsUnsentWork: Bool { true }
+    }
 
     /// A simulator has no camera, and a real picker then stops the app.
     private final class Camera: UIImagePickerController {

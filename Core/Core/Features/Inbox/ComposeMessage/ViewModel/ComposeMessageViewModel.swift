@@ -1500,7 +1500,13 @@ final class ComposeMessageViewModel: ObservableObject {
     private var isNotSentYet: Bool { isSendFailed || isSending }
 
     private func didApplyChanges() -> Bool {
-        content != untouched || !attachments.isEmpty || missingFileCount > 0 || isNotSentYet
+        content != untouched || hasRemovedGuardian || !attachments.isEmpty || missingFileCount > 0 || isNotSentYet
+    }
+
+    /// The app never takes a guardian away by itself, so this is always a choice of the teacher. It also counts if the opened draft has it
+    /// already: a draft without any change would be deleted. Without receivers it has no meaning.
+    private var hasRemovedGuardian: Bool {
+        !families.removedGuardianIDs.isEmpty && !selectedRecipients.value.isEmpty
     }
 
     /// The person has only looked at a draft. It stays as it is, so there is nothing to ask.
