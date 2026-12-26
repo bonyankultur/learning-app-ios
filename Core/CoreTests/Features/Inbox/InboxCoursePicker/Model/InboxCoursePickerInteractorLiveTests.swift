@@ -54,6 +54,30 @@ class InboxCoursePickerInteractorLiveTests: CoreTestCase {
         refreshSubscription.cancel()
     }
 
+    func test_state_whenOnlyTheGroupsFail_shouldShowTheCoursesWithTheLine() {
+        let context = databaseClient
+        context.delete(context.fetch() as [Group])
+        try? context.save()
+        let request = api.mock(GetGroups(), error: URLError(.timedOut))
+
+        testee = InboxCoursePickerInteractorLive(env: environment)
+        var isNotUpdated = false
+        let lineSubscription = testee.isNotUpdated.sink { isNotUpdated = $0 }
+
+        waitForState(.data)
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+        XCTAssertEqual(testee.courses.value.count, 3)
+
+        // WHEN the person loads again
+        request.suspend()
+        let refreshSubscription = testee.refresh().sink { _ in }
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state.value, .data)
+        lineSubscription.cancel()
+        refreshSubscription.cancel()
+    }
+
     private func mockData() {
         let courses: [APICourse] = [
             .make(id: "1", name: "Course 1"),

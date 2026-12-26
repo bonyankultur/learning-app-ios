@@ -32,8 +32,9 @@ class InboxCoursePickerInteractorLive: InboxCoursePickerInteractor {
     private let groupListStore: Store<GetGroups>
     public var error: Error? { courseListStore.error ?? groupListStore.error }
     public var isNotUpdated: AnyPublisher<Bool, Never> {
+        // Groups that never came are missing on the page too, and `notUpdatedPublisher` speaks only of saved ones.
         courseListStore.notUpdatedPublisher
-            .combineLatest(groupListStore.notUpdatedPublisher) { $0 || $1 }
+            .combineLatest(groupListStore.notUpdatedPublisher, groupListStore.statePublisher) { $0 || $1 || $2 == .error }
             .eraseToAnyPublisher()
     }
 
@@ -41,7 +42,14 @@ class InboxCoursePickerInteractorLive: InboxCoursePickerInteractor {
         self.courseListStore = env.subscribe(GetCourses())
         self.groupListStore = env.subscribe(GetGroups())
 
-        StoreState.combineLatest(courseListStore.statePublisher, groupListStore.statePublisher)
+        courseListStore.statePublisher
+            .combineLatest(groupListStore.statePublisher) { [state] courses, groups -> StoreState in
+                // Courses on the screen stay there while the groups are asked for again.
+                if courses == .loading || (groups == .loading && state.value != .data) { return .loading }
+                // Most people have no group. So a failed question for the groups must not take the courses away.
+                return courses == .empty ? groups : courses
+            }
+            .removeDuplicates()
             .subscribe(state)
             .store(in: &subscriptions)
 

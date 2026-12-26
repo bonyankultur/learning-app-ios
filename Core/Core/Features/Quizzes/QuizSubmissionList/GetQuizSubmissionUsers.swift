@@ -36,6 +36,11 @@ public class GetQuizSubmissionUsers: CollectionUseCase {
         Scope.where(#keyPath(QuizSubmissionUser.courseID), equals: courseID, orderBy: #keyPath(QuizSubmissionUser.name))
     }
 
+    /// All pages are saved together or not at all. Else a page that fails would take saved students out of the list.
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        environment.api.exhaust(request, callback: completionHandler)
+    }
+
     public func write(response: [APIUser]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         guard let response = response else { return }
         for item in response {

@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import TestsFoundation
 import XCTest
 @testable import Core
 
@@ -30,6 +31,38 @@ class GetAllQuizSubmissionsTest: CoreTestCase {
         XCTAssertEqual(useCase.request.courseID, courseID)
         XCTAssertEqual(useCase.request.quizID, quizID)
         XCTAssertEqual(useCase.scope, Scope.where(#keyPath(QuizSubmission.quizID), equals: quizID, orderBy: #keyPath(QuizSubmission.userID), ascending: false))
+    }
+
+    func test_fetch_whenThereAreSeveralPages_shouldSaveAllOrNothing() throws {
+        let useCase = GetAllQuizSubmissions(courseID: courseID, quizID: quizID)
+        let nextURL = try XCTUnwrap(URL(string: "https://canvas.instructure.com/api/v1/next"))
+        let firstAnswer = try XCTUnwrap(HTTPURLResponse(
+            url: .make(),
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: ["Link": "<\(nextURL.absoluteString)>; rel=\"next\""]
+        ))
+        let submission = { [quizID] (id: String) in
+            APIQuizSubmission.make(id: ID(id), quiz_id: ID(quizID), user_id: ID(id), workflow_state: .complete)
+        }
+        api.mock(useCase, value: .init(quiz_submissions: [submission("7")], submissions: nil), response: firstAnswer)
+        let nextRequest = try XCTUnwrap(useCase.getNext(from: firstAnswer))
+
+        // WHEN the second page fails
+        api.mock(nextRequest, error: URLError(.timedOut))
+        var isAnswered = false
+        useCase.fetch(environment: environment, force: true) { _, _, _ in isAnswered = true }
+        waitUntil(5, shouldFail: true) { isAnswered }
+        // THEN
+        XCTAssertEqual((databaseClient.fetch(scope: useCase.scope) as [QuizSubmission]).count, 0)
+        XCTAssertEqual(useCase.lastAnswer(in: databaseClient), nil)
+
+        // WHEN both come
+        api.mock(nextRequest, value: .init(quiz_submissions: [submission("42")], submissions: nil))
+        useCase.fetch(environment: environment, force: true)
+        // THEN
+        waitUntil(5, shouldFail: true) { (databaseClient.fetch(scope: useCase.scope) as [QuizSubmission]).count == 2 }
+        XCTAssertNotNil(useCase.lastAnswer(in: databaseClient))
     }
 
     func testWriteNothing() {
