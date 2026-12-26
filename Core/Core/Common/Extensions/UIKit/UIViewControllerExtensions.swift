@@ -172,7 +172,8 @@ extension UIViewController {
 
     func syncNavigationBar(with viewController: UIViewController) -> [NSKeyValueObservation] {
         title = viewController.title
-        navigationItem.title = viewController.title
+        // Some pages set only the title of their bar.
+        navigationItem.title = viewController.navigationItem.title ?? viewController.title
         navigationItem.titleView = viewController.navigationItem.titleView
         syncSubtitle(with: viewController)
         let right = navigationItem.rightBarButtonItems ?? []

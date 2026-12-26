@@ -53,6 +53,9 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     private var observations: [NSKeyValueObservation]?
     private var isMarkingModule = false
     private var isMarkingAsViewed = false
+    /// The page itself, while the saved item is on it and the answer is on its way. The person can read it and go on before that, and the item
+    /// must count as seen all the same. Else the next one can stay locked.
+    private var selfUntilAnswer: ModuleItemDetailsViewController?
     /// What is on the page now. The answer of the server only changes the page if it says something else than the saved item.
     private var shownContent: Content?
 
@@ -92,21 +95,39 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         lockExplanation.backgroundColor = .clear
         spinnerView.isHidden = false
         spinnerView.tellsWhenSlow = true
-        store.refresh(force: true)
+        refreshItem()
+        NotificationCenter.default.addObserver(self, selector: #selector(requirementCompleted), name: .moduleItemRequirementCompleted, object: nil)
         course.refresh()
         colors.refresh()
+    }
+
+    private func refreshItem() {
+        store.refresh(force: true) { [weak self] _ in self?.selfUntilAnswer = nil }
+        if store.pending, shownContent != nil { selfUntilAnswer = self }
+    }
+
+    /// The item before this one can open the lock, and the server can hear of it after the answer for this page.
+    @objc private func requirementCompleted() {
+        performUIUpdate { [weak self] in
+            guard let self, !lockedView.isHidden, !store.pending else { return }
+            refreshItem()
+        }
     }
 
     private func update() {
         // The list of the modules has saved the item, so its page does not wait for the answer.
         guard store.requested, !store.isLoadingFirstTime, !isMarkingModule else { return }
-        let showLocked = env.app != .teacher && item?.visibleWhenLocked != true && item?.lockedForUser == true
+        let isLocked = env.app != .teacher && item?.visibleWhenLocked != true && item?.lockedForUser == true
+        // A saved lock can be open since, so it shows only after an answer, or in the offline mode.
+        let showLocked = isLocked && !store.pending && store.error == nil
+        // The item is gone, or the person may not see it any more. After any other fault the page stays.
+        let isRefused = store.error.map { $0.isNotFound || $0.isForbidden || $0.isUnauthorized } == true
         lockedView.isHidden = !showLocked
         lockedTitleLabel.text = item?.title
         if let lockExplanation = item?.lockExplanation {
             self.lockExplanation.loadHTMLString("<p class=\"lock-explanation\">\(lockExplanation)</p>")
         }
-        showContent(showLocked ? nil : item.map { Content(type: $0.type, url: $0.url) })
+        showContent(isLocked || isRefused ? nil : item.map { Content(type: $0.type, url: $0.url) })
         // The saved item can be one that the app cannot show. Only the answer tells.
         let isEmpty = shownContent == nil && !showLocked
         spinnerView.isHidden = !isEmpty || !store.pending
@@ -224,7 +245,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     @objc private func retryButtonPressed() {
         errorView.isHidden = true
         spinnerView.isHidden = false
-        store.refresh(force: true)
+        refreshItem()
     }
 
     @objc private func optionsButtonPressed(_ sender: UIBarButtonItem) {

@@ -29,6 +29,12 @@ extension Error {
         nsError.domain == NSError.Constants.domain && nsError.code == HttpError.forbidden
     }
 
+    /// The server knows the person, and still does not let them do it.
+    var isUnauthorized: Bool {
+        if let error = self as? APIError, case .unauthorized = error { return true }
+        return nsError.domain == NSError.Constants.domain && nsError.code == HttpError.unauthorized
+    }
+
     public var isNotFound: Bool {
         nsError.domain == NSError.Constants.domain && nsError.code == HttpError.notFound
     }
