@@ -182,7 +182,8 @@ final class UnsentPagesTests: CoreTestCase {
         // WHEN it lies over a page that keeps its work
         let page = SavedPage(rootView: picker)
         root.present(page, animated: false)
-        waitUntil(5, shouldFail: true) { page.presentedViewController?.viewIfLoaded?.window != nil }
+        // Not until the page of the system has drawn itself: that belongs to another process, and the app does not ask for it.
+        waitUntil(5, shouldFail: true) { page.presentedViewController != nil }
         // THEN
         XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
     }
