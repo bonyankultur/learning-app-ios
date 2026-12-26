@@ -49,6 +49,8 @@ final class FamilyReceiversViewModel: ObservableObject {
 
     /// By the ID of the pupil. The draft keeps it.
     private(set) var removedGuardianIDs: [String: [String]]
+    /// Pupils whose own pill the teacher has taken out, until it is known if a chosen group still has them.
+    private var leftPupilIDs = Set<String>()
 
     private var found: FamilyReceivers?
     /// Who has a pill of the own.
@@ -106,6 +108,7 @@ final class FamilyReceiversViewModel: ObservableObject {
         case .success(let found):
             self.found = found
             foundRecipients = askedRecipients
+            forgetRemovalsOfThoseWhoLeft(recipients: askedRecipients)
             update()
         case .failure:
             found = nil
@@ -283,10 +286,31 @@ final class FamilyReceiversViewModel: ObservableObject {
     }
 
     /// The teacher has taken a receiver out. A pupil who comes back later gets all guardians again, because nothing on the page would say
-    /// that one is missing. A pupil who is still in a chosen group has not left.
-    func forgetRemovals(exceptFor recipients: [Recipient]) {
-        let pupilsOfNow = recipients.compactMap(\.groupID).flatMap { found?.pupilIDsByGroup[$0] ?? [] }
-        let pupilIDs = Set(recipients.flatMap(\.ids) + pupilsOfNow)
+    /// that one is missing.
+    ///
+    /// A pupil who is still in a chosen group has not left, and only the server knows who is in it now. Until it has answered, nothing is
+    /// forgotten: without that, a guardian could get a message that the teacher does not want them to get.
+    /// - parameters:
+    ///   - recipients: Those that are left.
+    func receiverDidLeave(leaving recipients: [Recipient]) {
+        leftPupilIDs.formUnion(Set(removedGuardianIDs.keys).subtracting(Self.idsOfPeople(in: recipients)))
+        let isAnswerNew = found != nil && !isReading && foundRecipients == recipients
+        if isAnswerNew || !recipients.contains(where: { $0.groupID != nil }) {
+            forgetRemovalsOfThoseWhoLeft(recipients: recipients)
+        }
+    }
+
+    /// Also for a pupil who has left a group since the draft was saved.
+    private func forgetRemovalsOfThoseWhoLeft(recipients: [Recipient]) {
+        let groups = recipients.compactMap(\.groupID).map { found?.pupilIDsByGroup[$0] }
+        guard !groups.contains(nil) else { return }
+        let pupilIDs = Self.idsOfPeople(in: recipients).subtracting(leftPupilIDs).union(groups.compactMap { $0 }.joined())
         removedGuardianIDs = removedGuardianIDs.filter { pupilIDs.contains($0.key) }
+        leftPupilIDs = []
+    }
+
+    /// Without the groups.
+    private static func idsOfPeople(in recipients: [Recipient]) -> Set<String> {
+        Set(recipients.filter { $0.groupID == nil }.flatMap(\.ids))
     }
 }

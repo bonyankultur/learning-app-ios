@@ -37,6 +37,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
     private var settings: DraftSettingsInteractorMock!
     private var store: MessageDraftStore!
     private var watcher: MessageDraftWatcher!
+    private var receiversOfGroup: FamilyReceivers?
     private let familyInteractor = FamilyInteractorStub()
     private let groupInteractor = GroupReceiversInteractorMock()
     private let sendCenter = FamilySendCenter()
@@ -56,6 +57,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         settings = nil
         store = nil
         watcher = nil
+        receiversOfGroup = nil
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
     }
@@ -777,6 +779,77 @@ final class ComposeMessageDraftTests: CoreTestCase {
         testee.didSelectRecipient.accept(testData.recipient)
         // THEN
         XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+    }
+
+    func test_guardians_whenTheMembersOfTheGroupAreNotKnownYet_shouldStayAway() {
+        for isOffline in [false, true] {
+            openDraftWithAGroupThatThePupilHasJoined(isOffline: isOffline)
+
+            // WHEN the teacher takes the pill of the pupil out, before the server has said who is in the group
+            testee.didRemoveRecipient.accept(testData.recipient)
+            // THEN
+            XCTAssertEqual(testee.families.removedGuardianIDs, ["1": ["4"]])
+
+            // WHEN the answer comes
+            answerForGroup(of: ["1", "3"])
+            // THEN
+            XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "5"]])
+            testee.deleteDraftButtonDidTap(WeakViewController())
+        }
+    }
+
+    func test_guardians_whenAnotherReceiverIsTakenOutBeforeTheMembersAreKnown_shouldStayAway() {
+        openDraftWithAGroupThatThePupilHasJoined(isOffline: false)
+        let other = Recipient(id: "8", name: "name 8", avatarURL: nil)
+        testee.didSelectRecipient.accept(other)
+
+        testee.didRemoveRecipient.accept(other)
+        answerForGroup(of: ["3"])
+
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "5"]])
+    }
+
+    func test_guardians_whenThePupilHasLeftTheGroup_shouldAllGetTheNextMessage() {
+        openPageWithAFilledInFamily()
+        // The list of the choice still has the pupil
+        testee.didSelectRecipient.accept(Recipient(groupID: "7", name: "group 7", pupilIDs: ["1", "3"]))
+        familyInteractor.receivers?.pupilIDsByGroup = ["7": ["3"]]
+        removeGuardian(testData.guardian, ofFamilyAt: 0)
+
+        testee.didRemoveRecipient.accept(testData.recipient)
+        testee.didSelectRecipient.accept(testData.recipient)
+
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+    }
+
+    func test_guardians_whenThePupilComesBackBeforeTheMembersAreKnown_shouldAllGetTheMessage() {
+        openDraftWithAGroupThatThePupilHasJoined(isOffline: false)
+
+        testee.didRemoveRecipient.accept(testData.recipient)
+        testee.didSelectRecipient.accept(testData.recipient)
+        answerForGroup(of: ["3"])
+
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+    }
+
+    /// The guardian 4 is taken away. The draft has the old list of the group, and the server has not answered for the new one.
+    private func openDraftWithAGroupThatThePupilHasJoined(isOffline: Bool) {
+        openPageWithAFilledInFamily()
+        familyInteractor.receivers?.pupilIDsByGroup = ["7": ["3"]]
+        testee.didSelectRecipient.accept(Recipient(groupID: "7", name: "group 7", pupilIDs: ["3"]))
+        removeGuardian(testData.guardian, ofFamilyAt: 0)
+        leaveTheApp()
+        receiversOfGroup = familyInteractor.receivers
+        familyInteractor.isSlow = !isOffline
+        if isOffline { familyInteractor.receivers = nil }
+        openWaitingDraft()
+    }
+
+    private func answerForGroup(of pupilIDs: [String]) {
+        familyInteractor.isSlow = false
+        familyInteractor.receivers = receiversOfGroup
+        familyInteractor.receivers?.pupilIDsByGroup = ["7": pupilIDs]
+        testee.families.retry()
     }
 
     func test_guardians_whenAnotherPupilIsTakenOut_shouldStayAwayAlsoInAnOpenedDraft() {
