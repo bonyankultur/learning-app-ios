@@ -832,6 +832,35 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
     }
 
+    func test_guardians_whenTheDraftClosesBeforeTheMembersAreKnown_shouldStillAllGetTheMessage() {
+        openDraftWithAGroupThatThePupilHasJoined(isOffline: true)
+        testee.didRemoveRecipient.accept(testData.recipient)
+        testee.didSelectRecipient.accept(testData.recipient)
+
+        // WHEN
+        leaveTheApp()
+        openWaitingDraft()
+        answerForGroup(of: ["3"])
+        // THEN
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1", "4", "5"]])
+    }
+
+    func test_guardians_whenAnotherOneIsTakenAwayAfterThePupilCameBack_shouldStayAway() {
+        openPageWithAFilledInFamily()
+        testee.didSelectRecipient.accept(Recipient(groupID: "7", name: "group 7", pupilIDs: ["3"]))
+        removeGuardian(testData.guardian, ofFamilyAt: 0)
+        receiversOfGroup = familyInteractor.receivers
+        familyInteractor.isSlow = true
+        testee.didRemoveRecipient.accept(testData.recipient)
+        testee.didSelectRecipient.accept(testData.recipient)
+
+        // WHEN the page still shows the family as it was
+        removeGuardian(Recipient(id: "5", name: "guardian 5", avatarURL: nil), ofFamilyAt: 0)
+        answerForGroup(of: ["3"])
+        // THEN nobody gets the message who was not on the page
+        XCTAssertEqual(testee.families.targets.map(\.receiverIDs), [["1"]])
+    }
+
     /// The guardian 4 is taken away. The draft has the old list of the group, and the server has not answered for the new one.
     private func openDraftWithAGroupThatThePupilHasJoined(isOffline: Bool) {
         openPageWithAFilledInFamily()
