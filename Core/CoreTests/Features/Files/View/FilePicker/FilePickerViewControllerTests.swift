@@ -168,6 +168,17 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(router.viewControllerCalls.count, 1)
     }
 
+    func test_keepsUnsentWork_shouldBeFalseWhenAFileIsChosen() throws {
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(controller.keepsUnsentWork, true)
+
+        let url = URL.Directories.temporary.appendingPathComponent("FilePickerViewControllerTests-unsent.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        controller.add(url, source: .files)
+
+        waitUntil(5, shouldFail: true) { controller.keepsUnsentWork == false }
+    }
+
     func test_add_whenAnotherAccountIsOpenSince_shouldGiveTheFileToThePersonOfThePage() throws {
         let url = URL.Directories.temporary.appendingPathComponent("FilePickerViewControllerTests-owner.txt")
         try "some text".write(to: url, atomically: true, encoding: .utf8)

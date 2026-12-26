@@ -80,7 +80,7 @@ class LoginAgainInteractorTests: CoreTestCase {
         .store(in: &subscriptions)
 
         XCTAssertEqual(mockLoginAgainViewModel.receivedRootViewController, presentedViewController)
-        XCTAssertEqual(mockLoginAgainViewModel.receivedCanLoseSomething, true)
+        XCTAssertEqual(mockLoginAgainViewModel.receivedLoss, .unknown)
     }
 
     // MARK: - Failure Scenarios
@@ -197,7 +197,7 @@ class LoginAgainInteractorTests: CoreTestCase {
         try ask()
         // THEN
         XCTAssertEqual(mockLoginAgainViewModel.receivedCanChangeUser, false)
-        XCTAssertEqual(mockLoginAgainViewModel.receivedCanLoseSomething, false)
+        XCTAssertEqual(mockLoginAgainViewModel.receivedLoss, .nothing)
 
         // WHEN there is another one
         LoginSession.add(.mock(userID: "id 2"))
@@ -329,14 +329,14 @@ class LoginAgainViewModelMock: LoginAgainViewModel {
     var receivedOwner: String?
     var receivedWrongPerson: String?
     var receivedCanChangeUser: Bool?
-    var receivedCanLoseSomething: Bool?
+    var receivedLoss: UnsentPages.Loss?
 
     override func askUserToLogin(
         host: String,
         owner: String,
         wrongPerson: String?,
         canChangeUser: Bool,
-        canLoseSomething: Bool,
+        loss: UnsentPages.Loss,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
@@ -344,7 +344,7 @@ class LoginAgainViewModelMock: LoginAgainViewModel {
         receivedOwner = owner
         receivedWrongPerson = wrongPerson
         receivedCanChangeUser = canChangeUser
-        receivedCanLoseSomething = canLoseSomething
+        receivedLoss = loss
         return mockResultPublisher.first().eraseToAnyPublisher()
     }
 }

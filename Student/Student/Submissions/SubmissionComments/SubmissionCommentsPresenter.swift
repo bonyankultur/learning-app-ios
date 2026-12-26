@@ -122,7 +122,12 @@ class SubmissionCommentsPresenter: SubmissionCommentAttemptDelegate {
             // Also when the page is closed: else the next one would offer a comment that is there already.
             if error == nil, comment != nil { draft?.didArrive(text) }
             if error != nil || comment == nil {
-                performUIUpdate { self?.view?.giveBack(text) }
+                draft?.didNotArrive(text)
+                performUIUpdate {
+                    self?.view?.giveBack(text)
+                    // Without an answer, the comment can have arrived all the same. Then the person sees it in the list.
+                    self?.commentsStore.refresh(force: true)
+                }
                 self?.view?.showError(error ?? NSError.instructureError(String(localized: "Could not save the comment", bundle: .student)))
             } else {
                 UIAccessibility.announce(String(localized: "Comment sent successfully", bundle: .student))

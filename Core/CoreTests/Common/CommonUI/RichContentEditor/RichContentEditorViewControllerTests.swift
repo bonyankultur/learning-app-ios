@@ -198,6 +198,27 @@ class RichContentEditorViewControllerTests: CoreTestCase, RichContentEditorDeleg
         } ], timeout: 5)
     }
 
+    func test_setHTML_shouldReportTheTextWithoutATouch() {
+        waitUntil(5, shouldFail: true) { canSubmit == false }
+
+        controller.setHTML("<p>some text</p>")
+
+        waitUntil(5, shouldFail: true) { canSubmit == true }
+        XCTAssertEqual(controller.isKnownEmpty, false)
+    }
+
+    func test_isKnownEmpty_shouldBeTrueOnlyWhenThePageHasSaidIt() {
+        controller.updateState(["isEmpty": true, "isUploading": false])
+        XCTAssertEqual(controller.isKnownEmpty, true)
+
+        // WHEN the page has loaded again
+        controller.updateState(nil)
+        XCTAssertEqual(controller.isKnownEmpty, false)
+
+        controller.updateState(["isEmpty": false, "isUploading": false])
+        XCTAssertEqual(controller.isKnownEmpty, false)
+    }
+
     func testUpdateStateCallsDelegateMethods() {
         controller.updateState(["isEmpty": false, "isUploading": true])
         XCTAssertEqual(canSubmit, false)

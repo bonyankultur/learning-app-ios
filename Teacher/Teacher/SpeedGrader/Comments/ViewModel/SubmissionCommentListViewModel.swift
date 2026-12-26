@@ -188,7 +188,7 @@ class SubmissionCommentListViewModel: ObservableObject {
         // The page has emptied the field already. The draft stays until the comment has arrived.
         if comment.value.isEmpty { draft?.keep(text) }
         interactor.createTextComment(text, attemptNumber: attemptNumberForNewComment) { [draft] result in
-            if result.isSuccess { draft?.didArrive(text) }
+            if result.isSuccess { draft?.didArrive(text) } else { draft?.didNotArrive(text) }
             completion(result.mapSendCommentResult())
         }
     }

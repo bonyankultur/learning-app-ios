@@ -540,6 +540,9 @@ final class ComposeMessageViewModel: ObservableObject {
         isSending ? canLeaveTheSend : isDraftAsOpened || !didApplyChanges()
     }
 
+    /// Saves the draft now. If that was possible, the page can close without a question, also while the message is on its way.
+    var isSavedAsDraft: Bool { !didApplyChanges() || (try? saveDraft()) != nil }
+
     /// Not on a full phone: without the draft, nobody would know of the message any more.
     private var canLeaveTheSend: Bool { isSendSlow && (try? saveDraft()) != nil }
 
@@ -1680,6 +1683,15 @@ final class ComposeMessageViewModel: ObservableObject {
         } else if !didApplyChanges() {
             draftRecorder?.remove()
         }
+        draftRecorder?.end()
+        interactor.release()
+    }
+
+    /// As after "Save Draft": the person finds the message in the list of drafts, and it is not open any more.
+    func willCloseForAnotherUser() {
+        // After a logout there is no draft, and nobody waits for the answer.
+        let isSaved = (try? saveDraft()) != nil
+        if isSending, isSaved { leaveTheSendToTheWatcher() }
         draftRecorder?.end()
         interactor.release()
     }

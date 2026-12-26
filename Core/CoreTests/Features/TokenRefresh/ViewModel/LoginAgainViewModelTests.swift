@@ -38,7 +38,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 owner: "some name",
                 wrongPerson: nil,
                 canChangeUser: false,
-                canLoseSomething: false,
+                loss: .nothing,
                 rootViewController: rootViewController,
                 router: router
             )
@@ -188,7 +188,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 owner: "name 1",
                 wrongPerson: nil,
                 canChangeUser: true,
-                canLoseSomething: true,
+                loss: .unknown,
                 rootViewController: rootViewController,
                 router: router
             )
@@ -224,6 +224,26 @@ class LoginAgainViewModelTests: CoreTestCase {
         XCTAssertEqual(failure, .changedUser)
     }
 
+    func test_dialog_whenARecordingWouldBeLost_shouldNameIt() throws {
+        LoginAgainViewModel
+            .showSessionExpiredDialog(
+                owner: "name 1",
+                wrongPerson: nil,
+                canChangeUser: true,
+                loss: .recording,
+                rootViewController: rootViewController,
+                router: router
+            )
+            .sink(receiveCompletion: { _ in }, receiveValue: { _ in })
+            .store(in: &subscriptions)
+
+        try tap(1, in: XCTUnwrap(router.presented as? UIAlertController))
+
+        let warning = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(warning.message, "The recording is not saved. Do you want to change user anyway?")
+        XCTAssertEqual(warning.actions.map(\.title), ["Cancel", "Change Anyway"])
+    }
+
     private func tap(_ index: Int, in alert: UIAlertController) throws {
         let action = try XCTUnwrap(alert.actions[index] as? AlertAction)
         action.handler?(action)
@@ -237,7 +257,7 @@ class LoginAgainViewModelTests: CoreTestCase {
                 owner: "name 1",
                 wrongPerson: nil,
                 canChangeUser: true,
-                canLoseSomething: false,
+                loss: .nothing,
                 rootViewController: rootViewController,
                 router: router
             )

@@ -71890,6 +71890,16 @@
         }
       }
     },
+    "Change Anyway" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byt ändå"
+          }
+        }
+      }
+    },
     "Change this and all following events" : {
       "localizations" : {
         "ar" : {
@@ -73469,6 +73479,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kontrollera nätet och försök igen."
+          }
+        }
+      }
+    },
+    "Check the text and try again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollera texten och försök igen."
           }
         }
       }
@@ -127905,6 +127925,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vill du byta till %@? Det som du inte har skickat eller sparat försvinner."
+          }
+        }
+      }
+    },
+    "Do you want to change to %@? The recording is not saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du byta till %@? Inspelningen är inte sparad."
           }
         }
       }
@@ -370282,6 +370312,16 @@
         }
       }
     },
+    "The recording is not saved. Do you want to change user anyway?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen är inte sparad. Vill du byta ändå?"
+          }
+        }
+      }
+    },
     "The recording is still here." : {
       "localizations" : {
         "sv" : {
@@ -370903,6 +370943,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Texten är sparad som utkast, men filen följer inte med. Minnet kan vara fullt."
+          }
+        }
+      }
+    },
+    "The text was not submitted" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texten lämnades inte in"
           }
         }
       }

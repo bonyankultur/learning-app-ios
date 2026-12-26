@@ -376,6 +376,43 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.isReleased, true)
     }
 
+    // MARK: - Change of user
+
+    func test_willCloseForAnotherUser_shouldKeepTheMessageAsAClosedDraft() {
+        write()
+        XCTAssertEqual(testee.isSavedAsDraft, true)
+        XCTAssertEqual(waitingDrafts.first?.content.text, testData.text)
+
+        // WHEN
+        testee.bodyText = "some more text"
+        testee.willCloseForAnotherUser()
+        // THEN
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.content.text), ["some more text"])
+        XCTAssertEqual(interactor.isReleased, true)
+    }
+
+    func test_willCloseForAnotherUser_whileTheMessageIsSent_shouldWaitForTheAnswer() {
+        write()
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(testee.isSavedAsDraft, true)
+
+        // WHEN
+        testee.willCloseForAnotherUser()
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting])
+        interactor.answer(nil)
+        // THEN
+        waitUntil(5, shouldFail: true) { store.drafts(of: currentSession).isEmpty }
+    }
+
+    func test_isSavedAsDraft_whenThePhoneIsFull_shouldBeFalse() throws {
+        try fillThePhone()
+        XCTAssertEqual(testee.isSavedAsDraft, true)
+
+        write()
+
+        XCTAssertEqual(testee.isSavedAsDraft, false)
+    }
+
     // MARK: - Wait
 
     func test_wait_shouldKeepTheMessageOnlyForReading() throws {

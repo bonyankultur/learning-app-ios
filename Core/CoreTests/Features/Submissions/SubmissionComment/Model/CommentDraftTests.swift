@@ -61,6 +61,23 @@ final class CommentDraftTests: CoreTestCase {
         XCTAssertEqual(testee.text, "some other text")
     }
 
+    func test_didNotArrive_shouldKeepItWithTheNextComment() {
+        // WHEN nothing is typed since
+        testee.keep(Self.text)
+        testee.didNotArrive(Self.text)
+        XCTAssertEqual(testee.text, Self.text)
+
+        // WHEN the person has typed the next one since
+        testee.keep("some other text")
+        testee.didNotArrive(Self.text)
+        XCTAssertEqual(testee.text, "some text\n\nsome other text")
+
+        // WHEN the person has taken the next one away
+        testee.keep("")
+        testee.didNotArrive(Self.text)
+        XCTAssertEqual(testee.text, Self.text)
+    }
+
     func test_keep_whenPersonHasLoggedOut_shouldSaveNothing() {
         environment.userDidLogout(session: currentSession)
         LoginSession.remove(currentSession)

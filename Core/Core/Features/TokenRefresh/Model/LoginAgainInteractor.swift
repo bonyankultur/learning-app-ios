@@ -80,7 +80,7 @@ class LoginAgainInteractor {
             owner: oldSession.userName,
             wrongPerson: wrongPerson,
             canChangeUser: LoginSession.savedAccounts().contains { $0 != oldSession },
-            canLoseSomething: UnsentPages.canLoseSomething(),
+            loss: UnsentPages.loss(),
             rootViewController: rootViewController,
             router: AppEnvironment.shared.router
         )
