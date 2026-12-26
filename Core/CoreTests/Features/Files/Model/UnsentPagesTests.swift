@@ -60,7 +60,10 @@ final class UnsentPagesTests: CoreTestCase {
     func test_loss_whenAnotherPageIsOnTop_shouldLookAtBoth() {
         let page = Page()
         root.present(page, animated: false)
+        // UIKit drops a second page that comes before the first one is there.
+        waitUntil(5, shouldFail: true) { page.viewIfLoaded?.window != nil && !page.isBeingPresented }
         page.present(UIViewController(), animated: false)
+        waitUntil(5, shouldFail: true) { page.presentedViewController != nil }
 
         XCTAssertEqual(UnsentPages.loss(env: environment), .unknown)
     }
