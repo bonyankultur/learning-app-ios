@@ -156,7 +156,6 @@ public class InboxViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
-    /// A message without an answer can have arrived since.
     /// What the page says in the state `error`.
     var loadFailure: LoadFailure { LoadFailure(messageInteractor.error) }
 
@@ -166,6 +165,7 @@ public class InboxViewModel: ObservableObject {
         refreshDidTrigger.send {}
     }
 
+    /// A message without an answer can have arrived since.
     func pageDidAppear() {
         draftWatcher.look()
     }
