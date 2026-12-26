@@ -88,6 +88,7 @@ public class TodoListViewController: ScreenViewTrackableViewController, ErrorVie
     func update() {
         emptyView.isHidden = todos.state != .empty
         errorView.update(isShown: todos.hasOnlyError, error: todos.error)
+        showNotUpdatedLine(todos.isNotUpdated, under: tableView)
         loadingView.isHidden = !todos.isLoadingFirstTime || tableView.refreshControl?.isRefreshing == true
         guard todos.requested && !todos.pending && !todos.hasNextPage else { return }
 

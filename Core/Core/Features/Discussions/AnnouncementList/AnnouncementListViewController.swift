@@ -152,6 +152,7 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
         loadingView.isHidden = topics.state != .loading || refreshControl.isRefreshing
         emptyView.isHidden = topics.state != .empty
         errorView.update(isShown: topics.hasOnlyError, error: topics.error)
+        showNotUpdatedLine(topics.isNotUpdated, under: tableView)
         tableView.reloadData(
             rowID: { shownIDs[safeIndex: $0.row] },
             update: { shownIDs = topics.all.map { $0.id } },

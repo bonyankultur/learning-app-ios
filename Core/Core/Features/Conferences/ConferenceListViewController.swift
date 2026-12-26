@@ -115,6 +115,7 @@ public class ConferenceListViewController: ScreenViewTrackableViewController, Co
         spinnerView.isHidden = !conferences.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = conferences.pending || !conferences.isEmpty || conferences.error != nil
         errorView.update(isShown: conferences.hasOnlyError, error: conferences.error)
+        showNotUpdatedLine(conferences.isNotUpdated, under: tableView)
         tableView.reloadData()
     }
 

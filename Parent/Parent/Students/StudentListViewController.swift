@@ -82,6 +82,7 @@ class StudentListViewController: ScreenViewTrackableViewController {
         loadingView.isHidden = !students.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = students.pending || !students.isEmpty || students.error != nil
         errorView.update(isShown: students.hasOnlyError, error: students.error)
+        showNotUpdatedLine(students.isNotUpdated, under: tableView)
         tableView.reloadData()
     }
 

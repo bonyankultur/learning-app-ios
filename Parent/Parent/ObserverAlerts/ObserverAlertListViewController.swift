@@ -84,6 +84,7 @@ class ObserverAlertListViewController: UIViewController {
         loadingView.isHidden = (state != .loading)
         emptyView.isHidden = (state != .empty)
         errorView.update(isShown: state == .error, error: loadError)
+        showNotUpdatedLine(state == .data && loadError != nil, under: tableView)
         tableView.reloadData()
         updateTabBarBadgeCount()
     }
@@ -102,6 +103,7 @@ class ObserverAlertListViewController: UIViewController {
 
                 switch completion {
                 case .finished:
+                    loadError = nil
                     state = alerts.isEmpty ? .empty : .data
                 case .failure(let error):
                     loadError = error

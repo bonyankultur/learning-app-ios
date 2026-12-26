@@ -90881,6 +90881,16 @@
         }
       }
     },
+    "Could not update." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att uppdatera."
+          }
+        }
+      }
+    },
     "Couldn't save the file." : {
       "localizations" : {
         "ar" : {
