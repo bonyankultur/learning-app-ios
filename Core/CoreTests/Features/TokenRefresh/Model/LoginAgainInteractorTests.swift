@@ -189,8 +189,9 @@ class LoginAgainInteractorTests: CoreTestCase {
         }
         LoginSession.clearAll()
         LoginSession.add(owner)
-        // Another test can leave a page open on the shared root view controller.
+        // Another test can leave a page open on the shared root view controller, or a recorder.
         window.rootViewController = UIViewController()
+        UnsentRecording.forgetAll()
 
         // WHEN there is one account, and a child's view of it
         LoginSession.add(owner.childView(of: .make(id: "42")))

@@ -111,10 +111,10 @@ class SubmissionCommentsViewController: UIViewController, ErrorViewController {
         guard let text = addCommentTextView.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
         // The text stays in the field, so that the person can send it later.
         guard !AppEnvironment.shared.isBusyForAnotherAccount else { return showError(UnsentComment.notPossibleNow) }
-        presenter?.addComment(text: text)
-        // The draft stays until the comment has arrived.
+        // Before the send, because a refusal can come at once and gives the text back. The draft stays until the comment has arrived.
         addCommentTextView.text = ""
         updateCommentField()
+        presenter?.addComment(text: text)
     }
 
     @IBAction func addMediaButtonPressed(_ sender: UIButton) {

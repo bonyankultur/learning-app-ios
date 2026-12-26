@@ -42,4 +42,11 @@ final class UnsentRecording {
     func discard() {
         stop()
     }
+
+    #if DEBUG
+    /// The recorder of another test can still be there.
+    static func forgetAll() {
+        references = []
+    }
+    #endif
 }

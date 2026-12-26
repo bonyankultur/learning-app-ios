@@ -277,7 +277,8 @@ class LoginAgainViewModelTests: CoreTestCase {
 
         // THEN
         XCTAssertEqual(router.dismissed, page)
-        waitUntil(5, shouldFail: true) { router.presented is UIAlertController }
+        // The first question is still the last page of the router until the next one comes.
+        waitUntil(5, shouldFail: true) { router.presented is UIAlertController && router.presented !== question }
         let nextQuestion = try XCTUnwrap(router.presented as? UIAlertController)
         XCTAssertNotEqual(nextQuestion, question)
         XCTAssertEqual(nextQuestion.message, "Log in as name 1 to continue.")
