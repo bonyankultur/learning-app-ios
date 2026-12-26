@@ -242,38 +242,45 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         let filePicker = FilePickerViewController.create(env: env, batchID: isMediaRecording ? UUID.string : batchID)
         filePicker.title = String(localized: "Submission", bundle: .student)
         filePicker.cancelButtonTitle = String(localized: "Cancel Submission", bundle: .student)
-        let allowedUTIs = selectedSubmissionTypes.allowedUTIs( allowedExtensions: assignment.allowedExtensions )
-        let mediaTypes = selectedSubmissionTypes.allowedMediaTypes
-        filePicker.sources = [.files]
-        if assignment.allowedExtensions.isEmpty == true || allowedUTIs.contains(where: { $0.isImage || $0.isVideo }) {
-            filePicker.sources.append(contentsOf: [.library, .camera])
-            if !isMediaRecording { filePicker.sources.append(.documentScan) }
-        } else if allowedUTIs.contains(where: { $0.isPDF }) {
-            filePicker.sources.append(.documentScan)
-        }
-
-        // Our Canvas has no media service, so a recording is handed in as a normal file.
-        let takesSound = allowedUTIs.contains { $0.isAudio }
-        let takesOnlySound = !isMediaRecording && takesSound && allowedUTIs.allSatisfy { $0.isAudio }
-        if isMediaRecording || takesSound { filePicker.sources.append(.audio) }
+        offerWays(on: filePicker, for: assignment)
+        let takesOnlySound = !isMediaRecording && filePicker.sources.contains(.audio) && filePicker.utis.allSatisfy { $0.isAudio }
         filePicker.recordingName = assignment.name
         filePicker.startsWithRecorder = takesOnlySound
         filePicker.canChooseOtherFile = !isMediaRecording && !takesOnlySound
-        filePicker.utis = allowedUTIs
-        filePicker.mediaTypes = mediaTypes
+        filePicker.mediaTypes = selectedSubmissionTypes.allowedMediaTypes
         filePicker.delegate = self
         filePicker.nextAttempt = { NextAttempt(for: assignment) }
         filePicker.allowedExtensions = { assignment.allowedExtensions }
         filePicker.checksKindOfFiles = !isMediaRecording
-        filePicker.askForKindsOfFiles = { [env] completion in
+        filePicker.askForKindsOfFiles = { [env, weak self, weak filePicker] completion in
             GetAssignment(courseID: assignment.courseID, assignmentID: assignment.id, include: [.submission])
-                .fetch(environment: env, force: true) { _, _, _ in performUIUpdate { completion() } }
+                .fetch(environment: env, force: true) { _, _, _ in performUIUpdate {
+                    if let filePicker { self?.offerWays(on: filePicker, for: assignment) }
+                    completion()
+                } }
         }
         // With one file the picker hands in at once, so "Send" in the recorder is the only step.
         filePicker.maxFileCount = isMediaRecording || takesOnlySound ? 1 : Int.max
         let nav = UINavigationController(rootViewController: filePicker)
         nav.modalPresentationStyle = .formSheet
         show(nav)
+    }
+
+    /// Offers only the ways that lead to a file that the assignment takes.
+    private func offerWays(on filePicker: FilePickerViewController, for assignment: Assignment) {
+        filePicker.utis = selectedSubmissionTypes.allowedUTIs(allowedExtensions: assignment.allowedExtensions)
+        guard !isMediaRecording else {
+            filePicker.sources = [.files, .library, .camera, .audio]
+            return
+        }
+        let kinds = PhoneFileKinds(allowedExtensions: assignment.allowedExtensions)
+        var sources: [FilePickerSource] = [.files]
+        if !kinds.libraryTypes.isEmpty { sources.append(.library) }
+        if !kinds.cameraTypes.isEmpty { sources.append(.camera) }
+        if kinds.scan != nil { sources.append(.documentScan) }
+        // Our Canvas has no media service, so a recording is handed in as a normal file.
+        if filePicker.utis.contains(where: { $0.isAudio }), kinds.takesRecording { sources.append(.audio) }
+        filePicker.sources = sources
     }
 
     func submit(_ controller: FilePickerViewController) {

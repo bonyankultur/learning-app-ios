@@ -37,6 +37,14 @@ final class PickedMediaTests: CoreTestCase {
         XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), testData.text)
     }
 
+    func test_save_whenOnlyPNGIsTaken_shouldMakeAPNG() throws {
+        let url = try PickedMedia.save(UIImage.addLine, pathExtension: "png")
+
+        XCTAssertEqual(url.lastPathComponent, "Picture.png")
+        // The first bytes of each png
+        XCTAssertEqual(try Data(contentsOf: url).prefix(4), Data([0x89, 0x50, 0x4E, 0x47]))
+    }
+
     func test_add_whenPhotosAreInTheSameWork_shouldNumberThem() throws {
         let manager = environment.uploadManager
 

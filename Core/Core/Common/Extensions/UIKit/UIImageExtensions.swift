@@ -34,14 +34,17 @@ extension UIImage {
      - Note: Directories are created for `url` if they don't already exist.
         Images are written as jpegs, therefore, a `jpg` extension will be given to the name.
         Any file that exists at the destination URL will be overwritten.
+     - parameters:
+        - pathExtension: "png" gives a png, all others give a jpg.
      */
     @discardableResult
-    public func write(to url: URL? = nil, nameIt name: String? = nil) throws -> URL {
+    public func write(to url: URL? = nil, nameIt name: String? = nil, pathExtension: String = "jpg") throws -> URL {
         let directory = url ?? URL.Directories.temporary.appendingPathComponent("images", isDirectory: true)
         let name = name ?? String(Clock.now.timeIntervalSince1970)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
-        let url = directory.appendingPathComponent(name, isDirectory: false).appendingPathExtension("jpg")
-        guard let data = jpegData(compressionQuality: 0.8) else {
+        let url = directory.appendingPathComponent(name, isDirectory: false).appendingPathExtension(pathExtension)
+        // A png cannot say which side is up.
+        guard let data = pathExtension == "png" ? normalize().pngData() : jpegData(compressionQuality: 0.8) else {
             throw NSError.instructureError(String(localized: "Failed to save image", bundle: .core))
         }
         if FileManager.default.fileExists(atPath: url.path) {
