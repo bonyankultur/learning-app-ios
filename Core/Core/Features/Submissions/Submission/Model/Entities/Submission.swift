@@ -238,8 +238,7 @@ extension Submission: WriteableModel {
                 item.user_id.value
             )
             let all: [SubmissionComment] = client.fetch(allPredicate)
-            // The server does not know a comment that is on its way, and the list must still show it.
-            client.delete(all.filter { !$0.isStillSent(by: .shared) })
+            client.delete(SubmissionComment.outdated(all, after: comments, uploadManager: .shared))
             for comment in comments {
                 SubmissionComment.save(comment, for: item, in: client)
             }

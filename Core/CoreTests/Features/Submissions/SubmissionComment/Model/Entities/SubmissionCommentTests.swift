@@ -84,7 +84,7 @@ class SubmissionCommentTests: CoreTestCase {
         // WHEN the list asks the server
         let answer = APISubmission.make(
             assignment_id: onItsWay.assignmentID,
-            submission_comments: [.make(id: "9")],
+            submission_comments: [.make(id: "9", comment: "some other text")],
             user_id: onItsWay.userID
         )
         Submission.save(answer, in: databaseClient)
@@ -95,6 +95,45 @@ class SubmissionCommentTests: CoreTestCase {
         SubmissionComment.save(.make(id: "9"), for: answer, replacing: onItsWay.id, in: databaseClient)
         // THEN
         XCTAssertEqual(ids, ["9"])
+    }
+
+    func test_answerOfTheServer_whenItHasTheCommentBeforeTheApp_shouldShowItOneTime() {
+        let onItsWay = SubmissionComment.make(from: .make(id: "7", author_id: "3", comment: "some text"))
+        onItsWay.id = SubmissionComment.placeholderID("42")
+        TextCommentsInProgress.add(onItsWay.id)
+        defer { TextCommentsInProgress.remove(onItsWay.id) }
+
+        // WHEN another person has written the same words
+        save(comments: [.make(id: "8", author_id: "4", comment: "some text")], besides: onItsWay)
+        // THEN
+        XCTAssertEqual(ids, [SubmissionComment.placeholderID("42"), "8"])
+
+        // WHEN
+        save(comments: [.make(id: "8", author_id: "4", comment: "some text"), .make(id: "9", author_id: "3", comment: "some text")], besides: onItsWay)
+        // THEN
+        XCTAssertEqual(ids, ["8", "9"])
+    }
+
+    func test_answerOfTheServer_whenItIsOlderThanTheComment_shouldKeepIt() {
+        Clock.mockNow(Date.make(year: 2025, month: 9, day: 15))
+        defer { Clock.reset() }
+        let sent = SubmissionComment.save(.make(id: "9"), for: .make(), replacing: "some id", in: databaseClient)
+
+        // WHEN the question was asked before the comment
+        save(comments: [.make(id: "8")], besides: sent)
+        // THEN
+        XCTAssertEqual(ids, ["8", "9"])
+
+        // WHEN the comment is still missing two minutes later
+        Clock.mockNow(Date.make(year: 2025, month: 9, day: 15, minute: 2))
+        save(comments: [.make(id: "8")], besides: sent)
+        // THEN
+        XCTAssertEqual(ids, ["8"])
+    }
+
+    private func save(comments: [APISubmissionComment], besides comment: SubmissionComment) {
+        let answer = APISubmission.make(assignment_id: comment.assignmentID, submission_comments: comments, user_id: comment.userID)
+        Submission.save(answer, in: databaseClient)
     }
 
     private var ids: Set<String> {
