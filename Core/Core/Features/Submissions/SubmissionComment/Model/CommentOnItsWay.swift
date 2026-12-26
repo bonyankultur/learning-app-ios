@@ -53,20 +53,35 @@ extension SubmissionComment {
     ///   - answer: What the server has. It does not know a comment that is on its way, and the list must still show that one.
     static func outdated(_ saved: [SubmissionComment], after answer: [APISubmissionComment], uploadManager: UploadManager) -> [SubmissionComment] {
         let savedIDs = Set(saved.map(\.id))
-        let newOnes = answer.filter { !savedIDs.contains($0.id) }
-        return saved.filter { comment in
+        var newOnes = answer.filter { !savedIDs.contains($0.id) }
+        let oldestFirst = saved.sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
+        return oldestFirst.filter { comment in
             guard comment.isStillSent(by: uploadManager) else { return !CommentsJustArrived.contains(comment) }
-            return comment.stands(in: newOnes, uploadManager: uploadManager)
+            // Two comments can have the same words. So a new one takes the place of only one of them.
+            guard let index = comment.index(in: newOnes, uploadManager: uploadManager) else { return false }
+            newOnes.remove(at: index)
+            return true
         }
     }
 
+    /// The comment with these words in the answer to its own request. Another person can have written the last one there. Nil if the server has
+    /// changed the words.
+    static func own(_ text: String, of authorID: String?, in answer: [APISubmissionComment], client: NSManagedObjectContext) -> APISubmissionComment? {
+        let own = answer.filter { $0.author_id?.value == authorID && $0.comment == text }
+        let newOne = own.last { comment in
+            let saved: SubmissionComment? = client.first(where: #keyPath(SubmissionComment.id), equals: comment.id)
+            return saved == nil
+        }
+        return newOne ?? own.last
+    }
+
     /// The server can have the comment before the app hears it. The list must not show it twice then.
-    private func stands(in newComments: [APISubmissionComment], uploadManager: UploadManager) -> Bool {
+    private func index(in newComments: [APISubmissionComment], uploadManager: UploadManager) -> Int? {
         if TextCommentsInProgress.contains(id) {
-            return newComments.contains { $0.author_id?.value == authorID && $0.comment == comment }
+            return newComments.firstIndex { $0.author_id?.value == authorID && $0.comment == comment }
         }
         let fileIDs = batchID.map(uploadManager.idsOfFiles) ?? []
-        return newComments.contains { $0.attachments?.contains { fileIDs.contains($0.id.value) } == true }
+        return newComments.firstIndex { $0.attachments?.contains { fileIDs.contains($0.id.value) } == true }
     }
 
     fileprivate var batchID: String? { isOnItsWay ? String(id.dropFirst(Self.placeholderPrefix.count)) : nil }
@@ -102,7 +117,8 @@ enum CommentsJustArrived {
         return lock.withLock { dates[id].map(isNew) == true }
     }
 
-    private static func isNew(_ date: Date) -> Bool { Clock.now.timeIntervalSince(date) < 60 }
+    /// Also after the clock of the phone was set back.
+    private static func isNew(_ date: Date) -> Bool { abs(Clock.now.timeIntervalSince(date)) < 60 }
 }
 
 extension UploadManager {
@@ -121,7 +137,8 @@ extension UploadManager {
         let context = database.newBackgroundContext()
         return context.performAndWait {
             let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
-            return files.containsUploading
+            // After a fault that ended the comment, all its files have the mark, also one that still goes up.
+            return files.contains { $0.isUploading && $0.uploadError == nil }
         }
     }
 

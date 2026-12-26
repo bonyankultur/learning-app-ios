@@ -114,6 +114,23 @@ class SubmissionCommentTests: CoreTestCase {
         XCTAssertEqual(ids, ["8", "9"])
     }
 
+    func test_answerOfTheServer_whenTwoCommentsHaveTheSameWords_shouldTakeOnlyTheOlderOne() {
+        let comments = ["41", "42"].map { name in
+            let comment = SubmissionComment.make(from: .make(id: name, author_id: "3", comment: "some text"))
+            comment.id = SubmissionComment.placeholderID(name)
+            comment.createdAt = Date.make(year: 2025, month: 9, day: 15, minute: Int(name))
+            TextCommentsInProgress.add(comment.id)
+            return comment
+        }
+        let placeholderIDs = comments.map(\.id)
+        defer { placeholderIDs.forEach(TextCommentsInProgress.remove) }
+
+        // WHEN the server has only the first one
+        save(comments: [.make(id: "8", author_id: "3", comment: "some text")], besides: comments[1])
+        // THEN
+        XCTAssertEqual(ids, [placeholderIDs[1], "8"])
+    }
+
     func test_answerOfTheServer_whenItIsOlderThanTheComment_shouldKeepIt() {
         Clock.mockNow(Date.make(year: 2025, month: 9, day: 15))
         defer { Clock.reset() }
