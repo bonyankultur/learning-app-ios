@@ -82,7 +82,12 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     /// The person who has opened the page
     private var owner: LoginSession?
     public weak var delegate: FilePickerControllerDelegate?
-    public var sources = FilePickerSource.defaults
+    public var sources = FilePickerSource.defaults {
+        didSet {
+            // The kinds can change while the page is open, see `askForKindsOfFiles`.
+            if areSourcesShown, sources != oldValue { showSources() }
+        }
+    }
     public var utis: [UTI] = [.any]
     public var mediaTypes: [String] = [UTType.movie.identifier, UTType.image.identifier]
     public var batchID = ""
@@ -101,6 +106,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     /// Asks the server for the kinds, and then calls the function that it gets. A teacher can add a kind while the page is open.
     public var askForKindsOfFiles: ((@escaping () -> Void) -> Void)?
     private var hasAskedForKinds = false
+    private var phoneKinds: PhoneFileKinds { PhoneFileKinds(allowedExtensions: checksKindOfFiles ? allowedExtensions() : []) }
+    private var photoExtension: String { phoneKinds.photoExtension ?? "jpg" }
     private var hasWrongKindOfFile: Bool { files.contains { wrongKindText(of: $0) != nil } }
     /// After the only wrong file is deleted, the page stays open for another one. False for an assignment that opens the recorder.
     public var canChooseOtherFile = false
@@ -482,7 +489,9 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
                 let cameraController = UIImagePickerController()
                 cameraController.delegate = self
                 cameraController.sourceType = .camera
-                cameraController.mediaTypes = self.mediaTypes
+                // One of the two can be gone since the page showed the button. Without any type, the camera stops the app.
+                let types = phoneKinds.cameraTypes
+                cameraController.mediaTypes = checksKindOfFiles && !types.isEmpty ? types : mediaTypes
                 self.env.router.show(cameraController, from: self, options: .modal())
             }
         case .library:
@@ -587,7 +596,7 @@ extension FilePickerViewController: PHPickerViewControllerDelegate {
             if let image = image as? UIImage {
                 DispatchQueue.main.async {
                     do {
-                        self.add(try PickedMedia.save(image.normalize()), source: .library)
+                        self.add(try PickedMedia.save(image.normalize(), pathExtension: self.photoExtension), source: .library)
                     } catch {
                         self.showError(error)
                     }
@@ -629,7 +638,11 @@ extension FilePickerViewController: PHPickerViewControllerDelegate {
         var config = PHPickerConfiguration(photoLibrary: .shared())
         config.selectionLimit = maxFileCount
         config.selection = .ordered
-        config.filter = .any(of: [.images, .videos])
+        let types = checksKindOfFiles ? phoneKinds.libraryTypes : mediaTypes
+        var filters: [PHPickerFilter] = []
+        if types.contains(UTType.image.identifier) { filters.append(.images) }
+        if types.contains(UTType.movie.identifier) { filters.append(.videos) }
+        config.filter = .any(of: filters.isEmpty ? [.images, .videos] : filters)
         return config
     }
 }
@@ -640,7 +653,7 @@ extension FilePickerViewController: UIImagePickerControllerDelegate, UINavigatio
         let source: FilePickerSource = picker.sourceType == .camera ? .camera : .library
         do {
             if let image = info[.editedImage] as? UIImage ?? info[.originalImage] as? UIImage {
-                add(try PickedMedia.save(image.normalize()), source: source)
+                add(try PickedMedia.save(image.normalize(), pathExtension: photoExtension), source: source)
             } else if let videoURL = info[.mediaURL] as? URL {
                 add(try PickedMedia.save(filmAt: videoURL), source: source)
             }
@@ -725,9 +738,7 @@ extension FilePickerViewController: QLPreviewControllerDataSource {
 
 extension FilePickerViewController: VNDocumentCameraViewControllerDelegate {
 
-    private var shouldMergeScannedImagesIntoPDF: Bool {
-        utis.allSatisfy { $0.isPDF }
-    }
+    var shouldMergeScannedImagesIntoPDF: Bool { phoneKinds.scan == .pdf }
 
     private func proposeFilenameForNewPDFScan() -> String {
         // This gives a reasonably consistent unique ID
@@ -775,7 +786,7 @@ extension FilePickerViewController: VNDocumentCameraViewControllerDelegate {
             for i in 0 ..< scan.pageCount {
                 do {
                     let image = scan.imageOfPage(at: i)
-                    add(try PickedMedia.save(image), source: .documentScan)
+                    add(try PickedMedia.save(image, pathExtension: photoExtension), source: .documentScan)
                 } catch {
                     showError(error)
                 }

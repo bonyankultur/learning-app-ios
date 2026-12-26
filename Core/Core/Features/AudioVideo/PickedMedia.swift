@@ -29,8 +29,10 @@ public enum PickedMedia {
     static var photoName: String { String(localized: "Picture", bundle: .core) }
     static var filmName: String { String(localized: "Film", bundle: .core) }
 
-    public static func save(_ photo: UIImage) throws -> URL {
-        try photo.write(to: makeFolder(), nameIt: photoName)
+    /// - parameters:
+    ///   - pathExtension: See `PhoneFileKinds.photoExtension`.
+    public static func save(_ photo: UIImage, pathExtension: String = "jpg") throws -> URL {
+        try photo.write(to: makeFolder(), nameIt: photoName, pathExtension: pathExtension)
     }
 
     /// The system deletes its own file soon, so this makes a copy.

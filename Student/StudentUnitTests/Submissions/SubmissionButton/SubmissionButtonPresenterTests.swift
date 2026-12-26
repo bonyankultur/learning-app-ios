@@ -265,6 +265,47 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(filePicker?.maxFileCount, .max)
     }
 
+    func test_pickFiles_shouldOfferOnlyWaysToAFileThatIsTaken() {
+        XCTAssertEqual(sources(allowedExtensions: ["pdf", "docx"]), [.files, .documentScan])
+        XCTAssertEqual(sources(allowedExtensions: ["png"]), [.files, .library, .camera, .documentScan])
+        // The camera saves a film as mov, and the recorder saves sound as m4a.
+        XCTAssertEqual(sources(allowedExtensions: ["mp4"]), [.files, .library])
+        XCTAssertEqual(sources(allowedExtensions: ["mp3"]), [.files])
+    }
+
+    func test_pickFiles_whenOnlyAnotherKindOfSoundIsAllowed_shouldNotStartWithTheRecorder() {
+        let filePicker = pickFiles(allowedExtensions: ["mp3"])
+
+        XCTAssertEqual(filePicker?.startsWithRecorder, false)
+        XCTAssertEqual(filePicker?.canChooseOtherFile, true)
+    }
+
+    func test_askForKindsOfFiles_whenTheTeacherHasAddedAKind_shouldOfferItsWays() {
+        let filePicker = pickFiles(allowedExtensions: ["pdf"])
+        XCTAssertEqual(filePicker?.sources, [.files, .documentScan])
+        api.mock(
+            GetAssignment(courseID: "1", assignmentID: "1", include: [.submission]),
+            value: .make(allowed_extensions: ["pdf", "jpg"], submission_types: [.online_upload])
+        )
+        var isAnswered = false
+
+        filePicker?.askForKindsOfFiles? { isAnswered = true }
+
+        waitUntil(5, shouldFail: true) { isAnswered }
+        XCTAssertEqual(filePicker?.sources, [.files, .library, .camera, .documentScan])
+        XCTAssertEqual(filePicker?.utis.contains { $0.isImage }, true)
+    }
+
+    private func sources(allowedExtensions: [String]) -> [FilePickerSource]? {
+        pickFiles(allowedExtensions: allowedExtensions)?.sources
+    }
+
+    private func pickFiles(allowedExtensions: [String]) -> FilePickerViewController? {
+        let assignment = Assignment.make(from: .make(allowed_extensions: allowedExtensions, submission_types: [.online_upload]))
+        presenter.pickFiles(for: assignment, selectedSubmissionTypes: [.online_upload])
+        return (router.presented as? UINavigationController)?.viewControllers.first as? FilePickerViewController
+    }
+
     func test_submitType_whenNightlyDownloadIsRunning_shouldOpenNoPage() throws {
         let assignment = try XCTUnwrap(presenter.assignment)
         env.userDidLogin(session: currentSession)

@@ -156,6 +156,31 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertNil(router.presented)
     }
 
+    func test_documentScan_whenNoPictureIsTaken_shouldBecomeAPDF() {
+        XCTAssertEqual(controller.shouldMergeScannedImagesIntoPDF, false)
+
+        controller.checksKindOfFiles = true
+        controller.allowedExtensions = { ["pdf", "docx"] }
+        XCTAssertEqual(controller.shouldMergeScannedImagesIntoPDF, true)
+
+        controller.allowedExtensions = { ["pdf", "jpg"] }
+        XCTAssertEqual(controller.shouldMergeScannedImagesIntoPDF, false)
+    }
+
+    func test_sources_whenTheyChangeOnTheOpenPage_shouldChangeTheButtons() {
+        controller.sources = [.files]
+        controller.view.layoutIfNeeded()
+        XCTAssertEqual(sourceButtons, ["FilePicker.filesButton"])
+
+        controller.sources = [.files, .library]
+
+        XCTAssertEqual(sourceButtons, ["FilePicker.libraryButton", "FilePicker.filesButton"])
+    }
+
+    private var sourceButtons: [String] {
+        controller.toolbarItems?.compactMap(\.accessibilityIdentifier) ?? []
+    }
+
     func test_viewDidAppear_whenStartsWithRecorder_shouldShowTheRecorderOnlyOnce() {
         controller.startsWithRecorder = true
         controller.view.layoutIfNeeded()
