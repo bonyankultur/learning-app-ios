@@ -419,6 +419,7 @@ final class UnsentWorkFolderTests: CoreTestCase {
         let interrupted = try makeWaitingFile(id: "id 1") { $0.context = comment }
         let running = try makeWaitingFile(id: "id 2") {
             $0.context = comment
+            $0.batchID = "some other batch"
             $0.taskID = "some task"
         }
         let uploaded = try makeWaitingFile(id: "id 3") {
@@ -459,6 +460,36 @@ final class UnsentWorkFolderTests: CoreTestCase {
         XCTAssertEqual(uploadedWithoutAnswer.id, "some id")
         XCTAssertEqual(failed.uploadError, "some error")
         XCTAssertEqual(onlyChosen.uploadError, nil)
+    }
+
+    func test_markInterruptedWork_whenSystemStillUploadsAnotherFileOfTheComment_shouldWait() throws {
+        let comment = FileUploadContext.submissionComment(courseID: "1", assignmentID: "2", userID: "3", attempt: nil)
+        let uploaded = try makeWaitingFile(id: "id 1") {
+            $0.context = comment
+            $0.id = "some id"
+        }
+        testee.saveRecord(of: uploaded)
+        let withoutAddress = try makeWaitingFile(id: "id 2") { $0.context = comment }
+        let running = try makeWaitingFile(id: "id 3") {
+            $0.context = comment
+            $0.taskID = "some task"
+        }
+        let files = [uploaded, withoutAddress, running]
+
+        // WHEN the app starts during the upload
+        testee.markInterruptedWork(in: databaseClient)
+        // THEN
+        XCTAssertEqual(files.map(\.uploadError), [nil, nil, nil])
+        XCTAssertEqual(running.taskID, "some task")
+
+        // WHEN it starts after it
+        running.taskID = nil
+        running.id = "some other id"
+        testee.saveRecord(of: running)
+        try databaseClient.save()
+        testee.markInterruptedWork(in: databaseClient)
+        // THEN
+        XCTAssertEqual(files.contains { $0.uploadError == nil }, false)
     }
 
     func test_isLocked_whenDatabaseCanNotBeRead_shouldBeTrue() throws {

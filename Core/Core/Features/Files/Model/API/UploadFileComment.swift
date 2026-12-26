@@ -97,14 +97,17 @@ public class UploadFileComment {
             return self.callback(nil, NSError.internalError()) // There should always be a current user.
         }
         context.performAndWait {
-            let placeholder: SubmissionComment = self.context.insert()
+            let id = SubmissionComment.placeholderID(self.batchID)
+            // The one of the last try can still be there.
+            let old: SubmissionComment? = self.context.first(where: #keyPath(SubmissionComment.id), equals: id)
+            let placeholder: SubmissionComment = old ?? self.context.insert()
             placeholder.assignmentID = self.assignmentID
             placeholder.authorAvatarURL = session.userAvatarURL
             placeholder.authorID = session.userID
             placeholder.authorName = session.userName
             placeholder.comment = self.text.nilIfEmpty ?? String(localized: "See attached files.", bundle: .core)
             placeholder.createdAt = Date()
-            placeholder.id = SubmissionComment.placeholderID(self.batchID)
+            placeholder.id = id
             placeholder.userID = self.userID
             if let attempt = self.attempt {
                 placeholder.attemptFromAPI = NSNumber(value: attempt)
