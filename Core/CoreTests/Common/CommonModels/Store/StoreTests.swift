@@ -18,6 +18,7 @@
 
 import CoreData
 import Foundation
+import TestsFoundation
 import XCTest
 @testable import Core
 
@@ -709,6 +710,28 @@ class StoreTests: CoreTestCase {
 
         store.exhaust(while: { _ in return true })
         wait(for: [expectation], timeout: 0.5)
+    }
+
+    func test_exhaust_whenTheSecondPageFails_shouldTellTheCaller() throws {
+        let next = "https://example.com/api/v1/date?page=2"
+        let urlResponse = try XCTUnwrap(HTTPURLResponse(
+            url: try XCTUnwrap(URL(string: "https://example.com/api/v1/date")),
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Link": "<\(next)>; rel=\"next\""]
+        ))
+        let useCase = TestUseCase(courses: [.make(id: "7")], urlResponse: urlResponse)
+        api.mock(try XCTUnwrap(useCase.getNext(from: urlResponse)), error: URLError(.timedOut))
+        store = environment.subscribe(useCase) {}
+        var answers: [[String]?] = []
+
+        store.exhaust { response in
+            answers.append(response?.map(\.id.value))
+            return true
+        }
+
+        waitUntil(5, shouldFail: true) { answers.count == 2 }
+        XCTAssertEqual(answers, [["7"], nil])
     }
 
     func testExhaustWithFutureWhileKeepsGoing() {
