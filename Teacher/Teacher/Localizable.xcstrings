@@ -47169,6 +47169,16 @@
         }
       }
     },
+    "Reception" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receptionen"
+          }
+        }
+      }
+    },
     "Record Audio" : {
       "localizations" : {
         "ar" : {

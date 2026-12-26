@@ -46,7 +46,7 @@ public struct IndeterminateCircleProgressViewStyle: ProgressViewStyle {
     init(
         size: CGFloat,
         lineWidth: CGFloat,
-        color: Color = .accentColor
+        color: Color
     ) {
         self.size = size
         self.lineWidth = lineWidth
@@ -103,10 +103,11 @@ public struct IndeterminateCircleProgressViewStyle: ProgressViewStyle {
 }
 
 public extension ProgressViewStyle where Self == IndeterminateCircleProgressViewStyle {
+    /// The usual colour is not `.accentColor`: a sheet does not get that from the page under it, so its ring was the blue of the system.
     static func indeterminateCircle(
         size: CGFloat = 32,
         lineWidth: CGFloat = 3,
-        color: Color = .accentColor
+        color: Color = .brandPrimary
     ) -> IndeterminateCircleProgressViewStyle {
         IndeterminateCircleProgressViewStyle(
             size: size,
