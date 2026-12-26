@@ -349,12 +349,14 @@ extension UploadManager {
         for file in files {
             guard let fileID = file.id else { continue }
             group.enter()
-            environment.api.makeRequest(GetFileRequest(context: nil, fileID: fileID, include: [])) { answer, _, error in
+            environment.api.makeRequest(GetFileRequest(context: nil, fileID: fileID, include: [])) { [viewContext] answer, _, error in
                 performUIUpdate {
+                    if file.managedObjectContext != nil { viewContext.refresh(file, mergeChanges: true) }
                     // The server can also answer with a file that has taken the place of this one. And it leaves a hidden file out of the
                     // hand-in without a word.
                     let isThere = answer?.id.value == fileID && answer?.hidden != true && error == nil
-                    if !isThere, file.managedObjectContext != nil { file.id = nil }
+                    // After a second press, this answer can come when the hand-in is already on its way with this number.
+                    if !isThere, file.managedObjectContext != nil, file.id == fileID, !file.isUploading { file.id = nil }
                     group.leave()
                 }
             }
