@@ -485,6 +485,40 @@ open class CoreWebView: WKWebView {
         }
     }
 
+    /// True if a person has written something that is not sent. Only this yes or no leaves the page, never the text.
+    ///
+    /// The editor of Canvas is a frame. It knows what it was opened with, and an old answer that nobody has changed does not count. A field
+    /// for a search is no answer, so only the large fields count. Those cannot tell what they were opened with.
+    static let hasUnsentTextScript = #"""
+        (() => {
+            const all = selector => [...document.querySelectorAll(selector)]
+            const framed = all('iframe').map(frame => frame.contentDocument)
+                .filter(page => page?.body && (page.body.isContentEditable || page.designMode === 'on'))
+                .map(page => page.body)
+            const hasContent = element => element.textContent.replace(/[\s\u200B\uFEFF]/g, '') !== ''
+                || element.querySelector('img, video, audio, iframe, object') !== null
+            const editors = [window.tinymce?.get?.() ?? []].flat()
+            const isAsOpened = element => {
+                const editor = editors.find(editor => editor.getBody() === element)
+                return editor !== undefined && editor.startContent === editor.getContent({ format: 'raw' })
+            }
+            return [...framed, ...all('[contenteditable="true"]')].some(element => hasContent(element) && !isAsOpened(element))
+                || all('textarea').some(field => field.offsetWidth > 1 && field.offsetHeight > 1 && field.value.trim() !== '')
+        })()
+        """#
+
+    /// - parameters:
+    ///   - completion: Called once. Gets nil if the page does not answer in time.
+    func askForUnsentText(timeout: TimeInterval, completion: @escaping (Bool?) -> Void) {
+        var waiting: ((Bool?) -> Void)? = completion
+        let finish = { (answer: Bool?) in
+            waiting?(answer)
+            waiting = nil
+        }
+        evaluateJavaScript(Self.hasUnsentTextScript) { result, _ in finish(result as? Bool) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(nil) }
+    }
+
     private func registerForTraitChanges() {
         let traits = [UITraitUserInterfaceStyle.self]
         registerForTraitChanges(traits) { (self: CoreWebView, _) in

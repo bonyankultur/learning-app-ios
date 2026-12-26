@@ -38,6 +38,8 @@ public enum UnsentPages {
     public enum Loss {
         case nothing
         case recording
+        /// An answer that is written in the web page of a discussion.
+        case discussion
         /// The app does not know what is on a page, or a page could not save it.
         case unknown
     }
@@ -51,6 +53,41 @@ public enum UnsentPages {
         if let first = others.first, isPickerOfTheSystem(first) { return .unknown }
         guard others.allSatisfy(losesNothing) else { return .unknown }
         return recordings.isEmpty ? .nothing : .recording
+    }
+
+    /// Asks the discussions in the tabs too, also one in a module or behind another page. A person who only reads there loses nothing.
+    ///
+    /// The app cannot know what a person writes in an external tool or a web address of a module, because that page belongs to somebody
+    /// else. So there is no warning for those.
+    /// - parameters:
+    ///   - loss: The answer of `loss(env:)`.
+    ///   - timeout: A discussion that does not answer in this time can hold something.
+    public static func addDiscussions(
+        to loss: Loss,
+        env: AppEnvironment = .shared,
+        timeout: TimeInterval = 2,
+        completion: @escaping (Loss) -> Void
+    ) {
+        let webViews = loss == .unknown ? [] : discussions(in: env.window?.rootViewController)
+        guard !webViews.isEmpty else { return completion(loss) }
+        var answers: [Bool?] = []
+        for webView in webViews {
+            webView.askForUnsentText(timeout: timeout) { answer in
+                answers.append(answer)
+                guard answers.count == webViews.count else { return }
+                if answers.allSatisfy({ $0 == false }) { return completion(loss) }
+                completion(loss == .nothing && !answers.contains(nil) ? .discussion : .unknown)
+            }
+        }
+    }
+
+    private static func discussions(in page: UIViewController?) -> [CoreWebView] {
+        guard let page else { return [] }
+        // The app shows only discussions with this screen.
+        if page is CoreHostingController<EmbeddedWebPageContainerScreen> {
+            return Array(page.viewIfLoaded?.findAllSubviews(ofType: CoreWebView.self) ?? [])
+        }
+        return page.children.flatMap { discussions(in: $0) }
     }
 
     /// Call it before the pages close for another user, while the account of this one is still open.

@@ -127939,6 +127939,16 @@
         }
       }
     },
+    "Do you want to change to %@? The answer in the discussion is not sent." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du byta till %@? Svaret i diskussionen är inte skickat."
+          }
+        }
+      }
+    },
     "Do you want to change to %@? The recording is not saved." : {
       "localizations" : {
         "sv" : {
@@ -368251,6 +368261,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Svaret går till %lld personer."
+          }
+        }
+      }
+    },
+    "The answer in the discussion is not sent. Do you want to change user anyway?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Svaret i diskussionen är inte skickat. Vill du byta ändå?"
           }
         }
       }

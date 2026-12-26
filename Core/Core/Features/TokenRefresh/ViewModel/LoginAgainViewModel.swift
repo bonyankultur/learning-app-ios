@@ -92,8 +92,11 @@ class LoginAgainViewModel {
                 alert.preferredAction = logIn
                 if canChangeUser {
                     alert.addAction(AlertAction(String(localized: "Change User", bundle: .core), style: .default) { _ in
-                        guard loss != .nothing else { return promise(.failure(.changedUser)) }
-                        confirmChangeOfUser(losing: loss, from: rootViewController, router: router, cancel: ask) { promise(.failure(.changedUser)) }
+                        UnsentPages.addDiscussions(to: loss) { loss in
+                            confirmChangeOfUser(losing: loss, from: rootViewController, router: router, cancel: ask) {
+                                promise(.failure(.changedUser))
+                            }
+                        }
                     })
                 }
                 if let wrongPerson {
@@ -109,23 +112,24 @@ class LoginAgainViewModel {
         .eraseToAnyPublisher()
     }
 
-    private static func confirmChangeOfUser(
+    /// Asks only if something is lost.
+    static func confirmChangeOfUser(
         losing loss: UnsentPages.Loss,
         from controller: UIViewController,
         router: Router,
-        cancel: @escaping () -> Void,
+        cancel: @escaping () -> Void = {},
         change: @escaping () -> Void
     ) {
-        let isRecording = loss == .recording
-        let alert = UIAlertController(
-            title: nil,
-            message: isRecording
-                ? String(localized: "The recording is not saved. Do you want to change user anyway?", bundle: .core)
-                : String(localized: "Anything that you have not sent or saved is lost.", bundle: .core),
-            preferredStyle: .alert
-        )
+        let message: String
+        switch loss {
+        case .nothing: return change()
+        case .recording: message = String(localized: "The recording is not saved. Do you want to change user anyway?", bundle: .core)
+        case .discussion: message = String(localized: "The answer in the discussion is not sent. Do you want to change user anyway?", bundle: .core)
+        case .unknown: message = String(localized: "Anything that you have not sent or saved is lost.", bundle: .core)
+        }
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel) { _ in cancel() })
-        let title = isRecording ? String(localized: "Change Anyway", bundle: .core) : String(localized: "Change User", bundle: .core)
+        let title = loss == .unknown ? String(localized: "Change User", bundle: .core) : String(localized: "Change Anyway", bundle: .core)
         alert.addAction(AlertAction(title, style: .default) { _ in change() })
         router.show(alert, from: controller)
     }

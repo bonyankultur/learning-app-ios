@@ -640,22 +640,26 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
         if window?.rootViewController is LoginNavigationController { return change() }
 
         environment.performAfterStartup { [weak self] in
-            let loss = UnsentPages.loss()
-            guard let self, window?.rootViewController?.presentedViewController != nil || loss != .nothing else { return change() }
-            let message = switch loss {
-            case .nothing: String(localized: "Do you want to change to \(session.userName)?", bundle: .core)
-            case .recording: String(localized: "Do you want to change to \(session.userName)? The recording is not saved.", bundle: .core)
-            case .unknown: String(localized: "Do you want to change to \(session.userName)? Anything that you have not sent or saved is lost.", bundle: .core)
-            }
-            let alert = UIAlertController(
-                title: String(localized: "This notice belongs to another account", bundle: .core),
-                message: message,
-                preferredStyle: .alert
-            )
-            alert.addAction(UIAlertAction(title: String(localized: "Cancel", bundle: .core), style: .cancel))
-            alert.addAction(UIAlertAction(title: String(localized: "Change account", bundle: .core), style: .default) { _ in change() })
-            environment.topViewController?.present(alert, animated: true)
+            UnsentPages.addDiscussions(to: UnsentPages.loss()) { loss in self?.askToChangeAccount(to: session, losing: loss, change: change) }
         }
+    }
+
+    private func askToChangeAccount(to session: LoginSession, losing loss: UnsentPages.Loss, change: @escaping () -> Void) {
+        guard window?.rootViewController?.presentedViewController != nil || loss != .nothing else { return change() }
+        let message = switch loss {
+        case .nothing: String(localized: "Do you want to change to \(session.userName)?", bundle: .core)
+        case .discussion: String(localized: "Do you want to change to \(session.userName)? The answer in the discussion is not sent.", bundle: .core)
+        case .recording: String(localized: "Do you want to change to \(session.userName)? The recording is not saved.", bundle: .core)
+        case .unknown: String(localized: "Do you want to change to \(session.userName)? Anything that you have not sent or saved is lost.", bundle: .core)
+        }
+        let alert = UIAlertController(
+            title: String(localized: "This notice belongs to another account", bundle: .core),
+            message: message,
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel", bundle: .core), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Change account", bundle: .core), style: .default) { _ in change() })
+        environment.topViewController?.present(alert, animated: true)
     }
 }
 
