@@ -119,12 +119,14 @@ class TodoListViewModel: ObservableObject {
     // MARK: - User Actions
 
     func refresh(ignorePlannablesCache: Bool, ignoreCoursesCache: Bool, completion: (() -> Void)? = nil) {
+        // Nothing is on the page, so it shows the ring.
+        if state == .error { state = .loading }
         interactor.refresh(ignorePlannablesCache: ignorePlannablesCache, ignoreCoursesCache: ignoreCoursesCache)
             .receive(on: scheduler)
             .sink(
                 receiveCompletion: { [weak self] in
-                    if $0.isFailure {
-                        self?.state = .error
+                    if let self, $0.isFailure {
+                        state = items.isEmpty ? .error : .data
                     }
                     completion?()
                 },

@@ -63,6 +63,32 @@ final class LoadErrorViewTests: CoreTestCase {
         XCTAssertEqual(failures(), [.noAccess])
     }
 
+    func test_update_whenThePageLoads_shouldShowTheRingUntilThereIsAResult() {
+        let page = UIView()
+        let shown = { page.subviews.compactMap { $0 as? LoadErrorView } }
+
+        // WHEN
+        LoadErrorView.update(in: page, isShown: false, isLoading: true) {}
+        LoadErrorView.update(in: page, isShown: false, isLoading: true) {}
+        // THEN
+        XCTAssertEqual(shown().count, 1)
+        XCTAssertEqual(shown().first?.failure, nil)
+
+        // WHEN it fails, and the person tries again
+        LoadErrorView.update(in: page, isShown: true) {
+            LoadErrorView.update(in: page, isShown: false, isLoading: true) {}
+        }
+        XCTAssertEqual(shown().map(\.failure), [.serverFault])
+        shown().first?.didTapRetry()
+        // THEN
+        XCTAssertEqual(shown().map(\.failure), [nil])
+
+        // WHEN the answer comes
+        LoadErrorView.update(in: page, isShown: false) {}
+        // THEN
+        XCTAssertEqual(shown().count, 0)
+    }
+
     // MARK: - Telemetry
 
     func test_update_whenShownTwice_shouldReportTheFailedPageOnce() {
@@ -83,6 +109,42 @@ final class LoadErrorViewTests: CoreTestCase {
     }
 
     // MARK: - Store
+
+    func test_state_whenTheStoreTriesAgain_shouldBeLoadingAndKeepWhatIsSaved() {
+        let request = GetCourse(courseID: "some courseID")
+        api.mock(request, error: NSError.instructureError("some error"))
+        let store = environment.subscribe(request)
+        var states: [StoreState] = []
+        let subscription = store.statePublisher.sink { states.append($0) }
+        XCTAssertEqual(store.isLoadingFirstTime, true)
+
+        // WHEN
+        store.refresh(force: true)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(store.state, .error)
+        XCTAssertEqual(store.isLoadingFirstTime, false)
+
+        // WHEN
+        let answer = api.mock(request, error: NSError.instructureError("some error"))
+        answer.suspend()
+        store.refresh(force: true)
+        waitUntil(5, shouldFail: true) { answer.queue.count == 1 }
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(store.state, .loading)
+        XCTAssertEqual(states, [.loading, .error, .loading])
+
+        // WHEN a course is saved, and the server gives no answer
+        Course.make(from: .make(id: "some courseID"))
+        answer.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertNotNil(store.error)
+        XCTAssertEqual(store.state, .data)
+        XCTAssertEqual(states, [.loading, .error, .loading, .data])
+        subscription.cancel()
+    }
 
     func test_hasOnlyError_whenDataIsSaved_shouldBeFalse() {
         let request = GetCourse(courseID: "some courseID")

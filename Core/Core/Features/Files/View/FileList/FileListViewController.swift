@@ -216,7 +216,7 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
             }
         }
 
-        loadingView.isHidden = !folder.pending || !folder.isEmpty || folder.error != nil || refreshControl.isRefreshing
+        loadingView.isHidden = !folder.isLoadingFirstTime || refreshControl.isRefreshing
         errorView.update(isShown: folder.hasOnlyError, error: folder.error)
         let title = (path.isEmpty ? nil : folder.first?.name) ?? String(localized: "Files", bundle: .core)
 
@@ -245,7 +245,7 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
 
     func update() {
         guard let items = items, searchTerm == nil else { return }
-        loadingView.isHidden = !items.pending || !items.isEmpty || items.error != nil || refreshControl.isRefreshing
+        loadingView.isHidden = !items.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = items.pending || !items.isEmpty || items.error != nil
         errorView.update(isShown: items.hasOnlyError, error: items.error)
         tableView.reloadData()

@@ -90,7 +90,7 @@ class CourseListViewController: UIViewController {
     }
 
     func update() {
-        spinnerView.isHidden = !courses.pending || !courses.isEmpty || courses.error != nil || refreshControl.isRefreshing
+        spinnerView.isHidden = !courses.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = courses.pending || !courses.isEmpty || courses.error != nil
         errorView.update(isShown: courses.hasOnlyError, error: courses.error)
         updateRows()

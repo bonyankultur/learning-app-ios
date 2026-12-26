@@ -56,4 +56,8 @@ public class AssignmentDueDatesInteractorLive: AssignmentDueDatesInteractor {
 
         assignmentStore.refresh()
     }
+
+    public func refresh() {
+        assignmentStore.refresh(force: true)
+    }
 }

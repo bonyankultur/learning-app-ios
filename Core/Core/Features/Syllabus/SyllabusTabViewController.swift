@@ -131,7 +131,10 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         let isPending = colors.pending || course.pending || permissions.pending || settings.pending
         // An answer can come before the page has asked for the rest, and then "no syllabus" would be a guess.
         let isAsked = colors.requested && course.requested && permissions.requested && settings.requested
-        guard (isAsked && !isPending) || hasSavedText else { return }
+        guard (isAsked && !isPending) || hasSavedText else {
+            if shownPages == nil { LoadErrorView.update(in: view, isShown: false, isLoading: true) {} }
+            return
+        }
 
         // Only the settings tell if there is a summary. Without them, a course without a syllabus text looks empty.
         let isSummaryUnknown = settings.hasOnlyError && course.first?.syllabusBody?.isEmpty != false

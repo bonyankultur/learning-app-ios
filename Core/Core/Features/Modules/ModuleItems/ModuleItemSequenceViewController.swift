@@ -42,6 +42,7 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
     private var offlineModeInteractor: OfflineModeInteractor!
 
     let pages = PagesViewController()
+    private var hasPage = false
     private var observations: [NSKeyValueObservation]?
 
     private lazy var store = env.subscribe(GetModuleItemSequence(courseID: courseID, assetType: assetType, assetID: assetID)) { [weak self] in
@@ -107,6 +108,7 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
 
     private func update(embed: Bool) {
         if store.requested, store.pending {
+            if !hasPage { LoadErrorView.update(in: view, isShown: false, isLoading: true) {} }
             return
         }
         if embed {
@@ -164,6 +166,7 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
     internal func setCurrentPage(_ page: UIViewController, direction: PagesViewController.Direction? = nil) {
         pages.currentPage?.pauseWebViewPlayback()
         pages.setCurrentPage(page, direction: direction)
+        hasPage = true
         navigationItem.rightBarButtonItems = rightBarButtonItems
         navigationItem.leftBarButtonItems = leftBarButtonItems
         observations = syncNavigationBar(with: page)

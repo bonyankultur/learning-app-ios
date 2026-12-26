@@ -76,7 +76,10 @@ class NotificationChannelsViewController: UIViewController {
             tableView.refreshControl?.endRefreshing()
         }
         tableView.reloadData()
-        LoadErrorView.update(in: view, isShown: channels.hasOnlyError, error: channels.error) { [weak self] in self?.refresh() }
+        let isLoading = channels.isLoadingFirstTime && tableView.refreshControl?.isRefreshing != true
+        LoadErrorView.update(in: view, isShown: channels.hasOnlyError, isLoading: isLoading, error: channels.error) { [weak self] in
+            self?.refresh()
+        }
     }
 }
 

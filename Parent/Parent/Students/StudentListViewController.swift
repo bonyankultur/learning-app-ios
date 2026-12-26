@@ -79,7 +79,7 @@ class StudentListViewController: ScreenViewTrackableViewController {
     }
 
     func update() {
-        loadingView.isHidden = !students.pending || !students.isEmpty || students.error != nil || refreshControl.isRefreshing
+        loadingView.isHidden = !students.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = students.pending || !students.isEmpty || students.error != nil
         errorView.update(isShown: students.hasOnlyError, error: students.error)
         tableView.reloadData()

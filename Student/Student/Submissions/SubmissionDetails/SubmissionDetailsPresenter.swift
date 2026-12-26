@@ -97,6 +97,11 @@ class SubmissionDetailsPresenter {
         view?.reloadNavBar()
     }
 
+    /// The page has shown nothing yet, and an answer is on its way.
+    var isLoadingFirstTime: Bool {
+        assignment.isLoadingFirstTime || course.isLoadingFirstTime || (currentAssignment == nil && submissions.isLoadingFirstTime)
+    }
+
     func update() {
         // Without the hand-in, the page says that nothing is handed in.
         view?.showLoadError(assignment.onlyError ?? course.onlyError ?? submissions.onlyError)

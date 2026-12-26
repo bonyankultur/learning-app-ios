@@ -77,11 +77,15 @@ public class CircleProgressView: UIView {
     }
 
     private func waitForSlowLoading() {
+        endSlowLoading()
+        guard tellsWhenSlow, !isHidden, window != nil else { return }
+        slowTimer = .scheduledTimer(withTimeInterval: slowDelay, repeats: false) { [weak self] _ in self?.showSlowLabel() }
+    }
+
+    private func endSlowLoading() {
         slowTimer?.invalidate()
         slowTimer = nil
         slowLabel?.removeFromSuperview()
-        guard tellsWhenSlow, !isHidden, window != nil else { return }
-        slowTimer = .scheduledTimer(withTimeInterval: slowDelay, repeats: false) { [weak self] _ in self?.showSlowLabel() }
     }
 
     private func showSlowLabel() {
@@ -180,12 +184,14 @@ public class CircleProgressView: UIView {
         setRemovedOnCompletion(to: false)
 
         progress = nil
+        waitForSlowLoading()
     }
 
     public func stopAnimating() {
         setRemovedOnCompletion(to: true)
 
         clearAnimation()
+        endSlowLoading()
     }
 
     private func clearAnimation() {

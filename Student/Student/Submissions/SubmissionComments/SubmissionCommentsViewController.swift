@@ -264,7 +264,8 @@ extension SubmissionCommentsViewController: SubmissionCommentsViewProtocol {
         emptyContainer.isHidden = presenter?.comments.isEmpty == false || presenter?.unsentComments.isEmpty == false
 
         let error = presenter?.commentsStore.onlyError
-        LoadErrorView.update(in: view, over: tableView, isShown: error != nil, error: error) { [weak self] in
+        let isLoading = presenter?.commentsStore.isLoadingFirstTime == true && presenter?.unsentComments.isEmpty == true
+        LoadErrorView.update(in: view, over: tableView, isShown: error != nil, isLoading: isLoading, error: error) { [weak self] in
             self?.presenter?.commentsStore.refresh(force: true)
         }
     }

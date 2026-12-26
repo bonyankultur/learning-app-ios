@@ -74,6 +74,7 @@ class ObserverAlertListViewController: UIViewController {
     }
 
     @objc func refresh() {
+        if state == .error, !refreshControl.isRefreshing { state = .loading }
         internalRefresh(ignoreCache: true)
     }
 

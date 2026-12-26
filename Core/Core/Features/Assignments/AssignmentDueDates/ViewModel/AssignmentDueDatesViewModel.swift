@@ -42,4 +42,8 @@ class AssignmentDueDatesViewModel: ObservableObject {
             }
             .assign(to: &$dueDates)
     }
+
+    func retryAfterError() {
+        interactor.refresh()
+    }
 }

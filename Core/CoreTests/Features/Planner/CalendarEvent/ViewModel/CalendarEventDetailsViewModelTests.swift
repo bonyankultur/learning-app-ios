@@ -152,7 +152,13 @@ class CalendarEventDetailsViewModelTests: CoreTestCase {
 
         interactor.getCalendarEventResult = .failure(NSError.internalError())
         testee.reload {}
-        XCTAssertEqual(testee.state, .error)
+        XCTAssertEqual(testee.state, .data)
+    }
+
+    func test_state_whenNothingIsShownAndTheLoadFails_shouldBeError() {
+        interactor.getCalendarEventResult = .failure(NSError.internalError())
+
+        XCTAssertEqual(makeViewModel().state, .error)
     }
 
     func testIsMoreButtonEnabled() {

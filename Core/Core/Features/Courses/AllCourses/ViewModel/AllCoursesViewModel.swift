@@ -37,12 +37,30 @@ public class AllCoursesViewModel: ObservableObject {
 
     // MARK: - Private State
 
-    private let interactor: AllCoursesInteractor
+    private var interactor: AllCoursesInteractor
+    private let makeInteractor: (() -> AllCoursesInteractor)?
     private var subscriptions = Set<AnyCancellable>()
 
-    public init(_ interactor: AllCoursesInteractor) {
+    /// - parameters:
+    ///   - makeInteractor: The interactor gives nothing more after an error, so a new try needs a new one, which loads at once.
+    public init(_ interactor: AllCoursesInteractor, makeInteractor: (() -> AllCoursesInteractor)? = nil) {
         self.interactor = interactor
+        self.makeInteractor = makeInteractor
+        showSections()
 
+        filter
+            .sink { [weak self] in self?.setFilter($0) }
+            .store(in: &subscriptions)
+    }
+
+    private func setFilter(_ filter: String) {
+        interactor
+            .setFilter(filter)
+            .sink()
+            .store(in: &subscriptions)
+    }
+
+    private func showSections() {
         interactor
             .sections
             .map { [filter] in
@@ -54,11 +72,14 @@ public class AllCoursesViewModel: ObservableObject {
             }
             .replaceError(with: .error)
             .assign(to: &$state)
+    }
 
-        filter
-            .map { interactor.setFilter($0) }
-            .sink()
-            .store(in: &subscriptions)
+    func retryAfterError() {
+        guard let makeInteractor else { return }
+        state = .loading
+        interactor = makeInteractor()
+        showSections()
+        setFilter(filter.value)
     }
 
     public func refresh(completion: @escaping () -> Void) {

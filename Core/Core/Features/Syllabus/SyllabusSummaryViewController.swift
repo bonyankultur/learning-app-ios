@@ -103,10 +103,19 @@ public class SyllabusSummaryViewController: UITableViewController {
         summary.exhaust(force: true)
     }
 
+    private func showLoadError(isLoading: Bool) {
+        LoadErrorView.update(in: view, isShown: !isLoading && summary.hasOnlyError, isLoading: isLoading, error: summary.error) { [weak self] in
+            self?.course.refresh()
+            self?.summary.exhaust(force: true)
+        }
+    }
+
     func update() {
         let isPending = summary.pending || course.pending
         // Saved rows do not wait for the answer.
         guard !isPending || !summary.isEmpty else {
+            // "No syllabus" stays until another answer comes.
+            if emptyPandaViewController.parent == nil { showLoadError(isLoading: true) }
             return
         }
 
@@ -114,10 +123,7 @@ public class SyllabusSummaryViewController: UITableViewController {
             tableView.refreshControl?.endRefreshing()
         }
 
-        LoadErrorView.update(in: view, isShown: summary.hasOnlyError, error: summary.error) { [weak self] in
-            self?.course.refresh()
-            self?.summary.exhaust(force: true)
-        }
+        showLoadError(isLoading: false)
         if summary.isEmpty, !summary.hasOnlyError {
             tableView.backgroundColor = .clear
             addChild(emptyPandaViewController)

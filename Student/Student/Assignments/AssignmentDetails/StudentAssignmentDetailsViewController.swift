@@ -202,6 +202,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         scrollView?.backgroundColor = .backgroundLightest
         scrollView?.contentInset.bottom = ActAsUserWindow.roomForButton
         loadingView.color = Brand.shared.primary
+        loadingView.tellsWhenSlow = true
         loadingView.startAnimating()
         let refreshControl = UIRefreshControl()
         refreshControl.addTarget(self, action: #selector(refresh(_:)), for: .valueChanged)

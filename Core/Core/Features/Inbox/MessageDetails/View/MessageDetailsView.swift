@@ -35,7 +35,7 @@ public struct MessageDetailsView: View {
             case .data:
                 detailsView
             case .empty, .error:
-                AUI.StateMessage.failedPage { model.refreshDidTrigger.send {} }
+                AUI.StateMessage.failedPage(reload: model.retryAfterError)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
             }

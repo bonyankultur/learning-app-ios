@@ -157,6 +157,12 @@ public class InboxViewModel: ObservableObject {
     }
 
     /// A message without an answer can have arrived since.
+    func retryAfterError() {
+        // The refresh starts a moment later.
+        state = .loading
+        refreshDidTrigger.send {}
+    }
+
     func pageDidAppear() {
         draftWatcher.look()
     }

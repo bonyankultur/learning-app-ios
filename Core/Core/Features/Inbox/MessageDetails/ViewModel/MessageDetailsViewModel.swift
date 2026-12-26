@@ -391,6 +391,12 @@ class MessageDetailsViewModel: ObservableObject {
             .assign(to: &$starred)
     }
 
+    func retryAfterError() {
+        // The refresh starts a moment later.
+        state = .loading
+        refreshDidTrigger.send {}
+    }
+
     private func setupInputBindings() {
         let interactor = self.interactor
         refreshDidTrigger

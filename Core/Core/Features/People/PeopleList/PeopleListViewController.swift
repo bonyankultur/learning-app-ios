@@ -151,7 +151,7 @@ public class PeopleListViewController: ScreenViewTrackableViewController, Colore
     }
 
     func update() {
-        spinnerView.isHidden = !users.pending || !users.isEmpty || users.error != nil || refreshControl.isRefreshing
+        spinnerView.isHidden = !users.isLoadingFirstTime || refreshControl.isRefreshing
         emptyView.isHidden = users.pending || !users.isEmpty || users.error != nil
         errorView.update(isShown: users.hasOnlyError, error: users.error)
         tableView.reloadData()

@@ -88,6 +88,9 @@ class RubricPresenter {
         colors.refresh()
     }
 
+    /// The page has nothing to show yet, and an answer is on its way.
+    var isLoadingFirstTime: Bool { assignments.isLoadingFirstTime || courses.isLoadingFirstTime }
+
     func update() {
         view?.showLoadError(assignments.onlyError ?? courses.onlyError)
         if let assignment = assignments.first, let rubrics = assignment.rubric, !rubrics.isEmpty, courses.first?.color != nil {
