@@ -130,7 +130,7 @@ public struct FilePickerView: View {
                         .truncationMode(.middle)
                         .lineLimit(1)
 
-                    Text("\(folder.filesCount + folder.foldersCount) \(folder.filesCount + folder.foldersCount == 1 ? "item" : "items")")
+                    Text(String.format(numberOfItems: folder.filesCount + folder.foldersCount))
                         .font(.regular14).foregroundStyle(Color.textDark)
                 }
                 .padding(.horizontal, 8)
