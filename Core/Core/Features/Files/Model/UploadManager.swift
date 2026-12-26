@@ -883,6 +883,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         )
         // Another context has changed them.
         context.refreshAllObjects()
+        // From now on, the page shows the row with the button to try again, and no longer that the comment is being sent.
+        SubmissionComment.removeLeftOver(env: environment)
     }
 }
 

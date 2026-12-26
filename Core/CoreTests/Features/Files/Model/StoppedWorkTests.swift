@@ -392,6 +392,32 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.map(\.id), ["5"])
     }
 
+    func test_upload_whenSystemGoesOnAfterTheAppWasClosed_shouldKeepTheCommentInTheListUntilItEnds() throws {
+        let manager = makeManager()
+        environment.uploadManager = manager
+        try addUploadedFile(of: currentSession, id: "5", taskID: "task 1", context: commentContext)
+        let comment = SubmissionComment.make(from: .make(id: "7"))
+        comment.id = SubmissionComment.placeholderID("assignment-2")
+        try databaseClient.save()
+
+        // WHEN the page opens during the upload
+        SubmissionComment.removeLeftOver(env: environment)
+        RunLoop.current.run(until: Date() + 0.5)
+        // THEN
+        XCTAssertEqual(comments.map(\.isOnItsWay), [true])
+
+        // WHEN the upload ends
+        endUpload(taskID: "task 1", in: manager)
+        // THEN
+        waitUntil(5, shouldFail: true) { comments.isEmpty }
+        XCTAssertEqual(manager.unsentComments(courseID: "1", assignmentID: "2", userID: "3").count, 1)
+    }
+
+    private var comments: [SubmissionComment] {
+        databaseClient.refreshAllObjects()
+        return databaseClient.fetch()
+    }
+
     func test_stop_shouldKeepTheWorkAndNotSendItAgain() throws {
         let manager = makeManager()
         environment.uploadManager = manager
