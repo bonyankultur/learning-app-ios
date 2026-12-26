@@ -80,6 +80,7 @@ class LoginAgainInteractor {
             owner: oldSession.userName,
             wrongPerson: wrongPerson,
             canChangeUser: LoginSession.savedAccounts().contains { $0 != oldSession },
+            hasPageOnTop: ChildAccessCheck.hasPageOnTop(env: .shared),
             rootViewController: rootViewController,
             router: AppEnvironment.shared.router
         )

@@ -24,11 +24,13 @@ class LoginAgainViewModel {
     /// - parameters:
     ///   - canChangeUser: The phone has the account of another person too. Without a way to it, that person would stand before a login that
     ///     only the owner knows.
+    ///   - hasPageOnTop: The page under the question can hold a text or a recording that is not sent yet. It closes when the user changes.
     func askUserToLogin(
         host: String,
         owner: String,
         wrongPerson: String?,
         canChangeUser: Bool,
+        hasPageOnTop: Bool,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<LoginSession, LoginAgainInteractor.LoginError> {
@@ -39,6 +41,7 @@ class LoginAgainViewModel {
                     owner: owner,
                     wrongPerson: wrongPerson,
                     canChangeUser: canChangeUser,
+                    hasPageOnTop: hasPageOnTop,
                     rootViewController: rootViewController,
                     router: router
                 )
@@ -53,6 +56,7 @@ class LoginAgainViewModel {
                     owner: owner,
                     wrongPerson: wrongPerson,
                     canChangeUser: canChangeUser,
+                    hasPageOnTop: hasPageOnTop,
                     rootViewController: rootViewController,
                     router: router
                 )
@@ -69,6 +73,7 @@ class LoginAgainViewModel {
         owner: String,
         wrongPerson: String?,
         canChangeUser: Bool = false,
+        hasPageOnTop: Bool = false,
         rootViewController: UIViewController,
         router: Router
     ) -> AnyPublisher<Void, LoginAgainInteractor.LoginError> {
@@ -87,7 +92,8 @@ class LoginAgainViewModel {
                 alert.preferredAction = logIn
                 if canChangeUser {
                     alert.addAction(AlertAction(String(localized: "Change User", bundle: .core), style: .default) { _ in
-                        promise(.failure(.changedUser))
+                        guard hasPageOnTop else { return promise(.failure(.changedUser)) }
+                        confirmChangeOfUser(from: rootViewController, router: router, cancel: ask) { promise(.failure(.changedUser)) }
                     })
                 }
                 if let wrongPerson {
@@ -101,6 +107,22 @@ class LoginAgainViewModel {
             ask()
         }
         .eraseToAnyPublisher()
+    }
+
+    private static func confirmChangeOfUser(
+        from controller: UIViewController,
+        router: Router,
+        cancel: @escaping () -> Void,
+        change: @escaping () -> Void
+    ) {
+        let alert = UIAlertController(
+            title: nil,
+            message: String(localized: "Anything that you have not sent or saved is lost.", bundle: .core),
+            preferredStyle: .alert
+        )
+        alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel) { _ in cancel() })
+        alert.addAction(AlertAction(String(localized: "Change User", bundle: .core), style: .default) { _ in change() })
+        router.show(alert, from: controller)
     }
 
     /// Only the person on the screen is asked to log in again, so it is their work that a logout would delete.

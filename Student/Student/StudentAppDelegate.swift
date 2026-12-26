@@ -741,6 +741,8 @@ extension StudentAppDelegate {
 
 extension StudentAppDelegate: LoginDelegate {
     func changeUser() {
+        // The question to log in again can stand over an open page. It closes while its own account is still there.
+        if window?.isShowingLoginStartViewController == false { window?.rootViewController?.dismiss(animated: false) }
         LoginSession.startsWithStartPage = true
         ParentExperience.removeReminders(of: environment.sessionOnScreen)
         // Nobody stays open behind the start page. The login is still saved, but a child's view is not a login.
@@ -752,8 +754,6 @@ extension StudentAppDelegate: LoginDelegate {
         }
         prepareForNextPerson()
         guard let window, window.isShowingLoginStartViewController == false else { return }
-        // The question to log in again can stand over an open page.
-        window.rootViewController?.dismiss(animated: false)
         analyticsHandler.endTracking()
         LoginViewModel().showLoginView(on: window, loginDelegate: self, app: .student)
     }

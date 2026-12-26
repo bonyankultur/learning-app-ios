@@ -41,6 +41,8 @@ final class SchoolStartViewModel: ObservableObject {
         if OfflineModeAssembly.make().isNetworkOffline() {
             return UIAlertController.showItemNotAvailableInOfflineAlert()
         }
+        // The nightly download can have changed it since this page opened, for example with the mark that its login has ended.
+        let account = LoginSession.sessions.first { $0 == account } ?? account
         // Not pushed on the start page: with a way back, the person could choose a second account while the first one opens.
         env.window?.rootViewController = LoadingViewController.create()
         loginDelegate?.userDidLogin(session: account.bumpLastUsedAt())

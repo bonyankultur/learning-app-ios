@@ -46870,6 +46870,16 @@
         }
       }
     },
+    "Anything that you have not sent or saved is lost." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det som du inte har skickat eller sparat försvinner."
+          }
+        }
+      }
+    },
     "App" : {
       "localizations" : {
         "ar" : {
