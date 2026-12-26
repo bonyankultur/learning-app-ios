@@ -225,7 +225,7 @@ struct AddressbookRoleView: View, ScreenViewTrackable {
                             .foregroundColor(.textDarkest)
                             .lineLimit(1)
                             .accessibilityIdentifier("Inbox.addRecipient.allIn.\(viewModel.recipientContext.context.id)")
-                        Text("\(viewModel.recipients.count) People", bundle: .core)
+                        Text("\(viewModel.allRecipient.ids.count) People", bundle: .core)
                             .font(.regular14)
                             .foregroundColor(.textDark)
                             .lineLimit(1)

@@ -37,11 +37,12 @@ class AddressbookRoleViewModel: ObservableObject {
     }
 
     public var isAllRecipientButtonVisible: Bool {
-        searchText.value.isEmpty && canSelectAllRecipient
+        searchText.value.isEmpty && canSelectAllRecipient && !allRecipient.ids.isEmpty
     }
 
     public var allRecipient: Recipient {
-        Recipient(ids: recipients.flatMap { $0.ids }, name: String(localized: "All in \(recipientContext.name)", bundle: .core), avatarURL: nil)
+        // Canvas names the person who writes among the people of the course.
+        Recipient(ids: recipients.flatMap { $0.ids }.filter { $0 != env.currentSession?.userID }, name: String(localized: "All in \(recipientContext.name)", bundle: .core), avatarURL: nil)
     }
 
     public var listCount: Int {

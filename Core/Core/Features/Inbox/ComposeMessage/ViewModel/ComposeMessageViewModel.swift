@@ -86,6 +86,19 @@ final class ComposeMessageViewModel: ObservableObject {
     var isForFirstPress: Bool { firstPress != nil }
     var hasFixedReceivers: Bool { deliveries != nil || isForFirstPress }
 
+    /// "All Teachers" in a course where the sender is the only one.
+    private var hasNobody: Bool {
+        !recipients.isEmpty && recipients.allSatisfy { $0.groupID == nil && $0.ids.isEmpty }
+    }
+    @Published private var didPressWithNobody = false
+
+    /// The button to send stays active then, because only a press says why nothing goes out.
+    var nobodyText: String? {
+        didPressWithNobody && hasNobody
+            ? String(localized: "The message was not sent. There are no other teachers in the course.", bundle: .core)
+            : nil
+    }
+
     struct OpenedList: Identifiable, Equatable {
         /// Nil for all receivers of the message.
         let recipient: Recipient?
@@ -714,6 +727,9 @@ final class ComposeMessageViewModel: ObservableObject {
 
         selectedRecipients
             .assign(to: &$recipients)
+        selectedRecipients
+            .sink { [weak self] _ in self?.didPressWithNobody = false }
+            .store(in: &subscriptions)
 
         interactor.attachments
             .assign(to: &$attachments)
@@ -945,6 +961,11 @@ final class ComposeMessageViewModel: ObservableObject {
     private func sendOnce(from viewController: WeakViewController) {
         self.viewController = viewController
         hasPressedSend = true
+        if hasNobody {
+            didPressWithNobody = true
+            if let nobodyText { UIAccessibility.announce(nobodyText) }
+            return
+        }
         // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
         guard hasFixedReceivers || families.isReadyToSend || families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
         startSending()

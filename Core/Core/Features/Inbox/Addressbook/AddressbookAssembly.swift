@@ -36,6 +36,7 @@ public enum AddressBookAssembly {
             roleName: roleName,
             recipients: recipients,
             canSelectAllRecipient: canSelectAllRecipient,
+            senderID: env.currentSession?.userID,
             recipientDidSelect: recipientDidSelect,
             selectedRecipients: selectedRecipients
         )

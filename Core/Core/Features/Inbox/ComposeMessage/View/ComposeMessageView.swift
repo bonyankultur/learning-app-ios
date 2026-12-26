@@ -491,6 +491,15 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         // VoiceOver reads it with "To".
                         .accessibilityHidden(true)
                 }
+                if let text = model.nobodyText {
+                    Text(text)
+                        .font(.regular14)
+                        .foregroundStyle(Color.textDanger)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, defaultHorizontalPaddingValue)
+                        .padding(.bottom, defaultVerticalPaddingValue)
+                }
                 // Its button must work on a page that is only for reading too.
                 if families.hasStatus, !model.isForFirstPress {
                     FamilyStatusView(model: families, showUnreached: model.unreachedDidTap)

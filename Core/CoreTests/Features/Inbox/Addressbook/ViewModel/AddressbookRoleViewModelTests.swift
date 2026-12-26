@@ -97,6 +97,13 @@ class AddressbookRoleViewModelTests: CoreTestCase {
         XCTAssertFalse(testee.isAllRecipientButtonVisible)
     }
 
+    func test_allRecipient_shouldBeWithoutTheSender() {
+        XCTAssertEqual(currentSession.userID, "1")
+
+        XCTAssertEqual(testee.allRecipient.ids, ["2", "3", "4", "5"])
+        XCTAssertEqual(testee.recipients.count, 5)
+    }
+
     func test_groups_shouldBeFoundByTheirName() {
         let group1 = Recipient(groupID: "7", name: "group 7", pupilIDs: ["2"])
         let group2 = Recipient(groupID: "8", name: "group 8", pupilIDs: ["2", "3"])
