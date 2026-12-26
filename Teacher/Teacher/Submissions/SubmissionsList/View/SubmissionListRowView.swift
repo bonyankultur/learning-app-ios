@@ -98,7 +98,7 @@ struct SubmissionListRowView: View {
         )
         return Text(item.gradeFormatted)
             .font(.semibold16)
-            .foregroundStyle(Color.course2)
+            .foregroundStyle(Color.textDarkest)
             .accessibilityLabel(Text(String(format: accLabelFormat, grade)))
             .accessibilityHidden(isGradeBlank)
     }
