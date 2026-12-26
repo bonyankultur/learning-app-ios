@@ -64,13 +64,19 @@ public class TeacherQuizEditorViewModelLive: TeacherQuizEditorViewModel {
         fetchAssignmentGroups()
     }
 
+    public func retryAfterError() {
+        state = .loading
+        fetchQuiz()
+        fetchAssignmentGroups()
+    }
+
     func fetchQuiz() {
         let useCase = GetQuiz(courseID: courseID, quizID: quizID)
         useCase.fetch(environment: env, force: true) { _, _, fetchError in
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
-                if fetchError != nil {
-                    self.state = .error(fetchError?.localizedDescription ?? String(localized: "Something went wrong", bundle: .core))
+                if let fetchError {
+                    self.state = .error(LoadFailure(fetchError))
                     return
                 }
 
@@ -91,8 +97,8 @@ public class TeacherQuizEditorViewModelLive: TeacherQuizEditorViewModel {
         useCase.fetch(environment: env, force: true) { _, _, fetchError in
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
-                if fetchError != nil {
-                    self.state = .error(fetchError?.localizedDescription ?? String(localized: "Something went wrong", bundle: .core))
+                if let fetchError {
+                    self.state = .error(LoadFailure(fetchError))
                     return
                 }
 
@@ -107,8 +113,8 @@ public class TeacherQuizEditorViewModelLive: TeacherQuizEditorViewModel {
         useCase.fetch(environment: env, force: true) { _, _, fetchError in
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
-                if fetchError != nil {
-                    self.state = .error(fetchError?.localizedDescription ?? String(localized: "Something went wrong", bundle: .core))
+                if let fetchError {
+                    self.state = .error(LoadFailure(fetchError))
                     return
                 }
                 self.assignmentGroups = self.env.database.viewContext.fetch(scope: useCase.scope)

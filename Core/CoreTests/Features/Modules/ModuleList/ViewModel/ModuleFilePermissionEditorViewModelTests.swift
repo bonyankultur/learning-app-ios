@@ -42,6 +42,12 @@ class ModuleFilePermissionEditorViewModelTests: CoreTestCase {
 
         XCTAssertEqual(testee.state, .error)
         XCTAssertEqual(mockInteractor.receivedFileContextForGetFilePermission, fileContext)
+
+        // WHEN the teacher tries again
+        mockInteractor.receivedFileContextForGetFilePermission = nil
+        testee.retryAfterError()
+        // THEN
+        XCTAssertEqual(mockInteractor.receivedFileContextForGetFilePermission, fileContext)
     }
 
     func testLoadInitialStateSucceeds() {
@@ -205,7 +211,7 @@ class MockModulePublishInteractor: ModulePublishInteractor {
             .eraseToAnyPublisher()
     }
 
-    private(set) var receivedFileContextForGetFilePermission: ModulePublishInteractorLive.FileContext?
+    fileprivate(set) var receivedFileContextForGetFilePermission: ModulePublishInteractorLive.FileContext?
     var getFilePermissionResult: Result<ModulePublishInteractorLive.FilePermission, Error>?
 
     func getFilePermission(

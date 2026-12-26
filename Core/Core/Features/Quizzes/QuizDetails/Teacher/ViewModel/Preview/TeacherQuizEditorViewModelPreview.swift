@@ -89,6 +89,7 @@ public class TeacherQuizEditorViewModelPreview: TeacherQuizEditorViewModel {
         self.assignment = Assignment.save(.make(), in: PreviewEnvironment().globalDatabase.viewContext, updateSubmission: false, updateScoreStatistics: false)
     }
 
+    public func retryAfterError() {}
     public func doneTapped(router: Router, viewController: WeakViewController) {}
     public func quizTypeTapped(router: Router, viewController: WeakViewController) {}
     public func assignmentGroupTapped(router: Router, viewController: WeakViewController) {}

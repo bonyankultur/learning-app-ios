@@ -69,6 +69,9 @@ class InboxCoursePickerViewModel: ObservableObject {
         didSelect(selected)
     }
 
+    /// What the page says in the state `error`.
+    var loadFailure: LoadFailure { LoadFailure(interactor.error) }
+
     public func refresh() async {
         return await withCheckedContinuation { continuation in
             interactor.refresh().sink(

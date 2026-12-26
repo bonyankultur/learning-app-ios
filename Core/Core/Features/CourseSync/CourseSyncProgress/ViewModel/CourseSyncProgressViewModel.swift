@@ -44,10 +44,6 @@ class CourseSyncProgressViewModel: ObservableObject {
         noItems: (
             title: String(localized: "No Course Content", bundle: .core),
             message: String(localized: "The course content will be listed here, and then you can make them available for offline usage.", bundle: .core)
-        ),
-        error: (
-            title: String(localized: "Something went wrong", bundle: .core),
-            message: String(localized: "There was an unexpected error.", bundle: .core)
         )
     )
 

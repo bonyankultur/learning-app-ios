@@ -22,6 +22,8 @@ import Foundation
 public class QuizPreviewInteractorLive: QuizPreviewInteractor {
     public let state = CurrentValueSubject<QuizPreviewInteractorState, Never>(.loading)
 
+    public var error: Error? { quizStore.error }
+
     private let quizStore: Store<GetQuiz>
     private var subscriptions = Set<AnyCancellable>()
 
@@ -52,6 +54,10 @@ public class QuizPreviewInteractorLive: QuizPreviewInteractor {
             .store(in: &subscriptions)
 
         quizStore.refresh()
+    }
+
+    public func refresh() {
+        quizStore.refresh(force: true)
     }
 }
 

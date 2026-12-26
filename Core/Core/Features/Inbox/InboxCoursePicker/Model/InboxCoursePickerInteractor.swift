@@ -22,8 +22,14 @@ import Combine
 public protocol InboxCoursePickerInteractor {
     // MARK: - Outputs
     var state: CurrentValueSubject<StoreState, Never> { get }
+    /// Why the state is `error`, if it is known.
+    var error: Error? { get }
     var courses: CurrentValueSubject<[Course], Never> { get }
     var groups: CurrentValueSubject<[Group], Never> { get }
 
     func refresh() -> AnyPublisher<[Void], Never>
+}
+
+public extension InboxCoursePickerInteractor {
+    var error: Error? { nil }
 }

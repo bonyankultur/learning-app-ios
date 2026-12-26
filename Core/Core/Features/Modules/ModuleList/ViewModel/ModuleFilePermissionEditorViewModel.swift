@@ -29,6 +29,8 @@ class ModuleFilePermissionEditorViewModel: ObservableObject {
 
     // Outputs
     @Published public private(set) var state: State = .loading
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
     @Published public private(set) var isUploading = false
     @Published public private(set) var isDoneButtonActive = true
     @Published public private(set) var isScheduleDateSectionVisible = false
@@ -51,6 +53,7 @@ class ModuleFilePermissionEditorViewModel: ObservableObject {
     private typealias Permission = ModulePublishInteractorLive.FilePermission
     private typealias Context = ModulePublishInteractorLive.FileContext
     private let router: Router
+    private let interactor: ModulePublishInteractor
     private let fileContext: ModulePublishInteractorLive.FileContext
     private var subscriptions = Set<AnyCancellable>()
     private let scheduler: AnySchedulerOf<DispatchQueue>
@@ -62,6 +65,7 @@ class ModuleFilePermissionEditorViewModel: ObservableObject {
         scheduler: AnySchedulerOf<DispatchQueue> = .main
     ) {
         self.fileContext = fileContext
+        self.interactor = interactor
         self.router = router
         self.scheduler = scheduler
 
@@ -83,6 +87,11 @@ class ModuleFilePermissionEditorViewModel: ObservableObject {
         loadInitialState(fileContext: fileContext, interactor: interactor)
     }
 
+    func retryAfterError() {
+        state = .loading
+        loadInitialState(fileContext: fileContext, interactor: interactor)
+    }
+
     private func loadInitialState(
         fileContext: ModulePublishInteractorLive.FileContext,
         interactor: ModulePublishInteractor
@@ -94,7 +103,8 @@ class ModuleFilePermissionEditorViewModel: ObservableObject {
                 switch completion {
                 case .finished:
                     self?.state = .data
-                case .failure:
+                case .failure(let error):
+                    self?.loadFailure = LoadFailure(error)
                     self?.state = .error
                 }
             }, receiveValue: { [weak self] filePermission in

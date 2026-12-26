@@ -75,7 +75,7 @@ class QuizEditorViewModelTests: CoreTestCase {
 
         let testee = TeacherQuizEditorViewModelLive(courseID: courseID, quizID: quizID, env: environment)
         drainMainQueue()
-        XCTAssertEqual(testee.state, .error("Internal Error"))
+        XCTAssertEqual(testee.state, .error(.serverFault))
     }
 
     func testFetchAssignmentError() {
@@ -83,14 +83,14 @@ class QuizEditorViewModelTests: CoreTestCase {
         api.mock(GetAssignment(courseID: courseID, assignmentID: assignmentID, include: GetAssignmentRequest.Include.allCases), value: nil, error: NSError.internalError())
         let testee = TeacherQuizEditorViewModelLive(courseID: courseID, quizID: quizID, env: environment)
         drainMainQueue()
-        XCTAssertEqual(testee.state, .error("Internal Error"))
+        XCTAssertEqual(testee.state, .error(.serverFault))
     }
 
     func testFetchAssignmentGroupError() {
         api.mock(GetAssignmentGroups(courseID: courseID), value: nil, error: NSError.internalError())
         let testee = TeacherQuizEditorViewModelLive(courseID: courseID, quizID: quizID, env: environment)
         drainMainQueue()
-        XCTAssertEqual(testee.state, .error("Internal Error"))
+        XCTAssertEqual(testee.state, .error(.serverFault))
     }
 
     func testValidate() {
