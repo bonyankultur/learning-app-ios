@@ -69,13 +69,13 @@ extension View {
 /// Not a page: the room for the round button of a child's view goes to the innermost page, and that must stay the one of the sheet.
 private struct LosesNothingMark: UIViewRepresentable {
 
-    func makeUIView(context: Context) -> LosesNothingMarkView {
+    func makeUIView(context: Self.Context) -> LosesNothingMarkView {
         let view = LosesNothingMarkView()
         view.isUserInteractionEnabled = false
         return view
     }
 
-    func updateUIView(_ uiView: LosesNothingMarkView, context: Context) {}
+    func updateUIView(_ uiView: LosesNothingMarkView, context: Self.Context) {}
 }
 
 private final class LosesNothingMarkView: UIView {}
