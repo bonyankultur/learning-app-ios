@@ -33,7 +33,8 @@ ALLOWED = {
         {"TEST_SERVER_HOST", "TEST_APP_KEY_ID", "TEST_APP_KEY_SECRET", "TEST_PEOPLE", "TEST_PASSWORD"}, "the login itself"),
     (SIMULATOR, "student", "Encrypt the login test's result"): ({"TEST_APP_KEY_SECRET"}, "the password of the encrypted result"),
 }
-RUNNERS = {"ubuntu-24.04", "macos-26"}
+# All three are standard runners: "free and unlimited on public repositories", see "GitHub-hosted runners reference" in GitHub's docs.
+RUNNERS = {"ubuntu-24.04", "macos-26", "xcode-27"}
 RUNNERS_WHY = "The -large and -xlarge ones always cost money, and a self-hosted one runs public code on a private machine."
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

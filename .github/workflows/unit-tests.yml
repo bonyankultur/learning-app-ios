@@ -33,11 +33,12 @@ jobs:
     name: ${{ inputs.app }}
     # Standard Macs are free for public repositories only.
     if: ${{ !github.event.repository.private }}
-    # Keep the plain label. The "-large" and "-xlarge" Macs always cost money.
-    runs-on: macos-26
+    # Keep the plain label. It is a standard Mac, and free for public repositories. The "-large" and "-xlarge" Macs always cost money.
+    runs-on: xcode-27
     timeout-minutes: 120
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      # The same Xcode as for the published app. An app from an older one looks and acts in another way on iOS 27.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: 1
       APP: ${{ inputs.app }}
       # The scheme of an app also holds the Core tests, and only Core has its own test plan.
@@ -49,11 +50,19 @@ jobs:
         with:
           persist-credentials: false
 
+      # The newest iOS 27 of this Mac, because an update of GitHub's image can replace it. Always the same iPhone, because some tests
+      # measure the screen. The versions are in the log, so that a red test can be compared with an older run.
       - name: Choose the simulator
         run: |
-          id=$(xcrun simctl list devices available -j | jq -r \
-            '[.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-4"][]? | select(.name == "iPhone 17") | .udid][0] // empty')
-          [[ -n "$id" ]] || { echo "::error::The simulator is not available"; exit 1; }
+          xcodebuild -version
+          chosen=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | test("SimRuntime\\.iOS-27-"))
+              | (.key | capture("iOS-(?<system>[0-9-]+)$").system | split("-") | map(tonumber)) as $system
+              | .value[] | select(.name == "iPhone 17") | {$system, udid, name}]
+            | sort_by(.system) | last // empty | "\(.udid) iOS \(.system | map(tostring) | join(".")), \(.name)"')
+          [[ -n "$chosen" ]] || { echo "::error::No iPhone 17 with iOS 27 on this Mac"; xcrun simctl list devices available; exit 1; }
+          id=${chosen%% *}
+          echo "SIMULATOR ${chosen#* }"
           echo "SIMULATOR_ID=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
 

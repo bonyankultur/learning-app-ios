@@ -6,7 +6,7 @@ This repository is a public, modified copy of `instructure/canvas-ios`. These ru
 
 - Everything here is public: files, history, branch names, pull requests, workflow logs and artifacts. Never add secrets, server addresses, account details, private links or real people's names or data. Sample people are invented.
 - Scan the whole push for secrets and private details before every push.
-- Use standard runner labels such as `macos-26` only. The `-large` and `-xlarge` runners cost money. Start Mac builds by hand.
+- Use standard runner labels such as `macos-26` and `xcode-27` only. The `-large` and `-xlarge` runners cost money. Start Mac builds by hand.
 - Put the documentation in the code: say why in a short comment in the file it describes. Add no docs folder and no plan, report or notes files. This replaces the upstream rule against comments for new and changed code. Leave untouched upstream code as it is.
 - Never push or open pull requests to `instructure/canvas-ios` from here.
 

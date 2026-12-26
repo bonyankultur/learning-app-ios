@@ -1,0 +1,4 @@
+# actionlint 1.7.12 does not know this label yet. It is no Mac of our own, but a standard one of GitHub, see scripts/check-workflows.py.
+self-hosted-runner:
+  labels:
+    - xcode-27
