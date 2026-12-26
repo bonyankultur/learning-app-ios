@@ -162,15 +162,17 @@ class LoginAgainViewModel {
         return String.localizedStringWithFormat(String(localized: "Log out %@", bundle: .core), owner)
     }
 
-    /// Red and without a ground, because it takes an account off the phone. A bar button of the system would cut a long name.
-    private static func showAsText(_ item: UIBarButtonItemWithCompletion) {
+    /// The login page can have a picture behind the bar, so each button has a quiet ground of its own: glass takes on the colours of the
+    /// picture, and the text does not. A bar button of the system would also cut a long name.
+    private static func showOnGround(_ item: UIBarButtonItemWithCompletion, textColor: UIColor) {
         let label = UILabel()
         label.text = item.title
         label.font = .scaledNamedFont(.semibold16)
-        label.textColor = .textDanger
-        label.textAlignment = .right
+        label.textColor = textColor
+        label.textAlignment = .center
         label.numberOfLines = 2
-        label.preferredMaxLayoutWidth = 240
+        // Both buttons fit beside each other on the smallest iPhone.
+        label.preferredMaxLayoutWidth = 200
         label.maximumContentSizeCategory = .large
 
         let button = UIButton(primaryAction: UIAction { [weak item] _ in
@@ -178,13 +180,15 @@ class LoginAgainViewModel {
             item.buttonDidTap(sender: item)
         })
         button.accessibilityLabel = item.title
+        button.backgroundColor = .backgroundLightest
+        button.layer.cornerRadius = 22
         button.addSubview(label)
         label.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            label.topAnchor.constraint(equalTo: button.topAnchor),
-            label.bottomAnchor.constraint(equalTo: button.bottomAnchor),
-            label.leadingAnchor.constraint(equalTo: button.leadingAnchor),
-            label.trailingAnchor.constraint(equalTo: button.trailingAnchor),
+            label.topAnchor.constraint(equalTo: button.topAnchor, constant: 4),
+            label.bottomAnchor.constraint(equalTo: button.bottomAnchor, constant: -4),
+            label.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 14),
+            label.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -14),
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
         item.customView = button
@@ -204,7 +208,7 @@ class LoginAgainViewModel {
                     promise(.success(newSession))
                 }
             }
-            let cancelButton = UIBarButtonItemWithCompletion(
+            let logoutButton = UIBarButtonItemWithCompletion(
                 // Without a login, the account leaves the phone.
                 title: logoutTitle(owner: owner),
                 actionHandler: { [unowned controller] in
@@ -215,9 +219,10 @@ class LoginAgainViewModel {
                     }
                 }
             )
-            showAsText(cancelButton)
-            controller.navigationItem.rightBarButtonItem = cancelButton
-            controller.navigationItem.leftBarButtonItem = UIBarButtonItemWithCompletion(
+            // Red, because it takes an account off the phone.
+            showOnGround(logoutButton, textColor: .textDanger)
+            controller.navigationItem.rightBarButtonItem = logoutButton
+            let cancelButton = UIBarButtonItemWithCompletion(
                 title: String(localized: "Cancel", bundle: .core),
                 style: .plain,
                 actionHandler: { [unowned controller] in
@@ -226,6 +231,8 @@ class LoginAgainViewModel {
                     }
                 }
             )
+            showOnGround(cancelButton, textColor: Brand.shared.linkColor)
+            controller.navigationItem.leftBarButtonItem = cancelButton
 
             router.show(
                 controller,

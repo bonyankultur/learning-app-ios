@@ -50,8 +50,31 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     private weak var loginDelegate: LoginDelegate?
     private var task: APITask?
     private var hasLoadedPage = false
-    private var canGoBackObservation: NSKeyValueObservation?
     private var loadObservation: NSKeyValueObservation?
+    private var themeColorObservation: NSKeyValueObservation?
+    private var progressTop: NSLayoutConstraint?
+
+    /// The colour that the page gives for the edges of the screen. Such a page goes to all four edges and keeps its own texts free of the clock.
+    /// Any other page stays below the bar.
+    private var pageColor: UIColor?
+    private lazy var edgeConstraints = [
+        webView.topAnchor.constraint(equalTo: view.topAnchor),
+        webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+    ]
+    private lazy var safeAreaConstraints = [
+        webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+        webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+        webView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+        webView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
+    ]
+
+    /// The clock and the battery stand on the page, so the page decides their colour, and not light or dark mode.
+    public override var preferredStatusBarStyle: UIStatusBarStyle {
+        guard let pageColor else { return .default }
+        return pageColor.contrast(against: .black) > pageColor.contrast(against: .white) ? .darkContent : .lightContent
+    }
 
     deinit {
         task?.cancel()
@@ -82,7 +105,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
         SchoolTelemetry.cover(view)
-        setupNavigateBackInWebViewToolbar()
+        setupNavigationItem()
         setupWebView()
         setupProgressView()
         setupIndeterminateLoadingIndicator()
@@ -93,23 +116,39 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         navigationController?.setNavigationBarHidden(false, animated: true)
-        navigationController?.setToolbarHidden(!webView.canGoBack, animated: true)
     }
 
-    public override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated)
-        navigationController?.setToolbarHidden(true, animated: true)
+    public override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Without the bar of the navigation, the safe area ends at the clock. A sheet has no clock, and there the line stands below the bar.
+        let clock = navigationController?.view.safeAreaInsets.top ?? 0
+        progressTop?.constant = clock > 0 ? clock : view.safeAreaInsets.top
     }
 
     // MARK: - Private Methods
 
+    /// Only the buttons of the bar float over the page. They always leave the login, also from the second page of a login.
+    private func setupNavigationItem() {
+        // Before iOS 26 the text of the buttons has a colour that needs the ground of the bar.
+        guard #available(iOS 26, *) else { return }
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithTransparentBackground()
+        navigationItem.standardAppearance = appearance
+        navigationItem.compactAppearance = appearance
+        navigationItem.scrollEdgeAppearance = appearance
+        navigationItem.compactScrollEdgeAppearance = appearance
+    }
+
     private func setupWebView() {
         view.addSubview(webView)
         webView.translatesAutoresizingMaskIntoConstraints = false
-        webView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor).isActive = true
-        webView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor).isActive = true
-        webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor).isActive = true
-        webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor).isActive = true
+        // Our own login page comes first and goes to the edges, so nothing moves when it is there.
+        NSLayoutConstraint.activate(edgeConstraints)
+        extendedLayoutIncludesOpaqueBars = true
+        // The page knows the safe area. With the space of the system, it would get a white bar at the top and at the bottom.
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // The system would draw a pale veil over the picture, behind the buttons.
+        if #available(iOS 26, *) { webView.scrollView.topEdgeEffect.isHidden = true }
         webView.accessibilityIdentifier = "LoginWeb.webView"
         webView.backgroundColor = .backgroundLightest
         webView.underPageBackgroundColor = .backgroundLightest
@@ -124,6 +163,29 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
                 message: String(localized: "Contact your school to create an account.", bundle: .core)
             )
         } }
+        observeThemeColor()
+    }
+
+    private func observeThemeColor() {
+        // Between two pages there is no colour for a moment. The page must not jump then, so "no colour" counts only when the new page says it.
+        themeColorObservation = webView.observe(\.themeColor, options: [.initial, .new]) { [weak self] webView, _ in
+            guard let color = webView.themeColor else { return }
+            performUIUpdate { self?.usePageColor(color) }
+        }
+        webView.handle("pageWithoutThemeColor") { [weak self] _ in performUIUpdate { self?.usePageColor(nil) } }
+        // This runs before the pictures of the page are there. The end of the load would be too late, and the page would jump under the finger.
+        webView.addScript("""
+        if (![...document.querySelectorAll('meta[name="theme-color"]')].some(meta => !meta.media || matchMedia(meta.media).matches)) {
+            window.webkit.messageHandlers.pageWithoutThemeColor.postMessage('')
+        }
+        """)
+    }
+
+    func usePageColor(_ color: UIColor?) {
+        pageColor = color
+        NSLayoutConstraint.deactivate(color == nil ? edgeConstraints : safeAreaConstraints)
+        NSLayoutConstraint.activate(color == nil ? safeAreaConstraints : edgeConstraints)
+        setNeedsStatusBarAppearanceUpdate()
     }
 
     private func setupIndeterminateLoadingIndicator() {
@@ -144,19 +206,11 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         }
     }
 
-    private func setupNavigateBackInWebViewToolbar() {
-        let goBack = UIBarButtonItem(image: .arrowOpenLeftSolid, style: .plain, target: webView, action: #selector(WKWebView.goBack))
-        toolbarItems = [goBack]
-        navigationController?.setToolbarHidden(true, animated: false)
-        canGoBackObservation = webView.observe(\.canGoBack) { [weak self] webView, _ in
-            self?.navigationController?.setToolbarHidden(!webView.canGoBack, animated: true)
-        }
-    }
-
     private func setupProgressView() {
         view.addSubview(progressView)
         progressView.pin(inside: view, leading: 0, trailing: 0, top: nil, bottom: nil)
-        progressView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor).isActive = true
+        progressTop = progressView.topAnchor.constraint(equalTo: view.topAnchor)
+        progressTop?.isActive = true
         progressView.progress = 0
         progressView.progressTintColor = Brand.shared.primary
         loadObservation = webView.observe(\.estimatedProgress, options: .new) { [weak self] webView, _ in

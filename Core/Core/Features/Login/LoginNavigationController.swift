@@ -22,6 +22,11 @@ public class LoginNavigationController: UINavigationController, UINavigationCont
     weak var loginDelegate: LoginDelegate?
     var app: App = .student
 
+    /// The login page can have a picture under the clock, and then it chooses the colour of the clock.
+    public override var childForStatusBarStyle: UIViewController? {
+        topViewController?.preferredStatusBarStyle != .default ? topViewController : nil
+    }
+
     public static func create(loginDelegate: LoginDelegate, fromLaunch: Bool = false, app: App) -> LoginNavigationController {
         // It counts as "no network" until the first answer about the network comes, so it must not start only at the first tap.
         OfflineModeAssembly.make()
