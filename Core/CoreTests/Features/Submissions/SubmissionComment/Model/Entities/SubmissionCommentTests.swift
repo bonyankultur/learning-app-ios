@@ -19,6 +19,7 @@
 import Foundation
 import XCTest
 @testable import Core
+import TestsFoundation
 
 class SubmissionCommentTests: CoreTestCase {
     func testMediaType() {
@@ -44,5 +45,50 @@ class SubmissionCommentTests: CoreTestCase {
         ))
 
         XCTAssertEqual(submission.attachmentsSorted.map(\.id), ["1", "3", "42"])
+    }
+
+    // MARK: - On its way
+
+    func test_createdAtLocalizedString_whenTheServerDoesNotHaveIt_shouldSayThatItIsBeingSent() {
+        let comment = SubmissionComment.make(from: .make(id: "7"))
+        XCTAssertEqual(comment.isOnItsWay, false)
+        XCTAssertNotEqual(comment.createdAtLocalizedString, "Sending…")
+
+        comment.id = SubmissionComment.placeholderID("some batch")
+        comment.comment = "some text"
+        XCTAssertEqual(comment.isOnItsWay, true)
+        XCTAssertEqual(comment.createdAtLocalizedString, "Sending…")
+        XCTAssertEqual(comment.accessibilityLabelForHeader, "Sending…, some text")
+    }
+
+    func test_namesOfFiles_shouldBeThoseOfTheCommentOnItsWay() throws {
+        let manager = UploadManager.shared
+        let file = File.make(batchID: "some batch", removeID: true, session: currentSession, in: manager.viewContext)
+        file.localFileURL = URL(fileURLWithPath: "/some film.mp4")
+        try manager.viewContext.save()
+        let comment = SubmissionComment.make(from: .make(id: "7"))
+        XCTAssertEqual(manager.namesOfFiles(ofCommentOnItsWay: comment), [])
+
+        comment.id = SubmissionComment.placeholderID("some batch")
+        XCTAssertEqual(manager.namesOfFiles(ofCommentOnItsWay: comment), ["some film.mp4"])
+    }
+
+    func test_removeLeftOver_shouldKeepWhatThisRunOfTheAppSends() throws {
+        let sent = SubmissionComment.make(from: .make(id: "7"))
+        let leftOver = SubmissionComment.make(from: .make(id: "8"))
+        let onItsWay = SubmissionComment.make(from: .make(id: "9"))
+        leftOver.id = SubmissionComment.placeholderID("some batch")
+        onItsWay.id = SubmissionComment.placeholderID("42")
+        TextCommentsInProgress.add(onItsWay.id)
+        defer { TextCommentsInProgress.remove(onItsWay.id) }
+        let idsToKeep = Set([sent.id, onItsWay.id])
+        try databaseClient.save()
+
+        SubmissionComment.removeLeftOver(in: environment.database)
+
+        waitUntil(5, shouldFail: true) {
+            let comments: [SubmissionComment] = databaseClient.fetch()
+            return Set(comments.map(\.id)) == idsToKeep
+        }
     }
 }

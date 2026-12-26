@@ -34,7 +34,8 @@ class SubmissionCommentTextCell: UITableViewCell {
 
     /// - parameters:
     ///   - isOwn: The person who looks has written it.
-    func update(comment: SubmissionComment, isOwn: Bool) {
+    ///   - namesOfFilesOnTheirWay: The files are still on the phone, so there is nothing to open.
+    func update(comment: SubmissionComment, isOwn: Bool, namesOfFilesOnTheirWay: [String] = []) {
         guard !comment.isFault else { return }
 
         self.comment = comment
@@ -46,7 +47,7 @@ class SubmissionCommentTextCell: UITableViewCell {
 
         accessibilityIdentifier = "SubmissionComments.textCell.\(comment.id)"
         let hasAttachements = comment.attachments?.isNotEmpty ?? false
-        accessibilityElementsHidden = !hasAttachements
+        accessibilityElementsHidden = !hasAttachements && namesOfFilesOnTheirWay.isEmpty
         commentLabel?.accessibilityElementsHidden = true
 
         attachmentsStackView?.arrangedSubviews.forEach { subview in
@@ -81,6 +82,15 @@ class SubmissionCommentTextCell: UITableViewCell {
             button.tag = index
             button.addTarget(self, action: #selector(tapAttachment(sender:)), for: .touchUpInside)
             attachmentsStackView?.addArrangedSubview(button)
+        }
+        namesOfFilesOnTheirWay.forEach { name in
+            let label = UILabel()
+            label.text = name
+            label.font = .scaledNamedFont(.medium14)
+            label.adjustsFontForContentSizeCategory = true
+            label.textColor = .textDark
+            label.numberOfLines = 0
+            attachmentsStackView?.addArrangedSubview(label)
         }
     }
 

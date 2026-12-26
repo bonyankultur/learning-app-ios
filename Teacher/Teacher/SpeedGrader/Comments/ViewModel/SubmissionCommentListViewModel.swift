@@ -170,6 +170,7 @@ class SubmissionCommentListViewModel: ObservableObject {
             submission: submissionForComment(comment),
             currentUserId: currentUserId,
             contextColor: contextColorPublisher,
+            namesOfFilesOnTheirWay: env.uploadManager.namesOfFiles(ofCommentOnItsWay: comment),
             router: env.router
         )
     }

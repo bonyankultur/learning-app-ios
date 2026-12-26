@@ -43,6 +43,8 @@ final class SubmissionCommentListCellViewModel: ObservableObject {
     let author: Author
     let date: String
     let commentType: CommentType
+    /// The files are still on the phone, so there is nothing to open.
+    let namesOfFilesOnTheirWay: [String]
 
     @Published private(set) var contextColor: Color = Color(Brand.shared.primary)
 
@@ -68,6 +70,7 @@ final class SubmissionCommentListCellViewModel: ObservableObject {
         submission: Submission,
         currentUserId: String?,
         contextColor: AnyPublisher<Color, Never>,
+        namesOfFilesOnTheirWay: [String] = [],
         router: Router
     ) {
         self.comment = comment
@@ -85,6 +88,7 @@ final class SubmissionCommentListCellViewModel: ObservableObject {
         )
 
         self.date = comment.createdAtLocalizedString
+        self.namesOfFilesOnTheirWay = namesOfFilesOnTheirWay
 
         let commentType: CommentType
         if let attempt = comment.attempt {

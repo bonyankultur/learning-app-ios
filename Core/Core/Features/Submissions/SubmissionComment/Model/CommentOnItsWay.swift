@@ -1,0 +1,75 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import CoreData
+import Foundation
+
+/// A comment stands in the list from the moment that the person sends it. Until the server has it, the app has given it a number of its own.
+extension SubmissionComment {
+    private static let placeholderPrefix = "placeholder-"
+
+    static func placeholderID(_ name: String) -> String { placeholderPrefix + name }
+
+    /// The server does not have it yet.
+    public var isOnItsWay: Bool { id.hasPrefix(Self.placeholderPrefix) }
+
+    /// If the app has ended in the middle, nobody sends the comment any more. Its text is still a draft, and its files wait on the phone.
+    /// Without this, the list would say for ever that it is being sent.
+    public static func removeLeftOver(in database: NSPersistentContainer) {
+        database.performWriteTask { client in
+            let predicate = NSPredicate(format: "%K BEGINSWITH %@", #keyPath(SubmissionComment.id), placeholderPrefix)
+            let comments: [SubmissionComment] = client.fetch(predicate)
+            let leftOver = comments.filter { comment in
+                let batchID = String(comment.id.dropFirst(placeholderPrefix.count))
+                return !TextCommentsInProgress.contains(comment.id)
+                    && !UploadManager.commentsInProgress.isUploadInProgress(fileIDs: [batchID])
+            }
+            guard !leftOver.isEmpty else { return }
+            client.delete(leftOver)
+            try? client.save()
+        }
+    }
+
+    fileprivate var batchID: String? { isOnItsWay ? String(id.dropFirst(Self.placeholderPrefix.count)) : nil }
+}
+
+/// The numbers of the comments without files that this run of the app is sending.
+enum TextCommentsInProgress {
+    private static let lock = NSLock()
+    private static var ids: Set<String> = []
+
+    static func contains(_ id: String) -> Bool { lock.withLock { ids.contains(id) } }
+    static func add(_ id: String) { lock.withLock { _ = ids.insert(id) } }
+    static func remove(_ id: String) { lock.withLock { _ = ids.remove(id) } }
+}
+
+extension UploadManager {
+
+    /// The list shows them until the server has the comment. Then the comment has files of its own.
+    public func namesOfFiles(ofCommentOnItsWay comment: SubmissionComment) -> [String] {
+        guard let batchID = comment.batchID else { return [] }
+        let context = database.newBackgroundContext()
+        return context.performAndWait {
+            let files: [File] = context.fetch(
+                NSPredicate(format: "%K == %@", #keyPath(File.batchID), batchID),
+                sortDescriptors: [NSSortDescriptor(key: #keyPath(File.createdAt), ascending: true)]
+            )
+            return files.map(\.nameOnPhone)
+        }
+    }
+}

@@ -104,7 +104,7 @@ public class UploadFileComment {
             placeholder.authorName = session.userName
             placeholder.comment = self.text.nilIfEmpty ?? String(localized: "See attached files.", bundle: .core)
             placeholder.createdAt = Date()
-            placeholder.id = "placeholder-\(self.batchID)"
+            placeholder.id = SubmissionComment.placeholderID(self.batchID)
             placeholder.userID = self.userID
             if let attempt = self.attempt {
                 placeholder.attemptFromAPI = NSNumber(value: attempt)

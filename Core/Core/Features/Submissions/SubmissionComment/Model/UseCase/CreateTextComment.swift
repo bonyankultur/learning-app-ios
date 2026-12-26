@@ -77,7 +77,8 @@ public class CreateTextComment {
             placeholder.authorName = session.userName
             placeholder.comment = self.text
             placeholder.createdAt = Date()
-            placeholder.id = "placeholder-\(CreateTextComment.placeholderSuffix)"
+            placeholder.id = SubmissionComment.placeholderID("\(CreateTextComment.placeholderSuffix)")
+            TextCommentsInProgress.add(placeholder.id)
             placeholder.userID = self.userID
             if let attempt = self.attempt {
                 placeholder.attemptFromAPI = NSNumber(value: attempt)
@@ -97,6 +98,7 @@ public class CreateTextComment {
         guard let placeholderID else { return }
         self.placeholderID = nil
         database.performWriteTask { client in
+            defer { TextCommentsInProgress.remove(placeholderID) }
             let placeholder: SubmissionComment? = client.first(where: #keyPath(SubmissionComment.id), equals: placeholderID)
             guard let placeholder else { return }
             client.delete(placeholder)
@@ -110,13 +112,20 @@ public class CreateTextComment {
             self.task = nil
             guard error == nil, let submission = data, let comment = submission.submission_comments?.last else {
                 // Without this, the list shows a comment that looks sent.
-                if error != nil { self.removePlaceholder() }
+                if error != nil {
+                    self.removePlaceholder()
+                } else if let id = self.placeholderID {
+                    TextCommentsInProgress.remove(id)
+                }
                 return self.callback(nil, error)
             }
             self.database.performWriteTask { client in
                 let comment = SubmissionComment.save(comment, for: submission, replacing: self.placeholderID, in: client)
                 var e: Error?
-                defer { self.callback(comment, e) }
+                defer {
+                    if let id = self.placeholderID { TextCommentsInProgress.remove(id) }
+                    self.callback(comment, e)
+                }
                 do {
                     try client.save()
                 } catch {
