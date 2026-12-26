@@ -49,6 +49,9 @@ public class ActAsUserViewController: UIViewController {
         domainTextField.placeholder = String(localized: "Domain", bundle: .core)
         userIDTextField.placeholder = String(localized: "User ID", bundle: .core)
         actAsUserButton.titleLabel?.text = String(localized: "Act as User", bundle: .core)
+        // The storyboard names two colours that do not exist any more.
+        actAsUserButton.backgroundColor = Brand.shared.primaryGround
+        actAsUserButton.setTitleColor(.white, for: .normal)
         domainTextField.text = env.currentSession?.baseURL.absoluteString
         userIDTextField.text = initialUserID
         updateActAsUserButtonDisabledStatus()

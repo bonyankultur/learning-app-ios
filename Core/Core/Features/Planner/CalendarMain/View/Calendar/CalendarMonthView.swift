@@ -98,6 +98,8 @@ struct CalendarStaticMonthView: View {
     }
 }
 
+/// This calendar is switched off, see `ExperimentalFeature.rebuiltCalendar`. Its blue must become the colour of the school before anybody
+/// switches it on.
 struct CalendarMonthDayView: View {
     let day: CalendarWeekday
     let dots: Int
