@@ -74,6 +74,19 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
         XCTAssertEqual(answer(after: "document.body.innerHTML = '<textarea>some text</textarea>'"), true)
     }
 
+    func test_unsentText_whenThereIsOnlyAFile() {
+        // WHEN the form is open and empty
+        XCTAssertEqual(answer(after: form(attachment: "<button data-testid=\"attach-btn\">some title</button>")), false)
+        // WHEN a file is on its way
+        XCTAssertEqual(answer(after: form(attachment: "", isSendOff: true)), true)
+        // WHEN it is attached
+        let file = "<span data-testid=\"removable-item\">some file</span>"
+        XCTAssertEqual(answer(after: form(attachment: file)), true)
+        // WHEN the form is closed, or the file belongs to an answer that is sent
+        XCTAssertEqual(answer(after: form(attachment: file, isHidden: true)), false)
+        XCTAssertEqual(answer(after: "document.body.innerHTML = '\(file)'"), false)
+    }
+
     func test_unsentText_whenThePageDoesNotAnswer_shouldGiveNilOnce() {
         var answers: [Bool?] = []
 
@@ -84,6 +97,15 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    /// The form of an answer, with the marks of Canvas (DiscussionEdit.tsx, RemovableItem.tsx).
+    private func form(attachment: String, isSendOff: Bool = false, isHidden: Bool = false) -> String {
+        """
+        document.body.innerHTML = '<div data-testid="DiscussionEdit-container" style="display: \(isHidden ? "none" : "block")">\(attachment)'
+            + '<button data-testid="DiscussionEdit-submit" \(isSendOff ? "disabled" : "")>some title</button></div>'
+        addFrame('<p><br></p>', true)
+        """
+    }
 
     private func answer(after script: String) -> Bool? {
         let prepared = expectation(description: "prepared")
