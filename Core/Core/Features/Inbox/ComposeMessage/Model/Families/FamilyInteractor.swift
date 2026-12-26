@@ -100,7 +100,7 @@ struct FamilyInteractorLive: FamilyInteractor {
             return Just(FamilyReceivers(families: [], teachers: [], others: recipients)).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
 
-        let namesInAddressBook = names(of: chosenIDs)
+        let addressBook = addressBook(of: chosenIDs, in: course)
         return api.exhaust(GetCoursePeopleRequest(course: course, role: .pupils))
             .zip(
                 api.exhaust(GetCoursePeopleRequest(course: course, role: .teachers)),
@@ -108,12 +108,13 @@ struct FamilyInteractorLive: FamilyInteractor {
             )
             .flatMap { pupils, teachers, rights -> AnyPublisher<FamilyReceivers, Error> in
                 let teacherIDs = Set(teachers.body.map(\.id.value))
-                let names = teachers.body.reduce(into: namesInAddressBook) { $0[$1.id.value] = $1.name }
+                let names = teachers.body.reduce(into: addressBook.names) { $0[$1.id.value] = $1.name }
                 let pupils = pupils.body.filter { chosenIDs.contains($0.id.value) }
                 guard !pupils.isEmpty else {
                     var receivers = Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false)
                     if hasGroups { receivers.course = course }
                     receivers.names = names
+                    receivers.otherGuardianIDs = addressBook.guardianIDs
                     return Just(receivers)
                         .setFailureType(to: Error.self)
                         .eraseToAnyPublisher()
@@ -133,6 +134,7 @@ struct FamilyInteractorLive: FamilyInteractor {
                         )
                         receivers.course = course
                         receivers.names = names
+                        receivers.otherGuardianIDs = addressBook.guardianIDs
                         return receivers
                     }
                     .eraseToAnyPublisher()
@@ -140,10 +142,13 @@ struct FamilyInteractorLive: FamilyInteractor {
             .eraseToAnyPublisher()
     }
 
-    private func names(of ids: Set<String>) -> [String: String] {
+    private func addressBook(of ids: Set<String>, in course: Context) -> (names: [String: String], guardianIDs: Set<String>) {
         let predicate = NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids)
         let people: [SearchRecipient] = env.database.viewContext.fetch(predicate)
-        return people.reduce(into: [:]) { $0[$1.id] = $1.name }
+        return (
+            names: people.reduce(into: [:]) { $0[$1.id] = $1.name },
+            guardianIDs: Set(people.filter { $0.hasRole(.observer, in: course) }.map(\.id))
+        )
     }
 
     /// The address book has the roles already. So a message to teachers or guardians does not wait for lists that it does not need.

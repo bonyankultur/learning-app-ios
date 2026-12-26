@@ -70,18 +70,26 @@ struct ReceiverListView: View {
                     header(Text("Does not get the message", bundle: .core))
                 }
             }
-            if !list.pupils.isEmpty || !list.others.isEmpty {
-                Section {
-                    ForEach(list.pupils + list.others) { person in
-                        row(person.name, detail: person.detail, detailColor: .textDark)
-                    }
-                } header: {
-                    header(Text("Gets the message", bundle: .core))
-                }
-            } else if list.unreached.isEmpty {
+            section(list.pupils + list.others, title: Text("Gets the message", bundle: .core))
+            section(list.teachers, title: Text("Teachers", bundle: .core))
+            section(list.otherGuardians, title: Text("Guardians", bundle: .core))
+            if list.isEmpty {
                 Text("There are no students in the group right now.", bundle: .core)
                     .font(.regular16)
                     .foregroundStyle(Color.textDark)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func section(_ people: [ReceiverList.Person], title: Text) -> some View {
+        if !people.isEmpty {
+            Section {
+                ForEach(people) { person in
+                    row(person.name, detail: person.detail, detailColor: .textDark)
+                }
+            } header: {
+                header(title)
             }
         }
     }

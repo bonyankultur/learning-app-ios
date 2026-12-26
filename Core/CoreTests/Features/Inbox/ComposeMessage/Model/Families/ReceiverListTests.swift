@@ -58,16 +58,48 @@ final class ReceiverListTests: CoreTestCase {
     }
 
     func test_countText_whenTheReceiverIsEverybodyInTheCourse() {
-        let everybody = Recipient(ids: ["2", "4", "9", "8"], name: "everybody", avatarURL: nil)
+        let everybody = Recipient(ids: ["2", "4", "9", "10", "8", "7"], name: "everybody", avatarURL: nil)
         var receivers = makeReceivers([makeFamily("2", guardians: [testData.guardian4])])
+        receivers.teachers = [Recipient(ids: ["9", "10"], name: "everybody", avatarURL: nil)]
+        receivers.others = [Recipient(ids: ["8", "7"], name: "everybody", avatarURL: nil)]
+        receivers.names = ["9": "teacher 9", "10": "teacher 10", "8": "guardian 8", "7": "person 7"]
+
+        // WHEN the app knows that 8 is a guardian, and nothing about 7
+        receivers.otherGuardianIDs = ["8"]
+        var testee = makeList(receivers, of: everybody)
+        // THEN
+        XCTAssertEqual(testee?.countText, "1 student + 2 guardians + 2 teachers + 1 more")
+        XCTAssertEqual(testee?.teachers.map(\.name), ["teacher 9", "teacher 10"])
+        XCTAssertEqual(testee?.otherGuardians.map(\.name), ["guardian 8"])
+        XCTAssertEqual(testee?.others.map(\.name), ["person 7"])
+
+        // WHEN there is one teacher
         receivers.teachers = [Recipient(ids: ["9"], name: "everybody", avatarURL: nil)]
-        receivers.others = [Recipient(ids: ["8"], name: "everybody", avatarURL: nil)]
-        receivers.names = ["9": "teacher 9", "8": "guardian 8"]
+        receivers.others = []
+        testee = makeList(receivers, of: everybody)
+        // THEN
+        XCTAssertEqual(testee?.countText, "1 student + 1 guardian + 1 teacher")
+    }
 
-        let testee = makeList(receivers, of: everybody)
+    func test_countText_withoutPupils() {
+        // WHEN the only pupil gets nothing
+        var receivers = makeReceivers([makeFamily("2", hasLogin: false)])
+        // THEN
+        XCTAssertEqual(makeList(receivers)?.countText, "0 students")
 
-        XCTAssertEqual(testee?.countText, "1 student + 1 guardian + 2 more")
-        XCTAssertEqual(testee?.others.map(\.name), ["guardian 8", "teacher 9"])
+        // WHEN the group is empty
+        receivers = makeReceivers([], groups: ["7": []])
+        // THEN
+        XCTAssertEqual(makeList(receivers)?.countText, "0 students")
+        XCTAssertEqual(makeList(receivers)?.isEmpty, true)
+
+        // WHEN another receiver has only guardians, and one of them has the pupil in the group
+        receivers = makeReceivers([makeFamily("2", guardians: [testData.guardian4])])
+        receivers.others = [Recipient(ids: ["8"], name: "all guardians", avatarURL: nil)]
+        receivers.names = ["8": "guardian 8"]
+        receivers.otherGuardianIDs = ["8"]
+        // THEN
+        XCTAssertEqual(makeList(receivers, of: Recipient(ids: ["4", "8"], name: "all guardians", avatarURL: nil))?.countText, "2 guardians")
     }
 
     // MARK: - People
@@ -82,7 +114,7 @@ final class ReceiverListTests: CoreTestCase {
 
         let testee = makeList(receivers, of: nil)
 
-        let shownIDs = (testee?.pupils ?? []).flatMap { [$0.id] + $0.guardians.flatMap(\.ids) } + (testee?.others.map(\.id) ?? [])
+        let shownIDs = (testee?.pupils ?? []).flatMap { [$0.id] + $0.guardians.flatMap(\.ids) } + (testee?.teachers.map(\.id) ?? [])
         XCTAssertEqual(Set(shownIDs), Set(receivers.targets.flatMap(\.receiverIDs)))
         XCTAssertEqual(testee?.pupils.map(\.name), ["name 1", "name 3"])
         XCTAssertEqual(testee?.unreached.map(\.name), ["name 2"])
@@ -97,7 +129,7 @@ final class ReceiverListTests: CoreTestCase {
         // THEN
         XCTAssertEqual(testee?.pupils.map(\.id), ["2"])
         XCTAssertEqual(testee?.unreached.map(\.id), ["3"])
-        XCTAssertEqual(testee?.others, [])
+        XCTAssertEqual(testee?.teachers, [])
 
         // WHEN the receiver is a whole course
         testee = makeList(receivers, of: Recipient(ids: ["2", "6"], name: "all", avatarURL: nil))
@@ -112,8 +144,8 @@ final class ReceiverListTests: CoreTestCase {
         receivers.teachers = [testData.teacher]
 
         XCTAssertEqual(makeList(receivers)?.pupils.map(\.id), ["2"])
-        XCTAssertEqual(makeList(receivers)?.others, [])
-        XCTAssertEqual(makeList(receivers, of: nil)?.others.map(\.id), ["9"])
+        XCTAssertEqual(makeList(receivers)?.teachers, [])
+        XCTAssertEqual(makeList(receivers, of: nil)?.teachers.map(\.id), ["9"])
     }
 
     func test_init_whenANameIsMissing_shouldBeNil() {

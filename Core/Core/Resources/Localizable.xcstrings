@@ -20287,6 +20287,16 @@
         }
       }
     },
+    "%lld teachers" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lärare"
+          }
+        }
+      }
+    },
     "%lld Weeks" : {
       "localizations" : {
         "ar" : {
@@ -23112,6 +23122,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 elev"
+          }
+        }
+      }
+    },
+    "1 teacher" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 lärare"
           }
         }
       }
