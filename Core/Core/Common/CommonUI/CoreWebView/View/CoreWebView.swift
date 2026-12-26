@@ -490,8 +490,10 @@ open class CoreWebView: WKWebView {
     /// The editor of Canvas is a frame. It knows what it was opened with, and an old answer that nobody has changed does not count. A field
     /// for a search is no answer, so only the large fields count. Those cannot tell what they were opened with.
     ///
-    /// Two things are perhaps not seen: an answer that has only an attached file, because the file stands beside the editor, and a text in
-    /// the HTML view of the editor. Nobody has tried them on a real page yet.
+    /// An attached file stands beside the editor. Canvas has marks for its own tests on the form, on the file, and on the button to send.
+    /// While a file is on its way, only that button tells it: it is off then.
+    ///
+    /// On the real page an old answer without a change can count too. That is the safe side.
     static let hasUnsentTextScript = #"""
         (() => {
             const all = selector => [...document.querySelectorAll(selector)]
@@ -505,8 +507,11 @@ open class CoreWebView: WKWebView {
                 const editor = editors.find(editor => editor.getBody() === element)
                 return editor !== undefined && editor.startContent === editor.getContent({ format: 'raw' })
             }
+            const isVisible = element => element.offsetWidth > 1 && element.offsetHeight > 1
+            const form = '[data-testid="DiscussionEdit-container"]'
             return [...framed, ...all('[contenteditable="true"]')].some(element => hasContent(element) && !isAsOpened(element))
-                || all('textarea').some(field => field.offsetWidth > 1 && field.offsetHeight > 1 && field.value.trim() !== '')
+                || all('textarea').some(field => isVisible(field) && field.value.trim() !== '')
+                || all(`${form} [data-testid="removable-item"], ${form} [data-testid="DiscussionEdit-submit"]:disabled`).some(isVisible)
         })()
         """#
 
