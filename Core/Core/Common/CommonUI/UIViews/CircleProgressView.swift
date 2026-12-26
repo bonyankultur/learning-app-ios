@@ -43,6 +43,20 @@ public class CircleProgressView: UIView {
         didSet { updateSize() }
     }
 
+    /// For the ring of a whole page: after some seconds, a quiet line under it says that it takes longer than usual.
+    public var tellsWhenSlow = false {
+        didSet { waitForSlowLoading() }
+    }
+    var slowDelay = SlowLoading.delay
+    private(set) weak var slowLabel: UILabel?
+    private var slowTimer: Timer?
+
+    public override var isHidden: Bool {
+        didSet {
+            if isHidden != oldValue { waitForSlowLoading() }
+        }
+    }
+
     public override init(frame: CGRect) {
         super.init(frame: frame)
         commonInit()
@@ -55,6 +69,39 @@ public class CircleProgressView: UIView {
 
     public override func layoutSubviews() {
         updateSize()
+    }
+
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        waitForSlowLoading()
+    }
+
+    private func waitForSlowLoading() {
+        slowTimer?.invalidate()
+        slowTimer = nil
+        slowLabel?.removeFromSuperview()
+        guard tellsWhenSlow, !isHidden, window != nil else { return }
+        slowTimer = .scheduledTimer(withTimeInterval: slowDelay, repeats: false) { [weak self] _ in self?.showSlowLabel() }
+    }
+
+    private func showSlowLabel() {
+        guard let superview else { return }
+        let label = UILabel()
+        label.text = SlowLoading.text
+        label.font = .scaledNamedFont(.regular14)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .textDark
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.translatesAutoresizingMaskIntoConstraints = false
+        // Not inside the ring, because the ring turns.
+        superview.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: bottomAnchor, constant: 12),
+            label.centerXAnchor.constraint(equalTo: centerXAnchor),
+            label.leadingAnchor.constraint(greaterThanOrEqualTo: superview.leadingAnchor, constant: 16)
+        ])
+        slowLabel = label
     }
 
     func updateSize() {

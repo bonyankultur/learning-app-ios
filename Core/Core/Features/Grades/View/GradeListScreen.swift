@@ -152,6 +152,7 @@ public struct GradeListScreen: View, ScreenViewTrackable {
     private var loadingView: some View {
         ProgressView()
             .progressViewStyle(.indeterminateCircle())
+            .tellsWhenSlow()
             .containerRelativeFrame([.vertical, .horizontal])
     }
 

@@ -75,6 +75,7 @@ public class AnnouncementListViewController: ScreenViewTrackableViewController, 
 
         emptyMessageLabel.text = String(localized: "It looks like announcements haven’t been created in this space yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Announcements", bundle: .core)
+        loadingView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         loadingView.color = nil

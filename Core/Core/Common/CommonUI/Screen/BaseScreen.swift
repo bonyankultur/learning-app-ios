@@ -135,6 +135,7 @@ public struct BaseScreen<Content>: View where Content: View {
     private func loadingIndicator(showOverlay: Bool) -> some View {
         ProgressView()
             .progressViewStyle(.indeterminateCircle(color: Color(Brand.shared.primary)))
+            .tellsWhenSlow()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(showOverlay
                 ? Color.backgroundGrouped.opacity(0.5)

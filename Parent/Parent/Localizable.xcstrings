@@ -6292,6 +6292,16 @@
         }
       }
     },
+    "Could not update." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att uppdatera."
+          }
+        }
+      }
+    },
     "Could not update. Pull down to try again." : {
       "localizations" : {
         "sv" : {

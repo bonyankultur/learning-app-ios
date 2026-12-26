@@ -57,6 +57,7 @@ public struct AllCoursesView: View, ScreenViewTrackable {
         ZStack {
             ProgressView()
                 .progressViewStyle(.indeterminateCircle())
+                .tellsWhenSlow()
         }
         .frame(minWidth: minWidth, minHeight: minHeight)
     }

@@ -179,6 +179,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
         Spacer()
         ProgressView()
             .progressViewStyle(.indeterminateCircle())
+            .tellsWhenSlow()
         Spacer()
     }
 

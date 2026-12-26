@@ -79,6 +79,7 @@ public class PageListViewController: ScreenViewTrackableViewController, ColoredN
 
         emptyMessageLabel.text = String(localized: "There are no pages to display yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Pages", bundle: .core)
+        loadingView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)

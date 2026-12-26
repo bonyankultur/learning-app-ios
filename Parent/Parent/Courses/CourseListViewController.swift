@@ -66,6 +66,7 @@ class CourseListViewController: UIViewController {
 
         emptyMessageLabel.text = String(localized: "Your child’s courses might not be published yet.", bundle: .parent)
         emptyTitleLabel.text = String(localized: "No Courses", bundle: .parent)
+        spinnerView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         spinnerView.color = nil
@@ -171,7 +172,7 @@ extension CourseListViewController: UITableViewDataSource, UITableViewDelegate {
         guard isNotUpdated(section: section) else { return nil }
         let footer = UITableViewHeaderFooterView()
         var content = UIListContentConfiguration.plainFooter()
-        content.text = String(localized: "Could not update. Pull down to try again.", bundle: .parent)
+        content.text = String(localized: "Could not update.", bundle: .parent)
         content.textProperties.font = .scaledNamedFont(.regular14)
         content.textProperties.color = .textDark
         content.textProperties.alignment = .center

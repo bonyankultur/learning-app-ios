@@ -31,6 +31,7 @@ public struct AssignmentDueDatesView: View {
             case .loading:
                 ProgressView()
                     .progressViewStyle(.indeterminateCircle())
+                    .tellsWhenSlow()
             case .data:
                 VStack(spacing: 0) {
                     ForEach(model.dueDates) { dueDate in

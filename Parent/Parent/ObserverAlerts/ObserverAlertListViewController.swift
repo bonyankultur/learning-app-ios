@@ -55,6 +55,7 @@ class ObserverAlertListViewController: UIViewController {
 
         emptyMessageLabel.text = String(localized: "There's nothing to be notified of yet.", bundle: .parent)
         emptyTitleLabel.text = String(localized: "No Alerts", bundle: .parent)
+        loadingView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         tableView.backgroundColor = .backgroundLightest

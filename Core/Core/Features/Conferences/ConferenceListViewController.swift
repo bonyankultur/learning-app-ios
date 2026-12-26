@@ -66,6 +66,7 @@ public class ConferenceListViewController: ScreenViewTrackableViewController, Co
 
         emptyMessageLabel.text = String(localized: "There are no conferences to display yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Conferences", bundle: .core)
+        spinnerView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         tableView.backgroundColor = .backgroundLightest

@@ -57,6 +57,7 @@ class StudentListViewController: ScreenViewTrackableViewController {
 
         emptyMessageLabel.text = String(localized: "Add students at the top.", bundle: .parent)
         emptyTitleLabel.text = String(localized: "No Students", bundle: .parent)
+        loadingView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         refreshControl.addTarget(self, action: #selector(refresh), for: .primaryActionTriggered)

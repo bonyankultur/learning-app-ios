@@ -62,6 +62,7 @@ public class TodoListViewController: ScreenViewTrackableViewController, ErrorVie
         emptyDescLabel.text = String(localized: "Your To-do list is empty. Time to recharge.", bundle: .core)
         emptyTitleLabel.text = String(localized: "Well Done!", bundle: .core)
         emptyView.accessibilityLabel = "\(emptyTitleLabel.text!) \(emptyDescLabel.text!)"
+        loadingView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         profileButton.accessibilityLabel = String(localized: "Profile Menu", bundle: .core)

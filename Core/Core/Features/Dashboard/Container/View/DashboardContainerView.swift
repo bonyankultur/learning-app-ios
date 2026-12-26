@@ -255,6 +255,7 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
             ZStack {
                 ProgressView()
                     .progressViewStyle(.indeterminateCircle())
+                    .tellsWhenSlow()
             }
             .frame(minWidth: size.width, minHeight: size.height)
         case .data:

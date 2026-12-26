@@ -65,6 +65,7 @@ public class QuizListViewController: ScreenViewTrackableViewController, ColoredN
 
         emptyMessageLabel.text = String(localized: "It looks like quizzes haven’t been created in this space yet.", bundle: .core)
         emptyTitleLabel.text = String(localized: "No Quizzes", bundle: .core)
+        loadingView.tellsWhenSlow = true
         errorView.retry = { [weak self] in self?.refresh() }
 
         loadingView.color = nil
