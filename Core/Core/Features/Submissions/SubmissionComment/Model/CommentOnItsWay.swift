@@ -29,20 +29,23 @@ extension SubmissionComment {
     public var isOnItsWay: Bool { id.hasPrefix(Self.placeholderPrefix) }
 
     /// If the app has ended in the middle, nobody sends the comment any more. Its text is still a draft, and its files wait on the phone.
-    /// Without this, the list would say for ever that it is being sent.
-    public static func removeLeftOver(in database: NSPersistentContainer) {
-        database.performWriteTask { client in
+    /// Without this, the list would say for ever that it is being sent. But the system can still upload its files, and so long it stays.
+    public static func removeLeftOver(env: AppEnvironment) {
+        let uploadManager = env.uploadManager
+        env.database.performWriteTask { client in
             let predicate = NSPredicate(format: "%K BEGINSWITH %@", #keyPath(SubmissionComment.id), placeholderPrefix)
             let comments: [SubmissionComment] = client.fetch(predicate)
-            let leftOver = comments.filter { comment in
-                let batchID = String(comment.id.dropFirst(placeholderPrefix.count))
-                return !TextCommentsInProgress.contains(comment.id)
-                    && !UploadManager.commentsInProgress.isUploadInProgress(fileIDs: [batchID])
-            }
+            let leftOver = comments.filter { !$0.isStillSent(by: uploadManager) }
             guard !leftOver.isEmpty else { return }
             client.delete(leftOver)
             try? client.save()
         }
+    }
+
+    /// False for a comment that only looks so, because the app has ended in the middle.
+    func isStillSent(by uploadManager: UploadManager) -> Bool {
+        guard let batchID else { return false }
+        return TextCommentsInProgress.contains(id) || uploadManager.isCommentOnItsWay(batchID: batchID)
     }
 
     fileprivate var batchID: String? { isOnItsWay ? String(id.dropFirst(Self.placeholderPrefix.count)) : nil }
@@ -59,6 +62,16 @@ enum TextCommentsInProgress {
 }
 
 extension UploadManager {
+
+    /// This run of the app sends the comment, or the system goes on with the upload of its files after the app was closed.
+    func isCommentOnItsWay(batchID: String) -> Bool {
+        if Self.commentsInProgress.isUploadInProgress(fileIDs: [batchID]) { return true }
+        let context = database.newBackgroundContext()
+        return context.performAndWait {
+            let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+            return files.containsUploading
+        }
+    }
 
     /// The list shows them until the server has the comment. Then the comment has files of its own.
     public func namesOfFiles(ofCommentOnItsWay comment: SubmissionComment) -> [String] {

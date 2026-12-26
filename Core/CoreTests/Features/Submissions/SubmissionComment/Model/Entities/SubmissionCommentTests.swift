@@ -73,6 +73,35 @@ class SubmissionCommentTests: CoreTestCase {
         XCTAssertEqual(manager.namesOfFiles(ofCommentOnItsWay: comment), ["some film.mp4"])
     }
 
+    func test_answerOfTheServer_shouldKeepOnlyACommentThatIsStillSent() {
+        let onItsWay = SubmissionComment.make(from: .make(id: "7"))
+        let leftOver = SubmissionComment.make(from: .make(id: "8"))
+        onItsWay.id = SubmissionComment.placeholderID("42")
+        leftOver.id = SubmissionComment.placeholderID("some batch")
+        TextCommentsInProgress.add(onItsWay.id)
+        defer { TextCommentsInProgress.remove(onItsWay.id) }
+
+        // WHEN the list asks the server
+        let answer = APISubmission.make(
+            assignment_id: onItsWay.assignmentID,
+            submission_comments: [.make(id: "9")],
+            user_id: onItsWay.userID
+        )
+        Submission.save(answer, in: databaseClient)
+        // THEN
+        XCTAssertEqual(ids, [SubmissionComment.placeholderID("42"), "9"])
+
+        // WHEN the comment arrives, and the list has it already
+        SubmissionComment.save(.make(id: "9"), for: answer, replacing: onItsWay.id, in: databaseClient)
+        // THEN
+        XCTAssertEqual(ids, ["9"])
+    }
+
+    private var ids: Set<String> {
+        let comments: [SubmissionComment] = databaseClient.fetch()
+        return Set(comments.map(\.id).filter { !$0.hasPrefix("submission-") })
+    }
+
     func test_removeLeftOver_shouldKeepWhatThisRunOfTheAppSends() throws {
         let sent = SubmissionComment.make(from: .make(id: "7"))
         let leftOver = SubmissionComment.make(from: .make(id: "8"))
@@ -84,7 +113,7 @@ class SubmissionCommentTests: CoreTestCase {
         let idsToKeep = Set([sent.id, onItsWay.id])
         try databaseClient.save()
 
-        SubmissionComment.removeLeftOver(in: environment.database)
+        SubmissionComment.removeLeftOver(env: environment)
 
         waitUntil(5, shouldFail: true) {
             let comments: [SubmissionComment] = databaseClient.fetch()

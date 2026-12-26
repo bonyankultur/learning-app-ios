@@ -89,7 +89,7 @@ final class SubmissionCommentsInteractorLive: SubmissionCommentsInteractor {
             useCase: GetUserSettings(userID: "self")
         )
 
-        SubmissionComment.removeLeftOver(in: env.database)
+        SubmissionComment.removeLeftOver(env: env)
     }
 
     // MARK: - Get methods

@@ -72,7 +72,11 @@ final public class SubmissionComment: NSManagedObject {
 
     @discardableResult
     static public func save(_ item: APISubmissionComment, for submission: APISubmission, replacing id: String? = nil, in client: NSManagedObjectContext) -> SubmissionComment {
-        let model: SubmissionComment = client.first(where: #keyPath(SubmissionComment.id), equals: id ?? item.id) ?? client.insert()
+        let saved: SubmissionComment? = client.first(where: #keyPath(SubmissionComment.id), equals: item.id)
+        let placeholder: SubmissionComment? = id.flatMap { client.first(where: #keyPath(SubmissionComment.id), equals: $0) }
+        // The list can have asked the server in the meantime. Then it has the comment already, and must not show it twice.
+        if saved != nil, let placeholder { client.delete(placeholder) }
+        let model: SubmissionComment = saved ?? placeholder ?? client.insert()
         model.id = item.id
         model.assignmentID = submission.assignment_id.value
         if let attempt = item.attempt {
