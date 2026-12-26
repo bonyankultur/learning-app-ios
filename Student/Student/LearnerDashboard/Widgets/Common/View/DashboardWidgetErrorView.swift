@@ -47,10 +47,10 @@ struct DashboardWidgetErrorView: View {
                         Image.refreshSolid
                             .scaledIcon(size: 16)
                     }
-                    .foregroundStyle(.textLightest)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(Color(Brand.shared.primary))
+                    .background(Color(Brand.shared.primaryGround))
                     .clipShape(.rect(cornerRadius: 100))
                 }
                 .identifier("Dashboard.Error.refreshButton")
