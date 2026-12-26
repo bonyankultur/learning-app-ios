@@ -7076,6 +7076,16 @@
         }
       }
     },
+    "Aunt or uncle" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moster, faster, morbror eller farbror"
+          }
+        }
+      }
+    },
     "Availability:" : {
       "localizations" : {
         "ar" : {
@@ -8383,6 +8393,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "行事曆"
+          }
+        }
+      }
+    },
+    "Call %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ring %@"
+          }
+        }
+      }
+    },
+    "Call Home" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ring hem"
+          }
+        }
+      }
+    },
+    "Call Reception" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ring receptionen"
           }
         }
       }
@@ -13375,6 +13415,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Contact the reception." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakta receptionen."
           }
         }
       }
@@ -23361,6 +23411,16 @@
         }
       }
     },
+    "Father" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pappa"
+          }
+        }
+      }
+    },
     "File %lld of %lld" : {
       "comment" : "Example: File 1 of 2",
       "localizations" : {
@@ -31850,6 +31910,16 @@
         }
       }
     },
+    "Grandparent" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mor- eller farförälder"
+          }
+        }
+      }
+    },
     "Group" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33945,6 +34015,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無效的評分"
+          }
+        }
+      }
+    },
+    "It is saved that you have opened the contacts." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det sparas att du har öppnat kontakterna."
           }
         }
       }
@@ -36576,6 +36656,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已調整的評分不受支持"
+          }
+        }
+      }
+    },
+    "Mother" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mamma"
           }
         }
       }
@@ -53374,6 +53464,16 @@
         }
       }
     },
+    "Sibling" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syskon"
+          }
+        }
+      }
+    },
     "Similarity Score" : {
       "localizations" : {
         "ar" : {
@@ -57842,12 +57942,42 @@
         }
       }
     },
+    "The contacts can not be shown without the internet." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakterna kan inte visas utan internet."
+          }
+        }
+      }
+    },
+    "The contacts could not be loaded." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontakterna kunde inte hämtas."
+          }
+        }
+      }
+    },
     "The mark for %@ was not saved." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Markeringen för %@ sparades inte."
+          }
+        }
+      }
+    },
+    "There are no contacts for %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det finns inga kontakter för %@."
           }
         }
       }
@@ -65747,6 +65877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du kan inte markera den här gruppen."
+          }
+        }
+      }
+    },
+    "You can not see the contacts for %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan inte se kontakterna för %@."
           }
         }
       }

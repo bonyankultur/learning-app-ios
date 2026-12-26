@@ -75,6 +75,8 @@ final class RollCallSessionTests: TeacherTestCase {
         XCTAssertEqual(form, "some_field=a%26b")
         XCTAssertEqual(testee.baseURL, .make("https://some.domain.com:8443"))
         XCTAssertEqual(openAPI?.urlSession.configuration.httpAdditionalHeaders?["X-CSRF-Token"] as? String, "some code")
+        // An answer can have the phone numbers of a family
+        XCTAssertEqual(openAPI?.urlSession.configuration.urlCache, nil)
     }
 
     func test_open_whenFormIsForAnotherServer_shouldNotSendIt() {
@@ -269,6 +271,26 @@ final class RollCallSessionTests: TeacherTestCase {
 
         XCTAssertEqual(body, ["section_id": "13", "class_date": "2026-10-05"])
         XCTAssertEqual(try? result?.get().map(\.attendance), [.present])
+    }
+
+    // MARK: - Emergency contacts
+
+    func test_fetchEmergencyContacts_shouldGiveThemInTheOrderOfTheServer() {
+        open()
+        mock("/courses/42/students/4711/emergency_contacts", data: Data("""
+            {"emergency_contacts": [
+                {"order": 2, "name": "name 2", "relation": "grandparent", "mobile": "+46701740615"},
+                {"order": 1, "name": "name 1", "relation": "mother", "mobile": "+46701740605"}
+            ]}
+        """.utf8))
+        var result: Result<[EmergencyContact], RollCallError>?
+
+        testee.fetchEmergencyContacts(studentID: "4711") { result = $0 }
+
+        XCTAssertEqual(try? result?.get(), [
+            .init(order: 1, name: "name 1", relation: "mother", mobile: "+46701740605"),
+            .init(order: 2, name: "name 2", relation: "grandparent", mobile: "+46701740615")
+        ])
     }
 
     // MARK: - Private helpers

@@ -86,6 +86,13 @@ struct AttendanceMark: Hashable {
 struct AttendanceGroup: Codable, Identifiable, Hashable {
     let id: String
     let name: String
+    /// The same in each group. An older server does not have it.
+    var receptionPhone: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case receptionPhone = "reception_phone"
+    }
 }
 
 public struct Stats: Codable {

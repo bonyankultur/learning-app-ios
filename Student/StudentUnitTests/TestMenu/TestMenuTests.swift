@@ -59,6 +59,16 @@ final class TestMenuTests: StudentTestCase {
         XCTAssertNotNil(picture())
     }
 
+    func test_picture_whenPageIsPrivate_shouldBeNil() {
+        let page = UIViewController()
+        page.view.addSubview(PrivatePageMarkView())
+        window.rootViewController = UINavigationController(rootViewController: page)
+        window.isHidden = false
+        window.layoutIfNeeded()
+
+        XCTAssertNil(picture())
+    }
+
     func test_picture_whenStartOrLoginPageIsOpen_shouldBeNil() {
         // WHEN the start page is open
         let login = LoginNavigationController.create(loginDelegate: TestLoginDelegate(), app: .student)

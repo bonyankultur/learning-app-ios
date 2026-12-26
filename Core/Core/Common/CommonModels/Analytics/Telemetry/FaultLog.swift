@@ -62,6 +62,8 @@ final class FaultLog {
     ///   - ownServer: The school's Canvas. A request to any other server is not kept.
     func add(_ request: URLRequest, ownServer: URL?, sentAt: Date, response: URLResponse?, error: Error?) {
         guard let url = request.url, let host = url.host(), host == ownServer?.host(), url.port == ownServer?.port else { return }
+        // A line keeps the numbers of Canvas, and nobody may read here whose family somebody has called.
+        if url.path.hasSuffix("/emergency_contacts") { return }
         // The requests that send a report would push the interesting ones out. Both of them name its file.
         if request.httpBody?.range(of: Data("\(Self.reportName)20".utf8)) != nil { return }
         let result = if let status = (response as? HTTPURLResponse)?.statusCode {

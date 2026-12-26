@@ -72,6 +72,53 @@ final class AttendanceViewModelTests: TeacherTestCase {
         super.tearDown()
     }
 
+    // MARK: - Call home
+
+    func test_callHome_shouldNameTheClassAndTheGroupButNotTheDay() {
+        appear()
+        XCTAssertEqual(testee.classAndGroup, "some class · group 2")
+
+        testee.select(testData.yesterday)
+        XCTAssertEqual(testee.classAndGroup, "some class · group 2")
+    }
+
+    func test_callHomeProblem() {
+        var isOffline = false
+        testee = .init(session: session, haptics: haptics) { isOffline }
+
+        // WHEN the list is on its way
+        XCTAssertEqual(testee.callHomeProblem, nil)
+        // WHEN it is there
+        appear()
+        XCTAssertEqual(testee.callHomeProblem, nil)
+
+        // WHEN nobody is in the group
+        mockList(section: "13", [])
+        testee.select(.init(id: "13", name: "group 1"))
+        XCTAssertEqual(testee.callHomeProblem, .noPupils)
+
+        // WHEN the list does not come
+        mock(listPath(section: "14"), data: nil, code: 500)
+        testee.select(.init(id: "14", name: "group 2"))
+        XCTAssertEqual(testee.callHomeProblem, .failed)
+        isOffline = true
+        XCTAssertEqual(testee.callHomeProblem, .offline)
+    }
+
+    func test_receptionPhone_shouldStayOnThePhoneForATimeWithoutTheInternet() {
+        XCTAssertEqual(testee.receptionPhone, nil)
+        mock("/courses/42/sections", data: Data("[{\"id\": \"14\", \"name\": \"group 2\", \"reception_phone\": \"+46701740699\"}]".utf8))
+        appear()
+        XCTAssertEqual(testee.receptionPhone?.text, "070-174 06 99")
+
+        // WHEN the app starts again, and nothing comes from the server
+        mock("/courses/42/sections", data: nil, code: 500)
+        session = .init(context: .course("42"), toolID: "7", env: environment)
+        testee = .init(session: session, haptics: haptics)
+        // THEN
+        XCTAssertEqual(testee.receptionPhone?.text, "070-174 06 99")
+    }
+
     // MARK: - Loading
 
     func test_viewDidAppear_shouldShowTheTeachersOwnGroupToday() {
@@ -575,14 +622,17 @@ private final class AttendanceHapticsMock: AttendanceHaptics {
     func restWasSaved() { calls.append(.restSaved) }
 }
 
-private final class TelemetryReceiverMock: TelemetryReceiver {
+final class TelemetryReceiverMock: TelemetryReceiver {
     var errors: [(name: String, fields: [String: String])] = []
+    var logs: [(name: String, fields: [String: String])] = []
 
     func seen(_ place: String, _ fields: [String: String]) {
         errors.append((place, fields))
     }
 
-    func log(_ name: String, _ fields: [String: String]) {}
+    func log(_ name: String, _ fields: [String: String]) {
+        logs.append((name, fields))
+    }
 
     func metric(_ name: String, number: Double?, _ fields: [String: String]) {}
 }

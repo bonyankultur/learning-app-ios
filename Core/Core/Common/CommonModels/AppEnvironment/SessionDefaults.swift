@@ -75,6 +75,12 @@ public struct SessionDefaults: Equatable {
         set { self["submitAssignmentID"] = newValue }
     }
 
+    /// So that a teacher can call the reception without the internet too.
+    public var receptionPhone: String? {
+        get { return self["receptionPhone"] as? String }
+        set { self["receptionPhone"] = newValue }
+    }
+
     public var tokenExpires: Bool? {
         get { return self["tokenExpires"] as? Bool }
         set { self["tokenExpires"] = newValue }
