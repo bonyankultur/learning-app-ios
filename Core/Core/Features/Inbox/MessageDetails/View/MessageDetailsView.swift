@@ -202,7 +202,7 @@ public struct MessageDetailsView: View {
                 Color.borderMedium
                     .frame(height: 0.5)
 
-                SwiftUI.Group {
+                VStack(alignment: .leading, spacing: 16) {
                     if #available(iOS 26, *) {
                         MessageView(
                             model: model.message(for: answer),
@@ -223,6 +223,13 @@ public struct MessageDetailsView: View {
                             moreDidTap: {}
                         )
                     }
+                    // Where the other messages have "Reply". The button over all of it takes the tap.
+                    if answer.canOpen {
+                        Text("Retry", bundle: .core)
+                            .font(.regular16)
+                            .foregroundStyle(Color(Brand.shared.linkColor))
+                            .accessibilityHidden(true)
+                    }
                 }
                 .padding(16)
             }
@@ -235,7 +242,7 @@ public struct MessageDetailsView: View {
                         Color.clear
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel(Text(answer.state.title))
+                    .accessibilityLabel([answer.state.title, String(localized: "Retry", bundle: .core)].joined(separator: ", "))
                     .accessibilityIdentifier("MessageDetails.openAnswer")
                 }
             }
