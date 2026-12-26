@@ -286,7 +286,9 @@ public class RichContentEditorViewController: UIViewController {
         let traits = [UITraitUserInterfaceStyle.self]
         registerForTraitChanges(traits) { (self: RichContentEditorViewController, _) in
             self.getHTML { [weak self] htmlString in
-                self?.html = htmlString
+                // A web page that has ended gives no text, and that must not take the place of the kept one.
+                guard let self, !htmlString.isEmpty || isKnownEmpty else { return }
+                html = htmlString
             }
         }
     }
