@@ -204,6 +204,39 @@ final class UnsentPagesTests: CoreTestCase {
         }
     }
 
+    // MARK: - Discussion in a tab
+
+    func test_addDiscussions_shouldNameTheAnswerOnlyIfThereIsOne() {
+        let inATab = DiscussionPageStub.make(env: environment)
+        let behindAnotherPage = DiscussionPageStub.make(env: environment)
+        let tabs = UITabBarController()
+        let secondTab = UINavigationController(rootViewController: behindAnotherPage.page)
+        secondTab.pushViewController(UIViewController(), animated: false)
+        tabs.viewControllers = [UIViewController(), UINavigationController(rootViewController: inATab.page), secondTab]
+        window.rootViewController = tabs
+
+        // WHEN the person only reads
+        XCTAssertEqual(lossWithDiscussions(.nothing), .nothing)
+        XCTAssertEqual(lossWithDiscussions(.recording), .recording)
+
+        // WHEN there is an answer
+        behindAnotherPage.webView.answer = true
+        XCTAssertEqual(lossWithDiscussions(.nothing), .discussion)
+        // Two things are lost, and the general words fit to both.
+        XCTAssertEqual(lossWithDiscussions(.recording), .unknown)
+
+        // WHEN one page does not answer
+        inATab.webView.answer = nil
+        behindAnotherPage.webView.answer = false
+        XCTAssertEqual(lossWithDiscussions(.nothing), .unknown)
+    }
+
+    func test_addDiscussions_whenThereIsNoDiscussion_shouldChangeNothing() {
+        let losses: [UnsentPages.Loss] = [.nothing, .recording, .unknown]
+
+        XCTAssertEqual(losses.map(lossWithDiscussions), losses)
+    }
+
     // MARK: - Message
 
     func test_messagePage_shouldKeepItsWork() throws {
@@ -226,6 +259,13 @@ final class UnsentPagesTests: CoreTestCase {
             get { .camera }
             set {}
         }
+    }
+
+    /// Nil if the answer does not come at once.
+    private func lossWithDiscussions(_ loss: UnsentPages.Loss) -> UnsentPages.Loss? {
+        var result: UnsentPages.Loss?
+        UnsentPages.addDiscussions(to: loss, env: environment) { result = $0 }
+        return result
     }
 
     private func makeReceiversPage() -> UIViewController {

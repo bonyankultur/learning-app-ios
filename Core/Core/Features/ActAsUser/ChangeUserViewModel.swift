@@ -59,20 +59,29 @@ final class ChangeUserViewModel: ObservableObject {
     func select(_ person: Person, from controller: WeakViewController) {
         env.router.dismiss(controller) { [env, shown] in
             guard !person.isShown, let shown, let delegate = env.loginDelegate else { return }
-            if !person.session.isChildView {
-                delegate.stopActing(as: shown)
-                return
+            Self.warnIfSomethingIsLost(env: env) {
+                if !person.session.isChildView {
+                    delegate.stopActing(as: shown)
+                    return
+                }
+                if shown.isChildView {
+                    delegate.userDidStopActing(as: shown)
+                }
+                delegate.startActing(as: person.session)
             }
-            if shown.isChildView {
-                delegate.userDidStopActing(as: shown)
-            }
-            delegate.startActing(as: person.session)
         }
     }
 
     func logInWithAnotherAccount(from controller: WeakViewController) {
         env.router.dismiss(controller) { [env] in
-            env.loginDelegate?.changeUser()
+            Self.warnIfSomethingIsLost(env: env) { env.loginDelegate?.changeUser() }
+        }
+    }
+
+    private static func warnIfSomethingIsLost(env: AppEnvironment, change: @escaping () -> Void) {
+        UnsentPages.addDiscussions(to: UnsentPages.loss(env: env), env: env) { loss in
+            guard let page = env.topViewController else { return change() }
+            LoginAgainViewModel.confirmChangeOfUser(losing: loss, from: page, router: env.router, change: change)
         }
     }
 

@@ -1,0 +1,120 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+import TestsFoundation
+import WebKit
+import XCTest
+
+final class CoreWebViewUnsentTextTests: CoreTestCase {
+
+    private final class SilentWebView: CoreWebView {
+        override func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor (Any?, (any Error)?) -> Void)? = nil) {}
+    }
+
+    private var testee: CoreWebView!
+
+    override func setUp() {
+        super.setUp()
+        testee = CoreWebView()
+        window.rootViewController?.view.addSubview(testee)
+        testee.frame = CGRect(x: 0, y: 0, width: 300, height: 600)
+    }
+
+    override func tearDown() {
+        testee.removeFromSuperview()
+        testee = nil
+        super.tearDown()
+    }
+
+    func test_unsentText_whenThePersonOnlyReads_shouldBeFalse() {
+        XCTAssertEqual(answer(after: """
+            document.body.innerHTML = '<p>some text</p><input type="text" value="some search"><textarea></textarea>'
+                + '<textarea style="display: none">old text</textarea>'
+            addFrame('<p>some text</p><img>', false)
+        """), false)
+    }
+
+    func test_unsentText_inTheEditor() {
+        // WHEN the person has opened it, and has written nothing
+        XCTAssertEqual(answer(after: "addFrame('<p><br></p>', true)"), false)
+        // WHEN there is a text
+        XCTAssertEqual(answer(after: "addFrame('<p>some text</p>', true)"), true)
+        // WHEN there is only a picture
+        XCTAssertEqual(answer(after: "addFrame('<p><img></p>', true)"), true)
+        // WHEN it is no frame
+        XCTAssertEqual(answer(after: "document.body.innerHTML = '<div contenteditable=\"true\">some text</div>'"), true)
+    }
+
+    func test_unsentText_whenAnOldAnswerIsOpen_shouldBeTrueOnlyAfterAChange() {
+        let open = """
+            const body = addFrame('<p>old text</p>', true)
+            window.tinymce = { get: () => [{ getBody: () => body, startContent: '<p>old text</p>', getContent: () => body.innerHTML }] }
+        """
+        XCTAssertEqual(answer(after: open), false)
+        XCTAssertEqual(answer(after: open + "; body.innerHTML = '<p>new text</p>'"), true)
+    }
+
+    func test_unsentText_inALargeField() {
+        XCTAssertEqual(answer(after: "document.body.innerHTML = '<textarea>some text</textarea>'"), true)
+    }
+
+    func test_unsentText_whenThePageDoesNotAnswer_shouldGiveNilOnce() {
+        var answers: [Bool?] = []
+
+        SilentWebView().askForUnsentText(timeout: 0.1) { answers.append($0) }
+
+        waitUntil(5, shouldFail: true) { !answers.isEmpty }
+        XCTAssertEqual(answers, [nil])
+    }
+
+    // MARK: - Private helpers
+
+    private func answer(after script: String) -> Bool? {
+        let prepared = expectation(description: "prepared")
+        testee.evaluateJavaScript("""
+            (() => {
+                document.body.innerHTML = ''
+                delete window.tinymce
+                const addFrame = (html, isEditor) => {
+                    const frame = document.createElement('iframe')
+                    document.body.append(frame)
+                    const body = frame.contentDocument.body
+                    body.innerHTML = html
+                    if (isEditor) { body.contentEditable = 'true' }
+                    return body
+                }
+                \(script)
+                return true
+            })()
+        """) { result, error in
+            XCTAssertEqual(result as? Bool, true, "\(String(describing: error))")
+            prepared.fulfill()
+        }
+        wait(for: [prepared], timeout: 30)
+
+        var answer: Bool?
+        let answered = expectation(description: "answered")
+        testee.askForUnsentText(timeout: 30) {
+            answer = $0
+            answered.fulfill()
+        }
+        wait(for: [answered], timeout: 30)
+        return answer
+    }
+}

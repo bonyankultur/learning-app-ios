@@ -244,6 +244,14 @@ class LoginAgainViewModelTests: CoreTestCase {
         XCTAssertEqual(warning.actions.map(\.title), ["Cancel", "Change Anyway"])
     }
 
+    func test_confirmChangeOfUser_whenAnAnswerInADiscussionWouldBeLost_shouldNameIt() throws {
+        LoginAgainViewModel.confirmChangeOfUser(losing: .discussion, from: rootViewController, router: router) {}
+
+        let warning = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(warning.message, "The answer in the discussion is not sent. Do you want to change user anyway?")
+        XCTAssertEqual(warning.actions.map(\.title), ["Cancel", "Change Anyway"])
+    }
+
     private func tap(_ index: Int, in alert: UIAlertController) throws {
         let action = try XCTUnwrap(alert.actions[index] as? AlertAction)
         action.handler?(action)
