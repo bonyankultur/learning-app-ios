@@ -99,8 +99,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
     /// After the only wrong file is deleted, the page stays open for another one. False for an assignment that opens the recorder.
     public var canChooseOtherFile = false
     /// Files of a failed hand-in are on the page, and the phone can have the only copy. So "Cancel" asks first. A file that was only chosen
-    /// has no context yet. The files know it and not the page, because the person can close the page and open it again.
-    private var hasFilesOfFailedWork: Bool { files.contains { $0.context != nil } }
+    /// has no context and no number yet. The files know it and not the page, because the person can close the page and open it again.
+    private var hasFilesOfFailedWork: Bool { files.contains { $0.context != nil || $0.isUploaded } }
     private var hasMissingFiles: Bool { files.contains { $0.missingFiles != nil } }
 
     private enum Progress {
@@ -210,7 +210,8 @@ open class FilePickerViewController: UIViewController, ErrorViewController {
         let total: Int = files.reduce(0, { $0 + $1.size })
         let sent: Int = files.reduce(0, { $0 + $1.bytesSent })
         let failed: Bool = files.first { $0.uploadError != nil } != nil
-        guard total > 0 && sent > 0 && !failed else {
+        // A file can have come to the server in an earlier try, and now it only waits.
+        guard total > 0 && sent > 0 && !failed && files.containsUploading else {
             hideProgressBar()
             return
         }

@@ -152,6 +152,9 @@ extension File {
     /// True if the hand-in can only go out with another file in the place of this one.
     var mustBeReplaced: Bool { unusableFileText(allowedExtensions: []) != nil }
 
+    /// The server has got it in a try that failed because of another file. It waits for the next one, as a file that was only chosen.
+    public var waitsForAnotherFile: Bool { isUploaded && context == nil && uploadError == nil && !isUploading }
+
     /// Why no server takes this file. Nil if the fault is not in the file.
     public func unusableFileText(allowedExtensions: [String]) -> String? {
         guard let reason = KeptReason(uploadError: uploadError), reason.isAboutTheFile else { return nil }

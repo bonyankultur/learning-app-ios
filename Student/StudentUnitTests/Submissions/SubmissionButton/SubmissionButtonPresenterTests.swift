@@ -422,6 +422,55 @@ class SubmissionButtonPresenterTests: StudentTestCase {
         XCTAssertEqual(Set(uploadManager.uploadedFileNames), Set(files.map(\.filename)))
     }
 
+    func test_retry_whenPressedTwice_shouldAskTheServerOnce() throws {
+        let url = URL.Directories.temporary.appendingPathComponent("SubmissionButtonPresenterTests-twice.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        let file = try uploadManager.add(url: url, batchID: presenter.batchID)
+        file.context = .submission(courseID: "1", assignmentID: "1", comment: nil, attempt: 1)
+        file.id = "7"
+        file.uploadError = "some error"
+        try databaseClient.save()
+        filePicker.files.refresh()
+        let question = api.mock(GetAssignmentRequest(courseID: "1", assignmentID: "1", include: [.submission]), error: NSError.internalError())
+        question.suspend()
+
+        // WHEN
+        presenter.retry(filePicker)
+        presenter.retry(filePicker)
+        presenter.submit(filePicker)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(question.queue.count, 1)
+        XCTAssertEqual(uploadManager.uploadWasCalled, false)
+
+        // WHEN the answer has come
+        question.resume()
+        drainMainQueue()
+        question.suspend()
+        presenter.retry(filePicker)
+        // THEN the button works again
+        waitUntil(5, shouldFail: true) { question.queue.count == 1 }
+    }
+
+    func test_submit_whenAFileWaitsForAnotherOne_shouldUploadOnlyTheNewOne() throws {
+        let files = try ["name 1.txt", "name 2.txt"].map { name in
+            let url = URL.Directories.temporary.appendingPathComponent(name)
+            try "some text".write(to: url, atomically: true, encoding: .utf8)
+            return try uploadManager.add(url: url, batchID: presenter.batchID)
+        }
+        // It was in a try before, and the other file of that try is deleted
+        files[0].id = "7"
+        try databaseClient.save()
+        filePicker.files.refresh()
+        api.mock(GetFileRequest(context: nil, fileID: "7", include: []), value: .make(id: "7"))
+
+        presenter.submit(filePicker)
+        waitUntil(5, shouldFail: true) { uploadManager.uploadWasCalled }
+
+        XCTAssertEqual(uploadManager.uploadedFileNames, [files[1].filename])
+        XCTAssertEqual(files[0].id, "7")
+    }
+
     func testRetryFileUpload() {
         XCTAssertNoThrow(presenter.retry(filePicker))
     }
