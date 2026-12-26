@@ -30,21 +30,7 @@ final class NotUpdatedLine: UIView {
         super.init(frame: .zero)
         backgroundColor = .backgroundLightest
 
-        let label = UILabel()
-        label.text = String(localized: "Could not update.", bundle: .core)
-        label.font = .scaledNamedFont(.regular14)
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = .textDark
-        label.textAlignment = .center
-        label.numberOfLines = 0
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            label.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16)
-        ])
+        addNotUpdatedLabel()
     }
 
     required init?(coder: NSCoder) {
@@ -63,9 +49,86 @@ final class NotUpdatedLine: UIView {
 
     /// The last row can scroll free of the line. The list can have other room at its end, so only the difference counts.
     private func makeRoom(_ height: CGFloat) {
-        guard height != room else { return }
-        list?.contentInset.bottom += height - room
+        guard height != room, let list else { return }
+        if list.transform.d < 0 {
+            // A list of comments is upside down, so its first row is the one beside the line. It must not be behind the line.
+            let isAtStart = list.contentOffset.y <= -list.adjustedContentInset.top
+            list.contentInset.top += height - room
+            if isAtStart { list.contentOffset.y = -list.adjustedContentInset.top }
+        } else {
+            list.contentInset.bottom += height - room
+        }
         room = height
+    }
+}
+
+/// The same line at the top of a table. A person must see that switches can be old before they change one.
+final class NotUpdatedHeader: UIView {
+
+    init() {
+        super.init(frame: .zero)
+        addNotUpdatedLabel()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    /// A table does not ask its header for the height, and the text can become larger while the page is open.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, let table = superview as? UITableView else { return }
+        let height = systemLayoutSizeFitting(
+            CGSize(width: bounds.width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+        guard abs(height - bounds.height) > 0.5 else { return }
+        frame.size.height = height
+        table.tableHeaderView = self
+    }
+}
+
+private extension UIView {
+
+    func addNotUpdatedLabel() {
+        let label = UILabel()
+        label.text = String(localized: "Could not update.", bundle: .core)
+        label.font = .scaledNamedFont(.regular14)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .textDark
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        // Before a table has given its header a size, the header is zero high.
+        let bottom = label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8)
+        let trailing = label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16)
+        bottom.priority = .init(999)
+        trailing.priority = .init(999)
+        NSLayoutConstraint.activate([
+            label.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            bottom,
+            trailing
+        ])
+    }
+}
+
+extension UITableView {
+
+    /// - parameters:
+    ///   - isShown: See `Store.isNotUpdated`.
+    func showNotUpdatedHeader(_ isShown: Bool) {
+        guard isShown != (tableHeaderView is NotUpdatedHeader) else { return }
+        guard isShown else {
+            tableHeaderView = nil
+            return
+        }
+        let header = NotUpdatedHeader()
+        // One line is the first guess. The header corrects it when it is in the table.
+        header.frame = CGRect(x: 0, y: 0, width: bounds.width, height: 33)
+        tableHeaderView = header
     }
 }
 
@@ -73,7 +136,8 @@ extension UIViewController {
 
     /// - parameters:
     ///   - isShown: See `Store.isNotUpdated`.
-    public func showNotUpdatedLine(_ isShown: Bool, under list: UIScrollView) {
+    ///   - field: A field for writing at the bottom of the page. The line stands above it and moves up with it.
+    public func showNotUpdatedLine(_ isShown: Bool, under list: UIScrollView, above field: UIView? = nil) {
         let current = view.subviews.lazy.compactMap { $0 as? NotUpdatedLine }.first
         guard isShown != (current != nil) else { return }
         if let current {
@@ -83,7 +147,7 @@ extension UIViewController {
         line.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(line)
         NSLayoutConstraint.activate([
-            line.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            line.bottomAnchor.constraint(equalTo: field?.topAnchor ?? view.safeAreaLayoutGuide.bottomAnchor),
             line.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             line.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])

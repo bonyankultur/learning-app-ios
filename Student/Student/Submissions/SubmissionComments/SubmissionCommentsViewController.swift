@@ -268,6 +268,7 @@ extension SubmissionCommentsViewController: SubmissionCommentsViewProtocol {
         LoadErrorView.update(in: view, over: tableView, isShown: error != nil, isLoading: isLoading, error: error) { [weak self] in
             self?.presenter?.commentsStore.refresh(force: true)
         }
+        showNotUpdatedLine(presenter?.commentsStore.isNotUpdated == true, under: tableView, above: addCommentView)
     }
 
     func reload() {

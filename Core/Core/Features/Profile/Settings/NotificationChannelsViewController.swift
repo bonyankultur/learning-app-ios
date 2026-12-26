@@ -74,6 +74,7 @@ class NotificationChannelsViewController: UIViewController {
         rows = channels.filter { $0.type == channelType } .sorted { $0.address < $1.address }
         if !channels.pending {
             tableView.refreshControl?.endRefreshing()
+            tableView.showNotUpdatedHeader(channels.isNotUpdated && !rows.isEmpty)
         }
         tableView.reloadData()
         let isLoading = channels.isLoadingFirstTime && tableView.refreshControl?.isRefreshing != true
