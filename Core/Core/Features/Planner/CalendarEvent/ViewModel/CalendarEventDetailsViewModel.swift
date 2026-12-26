@@ -30,6 +30,8 @@ public final class CalendarEventDetailsViewModel: ObservableObject {
     @Published public private(set) var pageSubtitle: String?
     @Published public private(set) var contextColor: UIColor?
     @Published public private(set) var state: ScreenState = .loading
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
     @Published public private(set) var title: String = ""
     @Published public private(set) var date: String?
     @Published public private(set) var locationInfo: [AUI.TextSectionView.Model] = []
@@ -148,7 +150,9 @@ public final class CalendarEventDetailsViewModel: ObservableObject {
                 refreshCompletion?()
                 switch completion {
                 case .finished: state = .data
-                case .failure: state = calendarEvent.value == nil ? .error : .data
+                case .failure(let error):
+                    loadFailure = LoadFailure(error)
+                    state = calendarEvent.value == nil ? .error : .data
                 }
             } receiveValue: { [weak self] (event, contextColor) in
                 guard let self else { return }

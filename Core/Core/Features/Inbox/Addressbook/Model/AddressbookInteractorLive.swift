@@ -25,6 +25,7 @@ class AddressbookInteractorLive: AddressbookInteractor {
     public var recipients = CurrentValueSubject<[SearchRecipient], Never>([])
     public var canSelectAllRecipient = CurrentValueSubject<Bool, Never>(false)
     let groups = CurrentValueSubject<[Recipient], Never>([])
+    var error: Error? { recipientStore.error ?? permissionStore.error }
 
     // MARK: - Private
 

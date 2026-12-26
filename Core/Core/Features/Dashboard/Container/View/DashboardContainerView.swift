@@ -308,7 +308,7 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
                 .padding(.top, 50)
                 .padding(.bottom, 50 - verticalSpacing) // group header already has a top padding
         case .error:
-            AUI.StateMessage.failedPage { refresh(force: true) }
+            AUI.StateMessage.failedPage(courseCardListViewModel.loadFailure) { refresh(force: true) }
                 .frame(minWidth: size.width, minHeight: size.height)
         }
     }

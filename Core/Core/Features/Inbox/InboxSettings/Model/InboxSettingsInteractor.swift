@@ -21,6 +21,8 @@ import Combine
 
 public protocol InboxSettingsInteractor {
     var state: CurrentValueSubject<StoreState, Never> { get }
+    /// Why the state is `error`, if it is known.
+    var error: Error? { get }
     var signature: CurrentValueSubject<(useSignature: Bool, String?), Never> { get }
     var settings: CurrentValueSubject<CDInboxSettings?, Never> { get }
     var environmentSettings: CurrentValueSubject<CDEnvironmentSettings?, Never> { get }
@@ -28,4 +30,8 @@ public protocol InboxSettingsInteractor {
 
     func updateInboxSettings(inboxSettings: CDInboxSettings) -> AnyPublisher<Void, Error>
     func refresh()
+}
+
+public extension InboxSettingsInteractor {
+    var error: Error? { nil }
 }

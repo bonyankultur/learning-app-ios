@@ -39,7 +39,7 @@ public struct AssignmentDueDatesView: View {
                     }
                 }
             case .empty, .error:
-                AUI.StateMessage.failedPage(reload: model.retryAfterError)
+                AUI.StateMessage.failedPage(model.loadFailure, reload: model.retryAfterError)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
             }

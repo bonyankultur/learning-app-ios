@@ -78,6 +78,9 @@ public class InboxSettingsViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
+    /// What the page says in the state `error`.
+    var loadFailure: LoadFailure { LoadFailure(inboxSettingsInteractor.error) }
+
     private func setupInputBindings() {
         didTapSave
             .flatMap { [weak self] controller in

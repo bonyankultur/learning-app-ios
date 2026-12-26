@@ -22,6 +22,8 @@ import UIKit
 public class CalendarFilterViewModel: ObservableObject {
     // MARK: - Outputs
     @Published public private(set) var state: ScreenState = .loading
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
     @Published public private(set) var userFilterOptions: [OptionItem] = []
     @Published public private(set) var courseFilterOptions: [OptionItem] = []
     @Published public private(set) var groupFilterOptions: [OptionItem] = []
@@ -79,7 +81,8 @@ public class CalendarFilterViewModel: ObservableObject {
                 switch completion {
                 case .finished:
                     state = interactor.filters.value.isEmpty ? .empty : .data
-                case .failure:
+                case .failure(let error):
+                    loadFailure = LoadFailure(error)
                     state = interactor.filters.value.isEmpty ? .error : .data
                 }
                 completionCallback?()

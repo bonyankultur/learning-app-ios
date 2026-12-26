@@ -27,6 +27,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
     public let hasNextPage = CurrentValueSubject<Bool, Never>(false)
 
     public let isParentApp: Bool
+    public var error: Error? { messageListStore.error }
 
     // MARK: - Private State
     private var subscriptions = Set<AnyCancellable>()

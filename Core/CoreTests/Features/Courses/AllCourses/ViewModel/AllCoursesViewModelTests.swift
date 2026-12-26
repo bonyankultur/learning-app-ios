@@ -48,8 +48,9 @@ class AllCoursesViewModelTests: CoreTestCase {
         let newInteractor = AllCoursesInteractorMock()
         testee = AllCoursesViewModel(mockInteractor, makeInteractor: { newInteractor })
         testee.filter.send("some filter")
-        mockInteractor.sections.send(completion: .failure(NSError.instructureError("some error")))
+        mockInteractor.sections.send(completion: .failure(URLError(.timedOut)))
         XCTAssertEqual(testee.state, .error)
+        XCTAssertEqual(testee.loadFailure, .noNetwork)
 
         // WHEN
         testee.retryAfterError()

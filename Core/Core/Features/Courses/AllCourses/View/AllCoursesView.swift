@@ -113,7 +113,7 @@ public struct AllCoursesView: View, ScreenViewTrackable {
 
     @ViewBuilder
     func errorView(width: CGFloat, height: CGFloat) -> some View {
-        AUI.StateMessage.failedPage(reload: viewModel.retryAfterError)
+        AUI.StateMessage.failedPage(viewModel.loadFailure, reload: viewModel.retryAfterError)
             .frame(minWidth: width, minHeight: height)
     }
 

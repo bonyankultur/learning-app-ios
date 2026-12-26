@@ -30,6 +30,8 @@ public class AllCoursesViewModel: ObservableObject {
     // MARK: - Outputs
 
     @Published public private(set) var state: ViewState = .loading
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
 
     // MARK: - Inputs
 
@@ -70,7 +72,10 @@ public class AllCoursesViewModel: ObservableObject {
                     return ViewState.data($0)
                 }
             }
-            .replaceError(with: .error)
+            .catch { [weak self] error in
+                self?.loadFailure = LoadFailure(error)
+                return Just(ViewState.error)
+            }
             .assign(to: &$state)
     }
 

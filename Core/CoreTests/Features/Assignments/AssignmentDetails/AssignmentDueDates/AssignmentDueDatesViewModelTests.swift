@@ -38,11 +38,12 @@ class AssignmentDueDatesViewModelTests: CoreTestCase {
 
     func test_retryAfterError_shouldShowTheRingUntilTheAnswerComes() {
         let useCase = GetAssignment(courseID: "1", assignmentID: "2")
-        api.mock(useCase, error: NSError.instructureError("some error"))
+        api.mock(useCase, error: URLError(.timedOut))
         testee = AssignmentDueDatesViewModel(
             interactor: AssignmentDueDatesInteractorLive(env: environment, courseID: "1", assignmentID: "2")
         )
         waitUntil(5, shouldFail: true) { testee.state == .error }
+        XCTAssertEqual(testee.loadFailure, .noNetwork)
 
         // WHEN
         let request = api.mock(useCase, value: .make(course_id: "1", id: "2"))

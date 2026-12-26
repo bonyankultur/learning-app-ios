@@ -34,6 +34,7 @@ public struct InboxSettingsView: View {
     public var body: some View {
         BaseScreen(
             state: viewModel.state,
+            loadFailure: viewModel.loadFailure,
             config: .notRefreshable
         ) { geometry in
             contentView(geometry: geometry)

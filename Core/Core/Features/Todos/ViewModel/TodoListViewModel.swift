@@ -25,6 +25,8 @@ import SwiftUI
 class TodoListViewModel: ObservableObject {
     @Published private(set) var items: [TodoGroupViewModel] = []
     @Published private(set) var state: ScreenState = .loading
+    /// What the page says in the state `error`.
+    private(set) var loadFailure = LoadFailure.serverFault
     @Published private(set) var filterIcon: Image = .filterLine
     let screenConfig = BaseScreenConfig(
         emptyPandaConfig: .init(
@@ -125,7 +127,8 @@ class TodoListViewModel: ObservableObject {
             .receive(on: scheduler)
             .sink(
                 receiveCompletion: { [weak self] in
-                    if let self, $0.isFailure {
+                    if let self, case .failure(let error) = $0 {
+                        loadFailure = LoadFailure(error)
                         state = items.isEmpty ? .error : .data
                     }
                     completion?()

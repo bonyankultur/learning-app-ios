@@ -84,12 +84,15 @@ public struct BaseScreen<Content>: View where Content: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let state: ScreenState
+    private let loadFailure: LoadFailure
     private let config: BaseScreenConfig
     private let refreshAction: (@escaping RefreshCompletion) -> Void
     private let canReload: Bool
     private let content: (GeometryProxy) -> Content
 
     /// - Parameters:
+    ///    - loadFailure:
+    ///     Decides what the error state says. The default is for a screen that does not know the reason.
     ///    - refreshAction:
     ///     A block that gets called when the user performs a pull-to-refresh action.
     ///     The parameter of this block is a completion callback that needs to be called
@@ -100,11 +103,13 @@ public struct BaseScreen<Content>: View where Content: View {
     ///    The content is embedded into a scroll view and has the background color set in `config`.
     public init(
         state: ScreenState,
+        loadFailure: LoadFailure = .serverFault,
         config: BaseScreenConfig = .init(),
         refreshAction: ((@escaping RefreshCompletion) -> Void)? = nil,
         content: @escaping (GeometryProxy) -> Content
     ) {
         self.state = state
+        self.loadFailure = loadFailure
         self.config = config
         self.refreshAction = refreshAction ?? Self.EmptyRefreshAction
         self.canReload = refreshAction != nil
@@ -149,7 +154,7 @@ public struct BaseScreen<Content>: View where Content: View {
         if AppEnvironment.shared.app == .horizon {
             message { InteractivePanda(config: config.errorPandaConfig, reload: reload) }
         } else {
-            message { AUI.StateMessage.failedPage(reload: reload) }
+            message { AUI.StateMessage.failedPage(loadFailure, reload: reload) }
         }
     }
 

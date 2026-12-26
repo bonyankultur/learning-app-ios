@@ -21,6 +21,7 @@ import Combine
 
 public class InboxSettingsInteractorLive: InboxSettingsInteractor {
     public let state = CurrentValueSubject<StoreState, Never>(.loading)
+    public private(set) var error: Error?
     public let signature = CurrentValueSubject<(useSignature: Bool, String?), Never>((false, nil))
     public let settings = CurrentValueSubject<CDInboxSettings?, Never>(nil)
     public let environmentSettings = CurrentValueSubject<CDEnvironmentSettings?, Never>(nil)
@@ -46,7 +47,8 @@ public class InboxSettingsInteractorLive: InboxSettingsInteractor {
             .getEntities(ignoreCache: forceRefresh, keepObservingDatabaseChanges: true)
             .sink(
                 receiveCompletion: { [weak self] result in
-                    if case .failure = result {
+                    if case .failure(let error) = result {
+                        self?.error = error
                         self?.state.send(.error)
                     }
                 },
@@ -64,7 +66,8 @@ public class InboxSettingsInteractorLive: InboxSettingsInteractor {
             .getEntities(ignoreCache: forceRefresh, keepObservingDatabaseChanges: true)
             .sink(
                 receiveCompletion: { [weak self] result in
-                    if case .failure = result {
+                    if case .failure(let error) = result {
+                        self?.error = error
                         self?.state.send(.error)
                     }
                 },
