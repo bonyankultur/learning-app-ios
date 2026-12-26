@@ -97,6 +97,7 @@ final public class SubmissionComment: NSManagedObject {
         if let attachments = item.attachments {
             model.attachments = Set(File.save(attachments, in: client))
         }
+        if id != nil { CommentsJustArrived.add(model) }
         return model
     }
 

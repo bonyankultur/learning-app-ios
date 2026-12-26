@@ -48,6 +48,27 @@ extension SubmissionComment {
         return TextCommentsInProgress.contains(id) || uploadManager.isCommentOnItsWay(batchID: batchID)
     }
 
+    /// The saved comments that go when the server has answered.
+    /// - parameters:
+    ///   - answer: What the server has. It does not know a comment that is on its way, and the list must still show that one.
+    static func outdated(_ saved: [SubmissionComment], after answer: [APISubmissionComment], uploadManager: UploadManager) -> [SubmissionComment] {
+        let savedIDs = Set(saved.map(\.id))
+        let newOnes = answer.filter { !savedIDs.contains($0.id) }
+        return saved.filter { comment in
+            guard comment.isStillSent(by: uploadManager) else { return !CommentsJustArrived.contains(comment) }
+            return comment.stands(in: newOnes, uploadManager: uploadManager)
+        }
+    }
+
+    /// The server can have the comment before the app hears it. The list must not show it twice then.
+    private func stands(in newComments: [APISubmissionComment], uploadManager: UploadManager) -> Bool {
+        if TextCommentsInProgress.contains(id) {
+            return newComments.contains { $0.author_id?.value == authorID && $0.comment == comment }
+        }
+        let fileIDs = batchID.map(uploadManager.idsOfFiles) ?? []
+        return newComments.contains { $0.attachments?.contains { fileIDs.contains($0.id.value) } == true }
+    }
+
     fileprivate var batchID: String? { isOnItsWay ? String(id.dropFirst(Self.placeholderPrefix.count)) : nil }
 }
 
@@ -61,7 +82,38 @@ enum TextCommentsInProgress {
     static func remove(_ id: String) { lock.withLock { _ = ids.remove(id) } }
 }
 
+/// Own comments that the server has taken in the last minute. An answer to an older question can come after that and does not know them yet.
+enum CommentsJustArrived {
+    private static let lock = NSLock()
+    private static var dates: [NSManagedObjectID: Date] = [:]
+
+    static func add(_ comment: SubmissionComment) {
+        // The number of a new object changes when it is saved, and another context would not find it.
+        guard (try? comment.managedObjectContext?.obtainPermanentIDs(for: [comment])) != nil else { return }
+        let id = comment.objectID
+        lock.withLock {
+            dates = dates.filter { isNew($0.value) }
+            dates[id] = Clock.now
+        }
+    }
+
+    static func contains(_ comment: SubmissionComment) -> Bool {
+        let id = comment.objectID
+        return lock.withLock { dates[id].map(isNew) == true }
+    }
+
+    private static func isNew(_ date: Date) -> Bool { Clock.now.timeIntervalSince(date) < 60 }
+}
+
 extension UploadManager {
+
+    fileprivate func idsOfFiles(ofBatch batchID: String) -> Set<String> {
+        let context = database.newBackgroundContext()
+        return context.performAndWait {
+            let files: [File] = context.fetch(predicate(userPredicate: .all, batchID: batchID))
+            return Set(files.compactMap { $0.id })
+        }
+    }
 
     /// This run of the app sends the comment, or the system goes on with the upload of its files after the app was closed.
     func isCommentOnItsWay(batchID: String) -> Bool {
