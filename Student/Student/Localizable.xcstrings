@@ -16940,6 +16940,16 @@
         }
       }
     },
+    "%lld files are chosen. Tap to continue." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld filer är valda. Tryck för att fortsätta."
+          }
+        }
+      }
+    },
     "About" : {
       "comment" : "Name of a tab displaying Canvas Info including legal info",
       "extractionState" : "manual",
@@ -113638,6 +113648,16 @@
         }
       }
     },
+    "Not handed in yet" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inte inlämnad än"
+          }
+        }
+      }
+    },
     "Not Submitted" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -118159,6 +118179,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一次完成一項任務，把握每一個瞬間，一步一腳印。"
+          }
+        }
+      }
+    },
+    "One file is chosen. Tap to continue." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En fil är vald. Tryck för att fortsätta."
           }
         }
       }

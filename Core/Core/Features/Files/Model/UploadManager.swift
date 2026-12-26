@@ -416,6 +416,20 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
         filesToReplace.forEach { cancel(file: $0) }
     }
 
+    /// Deletes one file of a failed hand-in. If it was the last fault, the others wait for another file. If not, the page still shows what
+    /// is wrong with them.
+    func delete(_ file: File, fromFailedHandIn files: [File]) {
+        let others = files.filter { $0 != file }
+        viewContext.performAndWait {
+            if file.mustBeReplaced, others.allSatisfy(\.canBeSentAgain) { others.forEach { $0.uploadError = nil } }
+            if !others.containsError {
+                for file in others where file.isUploaded { file.context = nil }
+            }
+            if viewContext.hasChanges { try? viewContext.save() }
+        }
+        cancel(file: file)
+    }
+
     private func cancel(batchID: String, of user: File.User) {
         Logger.shared.log()
         context.performAndWait {

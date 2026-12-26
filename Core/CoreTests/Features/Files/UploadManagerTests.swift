@@ -647,6 +647,46 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(file.id, "uploadedToFileServerID")
     }
 
+    func test_deleteFromFailedHandIn_shouldLetTheOthersWaitOnlyAfterTheLastFault() throws {
+        let uploaded = try makeUploadedFile(of: currentSession)
+        let tooLarge = try makeUploadedFile(of: currentSession)
+        let wrongKind = try makeUploadedFile(of: currentSession)
+        [uploaded, tooLarge, wrongKind].forEach { $0.taskID = nil }
+        [tooLarge, wrongKind].forEach { $0.id = nil }
+        tooLarge.uploadError = KeptReason.tooLarge.text
+        wrongKind.uploadError = KeptReason.wrongKindOfFile.text
+        try context.save()
+
+        // WHEN
+        manager.delete(tooLarge, fromFailedHandIn: [uploaded, tooLarge, wrongKind])
+        // THEN the other wrong one is still there
+        XCTAssertEqual(wrongKind.uploadError, "The assignment does not take this kind of file.")
+        XCTAssertEqual(uploaded.waitsForAnotherFile, false)
+
+        // WHEN
+        manager.delete(wrongKind, fromFailedHandIn: [uploaded, wrongKind])
+        // THEN
+        XCTAssertEqual(uploaded.waitsForAnotherFile, true)
+        XCTAssertEqual(uploaded.id, "1")
+        waitUntil(5, shouldFail: true) {
+            context.refreshAllObjects()
+            return (context.fetch() as [File]).filter { $0.batchID == "assignment-2" } == [uploaded]
+        }
+    }
+
+    func test_deleteFromFailedHandIn_whenTheFaultWasTheUpload_shouldLetTheOthersWait() throws {
+        let uploaded = try makeUploadedFile(of: currentSession)
+        let failed = try makeUploadedFile(of: currentSession)
+        [uploaded, failed].forEach { $0.taskID = nil }
+        failed.id = nil
+        failed.uploadError = "some error"
+        try context.save()
+
+        manager.delete(failed, fromFailedHandIn: [uploaded, failed])
+
+        XCTAssertEqual(uploaded.waitsForAnotherFile, true)
+    }
+
     func test_cleanup_whenFileWaitsForAnotherOne_shouldNotCallItFailed() throws {
         let assignment = Assignment.save(.make(id: ID("2")), in: context, updateSubmission: false, updateScoreStatistics: false)
         let uploaded = try makeUploadedFile(of: currentSession)

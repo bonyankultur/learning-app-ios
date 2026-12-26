@@ -319,6 +319,41 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual(controller.navigationItem.leftBarButtonItem?.action, #selector(FilePickerViewController.deleteClicked))
     }
 
+    func test_removedFile_whenItWasTheOnlyFault_shouldLeaveThePageOpenForAnotherOne() throws {
+        controller.canChooseOtherFile = true
+        controller.sources = [.files, .library]
+        let file = try showFailedFile(error: KeptReason.tooLarge.text)
+        let otherFile = try showFailedFile(error: "some error")
+        otherFile.uploadError = nil
+        otherFile.id = "some id"
+        for file in [file, otherFile] { file.context = .submission(courseID: "1", assignmentID: "2", comment: nil) }
+        try UploadManager.shared.viewContext.save()
+
+        // WHEN
+        controller.removeFile(file)
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        let action = try XCTUnwrap(alert.actions.last as? AlertAction)
+        action.handler?(action)
+        // The upload manager of the tests deletes nothing itself.
+        UploadManager.shared.viewContext.delete(file)
+        try UploadManager.shared.viewContext.save()
+
+        // THEN
+        XCTAssertEqual(otherFile.waitsForAnotherFile, true)
+        XCTAssertEqual(controller.toolbarItems?.compactMap(\.title).filter { !$0.isEmpty }, ["Library", "Files"])
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Submit")
+
+        // WHEN the pupil closes the page and opens it again
+        let newPage = FilePickerViewController.create(env: environment, batchID: batchID)
+        newPage.sources = [.files, .library]
+        newPage.delegate = self
+        newPage.loadViewIfNeeded()
+        // THEN
+        XCTAssertEqual(newPage.files.all, [otherFile])
+        XCTAssertEqual(newPage.toolbarItems?.compactMap(\.title).filter { !$0.isEmpty }, ["Library", "Files"])
+        XCTAssertEqual(newPage.navigationItem.leftBarButtonItem?.action, #selector(FilePickerViewController.deleteClicked))
+    }
+
     func test_deletedFile_whenThePageCannotTakeAnotherOne_shouldCloseThePage() throws {
         controller.canChooseOtherFile = false
         try showFailedFile(error: KeptReason.tooLarge.text)
