@@ -295,9 +295,9 @@ class CalendarDayButton: UIButton {
     override func tintColorDidChange() {
         super.tintColorDidChange()
         circleView.layer.borderColor = UIColor.clear.cgColor
-        circleView.backgroundColor = isSelected ? tintColor : nil
+        circleView.backgroundColor = isSelected ? Brand.shared.primaryGround : nil
         label.textColor = (
-            isSelected ? UIColor.textLightest :
+            isSelected ? UIColor.white :
             isToday ? tintColor :
             isWeekend || isOtherMonth ? UIColor.textDark :
             UIColor.textDarkest

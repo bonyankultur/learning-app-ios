@@ -122,8 +122,8 @@ class CalendarDaysViewControllerTests: CoreTestCase, CalendarViewControllerDeleg
         let button = CalendarDayButton(date: date, selectedDate: selectedDate, calendar: .current)
         button.activityDotCount = 2
 
-        XCTAssertEqual(button.circleView.backgroundColor, button.tintColor)
-        XCTAssertEqual(button.label.textColor, .textLightest)
+        XCTAssertEqual(button.circleView.backgroundColor?.hexString, Brand.shared.primaryGround.hexString)
+        XCTAssertEqual(button.label.textColor, .white)
         XCTAssertEqual(button.dotContainer.isHidden, true)
     }
 
@@ -134,8 +134,8 @@ class CalendarDaysViewControllerTests: CoreTestCase, CalendarViewControllerDeleg
         let button = CalendarDayButton(date: date, selectedDate: selectedDate, calendar: .current)
         button.activityDotCount = 2
 
-        XCTAssertEqual(button.circleView.backgroundColor, button.tintColor)
-        XCTAssertEqual(button.label.textColor, .textLightest)
+        XCTAssertEqual(button.circleView.backgroundColor?.hexString, Brand.shared.primaryGround.hexString)
+        XCTAssertEqual(button.label.textColor, .white)
         XCTAssertEqual(button.dotContainer.isHidden, true)
     }
 }

@@ -227,8 +227,8 @@ struct CourseSyncSelectorView: View {
                 .padding(.vertical, 14)
                 .frame(maxWidth: .infinity)
                 .font(.regular16, lineHeight: .fit)
-                .foregroundColor(.textLightest)
-                .background(Color(Brand.shared.primary))
+                .foregroundColor(.white)
+                .background(Color.brandPrimaryGround)
         }
         .animation(.default, value: offlineModeViewModel.isOffline)
     }
