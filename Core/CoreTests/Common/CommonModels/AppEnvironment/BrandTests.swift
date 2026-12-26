@@ -91,6 +91,20 @@ class BrandTests: XCTestCase {
         XCTAssert(Brand.shared.headerImageView() is UILabel)
     }
 
+    // MARK: - Ground for white text
+
+    func test_primaryGround_shouldBeReadableInLightAndDarkMode() {
+        // A dark, a middle and a light colour of a school
+        for primary in ["#0F5F63", "#008EE2", "#FFD54A"] {
+            let testee = Brand.beforeTheme(schoolColor: UIColor(hexString: primary)).primaryGround
+
+            XCTAssertGreaterThanOrEqual(UIColor.white.contrast(against: testee.variantForLightMode), 4.5, primary)
+            XCTAssertGreaterThanOrEqual(UIColor.white.contrast(against: testee.variantForDarkMode), 4.5, primary)
+            // Also a surface without text must stand out from a dark page
+            XCTAssertGreaterThanOrEqual(testee.variantForDarkMode.contrast(against: .backgroundLightest.variantForDarkMode), 3, primary)
+        }
+    }
+
     // MARK: - Before the theme
 
     func test_beforeTheme_shouldHaveTheColourOfTheSchool() {

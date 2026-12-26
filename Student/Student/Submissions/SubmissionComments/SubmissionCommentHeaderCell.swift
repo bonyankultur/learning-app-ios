@@ -39,7 +39,7 @@ class SubmissionCommentHeaderCell: UITableViewCell {
         authorNameLabel?.text = User.displayName(comment.authorName, pronouns: comment.authorPronouns)
         createdAtLabel?.text = comment.createdAtLocalizedString
         // The corner of the bubble below.
-        if isOwn { chatBubbleView?.tintColor = .ownCommentBubble }
+        if isOwn { chatBubbleView?.tintColor = Brand.shared.primaryGround }
         chatBubbleView?.isHidden = comment.attempt != nil || comment.mediaURL != nil
 
         isAccessibilityElement = true

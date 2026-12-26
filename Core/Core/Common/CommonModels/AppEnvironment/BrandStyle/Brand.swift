@@ -90,6 +90,13 @@ public struct Brand: Equatable {
     public var primary: UIColor {
         UIColor.getColor(dark: primaryDark, light: primaryLight)
     }
+    /// The ground for white text and white signs. `primary` is lighter in dark mode, because there it is made for a dark page.
+    public var primaryGround: UIColor {
+        UIColor.getColor(
+            dark: primary.variantForDarkMode.darkenToEnsureContrast(against: .white).variantForDarkMode,
+            light: primary.variantForLightMode.darkenToEnsureContrast(against: .white).variantForLightMode
+        )
+    }
     public var tabBarHighlightColor: UIColor {
         primary.darkenToEnsureContrast(against: .backgroundLightest)
     }
@@ -306,6 +313,11 @@ public struct Brand: Equatable {
 extension Color {
     public static var brandPrimary: Color {
         Color(Brand.shared.primary)
+    }
+
+    /// See `Brand.primaryGround`.
+    static var brandPrimaryGround: Color {
+        Color(Brand.shared.primaryGround)
     }
 }
 

@@ -116,17 +116,6 @@ class SubmissionCommentsViewControllerTests: StudentTestCase {
         XCTAssertEqual(textCell?.commentLabel?.textColor, .white)
     }
 
-    func test_ownCommentBubble_shouldBeReadableInLightAndDarkMode() {
-        // A dark, a middle and a light colour of a school
-        for primary in ["#0F5F63", "#008EE2", "#FFD54A"] {
-            useBrand(primary: primary)
-            let ground = UIColor.ownCommentBubble
-
-            XCTAssertGreaterThanOrEqual(UIColor.white.contrast(against: ground.variantForLightMode), 4.5, primary)
-            XCTAssertGreaterThanOrEqual(UIColor.white.contrast(against: ground.variantForDarkMode), 4.5, primary)
-        }
-    }
-
     // MARK: - Private helpers
 
     private func useBrand(primary: String) {
