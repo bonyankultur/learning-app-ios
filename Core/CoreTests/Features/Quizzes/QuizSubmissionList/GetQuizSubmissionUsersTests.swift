@@ -16,7 +16,9 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import CoreData
 import Foundation
+import TestsFoundation
 import XCTest
 @testable import Core
 
@@ -48,5 +50,29 @@ class GetQuizSubmissionUsersTest: CoreTestCase {
 
         let users: [QuizSubmissionUser] = databaseClient.fetch(scope: useCase.scope)
         XCTAssertEqual(users.count, 2)
+    }
+
+    /// With the database of the app and not the one of the tests. That one writes where the page reads, so a page hears each step. The app
+    /// writes in the background, and a page must hear the old students and the new ones, and nothing between them.
+    func test_refresh_withTheDatabaseOfTheApp_shouldNeverGiveAnEmptyList() {
+        let container = NSPersistentContainer.create(appGroup: nil, session: .make(userID: "some user"))
+        addTeardownBlock { container.destroy() }
+        environment.database = container
+        let useCase = GetQuizSubmissionUsers(courseID: courseID)
+        let store = environment.subscribe(useCase)
+        var lists: [[String]] = []
+        let subscription = store.allObjects.sink { lists.append($0.map(\.id)) }
+        api.mock(useCase, value: [.make(id: "7", name: "name 1"), .make(id: "8", name: "name 2")])
+        store.refresh(force: true)
+        waitUntil(5, shouldFail: true) { lists.last == ["7", "8"] }
+
+        // WHEN all of them are deleted and written again
+        lists = []
+        api.mock(useCase, value: [.make(id: "8", name: "name 2"), .make(id: "9", name: "name 3")])
+        store.refresh(force: true)
+        // THEN
+        waitUntil(5, shouldFail: true) { lists.last == ["8", "9"] }
+        XCTAssertEqual(lists.contains([]), false)
+        subscription.cancel()
     }
 }
