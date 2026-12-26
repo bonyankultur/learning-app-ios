@@ -95,7 +95,7 @@ final class GroupReceiversInteractorLiveTests: CoreTestCase {
     }
 
     func test_groups_whenTheListCannotBeRead_shouldBeEmpty() {
-        api.mock(GetGroupsRequest(context: testData.course, include: []), error: URLError(.timedOut))
+        api.mock(GetGroupsRequest(context: testData.course), error: URLError(.timedOut))
 
         XCTAssertFirstValue(testee.groups(in: testData.course)) { groups in
             XCTAssertEqual(groups, [])
@@ -140,7 +140,7 @@ final class GroupReceiversInteractorLiveTests: CoreTestCase {
     }
 
     private func mockGroups(_ groups: [APIGroup]) {
-        api.mock(GetGroupsRequest(context: testData.course, include: []), value: groups)
+        api.mock(GetGroupsRequest(context: testData.course), value: groups)
     }
 
     private func mockMembers(_ ids: [String], ofGroup groupID: String) {
