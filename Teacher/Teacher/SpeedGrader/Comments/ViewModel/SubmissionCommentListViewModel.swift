@@ -52,6 +52,7 @@ class SubmissionCommentListViewModel: ObservableObject {
     private let commentLibraryViewModel: CommentLibraryViewModel
     private let commentFilter: SubmissionCommentFilter
     private let env: AppEnvironment
+    private let draft: CommentDraft?
     private var subscriptions = Set<AnyCancellable>()
 
     private var attemptNumberForNewComment: Int? {
@@ -69,6 +70,7 @@ class SubmissionCommentListViewModel: ObservableObject {
         interactor: SubmissionCommentsInteractor,
         commentFilter: SubmissionCommentFilter = SubmissionCommentFilterLive(),
         scheduler: AnySchedulerOf<DispatchQueue> = .main,
+        draft: CommentDraft? = nil,
         env: AppEnvironment
     ) {
         self.assignment = assignment
@@ -82,10 +84,17 @@ class SubmissionCommentListViewModel: ObservableObject {
         self.interactor = interactor
         self.commentFilter = commentFilter
         self.env = env
+        self.draft = draft
 
-        let comment = CurrentValueSubject<String, Never>("")
+        let comment = CurrentValueSubject<String, Never>(draft?.text ?? "")
         self.comment = comment
         self.commentLibraryViewModel = CommentLibraryViewModel(comment: comment)
+
+        comment
+            .dropFirst()
+            .removeDuplicates()
+            .sink { draft?.keep($0) }
+            .store(in: &subscriptions)
 
         contextColor.assign(to: &$contextColor)
 
@@ -176,7 +185,10 @@ class SubmissionCommentListViewModel: ObservableObject {
     // MARK: - Send comment
 
     func sendTextComment(_ text: String, completion: @escaping (Result<String, Error>) -> Void) {
-        interactor.createTextComment(text, attemptNumber: attemptNumberForNewComment) { result in
+        // The page has emptied the field already. The draft stays until the comment has arrived.
+        if comment.value.isEmpty { draft?.keep(text) }
+        interactor.createTextComment(text, attemptNumber: attemptNumberForNewComment) { [draft] result in
+            if result.isSuccess { draft?.didArrive(text) }
             completion(result.mapSendCommentResult())
         }
     }

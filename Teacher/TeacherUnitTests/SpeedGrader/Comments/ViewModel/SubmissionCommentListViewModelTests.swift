@@ -281,6 +281,37 @@ class SubmissionCommentListViewModelTests: TeacherTestCase {
         verifySendCommentCompletion(interactor.createFileCommentInput?.completion, result: { result })
     }
 
+    func test_typedComment_shouldBeThereAgainUntilItHasArrived() throws {
+        let root = URL.Directories.temporary.appendingPathComponent("SubmissionCommentListViewModelTests", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let store = TextDraftStore(folder: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
+        let draft = try XCTUnwrap(CommentDraft(
+            assignmentID: TestConstants.assignmentId,
+            userID: TestConstants.submissionUserId,
+            env: environment,
+            store: store
+        ))
+
+        // WHEN the teacher types, and the page opens again
+        makeViewModel(draft: draft).comment.value = "some text"
+        let testee = makeViewModel(draft: draft)
+        // THEN
+        XCTAssertEqual(testee.comment.value, "some text")
+
+        // WHEN the comment is on its way
+        testee.comment.value = ""
+        testee.sendTextComment("some text") { _ in }
+        // THEN
+        XCTAssertEqual(draft.text, "some text")
+
+        // WHEN
+        interactor.createTextCommentInput?.completion(.failure(MockError()))
+        XCTAssertEqual(draft.text, "some text")
+        interactor.createTextCommentInput?.completion(.success)
+        // THEN
+        XCTAssertEqual(draft.text, nil)
+    }
+
     private func verifySendCommentCompletion(
         _ completion: ((Result<Void, Error>) -> Void)?,
         result: @escaping () -> Result<String, Error>?
@@ -306,7 +337,8 @@ class SubmissionCommentListViewModelTests: TeacherTestCase {
         latestAttemptNumber: Int? = nil,
         currentUserId: String? = TestConstants.currentUserId,
         contextColor: AnyPublisher<Color, Never> = Publishers.typedEmpty(),
-        commentFilter: SubmissionCommentFilter = SubmissionCommentFilterLive()
+        commentFilter: SubmissionCommentFilter = SubmissionCommentFilterLive(),
+        draft: CommentDraft? = nil
     ) -> SubmissionCommentListViewModel {
         SubmissionCommentListViewModel(
             assignment: assignment,
@@ -317,6 +349,7 @@ class SubmissionCommentListViewModelTests: TeacherTestCase {
             interactor: interactor,
             commentFilter: commentFilter,
             scheduler: .immediate,
+            draft: draft,
             env: environment
         )
     }
