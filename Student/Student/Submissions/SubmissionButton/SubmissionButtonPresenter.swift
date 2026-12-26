@@ -265,6 +265,10 @@ extension SubmissionButtonPresenter: FilePickerControllerDelegate {
         filePicker.nextAttempt = { NextAttempt(for: assignment) }
         filePicker.allowedExtensions = { assignment.allowedExtensions }
         filePicker.checksKindOfFiles = !isMediaRecording
+        filePicker.askForKindsOfFiles = { [env] completion in
+            GetAssignment(courseID: assignment.courseID, assignmentID: assignment.id, include: [.submission])
+                .fetch(environment: env, force: true) { _, _, _ in performUIUpdate { completion() } }
+        }
         // With one file the picker hands in at once, so "Send" in the recorder is the only step.
         filePicker.maxFileCount = isMediaRecording || takesOnlySound ? 1 : Int.max
         let nav = UINavigationController(rootViewController: filePicker)
