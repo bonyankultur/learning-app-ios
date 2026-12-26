@@ -497,29 +497,41 @@ final class StoppedWorkTests: CoreTestCase {
         XCTAssertEqual(files.count, 1)
     }
 
-    func test_hasServerAllFiles_shouldBeTrueOnlyIfEachFileIsThere() throws {
+    func test_forgetNumbersOfLostFiles_shouldKeepTheNumbersThatTheServerKnows() throws {
         try addUploadedFile(of: currentSession, id: "5", taskID: nil, uploadError: "some error")
         try addUploadedFile(of: currentSession, id: "6", taskID: nil)
-        let file = try XCTUnwrap(files.first)
-        var answers: [Bool] = []
-
-        // WHEN one of them is gone
+        try addUploadedFile(of: currentSession, id: "7", taskID: nil)
+        try addUploadedFile(of: currentSession, id: nil, taskID: nil, uploadError: "some error")
         api.mock(GetFileRequest(context: nil, fileID: "5", include: []), value: .make(id: "5"))
         api.mock(GetFileRequest(context: nil, fileID: "6", include: []), error: NSError.internalError())
-        uploadManager.hasServerAllFiles(ofWorkOf: file) { answers.append($0) }
-        waitUntil(5, shouldFail: true) { answers.count == 1 }
+        // Another file has taken its place
+        api.mock(GetFileRequest(context: nil, fileID: "7", include: []), value: .make(id: "8"))
+        var isDone = false
 
-        // WHEN both are there
-        api.mock(GetFileRequest(context: nil, fileID: "6", include: []), value: .make(id: "6"))
-        uploadManager.hasServerAllFiles(ofWorkOf: file) { answers.append($0) }
-        waitUntil(5, shouldFail: true) { answers.count == 2 }
+        uploadManager.forgetNumbersOfLostFiles(inWorkOf: try XCTUnwrap(files.first)) { isDone = true }
+        waitUntil(5, shouldFail: true) { isDone }
 
-        // WHEN one has no number yet
-        files.first { $0.id == "6" }?.id = nil
-        uploadManager.hasServerAllFiles(ofWorkOf: file) { answers.append($0) }
+        XCTAssertEqual(files.count, 4)
+        XCTAssertEqual(files.compactMap(\.id), ["5"])
+    }
 
-        // THEN
-        XCTAssertEqual(answers, [false, true, false])
+    func test_handIn_whenOnlyTheRefusedFileGoesUpAgain_shouldHaveBothNumbers() throws {
+        let manager = makeManager()
+        // A file that has arrived keeps its number beside the mark
+        try addUploadedFile(of: currentSession, id: "5", taskID: nil, uploadError: "The submission did not arrive. The file is still here.")
+        try addUploadedFile(of: currentSession, id: "6", taskID: "task 2")
+        var sentFileIDs: Set<String> = []
+        for fileIDs in [["5", "6"], ["6", "5"]] {
+            api.mock(makeHandInRequest(fileIDs: fileIDs)) { _ in
+                sentFileIDs = Set(fileIDs)
+                return (.make(attachments: fileIDs.map { .make(id: ID($0)) }), nil, nil)
+            }
+        }
+
+        endUpload(taskID: "task 2", in: manager)
+
+        waitUntil(10, shouldFail: true) { files.isEmpty }
+        XCTAssertEqual(sentFileIDs, ["5", "6"])
     }
 
     // MARK: - Private helpers
@@ -540,11 +552,11 @@ final class StoppedWorkTests: CoreTestCase {
         manager.urlSession(manager.backgroundSession, task: task, didCompleteWithError: nil)
     }
 
-    private func makeHandInRequest() -> CreateSubmissionRequest {
+    private func makeHandInRequest(fileIDs: [String] = ["5"]) -> CreateSubmissionRequest {
         CreateSubmissionRequest(
             context: .course("1"),
             assignmentID: "2",
-            body: .init(submission: .init(text_comment: nil, group_comment: nil, submission_type: .online_upload, file_ids: ["5"]))
+            body: .init(submission: .init(text_comment: nil, group_comment: nil, submission_type: .online_upload, file_ids: fileIDs))
         )
     }
 

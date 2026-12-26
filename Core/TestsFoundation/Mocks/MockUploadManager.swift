@@ -24,6 +24,7 @@ public final class MockUploadManager: UploadManager, @unchecked Sendable {
     }
 
     public nonisolated(unsafe) var uploadWasCalled = false
+    public nonisolated(unsafe) var uploadedFileNames: [String] = []
     public nonisolated(unsafe) var addWasCalled = false
     public nonisolated(unsafe) var cancelWasCalled = false
     public nonisolated(unsafe) var canceledBatchID: String?
@@ -52,6 +53,7 @@ public final class MockUploadManager: UploadManager, @unchecked Sendable {
 
     public override func upload(file: File, to uploadContext: FileUploadContext, folderPath: String? = nil, baseURL: URL? = nil, callback: (() -> Void)? = nil) {
         uploadWasCalled = true
+        uploadedFileNames.append(file.filename)
         callback?()
     }
 

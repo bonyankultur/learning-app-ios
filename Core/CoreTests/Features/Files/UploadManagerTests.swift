@@ -643,7 +643,7 @@ class UploadManagerTests: CoreTestCase {
         manager.cleanupDanglingFiles(assignment: assignment)
 
         XCTAssertNotNil(file.uploadError)
-        XCTAssertNil(file.id)
+        XCTAssertEqual(file.id, "uploadedToFileServerID")
     }
 
     func test_cleanup_whenAnotherFileHasFailed_shouldLeaveTheUploadedOneAsItIs() throws {

@@ -131,6 +131,9 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
                     submit(file: file, courseID: courseID, assignmentID: assignmentID, comment: comment, attempt: attempt)
                 }
             } else {
+                if case .submission? = uploadContext, let file = files.first {
+                    SchoolTelemetry.handInStarted(file.handInKind, bytes: nonCompletedFiles.totalBytes)
+                }
                 for file in nonCompletedFiles {
                     guard let uploadContext = file.context else { continue }
                     upload(file: file, to: uploadContext)
@@ -465,8 +468,8 @@ open class UploadManager: NSObject, URLSessionDelegate, URLSessionTaskDelegate, 
             if let file = successfullyUploadedFiles.first {
                 SchoolTelemetry.handInFailed(file.handInKind, step: .confirmation, error: nil, bytes: successfullyUploadedFiles.totalBytes)
             }
+            // They keep their numbers. The next try asks the server if it still has them.
             for file in successfullyUploadedFiles {
-                file.id = nil
                 file.uploadError = file.handInFailureText
             }
         }
