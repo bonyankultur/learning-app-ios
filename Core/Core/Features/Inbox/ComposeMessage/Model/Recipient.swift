@@ -75,6 +75,9 @@ public struct Recipient: Codable, Equatable, Hashable {
         self.avatarURL = avatarURL
     }
 
+    /// More than one person, and the name does not say who.
+    var isList: Bool { groupID != nil || ids.count > 1 }
+
     // MARK: - Same receiver
 
     /// A group stays the same one if a pupil comes or goes. Else a teacher could choose it two times.

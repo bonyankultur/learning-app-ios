@@ -144,6 +144,33 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertNil(testee.emptyGroupText)
     }
 
+    func test_readAgain_shouldKeepWhatThePageShows() {
+        interactor.result = .success(makeReceivers([makeFamily(guardians: [], hasLogin: false), makeFamily(testData.pupil2, guardians: [])]))
+        recipients.send([testData.pupil1, testData.pupil2])
+        let text = testee.unreachableText
+
+        // WHEN the answer is on its way
+        interactor.result = nil
+        testee.readAgain()
+        // THEN
+        XCTAssertEqual(testee.state, .ready)
+        XCTAssertEqual(testee.unreachableText, text)
+        XCTAssertEqual(testee.isReading, true)
+        XCTAssertEqual(testee.isReadyToSend, false)
+
+        // WHEN the teacher changes the receivers in the meantime
+        recipients.send([testData.pupil1])
+        // THEN the old ones say nothing any more
+        XCTAssertEqual(testee.state, .loading)
+
+        // WHEN the server does not answer
+        interactor.result = .failure(URLError(.timedOut))
+        testee.readAgain()
+        // THEN
+        XCTAssertEqual(testee.state, .failed)
+        XCTAssertEqual(testee.isReading, false)
+    }
+
     func test_readAgain_shouldAnswerWhenTheNewReceiversAreThere() {
         interactor.result = .success(makeReceivers([makeFamily(guardians: [testData.guardian4])]))
         recipients.send([makeGroup(["1"])])
@@ -168,7 +195,8 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
 
         recipients.send([group])
 
-        XCTAssertEqual(testee.pillText(for: group), "group 7 and their guardians")
+        XCTAssertEqual(testee.pillText(for: group), "group 7")
+        XCTAssertEqual(testee.list(of: group)?.countText, "1 student + 1 guardian")
         // One pupil in it does not make it a pupil
         XCTAssertNil(testee.family(of: makeGroup(["2"])))
         XCTAssertEqual(testee.hasGroups, true)
@@ -273,11 +301,38 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.pillText(for: testData.pupil1), "pupil 1 + 2 guardians")
         XCTAssertEqual(testee.pillText(for: testData.pupil2), "pupil 2")
         XCTAssertEqual(testee.pillText(for: testData.guardian4), "guardian 4")
-        XCTAssertEqual(
-            testee.pillText(for: Recipient(ids: ["1", "2"], name: "All Students", avatarURL: nil)),
-            "All Students and their guardians"
-        )
+        XCTAssertEqual(testee.pillText(for: Recipient(ids: ["1", "2"], name: "All Students", avatarURL: nil)), "All Students")
         XCTAssertNil(testee.family(of: Recipient(ids: ["1", "2"], name: "All Students", avatarURL: nil)))
+    }
+
+    func test_unreachableText_withThreeNames_shouldHaveOnlyTheirNumber() {
+        let pupils = ["1", "2", "3"].map { Recipient(id: $0, name: "pupil \($0)", avatarURL: nil) }
+        interactor.result = .success(makeReceivers(pupils.map { makeFamily($0, guardians: [], hasLogin: false) }))
+
+        recipients.send(pupils)
+
+        XCTAssertEqual(testee.unreachableText, "3 students do not get the message.")
+        XCTAssertEqual(testee.hasManyUnreached, true)
+        XCTAssertEqual(testee.list(of: nil)?.unreached.map(\.name), ["pupil 1", "pupil 2", "pupil 3"])
+    }
+
+    func test_list_whenAGuardianIsTakenAway_shouldBeWithoutThem() {
+        open(makeFamily(guardians: [testData.guardian4, testData.guardian5], hasLogin: true))
+
+        testee.remove(testData.guardian4)
+
+        XCTAssertEqual(testee.list(of: nil)?.pupils.first?.guardians, [testData.guardian5])
+    }
+
+    func test_list_whenTheReceiverIsNotReadYet_shouldBeNil() {
+        interactor.result = .success(makeReceivers([makeFamily(guardians: [testData.guardian4])]))
+        recipients.send([testData.pupil1])
+
+        // WHEN the answer for the new receiver is on its way
+        interactor.result = nil
+        recipients.send([testData.pupil1, makeGroup(["2"])])
+        // THEN
+        XCTAssertNil(testee.list(of: makeGroup(["2"])))
     }
 
     func test_unreachableText() {

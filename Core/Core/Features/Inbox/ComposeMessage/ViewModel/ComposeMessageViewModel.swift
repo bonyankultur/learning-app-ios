@@ -84,7 +84,52 @@ final class ComposeMessageViewModel: ObservableObject {
     }
     /// What the group is now says nothing about this message.
     var isForFirstPress: Bool { firstPress != nil }
-    private var hasFixedReceivers: Bool { deliveries != nil || isForFirstPress }
+    var hasFixedReceivers: Bool { deliveries != nil || isForFirstPress }
+
+    struct OpenedList: Identifiable, Equatable {
+        /// Nil for all receivers of the message.
+        let recipient: Recipient?
+        var id: String { title }
+        var title: String { recipient?.displayName ?? String(localized: "Recipients", bundle: .core) }
+    }
+
+    /// The page with the names behind a receiver.
+    @Published var openedList: OpenedList?
+
+    /// - parameters:
+    ///   - recipient: Nil for all of them.
+    /// - returns: Nil if there is nothing to see behind the name.
+    func list(of recipient: Recipient?) -> ReceiverList? {
+        guard hasFixedReceivers else { return families.list(of: recipient) }
+        if let deliveries {
+            let targets = deliveries.map(\.target)
+            let sentIDs = Set(targets.flatMap(\.receiverIDs))
+            return ReceiverList(of: recipient, in: targets, unreached: families.unreached.filter { sentIDs.isDisjoint(with: $0.family.pupil.ids) })
+        }
+        return openAttempts.last?.target.flatMap { ReceiverList(of: recipient, in: [$0]) }
+    }
+
+    /// The second line of the pill. It is empty while the app asks, so that nothing moves when the answer comes.
+    func pillDetail(for recipient: Recipient) -> String? {
+        guard recipient.isList else { return nil }
+        if let list = list(of: recipient) { return list.countText }
+        return !hasFixedReceivers && [.loading, .failed].contains(families.state) ? "" : nil
+    }
+
+    func openList(of recipient: Recipient?) {
+        // After the send the page closes, and a list over it would hold it back.
+        guard !looksSending else { return }
+        openedList = OpenedList(recipient: recipient)
+        // Somebody can have come or gone since.
+        if !hasFixedReceivers { families.readAgain() }
+    }
+
+    /// The line about those who get nothing. They can be in one group, or behind several receivers.
+    func unreachedDidTap() {
+        let count = families.unreached.count
+        openList(of: recipients.first { $0.isList && list(of: $0)?.unreached.count == count })
+    }
+
     /// The forwarded message is the reason to write, so it needs no text of the person. A reply includes messages too, but it needs one.
     private var isForward: Bool {
         kind == .forward
@@ -901,15 +946,15 @@ final class ComposeMessageViewModel: ObservableObject {
         guard hasFixedReceivers || families.isReadyToSend || families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
         startSending()
         guard !hasFixedReceivers, families.hasGroups else { return sendWithKnownFiles() }
-        let unreachableText = families.unreachableText
+        let unreachedIDs = Set(families.unreached.map(\.family.id))
         families.readAgain { [weak self] in
             guard let self, isSending else { return }
             // The text stays, and the line under the receivers says why.
             if families.isReadyToSend {
                 // A pupil whom nobody can reach has come into the group. The teacher sees it, and the next press sends.
-                guard let newText = families.unreachableText, newText != unreachableText else { return sendWithKnownFiles() }
+                guard let text = families.unreachableText, Set(families.unreached.map(\.family.id)) != unreachedIDs else { return sendWithKnownFiles() }
                 state = .data
-                return UIAccessibility.announce(newText)
+                return UIAccessibility.announce(text)
             }
             guard families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
             state = .data
@@ -1126,6 +1171,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func startSending() {
         state = .loading
+        openedList = nil
         sending = []
         isSendSlow = false
         slowTimer = Just(())
@@ -1294,7 +1340,8 @@ final class ComposeMessageViewModel: ObservableObject {
     private func send(_ parameters: MessageParameters, isRest: Bool = false) {
         guard isSenderLoggedIn else { return didFailSendingMessage() }
 
-        let attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
+        var attempt = SendAttempt(parameters: parameters, isAnswer: isAnswer, startedAt: Clock.now)
+        if families.targets.count == 1 { attempt.target = families.targets.first }
         let earlier = (attempts: openAttempts, sentContent: sentContent, lastSentAt: lastSentAt, isKnownMissing: isKnownMissing)
         lastSentAt = attempt.startedAt
         isKnownMissing = nil

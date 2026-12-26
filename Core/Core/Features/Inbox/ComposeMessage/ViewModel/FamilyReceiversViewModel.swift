@@ -33,6 +33,8 @@ final class FamilyReceiversViewModel: ObservableObject {
     }
 
     @Published private(set) var state: State = .notNeeded
+    /// Also while the page keeps what it shows, see `readAgain`.
+    @Published private(set) var isReading = false
     /// With only those guardians that the teacher has left in.
     @Published private(set) var receivers: FamilyReceivers?
     /// The names behind one pill.
@@ -51,6 +53,10 @@ final class FamilyReceiversViewModel: ObservableObject {
     private var found: FamilyReceivers?
     /// Who has a pill of the own.
     private var chosenIDs = Set<String>()
+    private var askedRecipients: [Recipient] = []
+    private var keepsState = false
+    /// `receivers` belongs to these.
+    private var foundRecipients: [Recipient] = []
     private let didTapRetry = PassthroughSubject<Void, Never>()
     private let didRead = PassthroughSubject<Void, Never>()
     private var subscriptions = Set<AnyCancellable>()
@@ -71,8 +77,9 @@ final class FamilyReceiversViewModel: ObservableObject {
             .combineLatest(context.removeDuplicates(), didTapRetry.prepend(()))
             .map { [weak self] recipients, context, _ -> AnyPublisher<Result<FamilyReceivers, Error>?, Never> in
                 guard let context, !recipients.isEmpty, isNeeded(context) else { return Just(nil).eraseToAnyPublisher() }
-                self?.state = .loading
+                self?.willRead()
                 self?.chosenIDs = Set(recipients.flatMap(\.ids))
+                self?.askedRecipients = recipients
                 return interactor
                     .receivers(for: recipients, in: context)
                     .map { Result.success($0) }
@@ -86,10 +93,19 @@ final class FamilyReceiversViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
+    private func willRead() {
+        isReading = true
+        if !keepsState || state != .ready { state = .loading }
+        keepsState = false
+    }
+
     private func didFind(_ result: Result<FamilyReceivers, Error>?) {
+        isReading = false
+        keepsState = false
         switch result {
         case .success(let found):
             self.found = found
+            foundRecipients = askedRecipients
             update()
         case .failure:
             found = nil
@@ -122,7 +138,8 @@ final class FamilyReceiversViewModel: ObservableObject {
     // MARK: - Outputs
 
     var isReadyToSend: Bool {
-        switch state {
+        if isReading { return false }
+        return switch state {
         case .notNeeded: true
         case .loading, .failed: false
         case .ready: !targets.isEmpty
@@ -148,10 +165,30 @@ final class FamilyReceiversViewModel: ObservableObject {
 
     var hasPupils: Bool { state == .ready }
 
+    /// The pupils who get nothing, with the chosen groups that they are in.
+    var unreached: [(family: PupilFamily, groupIDs: [String])] {
+        guard let found else { return [] }
+        return found.families.filter { !$0.canBeReached }.map { ($0, found.groupIDs(of: $0)) }
+    }
+
+    /// Then the line has only their number, and the list has the names.
+    var hasManyUnreached: Bool { unreached.count > 2 }
+
+    /// - parameters:
+    ///   - recipient: Nil for all of them.
+    /// - returns: Nil if the message goes out as it always has, or if nobody has asked for this receiver yet.
+    func list(of recipient: Recipient?) -> ReceiverList? {
+        guard let receivers, !receivers.families.isEmpty || !receivers.pupilIDsByGroup.isEmpty,
+              recipient.map(foundRecipients.contains) ?? true
+        else { return nil }
+        return ReceiverList(of: recipient, in: receivers.targets, unreached: unreached)
+    }
+
     /// The teacher must hear it before the message goes out.
     var unreachableText: String? {
-        let names = (found?.families ?? []).filter { !$0.canBeReached }.map(\.pupil.displayName)
+        let names = unreached.map(\.family.pupil.displayName)
         if names.isEmpty { return nil }
+        if hasManyUnreached { return String(localized: "\(names.count) students do not get the message.", bundle: .core) }
         let list = PeopleNames.text(names).withoutFullStop
         return names.count == 1
             ? String(localized: "There is no guardian for \(list). The message is not sent to the student.", bundle: .core)
@@ -179,19 +216,12 @@ final class FamilyReceiversViewModel: ObservableObject {
         return receivers?.families.first { $0.pupil.ids == recipient.ids }
     }
 
-    /// The text of the pill of a receiver. A receiver can also be all pupils.
+    /// The first line of the pill of a receiver.
     func pillText(for recipient: Recipient) -> String {
-        if let family = family(of: recipient) {
-            let count = family.guardians.count
-            return count == 0
-                ? recipient.displayName
-                : String(localized: "\(recipient.displayName) + \(count) guardians", bundle: .core, comment: "A student, and how many guardians")
-        }
-        let ids = recipient.groupID.flatMap { receivers?.pupilIDsByGroup[$0] } ?? recipient.ids
-        let hasGuardians = receivers?.families.contains { ids.contains($0.pupil.ids.first ?? "") && !$0.guardians.isEmpty } == true
-        return hasGuardians
-            ? String(localized: "\(recipient.displayName) and their guardians", bundle: .core, comment: "All students and their guardians")
-            : recipient.displayName
+        let count = family(of: recipient)?.guardians.count ?? 0
+        return count == 0
+            ? recipient.displayName
+            : String(localized: "\(recipient.displayName) + \(count) guardians", bundle: .core, comment: "A student, and how many guardians")
     }
 
     // MARK: - Inputs
@@ -221,11 +251,17 @@ final class FamilyReceiversViewModel: ObservableObject {
         if let emptyGroupText { UIAccessibility.announce(emptyGroupText) }
     }
 
+    /// The page keeps what it shows until the answer is there, so that nothing on it jumps.
+    func readAgain() {
+        keepsState = true
+        didTapRetry.send()
+    }
+
     /// - parameters:
     ///   - next: Runs when `isReadyToSend` has the answer. It does not run any more if the caller drops the returned value.
     func readAgain(then next: @escaping () -> Void) -> AnyCancellable {
         let reading = didRead.first().sink(receiveValue: next)
-        didTapRetry.send()
+        readAgain()
         return reading
     }
 
