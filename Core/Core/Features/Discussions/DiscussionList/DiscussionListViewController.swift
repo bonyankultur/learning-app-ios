@@ -355,7 +355,7 @@ class DiscussionListCell: UITableViewCell {
         repliesLabel.setText(topic?.nRepliesString, style: .textCellBottomLabel)
         unreadLabel.setText(topic?.nUnreadString, style: .textCellBottomLabel)
         unreadDot.isHidden = topic?.unreadCount == 0
-        unreadDot.backgroundColor = .backgroundInfo
+        unreadDot.backgroundColor = Brand.shared.primary
 
         accessibilityIdentifier = "DiscussionListCell.\(topic?.id ?? "")"
         accessibilityLabel = [

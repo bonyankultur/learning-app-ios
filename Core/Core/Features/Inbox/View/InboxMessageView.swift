@@ -148,7 +148,7 @@ public struct InboxMessageView: View {
             ZStack(alignment: .topLeading) {
                 Circle()
                     .frame(width: 7, height: 7)
-                    .foregroundColor(.backgroundInfo)
+                    .foregroundColor(Color(Brand.shared.primary))
                     .padding(.leading, 8)
                     .padding(.top, 13)
             }
