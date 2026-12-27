@@ -71,6 +71,10 @@ open class AppEnvironment {
     /// Open connections that a screen can use again, by a name that the screen chooses. They belong to the person who is logged in,
     /// so they go when that person changes or leaves, and they are never written to the phone.
     public var keptForPerson: [String: Any] = [:]
+    /// True if one of them has something that did not reach the server. It goes with them, and nobody would hear of it.
+    var hasUnsentWorkInMemory: Bool {
+        root.keptForPerson.values.contains { ($0 as? HoldsUnsentWork)?.hasUnsentWork == true }
+    }
     public var userDefaults: SessionDefaults? {
         didSet {
             k5.sessionDefaults = userDefaults

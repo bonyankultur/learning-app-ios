@@ -98,6 +98,24 @@ final class UnsentPagesTests: CoreTestCase {
         XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
     }
 
+    func test_loss_whenSomethingInTheMemoryIsNotSent_shouldBeUnknown() {
+        let kept = KeptObject()
+        environment.keptForPerson["some name"] = kept
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+
+        // WHEN
+        kept.hasUnsentWork = true
+        // THEN
+        XCTAssertEqual(UnsentPages.loss(env: environment), .unknown)
+
+        // WHEN only a tab opens, so that the person stays
+        var openCount = 0
+        UnsentPages.askBeforeOpeningTab(closing: [], env: environment) { openCount += 1 }
+        // THEN
+        XCTAssertEqual(openCount, 1)
+        XCTAssertNil(router.presented)
+    }
+
     func test_willCloseForAnotherUser_shouldStopTheRecordingAndTellThePages() {
         let page = Page()
         root.present(UINavigationController(rootViewController: page), animated: false)
@@ -339,6 +357,10 @@ final class UnsentPagesTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private final class KeptObject: HoldsUnsentWork {
+        var hasUnsentWork = false
+    }
 
     /// On the screen, the real web page of the discussion would load. So it is only said to be there.
     private final class RootWithPageOnTop: UIViewController {

@@ -29,6 +29,11 @@ protocol UnsentWorkKeeper {
     func removeUnsentWork(of session: LoginSession)
 }
 
+/// For an object in `AppEnvironment.keptForPerson`. What it holds is only in the memory, and it goes when the person changes or logs out.
+public protocol HoldsUnsentWork: AnyObject {
+    var hasUnsentWork: Bool { get }
+}
+
 /// All unsent work on the phone. A new part of the app that keeps such things gets a place in the list, and nothing else has to change.
 enum UnsentWork {
 
@@ -37,7 +42,8 @@ enum UnsentWork {
             env.uploadManager,
             SharedHandIns(env: env),
             MessageDraftStore(),
-            TextDraftStore()
+            TextDraftStore(),
+            UnsentWorkInMemory(env: env)
         ]
     }
 
@@ -47,6 +53,18 @@ enum UnsentWork {
 
     static func remove(of session: LoginSession, env: AppEnvironment) {
         keepers(env: env).forEach { $0.removeUnsentWork(of: session) }
+    }
+}
+
+private struct UnsentWorkInMemory: UnsentWorkKeeper {
+    let env: AppEnvironment
+
+    func hasUnsentWork(of session: LoginSession) -> Bool {
+        session.uniqueID == env.currentSession?.uniqueID && env.hasUnsentWorkInMemory
+    }
+
+    func removeUnsentWork(of session: LoginSession) {
+        // It goes with the change of the person.
     }
 }
 
