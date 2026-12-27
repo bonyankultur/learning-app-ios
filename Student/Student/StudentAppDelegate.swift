@@ -113,6 +113,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         LoginSession.migrateSessionsToBeAccessibleWhenDeviceIsLocked()
         CacheManager.resetAppIfNecessary()
         LostOfflineFolders().deleteOnce()
+        AccountBackup.keepSavedAccountsOut()
         LostSharedCopies().delete()
     }
 
