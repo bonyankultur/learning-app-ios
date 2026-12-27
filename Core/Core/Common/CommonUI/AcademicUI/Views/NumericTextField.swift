@@ -22,6 +22,9 @@ import SwiftUI
 extension AUI {
     public struct NumericTextField: UIViewRepresentable {
         public typealias Context = UIViewRepresentableContext<NumericTextField>
+        /// A field can get and lose the focus inside an update of SwiftUI, for example when it goes away with its page. A change at that moment
+        /// can start the same update again and again, and the app stands still. So the caller only reads then, and gives back what to do later.
+        public typealias AfterUpdate = () -> Void
 
         public struct Style {
             let textColor: UIColor
@@ -46,8 +49,8 @@ extension AUI {
         private let placeholder: String
         private let hasDecimal: Bool
         private let style: Style
-        private let onBeginEditing: () -> Void
-        private let onEndEditing: () -> Void
+        private let onBeginEditing: () -> AfterUpdate
+        private let onEndEditing: () -> AfterUpdate
 
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @AccessibilityFocusState private var isA11yFocused: Bool
@@ -57,8 +60,8 @@ extension AUI {
             placeholder: String,
             hasDecimal: Bool = true,
             style: Style,
-            onBeginEditing: @escaping () -> Void = {},
-            onEndEditing: @escaping () -> Void = {}
+            onBeginEditing: @escaping () -> AfterUpdate = { {} },
+            onEndEditing: @escaping () -> AfterUpdate = { {} }
         ) {
             self._text = text
             self.placeholder = placeholder
@@ -122,7 +125,11 @@ extension AUI {
 
         /// A field can go away while a person writes in it, for example when the layout changes. Then its text would be lost.
         public static func dismantleUIView(_ textField: UITextField, coordinator: Coordinator) {
-            textField.resignFirstResponder()
+            guard let work = coordinator.takeEnd() else { return }
+            DispatchQueue.main.async {
+                textField.resignFirstResponder()
+                work()
+            }
         }
 
         public func updateUIView(_ textField: UITextField, context: Context) {
@@ -156,6 +163,7 @@ extension AUI {
 
         public class Coordinator: NSObject, UITextFieldDelegate {
             fileprivate var parent: NumericTextField
+            private var isEditing = false
 
             init(_ parent: NumericTextField) {
                 self.parent = parent
@@ -165,12 +173,21 @@ extension AUI {
                 parent.text = textField.text ?? ""
             }
 
+            /// Only once for each time in the field. The system and SwiftUI can both say that a field ends, in any order.
+            fileprivate func takeEnd() -> AfterUpdate? {
+                guard isEditing else { return nil }
+                isEditing = false
+                return parent.onEndEditing()
+            }
+
             public func textFieldDidEndEditing(_ textField: UITextField) {
-                parent.onEndEditing()
+                guard let work = takeEnd() else { return }
+                DispatchQueue.main.async(execute: work)
             }
 
             public func textFieldDidBeginEditing(_ textField: UITextField) {
-                parent.onBeginEditing()
+                isEditing = true
+                DispatchQueue.main.async(execute: parent.onBeginEditing())
                 // when focused: select text
                 if parent.text.isNotEmpty {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {

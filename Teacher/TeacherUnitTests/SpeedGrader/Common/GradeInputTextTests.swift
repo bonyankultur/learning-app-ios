@@ -150,7 +150,7 @@ final class GradeInputTextTests: TeacherTestCase {
         testee.text = "2,,5"
         XCTAssertEqual(end(saved: "2"), "2,,5")
 
-        testee.begin(saved: "2")
+        testee.begin(text: testee.text, saved: "2")
 
         XCTAssertEqual(end(saved: "2"), "2,,5")
     }
@@ -163,7 +163,7 @@ final class GradeInputTextTests: TeacherTestCase {
         XCTAssertEqual(end(saved: "2"), "5")
 
         // WHEN the server still has the old value, and the teacher only taps in the field
-        testee.begin(saved: "2")
+        testee.begin(text: testee.text, saved: "2")
         // THEN
         XCTAssertEqual(end(saved: "2"), nil)
         XCTAssertEqual(testee.text, "5")
@@ -174,7 +174,7 @@ final class GradeInputTextTests: TeacherTestCase {
     /// The teacher is in the field.
     private func makeTestee(_ text: String) -> GradeInputText {
         var testee = GradeInputText(text: text)
-        testee.begin(saved: text)
+        testee.begin(text: text, saved: text)
         return testee
     }
 
