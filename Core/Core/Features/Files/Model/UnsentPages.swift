@@ -46,7 +46,9 @@ public enum UnsentPages {
 
     /// If it is not `nothing`, a person must hear it before these pages close.
     public static func loss(env: AppEnvironment = .shared) -> Loss {
-        loss(of: pages(env: env))
+        // Some of it belongs to a page that is closed already.
+        guard !env.hasUnsentWorkInMemory else { return .unknown }
+        return loss(of: pages(env: env))
     }
 
     private static func loss(of pages: [UIViewController]) -> Loss {

@@ -60,6 +60,17 @@ final class LogoutQuestionTests: CoreTestCase {
         XCTAssertEqual(answers, ["cancel", "logout"])
     }
 
+    func test_ask_whenSomethingInTheMemoryIsNotSent_shouldAskFirst() {
+        let kept = KeptObject()
+        environment.keptForPerson["some name"] = kept
+
+        // WHEN
+        ask()
+        // THEN
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "You have things that are not sent. They are deleted if you log out.")
+        XCTAssertEqual(answers, [])
+    }
+
     func test_ask_whenAnAnswerIsWrittenInADiscussion_shouldAskFirst() throws {
         let discussion = DiscussionPageStub.openInTab(of: window, env: environment)
 
@@ -120,6 +131,10 @@ final class LogoutQuestionTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private final class KeptObject: HoldsUnsentWork {
+        let hasUnsentWork = true
+    }
 
     private func ask() {
         LogoutQuestion.ask(

@@ -457,6 +457,11 @@ final class RollCallSession {
     }
 }
 
+/// A new session does not know the marks that failed in this one. "Mark the rest" would then store present for a student who was absent.
+extension RollCallSession: HoldsUnsentWork {
+    var hasUnsentWork: Bool { !unsavedMarks.isEmpty }
+}
+
 private extension Result where Success == Data, Failure == RollCallError {
     func decoded<T: Decodable>(by decoder: JSONDecoder) -> Result<T, RollCallError> {
         flatMap { data in

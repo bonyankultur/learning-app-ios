@@ -899,6 +899,28 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(linesOnOtherPages, [])
     }
 
+    func test_unsavedMark_whenThePageIsClosed_shouldCountBeforeAnotherPersonComes() {
+        environment.keptForPerson["some name"] = session
+        appear()
+        mock("/statuses", method: "POST", data: nil, code: 500)
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.viewDidDisappear()
+        drainMainQueue()
+        testee = nil
+        // THEN
+        XCTAssertEqual(UnsentPages.loss(env: environment), .unknown)
+
+        // WHEN the teacher marks the student again, and that arrives
+        mockAbsentMark {}
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+    }
+
     /// It was so before the session knew the marks on their way. The test keeps it: a change of person does not stop a mark.
     func test_mark_whenAnotherPersonComesInTheMeantime_shouldStillArrive() {
         appear()
