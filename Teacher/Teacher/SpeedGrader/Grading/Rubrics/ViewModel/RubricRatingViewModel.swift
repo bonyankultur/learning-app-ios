@@ -59,9 +59,12 @@ class RubricRatingViewModel: ObservableObject, Identifiable {
     private let criterionId: String
     private let interactor: RubricGradingInteractor
 
+    /// - parameters:
+    ///   - stepIDs: Of all steps of the criterion. Two can have the same points, and then only the id says which one is chosen.
     init(
         rating: CDRubricRating,
         ratingPointsLowerBound: Double? = nil,
+        stepIDs: Set<String> = [],
         criterionId: String,
         interactor: RubricGradingInteractor
     ) {
@@ -77,6 +80,10 @@ class RubricRatingViewModel: ObservableObject, Identifiable {
 
                 if assessment.rating_id == rating.id {
                     return true
+                }
+
+                if let id = assessment.rating_id, stepIDs.contains(id) {
+                    return false
                 }
 
                 if let points = assessment.points {

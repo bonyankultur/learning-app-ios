@@ -95,4 +95,10 @@ public class GetSubmissions: CollectionUseCase {
             )
         context.delete(oldSubmissions)
     }
+
+    public func write(response: [APISubmission]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
+        guard let response else { return }
+        for item in response { Submission.save(item, in: client) }
+        RubricAssessment.deleteMatrices(missingIn: response, in: client)
+    }
 }

@@ -98,6 +98,7 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
 
         let ratings = (criterion.ratings ?? [])
             .sorted(by: { $0.points < $1.points })
+        let stepIDs = Set(ratings.map(\.id))
 
         if criterion.criterionUseRange {
 
@@ -109,6 +110,7 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
                     RubricRatingViewModel(
                         rating: rating,
                         ratingPointsLowerBound: lowerPoints,
+                        stepIDs: stepIDs,
                         criterionId: criterion.id,
                         interactor: interactor
                     )
@@ -124,6 +126,7 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
                 .map {
                     RubricRatingViewModel(
                         rating: $0,
+                        stepIDs: stepIDs,
                         criterionId: criterion.id,
                         interactor: interactor
                     )

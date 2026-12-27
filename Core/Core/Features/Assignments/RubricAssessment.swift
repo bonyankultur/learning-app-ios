@@ -54,7 +54,16 @@ public final class RubricAssessment: NSManagedObject {
     /// that still has the old attempt would find nothing there.
     public static func matrix(submissionID: String, in context: NSManagedObjectContext) -> APIRubricAssessmentMap {
         let saved: [RubricAssessment] = context.fetch(NSPredicate(format: "%K == %@", #keyPath(RubricAssessment.submissionID), submissionID))
-        return Dictionary(saved.map { ($0.id, $0.apiEntity.goingByPoints) }, uniquingKeysWith: { first, _ in first })
+        return Dictionary(saved.map { ($0.id, $0.apiEntity) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Only for the answer to a request that asks for the matrix. The server leaves the field out if a hand-in has none, for example because it
+    /// was removed on the web. Other answers never have the field.
+    static func deleteMatrices(missingIn answer: [APISubmission], in context: NSManagedObjectContext) {
+        let ids = answer.filter { $0.rubric_assessment == nil }.map(\.id.value)
+        guard ids.isNotEmpty else { return }
+        let removed: [RubricAssessment] = context.fetch(NSPredicate(format: "%K IN %@", #keyPath(RubricAssessment.submissionID), ids))
+        context.delete(removed)
     }
 
     public var apiEntity: APIRubricAssessment {
