@@ -283,6 +283,38 @@ final class GradeSenderTests: TeacherTestCase {
         XCTAssertEqual(errorCount, 0)
     }
 
+    // MARK: - The result from before a note
+
+    func test_resultIsLost_shouldOfferItUntilAStepArrives() {
+        // WHEN
+        testee.resultIsLost(testData.seven, NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+
+        // WHEN
+        testee.choiceDidArrive()
+        // THEN
+        XCTAssertEqual(testee.state.value, .idle)
+        XCTAssertEqual(testee.unsavedGrade, nil)
+    }
+
+    func test_resultIsLost_whenATypedOneWasNotSaved_shouldKeepTheTypedOne() {
+        testee.send(testData.seven)
+        answer(.failure(NSError.internalError()))
+
+        // WHEN
+        testee.resultIsLost(testData.five, NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+
+        // WHEN
+        testee.choiceDidArrive()
+        // THEN it can be newer than the step
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+        XCTAssertEqual(testee.state.value, .failure)
+    }
+
     // MARK: - Another person
 
     func test_waiting_whenThePersonChangesAndComesBack_shouldNeverGoOut() {

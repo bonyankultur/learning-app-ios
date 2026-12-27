@@ -124,6 +124,8 @@ final class GradeSender {
     private var waiting: [Job] = []
     private var running: Job?
     private var lastError: Error?
+    /// True if the unsaved result is the one from before a note. A step that arrives later takes its place.
+    private var isUnsavedFromBeforeNote = false
 
     private var isSamePerson: Bool { place.map { $0.env.currentSession?.uniqueID == personID } ?? true }
     /// False when the person has changed since the work began, also if the same one is back: the environment then forgets all that it kept.
@@ -184,6 +186,7 @@ final class GradeSender {
     func send(_ grade: Grade) {
         waiting.removeAll { $0.grade != nil }
         unsavedGrade = grade
+        isUnsavedFromBeforeNote = false
         state.send(.saving)
         add(Job(grade: grade, saysError: false, askers: shownPages(), work: { [save] in save(grade) }, done: { _ in }))
     }
@@ -195,10 +198,20 @@ final class GradeSender {
 
     /// The matrix has set the result, and the one from before could not be sent again. The mark offers to send it once more.
     func resultIsLost(_ grade: Grade, _ error: Error) {
-        // A newer one that waits sets it anyway.
-        guard !waiting.contains(where: { $0.grade != nil || $0.saysError }) else { return }
+        // A newer one that waits sets it anyway. And one that the teacher has typed and that was not saved is worth more.
+        guard unsavedGrade == nil, !waiting.contains(where: { $0.grade != nil || $0.saysError }) else { return }
         unsavedGrade = grade
+        isUnsavedFromBeforeNote = true
         fail(error)
+    }
+
+    /// A step or points of the matrix have arrived, and the server has set the result by them.
+    func choiceDidArrive() {
+        guard isUnsavedFromBeforeNote, state.value == .failure else { return }
+        isUnsavedFromBeforeNote = false
+        unsavedGrade = nil
+        lastError = nil
+        state.send(.idle)
     }
 
     /// For the menu of the status.
@@ -230,6 +243,7 @@ final class GradeSender {
     func forgetGrade() {
         waiting.removeAll { $0.grade != nil }
         unsavedGrade = nil
+        isUnsavedFromBeforeNote = false
         lastError = nil
         // One that is on its way still says that it is saved.
         if state.value == .failure || (state.value == .saving && running?.grade == nil) { state.send(.idle) }

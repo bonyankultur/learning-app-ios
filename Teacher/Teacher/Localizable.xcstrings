@@ -263,6 +263,16 @@
         }
       }
     },
+    "“%@” could not be saved. You can retry, or try again later." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "”%@” kunde inte sparas. Försök igen, eller vänta till senare."
+          }
+        }
+      }
+    },
     "%@ maximum" : {
       "comment" : "Example: '10 points maximum'",
       "localizations" : {

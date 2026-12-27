@@ -220,6 +220,23 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         isShowingGradeSavingErrorAlert = true
     }
 
+    /// It names the result that "Retry" sends. That can be an older one than the field shows.
+    var gradeSavingErrorMessage: String {
+        guard let name = sender.unsavedGrade.map({ textOfResult($0) }) else {
+            return String(localized: "There was an error while saving your grade modification. You can retry, or try again later.", bundle: .teacher)
+        }
+        return String(localized: "“\(name)” could not be saved. You can retry, or try again later.", bundle: .teacher)
+    }
+
+    private func textOfResult(_ unsaved: GradeSender.Grade) -> String {
+        if unsaved.excused == true { return String(localized: "Excused", bundle: .teacher) }
+        guard let grade = unsaved.grade, grade.isNotEmpty else { return String(localized: "No Grade", bundle: .teacher) }
+        if let option = gradeState.gradeOptions.first(where: { $0.id == grade }) { return option.title }
+        if let points = Double(grade) { return String.format(pts: points) }
+        if grade.hasSuffix("%"), let percent = Double(grade.dropLast()) { return GradeFormatter.percent(percent) }
+        return grade
+    }
+
     func gradeSavingRetryTapped() {
         sender.sendAgain()
     }
