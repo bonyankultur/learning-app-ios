@@ -85,4 +85,22 @@ final class ClosingPageTests: TeacherTestCase {
         waitUntil(5, shouldFail: true) { askedCount == 1 }
         XCTAssertEqual(page.snackBarOnScreen().visibleSnack, "some line")
     }
+
+    func test_showLineOnTopPage_whileAMenuIsOpen_shouldWaitUntilItCloses() {
+        final class SomeContextMenuViewController: UIViewController {}
+        let page = UIViewController()
+        window.rootViewController = page
+        page.present(SomeContextMenuViewController(), animated: false)
+        XCTAssertEqual(environment.topViewController is SomeContextMenuViewController, true)
+
+        // WHEN
+        environment.showLineOnTopPage({ "some line" }, triesLeft: 1)
+        // THEN
+        XCTAssertEqual(page.snackBarOnScreen().visibleSnack, nil)
+
+        // WHEN
+        page.dismiss(animated: false)
+        // THEN
+        waitUntil(5, shouldFail: true) { page.snackBarOnScreen().visibleSnack == "some line" }
+    }
 }
