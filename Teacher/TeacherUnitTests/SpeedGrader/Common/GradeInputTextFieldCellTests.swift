@@ -81,6 +81,15 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
         super.tearDown()
     }
 
+    func test_isSuffixBelow_shouldBeOnlyIfTheNumberHasTooLittleRoom() {
+        let layout = GradeFieldLayout(minFieldWidth: 100)
+
+        XCTAssertEqual(layout.isSuffixBelow(width: 300, suffixWidth: 192), false)
+        XCTAssertEqual(layout.isSuffixBelow(width: 300, suffixWidth: 193), true)
+        // The question is how wide it wants to be.
+        XCTAssertEqual(layout.isSuffixBelow(width: nil, suffixWidth: 500), false)
+    }
+
     func test_field_whenNothingIsTyped_shouldSendNothing() {
         enter()
         leave()
