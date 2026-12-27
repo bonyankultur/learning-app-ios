@@ -34,6 +34,10 @@ import XCTest
 ///
 /// Every second play is a task whose matrix does not set the result.
 ///
+/// Known and left as it is, because it needs five failures in one play (seed 127283): a step is refused. "Excused" after it arrives, but its answer
+/// is lost, and only a read shows it. A note takes the old step along, the server sets its sum, and that answer is lost too. The step is taken away,
+/// and the next read is refused. The teacher hears that the matrix is not saved, but the page shows "Excused" and the server has the sum.
+///
 /// Left out: another person who logs in, a new hand-in, a group, the text of the notes on the page, and a typed text that is not sent yet.
 final class RandomChoicesTests: TeacherTestCase {
 
@@ -79,6 +83,21 @@ final class RandomChoicesTests: TeacherTestCase {
 
         XCTAssertEqual(play.faults, [], play.log.joined(separator: "\n"))
         XCTAssertEqual(play.hadStatusAfterRefusal, true)
+        XCTAssertNotNil(play.message)
+    }
+
+    func test_step_whenItIsTakenAwayBeforeItGoesOut_shouldOfferTheRefusedResultAgain() {
+        // The page still reads the server, so the step waits.
+        let play = RandomPlay(seed: 1, assignment: withResult, env: environment, isEmpty: true)
+
+        play.choose(.result)
+        play.serveResult(.refused)
+        play.choose(.step, criterionID: "c1")
+        XCTAssertNil(play.message)
+        play.choose(.noStep, criterionID: "c1")
+        play.finish(.saved)
+
+        XCTAssertEqual(play.faults, [], play.log.joined(separator: "\n"))
         XCTAssertNotNil(play.message)
     }
 
@@ -389,11 +408,12 @@ private final class RandomPlay {
         choose(Choice.allCases.randomElement(using: &dice) ?? .read)
     }
 
-    func choose(_ choice: Choice) {
+    /// - parameter criterionID: Nil if the dice decides.
+    func choose(_ choice: Choice, criterionID: String? = nil) {
         defer { updateField() }
         let student = shown
         let page = page
-        let criterionID = Bool.random(using: &dice) ? "c1" : "c2"
+        let criterionID = criterionID ?? (Bool.random(using: &dice) ? "c1" : "c2")
         log.append("\(student) \(choice)")
         switch choice {
         case .step:
