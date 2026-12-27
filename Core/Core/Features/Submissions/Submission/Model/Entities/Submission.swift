@@ -147,12 +147,18 @@ extension Submission {
 }
 
 extension Submission: WriteableModel {
+    /// The newest state is not always the one with the highest number: after a hand-in was taken back it has none.
+    public static let newestFirst = [
+        NSSortDescriptor(key: #keyPath(Submission.isLatest), ascending: false),
+        NSSortDescriptor(key: #keyPath(Submission.attempt), ascending: false)
+    ]
+
     /// The newest attempt that the phone has. A page that holds an object for long asks here again, because a load can replace it.
     public static func newest(assignmentID: String, userID: String, in context: NSManagedObjectContext) -> Submission? {
         let submissions: [Submission] = context.fetch(
             NSPredicate(key: #keyPath(Submission.assignmentID), equals: assignmentID)
                 .and(NSPredicate(key: #keyPath(Submission.userID), equals: userID)),
-            sortDescriptors: [NSSortDescriptor(key: #keyPath(Submission.attempt), ascending: false)]
+            sortDescriptors: newestFirst
         )
         return submissions.first
     }
@@ -160,8 +166,13 @@ extension Submission: WriteableModel {
     public typealias JSON = APISubmission
 
     @discardableResult
-    // swiftlint:disable:next function_body_length
     static public func save(_ item: APISubmission, in client: NSManagedObjectContext) -> Submission {
+        save(item, isInHistory: false, in: client)
+    }
+
+    @discardableResult
+    // swiftlint:disable:next function_body_length
+    private static func save(_ item: APISubmission, isInHistory: Bool, in client: NSManagedObjectContext) -> Submission {
         let predicate = NSPredicate(
             format: "%K == %@ AND %K == %@",
             #keyPath(Submission.assignmentID),
@@ -172,8 +183,9 @@ extension Submission: WriteableModel {
         let saved: [Submission] = client.fetch(predicate)
         let attempt = item.attempt ?? 0
         // Before the first hand-in there is an empty one, for the points. The first hand-in takes its place, or the student would stand in the
-        // list two times. It also takes its object, because a page can be open on it.
-        let empty = attempt > 0 ? saved.first { $0.attempt == 0 && $0.id == item.id.value } : nil
+        // list two times. It also takes its object, because a page can be open on it. An earlier attempt does not: the newest state can be
+        // empty again, and the student would look as if the work was handed in.
+        let empty = attempt > 0 && !isInHistory ? saved.first { $0.attempt == 0 && $0.id == item.id.value } : nil
         let model: Submission = saved.first { $0.attempt == attempt } ?? empty ?? client.insert()
         if let empty, empty !== model { client.delete(empty) }
         model.assignmentID = item.assignment_id.value
@@ -269,7 +281,7 @@ extension Submission: WriteableModel {
             // but are still "unsubmitted"
             for var submission in submissionHistory where submission.attempt != nil && submission.attempt != item.attempt {
                 submission.user = item.user
-                Submission.save(submission, in: client).isLatest = false
+                Submission.save(submission, isInHistory: true, in: client).isLatest = false
             }
             model.isLatest = true
         }

@@ -95,7 +95,7 @@ class GradeInteractorLive: GradeInteractor {
         let submissionPublisher = {
             let predicate = NSPredicate(key: #keyPath(Submission.assignmentID), equals: assignmentID)
                 .and(NSPredicate(key: #keyPath(Submission.userID), equals: userID))
-            let scope = Scope(predicate: predicate, order: [NSSortDescriptor(key: #keyPath(Submission.attempt), ascending: false)])
+            let scope = Scope(predicate: predicate, order: Submission.newestFirst)
             let useCase = LocalUseCase<Submission>(scope: scope)
             return ReactiveStore(useCase: useCase, environment: env)
                 .getEntitiesFromDatabase(keepObservingDatabaseChanges: true)

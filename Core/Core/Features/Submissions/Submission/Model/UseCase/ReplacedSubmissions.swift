@@ -39,8 +39,12 @@ final class ReplacedSubmissions {
 
         guard isLastPage, let saved else { return }
         self.saved = nil
-        let submissions: [Submission] = context.fetch(old)
-        context.delete(submissions.filter { !saved.contains($0.nameOfAttempt) })
+        let stale = (context.fetch(old) as [Submission]).filter { !saved.contains($0.nameOfAttempt) }
+        // The hand-in of another student can have taken its task away, see `Assignment.submission`. Only the task says which course it is.
+        for submission in stale where submission.assignment == nil {
+            submission.assignment = context.first(where: #keyPath(Assignment.id), equals: submission.assignmentID)
+        }
+        context.delete(stale.filter { old.evaluate(with: $0) })
     }
 }
 
