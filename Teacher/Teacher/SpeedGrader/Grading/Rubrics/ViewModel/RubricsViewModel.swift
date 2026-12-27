@@ -141,19 +141,31 @@ class RubricsViewModel: ObservableObject {
     private func showError(_ error: Error) {
         // Two pages of one student can use the same sender. The newer one says it.
         guard interactor.page === self else { return }
-        guard !isAway, !controller.value.isClosing else {
-            interactor.takeBackUnsaved()
-            return sayOnOtherPage(notSavedLine, error)
-        }
-        SchoolTelemetry.seen(.alert, error: error)
+        let page = controller.value
+        // The recorder, the share sheet or another question can be open by now, and the system shows no second one over it.
+        guard !isAway, !page.isClosing, page.presentedViewController == nil else { return sayInALine(error) }
+
         let alert = UIAlertController(title: notSavedLine, message: error.textForPerson, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default) { [weak self] _ in self?.didReadError() })
         router.show(alert, from: controller, options: .modal())
+        // The system can refuse it all the same, and it does not say so.
+        if page.viewIfLoaded?.window != nil, alert.presentingViewController == nil { return sayInALine(error) }
+        SchoolTelemetry.seen(.alert, error: error)
+    }
+
+    /// Nobody answers a line, so the choice goes back at once. Else it would stand there as if it was saved.
+    private func sayInALine(_ error: Error) {
+        showMatrixOfServer { interactor.takeBackUnsaved() }
+        sayOnOtherPage(notSavedLine, error)
     }
 
     private func didReadError() {
+        showMatrixOfServer { interactor.didReadError() }
+    }
+
+    private func showMatrixOfServer(_ takeBack: () -> Void) {
         let notes = criterionViewModels.map(\.userComment)
-        interactor.didReadError()
+        takeBack()
         for (criterion, note) in zip(criterionViewModels, notes) { criterion.keepRefusedNote(note) }
     }
 }
