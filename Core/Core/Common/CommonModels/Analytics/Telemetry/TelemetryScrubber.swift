@@ -77,7 +77,7 @@ public enum TelemetryScrubber {
 
     /// The fixed beginnings of the names that the app's own code uses.
     private static let knownErrors = [
-        "Failed to update app badge count", "performExpiringActivity was aborted by the OS",
+        "Backup mark failed", "Failed to update app badge count", "performExpiringActivity was aborted by the OS",
         "performExpiringActivity failed to start", "Background task", "Failed to register background task",
         "Failed to schedule background task", "Invalid presentation state", "CoreData save failed",
         "WebKit process terminated", "Background offline sync failed", "Javascript evaluation failed",
