@@ -258,6 +258,8 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
     // MARK: - One after the other
 
     func test_save_whileAnotherOneRuns_shouldWaitForItsAnswer() {
+        var states: [GradeSavingState] = []
+        viewModel.gradeSavingState.sink { states.append($0) }.store(in: &cancellables)
         viewModel.setPointsGrade(5)
 
         // WHEN
@@ -274,8 +276,8 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
 
         // WHEN
         gradeInteractorMock.answer()
-        // THEN
-        XCTAssertEqual(viewModel.gradeSavingState.value, .saved)
+        // THEN the mark goes at once, because no time passes in this test
+        XCTAssertEqual(states.suffix(2), [.saved, .idle])
     }
 
     func test_save_whenThePageHasClosedWhileItWaits_shouldStillGoOut() {
@@ -293,6 +295,8 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
     // MARK: - A newer choice in another part of the page
 
     func test_didChooseElsewhere_shouldDropTheNumberThatWaits() {
+        var states: [GradeSavingState] = []
+        viewModel.gradeSavingState.sink { states.append($0) }.store(in: &cancellables)
         viewModel.setPointsGrade(5)
         viewModel.setPointsGrade(7)
 
@@ -300,7 +304,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         gradeInteractorMock.answer()
 
         XCTAssertEqual(gradeInteractorMock.lastGrade, "5.0")
-        XCTAssertEqual(viewModel.gradeSavingState.value, .saved)
+        XCTAssertEqual(states.suffix(2), [.saved, .idle])
     }
 
     func test_didChooseElsewhere_whenTheOlderNumberFailsAfterIt_shouldNotSetTheMark() {

@@ -189,7 +189,7 @@ class GradeStatusViewModelTests: TeacherTestCase {
 
     func test_didSelectGradeStatus_shouldWaitForAResultThatIsOnItsWay() {
         let interactor = GradeStatusInteractorMock()
-        interactor.gradeStatuses = [.excused]
+        interactor.gradeStatuses = [.missing, .excused]
         let answer = PassthroughSubject<Void, Error>()
         var sent: [String?] = []
         let sender = GradeSender(
