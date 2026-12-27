@@ -451,6 +451,37 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         }
     }
 
+    func test_newerChoice_afterANumberThatWasNotSaved_shouldTakeItsPlace() {
+        let gradeInteractor = GradeInteractorMock()
+        useAssignment(.make(
+            id: "7",
+            rubric: [.make(id: "c1", ratings: [.make(id: "r0", points: 0), .make(id: "r1", points: 1)])],
+            use_rubric_for_grading: true
+        ))
+        submission = .make(from: .make(assignment_id: "7", user_id: "3"), in: databaseClient)
+        testee = makeViewModel(gradeInteractor: gradeInteractor)
+        let excuse = { self.testee.gradeStatusViewModel.didSelectGradeStatus.send(OptionItem(id: "excused", title: "some title")) }
+        let tapStep = { self.testee.rubricsViewModel.criterionViewModels.first?.ratingViewModels.last?.isSelected = true }
+
+        for choose in [excuse, tapStep] {
+            testee.gradeViewModel.setGradeFromTextField("5", inputType: .points)
+            gradeInteractor.answer(.failure(NSError.internalError()))
+            waitUntil(shouldFail: true) { testee.gradeSavingStatePublisher.value == .failure }
+
+            // WHEN
+            gradeInteractor.reset()
+            choose()
+            // THEN
+            XCTAssertEqual(testee.gradeSavingStatePublisher.value, .idle)
+
+            // WHEN the old mark would still be there
+            testee.gradeViewModel.gradeSavingRetryTapped()
+            testee.gradeViewModel.sendTextAgainIfNotSaved("5", inputType: .points)
+            // THEN
+            XCTAssertEqual(gradeInteractor.saveGradeCalled, false)
+        }
+    }
+
     // MARK: - Name of the student
 
     func test_studentFile_shouldHaveTheNameOnlyIfTheTeacherMayKnowIt() {
@@ -605,6 +636,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
 
     private func makeViewModel(
         contextColor: AnyPublisher<Color, Never> = Publishers.typedEmpty(),
+        gradeInteractor: GradeInteractor = GradeInteractorMock(),
         sayOnOtherPage: @escaping (String, Error) -> Void = { _, _ in }
     ) -> SpeedGraderPageViewModel {
         .init(
@@ -614,7 +646,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
             gradeViewModel: .init(
                 assignment: assignment,
                 submission: submission,
-                gradeInteractor: GradeInteractorMock()
+                gradeInteractor: gradeInteractor
             ),
             gradeStatusViewModel: .init(
                 userId: submission.userID,

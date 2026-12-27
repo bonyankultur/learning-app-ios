@@ -290,6 +290,32 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(gradeInteractorMock.lastGrade, "7.0")
     }
 
+    // MARK: - A newer choice in another part of the page
+
+    func test_didChooseElsewhere_shouldDropTheNumberThatWaits() {
+        viewModel.setPointsGrade(5)
+        viewModel.setPointsGrade(7)
+
+        viewModel.didChooseElsewhere()
+        gradeInteractorMock.answer()
+
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "5.0")
+        XCTAssertEqual(viewModel.gradeSavingState.value, .saved)
+    }
+
+    func test_didChooseElsewhere_whenTheOlderNumberFailsAfterIt_shouldNotSetTheMark() {
+        var lines: [String] = []
+        let testee = makeViewModel { lines.append($0) }
+        testee.setPointsGrade(5)
+
+        testee.didChooseElsewhere()
+        gradeInteractorMock.answer(.failure(NSError.internalError()))
+        testee.didLeave()
+
+        XCTAssertEqual(testee.gradeSavingState.value, .idle)
+        XCTAssertEqual(lines, [])
+    }
+
     // MARK: - After the page has closed
 
     func test_didLeave_whenTheTextWasNoNumber_shouldSayThatItIsNotSaved() {

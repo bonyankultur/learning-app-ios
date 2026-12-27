@@ -147,9 +147,14 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         }
     }
 
-    /// A choice in another part of the page that also sets the result. A number that is typed and not sent is older.
+    /// A choice in another part of the page that also sets the result. All that is older must not go out after it: a number that is typed, one
+    /// that waits, and one that a tap on the mark of a failed save would send again.
     func didChooseElsewhere() {
         otherChoiceCount += 1
+        waitingParams = nil
+        retryParams = nil
+        lastError = nil
+        if gradeSavingState.value == .failure { reportGradeSavingState(.idle) }
     }
 
     // MARK: - User Actions
@@ -301,6 +306,8 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
             waitingParams = nil
             send(next)
         } else if case .failure(let error) = completion {
+            // The teacher has made a newer choice elsewhere meanwhile.
+            guard retryParams != nil else { return reportGradeSavingState(.idle) }
             lastError = error
             reportGradeSavingState(.failure)
             if !isOnScreen { sayOnOtherPage(notSavedLine, error) }

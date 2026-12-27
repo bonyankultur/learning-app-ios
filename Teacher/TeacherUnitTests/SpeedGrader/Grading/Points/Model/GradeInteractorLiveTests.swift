@@ -140,6 +140,30 @@ class GradeInteractorLiveTests: TeacherTestCase {
         XCTAssertEqual(requestCount, 0)
     }
 
+    func test_save_whenThePersonChangesWhileItWaits_shouldNotGoOut() {
+        var requestCount = 0
+        let answer = api.mock(PutSubmissionGradeRequest(
+            courseID: testData.courseId,
+            assignmentID: testData.assignmentId,
+            userID: testData.userId
+        )) { _ in
+            requestCount += 1
+            return (nil, nil, nil)
+        }
+        answer.suspend()
+        let page = SpeedGraderSubmissionGradesViewModel(assignment: assignment, submission: submission, gradeInteractor: makeInteractor())
+        page.setPointsGrade(5)
+        page.setPointsGrade(7)
+
+        // WHEN
+        environment.currentSession = .make(userID: "some other id")
+        answer.resume()
+        waitUntil(shouldFail: true) { page.gradeSavingState.value == .failure }
+
+        // THEN the first one was on its way already
+        XCTAssertEqual(requestCount, 1)
+    }
+
     // MARK: - Another page loads the hand-ins again
 
     func test_grade_whenTheHandInIsMadeNew_shouldFollowTheNewOneAndGoToTheSameStudent() throws {
