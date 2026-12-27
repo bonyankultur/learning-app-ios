@@ -66,12 +66,29 @@ class SideMenuViewTests: CoreTestCase {
     }
 
     func test_help_whenItOnlyLeadsToMessage_shouldNotShowInChildView() throws {
-        api.mock(GetAccountHelpLinks(for: .student), value: .make(default_help_links: [.instructorQuestion]))
+        api.mock(GetAccountHelpLinks(for: .student), value: .make(custom_help_links: [
+            .make(id: "link1", text: "some help", available_to: [.user], url: URL(string: "/conversations/compose"))
+        ]))
         XCTAssertNotNil(try XCTUnwrap(controller(.student).testTree).find(id: "Profile.helpButton"))
 
         environment.currentSession = currentSession.childView(of: .make(id: "42"))
 
         XCTAssertNil(try XCTUnwrap(controller(.student).testTree).find(id: "Profile.helpButton"))
+    }
+
+    func test_help_whenTheSchoolHasNoOwnLink_shouldNotShow() throws {
+        api.mock(GetAccountHelpLinks(for: .student), value: .make())
+
+        XCTAssertNil(try XCTUnwrap(controller(.student).testTree).find(id: "Profile.helpButton"))
+    }
+
+    func test_files_whenOnlyTeachersHaveALogin_shouldNotShow() throws {
+        useSchool(["pupils": false])
+
+        let tree = try XCTUnwrap(controller(.teacher).testTree)
+
+        XCTAssertNil(tree.find(id: "Profile.filesButton"))
+        XCTAssertNotNil(tree.find(id: "Profile.settingsButton"))
     }
 
     func test_reportFault_shouldShowOnlyIfTheSchoolHasAnAddress() throws {

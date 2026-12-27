@@ -21,16 +21,57 @@ import XCTest
 import TestsFoundation
 
 class GetAccountHelpLinksTests: CoreTestCase {
+
+    private static let testData = (
+        url: URL(string: "https://some.domain.com/help"),
+        placeholder: ""
+    )
+    private lazy var testData = Self.testData
+
     func testGetAccountHelpLinks() {
         XCTAssertEqual(GetAccountHelpLinks(for: .student).request.path, "accounts/self/help_links")
-        GetAccountHelpLinks(for: .student).write(response: .make(), urlResponse: nil, to: databaseClient)
+    }
 
-        let observer: [HelpLink] = databaseClient.fetch(GetAccountHelpLinks(for: .observer).scope.predicate)
-        XCTAssertEqual(observer.count, 3)
-        let teacher: [HelpLink] = databaseClient.fetch(GetAccountHelpLinks(for: .teacher).scope.predicate)
-        XCTAssertEqual(teacher.count, 3)
-        let student: [HelpLink] = databaseClient.fetch(GetAccountHelpLinks(for: .student).scope.predicate)
-        XCTAssertEqual(student.count, 4)
+    func test_write_whenTheSchoolHasNoOwnLink_shouldSaveNothing() {
+        let answers: [APIHelpLinks] = [
+            .make(),
+            .make(custom_help_links: [.instructorQuestion, .searchGuides, .reportProblem]),
+            .make(custom_help_links: [.make(id: "some id", type: "default", url: testData.url)]),
+            .make(custom_help_links: [.make(id: "some id", type: "custom", url: URL(string: "https://community.instructure.com/en"))]),
+            .make(custom_help_links: [.make(id: "some id", url: URL(string: "https://CANVASLMS.com"))]),
+            .make(custom_help_links: [.make(id: nil, text: nil, subtext: nil, url: nil)])
+        ]
+
+        for answer in answers {
+            GetAccountHelpLinks(for: .student).write(response: answer, urlResponse: nil, to: databaseClient)
+            XCTAssertEqual((databaseClient.fetch() as [HelpLink]).count, 0)
+        }
+    }
+
+    func test_write_whenTheSchoolHasAnOwnLink_shouldLeaveOutThoseOfTheServer() {
+        GetAccountHelpLinks(for: .student).write(response: .make(custom_help_links: [
+            .searchGuides,
+            .make(id: "link1", text: "some help", type: "custom", available_to: [.user], url: testData.url),
+            .instructorQuestion,
+            .reportProblem
+        ]), urlResponse: nil, to: databaseClient)
+
+        let links: [HelpLink] = databaseClient.fetch(scope: GetAccountHelpLinks(for: .student).scope)
+        XCTAssertEqual(links.map(\.id), ["help", "link1", "instructor_question"])
+        XCTAssertEqual(SideMenuBottomSection.shown(Array(links.dropFirst()), for: nil).map(\.id), ["link1", "instructor_question"])
+    }
+
+    func test_shown_whenThePhoneStillHasTheLinksOfTheServer_shouldBeEmpty() {
+        let guides: HelpLink = databaseClient.insert()
+        guides.id = "search_the_canvas_guides"
+        guides.text = "some guides"
+        guides.url = URL(string: "https://community.instructure.com/en/all-guides")
+        let question: HelpLink = databaseClient.insert()
+        question.id = "instructor_question"
+        question.text = "some question"
+        question.url = URL(string: "#teacher_feedback")
+
+        XCTAssertEqual(SideMenuBottomSection.shown([guides, question], for: nil), [])
     }
 
     func testWriteEmpty() {
@@ -42,9 +83,9 @@ class GetAccountHelpLinksTests: CoreTestCase {
     func testWriteCustom() {
         GetAccountHelpLinks(for: .student).write(response: .make(custom_help_links: [
             .instructorQuestion,
-            .make(id: "1", text: "Parent", subtext: nil, available_to: [.observer], url: .make()),
-            .make(id: "2", text: "Teacher", subtext: nil, available_to: [.teacher], url: .make()),
-            .make(id: "3", text: "Student", subtext: nil, available_to: [.student], url: .make())
+            .make(id: "1", text: "Parent", subtext: nil, available_to: [.observer], url: testData.url),
+            .make(id: "2", text: "Teacher", subtext: nil, available_to: [.teacher], url: testData.url),
+            .make(id: "3", text: "Student", subtext: nil, available_to: [.student], url: testData.url)
         ]), urlResponse: nil, to: databaseClient)
 
         let observer: [HelpLink] = databaseClient.fetch(scope: GetAccountHelpLinks(for: .observer).scope)
@@ -65,25 +106,11 @@ class GetAccountHelpLinksTests: CoreTestCase {
         XCTAssertEqual(student[2].availableTo, [.student])
     }
 
-    func testNilCustom() {
-        GetAccountHelpLinks(for: .student).write(response: .make(custom_help_links: [
-            .make(id: nil, text: nil, subtext: nil, available_to: [.student], url: nil)
-        ]), urlResponse: nil, to: databaseClient)
-
-        let student: [HelpLink] = databaseClient.fetch(scope: GetAccountHelpLinks(for: .student).scope)
-        XCTAssertEqual(student.count, 2)
-        XCTAssertNil(student[1].id)
-        XCTAssertNil(student[1].text)
-        XCTAssertNil(student[1].subtext)
-        XCTAssertEqual(student[1].availableTo, [.student])
-        XCTAssertNil(student[1].url)
-    }
-
     func testAvailableTo() {
         GetAccountHelpLinks(for: .student).write(response: .make(custom_help_links: [
-            .make(id: "1", text: "Parent", subtext: nil, available_to: [.observer, .unenrolled], url: .make()),
-            .make(id: "2", text: "Teacher", subtext: nil, available_to: [.teacher, .unenrolled], url: .make()),
-            .make(id: "3", text: "Student", subtext: nil, available_to: [.student, .unenrolled], url: .make())
+            .make(id: "1", text: "Parent", subtext: nil, available_to: [.observer, .unenrolled], url: testData.url),
+            .make(id: "2", text: "Teacher", subtext: nil, available_to: [.teacher, .unenrolled], url: testData.url),
+            .make(id: "3", text: "Student", subtext: nil, available_to: [.student, .unenrolled], url: testData.url)
         ]), urlResponse: nil, to: databaseClient)
 
         let observer: [HelpLink] = databaseClient.fetch(scope: GetAccountHelpLinks(for: .observer).scope)

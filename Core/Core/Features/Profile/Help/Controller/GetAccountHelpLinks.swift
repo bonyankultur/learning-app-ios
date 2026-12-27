@@ -40,7 +40,12 @@ public class GetAccountHelpLinks: CollectionUseCase {
     }
 
     public func write(response: APIHelpLinks?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
+        // The server mixes its own links into the list, and those lead to its maker. Without a link of the school there is no help to show.
         guard let links = response else { return }
+        let shown = links.custom_help_links.filter { link in
+            HelpLink.isQuestionToTeacher(link.id) || (link.type != "default" && HelpLink.isOfSchool(id: link.id, url: link.url))
+        }
+        guard shown.contains(where: { !HelpLink.isQuestionToTeacher($0.id) }) else { return }
 
         let predicate = NSPredicate(format: "%K == %@", #keyPath(HelpLink.id), "help")
         let help: HelpLink = client.fetch(predicate).first ?? client.insert()
@@ -52,7 +57,7 @@ public class GetAccountHelpLinks: CollectionUseCase {
         help.url = URL(string: "#help")!
 
         var position = 0
-        for link in links.custom_help_links.isEmpty ? links.default_help_links : links.custom_help_links {
+        for link in shown {
             let predicate = NSPredicate(format: "%K == %@", #keyPath(HelpLink.id), link.id ?? "")
             let model: HelpLink = client.fetch(predicate).first ?? client.insert()
             model.availableTo = link.available_to

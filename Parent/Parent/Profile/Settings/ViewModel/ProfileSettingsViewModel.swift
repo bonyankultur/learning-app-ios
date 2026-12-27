@@ -203,6 +203,11 @@ extension ProfileSettingsViewModel {
             }
             .store(in: &subscriptions)
 
+        environment.api.makeRequest(GetAccountTermsOfServiceRequest()) { answer, _, error in performUIUpdate {
+            termsOfUseSettingView.viewModel.isHidden = SchoolTerms.unknown.updated(with: answer, error: error) == .missing
+            groupViewModel.itemViews = groupViewModel.itemViews
+        } }
+
         settingsGroups.append(legalGroupView)
     }
 
@@ -239,7 +244,8 @@ extension ProfileSettingsViewModel {
     private func initTermsOfUseItem() -> SettingsGroupItemView {
         let itemViewModel = SettingsGroupItemViewModel(
             title: String(localized: "Terms of Use", bundle: .core),
-            valueLabel: nil
+            valueLabel: nil,
+            isHidden: true
         ) { [weak self] controller in
             guard let self = self else { return }
             self.environment.router.route(to: "/accounts/self/terms_of_service", from: controller)

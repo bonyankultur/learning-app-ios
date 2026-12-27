@@ -69,7 +69,8 @@ struct SideMenuMainSection: View {
                     SideMenuItem(id: "manageChildren", image: .groupLine, title: Text("Manage Students", bundle: .core))
                 }
                 .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
-            } else {
+            } else if SchoolLogin.servesPupils {
+                // Where only teachers have a login, the app is for attendance and marks. Their own files would invite them to keep lists of pupils.
                 PrimaryButton(isAvailable: !$offlineModeViewModel.isOffline) {
                     route(to: "/users/self/files")
                 } label: {
