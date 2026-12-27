@@ -21,6 +21,15 @@ import XCTest
 
 class DashboardLayoutViewModelTests: CoreTestCase {
 
+    /// The width without the margins of the page, and what must come out.
+    private struct IPad {
+        let width: CGFloat
+        let columns: Int
+        let card: CGFloat
+        let picture: CGFloat
+        let course: CGSize
+    }
+
     func testGridLayoutCalculation() {
         environment.userDefaults?.isDashboardLayoutGrid = true
         let testee = DashboardLayoutViewModel(interactor: DashboardSettingsInteractorPreview())
@@ -67,6 +76,51 @@ class DashboardLayoutViewModelTests: CoreTestCase {
         layout = testee.layoutInfo(for: 0, horizontalSizeClass: .regular)
         XCTAssertTrue(layout.isWideLayout)
     }
+
+    // MARK: - Classes
+
+    func test_layout_whenThereAreHomeroomsOnAnIPad_shouldFillTheWindow() {
+        let testee = DashboardLayoutViewModel(interactor: DashboardSettingsInteractorPreview())
+        let iPads = [
+            IPad(width: 1148, columns: 3, card: 372, picture: 159, course: CGSize(width: 108, height: 56)),
+            IPad(width: 788, columns: 2, card: 386, picture: 165, course: CGSize(width: 112, height: 58)),
+            IPad(width: 1334, columns: 4, card: 321.5, picture: 138, course: CGSize(width: 91, height: 47)),
+            IPad(width: 992, columns: 3, card: 320, picture: 137, course: CGSize(width: 90, height: 47))
+        ]
+
+        for iPad in iPads {
+            let layout = testee.layoutInfo(for: iPad.width, horizontalSizeClass: .regular, hasHomerooms: true)
+            XCTAssertEqual(layout.columns, iPad.columns, "\(iPad.width)")
+            XCTAssertEqual(layout.cardWidth, iPad.card, accuracy: 0.01, "\(iPad.width)")
+            XCTAssertEqual(layout.homeroomCard.width, layout.cardWidth, "\(iPad.width)")
+            XCTAssertEqual(layout.homeroomCard.isWide, true, "\(iPad.width)")
+            XCTAssertEqual(layout.homeroomCard.pictureHeight, iPad.picture, "\(iPad.width)")
+            XCTAssertEqual(layout.homeroomCard.coursePicture(courseCount: 3), iPad.course, "\(iPad.width)")
+        }
+    }
+
+    func test_layout_whenThereAreHomeroomsInANarrowWindow_shouldStayAsOnAPhone() {
+        let interactor = DashboardSettingsInteractorPreview()
+        interactor.layout.send(.list)
+        let testee = DashboardLayoutViewModel(interactor: interactor)
+
+        for width in [343, 398, 634] as [CGFloat] {
+            let layout = testee.layoutInfo(for: width, horizontalSizeClass: .compact, hasHomerooms: true)
+            XCTAssertEqual(layout.columns, 1, "\(width)")
+            XCTAssertEqual(layout.homeroomCard, HomeroomCardLayout(width: width, isWide: false), "\(width)")
+            XCTAssertEqual(layout.cardMinHeight, 160, "\(width)")
+        }
+    }
+
+    func test_columns_whenTheTextIsVeryLarge_shouldBeTwoAtMost() {
+        let testee = DashboardLayoutViewModel(interactor: DashboardSettingsInteractorPreview())
+
+        let layout = testee.layoutInfo(for: 1334, horizontalSizeClass: .regular, hasHomerooms: true, isTextVeryLarge: true)
+
+        XCTAssertEqual(layout.columns, 2)
+        XCTAssertEqual(layout.cardWidth, 659)
+    }
+
     func test_columns_whenThereAreHomerooms_shouldBeTwoOnWideScreens() {
         let interactor = DashboardSettingsInteractorPreview()
         let testee = DashboardLayoutViewModel(interactor: interactor)
