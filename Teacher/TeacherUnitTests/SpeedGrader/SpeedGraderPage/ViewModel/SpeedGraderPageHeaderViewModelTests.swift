@@ -78,6 +78,18 @@ final class SpeedGraderPageHeaderViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.routeToSubmitter, "/courses/testCourseID/users/testUserID")
     }
 
+    func test_routeToSubmitter_whenNamesAreHidden_shouldBeNil() {
+        let submission = Submission(context: databaseClient)
+        let assignment = Assignment(context: databaseClient)
+        assignment.gradedIndividually = true
+        assignment.anonymizeStudents = true
+
+        let testee = makeViewModel(assignment: assignment, submission: submission)
+
+        XCTAssertEqual(testee.routeToSubmitter, nil)
+        XCTAssertEqual(testee.userNameModel.name, "Student")
+    }
+
     func testSubmissionStatusUpdatesOnCoreDataChange() throws {
         let submission = Submission.save(.make(attempt: 1), in: databaseClient)
         let assignment = Assignment.save(.make(), in: databaseClient, updateSubmission: false, updateScoreStatistics: false)

@@ -90,6 +90,9 @@ struct SpeedGraderPageHeaderView: View {
                 }
             }
             .identifier("SpeedGrader.userButton")
+            // Its name is made of the texts in it. A button that opens nothing is only a text for a screen reader.
+            .accessibilityHint(viewModel.routeToSubmitter == nil ? Text(verbatim: "") : Text("Double tap to view profile", bundle: .core))
+            .accessibilityRemoveTraits(viewModel.routeToSubmitter == nil ? .isButton : [])
 
             gradeSavingStateView
 
