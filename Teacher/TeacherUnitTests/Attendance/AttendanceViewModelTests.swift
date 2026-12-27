@@ -629,7 +629,8 @@ final class AttendanceViewModelTests: TeacherTestCase {
         appear()
         // THEN
         XCTAssertEqual(testee.firstLesson?.text, "2026-10-11")
-        XCTAssertEqual(testee.offersExtraLesson, true)
+        // The page has its own button.
+        XCTAssertEqual(testee.offersExtraLesson, false)
         // The students are there for "call home".
         XCTAssertEqual(testee.callHomeProblem, nil)
         XCTAssertEqual(testee.rows.count, 2)
