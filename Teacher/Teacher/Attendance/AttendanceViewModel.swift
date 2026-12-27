@@ -38,7 +38,8 @@ final class AttendanceViewModel: ObservableObject {
     @Published private(set) var group: AttendanceGroup?
     /// A day and not a moment, so that it stays the same when the phone comes to another time zone.
     @Published private(set) var chosenDay: AttendanceDay
-    @Published private(set) var activeDays = ActiveDays.all
+    /// Of the open group, as the server gave them, with the marks that were made here since then.
+    @Published private var knownDays = ActiveDays.all
     /// Is there while no lesson has taken place yet. The page then says when the first one is. The list of today is loaded all the same: it
     /// has the students for "call home", and it opens for an extra lesson.
     @Published private(set) var firstLesson: AttendanceDay?
@@ -58,6 +59,9 @@ final class AttendanceViewModel: ObservableObject {
     var isToday: Bool { chosenDay == today }
     var today: AttendanceDay { session.today }
     var date: Date { chosenDay.date }
+
+    /// The yes to an extra lesson is for the whole class, so it counts in each group.
+    var activeDays: ActiveDays { extraDay == today ? knownDays.withMarks(on: [today]) : knownDays }
 
     func canChoose(_ day: AttendanceDay) -> Bool { activeDays.contains(day, today: today) }
 
@@ -112,6 +116,8 @@ final class AttendanceViewModel: ObservableObject {
     private var waitsForDays = false
     private let longestWaitForDays: TimeInterval
     private var daysCount = 0
+    /// The day on which the teacher said yes to an extra lesson. Only this page knows it: the next one asks the server which days have marks.
+    private var extraDay: AttendanceDay?
     /// Shows that a new day has begun.
     private var lastToday: AttendanceDay
     /// Goes up with each new list, so that the answer for an old one is known.
@@ -173,12 +179,24 @@ final class AttendanceViewModel: ObservableObject {
 
     func didBecomeActive() {
         guard !isMarkingRest, !waitsForDays, lastToday != today else { return }
+        let nextDay = dayToGoOnTo(from: lastToday)
         lastToday = today
         // The texts can depend on today.
         objectWillChange.send()
-        // The phone can have been away for a week, and then there is a newer lesson, although today has none. But the page never goes back.
-        guard followsToday, case .day(let day) = activeDays.opening(today: today), day > chosenDay else { return }
-        show(group: group, day: day)
+        // The page never goes back.
+        guard followsToday, let nextDay, nextDay > chosenDay else { return }
+        show(group: group, day: nextDay)
+    }
+
+    /// The phone can have been away for a week, and then there is a newer lesson, although today has none.
+    private func dayToGoOnTo(from lastToday: AttendanceDay) -> AttendanceDay? {
+        guard activeDays == .all else {
+            return if case .day(let day) = activeDays.opening(today: today) { day } else { nil }
+        }
+        // Nobody knows now if today has a lesson. The one that the page has named does count.
+        if let firstLesson { return firstLesson <= today ? firstLesson : nil }
+        // A page that has opened an earlier lesson stays there: the teacher would not see that today is a day without one.
+        return chosenDay == lastToday ? today : nil
     }
 
     func select(_ group: AttendanceGroup) {
@@ -197,7 +215,8 @@ final class AttendanceViewModel: ObservableObject {
         show(group: group, day: day)
     }
 
-    /// Opens the list of today although today has no lesson. The first mark makes today an active day; without one, nothing stays of it.
+    /// Opens the list of today although today has no lesson. Today then stays active in all groups while this page is open. After that, only
+    /// marks keep it active.
     /// - parameter day: The one in the question to the teacher.
     /// - returns: False if that day is over. The teacher has not said yes to the new one, so the question must come again.
     @discardableResult
@@ -207,6 +226,7 @@ final class AttendanceViewModel: ObservableObject {
             return canChoose(today)
         }
         guard !isMarkingRest, firstLesson != nil || !isToday else { return true }
+        extraDay = day
         followsToday = true
         show(group: group, day: today)
         return true
@@ -286,7 +306,7 @@ final class AttendanceViewModel: ObservableObject {
         // The answer with the active days can be older than the marks of this list.
         let markedDays: Set<AttendanceDay> = rows.contains { $0.mark.attendance != nil } ? [chosenDay] : []
         leaveList()
-        if let group { activeDays = session.adding(marksOnThePhoneOf: group.id, to: activeDays.withMarks(on: markedDays)) }
+        if let group { knownDays = session.adding(marksOnThePhoneOf: group.id, to: knownDays.withMarks(on: markedDays)) }
         self.group = group
         chosenDay = day
         self.firstLesson = firstLesson
@@ -304,7 +324,7 @@ final class AttendanceViewModel: ObservableObject {
         rows = []
         problem = nil
         state = .loading
-        activeDays = .all
+        knownDays = .all
         firstLesson = nil
         waitsForDays = true
         let list = listCount
@@ -338,7 +358,7 @@ final class AttendanceViewModel: ObservableObject {
         session.fetchActiveDays(groupID: group.id) { [weak self] days in
             // Only the newest question counts, and only for this group.
             guard let self, daysCount == count, self.group?.id == group.id else { return }
-            activeDays = days
+            knownDays = days
             // Before the first lesson no list is open, so a lesson that was moved can change the page. A missing answer does not.
             if let firstLesson, days != .all, days.opening(today: today) != .waitsForFirstLesson(firstLesson) { openDayByItself() }
             done()
