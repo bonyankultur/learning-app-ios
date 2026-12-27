@@ -153,8 +153,7 @@ enum SpeedGraderAssembly {
         let personID = env.currentSession?.uniqueID
         return { line, error in
             SchoolTelemetry.seen(.snack, error: error)
-            let isSamePerson = env.currentSession?.uniqueID == personID
-            env.topViewController?.snackBarOnScreen().showSnack(isSamePerson ? line : nameless, seconds: 6)
+            env.showLineOnTopPage { env.currentSession?.uniqueID == personID ? line : nameless }
         }
     }
 

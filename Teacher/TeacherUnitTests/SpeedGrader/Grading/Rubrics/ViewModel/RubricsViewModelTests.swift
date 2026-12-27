@@ -101,6 +101,28 @@ class RubricsViewModelTests: TeacherTestCase {
         withExtendedLifetime(older) {}
     }
 
+    func test_showSaveError_whileThePageCloses_shouldBeALineOnTheNextPage() {
+        final class ClosingPage: UIViewController {
+            override var isBeingDismissed: Bool { true }
+        }
+        var lines: [String] = []
+        viewModel = RubricsViewModel(
+            assignment: .make(),
+            submission: .make(),
+            interactor: interactor,
+            router: router,
+            sayOnOtherPage: { line, _ in lines.append(line) }
+        )
+        let page = ClosingPage()
+        viewModel.controller = WeakViewController(page)
+
+        interactor.showSaveError.send(NSError.internalError())
+
+        XCTAssertEqual(lines, ["The rubric for a student was not saved."])
+        XCTAssertEqual(router.viewControllerCalls.count, 0)
+        withExtendedLifetime(page) {}
+    }
+
     // MARK: - Combine Publisher Tests
 
     func test_isSaving_isBoundToInteractor() {

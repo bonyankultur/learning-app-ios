@@ -89,7 +89,9 @@ final class GradeSender {
     private struct Job {
         /// Nil for a change of the status or of the matrix. They wait here too, because they can change the result.
         let grade: Grade?
+        /// Only for "Excused".
         let saysError: Bool
+        var isMatrix = false
         /// Those that were on the screen then. Weak, because a page can close before the answer.
         let askers: NSHashTable<AnyObject>
         let work: () -> Answer
@@ -102,6 +104,12 @@ final class GradeSender {
     let state = CurrentValueSubject<GradeSavingState, Never>(.idle)
     /// The newest result that the server does not have. Nil also if the teacher has made a newer choice elsewhere.
     private(set) var unsavedGrade: Grade?
+
+    /// A result, or a matrix that sets it, that would take "Excused" away when it arrives.
+    var hasResultAfterExcused: Bool {
+        if unsavedGrade != nil { return true }
+        return ([running].compactMap { $0 } + waiting).reversed().prefix { !$0.saysError }.contains(where: \.isMatrix)
+    }
 
     // MARK: - Private
 
@@ -177,7 +185,7 @@ final class GradeSender {
         waiting.removeAll { $0.grade != nil }
         unsavedGrade = grade
         state.send(.saving)
-        add(Job(grade: grade, saysError: true, askers: shownPages(), work: { [save] in save(grade) }, done: { _ in }))
+        add(Job(grade: grade, saysError: false, askers: shownPages(), work: { [save] in save(grade) }, done: { _ in }))
     }
 
     func sendAgain() {
@@ -202,9 +210,11 @@ final class GradeSender {
     /// For the matrix. It says its errors itself. Each turn must be used or given up, or the line stands still.
     func takeTurn() -> Turn {
         let turn = Turn()
-        add(Job(grade: nil, saysError: false, askers: shownPages(), work: turn.reach) {
+        var job = Job(grade: nil, saysError: false, askers: shownPages(), work: turn.reach) {
             if case .failure = $0 { turn.lose() }
-        })
+        }
+        job.isMatrix = true
+        add(job)
         return turn
     }
 

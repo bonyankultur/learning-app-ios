@@ -62,6 +62,8 @@ class GradeStatusViewModel: ObservableObject {
     private var subscriptions = Set<AnyCancellable>()
     private var databaseObservation: AnyCancellable?
     private var failedStatus: GradeStatus?
+    /// The one of the server, as far as the phone knows. A result can have changed it while another choice was on its way.
+    private var storedOption: OptionItem?
     /// The message about it can come while the page is closing.
     var isSayingThatExcusedFailed: Bool { isShowingSaveFailedAlert && failedStatus == .excused }
 
@@ -105,7 +107,7 @@ class GradeStatusViewModel: ObservableObject {
                 }
                 // If the user selects the same option, we don't need to do anything. But a result that the server does not have yet would take
                 // away "Excused" when it arrives, so the same choice is a new one then.
-                let isNewerThanResult = selectedStatus == .excused && sender?.unsavedGrade != nil
+                let isNewerThanResult = selectedStatus == .excused && sender?.hasResultAfterExcused == true
                 guard self.selectedOption != selectedOption || isNewerThanResult else { return nil }
 
                 self.willSendGradeStatus.send(selectedStatus)
@@ -160,7 +162,7 @@ class GradeStatusViewModel: ObservableObject {
 
                 if result.isFailure {
                     failedStatus = selectedStatus
-                    selectedOption = oldOption
+                    selectedOption = storedOption ?? oldOption
                     isShowingSaveFailedAlert = true
                 }
 
@@ -195,6 +197,7 @@ class GradeStatusViewModel: ObservableObject {
             .receive(on: scheduler)
             .sink { [weak self] (option, daysLateValue, dueDate) in
                 guard let self else { return }
+                storedOption = option
                 selectedOption = option
                 isShowingDaysLateSection = (interactor.gradeStatuses.element(for: option) == .late)
                 self.daysLate = Self.daysLateFormatter.string(from: NSNumber(value: daysLateValue)) ?? ""

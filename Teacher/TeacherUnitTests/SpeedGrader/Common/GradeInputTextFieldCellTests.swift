@@ -167,11 +167,18 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
         XCTAssertEqual(model.sent, ["7"])
     }
 
-    func test_field_whenTheLayoutChanges_shouldSendTheTypedTextOnceAndNotStandStill() {
+    /// The cell stays, and only the field in it is another one: beside the title, or under it.
+    func test_field_whenTheLayoutChanges_shouldSendTheTypedTextOnceAndNotStandStill() throws {
+        // Both must surely differ: all fits beside the title in the first width, and nothing in the second one.
+        model.width = 2000
+        drainMainQueue()
+        page.view.layoutIfNeeded()
+        drainMainQueue()
+        field = try XCTUnwrap(findField(in: page.view))
         enter()
         type("5")
 
-        let seconds = secondsOf { model.width = 120 }
+        let seconds = secondsOf { model.width = 60 }
 
         XCTAssertEqual(findField(in: page.view) === field, false, "The layout has not changed, so this test says nothing")
         XCTAssertEqual(model.sent, ["5"])

@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Foundation
 import XCTest
 @testable import Core
 
@@ -284,9 +285,17 @@ class GradeCircleViewTests: CoreTestCase {
         XCTAssertFalse(view.circleLabel.isHidden)
         XCTAssertTrue(view.circleComplete.isHidden)
         XCTAssertEqual(view.gradeCircle?.progress, 1)
-        XCTAssertEqual(view.gradeCircle?.accessibilityLabel, "77.0 Points")
+        XCTAssertEqual(view.gradeCircle?.accessibilityLabel, "77 Points")
         XCTAssertTrue(view.displayGrade.isHidden)
         XCTAssertEqual(view.displayGrade.text, "77")
+    }
+
+    func test_text_shouldBeWrittenAsInTheLanguageOfThePerson() {
+        let swedish = Locale(identifier: "sv_SE")
+
+        XCTAssertEqual(GradeCircleView.text(of: 77, locale: swedish), "77")
+        XCTAssertEqual(GradeCircleView.text(of: 8.5, locale: swedish), "8,5")
+        XCTAssertEqual(GradeCircleView.text(of: 8.5, locale: Locale(identifier: "en_US")), "8.5")
     }
 
     func testItRendersScoreWhenNoPointsIsPossibleWhenQuantitativeDataEnabled() {
