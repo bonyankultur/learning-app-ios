@@ -263,12 +263,12 @@
         }
       }
     },
-    "“%@” could not be saved. You can retry, or try again later." : {
+    "“%@” could not be saved. Try again." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "”%@” kunde inte sparas. Försök igen, eller vänta till senare."
+            "value" : "”%@” kunde inte sparas. Försök igen."
           }
         }
       }

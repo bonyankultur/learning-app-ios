@@ -400,9 +400,13 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
                         line?.resultIsLost(gradeToSend(for: result), readError ?? NSError.internalError())
                         return finish()
                     }
-                    // With another matrix, ours has not arrived, or another teacher has sent a newer one. Then the result is theirs.
+                    let current = EnteredResult(answer)
                     let isOurs = Self.isSameMatrix(Self.goingByPoints(answer.rubric_assessment ?? [:], assignment: assignment), sent)
-                    if isOurs { sendAgain(result, ifNot: EnteredResult(answer), didEnd: finish) } else { finish() }
+                    if isOurs { return sendAgain(result, ifNot: current, didEnd: finish) }
+                    // Ours has not arrived, or another teacher has sent a newer one. So the result can be theirs, and only the teacher can say
+                    // which one is right.
+                    if current != result { line?.resultIsLost(gradeToSend(for: result), readError ?? NSError.internalError()) }
+                    finish()
                 }
             }
         } }

@@ -225,7 +225,7 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         guard let name = sender.unsavedGrade.map({ textOfResult($0) }) else {
             return String(localized: "There was an error while saving your grade modification. You can retry, or try again later.", bundle: .teacher)
         }
-        return String(localized: "“\(name)” could not be saved. You can retry, or try again later.", bundle: .teacher)
+        return String(localized: "“\(name)” could not be saved. Try again.", bundle: .teacher)
     }
 
     private func textOfResult(_ unsaved: GradeSender.Grade) -> String {

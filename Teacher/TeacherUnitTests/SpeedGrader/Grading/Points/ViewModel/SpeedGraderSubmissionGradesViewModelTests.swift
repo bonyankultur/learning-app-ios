@@ -353,7 +353,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         viewModel.setPointsGrade(7)
         fail()
         // THEN
-        XCTAssertEqual(viewModel.gradeSavingErrorMessage, "“\(String.format(pts: 7))” could not be saved. You can retry, or try again later.")
+        XCTAssertEqual(viewModel.gradeSavingErrorMessage, "“\(String.format(pts: 7))” could not be saved. Try again.")
 
         // WHEN
         viewModel.setPercentGrade(83)
