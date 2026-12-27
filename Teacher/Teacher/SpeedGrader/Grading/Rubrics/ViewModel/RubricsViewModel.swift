@@ -117,11 +117,13 @@ class RubricsViewModel: ObservableObject {
         isOnScreen = true
     }
 
-    func didLeave() {
+    var isShowingErrorAlert: Bool { criterionViewModels.contains(where: \.isShowingErrorAlert) }
+
+    /// - parameter hasUnreadError: The message about a text that is no number can come while the page is closing.
+    func didLeave(hasUnreadError: Bool) {
         guard isOnScreen else { return }
         isOnScreen = false
-        // The message about a text that is no number can come while the page is closing.
-        if criterionViewModels.contains(where: \.isShowingErrorAlert) { sayNotSaved() }
+        if hasUnreadError { sayNotSaved() }
     }
 
     // MARK: - Private Methods

@@ -126,7 +126,7 @@ struct SpeedGraderPageView: View {
             // Also when another screen above the page has closed.
             viewModel.didAppear()
         }
-        .onDisappear(perform: viewModel.stop)
+        .onDisappear(perform: viewModel.didDisappear)
     }
 
     @ViewBuilder

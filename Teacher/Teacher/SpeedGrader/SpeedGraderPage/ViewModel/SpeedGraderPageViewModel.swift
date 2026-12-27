@@ -73,6 +73,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     var giveUpFocus: () -> Void = {}
     /// Until the first swipe nobody says who is shown. Then it is this one.
     private var isShown = true
+    private var leaving: DispatchWorkItem?
 
     // MARK: - Private properties
 
@@ -169,15 +170,44 @@ class SpeedGraderPageViewModel: ObservableObject {
 
     /// The teacher leaves the page.
     func stop() {
+        stopFiles()
+        leave()
+    }
+
+    /// When an iPad turns, the page goes away and comes back at once. Then nothing must be said as if the teacher had left it.
+    func didDisappear() {
+        stopFiles()
+        leaving?.cancel()
+        // As they are now: a message can close together with its page, and nobody has read it.
+        let messages = openMessages
+        // Strong: the page can be gone by then, and an error must still be said.
+        let work = DispatchWorkItem { [self] in leave(messages) }
+        leaving = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    private func stopFiles() {
         fileSharer.cancel()
         recordingPlayer.stop()
-        if gradeViewModel.isOnScreen, gradeStatusViewModel.isSayingThatExcusedFailed { gradeViewModel.sayNotSaved() }
-        gradeViewModel.didLeave()
-        rubricsViewModel.didLeave()
+    }
+
+    private var openMessages: (grade: Bool, excused: Bool, matrix: Bool) {
+        (gradeViewModel.isShowingErrorAlert, gradeStatusViewModel.isSayingThatExcusedFailed, rubricsViewModel.isShowingErrorAlert)
+    }
+
+    private func leave(_ unread: (grade: Bool, excused: Bool, matrix: Bool) = (false, false, false)) {
+        leaving?.cancel()
+        leaving = nil
+        let open = openMessages
+        if gradeViewModel.isOnScreen, open.excused || unread.excused { gradeViewModel.sayNotSaved() }
+        gradeViewModel.didLeave(hasUnreadError: open.grade || unread.grade)
+        rubricsViewModel.didLeave(hasUnreadError: open.matrix || unread.matrix)
     }
 
     /// The page beside the one on the screen appears too, and nobody sees it.
     func didAppear() {
+        leaving?.cancel()
+        leaving = nil
         guard isShown else { return }
         gradeViewModel.didShow()
         rubricsViewModel.didAppear()

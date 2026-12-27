@@ -126,7 +126,7 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
         subscription.cancel()
     }
 
-    func test_lastShownUserID_shouldBeTheFirstStudentUntilASwipe() {
+    func test_lastShownUserID_shouldBeTheFirstStudentUntilASwipe() throws {
         let assignment = Assignment.save(.make(id: "7"), in: databaseClient, updateSubmission: false, updateScoreStatistics: false)
         interactorMock.data = SpeedGraderData(
             assignment: assignment,
@@ -142,9 +142,8 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.lastShownUserID, "4")
 
         // WHEN
-        let other = testee.pagesViewController(pages, pageBefore: pages.currentPage)
-        XCTAssertNotNil(other)
-        other.map { testee.pagesViewController(pages, didTransitionTo: $0) }
+        let other = try XCTUnwrap(testee.pagesViewController(pages, pageBefore: pages.currentPage))
+        testee.pagesViewController(pages, didTransitionTo: other)
         // THEN
         XCTAssertEqual(testee.lastShownUserID, "3")
 
