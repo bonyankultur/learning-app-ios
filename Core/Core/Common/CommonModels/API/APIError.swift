@@ -41,7 +41,7 @@ public enum APIError: LocalizedError {
 
     public static func from(data: Data?, response: URLResponse?, error: Error) -> Error {
         if let data = data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            let message = extractMessage(from: json)
+            let message = extractMessage(from: json).flatMap { $0 == textWithoutAReason ? nil : $0 }
 
             if response?.isUnauthorized == true {
                 let defaultMessage = String(localized: "You are not authorized to perform this action", bundle: .core, comment: "User is missing a necessary permission")
@@ -83,6 +83,9 @@ public enum APIError: LocalizedError {
 
         return isRefused ? from(data: data, response: response, error: NSError.internalError()) : nil
     }
+
+    /// Canvas says this when it has failed itself, in English for every person. The app has the same in the language of the person.
+    private static let textWithoutAReason = "An error occurred."
 
     private static func extractMessage(from json: [String: Any]) -> String? {
         if let message: String = json["message"] as? String, !message.isEmpty {

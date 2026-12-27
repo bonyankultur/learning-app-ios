@@ -69,6 +69,16 @@ class APIErrorTests: XCTestCase {
         XCTAssertEqual(from(response: HTTPURLResponse(url: .make(), statusCode: 400, httpVersion: nil, headerFields: nil)), "There was an unexpected error. Please try again.")
     }
 
+    func test_from_whenTheServerGivesNoReason_shouldUseTheWordsOfTheApp() {
+        let response = HTTPURLResponse(url: .make(), statusCode: 500, httpVersion: nil, headerFields: nil)
+
+        XCTAssertEqual(
+            from(dict: ["errors": [["message": "An error occurred.", "error_code": "internal_server_error"]], "error_report_id": 42], response: response),
+            "There was an unexpected error. Please try again."
+        )
+        XCTAssertEqual(from(dict: ["errors": [["message": "some reason"]]], response: response), "some reason")
+    }
+
     func testUnauthorizedAPIError() {
         let stringData = """
         {
