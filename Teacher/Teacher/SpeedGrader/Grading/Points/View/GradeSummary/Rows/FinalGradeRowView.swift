@@ -28,13 +28,32 @@ struct FinalGradeRowView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            Text("Final Grade", bundle: .teacher)
-                .font(.semibold16, lineHeight: .fit)
-                .foregroundColor(.textDarkest)
-                .paddingStyle(.trailing, .cellAccessoryPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        // The result goes under the title before it would break.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                title
+                result
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                result
+            }
+        }
+        .paddingStyle(set: .standardCell)
+        .background(.backgroundLightest)
+        .accessibilityElement(children: .combine)
+    }
 
+    private var title: some View {
+        Text("Final Grade", bundle: .teacher)
+            .font(.semibold16, lineHeight: .fit)
+            .foregroundColor(.textDarkest)
+            .paddingStyle(.trailing, .cellAccessoryPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var result: some View {
+        HStack(spacing: 0) {
             Text(viewModel.gradeText)
                 .font(.bold16, lineHeight: .fit)
                 .foregroundColor(.textDarkest)
@@ -52,9 +71,8 @@ struct FinalGradeRowView: View {
                     .accessibilityLabel(String(localized: "Hidden", bundle: .core))
             }
         }
-        .paddingStyle(set: .standardCell)
-        .background(.backgroundLightest)
-        .accessibilityElement(children: .combine)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
     }
 }
 

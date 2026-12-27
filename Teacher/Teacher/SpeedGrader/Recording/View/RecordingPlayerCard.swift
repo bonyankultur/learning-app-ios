@@ -59,6 +59,7 @@ struct RecordingPlayerCard<Footer: View>: View {
         .background(schoolColor.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .dynamicTypeSize(...SpeedGraderTabPicker.largestSize)
         .accessibilityElement(children: .contain)
         .onChange(of: recording, initial: true) { player.load(recording) }
     }
@@ -104,7 +105,9 @@ struct RecordingPlayerCard<Footer: View>: View {
                     .accessibilityLabel(Text("Total time", bundle: .core))
                     .accessibilityValue(text(of: player.duration))
             }
-            .font(.regular13.monospacedDigit())
+            .font(.scaledRestrictly(.regular13).monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .foregroundStyle(Color.textDark)
         }
     }
@@ -126,11 +129,11 @@ struct RecordingPlayerCard<Footer: View>: View {
     private var failure: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("The recording could not be loaded.", bundle: .teacher)
-                .font(.regular16)
+                .font(.scaledRestrictly(.regular16))
                 .foregroundStyle(Color.textDarkest)
             Button(action: player.retry) {
                 Text("Retry", bundle: .teacher)
-                    .font(.semibold16)
+                    .font(.scaledRestrictly(.semibold16))
                     .foregroundStyle(Color(Brand.shared.linkColor))
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
