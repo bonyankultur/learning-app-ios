@@ -202,6 +202,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     func takeBackUnsaved() {
+        // Without the step, a note that comes now is only a note, and must not change the result.
+        hasNewChoice = false
         assessmentsSubject.send(knownAssessments)
     }
 
@@ -506,16 +508,22 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     /// itself: the server replaces the whole matrix, so an old note beside new points would take away the newer note.
     private func serverHas(_ answer: APIRubricAssessmentMap) {
         let assessments = Self.goingByPoints(answer, assignment: assignment)
-        // Only the answer was lost, and the steps have set the result.
-        if let refused, Self.isSameMatrix(assessments, refused.matrix) { line?.choiceDidArrive(refused.step) }
+        // Only the answer was lost, and the steps have set the result. If they changed nothing in the matrix, it cannot show that they arrived.
+        if let refused, Self.isSameMatrix(assessments, refused.matrix), !Self.isSameMatrix(knownAssessments, refused.matrix) {
+            line?.choiceDidArrive(refused.step)
+        }
+        let maybeArrived = hasNewChoice ? refused?.matrix ?? [:] : [:]
         refused = nil
         var merged = assessments
         for (criterionID, mine) in assessmentsSubject.value {
             let known = knownAssessments[criterionID]
-            let isMyRating = !Self.isSameRating(mine, known)
+            let server = assessments[criterionID]
+            // A choice came to the server although its answer was lost, and the teacher has gone back to the step from before meanwhile. Then the
+            // page is again as `known`, but not the server.
+            let isMyOldChoice = maybeArrived[criterionID].map { $0.points == server?.points && $0.points != mine.points } ?? false
+            let isMyRating = isMyOldChoice || !Self.isSameRating(mine, known)
             let isMyNote = !Self.isSameNote(mine, known)
             guard isMyRating || isMyNote else { continue }
-            let server = assessments[criterionID]
             let rating = isMyRating ? mine : server
             merged[criterionID] = APIRubricAssessment(
                 comments: isMyNote ? mine.comments : server?.comments,
