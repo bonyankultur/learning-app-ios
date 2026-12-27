@@ -1297,6 +1297,61 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(interactor.line?.hasUnsentWork, false)
     }
 
+    /// The teacher takes the step back while the phone reads the server again.
+    func test_note_whenARefusedStepWasTakenBack_shouldNotChangeTheResult() {
+        interactor.page = self
+        let server = useServer(.init(grade: "7", score: 7))
+        server.refusedMatrixCount = 1
+        server.suspendReads()
+
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        drainMainQueue(thoroughness: 30)
+        XCTAssertEqual(server.log, ["refused matrix"])
+        interactor.didReadError()
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        server.resumeReads()
+        drainMainQueue(thoroughness: 60)
+
+        XCTAssertEqual(server.matrix["criterion_2"]?.points, nil)
+        XCTAssertEqual(server.matrix["criterion_1"]?.comments, "new note")
+        XCTAssertEqual(server.result.score, 7)
+        XCTAssertEqual(interactor.line?.hasUnsentWork, false)
+    }
+
+    /// The page is then as it was before the step, but the server is not.
+    func test_choice_whenItIsTakenAwayAndTheAnswerToTheStepIsLost_shouldNotComeBack() {
+        interactor.page = self
+        let server = useServer(.init())
+        server.losesAnswerOfMatrix = true
+        server.saves?.suspend()
+
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        interactor.clearRating(criterionId: "criterion_2")
+        server.saves?.resume()
+        drainMainQueue(thoroughness: 60)
+
+        XCTAssertEqual(server.log.filter { $0 == "matrix" }.count, 2)
+        XCTAssertEqual(server.matrix["criterion_2"]?.points, nil)
+    }
+
+    /// The matrix of the server is then the same as the refused one, but that does not show that it arrived.
+    func test_choice_whenItChangesNothingAndIsRefused_shouldOfferTheResultAgain() {
+        interactor.page = self
+        let server = useServer(.init(grade: "5", score: 5))
+        server.failsForResults = true
+        interactor.line?.send(.init(excused: nil, grade: "7"))
+        drainMainQueue(thoroughness: 30)
+        server.refusedMatrixCount = 1
+
+        interactor.line?.forgetGrade()
+        interactor.clearRating(criterionId: "criterion_2")
+        drainMainQueue(thoroughness: 60)
+
+        XCTAssertEqual(server.log.contains("refused matrix"), true)
+        XCTAssertEqual(interactor.line?.unsavedGrade?.grade, "7")
+        XCTAssertEqual(interactor.line?.state.value, .failure)
+    }
+
     /// A step, then a result, then a note. The step is refused, and the note takes it along.
     func test_note_whenARefusedStepIsOlderThanTheResult_shouldKeepTheResult() {
         interactor.page = self
