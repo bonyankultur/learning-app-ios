@@ -67,8 +67,8 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                     }
                 }
                 .onAppear {
-                    viewModel.viewDidAppear()
                     viewModel.splitModeObserver.splitViewController = controller.value.splitViewController
+                    viewModel.viewDidAppear()
                 }
                 .onDisappear {
                     viewModel.viewDidDisappear()
@@ -94,8 +94,8 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                 .navigationBarItems(trailing: viewModel.showSettings ? settingsButton : nil)
                 .navigationTitle(viewModel.navigationBarTitle, style: .color(viewModel.courseColor))
                 .onAppear {
-                    viewModel.viewDidAppear()
                     viewModel.splitModeObserver.splitViewController = controller.value.splitViewController
+                    viewModel.viewDidAppear()
                 }
                 .onDisappear {
                     viewModel.viewDidDisappear()
