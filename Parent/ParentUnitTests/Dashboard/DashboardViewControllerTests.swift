@@ -124,16 +124,24 @@ class DashboardViewControllerTests: ParentTestCase {
         env.window = window
         waitUntil(5, shouldFail: true) { vc.tabsController.viewControllers?.count == 3 }
 
-        // WHEN the link is on a page over the tabs
-        let page = UIViewController()
-        root.pushViewController(page, animated: false)
-        Parent.router.route(to: "/calendar", from: page)
+        // WHEN the link is on the first page
+        Parent.router.route(to: "/calendar", from: vc)
         // THEN
         XCTAssertEqual(vc.tabsController.selectedIndex, 1)
         XCTAssertEqual(root.viewControllers, [vc])
 
+        // WHEN it is on a page over the tabs
+        let page = UIViewController()
+        root.pushViewController(page, animated: false)
+        Parent.router.route(to: "/calendar", from: page)
+        // THEN the way back leads to that page
+        waitUntil(5, shouldFail: true) { root.viewControllers.count == 3 }
+        XCTAssertEqual(root.viewControllers[1], page)
+        XCTAssertEqual(root.viewControllers.last is PlannerViewController, true)
+        XCTAssertEqual(root.viewControllers.last?.navigationItem.leftBarButtonItem, nil)
+
         // WHEN
-        Parent.router.route(to: "/courses", from: vc)
+        Parent.router.route(to: "/courses", from: page)
         // THEN
         XCTAssertEqual(vc.tabsController.selectedIndex, 0)
         XCTAssertEqual(root.viewControllers, [vc])

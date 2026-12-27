@@ -244,6 +244,9 @@ open class Router {
         let isOurs = url.scheme.map { ["http", "https"].contains($0.lowercased()) || $0.lowercased().hasPrefix("canvas-") } ?? true
         guard isOurs, path.isNotEmpty, !isAllCourses, !isEvent, !hasNoGroups,
               let root = env.window?.rootViewController,
+              // The page of a parent covers the tabs, so no wrong tab is marked there. The calendar opens on top, and the way back leads to
+              // that page. As a tab it would close the page for good.
+              path != "/calendar" || (root as? UINavigationController)?.viewControllers.count ?? 0 < 2,
               let pages = root.pagesThatClose(whenTabOpensFor: path)
         else { return false }
         UnsentPages.askBeforeOpeningTab(closing: pages, env: env) { _ = root.openTab(for: path) }
