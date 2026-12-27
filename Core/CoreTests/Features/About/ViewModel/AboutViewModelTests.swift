@@ -20,7 +20,7 @@ import Core
 import TestsFoundation
 import XCTest
 
-class AboutViewModelTests: XCTestCase {
+class AboutViewModelTests: CoreTestCase {
 
     func testTitle() {
         let testee = AboutViewModel()
@@ -36,21 +36,17 @@ class AboutViewModelTests: XCTestCase {
         XCTAssertEqual(testee.entries[3].title, "Email")
         XCTAssertEqual(testee.entries[4].title, "Version")
         XCTAssertEqual(testee.entries[5].title, "Scheherazade New 4.5")
-        XCTAssertEqual(testee.entries.count, 6)
     }
 
-    func test_entries_whenTheSchoolHasPicturesMadeWithAI_shouldSayIt() {
-        let line = "The class pictures are made with AI."
+    func test_entries_whenAnotherPersonLogsIn_shouldBeOfThatPerson() {
+        // WHEN
+        environment.currentSession = .make(userID: "42")
+        // THEN
+        XCTAssertEqual(AboutViewModel().entries[2].label, "42")
 
         // WHEN
-        useSchool(["aiPictures": true])
+        environment.currentSession = .make(userID: "43")
         // THEN
-        XCTAssertEqual(AboutViewModel().entries.last?.label, line)
-        XCTAssertEqual(AboutViewModel().entries.last?.a11yLabel, line)
-
-        // WHEN it is another school
-        useSchool()
-        // THEN
-        XCTAssertEqual(AboutViewModel().entries.contains { $0.label == line }, false)
+        XCTAssertEqual(AboutViewModel().entries[2].label, "43")
     }
 }

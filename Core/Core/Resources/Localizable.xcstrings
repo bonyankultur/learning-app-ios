@@ -368707,16 +368707,6 @@
         }
       }
     },
-    "The class pictures are made with AI." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bilderna till klasserna är gjorda med AI."
-          }
-        }
-      }
-    },
     "The course content will be listed here, and then you can make them available for offline usage." : {
       "localizations" : {
         "ar" : {
