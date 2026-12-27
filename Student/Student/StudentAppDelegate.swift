@@ -715,28 +715,13 @@ extension StudentAppDelegate {
             window?.rootViewController = loginNav
             RemoteLogger.shared.logBreadcrumb(route: "/login", viewController: window?.rootViewController)
         }
-        // the student app doesn't have as predictable of a tab bar setup and for
-        // several views, does not have a route configured for them so for now we
-        // will hard code until we move more things over to helm
-        let tabRoutes = [["/", "", "/courses", "/groups"], ["/calendar"], ["/to-do"], ["/notifications"], ["/conversations", "/inbox"]]
         environment.performAfterStartup {
-            let path = url.path
-            if let i = tabRoutes.firstIndex(where: { $0.contains(path) }) {
-                guard let tabBarController = self.window?.rootViewController as? UITabBarController else { return }
-
-                let finish = {
-                    tabBarController.selectedIndex = i
-                    tabBarController.resetSelectedViewController()
-                }
-
-                if tabBarController.presentedViewController != nil {
-                    tabBarController.dismiss(animated: true, completion: {
-                        DispatchQueue.main.async(execute: finish)
-                    })
-                } else {
-                    finish()
-                }
-            } else if let from = self.environment.topViewController {
+            if UITabBarController.isTab(path: url.path) {
+                if self.window?.rootViewController?.openTab(for: url.path) == true { return }
+                // This person has no such tab. Only the messages can be a page instead, for a parent. All others would open the browser.
+                guard url.path == "/conversations" else { return }
+            }
+            if let from = self.environment.topViewController {
                 var components = URLComponents(url: url, resolvingAgainstBaseURL: true)
                 if let url = components,
                    let viewProxy = StudentAppViewProxy(window: self.window, env: self.environment) {

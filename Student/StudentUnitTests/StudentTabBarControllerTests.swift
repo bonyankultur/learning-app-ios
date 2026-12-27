@@ -60,6 +60,31 @@ final class StudentTabBarControllerTests: StudentTestCase {
         XCTAssertEqual(testee.selectedIndex, 0)
     }
 
+    // MARK: - Links to a tab
+
+    func test_openTab_shouldOpenTheTabOfThePage() {
+        let testee = makeController()
+
+        for (path, tab) in [
+            "/calendar": "TabBar.calendarTab",
+            "/to-do": "TabBar.todoTab",
+            "/notifications": "TabBar.notificationsTab",
+            "/conversations": "TabBar.inboxTab",
+            "/": "TabBar.dashboardTab"
+        ] {
+            XCTAssertEqual(testee.openTab(for: path), true, path)
+            XCTAssertEqual(testee.selectedViewController?.tabBarItem.accessibilityIdentifier, tab, path)
+        }
+    }
+
+    func test_openTab_whenItIsTheTestStudent_shouldNotOpenAnotherTabForTheMessages() {
+        env.currentSession = .make(masquerader: URL(string: "https://canvas.instructure.com/fake-students/1"))
+        let testee = makeController()
+
+        XCTAssertEqual(testee.openTab(for: "/conversations"), false)
+        XCTAssertEqual(testee.selectedIndex, 0)
+    }
+
     // MARK: - Private helpers
 
     private func makeController() -> StudentTabBarController {

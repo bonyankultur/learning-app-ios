@@ -86,6 +86,33 @@ class DashboardViewControllerTests: ParentTestCase {
         XCTAssertNoThrow(vc.viewWillDisappear(false))
     }
 
+    func test_openTab_shouldOpenTheTabInsideThePage() {
+        api.mock(GetObservedStudents(observerID: "1"), value: [.make(observed_user: .make(id: "1"))])
+        api.mock(GetContextPermissionsRequest(context: .account("self"), permissions: [.becomeUser]), value: APIPermissions.make())
+        let root = UINavigationController(rootViewController: vc)
+        vc.view.layoutIfNeeded()
+        waitUntil(5, shouldFail: true) { vc.tabsController.viewControllers?.count == 3 }
+
+        // WHEN another page is over the tabs
+        root.pushViewController(UIViewController(), animated: false)
+        XCTAssertEqual(root.openTab(for: "/calendar"), true)
+        // THEN
+        XCTAssertEqual(vc.tabsController.selectedIndex, 1)
+        XCTAssertEqual(root.viewControllers, [vc])
+
+        // WHEN
+        XCTAssertEqual(root.openTab(for: "/"), true)
+        // THEN
+        XCTAssertEqual(vc.tabsController.selectedIndex, 0)
+
+        // WHEN a parent has no such tab
+        for path in ["/conversations", "/to-do", "/notifications"] {
+            XCTAssertEqual(root.openTab(for: path), false, path)
+        }
+        // THEN
+        XCTAssertEqual(vc.tabsController.selectedIndex, 0)
+    }
+
     func testAdmin() {
         env.currentSession = LoginSession.make(baseURL: URL(string: "https://siteadmin")!)
         api.mock(GetObservedStudents(observerID: "1"), value: [])
