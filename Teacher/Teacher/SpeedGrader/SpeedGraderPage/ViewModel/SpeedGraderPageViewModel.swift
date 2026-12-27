@@ -156,8 +156,13 @@ class SpeedGraderPageViewModel: ObservableObject {
     /// "Excused" stands also in the menu of the status, and the matrix can set the result.
     private func observeOtherChoices() {
         gradeStatusViewModel.willSendGradeStatus
-            .filter { $0 == .excused }
-            .sink { [weak self] _ in self?.gradeViewModel.didChooseElsewhere() }
+            .sink { [weak self] status in
+                if status == .excused {
+                    self?.gradeViewModel.didChooseElsewhere()
+                } else {
+                    self?.gradeViewModel.didChooseStatus()
+                }
+            }
             .store(in: &subscriptions)
 
         guard assignment.useRubricForGrading else { return }
