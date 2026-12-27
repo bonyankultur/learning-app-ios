@@ -47,6 +47,9 @@ class RubricGradingInteractorMock: RubricGradingInteractor {
     var assessmentUserCommentMockMap: [String: Bool] = [:]
     func hasAssessmentUserComment(criterionId: String) -> Bool { assessmentUserCommentMockMap[criterionId] ?? false }
 
+    private(set) var readCount = 0
+    func readInBackground() { readCount += 1 }
+
     func savedNote(criterionId: String) -> String? { assessmentsSubject.value[criterionId]?.comments }
 
     private(set) var updatedComment: UpdatedComment?

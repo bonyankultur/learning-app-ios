@@ -31,13 +31,11 @@ final class ReplacedSubmissions {
     }
 
     /// - parameters:
+    ///   - moment: See `SavedMatrices`.
     ///   - old: What this list takes the place of. It goes after the last page of the answer, so a failed page takes nothing away.
-    func save(_ items: [APISubmission], replacing old: NSPredicate, isLastPage: Bool, in context: NSManagedObjectContext) {
-        for item in items {
-            Submission.save(item, in: context)
-            saved?.formUnion(item.namesOfAttempts)
-        }
-        RubricAssessment.deleteMatrices(missingIn: items, in: context)
+    func save(_ items: [APISubmission], askedAt moment: Int?, replacing old: NSPredicate, isLastPage: Bool, in context: NSManagedObjectContext) {
+        Submission.saveWithMatrix(items, askedAt: moment, in: context)
+        saved?.formUnion(items.flatMap(\.namesOfAttempts))
 
         guard isLastPage, let saved else { return }
         self.saved = nil

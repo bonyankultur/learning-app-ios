@@ -35,6 +35,8 @@ protocol RubricGradingInteractor: AnyObject {
     func updateComment(criterionId: String, comment: String?)
     /// Also one that is still on its way.
     func savedNote(criterionId: String) -> String?
+    /// Someone can have changed or removed the matrix since the list of students was loaded.
+    func readInBackground()
 }
 
 class RubricGradingInteractorLive: RubricGradingInteractor {
@@ -59,6 +61,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     /// The matrix that the server had when we last heard of it. What differs from it is a choice of this teacher that is not saved.
     private var knownAssessments: APIRubricAssessmentMap = [:]
     private var isShowingWithoutUpload = false
+    private var isReading = false
     private var subscriptions = Set<AnyCancellable>()
     private let assignment: Assignment
     /// The numbers and not the hand-in: another page can load that again, and the object here would be gone.
@@ -172,9 +175,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     // MARK: - Private Methods
 
     /// The server gives a criterion that has only a note the id of its step with 0 points. Without points nothing is chosen, so that id goes.
-    /// Where the matrix hides its points, a missing number says nothing, and the id is all that there is.
+    /// The server gives the points also if the matrix hides them.
     private static func goingByPoints(_ assessments: APIRubricAssessmentMap, assignment: Assignment) -> APIRubricAssessmentMap {
-        guard !assignment.hideRubricPoints else { return assessments }
         let steps = (assignment.rubric ?? []).flatMap { $0.ratings ?? [] }
         let emptyStepIDs = Set(steps.filter { $0.points == 0 }.map(\.id))
         return assessments.mapValues {
@@ -230,9 +232,19 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         if isShowingWithoutUpload { return }
         if isSaving.value {
             assessmentsChangedDuringUpload = true
+        } else if isReading {
+            // It goes out after the read that already runs.
+            assessmentsChangedDuringUpload = true
+            env.root.keptForPerson[keptName] = self
+            isSaving.send(true)
         } else {
             uploadRubricAssessments()
         }
+    }
+
+    func readInBackground() {
+        guard !isSaving.value, !isReading, isSamePerson, assignment.hasRubrics else { return }
+        readServer()
     }
 
     private func uploadRubricAssessments() {
@@ -267,19 +279,29 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     /// Gets the matrix of the student again, and sends the choices that wait.
     private func readServer() {
+        isReading = true
+        // If another page of this student sets the mark during this read, the answer here is too old for it.
+        let isNeeded = mustReadServer
         GetSubmission(
             context: .course(courseID),
             assignmentID: assignmentID,
             userID: userID
         ).fetch(environment: env, force: true) { [self] response, _, error in performUIUpdate { [self] in
-            guard isKept else { return end(error: nil) }
+            isReading = false
+            // While no choice waits, there is nothing to keep.
+            guard isKept || !isSaving.value else { return end(error: nil) }
+            guard isSamePerson else { return }
             if let response, error == nil {
-                mustReadServer = false
+                if isNeeded { mustReadServer = false }
                 // The server leaves the matrix out if there is none.
                 serverHas(response.rubric_assessment ?? [:])
             }
-            guard assessmentsChangedDuringUpload else { return didFinish() }
+            guard assessmentsChangedDuringUpload else {
+                if isSaving.value { didFinish() }
+                return
+            }
             assessmentsChangedDuringUpload = false
+            // A read in the background can fail. The choice goes out all the same, if no save has failed before it.
             if mustReadServer {
                 didFinish()
                 say(error ?? NSError.internalError())
@@ -411,6 +433,7 @@ class RubricGradingInteractorPreview: RubricGradingInteractor {
     func hasAssessmentUserComment(criterionId: String) -> Bool { false }
     func updateComment(criterionId: String, comment: String?) {}
     func savedNote(criterionId: String) -> String? { nil }
+    func readInBackground() {}
 
     func with(_ block: (Self) -> Void) -> Self {
         block(self)

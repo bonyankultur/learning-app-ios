@@ -30,6 +30,7 @@ public class GetSubmissions: CollectionUseCase {
     public var filter: Filter?
     public var sortMode: SortMode
     private let replaced = ReplacedSubmissions()
+    private var askedAt: Int?
 
     public init(
         context: Context,
@@ -88,6 +89,11 @@ public class GetSubmissions: CollectionUseCase {
         )
     }
 
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        askedAt = SavedMatrices.now
+        environment.api.makeRequest(request, callback: completionHandler)
+    }
+
     public func reset(context: NSManagedObjectContext) {
         replaced.begin()
     }
@@ -95,6 +101,7 @@ public class GetSubmissions: CollectionUseCase {
     public func write(response: [APISubmission]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         replaced.save(
             response ?? [],
+            askedAt: askedAt,
             replacing: NSPredicate(key: #keyPath(Submission.assignmentID), equals: assignmentID),
             isLastPage: urlResponse.flatMap { getNext(from: $0) } == nil,
             in: client

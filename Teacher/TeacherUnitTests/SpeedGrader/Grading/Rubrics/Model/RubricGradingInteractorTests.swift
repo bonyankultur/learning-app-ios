@@ -657,14 +657,16 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(uploads.bodies.last?["criterion_2"], zero["criterion_2"])
     }
 
-    /// If the server leaves the points out here, the id of the step is all that says what is chosen.
-    func test_choices_whenTheMatrixHidesItsPoints_shouldStayWithoutPoints() throws {
+    func test_note_whenTheMatrixHidesItsPoints_shouldNotBeAChoice() throws {
         assignment.hideRubricPoints = true
-        let hidden: APIRubricAssessmentMap = ["criterion_1": .init(rating_id: "r0"), "criterion_2": .init(rating_id: "r4")]
+        let hidden: APIRubricAssessmentMap = [
+            "criterion_1": .init(points: 1, rating_id: "r1"),
+            "criterion_2": .init(comments: "only a note", rating_id: "r0")
+        ]
         submission = Submission.make(from: makeAnswer(attempt: 7, matrix: hidden), in: databaseClient)
         interactor = RubricGradingInteractorLive(assignment: assignment, submission: submission, env: environment)
-        let step = try makeStep("r4")
-        XCTAssertEqual(step.isSelected, true)
+        let step = try makeStep("r0")
+        XCTAssertEqual(step.isSelected, false)
 
         // WHEN
         readAfterAnError(server: hidden)
@@ -674,8 +676,12 @@ class RubricGradingInteractorTests: TeacherTestCase {
         drainMainQueue()
 
         // THEN
-        XCTAssertEqual(step.isSelected, true)
-        XCTAssertEqual(uploads.bodies.last?.mapValues(\.rating_id), ["criterion_1": "r0", "criterion_2": "r4", "criterion_3": "r3"])
+        XCTAssertEqual(step.isSelected, false)
+        XCTAssertEqual(uploads.bodies.last, [
+            "criterion_1": .init(points: 1, rating_id: "r1"),
+            "criterion_2": .init(comments: "only a note"),
+            "criterion_3": .init(points: 3, rating_id: "r3")
+        ])
     }
 
     func test_choice_whenOnlyAStepWithPointsIsNamed_shouldStay() {
@@ -730,6 +736,88 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(RubricAssessment.matrix(submissionID: submission.id, in: databaseClient), [:])
     }
 
+    // MARK: - Read in the background
+
+    func test_readInBackground_shouldShowWhatTheServerHasAndSendNothing() {
+        let uploads = mockUploads()
+        uploads.resume()
+
+        // WHEN someone has changed it on the web
+        mockServer(["criterion_2": .init(comments: "newer note", points: 4)])
+        interactor.readInBackground()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(interactor.totalRubricScore.value, 4)
+        XCTAssertEqual(interactor.savedNote(criterionId: "criterion_2"), "newer note")
+
+        // WHEN someone has removed it
+        mockServer(nil)
+        interactor.readInBackground()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(interactor.totalRubricScore.value, 0)
+        XCTAssertEqual(uploads.bodies.count, 0)
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+    }
+
+    func test_choice_duringAReadInBackground_shouldWaitForIt() {
+        let uploads = mockUploads()
+        uploads.resume()
+        let server = mockServer(["criterion_1": .init(points: 7), "criterion_2": .init(points: 4)])
+        server.suspend()
+        interactor.readInBackground()
+
+        // WHEN
+        choose(1)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploads.bodies.count, 0)
+        XCTAssertEqual(interactor.isSaving.value, true)
+        XCTAssertEqual(UnsentPages.loss(env: environment), .unknown)
+
+        // WHEN
+        server.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploads.bodies.count, 1)
+        XCTAssertEqual(uploads.bodies.last?.mapValues(\.points), ["criterion_1": 1, "criterion_2": 4])
+        XCTAssertEqual(interactor.isSaving.value, false)
+    }
+
+    func test_choice_whenTheReadInBackgroundFails_shouldGoOutAllTheSame() {
+        let uploads = mockUploads()
+        uploads.resume()
+        var errorCount = 0
+        interactor.page = self
+        interactor.showSaveError.sink { _ in errorCount += 1 }.store(in: &cancellables)
+        let server = mockServer(nil, error: NSError.internalError())
+        server.suspend()
+        interactor.readInBackground()
+
+        choose(1)
+        server.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.count, 1)
+        XCTAssertEqual(errorCount, 0)
+    }
+
+    func test_choice_duringAReadInBackground_whenThePersonChanges_shouldNotGoOut() {
+        let uploads = mockUploads()
+        uploads.resume()
+        let server = mockServer(["criterion_1": .init(points: 7)])
+        server.suspend()
+        interactor.readInBackground()
+        choose(1)
+
+        environment.currentSession = .make(userID: "some other id")
+        server.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.count, 0)
+        XCTAssertEqual(interactor.isSaving.value, false)
+    }
+
     // MARK: - Private helpers
 
     private func makeAnswer(attempt: Int, matrix: APIRubricAssessmentMap? = nil) -> APISubmission {
@@ -775,10 +863,11 @@ class RubricGradingInteractorTests: TeacherTestCase {
         return uploads
     }
 
-    private func mockServer(_ matrix: APIRubricAssessmentMap?, attempt: Int? = nil, error: Error? = nil) {
+    @discardableResult
+    private func mockServer(_ matrix: APIRubricAssessmentMap?, attempt: Int? = nil, error: Error? = nil) -> APIMock {
         let useCase = GetSubmission(context: .course(assignment.courseID), assignmentID: assignment.id, userID: submission.userID)
         let answer = makeAnswer(attempt: attempt ?? submission.attempt, matrix: matrix)
-        api.mock(useCase, value: error == nil ? answer : nil, error: error)
+        return api.mock(useCase, value: error == nil ? answer : nil, error: error)
     }
 
     private final class Uploads {

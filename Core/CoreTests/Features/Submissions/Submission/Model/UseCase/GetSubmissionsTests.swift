@@ -491,6 +491,34 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertEqual(matrix("id 3"), [:])
     }
 
+    func test_load_whenAMatrixIsSavedAfterTheQuestion_shouldKeepTheSavedOne() {
+        makeHandInWithMatrix(id: "id 1", userID: "user 1")
+        makeHandInWithMatrix(id: "id 2", userID: "user 2")
+        let list = GetSubmissions(context: .course("1"), assignmentID: "2")
+        let answer = api.mock(list, value: [
+            .make(assignment_id: "2", id: "id 1", user_id: "user 1"),
+            .make(assignment_id: "2", id: "id 2", user_id: "user 2")
+        ])
+        answer.suspend()
+        list.fetch(environment: environment, force: true)
+
+        // WHEN
+        let grade = GradeSubmission(courseID: "1", assignmentID: "2", userID: "user 1", rubricAssessment: ["criterion": .init(points: 42)])
+        api.mock(grade, value: .make(assignment_id: "2", id: "id 1", user_id: "user 1"))
+        grade.fetch(environment: environment)
+        answer.resume()
+        // THEN
+        XCTAssertEqual(matrix("id 1"), ["criterion": .init(points: 42)])
+        XCTAssertEqual(matrix("id 2"), [:])
+
+        // WHEN the question comes after the save
+        answer.suspend()
+        list.fetch(environment: environment, force: true)
+        answer.resume()
+        // THEN
+        XCTAssertEqual(matrix("id 1"), [:])
+    }
+
     func test_save_whenTheAnswerNeverHasAMatrix_shouldKeepThatOfThePhone() {
         makeHandInWithMatrix(id: "id 1", userID: "user 1")
 
