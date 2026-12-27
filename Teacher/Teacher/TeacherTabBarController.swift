@@ -20,7 +20,7 @@ import UIKit
 import Core
 import UserNotifications
 
-class TeacherTabBarController: UITabBarController, SnackBarProvider {
+class TeacherTabBarController: CoreTabBarController, SnackBarProvider {
     let snackBarViewModel = SnackBarViewModel()
 
     override func viewDidLoad() {

@@ -27,6 +27,8 @@ import UIKit
 public class DashboardContainerViewController: CoreNavigationController {
     public typealias SplitViewController = UISplitViewController & UINavigationControllerDelegate
     private let splitViewControllerFactory: () -> SplitViewController
+    /// A class, or another page in two columns. True also during a swipe back, because the person can still stop it.
+    private(set) var isPageOpen = false
 
     public init(rootViewController: UIViewController,
                 splitViewControllerFactory: @escaping () -> SplitViewController) {
@@ -51,6 +53,35 @@ public class DashboardContainerViewController: CoreNavigationController {
         container.embed(split, in: container.view)
 
         super.show(container, sender: sender)
+    }
+
+    public override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        pageDidChange(to: topViewController, animated: false)
+    }
+
+    // MARK: - Tabs
+
+    private func pageDidChange(to page: UIViewController?, animated: Bool) {
+        isPageOpen = page != nil && page !== viewControllers.first
+        (tabBarController as? CoreTabBarController)?.updateTabs(animated: animated)
+    }
+
+    private func pageWillChange(to page: UIViewController, animated: Bool) {
+        guard animated, let transitionCoordinator else { return pageDidChange(to: page, animated: false) }
+
+        if transitionCoordinator.isInteractive {
+            // The tabs come when the finger lets the page go, and not when it only pulls at it.
+            transitionCoordinator.notifyWhenInteractionChanges { [weak self] in
+                if !$0.isCancelled { self?.pageDidChange(to: page, animated: true) }
+            }
+        } else {
+            pageDidChange(to: page, animated: true)
+        }
+        // Also a movement that began with the arrow can be caught and stopped.
+        transitionCoordinator.animate(alongsideTransition: nil) { [weak self] in
+            if $0.isCancelled { self?.pageDidChange(to: $0.viewController(forKey: .from), animated: false) }
+        }
     }
 
     // MARK: - UIGestureRecognizerDelegate
@@ -104,5 +135,10 @@ extension DashboardContainerViewController: UINavigationControllerDelegate {
          let isCompact = traitCollection.horizontalSizeClass == .compact
          let canBeAnimated = isCompact
          setNavigationBarHidden(isPush, animated: canBeAnimated && animated)
+         pageWillChange(to: viewController, animated: animated)
+    }
+
+    public func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+        pageDidChange(to: viewController, animated: false)
     }
 }

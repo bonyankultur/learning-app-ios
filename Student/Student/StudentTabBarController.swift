@@ -19,7 +19,7 @@
 import UIKit
 import Core
 
-class StudentTabBarController: UITabBarController, SnackBarProvider {
+class StudentTabBarController: CoreTabBarController, SnackBarProvider {
     let snackBarViewModel = SnackBarViewModel()
     private var previousSelectedIndex = 0
     private var isLearnerDashboardEnabledOnInstance: Bool
