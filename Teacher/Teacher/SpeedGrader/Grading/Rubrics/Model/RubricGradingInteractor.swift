@@ -64,9 +64,10 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     /// The place in `line` of what has not gone out. A choice takes a new place, because it is newer than all that waits. A note does not.
     private var turn: GradeSender.Turn?
-    /// An older note has taken a new choice along. The turn of the choice itself is still to come. It is newer than what stands between them, so it
-    /// counts as a choice, though it changes nothing any more.
-    private var didChoiceGoAhead = false
+    /// The teacher has tapped a step or typed points, and that has not gone out in a turn of its own. The matrix of the server cannot tell it: it
+    /// can have the choice already if only an answer was lost. An older note can take the choice along, and it still counts for its own turn,
+    /// because it is newer than what stands between them.
+    private var hasNewChoice = false
 
     /// The choices of one teacher must not go out with the login of the next one.
     private let personID: String?
@@ -272,7 +273,10 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     /// A choice or a note of the teacher. What comes from the server goes to `assessmentsSubject` alone.
     private func change(to assessments: APIRubricAssessmentMap) {
         let isChoice = assessments.contains { !Self.isSameRating($0.value, assessmentsSubject.value[$0.key]) }
-        if isChoice { giveUpTurn() }
+        if isChoice {
+            hasNewChoice = true
+            giveUpTurn()
+        }
         turn = turn ?? line?.takeTurn()
         assessmentsSubject.send(assessments)
         // Only now, when all have heard of the choice. If an answer came during that, some would hear of the choice after the newer matrix of
@@ -311,13 +315,18 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             return
         }
 
-        guard let turn else { return upload(sent) }
+        guard let turn else {
+            hasNewChoice = false
+            return upload(sent)
+        }
         // The next choice takes a turn of its own.
         self.turn = nil
+        let isChoice = hasNewChoice || hasNewRating(sent)
+        hasNewChoice = false
         turn.use({ [self] in
             Future<Void, Error> { [self] done in
                 // The line has to know only that it has ended.
-                uploadInLine(sent) { done(.success(())) }
+                uploadInLine(sent, isChoice: isChoice) { done(.success(())) }
             }
             .eraseToAnyPublisher()
         }, onLost: { [self] in
@@ -327,11 +336,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     /// The server gives the student the sum of the matrix as the result, each time that it gets the matrix. That is right after a choice. But a
     /// note must not take away a result that the teacher has typed, so the app sends that one again. In one request, the matrix would win.
-    private func uploadInLine(_ sent: APIRubricAssessmentMap, didEnd: @escaping () -> Void) {
-        guard !hasNewRating(sent), !didChoiceGoAhead else {
-            didChoiceGoAhead = false
-            return upload(sent, didEnd: didEnd)
-        }
+    private func uploadInLine(_ sent: APIRubricAssessmentMap, isChoice: Bool, didEnd: @escaping () -> Void) {
+        guard !isChoice, !hasNewRating(sent) else { return upload(sent, didEnd: didEnd) }
 
         // Now, and not earlier: a result before this one in the line has just arrived, and another teacher can have changed it too.
         readForUpload { [self] answer, error in
@@ -345,8 +351,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             }
             serverHas(answer.rubric_assessment ?? [:])
             let newest = assessmentsSubject.value
-            let isChoice = hasNewRating(newest)
-            didChoiceGoAhead = isChoice && turn != nil
+            let isChoice = hasNewChoice || hasNewRating(newest)
             upload(newest, keeping: isChoice ? nil : EnteredResult(answer), didEnd: didEnd)
         }
     }
@@ -485,7 +490,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     private func didFinish() {
-        didChoiceGoAhead = false
+        hasNewChoice = false
         giveUpTurn()
         if isKept { env.root.keptForPerson[keptName] = nil }
         isSaving.send(false)
@@ -493,7 +498,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     /// The person has changed. What waits never goes out, or it could cross with the choices of a new page if the same person is back.
     private func end(error: Error?) {
-        didChoiceGoAhead = false
+        hasNewChoice = false
         giveUpTurn()
         let isLost = error != nil || assessmentsChangedDuringUpload
         assessmentsChangedDuringUpload = false
@@ -530,6 +535,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     private func say(_ error: Error) {
+        line?.choiceDidFail(error)
         if page != nil {
             showSaveError.send(error)
         } else if isSamePerson {

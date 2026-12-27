@@ -315,6 +315,63 @@ final class GradeSenderTests: TeacherTestCase {
         XCTAssertEqual(testee.state.value, .failure)
     }
 
+    // MARK: - The result from before a step
+
+    func test_choiceDidFail_shouldOfferTheResultWhosePlaceTheStepHasTaken() {
+        testee.send(testData.seven)
+        answer(.failure(NSError.internalError()))
+
+        // WHEN
+        testee.forgetGrade(isStep: true)
+        testee.forgetGrade(isStep: true)
+        XCTAssertEqual(testee.state.value, .idle)
+        testee.choiceDidFail(NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+        XCTAssertEqual(sent, ["7"])
+    }
+
+    func test_choiceDidFail_whenSomethingNewerIsThere_shouldOfferNothing() {
+        let refuse = { [self] in
+            testee.send(testData.seven)
+            answer(.failure(NSError.internalError()))
+        }
+
+        // WHEN another step has arrived
+        refuse()
+        testee.forgetGrade(isStep: true)
+        testee.choiceDidArrive()
+        testee.choiceDidFail(NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .idle)
+
+        // WHEN the student was excused after the step
+        refuse()
+        testee.forgetGrade(isStep: true)
+        testee.forgetGrade()
+        testee.choiceDidFail(NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .idle)
+
+        // WHEN a new status was chosen after the step
+        refuse()
+        testee.forgetGrade(isStep: true)
+        _ = testee.run(saysError: false) { Just(()).setFailureType(to: Error.self).eraseToAnyPublisher() }
+        testee.choiceDidFail(NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .idle)
+
+        // WHEN the result has arrived all the same, because it was on its way
+        testee.send(testData.seven)
+        testee.forgetGrade(isStep: true)
+        answer()
+        testee.choiceDidFail(NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.unsavedGrade, nil)
+        XCTAssertEqual(testee.state.value, .saved)
+    }
+
     // MARK: - Another person
 
     func test_waiting_whenThePersonChangesAndComesBack_shouldNeverGoOut() {
