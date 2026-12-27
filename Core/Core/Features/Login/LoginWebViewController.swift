@@ -121,11 +121,42 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         navigationController?.setNavigationBarHidden(false, animated: true)
     }
 
+    public override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // A key must find this page also before the person has touched a field.
+        if !WebFormFocus.hasKeyboard(webView) { becomeFirstResponder() }
+    }
+
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // Without the bar of the navigation, the safe area ends at the clock. A sheet has no clock, and there the line stands below the bar.
         let clock = navigationController?.view.safeAreaInsets.top ?? 0
         progressTop?.constant = clock > 0 ? clock : view.safeAreaInsets.top
+    }
+
+    // MARK: - Keyboard
+
+    public override var canBecomeFirstResponder: Bool { true }
+
+    public override var keyCommands: [UIKeyCommand]? {
+        guard isPageInFront else { return super.keyCommands }
+        return WebFormFocus.keyCommands(next: #selector(focusNextField), previous: #selector(focusPreviousField))
+    }
+
+    /// False while a message, another page or the error of a load is over the login.
+    private var isPageInFront: Bool {
+        viewIfLoaded?.window != nil
+            && presentedViewController == nil
+            && (navigationController == nil || navigationController?.topViewController === self)
+            && !view.subviews.contains { $0 is LoadErrorView }
+    }
+
+    @objc func focusNextField() {
+        if isPageInFront { WebFormFocus.move(isForward: true, in: webView) }
+    }
+
+    @objc func focusPreviousField() {
+        if isPageInFront { WebFormFocus.move(isForward: false, in: webView) }
     }
 
     // MARK: - Private Methods
@@ -160,6 +191,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
         webView.customUserAgent = UserAgent.safari.description
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        WebFormFocus.install(in: webView)
         webView.handle("selfRegistrationError") { [weak self] _ in performUIUpdate {
             self?.showAlert(
                 title: String(localized: "Self Registration Not Allowed", bundle: .core),

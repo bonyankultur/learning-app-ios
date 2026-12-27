@@ -134,6 +134,74 @@ class LoginWebViewControllerTests: CoreTestCase {
         )
     }
 
+    // MARK: - Keyboard
+
+    func test_keyCommands_shouldMoveTheFocusOnlyWhileThePageIsInFront() {
+        XCTAssertEqual(controller.keyCommands ?? [], [])
+
+        // WHEN the page is in front
+        let navigation = showInWindow()
+        window.isHidden = false
+        // There is no server, and its error must not come in the middle of the test.
+        controller.webView.stopLoading()
+        // THEN
+        XCTAssertEqual(controller.keyCommands?.map(\.input), ["\t", "\t"])
+        XCTAssertEqual(controller.keyCommands?.map(\.modifierFlags), [[], .shift])
+
+        // WHEN a message is over it
+        navigation.present(UIViewController(), animated: false)
+        // THEN
+        XCTAssertEqual(controller.keyCommands ?? [], [])
+        navigation.dismiss(animated: false)
+        waitUntil(5, shouldFail: true) { controller.keyCommands?.count == 2 }
+
+        // WHEN the login page could not load
+        controller.webView(controller.webView, didFailProvisionalNavigation: nil, withError: URLError(.timedOut))
+        // THEN
+        XCTAssertEqual(controller.keyCommands ?? [], [])
+        controller.webView(controller.webView, didCommit: nil)
+        XCTAssertEqual(controller.keyCommands?.count, 2)
+
+        // WHEN the next page is open
+        navigation.pushViewController(UIViewController(), animated: false)
+        // THEN
+        XCTAssertEqual(controller.keyCommands ?? [], [])
+        window.isHidden = true
+    }
+
+    func test_focusNextField_shouldMoveTheFocusOnlyWhileThePageIsInFront() {
+        let navigation = showInWindow()
+        window.isHidden = false
+        controller.webView.loadHTMLString("<form><input id=\"name\"><input id=\"password\"></form>", baseURL: url)
+        waitUntil(30, shouldFail: true) { focusedID == "" }
+
+        controller.focusNextField()
+        waitUntil(30, shouldFail: true) { focusedID == "name" }
+        controller.focusNextField()
+        waitUntil(30, shouldFail: true) { focusedID == "password" }
+        controller.focusPreviousField()
+        waitUntil(30, shouldFail: true) { focusedID == "name" }
+
+        // WHEN a message is over it
+        navigation.present(UIViewController(), animated: false)
+        controller.focusNextField()
+        // THEN
+        XCTAssertEqual(focusedID, "name")
+        window.isHidden = true
+    }
+
+    /// Nil until the form is there.
+    private var focusedID: String? {
+        var id: String?
+        let done = expectation(description: "Page has answered")
+        controller.webView.evaluateJavaScript("document.querySelector('#name') && document.activeElement.id") { answer, _ in
+            id = answer as? String
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+        return id
+    }
+
     func test_toolbar_shouldNotHaveASecondBackButton() {
         let navigation = showInWindow()
 
