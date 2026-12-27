@@ -146,7 +146,7 @@ class RubricsViewModel: ObservableObject {
             return sayOnOtherPage(notSavedLine, error)
         }
         SchoolTelemetry.seen(.alert, error: error)
-        let alert = UIAlertController(title: notSavedLine, message: error.localizedDescription, preferredStyle: .alert)
+        let alert = UIAlertController(title: notSavedLine, message: error.textForPerson, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default))
         router.show(alert, from: controller, options: .modal())
     }

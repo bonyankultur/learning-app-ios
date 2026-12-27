@@ -103,6 +103,16 @@ class RubricsViewModelTests: TeacherTestCase {
         withExtendedLifetime(older) {}
     }
 
+    func test_showSaveError_shouldGiveAReasonOnlyIfThereIsOneForAPerson() {
+        viewModel = RubricsViewModel(assignment: .make(), submission: .make(), interactor: interactor, router: router)
+
+        interactor.showSaveError.send(NSError.internalError())
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, nil)
+
+        interactor.showSaveError.send(NSError.instructureError("some reason"))
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "some reason")
+    }
+
     func test_showSaveError_whileThePageCloses_shouldBeALineOnTheNextPage() {
         final class ClosingPage: UIViewController {
             override var isBeingDismissed: Bool { true }
