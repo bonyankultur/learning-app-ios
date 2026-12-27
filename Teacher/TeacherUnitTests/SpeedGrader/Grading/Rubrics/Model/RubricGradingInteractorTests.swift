@@ -1239,14 +1239,49 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(interactor.line?.state.value, .failure)
 
         // WHEN
-        server.losesAnswerOfMatrix = true
-        interactor.line?.forgetGrade(isStep: true)
+        server.refusedMatrixCount = 1
+        interactor.line?.forgetGrade()
         interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
         XCTAssertEqual(interactor.line?.state.value, .idle)
         drainMainQueue(thoroughness: 40)
         // THEN
         XCTAssertEqual(interactor.line?.state.value, .failure)
         XCTAssertEqual(interactor.line?.unsavedGrade, .init(excused: nil, grade: "7"))
+    }
+
+    func test_choice_whenOnlyItsAnswerIsLostAfterARefusedResult_shouldTakeTheOfferAway() {
+        interactor.page = self
+        let server = useServer(.init())
+        server.failsForResults = true
+        interactor.line?.send(.init(excused: nil, grade: "7"))
+        drainMainQueue(thoroughness: 40)
+
+        // WHEN the server has the step
+        server.losesAnswerOfMatrix = true
+        interactor.line?.forgetGrade()
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        drainMainQueue(thoroughness: 40)
+        // THEN
+        XCTAssertEqual(server.result.score, 9)
+        XCTAssertEqual(interactor.line?.state.value, .idle)
+        XCTAssertEqual(interactor.line?.unsavedGrade, nil)
+    }
+
+    /// A step, then a result, then a note. The step is refused, and the note takes it along.
+    func test_note_whenARefusedStepIsOlderThanTheResult_shouldKeepTheResult() {
+        interactor.page = self
+        let server = useServer(.init())
+        server.refusedMatrixCount = 1
+
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        interactor.line?.send(.init(excused: nil, grade: "7"))
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 60)
+
+        XCTAssertEqual(server.matrix["criterion_2"]?.points, 4)
+        XCTAssertEqual(server.matrix["criterion_1"]?.comments, "new note")
+        XCTAssertEqual(server.result.score, 7)
+        XCTAssertEqual(interactor.line?.hasUnsentWork, false)
     }
 
     func test_note_whenTheStudentIsExcusedOrHasNoResult_shouldKeepThat() {
@@ -1450,6 +1485,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
         var failsForReads = false
         var failsForResults = false
         var losesAnswerOfMatrix = false
+        var refusedMatrixCount = 0
         var didGetMatrix: () -> Void = {}
         var reads: APIMock?
 
@@ -1463,6 +1499,11 @@ class RubricGradingInteractorTests: TeacherTestCase {
         /// - returns: False if the app must see an error.
         func take(_ body: PutSubmissionGradeRequest.Body?) -> Bool {
             if let matrix = body?.rubric_assessment {
+                if refusedMatrixCount > 0 {
+                    refusedMatrixCount -= 1
+                    log.append("refused matrix")
+                    return false
+                }
                 log.append("matrix")
                 self.matrix = matrix
                 let sum = matrix.values.compactMap(\.points).reduce(0, +)

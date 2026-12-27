@@ -168,7 +168,7 @@ class SpeedGraderPageViewModel: ObservableObject {
         guard assignment.useRubricForGrading else { return }
         for criterion in rubricsViewModel.criterionViewModels {
             Publishers.Merge(criterion.$stepTapCount.dropFirst(), criterion.$typedPointsCount.dropFirst())
-                .sink { [weak self] _ in self?.gradeViewModel.didChooseElsewhere(isStep: true) }
+                .sink { [weak self] _ in self?.gradeViewModel.didChooseElsewhere() }
                 .store(in: &subscriptions)
         }
     }

@@ -446,6 +446,8 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         gradeInteractor.answer(.failure(NSError.internalError()))
         waitUntil(shouldFail: true) { testee.gradeViewModel.gradeNotSavedMessage != nil }
 
+        let choiceCount = testee.gradeViewModel.otherChoiceCount
+
         // WHEN
         gradeInteractor.reset()
         testee.gradeStatusViewModel.didSelectGradeStatus.send(OptionItem(id: "missing", title: "some title"))
@@ -453,6 +455,8 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         // THEN
         XCTAssertEqual(testee.gradeViewModel.gradeNotSavedMessage, nil)
         XCTAssertEqual(gradeInteractor.saveGradeCalled, false)
+        // The field keeps a number that the teacher is typing.
+        XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, choiceCount)
     }
 
     func test_statusMenu_whenNothingGoesOutForTheSameChoice_shouldNotForgetTheNumberThatWaits() {
