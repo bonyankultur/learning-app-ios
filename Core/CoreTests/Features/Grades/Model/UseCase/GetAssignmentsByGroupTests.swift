@@ -68,7 +68,7 @@ class GetAssignmentsByGroupTests: CoreTestCase {
             urlResponse: nil,
             to: databaseClient
         )
-        let kept: Assignment? = databaseClient.first(where: #keyPath(Assignment.id), equals: "1")
+        let kept: Assignment? = databaseClient.first(where: (\Assignment.id).string, equals: "1")
         XCTAssertEqual(kept?.gradingPeriods.count, 1)
 
         // WHEN
