@@ -39,6 +39,9 @@ final class AttendanceViewModel: ObservableObject {
     /// The open day, in the calendar of the phone.
     @Published private(set) var date: Date
     @Published private(set) var activeDays = ActiveDays.all
+    /// Is there while no lesson has taken place yet. The page then says when the first one is. The list of today is loaded all the same: it
+    /// has the students for "call home", and it opens for an extra lesson.
+    @Published private(set) var firstLesson: AttendanceDay?
     @Published private(set) var isMarkingRest = false {
         didSet {
             session.pagesAtWork.removeAll { $0 === self }
@@ -57,6 +60,11 @@ final class AttendanceViewModel: ObservableObject {
     var chosenDay: AttendanceDay { AttendanceDay(date, in: .current) }
 
     func canChoose(_ day: AttendanceDay) -> Bool { activeDays.contains(day, today: today) }
+
+    /// Not while the list of today is open.
+    var offersExtraLesson: Bool {
+        activeDays.offersExtraLesson(today: today) && (firstLesson != nil || !isToday)
+    }
 
     func shows(_ row: AttendanceRowViewModel) -> Bool { rows.contains { $0 === row } }
 
@@ -180,9 +188,16 @@ final class AttendanceViewModel: ObservableObject {
     }
 
     func select(_ day: AttendanceDay) {
-        guard !isMarkingRest, day != chosenDay, canChoose(day) else { return }
+        guard !isMarkingRest, day != chosenDay || firstLesson != nil, canChoose(day) else { return }
         followsToday = day == today
         show(group: group, day: day)
+    }
+
+    /// Opens the list of today although today has no lesson. The first mark makes today an active day; without one, nothing stays of it.
+    func openExtraLesson() {
+        guard !isMarkingRest, firstLesson != nil || !isToday else { return }
+        followsToday = true
+        show(group: group, day: today)
     }
 
     func retry() {
@@ -255,13 +270,14 @@ final class AttendanceViewModel: ObservableObject {
         if let first = groups.first(where: { ownIDs.contains($0.id) }) ?? groups.first { open(first) }
     }
 
-    private func show(group: AttendanceGroup?, day: AttendanceDay) {
+    private func show(group: AttendanceGroup?, day: AttendanceDay, firstLesson: AttendanceDay? = nil) {
         // The answer with the active days can be older than these marks.
         if rows.contains(where: { $0.mark.attendance != nil }) { activeDays = activeDays.withMarks(on: chosenDay) }
         leaveList()
         self.group = group
         date = day.date
         lastToday = today
+        self.firstLesson = firstLesson
         if group != nil { load() }
     }
 
@@ -276,23 +292,27 @@ final class AttendanceViewModel: ObservableObject {
         problem = nil
         state = .loading
         activeDays = .all
+        firstLesson = nil
         waitsForDays = true
         let list = listCount
         let openDay = { [weak self] in
             guard let self, waitsForDays, listCount == list else { return }
             waitsForDays = false
-            show(group: group, day: dayToOpen())
+            if !followsToday, canChoose(chosenDay) {
+                show(group: group, day: chosenDay)
+            } else {
+                openDayByItself()
+            }
         }
         fetchActiveDays(then: openDay)
         if waitsForDays { DispatchQueue.main.asyncAfter(deadline: .now() + longestWaitForDays, execute: openDay) }
     }
 
-    private func dayToOpen() -> AttendanceDay {
-        if !followsToday, canChoose(chosenDay) { return chosenDay }
+    private func openDayByItself() {
         followsToday = true
-        return switch activeDays.opening(today: today) {
-        case .day(let day): day
-        case .waitsForFirstLesson: today
+        switch activeDays.opening(today: today) {
+        case .day(let day): show(group: group, day: day)
+        case .waitsForFirstLesson(let lesson): show(group: group, day: today, firstLesson: lesson)
         }
     }
 
@@ -304,6 +324,8 @@ final class AttendanceViewModel: ObservableObject {
             // Only the newest question counts, and only for this group.
             guard let self, daysCount == count, self.group?.id == group.id else { return }
             activeDays = days
+            // Before the first lesson no list is open, so a lesson that was moved can change the page. A missing answer does not.
+            if let firstLesson, days != .all, days.opening(today: today) != .waitsForFirstLesson(firstLesson) { openDayByItself() }
             done()
         }
     }

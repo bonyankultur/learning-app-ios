@@ -68,6 +68,16 @@ struct AttendanceScreen: View, ScreenViewTrackable {
 
     @ViewBuilder
     private var content: some View {
+        // Without the right to mark this group, there is nothing to wait for.
+        if let firstLesson = viewModel.firstLesson, viewModel.state != .refused {
+            BeforeFirstLessonView(firstLesson: firstLesson, today: viewModel.today, open: viewModel.openExtraLesson)
+        } else {
+            openDay
+        }
+    }
+
+    @ViewBuilder
+    private var openDay: some View {
         switch viewModel.state {
         case .loading:
             ProgressView()
@@ -248,11 +258,25 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     }
 
     private var calendar: some View {
-        AttendanceCalendar(chosenDay: viewModel.chosenDay, today: viewModel.today, activeDays: viewModel.activeDays) {
-            isCalendarVisible = false
-            viewModel.select($0)
+        VStack(spacing: 12) {
+            AttendanceCalendar(
+                chosenDay: viewModel.firstLesson == nil ? viewModel.chosenDay : nil,
+                today: viewModel.today,
+                activeDays: viewModel.activeDays
+            ) {
+                isCalendarVisible = false
+                viewModel.select($0)
+            }
+            .tint(Color(Brand.shared.primary))
+            if viewModel.offersExtraLesson {
+                AUI.Divider()
+                ExtraLessonRow(today: viewModel.today) {
+                    isCalendarVisible = false
+                    viewModel.openExtraLesson()
+                }
+                .padding(.horizontal, 8)
+            }
         }
-        .tint(Color(Brand.shared.primary))
         .frame(width: AttendanceCalendar.width)
         .padding(12)
     }

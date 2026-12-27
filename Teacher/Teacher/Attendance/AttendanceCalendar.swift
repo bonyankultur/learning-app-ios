@@ -23,7 +23,8 @@ import UIKit
 struct AttendanceCalendar: UIViewRepresentable {
     static let width: CGFloat = 320
 
-    let chosenDay: AttendanceDay
+    /// Nil before the first lesson: no day is open then.
+    let chosenDay: AttendanceDay?
     let today: AttendanceDay
     let activeDays: ActiveDays
     let choose: (AttendanceDay) -> Void
@@ -41,8 +42,8 @@ struct AttendanceCalendar: UIViewRepresentable {
         view.availableDateRange = DateInterval(start: .distantPast, end: today.date)
         let selection = UICalendarSelectionSingleDate(delegate: context.coordinator)
         view.selectionBehavior = selection
-        selection.setSelected(chosenDay.components, animated: false)
-        view.setVisibleDateComponents(chosenDay.components, animated: false)
+        selection.setSelected(chosenDay?.components, animated: false)
+        view.setVisibleDateComponents((chosenDay ?? today).components, animated: false)
         view.setContentHuggingPriority(.required, for: .vertical)
         return view
     }
@@ -53,7 +54,7 @@ struct AttendanceCalendar: UIViewRepresentable {
         guard let selection = view.selectionBehavior as? UICalendarSelectionSingleDate else { return }
         // A late answer can come while the calendar is open.
         if old.activeDays != activeDays { selection.updateSelectableDates() }
-        if old.chosenDay != chosenDay { selection.setSelected(chosenDay.components, animated: false) }
+        if old.chosenDay != chosenDay { selection.setSelected(chosenDay?.components, animated: false) }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView view: UICalendarView, context: Self.Context) -> CGSize? {
@@ -71,7 +72,7 @@ struct AttendanceCalendar: UIViewRepresentable {
             self.parent = parent
         }
 
-        /// Without a day, the person would take away the choice. One day is always open.
+        /// Without a day, the person would take away the choice. The open day stays chosen.
         func dateSelection(_ selection: UICalendarSelectionSingleDate, canSelectDate components: DateComponents?) -> Bool {
             guard let day = day(of: components) else { return false }
             return day == parent.chosenDay || parent.activeDays.contains(day, today: parent.today)
