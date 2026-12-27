@@ -21,6 +21,7 @@ import CoreData
 
 public class GradeSubmission: APIUseCase {
     public typealias Model = Submission
+    public typealias Response = APISubmission
 
     let courseID: String
     let assignmentID: String
@@ -29,6 +30,8 @@ public class GradeSubmission: APIUseCase {
     let grade: String?
     let rubricAssessment: APIRubricAssessmentMap?
     let lateSeconds: Int?
+    private let matrixSetsResult: Bool
+    private var askedAt: Int?
 
     public var cacheKey: String? { nil }
     public var request: PutSubmissionGradeRequest {
@@ -38,6 +41,8 @@ public class GradeSubmission: APIUseCase {
         ))
     }
 
+    /// - parameter matrixSetsResult: False if the matrix is only for information. It then does not wait for a result that is on its way, and the
+    ///   answers can come in any order.
     public init(
         courseID: String,
         assignmentID: String,
@@ -45,7 +50,8 @@ public class GradeSubmission: APIUseCase {
         excused: Bool? = nil,
         grade: String? = nil,
         lateSeconds: Int? = nil,
-        rubricAssessment: APIRubricAssessmentMap? = nil
+        rubricAssessment: APIRubricAssessmentMap? = nil,
+        matrixSetsResult: Bool = true
     ) {
         self.courseID = courseID
         self.assignmentID = assignmentID
@@ -54,6 +60,7 @@ public class GradeSubmission: APIUseCase {
         self.grade = grade
         self.lateSeconds = lateSeconds
         self.rubricAssessment = rubricAssessment
+        self.matrixSetsResult = matrixSetsResult
     }
 
     /// The attempt of the answer on the phone. Nil if the student has handed in again and the phone does not know it: `write` stores nothing then.
@@ -70,9 +77,38 @@ public class GradeSubmission: APIUseCase {
         return client.fetch(predicate).first
     }
 
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        askedAt = SavedMatrices.ask()
+        environment.api.makeRequest(request, callback: completionHandler)
+    }
+
     public func write(response: APISubmission?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         guard let item = response, let model = Self.storedAttempt(of: item, in: client) else { return }
-        SavedMatrices.didSaveResult(submissionID: item.id.value)
+        if rubricAssessment == nil || matrixSetsResult {
+            SavedMatrices.didSaveResult(submissionID: item.id.value)
+            writeResult(of: item, to: model)
+        } else if let askedAt, !SavedMatrices.isResultSaved(submissionID: item.id.value, after: askedAt) {
+            // It says only which result the server had then, as a read does.
+            SavedMatrices.didReadResult(submissionID: item.id.value, askedAt: askedAt)
+            writeResult(of: item, to: model)
+        }
+
+        // The API submission response doesn't include rubrics, so we save what we posted.
+        if let rubricAssessmentMap = rubricAssessment {
+            SavedMatrices.didSave(submissionID: item.id.value)
+            let allPredicate = NSPredicate(format: "%K == %@", #keyPath(RubricAssessment.submissionID), item.id.value)
+            let all: [RubricAssessment] = client.fetch(allPredicate)
+            client.delete(all)
+            model.rubricAssesmentRaw = Set()
+            for (k, v) in rubricAssessmentMap {
+                let i = v as APIRubricAssessment
+                let a = RubricAssessment.save(i, in: client, id: k, submissionID: item.id.value)
+                model.rubricAssesmentRaw?.insert(a)
+            }
+        }
+    }
+
+    private func writeResult(of item: APISubmission, to model: Submission) {
         model.customGradeStatusId = item.custom_grade_status_id
         model.enteredGrade = item.entered_grade
         model.enteredScore = item.entered_score
@@ -88,19 +124,5 @@ public class GradeSubmission: APIUseCase {
         model.postedAt = item.posted_at
         model.score = item.score
         model.workflowState = item.workflow_state
-
-        // The API submission response doesn't include rubrics, so we save what we posted.
-        if let rubricAssessmentMap = rubricAssessment {
-            SavedMatrices.didSave(submissionID: item.id.value)
-            let allPredicate = NSPredicate(format: "%K == %@", #keyPath(RubricAssessment.submissionID), item.id.value)
-            let all: [RubricAssessment] = client.fetch(allPredicate)
-            client.delete(all)
-            model.rubricAssesmentRaw = Set()
-            for (k, v) in rubricAssessmentMap {
-                let i = v as APIRubricAssessment
-                let a = RubricAssessment.save(i, in: client, id: k, submissionID: item.id.value)
-                model.rubricAssesmentRaw?.insert(a)
-            }
-        }
     }
 }

@@ -422,7 +422,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             courseID: courseID,
             assignmentID: assignmentID,
             userID: userID,
-            rubricAssessment: sent
+            rubricAssessment: sent,
+            matrixSetsResult: assignment.useRubricForGrading
         // Strong: the next choices wait for this answer, and the teacher can close the page before it comes.
         ).fetch(environment: env) { [self] response, _, error in performUIUpdate { [self] in
             if error == nil {
