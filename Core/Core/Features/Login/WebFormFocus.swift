@@ -48,18 +48,19 @@ enum WebFormFocus {
     }
 
     static func move(isForward: Bool, in webView: WKWebView) {
-        // Without the keyboard in the web view, the field would have the focus and get no letters. And the page cannot have heard of the key.
+        // Without the keyboard in the web view, the field would have the focus and get no letters.
         let hadKeyboard = hasKeyboard(webView)
         if !hadKeyboard { webView.becomeFirstResponder() }
-        webView.evaluateJavaScript(moveScript(isForward: isForward, canPageMove: hadKeyboard), in: nil, in: world)
+        webView.evaluateJavaScript(moveScript(isForward: isForward, hadKeyboard: hadKeyboard), in: nil, in: world)
     }
 
     static func hasKeyboard(_ view: UIView) -> Bool {
         view.isFirstResponder || view.subviews.contains(where: hasKeyboard)
     }
 
-    static func moveScript(isForward: Bool, canPageMove: Bool = true) -> String {
-        "globalThis.moveFocus?.(\(isForward), \(canPageMove))"
+    /// - parameter hadKeyboard: False if the web view gets the keyboard only now. Then the page cannot have heard of the key.
+    static func moveScript(isForward: Bool, hadKeyboard: Bool = true) -> String {
+        "globalThis.moveFocus?.(\(isForward), \(hadKeyboard))"
     }
 
     /// If the page moves the focus itself for the same key, before or after the app, only one of the two may count.
@@ -95,14 +96,27 @@ enum WebFormFocus {
             && !element.closest('[inert]')
             && element.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true })
         const order = element => element.tabIndex || Infinity
-        const elements = form => [...form.querySelectorAll('input, select, textarea, button, a[href]')]
-            .filter(canHaveFocus)
+        // A field can stand outside its form and name it.
+        const formOf = element => element?.form ?? element?.closest('form')
+        const elements = form => [...document.querySelectorAll('input, select, textarea, button, a[href]')]
+            .filter(element => formOf(element) === form && canHaveFocus(element))
             .sort((one, other) => order(one) === order(other) ? 0 : order(one) - order(other))
 
-        globalThis.moveFocus = (isForward, canPageMove) => {
-            if (canPageMove && performance.now() - pageMovedAt < samePress) { return }
+        globalThis.moveFocus = (isForward, hadKeyboard) => {
+            if (hadKeyboard && performance.now() - pageMovedAt < samePress) { return }
             const current = document.activeElement
-            const form = current?.closest('form') ?? [...document.forms].find(form => elements(form).some(isField))
+            // The person is in a page inside this page. The next letters would go into the wrong form.
+            if (current?.matches('iframe, frame, object, embed')) { return }
+            if (!hadKeyboard && current && isField(current)) {
+                // The page has chosen the field, but it has no caret yet, and only a new focus brings one.
+                isMoving = true
+                current.blur()
+                appTarget = current
+                appMovedAt = performance.now()
+                focus(current)
+                return
+            }
+            const form = formOf(current) ?? [...document.forms].find(form => elements(form).some(isField))
             const all = form ? elements(form) : []
             if (all.length === 0) { return }
             const index = all.indexOf(current)

@@ -71,6 +71,45 @@ final class WebFormFocusTests: CoreTestCase {
         XCTAssertEqual(move(isForward: false, count: 5), "send link eye password name")
     }
 
+    func test_move_whenAFieldStandsOutsideItsForm_shouldFindIt() {
+        load("""
+        <form id="login"><input id="name"></form><form><input id="other"></form>
+        <input id="password" form="login"><button id="send" form="login">button</button>
+        """)
+
+        XCTAssertEqual(move(isForward: true, count: 4), "name password send name")
+    }
+
+    func test_move_whenThePageHasChosenAFieldWithoutKeyboard_shouldStayThere() {
+        load("<form><input id=\"name\"><input id=\"password\"></form>")
+        let firstPress = WebFormFocus.moveScript(isForward: true, hadKeyboard: false)
+
+        // WHEN
+        let count = run("""
+        const name = document.getElementById('name')
+        name.focus()
+        let count = 0
+        name.addEventListener('focus', () => count++)
+        \(firstPress)
+        return `${document.activeElement.id} ${count}`
+        """)
+        // THEN it has the focus anew, because only that brings the caret
+        XCTAssertEqual(count, "name 1")
+
+        // WHEN
+        let focus = run("await pause(); \(WebFormFocus.moveScript(isForward: true))")
+        // THEN
+        XCTAssertEqual(focus, "password")
+    }
+
+    func test_move_whenTheFocusIsInAPageInsideThePage_shouldDoNothing() {
+        load("<form><input id=\"name\"></form><iframe id=\"inside\" srcdoc=\"<input>\"></iframe>")
+
+        let focus = run("document.getElementById('inside').focus(); await pause(); \(WebFormFocus.moveScript(isForward: true))")
+
+        XCTAssertEqual(focus, "inside")
+    }
+
     func test_move_whenThePageHasNoForm_shouldDoNothing() {
         load("<input id=\"search\"><a id=\"link\" href=\"#\">link</a>")
 

@@ -50,6 +50,7 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
     private weak var loginDelegate: LoginDelegate?
     private var task: APITask?
     private var hasLoadedPage = false
+    private var hasAppeared = false
     private var loadObservation: NSKeyValueObservation?
     private var themeColorObservation: NSKeyValueObservation?
     private var progressTop: NSLayoutConstraint?
@@ -123,8 +124,9 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
 
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        // A key must find this page also before the person has touched a field.
-        if !WebFormFocus.hasKeyboard(webView) { becomeFirstResponder() }
+        // A key must find this page also before the person has touched a field. Later it could disturb a password that iOS fills in.
+        if !hasAppeared, !WebFormFocus.hasKeyboard(webView) { becomeFirstResponder() }
+        hasAppeared = true
     }
 
     public override func viewDidLayoutSubviews() {
