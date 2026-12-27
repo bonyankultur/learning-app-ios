@@ -23,25 +23,25 @@ import XCTest
 final class WrongAppViewControllerTests: CoreTestCase {
 
     private var testee: WrongAppViewController!
-    private var login: LoginDelegateStub!
+    private var loginDelegate: LoginDelegateStub!
 
     override func setUp() {
         super.setUp()
-        login = .init()
-        testee = .create(delegate: login, reason: .noClassYet)
+        loginDelegate = .init()
+        testee = .create(delegate: loginDelegate, reason: .noClassYet)
         testee.loadViewIfNeeded()
     }
 
     override func tearDown() {
         testee = nil
-        login = nil
+        loginDelegate = nil
         super.tearDown()
     }
 
     func test_logInAgain_shouldEndTheLoginOfThePersonOnTheScreen() {
         testee.logInAgain()
 
-        XCTAssertEqual(login.loggedOut, [currentSession])
+        XCTAssertEqual(loginDelegate.loggedOut, [currentSession])
         XCTAssertNil(router.presented)
     }
 
@@ -59,13 +59,13 @@ final class WrongAppViewControllerTests: CoreTestCase {
         // THEN
         let alert = try XCTUnwrap(router.presented as? UIAlertController)
         XCTAssertEqual(alert.message, "You have things that are not sent. They are deleted if you log out.")
-        XCTAssertEqual(login.loggedOut, [])
+        XCTAssertEqual(loginDelegate.loggedOut, [])
 
         // WHEN
         let action = try XCTUnwrap(alert.actions.first as? AlertAction)
         action.handler?(action)
         // THEN
-        XCTAssertEqual(login.loggedOut, [currentSession])
+        XCTAssertEqual(loginDelegate.loggedOut, [currentSession])
     }
 }
 
