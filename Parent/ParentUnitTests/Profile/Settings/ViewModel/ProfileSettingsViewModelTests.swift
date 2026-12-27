@@ -17,8 +17,9 @@
 //
 
 import Combine
-import Core
+@testable import Core
 @testable import Parent
+import TestsFoundation
 import XCTest
 
 class ProfileSettingsViewModelTests: ParentTestCase {
@@ -31,12 +32,7 @@ class ProfileSettingsViewModelTests: ParentTestCase {
     override func setUp() {
         super.setUp()
 
-        testee = ProfileSettingsViewModel(
-            inboxSettingsInteractor: inboxSettingsInteractor,
-            offlineInteractor: offlineInteractor,
-            analyticsConsentInteractor: analyticsConsentInteractor,
-            environment: env
-        )
+        testee = makeViewModel()
     }
 
     func testAllGroupsAreDisplayed() {
@@ -67,6 +63,34 @@ class ProfileSettingsViewModelTests: ParentTestCase {
         XCTAssertEqual(testee.settingsGroups[2].viewModel.itemViews[2].viewModel.title, "Terms of Use")
         XCTAssertEqual(testee.settingsGroups[2].viewModel.itemViews[2].viewModel.valueLabel, nil)
         XCTAssertEqual(testee.settingsGroups[2].viewModel.itemViews[2].viewModel.isLink, false)
+    }
+
+    func test_termsOfUse_shouldShowOnlyIfTheSchoolHasSome() {
+        for (answer, isHidden) in [
+            (APIAccountTermsOfService.make(content: "some terms"), false),
+            (.make(content: nil), true)
+        ] {
+            api.mock(GetAccountTermsOfServiceRequest(), value: answer)
+            testee = makeViewModel()
+            waitUntil(5, shouldFail: true) { termsOfUse.isHidden == isHidden }
+        }
+
+        // WHEN they do not load
+        api.mock(GetAccountTermsOfServiceRequest(), error: NSError.internalError())
+        testee = makeViewModel()
+        // THEN the page behind the row says so, as before
+        waitUntil(5, shouldFail: true) { !termsOfUse.isHidden }
+    }
+
+    private var termsOfUse: SettingsGroupItemViewModel { testee.settingsGroups[2].viewModel.itemViews[2].viewModel }
+
+    private func makeViewModel() -> ProfileSettingsViewModel {
+        ProfileSettingsViewModel(
+            inboxSettingsInteractor: inboxSettingsInteractor,
+            offlineInteractor: offlineInteractor,
+            analyticsConsentInteractor: analyticsConsentInteractor,
+            environment: env
+        )
     }
 
     func testInboxStates() {

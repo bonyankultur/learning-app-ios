@@ -58,6 +58,7 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
         }
     }
     private var termsOfServiceRequest: APITask?
+    private var schoolTerms = SchoolTerms.unknown
     private var didFailToLoadPairing = false
     /// The other rows of this page do not come from the server, so they stay, and the error stands where the missing rows would be.
     private var hasMissingRows: Bool {
@@ -233,7 +234,7 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
                 sections.append(offlineSettingSection)
             }
 
-            sections.append(legalSection)
+            if legalSection.rows.isNotEmpty { sections.append(legalSection) }
             self.sections = sections
 
             if !channels.pending && !profile.pending && termsOfServiceRequest == nil {
@@ -435,12 +436,12 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
     }
 
     private func refreshTermsOfService() {
-        if AppEnvironment.shared.app == .teacher {
+        let isTeacher = AppEnvironment.shared.app == .teacher
+        if isTeacher {
             didFailToLoadPairing = false
             if isPairingWithObserverAllowed {
                 isPairingWithObserverAllowed = false
             }
-            return
         }
 
         termsOfServiceRequest = env.api.makeRequest(GetAccountTermsOfServiceRequest()) { [weak self] response, _, error in
@@ -455,6 +456,8 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
 
             performUIUpdate {
                 guard let self else { return }
+                self.schoolTerms = self.schoolTerms.updated(with: response, error: error)
+                guard !isTeacher else { return self.reloadData() }
                 // A row that is there already stays, because the last good answer is better than none.
                 self.didFailToLoadPairing = error != nil && !self.isPairingWithObserverAllowed
                 self.isPairingWithObserverAllowed = error == nil ? isPairingAllowed : self.isPairingWithObserverAllowed
@@ -489,12 +492,14 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
             )
         }
 
-        section.rows.append(
-            Row(String(localized: "Terms of Use", bundle: .core), isSupportedOffline: false) { [weak self] in
-                guard let self = self else { return }
-                env.router.route(to: "/accounts/self/terms_of_service", from: self)
-            }
-        )
+        if schoolTerms == .present {
+            section.rows.append(
+                Row(String(localized: "Terms of Use", bundle: .core), isSupportedOffline: false) { [weak self] in
+                    guard let self = self else { return }
+                    env.router.route(to: "/accounts/self/terms_of_service", from: self)
+                }
+            )
+        }
 
         return section
     }

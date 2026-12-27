@@ -166,6 +166,34 @@ class ProfileSettingsViewControllerTests: CoreTestCase {
         XCTAssertEqual(isCellExists(title: "About", section: 0), true)
     }
 
+    func test_termsOfUse_whenTheSchoolHasNone_shouldNotShow() {
+        for app in [AppEnvironment.App.teacher, .student] {
+            environment.app = app
+            vc = ProfileSettingsViewController.create(appExperienceInteractor: MockExperienceSummaryInteractor())
+
+            // WHEN it has some
+            api.mock(GetAccountTermsOfServiceRequest(), value: .make(content: "some terms"))
+            load()
+            // THEN
+            waitUntil(5, shouldFail: true) { isCellExists(title: "Terms of Use", section: 1) }
+
+            // WHEN
+            api.mock(GetAccountTermsOfServiceRequest(), value: .make(content: nil))
+            vc.refresh(sender: self)
+            // THEN
+            waitUntil(5, shouldFail: true) { !isCellExists(title: "Terms of Use", section: 1) }
+        }
+    }
+
+    func test_termsOfUse_whenTheyDoNotLoad_shouldShowAsBefore() {
+        environment.app = .teacher
+        api.mock(GetAccountTermsOfServiceRequest(), error: NSError.internalError())
+
+        load()
+
+        waitUntil(5, shouldFail: true) { isCellExists(title: "Terms of Use", section: 1) }
+    }
+
     private var hasLoadErrorRow: Bool {
         guard vc.tableView.numberOfSections > 0 else { return false }
         return (0 ..< vc.tableView.numberOfRows(inSection: 0)).contains { row in

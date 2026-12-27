@@ -63,9 +63,16 @@ struct SideMenuBottomSection: View {
 
     /// The first one is only the title. One of the others can lead to a new message.
     var shownHelpLinks: [HelpLink] {
-        helpLinks.dropFirst().filter { link in
-            link.route.map { env.sessionOnScreen?.canOpenPage(at: $0.path) != false } ?? true
+        Self.shown(Array(helpLinks.dropFirst()), for: env.sessionOnScreen)
+    }
+
+    /// The phone can still have links from before, so they are checked here too.
+    static func shown(_ links: [HelpLink], for session: LoginSession?) -> [HelpLink] {
+        let shown = links.filter { link in
+            guard link.text != nil, link.isOfSchool || HelpLink.isQuestionToTeacher(link.id) else { return false }
+            return link.route.map { session?.canOpenPage(at: $0.path) != false } ?? true
         }
+        return shown.contains { $0.isOfSchool } ? shown : []
     }
 
     var body: some View {

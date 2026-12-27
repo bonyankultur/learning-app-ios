@@ -16,7 +16,23 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Foundation
+
 extension HelpLink {
+
+    /// It opens a message in the app, so it leads to nobody else. It is no link of the school all the same.
+    static func isQuestionToTeacher(_ id: String?) -> Bool { id == "instructor_question" }
+
+    /// False for the links that come with the server: its guides, its chat and its form for faults. They lead to the maker of the server.
+    static func isOfSchool(id: String?, url: URL?) -> Bool {
+        let linksOfServer = ["instructor_question", "search_the_canvas_guides", "report_a_problem", "ada_chatbot", "covid"]
+        guard let url, !linksOfServer.contains(id ?? "") else { return false }
+        let host = url.host?.lowercased() ?? ""
+        return !["instructure.com", "canvaslms.com"].contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
+
+    var isOfSchool: Bool { Self.isOfSchool(id: id, url: url) }
+
     var route: (path: String, options: RouteOptions)? {
         switch id {
         case "instructor_question":

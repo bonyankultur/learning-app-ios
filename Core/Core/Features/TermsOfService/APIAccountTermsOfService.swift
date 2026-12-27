@@ -58,4 +58,6 @@ extension APIAccountTermsOfService {
 public struct GetAccountTermsOfServiceRequest: APIRequestable {
     public typealias Response = APIAccountTermsOfService
     public let path = "accounts/self/terms_of_service"
+
+    public init() {}
 }

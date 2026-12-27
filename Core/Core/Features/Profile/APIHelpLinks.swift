@@ -32,7 +32,8 @@ public struct APIHelpLink: Codable {
     let id: String?
     let text: String?
     let subtext: String?
-    // let type: 'default' | 'custom'
+    /// "default" for a link that comes with the server, and "custom" for one of the school.
+    let type: String?
     let available_to: [HelpLinkEnrollment]?
     let url: URL?
 
@@ -41,6 +42,7 @@ public struct APIHelpLink: Codable {
         id = try container.decodeIfPresent(String.self, forKey: .id)
         text = try container.decodeIfPresent(String.self, forKey: .text)
         subtext = try container.decodeIfPresent(String.self, forKey: .subtext)
+        type = try container.decodeIfPresent(String.self, forKey: .type)
         available_to = try container.decodeIfPresent([HelpLinkEnrollment].self, forKey: .available_to)
         do {
             url = try container.decode(URL.self, forKey: .url)
@@ -49,10 +51,11 @@ public struct APIHelpLink: Codable {
         }
     }
 
-    public init(id: String?, text: String?, subtext: String?, available_to: [HelpLinkEnrollment]?, url: URL?) {
+    public init(id: String?, text: String?, subtext: String?, type: String? = nil, available_to: [HelpLinkEnrollment]?, url: URL?) {
         self.id = id
         self.text = text
         self.subtext = subtext
+        self.type = type
         self.available_to = available_to
         self.url = url
     }
@@ -88,6 +91,7 @@ extension APIHelpLink {
         id: String? = "instructor_question",
         text: String? = "Ask Your Instructor a Question",
         subtext: String? = "Questions are submitted to your instructor",
+        type: String? = nil,
         available_to: [HelpLinkEnrollment]? = [ .student ],
         url: URL? = URL(string: "#teacher_feedback")!
     ) -> APIHelpLink {
@@ -95,6 +99,7 @@ extension APIHelpLink {
             id: id,
             text: text,
             subtext: subtext,
+            type: type,
             available_to: available_to,
             url: url
         )
