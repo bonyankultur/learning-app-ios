@@ -482,6 +482,64 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         }
     }
 
+    // MARK: - Swipe away and back while a result is on its way
+
+    func test_page_thatOpensAgain_shouldShowTheResultOnItsWayAndTheMarkOfItsFailure() {
+        useAssignment(.make(course_id: "1", id: "7"))
+        submission = .make(from: .make(assignment_id: "7", user_id: "3"), in: databaseClient)
+        var sent: [String?] = []
+        let answer = api.mock(withData: PutSubmissionGradeRequest(courseID: "1", assignmentID: "7", userID: "3")) { request in
+            let body = request.httpBody.flatMap { try? APIJSONDecoder().decode(PutSubmissionGradeRequest.Body.self, from: $0) }
+            sent.append(body?.submission?.posted_grade)
+            return (nil, nil, NSError.internalError())
+        }
+        answer.suspend()
+        testee = makeLivePage()
+        testee.gradeViewModel.setGradeFromTextField("5", inputType: .points)
+        testee.gradeViewModel.setGradeFromTextField("7", inputType: .points)
+
+        // WHEN the teacher swipes away and back
+        shownUserID.send("4")
+        testee = makeLivePage()
+        shownUserID.send("3")
+        // THEN
+        XCTAssertEqual(testee.gradeSavingStatePublisher.value, .saving)
+        XCTAssertEqual(testee.gradeViewModel.unsavedText(inputType: .points), "7")
+
+        // WHEN
+        answer.resume()
+        waitUntil(5, shouldFail: true) { testee.gradeSavingStatePublisher.value == .failure }
+        // THEN one went out after the other, and the field keeps the newest
+        XCTAssertEqual(sent, ["5.0", "7.0"])
+        XCTAssertEqual(testee.gradeViewModel.unsavedText(inputType: .points), "7")
+
+        // WHEN
+        testee.gradeStatusViewModel.didSelectGradeStatus.send(OptionItem(id: "excused", title: "some title"))
+        // THEN
+        XCTAssertEqual(testee.gradeSavingStatePublisher.value, .idle)
+        XCTAssertEqual(testee.gradeViewModel.unsavedText(inputType: .points), nil)
+    }
+
+    func test_didAppear_whenAnotherStudentIsShown_shouldNotCountAsShown() {
+        submission.userID = "3"
+        var lines: [String] = []
+        testee = makeViewModel { line, _ in lines.append(line) }
+
+        // WHEN the page stands beside the shown one
+        shownUserID.send("4")
+        testee.didAppear()
+        testee.gradeViewModel.setGradeFromTextField("2,,5", inputType: .points)
+        // THEN nobody would see a message on it
+        XCTAssertEqual(lines.count, 1)
+
+        // WHEN
+        shownUserID.send("3")
+        testee.gradeViewModel.setGradeFromTextField("2,,5", inputType: .points)
+        // THEN
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(testee.gradeViewModel.isShowingErrorAlert, true)
+    }
+
     // MARK: - Name of the student
 
     func test_studentFile_shouldHaveTheNameOnlyIfTheTeacherMayKnowIt() {
@@ -632,6 +690,21 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         file.view.addSubview(field)
         XCTAssertEqual(field.becomeFirstResponder(), true)
         return field
+    }
+
+    private func makeLivePage() -> SpeedGraderPageViewModel {
+        SpeedGraderAssembly.makePageViewModel(
+            context: .course("1"),
+            assignment: assignment,
+            submission: submission,
+            gradingScheme: nil,
+            contextColor: Publishers.typedEmpty(),
+            gradeStatusInteractor: gradeStatusInteractorMock,
+            submissionWordCountInteractor: submissionWordCountInteractor,
+            customGradebookColumnsInteractor: customGradebookColumnsInteractor,
+            shownUserID: shownUserID.eraseToAnyPublisher(),
+            env: environment
+        )
     }
 
     private func makeViewModel(

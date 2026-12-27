@@ -38,11 +38,6 @@ enum GradeSavingState: Equatable, CaseIterable {
 }
 
 class SpeedGraderSubmissionGradesViewModel: ObservableObject {
-    private struct GradeSavingParameters {
-        let excused: Bool?
-        let grade: String?
-    }
-
     // MARK: - Outputs
 
     let state: ScreenState
@@ -84,16 +79,14 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private let mainScheduler: AnySchedulerOf<DispatchQueue>
     private var autoHideCancellable: AnyCancellable?
-    private var retryParams: GradeSavingParameters?
-    /// Two saves at the same time could arrive in the wrong order, and the older one would win. So the next one waits for the answer.
-    private var isSending = false
-    private var waitingParams: GradeSavingParameters?
+    private let sender: GradeSender
+    /// Sent from an earlier page of this student and not saved yet.
+    @Published private var unsavedGrade: GradeSender.Grade?
     /// After a swipe the page stays beside the next one, and nobody sees its mark for a failed save.
-    private var isOnScreen = true
+    private(set) var isOnScreen = true
     /// From the start, because the hand-in can be gone later.
     private let notSavedLine: String
     private let sayOnOtherPage: (_ line: String, _ error: Error) -> Void
-    private var lastError: Error?
 
     // MARK: - Init
 
@@ -102,11 +95,18 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         submission: Submission,
         gradingScheme: GradingScheme? = nil,
         gradeInteractor: GradeInteractor,
+        sender: GradeSender? = nil,
         sayOnOtherPage: @escaping (_ line: String, _ error: Error) -> Void = { _, _ in },
         mainScheduler: AnySchedulerOf<DispatchQueue> = .main
     ) {
-        self.notSavedLine = submission.gradeNotSavedLine(assignment: assignment)
+        let notSavedLine = submission.gradeNotSavedLine(assignment: assignment)
+        self.notSavedLine = notSavedLine
         self.sayOnOtherPage = sayOnOtherPage
+        self.sender = sender ?? GradeSender(
+            save: { gradeInteractor.saveGrade(excused: $0.excused, grade: $0.grade) },
+            sayOnOtherPage: { sayOnOtherPage(notSavedLine, $0) },
+            scheduler: mainScheduler
+        )
         self.assignment = assignment
         self.gradeInteractor = gradeInteractor
         self.mainScheduler = mainScheduler
@@ -130,31 +130,44 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
 
         updateGradeOnGradePickerSelection()
         observeGradeStateChanges()
+        observeSender()
+        self.sender.didShow(self)
     }
 
     // MARK: - Page
 
     func didShow() {
         isOnScreen = true
+        sender.didShow(self)
     }
 
     func didLeave() {
         guard isOnScreen else { return }
         isOnScreen = false
         // The message about a text that is no number can come while the page is closing.
-        if gradeSavingState.value == .failure || isShowingErrorAlert {
-            sayOnOtherPage(notSavedLine, lastError ?? NSError.internalError())
-        }
+        if isShowingErrorAlert, gradeSavingState.value != .failure { sayNotSaved() }
+        sender.didLeave(self)
+    }
+
+    func sayNotSaved() {
+        sayOnOtherPage(notSavedLine, NSError.internalError())
     }
 
     /// A choice in another part of the page that also sets the result. All that is older must not go out after it: a number that is typed, one
     /// that waits, and one that a tap on the mark of a failed save would send again.
     func didChooseElsewhere() {
         otherChoiceCount += 1
-        waitingParams = nil
-        retryParams = nil
-        lastError = nil
-        if gradeSavingState.value == .failure { reportGradeSavingState(.idle) }
+        unsavedGrade = nil
+        sender.forgetGrade()
+    }
+
+    /// The text of a result that an earlier page of this student has sent and that the server does not have yet. Nil if there is none.
+    func unsavedText(inputType: GradeInputTextFieldCell.InputType, locale: Locale = .current) -> String? {
+        guard let grade = unsavedGrade?.grade else { return nil }
+        if grade.isEmpty { return "" }
+        guard grade.hasSuffix("%") == (inputType == .percentage) else { return nil }
+        let number = Double(grade.replacingOccurrences(of: "%", with: ""))
+        return number?.formatted(.number.grouping(.never).precision(.fractionLength(0...6)).locale(locale))
     }
 
     // MARK: - User Actions
@@ -176,16 +189,14 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
             errorAlertViewModel = .invalidGrade(text)
             isShowingErrorAlert = true
         } else {
-            sayOnOtherPage(notSavedLine, NSError.internalError())
+            sayNotSaved()
         }
     }
 
     /// The teacher has typed the same text again after it was not saved, or has only been in the field. The server still does not have it.
     func sendTextAgainIfNotSaved(_ text: String, inputType: GradeInputTextFieldCell.InputType, locale: Locale = .current) {
-        guard gradeSavingState.value == .failure, let retryParams, let grade = retryParams.grade,
-              grade == Self.grade(ofText: text, inputType: inputType, locale: locale)
-        else { return }
-        saveGrade(retryParams)
+        guard let grade = sender.unsavedGrade?.grade, grade == Self.grade(ofText: text, inputType: inputType, locale: locale) else { return }
+        sender.sendAgain()
     }
 
     func setPointsGrade(_ points: Double) {
@@ -208,9 +219,7 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     }
 
     func gradeSavingRetryTapped() {
-        if let retryParams {
-            saveGrade(retryParams)
-        }
+        sender.sendAgain()
     }
 
     // MARK: - Private Methods
@@ -270,50 +279,25 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     }
 
     private func saveGrade(excused: Bool? = nil, grade: String? = nil) {
-        saveGrade(GradeSavingParameters(excused: excused, grade: grade))
+        save(.init(excused: excused, grade: grade))
     }
 
-    private func saveGrade(_ params: GradeSavingParameters) {
-        retryParams = params
-        reportGradeSavingState(.saving)
-        if isSending {
-            waitingParams = params
-        } else {
-            send(params)
-        }
+    private func save(_ grade: GradeSender.Grade) {
+        // The text from the earlier page would still stand in the field if this save fails.
+        if unsavedGrade != nil { unsavedGrade = grade }
+        sender.send(grade)
     }
 
-    private func send(_ params: GradeSavingParameters) {
-        isSending = true
-        // It keeps this model until the answer comes. The page can be closed by then, but the next save must go out and the teacher must hear
-        // of an error all the same.
-        var subscription: AnyCancellable?
-        subscription = gradeInteractor.saveGrade(excused: params.excused, grade: params.grade)
-            .receive(on: mainScheduler)
-            .sink(
-                receiveCompletion: { [self] completion in
-                    subscription?.cancel()
-                    subscription = nil
-                    didSend(completion)
-                },
-                receiveValue: { _ in }
-            )
-    }
-
-    private func didSend(_ completion: Subscribers.Completion<Error>) {
-        isSending = false
-        if let next = waitingParams {
-            waitingParams = nil
-            send(next)
-        } else if case .failure(let error) = completion {
-            // The teacher has made a newer choice elsewhere meanwhile.
-            guard retryParams != nil else { return reportGradeSavingState(.idle) }
-            lastError = error
-            reportGradeSavingState(.failure)
-            if !isOnScreen { sayOnOtherPage(notSavedLine, error) }
-        } else {
-            reportGradeSavingState(.saved)
-        }
+    private func observeSender() {
+        // A page that opens again while something is on its way shows that, and not the old value of the server.
+        if sender.hasUnsentWork { unsavedGrade = sender.unsavedGrade }
+        sender.state
+            .sink { [weak self] state in
+                guard let self else { return }
+                if state == .saved || state == .idle { unsavedGrade = nil }
+                reportGradeSavingState(state)
+            }
+            .store(in: &cancellables)
     }
 
     private func reportGradeSavingState(_ state: GradeSavingState) {
