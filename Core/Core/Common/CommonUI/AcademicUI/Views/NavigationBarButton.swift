@@ -89,6 +89,17 @@ extension AUI {
     }
 }
 
+/// It grows only as far as the title beside it. The bar has no more room.
+private struct BarText: View {
+    let title: String
+    /// Not used in the body: it draws the text again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Text(title).font(.scaledRestrictly(.regular16))
+    }
+}
+
 extension AUI.NavigationBarButton {
     /// Button with text label.
     public init(
@@ -106,7 +117,7 @@ extension AUI.NavigationBarButton {
             accessibilityId: accessibilityId,
             action: action
         ) {
-            AnyView(Text(title).font(.regular16, lineHeight: .fit))
+            AnyView(BarText(title: title))
         }
     }
 
@@ -144,7 +155,7 @@ extension AUI.NavigationBarButton {
             action: {},
             menuContent: AnyView(menuContent())
         ) {
-            AnyView(Text(title).font(.regular16, lineHeight: .fit))
+            AnyView(BarText(title: title))
         }
     }
 
