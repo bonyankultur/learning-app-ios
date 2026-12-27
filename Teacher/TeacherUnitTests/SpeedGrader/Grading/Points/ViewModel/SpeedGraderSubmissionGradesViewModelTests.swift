@@ -344,6 +344,36 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.unsavedText(inputType: .points), nil)
     }
 
+    // MARK: - Message behind the mark
+
+    func test_gradeSavingErrorMessage_shouldNameTheResultThatRetrySends() {
+        let fail = { [self] in gradeInteractorMock.answer(.failure(NSError.internalError())) }
+
+        // WHEN
+        viewModel.setPointsGrade(7)
+        fail()
+        // THEN
+        XCTAssertEqual(viewModel.gradeSavingErrorMessage, "“\(String.format(pts: 7))” could not be saved. You can retry, or try again later.")
+
+        // WHEN
+        viewModel.setPercentGrade(83)
+        fail()
+        // THEN
+        XCTAssertEqual(viewModel.gradeSavingErrorMessage.hasPrefix("“83%”"), true)
+
+        // WHEN
+        viewModel.excuseStudent()
+        fail()
+        // THEN
+        XCTAssertEqual(viewModel.gradeSavingErrorMessage.hasPrefix("“Excused”"), true)
+
+        // WHEN
+        viewModel.removeGrade()
+        fail()
+        // THEN
+        XCTAssertEqual(viewModel.gradeSavingErrorMessage.hasPrefix("“No Grade”"), true)
+    }
+
     // MARK: - After the page has closed
 
     func test_didLeave_whenTheTextWasNoNumber_shouldSayThatItIsNotSaved() {

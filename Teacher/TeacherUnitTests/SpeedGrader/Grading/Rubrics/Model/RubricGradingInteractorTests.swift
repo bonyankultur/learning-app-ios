@@ -1207,6 +1207,56 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(server.result.score, 7)
     }
 
+    func test_choice_afterANoteAndExcused_shouldWin() {
+        let server = useServer(.init(grade: "7", score: 7))
+        server.suspendReads()
+
+        // WHEN the note still waits for its read
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        excuse()
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        server.resumeReads()
+        drainMainQueue(thoroughness: 50)
+
+        // THEN
+        XCTAssertEqual(server.result.isExcused, false)
+        XCTAssertEqual(server.result.score, 9)
+        XCTAssertEqual(server.log, ["read", "matrix", "excused", "matrix"])
+    }
+
+    func test_choice_afterANoteThatWaitsForTheMatrixOfTheServer_shouldGoOutAfterExcused() {
+        let server = useServer(.init(grade: "7", score: 7))
+        server.suspendReads()
+        interactor.readInBackground()
+
+        // WHEN the note has a place in the line, but has not used it
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        excuse()
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        server.resumeReads()
+        drainMainQueue(thoroughness: 50)
+
+        // THEN
+        XCTAssertEqual(server.result.isExcused, false)
+        XCTAssertEqual(server.result.score, 9)
+    }
+
+    func test_note_whenAnotherTeacherHasSentAMatrixAfterAnError_shouldLeaveTheirResult() {
+        interactor.page = self
+        let server = useServer(.init(grade: "7", score: 7))
+        server.losesAnswerOfMatrix = true
+        server.didGetMatrix = {
+            server.matrix = ["criterion_1": .init(points: 2)]
+            server.result = .init(grade: "2", score: 2)
+        }
+
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 40)
+
+        XCTAssertEqual(server.log.contains { $0.hasPrefix("result") }, false)
+        XCTAssertEqual(server.result.score, 2)
+    }
+
     func test_note_whenTheResultCannotBeRead_shouldNotSendTheMatrix() {
         interactor.page = self
         var errorCount = 0
@@ -1261,6 +1311,10 @@ class RubricGradingInteractorTests: TeacherTestCase {
         var failsForResults = false
         var losesAnswerOfMatrix = false
         var didGetMatrix: () -> Void = {}
+        var reads: APIMock?
+
+        func suspendReads() { reads?.suspend() }
+        func resumeReads() { reads?.resume() }
 
         init(_ result: Result) {
             self.result = result
@@ -1288,6 +1342,16 @@ class RubricGradingInteractorTests: TeacherTestCase {
         }
     }
 
+    /// As the menu of the status does it.
+    private func excuse() {
+        _ = interactor.line?.run(saysError: true) { [testData, environment] in
+            GradeSubmission(courseID: testData.courseId, assignmentID: testData.assignmentId, userID: testData.userId, excused: true)
+                .fetchWithFuture(environment: environment!)
+                .mapToVoid()
+                .eraseToAnyPublisher()
+        }
+    }
+
     private func useServer(_ result: Server.Result) -> Server {
         let server = Server(result)
         // The phone knows the attempt of the answers. Else each answer would start a read.
@@ -1306,7 +1370,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
             )
         }
         let read = GetSubmission(context: .course(testData.courseId), assignmentID: testData.assignmentId, userID: testData.userId)
-        api.mock(read.request) { _ in
+        server.reads = api.mock(read.request) { _ in
             server.log.append("read")
             return server.failsForReads ? (nil, nil, NSError.internalError()) : (makeAnswer(), nil, nil)
         }
