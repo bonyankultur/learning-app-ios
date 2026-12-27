@@ -190,6 +190,8 @@ final class RollCallSession {
 
     /// The answer to a mark can be lost although the server has the mark. A list shows that it did arrive.
     func serverHas(_ attendance: Attendance?, for key: AttendanceMarkKey) {
+        // The row takes this mark and its number now, so nothing is unknown any more. A row with a newer choice does not take them.
+        if attendance != nil, rowsOnTheirWay[key] == nil { lostMarks[key] = nil }
         if let unsaved = unsavedMarks[key], unsaved.attendance == attendance { unsavedMarks[key] = nil }
     }
 

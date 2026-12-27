@@ -291,6 +291,22 @@ final class UnsentPagesTests: CoreTestCase {
         XCTAssertEqual((router.presented as? UIAlertController)?.message, "Your answer in the discussion is not sent. It is lost if you leave.")
     }
 
+    func test_askBeforeOpeningTab_whenAFormLiesOverTheTabs_shouldAlwaysAskThePerson() {
+        let form = DiscussionPageStub.make(env: environment, isForm: true)
+        let root = RootWithPageOnTop()
+        root.pageOnTop = form.page
+        window.rootViewController = root
+        var openCount = 0
+
+        // WHEN the web page does not know of anything, because only a title is written
+        form.webView.answer = false
+        UnsentPages.askBeforeOpeningTab(closing: [], env: environment) { openCount += 1 }
+
+        // THEN
+        XCTAssertEqual(openCount, 0)
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "Anything that you have not sent or saved is lost.")
+    }
+
     // MARK: - Message
 
     func test_messagePage_shouldKeepItsWork() throws {

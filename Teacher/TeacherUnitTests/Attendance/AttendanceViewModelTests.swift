@@ -651,6 +651,8 @@ final class AttendanceViewModelTests: TeacherTestCase {
     func test_choose_afterALostAnswer_shouldAlsoSendTheMarkThatWasThereBefore() {
         appear()
         mock("/statuses/91", method: "PUT", data: nil, code: 500)
+        // The new list, which would show what the server has, does not come.
+        mock(listPath(section: "14"), data: nil, code: 500)
         testee.rows[0].choose(.init(attendance: .absent))
         testee.sendWaitingMarks()
         drainMainQueue()
@@ -722,6 +724,49 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(deleteCount, 0)
         XCTAssertEqual(testee.rows[0].mark.attendance, .late)
         XCTAssertEqual(testee.rows[0].saved.id, "92")
+    }
+
+    func test_lostMark_whenAListShowsAMark_shouldBeForgotten() {
+        appear()
+        let key = AttendanceMarkKey(studentID: "2", day: "2026-10-05")
+        mock("/statuses", method: "POST", data: nil, code: 500)
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        XCTAssertEqual(session.lostMarks[key], [.init(attendance: .absent)])
+
+        // WHEN another teacher has made a mark
+        mockList(section: "14", [.make(id: "91", studentID: "1", attendance: .present), .make(id: "92", studentID: "2", attendance: .late)])
+        refresh()
+        // THEN
+        XCTAssertEqual(session.lostMarks[key], nil)
+        XCTAssertEqual(testee.rows[1].saved.id, "92")
+    }
+
+    func test_lostMark_whenAListComesWhileANewerChoiceWaits_shouldStillBeKnown() {
+        let day = testData.today
+        mockList(section: "14", [.make(id: nil, studentID: "2", sectionID: "14", date: day)])
+        appear()
+        mock("/statuses", method: "POST", data: nil, code: 500)
+        testee.rows[0].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        var deleteCount = 0
+        api.mock(withData: request("/statuses/92", method: "DELETE")) { _ in
+            deleteCount += 1
+            return (Data("{}".utf8), nil, nil)
+        }
+
+        // WHEN the row does not take the mark of the list, because the teacher has just taken it away
+        testee.rows[0].choose(.init(attendance: nil))
+        mockList(section: "14", [.make(id: "92", studentID: "2", sectionID: "14", date: day, attendance: .absent)])
+        refresh()
+        testee.sendWaitingMarks()
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(deleteCount, 1)
+        XCTAssertEqual(testee.rows[0].saved.attendance, nil)
     }
 
     // MARK: - After the page is closed

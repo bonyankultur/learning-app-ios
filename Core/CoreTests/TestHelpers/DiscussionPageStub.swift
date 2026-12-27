@@ -63,10 +63,12 @@ enum DiscussionPageStub {
         return (tabs, discussion.webView)
     }
 
-    static func make(env: AppEnvironment) -> (page: UIViewController, webView: WebView) {
+    static func make(env: AppEnvironment, isForm: Bool = false) -> (page: UIViewController, webView: WebView) {
         let viewModel = EmbeddedWebPageContainerViewModel(
             context: .group("42"),
-            webPageModel: DiscussionEditWebViewModel(discussionId: "7", isAnnouncement: false),
+            webPageModel: isForm
+                ? DiscussionEditWebViewModel(discussionId: "7", isAnnouncement: false)
+                : DiscussionDetailsWebViewModel(discussionId: "7", isAnnouncement: false),
             env: env
         )
         let page = Page(EmbeddedWebPageContainerScreen(viewModel: viewModel, isPullToRefreshEnabled: false), env: env)

@@ -28,6 +28,8 @@ public struct EmbeddedWebPageContainerScreen: View {
         .hidePeerReviewLinkInWebDiscussions
     ]
 
+    var isForReading: Bool { viewModel.isForReading }
+
     public init(
         viewModel: EmbeddedWebPageContainerViewModel,
         isPullToRefreshEnabled: Bool
