@@ -116,6 +116,8 @@ extension UIViewController {
                 UIBarButtonItem(barButtonSystemItem: barButtonSystemItem, target: self, action: #selector(dismissDoneButton))
             }
         }()
+        // As in the bars with the modal style. Not every page sets that one, and the button would then have the blue of the system.
+        button.tintColor = Brand.shared.linkColor
         button.accessibilityIdentifier = "screen.dismiss"
         addNavigationButton(button, side: side)
     }
