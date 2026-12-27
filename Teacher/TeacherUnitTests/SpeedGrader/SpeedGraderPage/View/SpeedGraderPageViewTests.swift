@@ -17,6 +17,7 @@
 //
 
 import Combine
+import Foundation
 import SwiftUI
 import TestsFoundation
 import XCTest
@@ -31,23 +32,51 @@ final class SpeedGraderPageViewTests: TeacherTestCase {
     )
     private lazy var testData = Self.testData
 
+    private var wasAutomationOn = false
+
+    override func setUp() {
+        super.setUp()
+        wasAutomationOn = setAutomation(true)
+    }
+
+    override func tearDown() {
+        _ = setAutomation(wasAutomationOn)
+        super.tearDown()
+    }
+
     /// In the drawer at its full height, a screen reader found neither the points nor the matrix.
     func test_drawer_atEachHeight_shouldGiveTheMatrixToVoiceOver() throws {
         let halfOpen = labels(drawerState: .mid)
-        // The system makes these elements only on some machines when no screen reader runs. Then this test can say nothing.
+        // The system makes these elements only for a screen reader or for automation. Without them this test can say nothing.
         try XCTSkipIf(halfOpen.isEmpty, "No elements for a screen reader")
-        XCTAssertEqual(has(testData.criterionName, in: halfOpen), true)
-        XCTAssertEqual(has(testData.studentName, in: halfOpen), true)
+        XCTAssertEqual(has(testData.criterionName, in: halfOpen), true, "\(halfOpen)")
+        XCTAssertEqual(has(testData.studentName, in: halfOpen), true, "\(halfOpen)")
+        XCTAssertEqual(has("Attempt 1", in: halfOpen), true, "\(halfOpen)")
 
         let fullyOpen = labels(drawerState: .max)
-        XCTAssertEqual(has(testData.criterionName, in: fullyOpen), true)
-        XCTAssertEqual(has("Comments", in: fullyOpen), true)
-        XCTAssertEqual(has("Close drawer", in: fullyOpen), true)
-        // The drawer covers it.
-        XCTAssertEqual(has(testData.studentName, in: fullyOpen), false)
+        XCTAssertEqual(has(testData.criterionName, in: fullyOpen), true, "\(fullyOpen)")
+        XCTAssertEqual(has("Comments", in: fullyOpen), true, "\(fullyOpen)")
+        XCTAssertEqual(has("Close drawer", in: fullyOpen), true, "\(fullyOpen)")
+        // The drawer covers them. A tool for UI tests still lists what is hidden from a screen reader, so only this test can tell.
+        XCTAssertEqual(has(testData.studentName, in: fullyOpen), false, "\(fullyOpen)")
+        XCTAssertEqual(has("Attempt 1", in: fullyOpen), false, "\(fullyOpen)")
     }
 
     // MARK: - Private helpers
+
+    /// Without a screen reader, SwiftUI makes no elements for one. This switch of the system is the one that UI tests turn on.
+    /// - returns: What it was before.
+    private func setAutomation(_ isOn: Bool) -> Bool {
+        let path = "/usr/lib/libAccessibility.dylib"
+        let simulatorRoot = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
+        guard let library = dlopen(path, RTLD_NOW) ?? dlopen(simulatorRoot + path, RTLD_NOW),
+              let getter = dlsym(library, "_AXSAutomationEnabled"),
+              let setter = dlsym(library, "_AXSSetAutomationEnabled")
+        else { return false }
+        let wasOn = unsafeBitCast(getter, to: (@convention(c) () -> Int32).self)() != 0
+        unsafeBitCast(setter, to: (@convention(c) (Int32) -> Void).self)(isOn ? 1 : 0)
+        return wasOn
+    }
 
     private func has(_ text: String, in labels: [String]) -> Bool {
         labels.contains { $0.contains(text) }
@@ -59,7 +88,7 @@ final class SpeedGraderPageViewTests: TeacherTestCase {
             in: databaseClient
         )
         let submission = Submission.make(
-            from: .make(assignment_id: "7", user: .make(id: "3", name: testData.studentName, short_name: testData.studentName), user_id: "3"),
+            from: .make(assignment_id: "7", attempt: 1, user: .make(id: "3", name: testData.studentName, short_name: testData.studentName), user_id: "3"),
             in: databaseClient
         )
         let viewModel = SpeedGraderAssembly.makePageViewModel(
