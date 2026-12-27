@@ -254,6 +254,18 @@ final class StudentFileSharerTests: CoreTestCase {
         XCTAssertEqual(router.presented is UIActivityViewController, true)
     }
 
+    // MARK: - iPad
+
+    func test_popoverCenter_whenTheIPadTurns_shouldMoveToTheNewMiddle() {
+        let popover = UIPopoverPresentationController(presentedViewController: UIViewController(), presenting: nil)
+        var view = UIView(frame: CGRect(x: 0, y: 0, width: 820, height: 1180))
+        var place = CGRect(x: 590, y: 410, width: 0, height: 0)
+
+        PopoverCenter().popoverPresentationController(popover, willRepositionPopoverTo: &place, in: &view)
+
+        XCTAssertEqual(place, CGRect(x: 410, y: 590, width: 0, height: 0))
+    }
+
     // MARK: - Private helpers
 
     private final class ClosingPage: UIViewController {
