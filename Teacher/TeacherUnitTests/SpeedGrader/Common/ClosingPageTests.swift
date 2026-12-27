@@ -60,4 +60,29 @@ final class ClosingPageTests: TeacherTestCase {
         waitUntil(5, shouldFail: true) { askedCount == 1 }
         XCTAssertEqual(page.snackBarOnScreen().visibleSnack, "some line")
     }
+
+    func test_showLineOnTopPage_whileAQuestionIsOpen_shouldWaitForTheAnswer() {
+        let page = UIViewController()
+        window.rootViewController = page
+        page.present(UIAlertController(title: "some title", message: nil, preferredStyle: .alert), animated: false)
+        XCTAssertEqual(environment.topViewController is UIAlertController, true)
+        var askedCount = 0
+
+        // WHEN the question stays longer than any animation
+        environment.showLineOnTopPage({
+            askedCount += 1
+            return "some line"
+        }, triesLeft: 1)
+        let isLater = expectation(description: "Some time has passed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { isLater.fulfill() }
+        wait(for: [isLater], timeout: 5)
+        // THEN
+        XCTAssertEqual(askedCount, 0)
+
+        // WHEN
+        page.dismiss(animated: false)
+        // THEN
+        waitUntil(5, shouldFail: true) { askedCount == 1 }
+        XCTAssertEqual(page.snackBarOnScreen().visibleSnack, "some line")
+    }
 }

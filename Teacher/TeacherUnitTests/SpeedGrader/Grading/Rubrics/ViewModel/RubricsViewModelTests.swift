@@ -98,6 +98,8 @@ class RubricsViewModelTests: TeacherTestCase {
 
         XCTAssertEqual(router.viewControllerCalls.count, 1)
         XCTAssertEqual((router.presented as? UIAlertController)?.title, "The rubric for Firstname Lastname was not saved.")
+        // The page stays, and it keeps the choice.
+        XCTAssertEqual(interactor.takeBackCount, 0)
         withExtendedLifetime(older) {}
     }
 
@@ -120,6 +122,7 @@ class RubricsViewModelTests: TeacherTestCase {
 
         XCTAssertEqual(lines, ["The rubric for a student was not saved."])
         XCTAssertEqual(router.viewControllerCalls.count, 0)
+        XCTAssertEqual(interactor.takeBackCount, 1)
         withExtendedLifetime(page) {}
     }
 
