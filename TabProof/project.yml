@@ -1,0 +1,40 @@
+---
+# Does Tab on a keyboard go from field to field in a web page of an iPad app? A tiny app with invented fields shows it with real key presses:
+# without our keys, with them, and in fields of the system.
+name: TabProof
+options:
+  bundleIdPrefix: org.example
+  deploymentTarget:
+    iOS: 27.0
+targets:
+  TabProof:
+    type: application
+    platform: iOS
+    settings:
+      SWIFT_VERSION: 5.0
+      TARGETED_DEVICE_FAMILY: 2
+    # The same file as in the app.
+    sources: [App, ../Core/Core/Features/Login/WebFormFocus.swift]
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+  TabProofTests:
+    type: bundle.ui-testing
+    platform: iOS
+    settings:
+      GENERATE_INFOPLIST_FILE: true
+      SWIFT_VERSION: 5.0
+    sources: [Tests]
+    dependencies:
+      - target: TabProof
+schemes:
+  TabProof:
+    build:
+      targets:
+        TabProof: all
+        TabProofTests: [test]
+    test:
+      targets: [TabProofTests]
