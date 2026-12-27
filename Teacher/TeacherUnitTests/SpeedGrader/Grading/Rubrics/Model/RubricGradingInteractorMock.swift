@@ -54,7 +54,11 @@ class RubricGradingInteractorMock: RubricGradingInteractor {
     func sendAgainIfNotSaved() { sendAgainCount += 1 }
 
     private(set) var takeBackCount = 0
-    func takeBackUnsaved() { takeBackCount += 1 }
+    var onTakeBack: () -> Void = {}
+    func takeBackUnsaved() {
+        takeBackCount += 1
+        onTakeBack()
+    }
 
     private(set) var readErrorCount = 0
     var onReadError: () -> Void = {}

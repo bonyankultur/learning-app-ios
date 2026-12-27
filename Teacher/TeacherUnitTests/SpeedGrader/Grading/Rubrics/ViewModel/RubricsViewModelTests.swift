@@ -165,6 +165,65 @@ class RubricsViewModelTests: TeacherTestCase {
         withExtendedLifetime(page) {}
     }
 
+    func test_showSaveError_whileSomethingIsOpenOverThePage_shouldSayALineAndTakeTheChoiceBack() throws {
+        final class CoveredPage: UIViewController {
+            var cover: UIViewController?
+            override var presentedViewController: UIViewController? { cover }
+        }
+        var lines: [String] = []
+        viewModel = RubricsViewModel(
+            assignment: .make(from: .make(rubric: [.make(id: "rubric1", points: 1)])),
+            submission: .make(),
+            interactor: interactor,
+            router: router,
+            sayOnOtherPage: { line, _ in lines.append(line) }
+        )
+        let page = CoveredPage()
+        page.cover = UIViewController()
+        viewModel.controller = WeakViewController(page)
+        interactor.onTakeBack = { [unowned self] in interactor.assessmentsSubject.send([:]) }
+        interactor.assessmentsSubject.send(["rubric1": .init(comments: "some note", points: 1)])
+
+        // WHEN
+        interactor.showSaveError.send(NSError.internalError())
+        // THEN
+        XCTAssertEqual(lines, ["The rubric for a student was not saved."])
+        XCTAssertEqual(router.viewControllerCalls.count, 0)
+        XCTAssertEqual(viewModel.criterionViewModels.first?.userPoints, nil)
+        XCTAssertEqual(viewModel.criterionViewModels.first?.typedNote, "some note")
+
+        // WHEN nothing is open any more
+        page.cover = nil
+        interactor.showSaveError.send(NSError.internalError())
+        // THEN
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(router.viewControllerCalls.count, 1)
+        withExtendedLifetime(page) {}
+    }
+
+    func test_showSaveError_whenTheSystemShowsNoQuestion_shouldSayALine() {
+        var lines: [String] = []
+        viewModel = RubricsViewModel(
+            assignment: .make(),
+            submission: .make(),
+            interactor: interactor,
+            router: router,
+            sayOnOtherPage: { line, _ in lines.append(line) }
+        )
+        // The page is on the screen, and the router of the tests shows nothing.
+        let page = UIViewController()
+        window.rootViewController = page
+        page.loadViewIfNeeded()
+        window.layoutIfNeeded()
+        viewModel.controller = WeakViewController(page)
+
+        interactor.showSaveError.send(NSError.internalError())
+
+        XCTAssertEqual(page.view.window == nil, false)
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(interactor.takeBackCount, 1)
+    }
+
     // MARK: - Combine Publisher Tests
 
     func test_isSaving_isBoundToInteractor() {
