@@ -25,11 +25,12 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
     // MARK: - Outputs
 
     let id: String
+    let key: AttendanceMarkKey
     /// What the server has.
     @Published private(set) var saved: Status
     /// What the teacher chose, until the server has answered.
     @Published private(set) var waiting: AttendanceMark?
-    @Published private(set) var hasFailed = false
+    @Published private(set) var hasFailed: Bool
 
     var name: String { saved.student?.name ?? "" }
     var avatarURL: URL? { saved.student?.avatarURL }
@@ -41,23 +42,19 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
 
     private let session: RollCallSession
     private let haptics: AttendanceHaptics
-    private let didFinishSaving: (AttendanceRowViewModel) -> Void
     /// A teacher can tap several times to reach a mark. Only the last one goes to the server.
     private let delay: TimeInterval = 1
     private(set) var timer: Timer?
     private var isSending = false
 
-    init(
-        status: Status,
-        session: RollCallSession,
-        haptics: AttendanceHaptics,
-        didFinishSaving: @escaping (AttendanceRowViewModel) -> Void
-    ) {
-        self.id = status.studentID.value
+    init(status: Status, key: AttendanceMarkKey, session: RollCallSession, haptics: AttendanceHaptics) {
+        self.id = key.studentID
+        self.key = key
         self.saved = status
         self.session = session
         self.haptics = haptics
-        self.didFinishSaving = didFinishSaving
+        // The mark can have failed after the teacher left the page, and nobody has said it yet.
+        self.hasFailed = session.hasUnsavedMark(key)
     }
 
     // MARK: - Inputs
@@ -75,6 +72,7 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
         let isNew = mark != self.mark
         hasFailed = false
         waiting = mark
+        session.rowWillSend(self)
         if isNew { haptics.markDidChange(to: mark) }
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [self] _ in
@@ -88,7 +86,7 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
         guard let mark = waiting, !isSending else { return }
         guard mark.attendance != saved.attendance else {
             waiting = nil
-            return didFinishSaving(self)
+            return session.rowDidFinish(self)
         }
 
         isSending = true
@@ -107,24 +105,28 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
                     return sendWaitingMark()
                 }
             case .failure:
+                let unsaved = waiting ?? mark
                 timer?.invalidate()
                 timer = nil
                 waiting = nil
                 hasFailed = true
                 session.report(.attendanceMark)
+                return session.rowDidFinish(self, unsaved: unsaved)
             }
-            didFinishSaving(self)
+            session.rowDidFinish(self)
         }
     }
 
     /// The teacher asked for a new list and sees what the server has.
     func forgetFailure() {
         hasFailed = false
+        session.forgetUnsavedMark(key)
     }
 
     /// Takes a newer answer of the server, but not over a mark that is on its way.
     func update(_ status: Status) {
         guard !isBusy else { return }
         saved = status
+        hasFailed = session.hasUnsavedMark(key)
     }
 }

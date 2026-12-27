@@ -16,8 +16,16 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import Core
 import Foundation
+
+/// There is one mark for each student of a class and day, whatever group the teacher looks at.
+struct AttendanceMarkKey: Hashable {
+    let studentID: String
+    /// As the server writes it, for example 2026-10-05.
+    let day: String
+}
 
 enum RollCallError: Error, Equatable {
     /// The teacher has no right to mark this group. Asking again does not help.
@@ -91,6 +99,46 @@ final class RollCallSession {
         guard case .closed = state, knownGroups == nil else { return }
         baseURL = toolURL.flatMap(Self.serverAddress)
         fetchGroups { _ in }
+    }
+
+    // MARK: - Marks on their way
+
+    /// The rows whose mark is not on the server yet. They stand here and not on the page, because the teacher can go to another group or day,
+    /// or close the page and open it again, before a mark has arrived. The next list must know it all the same.
+    private var rowsOnTheirWay: [AttendanceMarkKey: AttendanceRowViewModel] = [:]
+    /// The marks that did not arrive, until the teacher tries again. They are never sent from here. The next list says "not saved" with them.
+    private var unsavedMarks: [AttendanceMarkKey: AttendanceMark] = [:]
+    /// Each open page hears of each mark that has arrived or failed.
+    let finishedRows = PassthroughSubject<AttendanceRowViewModel, Never>()
+
+    func rowOnItsWay(_ key: AttendanceMarkKey) -> AttendanceRowViewModel? { rowsOnTheirWay[key] }
+
+    func rowsOnTheirWay(onDay day: String) -> [AttendanceRowViewModel] {
+        rowsOnTheirWay.filter { $0.key.day == day }.map(\.value)
+    }
+
+    func rowWillSend(_ row: AttendanceRowViewModel) {
+        rowsOnTheirWay[row.key] = row
+        unsavedMarks[row.key] = nil
+    }
+
+    /// - parameter unsaved: The mark that the teacher wanted, if it did not arrive.
+    func rowDidFinish(_ row: AttendanceRowViewModel, unsaved: AttendanceMark? = nil) {
+        // The teacher can have chosen another mark in the meantime, and that one is still to be sent.
+        if !row.isBusy { rowsOnTheirWay[row.key] = nil }
+        if let unsaved { unsavedMarks[row.key] = unsaved }
+        finishedRows.send(row)
+    }
+
+    func hasUnsavedMark(_ key: AttendanceMarkKey) -> Bool { unsavedMarks[key] != nil }
+
+    func forgetUnsavedMark(_ key: AttendanceMarkKey) {
+        unsavedMarks[key] = nil
+    }
+
+    /// The answer to a mark can be lost although the server has the mark. A list shows that it did arrive.
+    func serverHas(_ attendance: Attendance?, for key: AttendanceMarkKey) {
+        if let unsaved = unsavedMarks[key], unsaved.attendance == attendance { unsavedMarks[key] = nil }
     }
 
     // MARK: - Requests

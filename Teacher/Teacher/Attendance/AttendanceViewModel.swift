@@ -88,6 +88,10 @@ final class AttendanceViewModel: ObservableObject {
     private var loadCount = 0
     private var hasStarted = false
     private var isRestOnItsWay = false
+    /// Goes up with each new list, so that the answer for an old one is known.
+    private var listCount = 0
+    private var subscriptions = Set<AnyCancellable>()
+    private var day: String { Status.dateFormatter.string(from: date) }
 
     private lazy var course = session.env.subscribe(GetCourse(courseID: session.context.id)) { [weak self] in
         self?.update()
@@ -101,13 +105,21 @@ final class AttendanceViewModel: ObservableObject {
         self.session = session
         self.haptics = haptics
         self.isOffline = isOffline
+        session.finishedRows
+            .sink { [weak self] in self?.rowDidFinishSaving($0) }
+            .store(in: &subscriptions)
     }
 
     // MARK: - Inputs
 
     func viewDidAppear() {
         haptics.prepare()
-        guard !hasStarted else { return didBecomeActive() }
+        guard !hasStarted else {
+            didBecomeActive()
+            // Two fast taps can open the page two times. Then the marks of the upper one are not in this list yet.
+            if state == .data, !isMarkingRest { fetchTrueMarks() }
+            return
+        }
         hasStarted = true
         // The name is known from the page before, so it does not wait for an answer.
         update()
@@ -121,12 +133,13 @@ final class AttendanceViewModel: ObservableObject {
     }
 
     func select(_ group: AttendanceGroup) {
-        guard group != self.group else { return }
+        // The buttons are off then, but a menu or the calendar can be open already.
+        guard !isMarkingRest, group != self.group else { return }
         show(group: group, date: date)
     }
 
     func select(_ date: Date) {
-        guard !Calendar.current.isDate(date, inSameDayAs: self.date) else { return }
+        guard !isMarkingRest, !Calendar.current.isDate(date, inSameDayAs: self.date) else { return }
         followsToday = Calendar.current.isDate(date, inSameDayAs: Clock.now)
         show(group: group, date: date)
     }
@@ -157,8 +170,8 @@ final class AttendanceViewModel: ObservableObject {
         guard !isMarkingRest else { return }
         isMarkingRest = true
         problem = nil
-        // The server must know the waiting marks first. Without them it takes these students for the rest.
-        sendWaitingMarks()
+        // The server must know the waiting marks first, also those of an earlier list. Without them it takes these students for the rest.
+        session.rowsOnTheirWay(onDay: day).forEach { $0.sendWaitingMark() }
         markRestWhenAllAreSaved()
     }
 
@@ -197,6 +210,10 @@ final class AttendanceViewModel: ObservableObject {
 
     private func show(group: AttendanceGroup?, date: Date) {
         sendWaitingMarks()
+        // The group can be gone while its rest is marked. The answer must not come into the new list, and the page must not wait for it.
+        listCount += 1
+        isMarkingRest = false
+        isRestOnItsWay = false
         self.group = group
         self.date = date
         if group != nil { load() }
@@ -237,11 +254,13 @@ final class AttendanceViewModel: ObservableObject {
         session.report(error == .refused ? .attendanceRight : .attendanceList)
     }
 
-    /// Keeps the order of the server, and the rows that have a mark on its way.
+    /// Keeps the order of the server, and the rows that have a mark on its way, also if that mark is from an earlier list.
     private func apply(_ statuses: [Status]) {
         rows = statuses.map { status in
-            guard let row = rows.first(where: { $0.id == status.studentID.value }) else {
-                return AttendanceRowViewModel(status: status, session: session, haptics: haptics) { [weak self] in self?.rowDidFinishSaving($0) }
+            let key = AttendanceMarkKey(studentID: status.studentID.value, day: day)
+            session.serverHas(status.attendance, for: key)
+            guard let row = session.rowOnItsWay(key) ?? rows.first(where: { $0.key == key }) else {
+                return AttendanceRowViewModel(status: status, key: key, session: session, haptics: haptics)
             }
             row.update(status)
             return row
@@ -258,6 +277,8 @@ final class AttendanceViewModel: ObservableObject {
             if row.hasFailed {
                 snackBarViewModel.showSnack(String(localized: "The mark for \(row.name) was not saved.", bundle: .teacher))
             }
+            readAgain(after: row)
+            if isMarkingRest { markRestWhenAllAreSaved() }
             return
         }
         // The rows are their own objects, so the counts do not change without this.
@@ -275,6 +296,16 @@ final class AttendanceViewModel: ObservableObject {
         }
     }
 
+    /// The mark is from an earlier list or from another page of the same class. The list here can be older than the mark.
+    private func readAgain(after row: AttendanceRowViewModel) {
+        guard row.key.day == day else { return }
+        if state == .loading {
+            fetchRows { [weak self] in self?.apply($0) }
+        } else if rows.contains(where: { $0.key == row.key }) {
+            fetchTrueMarks()
+        }
+    }
+
     /// An answer can be lost although the server has the mark. A new list shows what is true.
     private func fetchTrueMarks() {
         fetchRows { [weak self] result in
@@ -284,9 +315,10 @@ final class AttendanceViewModel: ObservableObject {
     }
 
     private func markRestWhenAllAreSaved() {
-        guard isMarkingRest, !isRestOnItsWay, !rows.contains(where: { $0.isBusy }), let group else { return }
-        // A student who was marked absent must not become present because the mark did not arrive.
-        guard !rows.contains(where: { $0.hasFailed && !$0.isMarked }) else {
+        guard isMarkingRest, !isRestOnItsWay, session.rowsOnTheirWay(onDay: day).isEmpty, let group else { return }
+        // A student who was marked absent must not become present because the mark did not arrive. The server marks only the students of this
+        // group, so a mark that failed in another group does not count here.
+        guard !rows.contains(where: { session.hasUnsavedMark($0.key) && !$0.isMarked }) else {
             isMarkingRest = false
             problem = .unsavedMarks
             return
@@ -294,8 +326,13 @@ final class AttendanceViewModel: ObservableObject {
 
         loadCount += 1
         isRestOnItsWay = true
+        let list = listCount
         session.markRestAsPresent(section: group.id, date: date) { [weak self] result in
             guard let self else { return }
+            guard listCount == list else {
+                if case .failure = result { snackBarViewModel.showSnack(String(localized: "Could not save. Try again.", bundle: .teacher)) }
+                return
+            }
             isRestOnItsWay = false
             isMarkingRest = false
             guard case .success(let statuses) = result else {
