@@ -138,7 +138,14 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
                 navButtonView = trailingView
             }
 
-            popoverController.sourceView = navButtonView
+            if let navButtonView {
+                popoverController.sourceView = navButtonView
+            } else if let page = controller.value.view {
+                // A button of a SwiftUI toolbar has no view of its own. Without a place to point at, the app ends on an iPad.
+                popoverController.sourceView = page
+                popoverController.sourceRect = CGRect(x: page.bounds.midX, y: page.bounds.midY, width: 0, height: 0)
+                popoverController.permittedArrowDirections = []
+            }
         }
 
         env.router.show(

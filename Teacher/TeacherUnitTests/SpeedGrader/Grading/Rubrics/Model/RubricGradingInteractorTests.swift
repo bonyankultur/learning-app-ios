@@ -1255,6 +1255,9 @@ class RubricGradingInteractorTests: TeacherTestCase {
 
         XCTAssertEqual(server.log.contains { $0.hasPrefix("result") }, false)
         XCTAssertEqual(server.result.score, 2)
+        // The mark offers the old one.
+        XCTAssertEqual(interactor.line?.state.value, .failure)
+        XCTAssertEqual(interactor.line?.unsavedGrade, .init(excused: nil, grade: "7.0"))
     }
 
     func test_note_whenTheResultCannotBeRead_shouldNotSendTheMatrix() {
