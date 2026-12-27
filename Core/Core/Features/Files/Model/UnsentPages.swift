@@ -117,7 +117,7 @@ public enum UnsentPages {
         let account = env.sessionOnScreen
         let onTop = pages(env: env)
         let inTabs = tabPages ?? [env.window?.rootViewController].compactMap { $0 }
-        addDiscussions(to: loss(of: onTop.filter { !isDiscussion($0) }), in: inTabs + onTop, env: env) { loss in
+        addDiscussions(to: loss(of: onTop.filter { !isDiscussionToRead($0) }), in: inTabs + onTop, env: env) { loss in
             isAskingBeforeChange = false
             guard env.sessionOnScreen == account else { return }
             guard loss != .nothing, let page = env.topViewController else { return open() }
@@ -145,6 +145,11 @@ public enum UnsentPages {
     /// The app shows only discussions and announcements with this screen.
     private static func isDiscussion(_ page: UIViewController) -> Bool {
         page is CoreHostingController<EmbeddedWebPageContainerScreen>
+    }
+
+    /// A form can hold a title, and the web page does not count that as something written. So a form over the tabs stays unknown.
+    private static func isDiscussionToRead(_ page: UIViewController) -> Bool {
+        (page as? CoreHostingController<EmbeddedWebPageContainerScreen>)?.rootView.content.isForReading == true
     }
 
     /// Call it before the pages close for another user, while the account of this one is still open.

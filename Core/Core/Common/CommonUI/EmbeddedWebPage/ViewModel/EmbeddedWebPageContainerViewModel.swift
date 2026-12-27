@@ -36,6 +36,9 @@ public class EmbeddedWebPageContainerViewModel: ObservableObject {
         return result
     }
 
+    /// False for the forms of a new or changed discussion or announcement.
+    var isForReading: Bool { webPageModel is DiscussionDetailsWebViewModel }
+
     // MARK: - Inputs
 
     /// The view controller presenting the view.
