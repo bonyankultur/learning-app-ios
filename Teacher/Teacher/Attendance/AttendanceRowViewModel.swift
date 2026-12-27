@@ -46,6 +46,8 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
     private let delay: TimeInterval = 1
     private(set) var timer: Timer?
     private var isSending = false
+    /// The server can have a mark although its answer was lost. So after a failure `saved` is no reason to leave out the next choice.
+    private var mustSend: Bool
 
     init(status: Status, key: AttendanceMarkKey, session: RollCallSession, haptics: AttendanceHaptics) {
         self.id = key.studentID
@@ -55,6 +57,7 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
         self.haptics = haptics
         // The mark can have failed after the teacher left the page, and nobody has said it yet.
         self.hasFailed = session.hasUnsavedMark(key)
+        self.mustSend = session.hasUnsavedMark(key)
     }
 
     // MARK: - Inputs
@@ -84,7 +87,7 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
         timer?.invalidate()
         timer = nil
         guard let mark = waiting, !isSending else { return }
-        guard mark.attendance != saved.attendance else {
+        guard mustSend || mark.attendance != saved.attendance else {
             waiting = nil
             return session.rowDidFinish(self)
         }
@@ -96,6 +99,7 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
             isSending = false
             switch result {
             case .success(let answer):
+                mustSend = false
                 saved.id = answer.id
                 saved.attendance = answer.attendance
                 if waiting == mark {
@@ -110,17 +114,12 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
                 timer = nil
                 waiting = nil
                 hasFailed = true
+                mustSend = true
                 session.report(.attendanceMark)
                 return session.rowDidFinish(self, unsaved: unsaved)
             }
             session.rowDidFinish(self)
         }
-    }
-
-    /// The teacher asked for a new list and sees what the server has.
-    func forgetFailure() {
-        hasFailed = false
-        session.forgetUnsavedMark(key)
     }
 
     /// Takes a newer answer of the server, but not over a mark that is on its way.

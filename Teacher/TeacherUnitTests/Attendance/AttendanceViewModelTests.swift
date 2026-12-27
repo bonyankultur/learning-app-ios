@@ -35,6 +35,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
     private var session: RollCallSession!
     private var receiver: TelemetryReceiverMock!
     private var haptics: AttendanceHapticsMock!
+    private var linesOnOtherPages: [String] = []
 
     override func setUp() {
         super.setUp()
@@ -45,6 +46,8 @@ final class AttendanceViewModelTests: TeacherTestCase {
         session = .init(context: .course("42"), toolID: "7", env: environment)
         session.baseURL = .make("https://some.domain.com")
         session.finishOpening(.success(API()))
+        linesOnOtherPages = []
+        session.showOnOtherPage = { [weak self] in self?.linesOnOtherPages.append($0) }
         haptics = .init()
         testee = .init(session: session, haptics: haptics)
 
@@ -52,10 +55,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
             .init(end_at: nil, id: "14", name: "group 2", start_at: nil)
         ]))
         mock("/courses/42/sections", data: Data("[{\"id\": \"13\", \"name\": \"group 1\"}, {\"id\": \"14\", \"name\": \"group 2\"}]".utf8))
-        mockList(section: "14", [
-            .make(id: "91", studentID: "1", student: .make(name: "name 1"), attendance: .present),
-            .make(id: nil, studentID: "2", student: .make(name: "name 2"))
-        ])
+        mockList(section: "14", listWithOneMark)
     }
 
     override func tearDown() {
@@ -573,6 +573,241 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.rows.map(\.saved.attendance), [.present, .absent])
     }
 
+    // MARK: - After a mark that was not saved
+
+    func test_refresh_whenAMarkWasNotSaved_shouldStillKeepTheRestFromRunning() {
+        appear()
+        mock("/statuses", method: "POST", data: nil, code: 500)
+        var didMarkRest = false
+        mockRest { didMarkRest = true }
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+
+        // WHEN
+        refresh()
+        // THEN
+        XCTAssertEqual(testee.rows[1].hasFailed, true)
+
+        // WHEN
+        testee.markRestAsPresent()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(didMarkRest, false)
+        XCTAssertEqual(testee.problem, .unsavedMarks)
+
+        // WHEN the list is asked again
+        refresh()
+        // THEN
+        XCTAssertEqual(testee.problem, .unsavedMarks)
+
+        // WHEN it shows that the mark did arrive
+        mockListWithBothMarks()
+        refresh()
+        // THEN
+        XCTAssertEqual(testee.rows[1].hasFailed, false)
+        XCTAssertEqual(testee.problem, nil)
+    }
+
+    func test_refresh_whenAMarkFailsInTheMeantime_shouldStillKeepTheRestFromRunning() {
+        appear()
+        var didMarkRest = false
+        mockRest { didMarkRest = true }
+        let mark = mock("/statuses", method: "POST", data: nil, code: 500)
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        let list = mockList(section: "14", listWithOneMark)
+        list.suspend()
+        testee.refresh {}
+        testee.markRestAsPresent()
+
+        // WHEN the mark fails first, and the list comes then
+        mark.resume()
+        drainMainQueue()
+        list.resume()
+        drainMainQueue()
+        testee.markRestAsPresent()
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(testee.rows[1].hasFailed, true)
+        XCTAssertEqual(testee.problem, .unsavedMarks)
+        XCTAssertEqual(didMarkRest, false)
+    }
+
+    func test_refresh_whenTheRestWasNotSaved_shouldTakeTheLineAway() {
+        appear()
+        mock("/statuses/mark_rest", method: "POST", data: nil, code: 500)
+        testee.markRestAsPresent()
+        drainMainQueue()
+        XCTAssertEqual(testee.problem, .restNotSaved)
+
+        refresh()
+
+        XCTAssertEqual(testee.problem, nil)
+    }
+
+    func test_choose_afterALostAnswer_shouldAlsoSendTheMarkThatWasThereBefore() {
+        appear()
+        mock("/statuses/91", method: "PUT", data: nil, code: 500)
+        testee.rows[0].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        var sendCount = 0
+        let mark = encoded(Status.make(id: "91", studentID: "1", attendance: .present))
+        api.mock(withData: request("/statuses/91", method: "PUT")) { _ in
+            sendCount += 1
+            return (mark, nil, nil)
+        }
+
+        // WHEN
+        testee.rows[0].choose(.init(attendance: .present))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(sendCount, 1)
+
+        // WHEN the server has answered, and the same mark is chosen again
+        testee.rows[0].choose(.init(attendance: .present))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(sendCount, 1)
+    }
+
+    func test_choose_afterALostAnswer_shouldTakeAwayTheMarkThatNobodyKnows() {
+        let day = testData.today
+        mockList(section: "14", [.make(id: nil, studentID: "2", sectionID: "14", date: day)])
+        appear()
+        mock("/statuses", method: "POST", data: nil, code: 500)
+        testee.rows[0].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        mockList(section: "14", [.make(id: "92", studentID: "2", sectionID: "14", date: day, attendance: .absent)])
+        var deleteCount = 0
+        api.mock(withData: request("/statuses/92", method: "DELETE")) { _ in
+            deleteCount += 1
+            return (Data("{}".utf8), nil, nil)
+        }
+
+        testee.rows[0].choose(.init(attendance: nil))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+
+        XCTAssertEqual(deleteCount, 1)
+        XCTAssertEqual(testee.rows[0].saved.attendance, nil)
+        XCTAssertEqual(testee.rows[0].hasFailed, false)
+    }
+
+    // MARK: - After the page is closed
+
+    func test_markRestAsPresent_whenThePageIsClosed_shouldGoOnToTheEnd() {
+        appear()
+        var calls: [String] = []
+        let mark = mockAbsentMark { calls.append("mark") }
+        mockRest { calls.append("rest") }
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.markRestAsPresent()
+
+        // WHEN
+        testee.viewDidDisappear()
+        testee = nil
+        // THEN a teacher who opens the class again sees the page that is at work
+        XCTAssertEqual(AttendanceViewModel.page(of: session).isMarkingRest, true)
+
+        // WHEN
+        mark.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(calls, ["mark", "rest"])
+        XCTAssertEqual(linesOnOtherPages, [])
+        XCTAssertEqual(session.pagesAtWork.count, 0)
+        XCTAssertEqual(AttendanceViewModel.page(of: session).isMarkingRest, false)
+    }
+
+    func test_markRestAsPresent_whenItFailsAfterThePageIsClosed_shouldSayItWhereTheTeacherIs() {
+        appear()
+        let rest = mock("/statuses/mark_rest", method: "POST", data: nil, code: 500)
+        rest.suspend()
+        testee.markRestAsPresent()
+        drainMainQueue()
+
+        testee.viewDidDisappear()
+        testee = nil
+        rest.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(linesOnOtherPages, ["Could not save. Try again."])
+        XCTAssertEqual(session.pagesAtWork.count, 0)
+        XCTAssertEqual(haptics.calls, [])
+    }
+
+    func test_mark_whenItFailsAfterThePageIsClosed_shouldSayItWhereTheTeacherIs() {
+        appear()
+        var didMarkRest = false
+        mockRest { didMarkRest = true }
+        let mark = mock("/statuses", method: "POST", data: nil, code: 500)
+        mark.suspend()
+
+        // WHEN only the mark is on its way
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.viewDidDisappear()
+        testee = nil
+        mark.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(linesOnOtherPages, ["The mark for name 2 was not saved."])
+
+        // WHEN the rest waits for it
+        linesOnOtherPages = []
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.markRestAsPresent()
+        testee.viewDidDisappear()
+        testee = nil
+        mark.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(linesOnOtherPages, ["The mark for name 2 was not saved.", "Some marks were not saved. Tap them again."])
+        XCTAssertEqual(didMarkRest, false)
+        XCTAssertEqual(session.pagesAtWork.count, 0)
+    }
+
+    func test_mark_whenItFailsWhileThePageIsOpen_shouldBeSaidOnThatPage() {
+        appear()
+        let mark = mock("/statuses", method: "POST", data: nil, code: 500)
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        mockList(section: "13", [])
+        testee.select(testee.groups[0])
+        mark.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(testee.snackBarViewModel.visibleSnack, "The mark for name 2 was not saved.")
+        XCTAssertEqual(linesOnOtherPages, [])
+    }
+
+    func test_mark_whenItFailsAfterAnotherPersonCame_shouldNotTellThemTheName() {
+        appear()
+        let mark = mock("/statuses", method: "POST", data: nil, code: 500)
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.viewDidDisappear()
+        testee = nil
+
+        environment.currentSession = .make(userID: "some other id")
+        mark.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(session.hasUnsavedMark(.init(studentID: "2", day: "2026-10-05")), true)
+        XCTAssertEqual(linesOnOtherPages, [])
+    }
+
+    /// It was so before the session knew the marks on their way. The test keeps it: a change of person does not stop a mark.
     func test_mark_whenAnotherPersonComesInTheMeantime_shouldStillArrive() {
         appear()
         var didArrive = false
@@ -591,7 +826,148 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(session.rowsOnTheirWay(onDay: "2026-10-05").count, 0)
     }
 
+    // MARK: - Two pages of one class
+
+    func test_viewDidAppear_whenTheUpperPageHasAMarkOnItsWay_shouldShowItAtOnce() {
+        appear()
+        let lower: AttendanceViewModel = testee
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        let mark = mockAbsentMark {}
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.viewDidDisappear()
+        let list = mockList(section: "14", listWithOneMark)
+        list.suspend()
+
+        // WHEN
+        lower.viewDidAppear()
+        // THEN
+        XCTAssertEqual(lower.rows.map(\.mark.attendance), [.present, .absent])
+        XCTAssertEqual(lower.rows[1] === testee.rows[1], true)
+
+        mockListWithBothMarks()
+        mark.resume()
+        list.resume()
+        drainMainQueue()
+        XCTAssertEqual(lower.rows.map(\.saved.attendance), [.present, .absent])
+    }
+
+    func test_mark_whenItArrivesFromAnotherPage_shouldComeIntoTheListHere() {
+        appear()
+        let lower: AttendanceViewModel = testee
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        mockAbsentMark {}
+        mockListWithBothMarks()
+
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+
+        XCTAssertEqual(lower.rows.map(\.saved.attendance), [.present, .absent])
+    }
+
+    func test_markRestAsPresent_whenAnotherPageIsOnTheScreen_shouldComeIntoTheListThere() {
+        appear()
+        let lower: AttendanceViewModel = testee
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        let rest = mockRest {}
+        rest.suspend()
+        testee.markRestAsPresent()
+        drainMainQueue()
+        testee.viewDidDisappear()
+        lower.viewDidAppear()
+        drainMainQueue()
+        XCTAssertEqual(lower.rows.map(\.saved.attendance), [.present, nil])
+
+        mockListWithBothMarks()
+        rest.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(lower.rows.map(\.saved.attendance), [.present, .absent])
+    }
+
+    func test_list_whenAMarkIsSavedWhileItIsRead_shouldBeReadAgain() {
+        appear()
+        mock("/statuses/91", method: "PUT", data: encoded(Status.make(id: "91", studentID: "1", attendance: .late)))
+        let oldList = mockList(section: "14", listWithOneMark)
+        oldList.suspend()
+        testee.viewDidAppear()
+
+        // WHEN the server also has a mark of another phone
+        mockList(section: "14", [.make(id: "91", studentID: "1", attendance: .late), .make(id: "92", studentID: "2", attendance: .absent)])
+        testee.rows[0].choose(.init(attendance: .late))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        oldList.resume()
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(testee.rows.map(\.saved.attendance), [.late, .absent])
+    }
+
     // MARK: - The rest, and another day or group
+
+    func test_selectDate_whenAMarkIsOnItsWay_shouldShowItAgainOnTheFirstDay() {
+        appear()
+        var calls: [String] = []
+        let mark = mockAbsentMark { calls.append("mark") }
+        mockRest { calls.append("rest") }
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        mockList(section: "14", day: "2026-10-04", [.make(id: "95", studentID: "2", attendance: .late)])
+
+        // WHEN
+        testee.select(testData.yesterday)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.late])
+
+        // WHEN
+        testee.select(testData.today)
+        drainMainQueue()
+        testee.markRestAsPresent()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.present, .absent])
+        XCTAssertEqual(calls, [])
+
+        // WHEN
+        mark.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(calls, ["mark", "rest"])
+        XCTAssertEqual(testee.rows.map(\.saved.attendance), [.present, .absent])
+    }
+
+    func test_markRestAsPresent_whenAllGroupsAreGoneInTheMeantime_shouldNotKeepThePageBusy() {
+        appear()
+        let groups = mock("/courses/42/sections", data: Data("[]".utf8))
+        groups.suspend()
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        let rest = mockRest {}
+        rest.suspend()
+        testee.markRestAsPresent()
+        drainMainQueue()
+
+        // WHEN
+        groups.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state, .refused)
+        XCTAssertEqual(testee.isMarkingRest, false)
+
+        // WHEN
+        rest.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state, .refused)
+        XCTAssertEqual(testee.rows.count, 0)
+        XCTAssertEqual(session.pagesAtWork.count, 0)
+    }
 
     func test_select_whenTheRestIsOnItsWay_shouldKeepTheDayAndTheGroup() {
         appear()
@@ -670,6 +1046,27 @@ final class AttendanceViewModelTests: TeacherTestCase {
             didRun()
             return (list, nil, nil)
         }
+    }
+
+    private var listWithOneMark: [Status] {
+        [
+            .make(id: "91", studentID: "1", student: .make(name: "name 1"), attendance: .present),
+            .make(id: nil, studentID: "2", student: .make(name: "name 2"))
+        ]
+    }
+
+    private func mockListWithBothMarks() {
+        mockList(section: "14", [
+            .make(id: "91", studentID: "1", student: .make(name: "name 1"), attendance: .present),
+            .make(id: "92", studentID: "2", student: .make(name: "name 2"), attendance: .absent)
+        ])
+    }
+
+    private func refresh() {
+        let completed = expectation(description: "completed")
+        testee.refresh { completed.fulfill() }
+        wait(for: [completed], timeout: 1)
+        drainMainQueue()
     }
 
     private func goToTheOtherGroupAndBack() {

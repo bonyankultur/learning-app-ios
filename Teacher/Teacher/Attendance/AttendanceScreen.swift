@@ -31,7 +31,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     let screenViewTrackingParameters: ScreenViewTrackingParameters
 
     init(context: Context, toolID: String) {
-        _viewModel = StateObject(wrappedValue: AttendanceViewModel(session: .kept(context: context, toolID: toolID)))
+        _viewModel = StateObject(wrappedValue: AttendanceViewModel.page(of: .kept(context: context, toolID: toolID)))
         screenViewTrackingParameters = ScreenViewTrackingParameters(eventName: "/\(context.pathComponent)/attendance")
     }
 
@@ -55,7 +55,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
                 if horizontalSizeClass == .compact { env.tabBar(isVisible: false) }
             }
             .onDisappear {
-                viewModel.sendWaitingMarks()
+                viewModel.viewDidDisappear()
                 env.tabBar(isVisible: true)
             }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
@@ -152,14 +152,10 @@ struct AttendanceScreen: View, ScreenViewTrackable {
 
     @ViewBuilder
     private var bottomText: some View {
-        switch viewModel.problem {
-        case .unsavedMarks:
-            Text("Some marks were not saved. Tap them again.", bundle: .teacher)
+        if let problem = viewModel.problem {
+            Text(problem.line)
                 .foregroundStyle(Color.textDanger)
-        case .restNotSaved:
-            Text("Could not save. Try again.", bundle: .teacher)
-                .foregroundStyle(Color.textDanger)
-        case nil:
+        } else {
             Text("\(viewModel.markedCount) of \(viewModel.rows.count) marked", bundle: .teacher)
                 .foregroundStyle(Color.textDark)
         }
