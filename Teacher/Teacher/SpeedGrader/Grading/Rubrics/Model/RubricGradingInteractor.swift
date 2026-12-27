@@ -53,7 +53,11 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     /// The choices of one teacher must not go out with the login of the next one.
     private let personID: String?
+    /// Choices that wait for the answer to an upload or to a read.
     private var assessmentsChangedDuringUpload = false
+    /// The matrix that the server had when we last heard of it. What differs from it is a choice of this teacher that is not saved.
+    private var knownAssessments: APIRubricAssessmentMap = [:]
+    private var isShowingWithoutUpload = false
     private var subscriptions = Set<AnyCancellable>()
     private let assignment: Assignment
     private let submission: Submission
@@ -74,6 +78,18 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         "matrix/\(assignment.id)/\(submission.userID)"
     }
 
+    private var keptName: String { Self.keptName(assignment: assignment, submission: submission) }
+    private var isSamePerson: Bool { env.currentSession?.uniqueID == personID }
+    /// False when the person has changed since the upload began, also if the same one is back: the environment then forgets all that it kept.
+    private var isKept: Bool { env.root.keptForPerson[keptName] as? RubricGradingInteractorLive === self }
+
+    /// The phone can have an older matrix than the server. A choice sends the whole matrix, so it must not go out before a read. The
+    /// environment keeps this, because a page that opens again can have a new sender.
+    private var mustReadServer: Bool {
+        get { env.root.keptForPerson[keptName + "/read"] != nil }
+        set { env.root.keptForPerson[keptName + "/read"] = newValue ? true : nil }
+    }
+
     init(
         assignment: Assignment,
         submission: Submission,
@@ -91,6 +107,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         calculateRubricScoreAvailability(onChangeOf: assessmentsSubject, useRubricForGrading: assignment.useRubricForGrading)
 
         let loadedAssessments = (submission.rubricAssessments ?? [:]).mapValues { $0.apiEntity }
+        knownAssessments = loadedAssessments
         assessmentsSubject.send(loadedAssessments)
     }
 
@@ -182,6 +199,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     private func rubricAssessmentDidChange() {
+        if isShowingWithoutUpload { return }
         if isSaving.value {
             assessmentsChangedDuringUpload = true
         } else {
@@ -191,13 +209,18 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     private func uploadRubricAssessments() {
         let sent = assessmentsSubject.value
-        if sent.isEmpty || env.currentSession?.uniqueID != personID {
+        if sent.isEmpty || !isSamePerson {
             didFinish()
             return
         }
 
-        env.root.keptForPerson[Self.keptName(assignment: assignment, submission: submission)] = self
+        env.root.keptForPerson[keptName] = self
         isSaving.send(true)
+        if mustReadServer {
+            assessmentsChangedDuringUpload = true
+            readServer()
+            return
+        }
 
         GradeSubmission(
             courseID: assignment.courseID,
@@ -205,40 +228,112 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             userID: submission.userID,
             rubricAssessment: sent
         // Strong: the next choices wait for this answer, and the teacher can close the page before it comes.
-        ).fetch(environment: env) { [self] _, _, error in performUIUpdate { [self] in
-            if error == nil { notesDidArrive(sent) }
-            handleUploadFinished(error: error)
+        ).fetch(environment: env) { [self] response, _, error in performUIUpdate { [self] in
+            if error == nil {
+                knownAssessments = sent
+                notesDidArrive(sent)
+            }
+            handleUploadFinished(response: response, error: error)
         } }
     }
 
+    /// Gets the matrix of the student again, and sends the choices that wait.
+    private func readServer() {
+        GetSubmission(
+            context: .course(assignment.courseID),
+            assignmentID: assignment.id,
+            userID: submission.userID
+        ).fetch(environment: env, force: true) { [self] response, _, error in performUIUpdate { [self] in
+            guard isKept else { return end(error: nil) }
+            if error == nil {
+                mustReadServer = false
+                if let assessments = response?.rubric_assessment { serverHas(assessments) }
+            }
+            guard assessmentsChangedDuringUpload else { return didFinish() }
+            assessmentsChangedDuringUpload = false
+            if let error {
+                didFinish()
+                say(error)
+            } else {
+                uploadRubricAssessments()
+            }
+        } }
+    }
+
+    /// What the teacher has chosen and what is not saved stays on the page, over the matrix of the server. Points and note count each for
+    /// itself: the server replaces the whole matrix, so an old note beside new points would take away the newer note.
+    private func serverHas(_ assessments: APIRubricAssessmentMap) {
+        var merged = assessments
+        for (criterionID, mine) in assessmentsSubject.value {
+            let known = knownAssessments[criterionID]
+            guard mine != known else { continue }
+            let server = assessments[criterionID]
+            let isMyRating = mine.points != known?.points || mine.rating_id != known?.rating_id
+            let rating = isMyRating ? mine : server
+            merged[criterionID] = APIRubricAssessment(
+                comments: mine.comments != known?.comments ? mine.comments : server?.comments,
+                points: rating?.points,
+                rating_id: rating?.rating_id ?? APIRubricAssessment.customRatingId
+            )
+        }
+        knownAssessments = assessments
+        notesDidArrive(assessments)
+        showWithoutUpload(merged)
+    }
+
+    private func showWithoutUpload(_ assessments: APIRubricAssessmentMap) {
+        isShowingWithoutUpload = true
+        assessmentsSubject.send(assessments)
+        isShowingWithoutUpload = false
+    }
+
     private func didFinish() {
-        let name = Self.keptName(assignment: assignment, submission: submission)
-        if env.root.keptForPerson[name] as? RubricGradingInteractorLive === self { env.root.keptForPerson[name] = nil }
+        if isKept { env.root.keptForPerson[keptName] = nil }
         isSaving.send(false)
+    }
+
+    /// The person has changed. What waits never goes out, or it could cross with the choices of a new page if the same person is back.
+    private func end(error: Error?) {
+        let isLost = error != nil || assessmentsChangedDuringUpload
+        assessmentsChangedDuringUpload = false
+        isSaving.send(false)
+        // An account that only worked in the background leaves the page open.
+        if isLost, isSamePerson, page != nil { showSaveError.send(error ?? NSError.internalError()) }
     }
 
     /// Here and not on the page, because the page can be closed by now.
     private func notesDidArrive(_ assessments: APIRubricAssessmentMap) {
-        guard env.currentSession?.uniqueID == personID else { return }
+        guard isSamePerson else { return }
         for (criterionID, assessment) in assessments {
             guard let note = assessment.comments, note.isNotEmpty else { continue }
             CommentDraft(assignmentID: assignment.id, userID: submission.userID, criterionID: criterionID, env: env)?.didArrive(note)
         }
     }
 
-    private func handleUploadFinished(error: Error?) {
-        if assessmentsChangedDuringUpload {
+    private func handleUploadFinished(response: APISubmission?, error: Error?) {
+        // After an error the server can have the choices all the same, for example when only its answer was lost.
+        let isAttemptUnknown = response.map { GradeSubmission.storedAttempt(of: $0, in: env.database.viewContext) == nil } ?? false
+        if isSamePerson, error != nil || isAttemptUnknown { mustReadServer = true }
+        guard isKept else { return end(error: error) }
+
+        if let error, !assessmentsChangedDuringUpload { say(error) }
+
+        if mustReadServer {
+            readServer()
+        } else if assessmentsChangedDuringUpload {
             assessmentsChangedDuringUpload = false
             uploadRubricAssessments()
-            return
+        } else {
+            didFinish()
         }
+    }
 
-        didFinish()
-
-        guard let error else { return }
+    private func say(_ error: Error) {
         if page != nil {
             showSaveError.send(error)
-        } else if env.currentSession?.uniqueID == personID {
+        } else if isSamePerson {
+            // A page that opens now must not show choices of which we say that they are not saved.
+            showWithoutUpload(knownAssessments)
             SchoolTelemetry.seen(.snack, error: error)
             showOnOtherPage(submission.matrixNotSavedLine(assignment: assignment))
         }

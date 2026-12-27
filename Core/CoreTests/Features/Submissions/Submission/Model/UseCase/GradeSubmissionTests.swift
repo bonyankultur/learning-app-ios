@@ -51,4 +51,11 @@ class GradeSubmissionTests: CoreTestCase {
         XCTAssertEqual(model.score, 23)
         XCTAssertEqual(model.workflowState, .graded)
     }
+
+    func test_storedAttempt_shouldBeNilIfThePhoneDoesNotHaveIt() {
+        let model = Submission.make(from: .make(attempt: 7))
+
+        XCTAssertEqual(GradeSubmission.storedAttempt(of: .make(attempt: 7), in: databaseClient), model)
+        XCTAssertEqual(GradeSubmission.storedAttempt(of: .make(attempt: 42), in: databaseClient), nil)
+    }
 }
