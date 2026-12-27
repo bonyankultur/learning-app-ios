@@ -340,6 +340,9 @@ public class ProfileSettingsViewController: ScreenViewTrackableViewController {
     }
 
     private var landingPageRow: [Row] {
+        // Without the messages and the list of work to grade, only one page is left to start with.
+        guard env.app != .teacher || SchoolLogin.servesPupils else { return [] }
+
         return [
             Row(String(localized: "Landing Page", bundle: .core), detail: landingPage.name, isSupportedOffline: true) { [weak self] in
                 guard let self else { return }

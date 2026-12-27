@@ -38,6 +38,14 @@ public struct SchoolLogin {
     /// A page of the school. Without an address, the app shows no button for it.
     public let privacyURL: URL?
 
+    /// "pupils": false is for a school where only the teachers have a login. The app then leaves out what only a pupil or a parent would
+    /// read or do, because it would lead nowhere or say something untrue. Without the word, the app is for all.
+    let hasPupils: Bool
+    /// "callHome": the way to the phone numbers of a family. Without pupils it is off, until the school switches it on.
+    let hasCallHome: Bool
+    /// "support": who gets a mail about a fault in the app. Without an address, the app shows no row for it.
+    let supportAddress: String?
+
     var baseURL: URL? { URL(string: "https://\(host)") }
 
     public static var current: SchoolLogin? {
@@ -63,9 +71,16 @@ public struct SchoolLogin {
         self.privacyURL = (values?["privacy"] as? String).flatMap { URL(string: $0) }
         self.hasPush = values?["push"] as? Bool ?? false
         self.isPushTest = values?["pushTest"] as? Bool ?? false
+        self.hasPupils = values?["pupils"] as? Bool ?? true
+        self.hasCallHome = values?["callHome"] as? Bool ?? hasPupils
+        self.supportAddress = (values?["support"] as? String).flatMap { $0.contains("@") ? $0 : nil }
         self.name = Bundle.main.displayName
         self.client = APIVerifyClient(authorized: true, base_url: URL(string: "https://\(host)"), client_id: id, client_secret: secret)
     }
+
+    /// Also true in a build without a school.
+    public static var servesPupils: Bool { current?.hasPupils ?? true }
+    public static var offersCallHome: Bool { current?.hasCallHome ?? true }
 
     enum Picture: String {
         case logo = "SchoolLogo"

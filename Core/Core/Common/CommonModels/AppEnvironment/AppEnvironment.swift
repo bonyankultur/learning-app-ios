@@ -235,6 +235,12 @@ open class AppEnvironment {
         startupTasks.removeAll()
     }
 
+    /// For a person who gets no view. What has waited must not open for them, and not for the next person.
+    public func startupDidEndWithoutView() {
+        startupTasks.removeAll()
+        startupIsCompleted = true
+    }
+
     public var errorHandler: ((Error, UIViewController?) -> Void)?
 
     public func reportError(_ error: Error?, from controller: UIViewController? = nil) {

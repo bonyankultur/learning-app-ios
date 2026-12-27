@@ -59,6 +59,9 @@ def dress(app, folder):
     info.update(CFBundleDisplayName=school["name"], CFBundleSpokenName=school["name"],
                 CFBundleVersion=str(school["build"]), CFBundleShortVersionString=school["version"])
     if "login" in school:
+        # The app reads another kind of value as if the word were missing, and would then show what the school has switched off.
+        for word in ("pupils", "callHome", "push", "pushTest"):
+            assert isinstance(school["login"].get(word, True), bool), f"{word} must be true or false"
         info["SchoolLogin"] = school["login"]
     if "crash_reports" in school:
         info.update(SentryDSN=school["crash_reports"], SentryEnvironment=school["environment"])

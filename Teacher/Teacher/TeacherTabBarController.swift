@@ -31,11 +31,11 @@ class TeacherTabBarController: UITabBarController, SnackBarProvider {
             RollCallSession.kept(context: context, toolID: id).prepare(toolURL: tool.url)
         }
         delegate = self
-        viewControllers = [coursesTab(), calendarTab(), toDoTab(), inboxTab()]
-        let paths = [ "/", "/calendar", "/to-do", "/conversations" ]
-        selectedIndex = AppEnvironment.shared.userDefaults?.landingPath.flatMap {
-            paths.firstIndex(of: $0)
-        } ?? 0
+        // Without pupils there are no hand-ins to grade, and nobody else reads a message.
+        viewControllers = SchoolLogin.servesPupils
+            ? [coursesTab(), calendarTab(), toDoTab(), inboxTab()]
+            : [coursesTab(), calendarTab()]
+        selectedIndex = AppEnvironment.shared.userDefaults?.landingPath.flatMap { indexOfTab(for: $0) } ?? 0
         tabBar.useGlobalNavStyle()
         NotificationCenter.default.addObserver(self, selector: #selector(checkForPolicyChanges), name: UIApplication.didBecomeActiveNotification, object: nil)
         reportScreenView(for: selectedIndex, viewController: viewControllers![selectedIndex])

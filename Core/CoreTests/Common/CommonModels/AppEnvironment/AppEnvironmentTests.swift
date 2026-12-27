@@ -119,6 +119,18 @@ class AppEnvironmentTests: CoreTestCase {
         XCTAssertEqual(count, 2)
     }
 
+    func test_startupDidEndWithoutView_shouldForgetWhatHasWaited() {
+        let env = AppEnvironment()
+        var opened: [String] = []
+        env.performAfterStartup { opened.append("before") }
+
+        env.startupDidEndWithoutView()
+        env.startupDidComplete()
+        env.performAfterStartup { opened.append("after") }
+
+        XCTAssertEqual(opened, ["after"])
+    }
+
     func testReportError() {
         let env = AppEnvironment()
         var error: Error?

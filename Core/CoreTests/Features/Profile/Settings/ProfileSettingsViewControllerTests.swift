@@ -150,6 +150,22 @@ class ProfileSettingsViewControllerTests: CoreTestCase {
         waitUntil(5) { hasLoadErrorRow }
     }
 
+    func test_landingPage_whenOnlyTeachersHaveALogin_shouldNotBeAChoiceForThem() {
+        environment.app = .teacher
+
+        // WHEN
+        load()
+        // THEN
+        waitUntil(5, shouldFail: true) { isCellExists(title: "Landing Page", section: 0) }
+
+        // WHEN
+        useSchool(["pupils": false])
+        vc.reloadData()
+        // THEN
+        waitUntil(5, shouldFail: true) { !isCellExists(title: "Landing Page", section: 0) }
+        XCTAssertEqual(isCellExists(title: "About", section: 0), true)
+    }
+
     private var hasLoadErrorRow: Bool {
         guard vc.tableView.numberOfSections > 0 else { return false }
         return (0 ..< vc.tableView.numberOfRows(inSection: 0)).contains { row in
