@@ -284,7 +284,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         var testee: SpeedGraderSubmissionGradesViewModel? = makeViewModel()
         testee?.setPointsGrade(5)
         testee?.setPointsGrade(7)
-        testee?.didLeave()
+        testee?.didLeave(hasUnreadError: false)
         testee = nil
 
         gradeInteractorMock.answer(.failure(NSError.internalError()))
@@ -314,10 +314,34 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
 
         testee.didChooseElsewhere()
         gradeInteractorMock.answer(.failure(NSError.internalError()))
-        testee.didLeave()
+        testee.didLeave(hasUnreadError: false)
 
         XCTAssertEqual(testee.gradeSavingState.value, .idle)
         XCTAssertEqual(lines, [])
+    }
+
+    func test_unsavedText_whenItIsSaved_shouldStayUntilTheNewValueIsThere() {
+        let saver = GradeInteractorMock()
+        let sender = GradeSender(
+            save: { saver.saveGrade(excused: $0.excused, grade: $0.grade) },
+            sayOnOtherPage: { _ in },
+            scheduler: .immediate
+        )
+        sender.send(.init(excused: nil, grade: "7.0"))
+        // Time stands still, or the mark for "saved" would go at once.
+        let testee = makeViewModel(mainScheduler: DispatchQueue.test.eraseToAnyScheduler(), sender: sender)
+        XCTAssertEqual(testee.unsavedText(inputType: .points), "7")
+
+        // WHEN
+        saver.answer()
+        // THEN
+        XCTAssertEqual(testee.gradeSavingState.value, .saved)
+        XCTAssertEqual(testee.unsavedText(inputType: .points), "7")
+
+        // WHEN
+        gradeInteractorMock.gradeStateSubject.send(.make(score: 7))
+        // THEN
+        XCTAssertEqual(testee.unsavedText(inputType: .points), nil)
     }
 
     // MARK: - After the page has closed
@@ -328,7 +352,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
 
         // WHEN the message comes while the page closes
         testee.setGradeFromTextField("2,,5", inputType: .points)
-        testee.didLeave()
+        testee.didLeave(hasUnreadError: true)
         // THEN
         XCTAssertEqual(lines, ["The grade for a student was not saved."])
 
@@ -343,7 +367,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         var lines: [String] = []
         var testee: SpeedGraderSubmissionGradesViewModel? = makeViewModel { lines.append($0) }
         testee?.setPointsGrade(42)
-        testee?.didLeave()
+        testee?.didLeave(hasUnreadError: false)
         testee = nil
         XCTAssertEqual(lines, [])
 
@@ -363,8 +387,8 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(lines, [])
 
         // WHEN
-        testee.didLeave()
-        testee.didLeave()
+        testee.didLeave(hasUnreadError: false)
+        testee.didLeave(hasUnreadError: false)
         // THEN
         XCTAssertEqual(lines, ["The grade for a student was not saved."])
     }
@@ -375,7 +399,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         testee.setPointsGrade(42)
         gradeInteractorMock.saveGradeSubject.send(completion: .finished)
 
-        testee.didLeave()
+        testee.didLeave(hasUnreadError: false)
 
         XCTAssertEqual(lines, [])
     }
@@ -596,6 +620,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
 
     private func makeViewModel(
         mainScheduler: AnySchedulerOf<DispatchQueue> = .immediate,
+        sender: GradeSender? = nil,
         sayOnOtherPage: @escaping (String) -> Void = { _ in }
     ) -> SpeedGraderSubmissionGradesViewModel {
         let assignment = Assignment.make(from: .make(), in: databaseClient)
@@ -604,6 +629,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
             assignment: assignment,
             submission: submission,
             gradeInteractor: gradeInteractorMock,
+            sender: sender,
             sayOnOtherPage: { line, _ in sayOnOtherPage(line) },
             mainScheduler: mainScheduler
         )

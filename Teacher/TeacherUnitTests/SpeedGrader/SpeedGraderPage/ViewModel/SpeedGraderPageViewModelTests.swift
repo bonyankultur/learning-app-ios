@@ -438,7 +438,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, 1)
     }
 
-    func test_statusMenu_whenTheStudentIsExcusedAlready_shouldNotForgetTheNumberThatWaits() {
+    func test_statusMenu_whenNothingGoesOutForTheSameChoice_shouldNotForgetTheNumberThatWaits() {
         let gradeInteractor = GradeInteractorMock()
         gradeStatusInteractorMock.gradeStatuses = [.excused]
         testee = makeViewModel(gradeInteractor: gradeInteractor)
@@ -543,6 +543,40 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         // THEN
         XCTAssertEqual(testee.gradeSavingStatePublisher.value, .idle)
         XCTAssertEqual(testee.gradeViewModel.unsavedText(inputType: .points), nil)
+    }
+
+    func test_didDisappear_whenThePageComesBackAtOnce_shouldSayNothing() {
+        let gradeInteractor = GradeInteractorMock()
+        var lines: [String] = []
+        testee = makeViewModel(gradeInteractor: gradeInteractor, sayGradeOnOtherPage: { line, _ in lines.append(line) })
+        testee.gradeViewModel.setPointsGrade(5)
+        gradeInteractor.answer(.failure(NSError.internalError()))
+        waitUntil(shouldFail: true) { testee.gradeSavingStatePublisher.value == .failure }
+
+        // WHEN the iPad turns
+        testee.didDisappear()
+        testee.didAppear()
+        let isOver = expectation(description: "The time to come back is over")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { isOver.fulfill() }
+        wait(for: [isOver], timeout: 5)
+        // THEN
+        XCTAssertEqual(lines, [])
+
+        // WHEN the page closes
+        testee.didDisappear()
+        // THEN
+        waitUntil(5, shouldFail: true) { lines.count == 1 }
+    }
+
+    func test_didDisappear_whenAMessageClosesWithItsPage_shouldStillSayIt() {
+        var lines: [String] = []
+        testee = makeViewModel(sayGradeOnOtherPage: { line, _ in lines.append(line) })
+        testee.gradeViewModel.setGradeFromTextField("2,,5", inputType: .points)
+
+        testee.didDisappear()
+        testee.gradeViewModel.isShowingErrorAlert = false
+
+        waitUntil(5, shouldFail: true) { lines.count == 1 }
     }
 
     func test_didAppear_whenAnotherStudentIsShown_shouldNotCountAsShown() {
@@ -735,6 +769,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     private func makeViewModel(
         contextColor: AnyPublisher<Color, Never> = Publishers.typedEmpty(),
         gradeInteractor: GradeInteractor = GradeInteractorMock(),
+        sayGradeOnOtherPage: @escaping (String, Error) -> Void = { _, _ in },
         sayOnOtherPage: @escaping (String, Error) -> Void = { _, _ in }
     ) -> SpeedGraderPageViewModel {
         .init(
@@ -744,7 +779,8 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
             gradeViewModel: .init(
                 assignment: assignment,
                 submission: submission,
-                gradeInteractor: gradeInteractor
+                gradeInteractor: gradeInteractor,
+                sayOnOtherPage: sayGradeOnOtherPage
             ),
             gradeStatusViewModel: .init(
                 userId: submission.userID,

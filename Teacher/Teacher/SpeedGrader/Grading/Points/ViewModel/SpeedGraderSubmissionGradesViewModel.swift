@@ -82,6 +82,8 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     private let sender: GradeSender
     /// Sent from an earlier page of this student and not saved yet.
     @Published private var unsavedGrade: GradeSender.Grade?
+    /// The server has it, but the new value is not on the page yet. Without this one, the field would show the old number for a moment.
+    private var isUnsavedGradeOnServer = false
     /// After a swipe the page stays beside the next one, and nobody sees its mark for a failed save.
     private(set) var isOnScreen = true
     /// From the start, because the hand-in can be gone later.
@@ -141,11 +143,11 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         sender.didShow(self)
     }
 
-    func didLeave() {
+    /// - parameter hasUnreadError: The message about a text that is no number can come while the page is closing.
+    func didLeave(hasUnreadError: Bool) {
         guard isOnScreen else { return }
         isOnScreen = false
-        // The message about a text that is no number can come while the page is closing.
-        if isShowingErrorAlert, gradeSavingState.value != .failure { sayNotSaved() }
+        if hasUnreadError, gradeSavingState.value != .failure { sayNotSaved() }
         sender.didLeave(self)
     }
 
@@ -262,6 +264,7 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
 
     private func updateGradeState(_ gradeState: GradeState) {
         self.gradeState = gradeState
+        if isUnsavedGradeOnServer { unsavedGrade = nil }
 
         gradeInputType = gradeState.gradeInputType
         sliderValue = gradeState.score
@@ -294,7 +297,8 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         sender.state
             .sink { [weak self] state in
                 guard let self else { return }
-                if state == .saved || state == .idle { unsavedGrade = nil }
+                isUnsavedGradeOnServer = state == .saved
+                if state == .idle { unsavedGrade = nil }
                 reportGradeSavingState(state)
             }
             .store(in: &cancellables)
@@ -307,7 +311,11 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         if state == .saved {
             autoHideCancellable = Just(GradeSavingState.idle)
                 .delay(for: 3, scheduler: mainScheduler)
-                .sink { [weak self] in self?.gradeSavingState.send($0) }
+                .sink { [weak self] in
+                    // The new value can be the same as the old one, and then nobody says that it has come.
+                    self?.unsavedGrade = nil
+                    self?.gradeSavingState.send($0)
+                }
         }
     }
 }
