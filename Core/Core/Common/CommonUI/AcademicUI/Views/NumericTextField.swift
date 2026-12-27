@@ -106,6 +106,8 @@ extension AUI {
                 textField.resignFirstResponder()
                 isA11yFocused = true
             }
+            // The keyboard is not a part of the page, so it does not get the colour from there.
+            doneButton.tintColor = Brand.shared.linkColor
 
             // Toolbar
             let toolbar = UIToolbar()
