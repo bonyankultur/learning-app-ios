@@ -83,12 +83,17 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     /// False when the person has changed since the upload began, also if the same one is back: the environment then forgets all that it kept.
     private var isKept: Bool { env.root.keptForPerson[keptName] as? RubricGradingInteractorLive === self }
 
-    /// The phone can have an older matrix than the server. A choice sends the whole matrix, so it must not go out before a read. The
-    /// environment keeps this, because a page that opens again can have a new sender.
+    /// The phone can have an older matrix than the server. A choice sends the whole matrix, so it must not go out before a read. If the server
+    /// does not allow the read, it does not allow the save either: it finds the student in the same way, and who may grade may read, also
+    /// with hidden names.
     private var mustReadServer: Bool {
-        get { env.root.keptForPerson[keptName + "/read"] != nil }
-        set { env.root.keptForPerson[keptName + "/read"] = newValue ? true : nil }
+        get { Self.matricesToRead.contains(nameToRead) }
+        set { if newValue { Self.matricesToRead.insert(nameToRead) } else { Self.matricesToRead.remove(nameToRead) } }
     }
+    private var nameToRead: String { "\(personID ?? "")/\(keptName)" }
+    /// Not in the sender, because a page that opens again can have a new one. Not in the environment, because that forgets it when another
+    /// account works in the background.
+    static var matricesToRead: Set<String> = []
 
     init(
         assignment: Assignment,
@@ -106,7 +111,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         calculateRubricScore(onChangeOf: assessmentsSubject)
         calculateRubricScoreAvailability(onChangeOf: assessmentsSubject, useRubricForGrading: assignment.useRubricForGrading)
 
-        let loadedAssessments = (submission.rubricAssessments ?? [:]).mapValues { $0.apiEntity }
+        let loadedAssessments = RubricAssessment.matrix(submissionID: submission.id, in: submission.managedObjectContext ?? env.database.viewContext)
         knownAssessments = loadedAssessments
         assessmentsSubject.send(loadedAssessments)
     }
@@ -262,16 +267,19 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     /// What the teacher has chosen and what is not saved stays on the page, over the matrix of the server. Points and note count each for
     /// itself: the server replaces the whole matrix, so an old note beside new points would take away the newer note.
-    private func serverHas(_ assessments: APIRubricAssessmentMap) {
+    private func serverHas(_ answer: APIRubricAssessmentMap) {
+        let assessments = answer.mapValues(\.goingByPoints)
         var merged = assessments
         for (criterionID, mine) in assessmentsSubject.value {
             let known = knownAssessments[criterionID]
-            guard mine != known else { continue }
+            // An empty text and none are the same, or a note alone would take away the points of the server.
+            let isMyRating = mine.points != known?.points || mine.rating_id?.nilIfEmpty != known?.rating_id?.nilIfEmpty
+            let isMyNote = mine.comments?.nilIfEmpty != known?.comments?.nilIfEmpty
+            guard isMyRating || isMyNote else { continue }
             let server = assessments[criterionID]
-            let isMyRating = mine.points != known?.points || mine.rating_id != known?.rating_id
             let rating = isMyRating ? mine : server
             merged[criterionID] = APIRubricAssessment(
-                comments: mine.comments != known?.comments ? mine.comments : server?.comments,
+                comments: isMyNote ? mine.comments : server?.comments,
                 points: rating?.points,
                 rating_id: rating?.rating_id ?? APIRubricAssessment.customRatingId
             )
@@ -313,7 +321,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     private func handleUploadFinished(response: APISubmission?, error: Error?) {
         // After an error the server can have the choices all the same, for example when only its answer was lost.
         let isAttemptUnknown = response.map { GradeSubmission.storedAttempt(of: $0, in: env.database.viewContext) == nil } ?? false
-        if isSamePerson, error != nil || isAttemptUnknown { mustReadServer = true }
+        if error != nil || isAttemptUnknown { mustReadServer = true }
         guard isKept else { return end(error: error) }
 
         if let error, !assessmentsChangedDuringUpload { say(error) }

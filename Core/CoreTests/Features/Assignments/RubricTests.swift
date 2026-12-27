@@ -42,4 +42,16 @@ class RubricTests: CoreTestCase {
         XCTAssertEqual(assessments.count, 1)
         XCTAssertEqual(assessments.first?.points, 200)
     }
+
+    func test_matrix_shouldHaveAllOfTheHandInAndNothingElse() {
+        RubricAssessment.make(from: .init(comments: "some note", points: 7), id: "id 1", submissionID: "submission 1")
+        RubricAssessment.make(from: .init(points: 42), id: "id 2", submissionID: "submission 1")
+        RubricAssessment.make(from: .init(points: 100), id: "id 1", submissionID: "submission 2")
+
+        XCTAssertEqual(RubricAssessment.matrix(submissionID: "submission 1", in: databaseClient), [
+            "id 1": .init(comments: "some note", points: 7),
+            "id 2": .init(points: 42)
+        ])
+        XCTAssertEqual(RubricAssessment.matrix(submissionID: "submission 3", in: databaseClient), [:])
+    }
 }

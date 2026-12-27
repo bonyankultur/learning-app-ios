@@ -81,6 +81,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
         assignment = nil
         submission = nil
         cancellables.removeAll()
+        RubricGradingInteractorLive.matricesToRead = []
         super.tearDown()
     }
 
@@ -465,6 +466,43 @@ class RubricGradingInteractorTests: TeacherTestCase {
         ])
     }
 
+    /// The server gives a criterion with only a note the id of the step with 0 points.
+    func test_note_whenTheServerNamesTheStepWithZeroPoints_shouldNotBeAChoice() {
+        let onlyANote: APIRubricAssessmentMap = ["criterion_2": .init(comments: "only a note", rating_id: "r0")]
+        submission = Submission.make(from: makeAnswer(attempt: 7, matrix: onlyANote), in: databaseClient)
+        interactor = RubricGradingInteractorLive(assignment: assignment, submission: submission, env: environment)
+        let rating = CDRubricRating.make(from: .make(id: "r0", points: 0), in: databaseClient)
+        let step = RubricRatingViewModel(rating: rating, criterionId: "criterion_2", interactor: interactor)
+        XCTAssertEqual(step.isSelected, false)
+        XCTAssertEqual(interactor.isRubricScoreAvailable.value, false)
+
+        // WHEN
+        let uploads = mockUploads()
+        uploads.resume()
+        choose(1)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploads.bodies.last?["criterion_2"], APIRubricAssessment(comments: "only a note"))
+
+        // WHEN it comes with a read
+        mockUploads(error: NSError.internalError()).resume()
+        interactor.page = self
+        mockServer(onlyANote)
+        choose(1)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(interactor.savedNote(criterionId: "criterion_2"), "only a note")
+        XCTAssertEqual(step.isSelected, false)
+
+        // WHEN
+        let laterUploads = mockUploads()
+        laterUploads.resume()
+        choose(1)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(laterUploads.bodies.last?["criterion_2"], APIRubricAssessment(comments: "only a note"))
+    }
+
     func test_sender_whenAPageOpensAgainAfterAnError_shouldHaveTheMatrixOfTheServer() {
         mockServer(["criterion_1": .init(points: 7), "criterion_2": .init(points: 4)])
         let uploads = mockUploads(error: NSError.internalError())
@@ -535,7 +573,11 @@ class RubricGradingInteractorTests: TeacherTestCase {
     }
 
     func test_choices_whenTheStudentHasHandedInAgain_shouldGetTheMatrixOfTheServer() {
-        mockServer(["criterion_1": .init(points: 1), "criterion_2": .init(points: 4)], attempt: 42)
+        mockServer([
+            "criterion_1": .init(points: 1),
+            "criterion_2": .init(comments: "note 2", points: 4),
+            "not on the page": .init(points: 3)
+        ], attempt: 42)
         choose(1)
         drainMainQueue()
         XCTAssertEqual(interactor.totalRubricScore.value, 1)
@@ -550,6 +592,57 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(interactor.isSaving.value, false)
         let attempts: [Submission] = databaseClient.fetch(NSPredicate(format: "%K == 42", #keyPath(Submission.attempt)))
         XCTAssertEqual(attempts.first?.rubricAssessments?["criterion_2"]?.points, 4)
+
+        // WHEN a page opens again, and the list still has the old attempt
+        interactor = .sender(assignment: assignment, submission: submission, env: environment)
+        let uploads = mockUploads()
+        uploads.resume()
+        interactor.selectRating(criterionId: "criterion_3", points: 3, ratingId: "r3")
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploads.bodies.count, 1)
+        XCTAssertEqual(uploads.bodies.last?.mapValues(\.points), ["criterion_1": 1, "criterion_2": 4, "criterion_3": 3, "not on the page": 3])
+        XCTAssertEqual(uploads.bodies.last?["criterion_2"]?.comments, "note 2")
+    }
+
+    func test_note_whenTheServerHasPointsThatThePhoneDoesNotKnow_shouldGoOutWithThem() {
+        loseAnswerAndRead()
+
+        // WHEN
+        let uploads = openPageAgain(server: ["criterion_2": .init(points: 4, rating_id: "r4")])
+        interactor.updateComment(criterionId: "criterion_2", comment: "some note")
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(uploads.bodies.last, ["criterion_2": .init(comments: "some note", points: 4, rating_id: "r4")])
+    }
+
+    func test_choice_whenAnotherAccountWorkedInTheBackgroundAfterAnError_shouldStillWaitForTheServer() {
+        loseAnswerAndRead()
+        let session = environment.currentSession
+        environment.currentSession = .make(userID: "some other id")
+        environment.currentSession = session
+
+        // WHEN
+        let uploads = openPageAgain(server: ["criterion_2": .init(points: 4)])
+        choose(1)
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(uploads.bodies.last?.mapValues(\.points), ["criterion_1": 1, "criterion_2": 4])
+    }
+
+    func test_choice_whenTheServerAnswersWithoutAMatrix_shouldGoOutWithThatOfThePhone() {
+        loseAnswerAndRead()
+
+        // WHEN
+        let uploads = openPageAgain(server: nil)
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(uploads.bodies.last?.mapValues(\.points), ["criterion_1": 5, "criterion_2": 4])
+        XCTAssertEqual(uploads.bodies.last?["criterion_1"]?.comments, "comment")
     }
 
     // MARK: - Private helpers
@@ -564,7 +657,24 @@ class RubricGradingInteractorTests: TeacherTestCase {
         )
     }
 
-    private func mockServer(_ matrix: APIRubricAssessmentMap, attempt: Int? = nil, error: Error? = nil) {
+    /// The page closes after a choice whose answer is lost, and the read after it fails too.
+    private func loseAnswerAndRead() {
+        interactor.showOnOtherPage = { _ in }
+        mockServer(nil, error: NSError.internalError())
+        mockUploads(error: NSError.internalError()).resume()
+        choose(1)
+        drainMainQueue()
+    }
+
+    private func openPageAgain(server: APIRubricAssessmentMap?) -> Uploads {
+        mockServer(server)
+        let uploads = mockUploads()
+        uploads.resume()
+        interactor = .sender(assignment: assignment, submission: submission, env: environment)
+        return uploads
+    }
+
+    private func mockServer(_ matrix: APIRubricAssessmentMap?, attempt: Int? = nil, error: Error? = nil) {
         let useCase = GetSubmission(context: .course(assignment.courseID), assignmentID: assignment.id, userID: submission.userID)
         let answer = makeAnswer(attempt: attempt ?? submission.attempt, matrix: matrix)
         api.mock(useCase, value: error == nil ? answer : nil, error: error)

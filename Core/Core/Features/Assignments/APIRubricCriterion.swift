@@ -66,6 +66,9 @@ public struct APIRubricAssessment: Codable, Equatable {
         self.points = points
         self.rating_id = rating_id
     }
+
+    /// The server gives a criterion that has only a note the id of its step with 0 points. Without points nothing is chosen, so the id goes.
+    public var goingByPoints: APIRubricAssessment { points == nil ? APIRubricAssessment(comments: comments) : self }
 }
 
 #if DEBUG
