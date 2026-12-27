@@ -446,6 +446,131 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.rows.count, 0)
     }
 
+    // MARK: - Before the first lesson
+
+    func test_viewDidAppear_beforeTheFirstLesson_shouldSayWhenItIs() {
+        mockList(section: "14", day: "2026-10-04", listWithOneMark)
+        mockDays(lessons: ["2026-10-18", "2026-10-11"], marked: ["2026-10-04"])
+
+        // WHEN
+        appear()
+        // THEN
+        XCTAssertEqual(testee.firstLesson?.text, "2026-10-11")
+        XCTAssertEqual(testee.offersExtraLesson, true)
+        // The students are there for "call home".
+        XCTAssertEqual(testee.callHomeProblem, nil)
+        XCTAssertEqual(testee.rows.count, 2)
+
+        // WHEN the teacher chooses the old day with marks
+        testee.select(testData.yesterday)
+        // THEN
+        XCTAssertEqual(testee.firstLesson, nil)
+        XCTAssertEqual(testee.date, testData.yesterday)
+    }
+
+    func test_didBecomeActive_onTheDayOfTheFirstLesson_shouldOpenIt() {
+        mockDays(lessons: ["2026-10-06"])
+        appear()
+        XCTAssertEqual(testee.firstLesson?.text, "2026-10-06")
+
+        Clock.mockNow(testData.tomorrow)
+        testee.didBecomeActive()
+
+        XCTAssertEqual(testee.firstLesson, nil)
+        XCTAssertEqual(testee.date, testData.tomorrow)
+    }
+
+    func test_viewDidAppear_whenTheFirstLessonWasMoved_shouldFollowIt() {
+        mockDays(lessons: ["2026-10-11"])
+        appear()
+
+        // WHEN
+        mockDays(lessons: ["2026-10-12"])
+        testee.viewDidAppear()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.firstLesson?.text, "2026-10-12")
+
+        // WHEN there is no answer
+        mock("/sections/14/marked_days", data: nil, code: 500)
+        testee.viewDidAppear()
+        drainMainQueue()
+        // THEN the page stays
+        XCTAssertEqual(testee.firstLesson?.text, "2026-10-12")
+
+        // WHEN
+        mockDays(lessons: ["2026-10-05"])
+        testee.viewDidAppear()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.firstLesson, nil)
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.state, .data)
+    }
+
+    // MARK: - Extra lesson
+
+    func test_offersExtraLesson_shouldBeOnlyWithoutALessonToday() {
+        // WHEN
+        mockDays(lessons: ["2026-10-04"])
+        appear()
+        // THEN
+        XCTAssertEqual(testee.offersExtraLesson, true)
+
+        // WHEN the group has no lessons in the calendar
+        mockDays(lessons: [])
+        refresh()
+        // THEN
+        XCTAssertEqual(testee.offersExtraLesson, false)
+
+        // WHEN
+        mockDays(lessons: ["2026-10-04", "2026-10-05"])
+        refresh()
+        // THEN
+        XCTAssertEqual(testee.offersExtraLesson, false)
+    }
+
+    func test_openExtraLesson_whenNobodyIsMarked_shouldLeaveNothingBehind() {
+        mockList(section: "14", [.make(id: nil, studentID: "1")])
+        mockDays(lessons: ["2026-10-04"])
+        appear()
+
+        // WHEN
+        testee.openExtraLesson()
+        // THEN
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.offersExtraLesson, false)
+
+        // WHEN the teacher goes back
+        testee.select(testData.yesterday)
+        // THEN
+        XCTAssertEqual(testee.canChoose(testee.today), false)
+        XCTAssertEqual(testee.offersExtraLesson, true)
+    }
+
+    func test_openExtraLesson_whenSomebodyIsMarked_shouldKeepTodayActive() {
+        mockDays(lessons: ["2026-10-04"])
+        appear()
+
+        testee.openExtraLesson()
+        testee.select(testData.yesterday)
+
+        XCTAssertEqual(testee.canChoose(testee.today), true)
+        XCTAssertEqual(testee.offersExtraLesson, false)
+    }
+
+    func test_openExtraLesson_beforeTheFirstLesson_shouldOpenToday() {
+        mockDays(lessons: ["2026-10-11"])
+        appear()
+
+        testee.openExtraLesson()
+
+        XCTAssertEqual(testee.firstLesson, nil)
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.rows.count, 2)
+    }
+
     // MARK: - One mark
 
     func test_tap_shouldWaitForTheServer() {

@@ -49,6 +49,12 @@ struct AttendanceDay: Hashable, Comparable {
     /// The same day in the calendar of the phone, for a text on the screen and for a mark.
     var date: Date { components.date ?? Clock.now }
 
+    /// "söndag 10 januari", for the middle of a sentence.
+    var longText: String { date.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+
+    /// "Söndag 10 januari", for the beginning of a sentence.
+    var longTextAtTheBeginning: String { longText.prefix(1).localizedUppercase + longText.dropFirst() }
+
     /// Not the calendar of the phone: that can be one with other years.
     private static func calendar(in timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)

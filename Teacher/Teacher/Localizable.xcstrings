@@ -273,6 +273,26 @@
         }
       }
     },
+    "%@ is not in the schedule" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ står inte i schemat"
+          }
+        }
+      }
+    },
+    "%@ is not in the schedule." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ står inte i schemat."
+          }
+        }
+      }
+    },
     "%@ maximum" : {
       "comment" : "Example: '10 points maximum'",
       "localizations" : {
@@ -13489,6 +13509,16 @@
         }
       }
     },
+    "Continue" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsätt"
+          }
+        }
+      }
+    },
     "Could not load" : {
       "localizations" : {
         "sv" : {
@@ -22155,6 +22185,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "延伸"
+          }
+        }
+      }
+    },
+    "Extra lesson today" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra lektion idag"
           }
         }
       }
@@ -35930,6 +35970,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部標記為出席"
+          }
+        }
+      }
+    },
+    "Mark attendance today?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markera närvaro idag?"
           }
         }
       }
@@ -58042,6 +58092,16 @@
         }
       }
     },
+    "The first lesson is %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Första lektionen är %@"
+          }
+        }
+      }
+    },
     "The grade for %@ was not saved." : {
       "localizations" : {
         "sv" : {
@@ -65997,6 +66057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在此處編寫您的評論"
+          }
+        }
+      }
+    },
+    "You can mark the attendance here then." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Då kan du markera närvaron här."
           }
         }
       }

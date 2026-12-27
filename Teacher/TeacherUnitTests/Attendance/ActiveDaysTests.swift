@@ -159,6 +159,14 @@ final class ActiveDaysTests: XCTestCase {
         XCTAssertEqual(AttendanceDay(year: 2026, month: 12, day: 31) < AttendanceDay(year: 2027, month: 1, day: 1), true)
     }
 
+    func test_longText_shouldHaveACapitalLetterOnlyAtTheBeginningOfASentence() {
+        let day = testData.sunday24
+
+        XCTAssertEqual(day.longText, day.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+        XCTAssertEqual(day.longTextAtTheBeginning.first?.isLowercase, false)
+        XCTAssertEqual(day.longTextAtTheBeginning.dropFirst(), day.longText.dropFirst())
+    }
+
     func test_day_shouldTakeOnlyTheTextOfTheServer() {
         XCTAssertEqual(AttendanceDay(text: "2027-01-24"), testData.sunday24)
         XCTAssertEqual(AttendanceDay(text: "2027-1-24"), nil)
