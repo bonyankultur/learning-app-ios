@@ -134,6 +134,28 @@ final class ActiveDaysTests: XCTestCase {
         XCTAssertEqual(lessons(.make(start_at: start, context_code: "course_42", hidden: true)), [])
     }
 
+    /// As a real server answers for the calendar of a class with the groups 13 and 14.
+    func test_lessons_whenGroupsHaveTheirOwnTimes_shouldBeThoseOfTheOpenGroup() {
+        let events: [APICalendarEvent] = [
+            // A holiday.
+            .make(start_at: makeDate("2026-11-07T00:00:00Z"), all_day: true, context_code: "course_42"),
+            // A lesson of the whole class.
+            .make(start_at: makeDate("2026-11-15T09:00:00Z"), context_code: "course_42"),
+            // A lesson of group 14 only: the hidden event of the class, and the one of the group.
+            .make(start_at: makeDate("2026-11-22T09:00:00Z"), context_code: "course_42", hidden: true),
+            .make(start_at: makeDate("2026-11-22T09:00:00Z"), context_code: "course_section_14", effective_context_code: "course_42"),
+            // A lesson on another day for each group.
+            .make(start_at: makeDate("2026-11-28T09:00:00Z"), context_code: "course_42", hidden: true),
+            .make(start_at: makeDate("2026-11-28T09:00:00Z"), context_code: "course_section_13", effective_context_code: "course_42"),
+            .make(start_at: makeDate("2026-11-29T09:00:00Z"), context_code: "course_section_14", effective_context_code: "course_42")
+        ]
+
+        let group13 = ActiveDays.lessons(in: events, courseID: "42", groupID: "13", timeZone: testData.sweden)
+        XCTAssertEqual(group13.map(\.text).sorted(), ["2026-11-15", "2026-11-28"])
+        let group14 = ActiveDays.lessons(in: events, courseID: "42", groupID: "14", timeZone: testData.sweden)
+        XCTAssertEqual(group14.map(\.text).sorted(), ["2026-11-15", "2026-11-22", "2026-11-29"])
+    }
+
     func test_lessons_shouldBeOnTheDayAtThePlaceOfTheClass() {
         // It is Sunday the 24th in Sweden already.
         let event = APICalendarEvent.make(start_at: makeDate("2027-01-23T23:30:00Z"), context_code: "course_42")

@@ -240,7 +240,7 @@ final class RollCallSession {
 
     /// Asks for the lessons in the calendar of Canvas and for the days that have marks, at the same time.
     ///
-    /// It asks only for the class and this one group: Canvas takes at most ten calendars at once.
+    /// The calendar of the class brings the events of its groups too. Canvas gives nothing for a group alone.
     func fetchActiveDays(groupID: String, completed: @escaping (ActiveDays) -> Void) {
         // The API of the environment belongs to the person who is logged in now.
         guard env.currentSession?.uniqueID == personID else { return completed(.all) }
@@ -261,7 +261,6 @@ final class RollCallSession {
         fetchTimeZone(completed: didAnswer)
         let request = GetCalendarEventsRequest(
             contexts: [context],
-            otherContextCodes: ["course_section_\(groupID)"],
             startDate: Clock.now.addYears(-1),
             endDate: Clock.now.addYears(1)
         )

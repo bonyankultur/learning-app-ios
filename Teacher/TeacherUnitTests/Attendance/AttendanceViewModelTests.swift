@@ -37,6 +37,8 @@ final class AttendanceViewModelTests: TeacherTestCase {
     private var receiver: TelemetryReceiverMock!
     private var haptics: AttendanceHapticsMock!
     private var linesOnOtherPages: [String] = []
+    /// For each group. Canvas gives them all in one answer.
+    private var lessons: [String: [APICalendarEvent]] = [:]
 
     override func setUp() {
         super.setUp()
@@ -48,6 +50,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         session.baseURL = .make("https://some.domain.com")
         session.finishOpening(.success(API()))
         linesOnOtherPages = []
+        lessons = [:]
         session.showOnOtherPage = { [weak self] in self?.linesOnOtherPages.append($0) }
         haptics = .init()
         testee = .init(session: session, haptics: haptics)
@@ -1734,18 +1737,17 @@ final class AttendanceViewModelTests: TeacherTestCase {
 
     /// - returns: The answer about the days with marks.
     @discardableResult
-    private func mockDays(group: String = "14", lessons: [String], marked: [String] = []) -> APIMock {
+    private func mockDays(group: String = "14", lessons days: [String], marked: [String] = []) -> APIMock {
         api.mock(GetCourseRequest(courseID: "42", include: []), value: .make(id: "42", time_zone: "Europe/Stockholm"))
-        let events = lessons.map {
+        lessons[group] = days.map {
             APICalendarEvent.make(start_at: ISO8601DateFormatter().date(from: "\($0)T10:00:00Z"), context_code: "course_section_\(group)")
         }
         // As the page asks. Then the test does not depend on the way in which the period is written.
         api.mock(GetCalendarEventsRequest(
             contexts: [.course("42")],
-            otherContextCodes: ["course_section_\(group)"],
             startDate: Clock.now.addYears(-1),
             endDate: Clock.now.addYears(1)
-        ), value: events)
+        ), value: lessons.values.flatMap { $0 })
         return mock("/sections/\(group)/marked_days", data: try? JSONEncoder().encode(marked))
     }
 
