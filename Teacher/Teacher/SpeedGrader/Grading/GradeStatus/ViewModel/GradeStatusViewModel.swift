@@ -54,20 +54,27 @@ class GradeStatusViewModel: ObservableObject {
     private let submissionId: String
     private let userId: String
     private let scheduler: AnySchedulerOf<DispatchQueue>
+    /// A status can take away the result. So it waits for a result that is on its way, or that one would arrive last.
+    private let sender: GradeSender?
     private var subscriptions = Set<AnyCancellable>()
     private var databaseObservation: AnyCancellable?
+    private var failedStatus: GradeStatus?
+    /// The message about it can come while the page is closing.
+    var isSayingThatExcusedFailed: Bool { isShowingSaveFailedAlert && failedStatus == .excused }
 
     init(
         userId: String,
         submissionId: String,
         attempt: Int,
         interactor: GradeStatusInteractor,
+        sender: GradeSender? = nil,
         scheduler: AnySchedulerOf<DispatchQueue> = .main
     ) {
         self.userId = userId
         self.submissionId = submissionId
         self.interactor = interactor
         self.scheduler = scheduler
+        self.sender = sender
         // Placeholder until we read the actual status from the database.
         self.selectedOption = .from(.none)
         self.shouldHideSelectedOptionTitle = true
@@ -86,7 +93,7 @@ class GradeStatusViewModel: ObservableObject {
         on publisher: PassthroughSubject<OptionItem, Never>
     ) {
         publisher
-            .compactMap { [weak self, interactor] selectedOption -> (OptionItem, GradeStatus)? in
+            .compactMap { [weak self, submissionId, userId, interactor, sender] selectedOption -> (OptionItem, GradeStatus, AnyPublisher<Void, Error>)? in
                 guard
                     let self,
                     self.selectedOption != selectedOption, // If the user selects the same option, we don't need to do anything
@@ -106,34 +113,45 @@ class GradeStatusViewModel: ObservableObject {
                     self.isShowingDaysLateSection = false
                 }
 
-                return (oldOption, selectedStatus)
+                let customGradeStatusId = selectedStatus.isUserDefined ? selectedStatus.id : nil
+                let latePolicyStatus = selectedStatus.isUserDefined ? nil : selectedStatus.id
+                let update = {
+                    interactor.updateSubmissionGradeStatus(
+                        submissionId: submissionId,
+                        userId: userId,
+                        customGradeStatusId: customGradeStatusId,
+                        latePolicyStatus: latePolicyStatus
+                    )
+                }
+                // It takes its place in the line now, and not after the announcement. A result that is typed after it is newer.
+                let answer: AnyPublisher<Void, Error> = if let sender {
+                    sender.run(setsResult: selectedStatus == .excused, update)
+                } else {
+                    Deferred(createPublisher: update).eraseToAnyPublisher()
+                }
+                return (oldOption, selectedStatus, answer)
             }
-            .flatMap { (oldOption: OptionItem, selectedStatus: GradeStatus) in
+            .flatMap { (oldOption: OptionItem, selectedStatus: GradeStatus, answer: AnyPublisher<Void, Error>) in
                 UIAccessibility.announcePersistently(
                     String(localized: "Saving grade status.", bundle: .teacher)
                 )
-                .map { (oldOption, selectedStatus) }
+                .map { (oldOption, selectedStatus, answer) }
             }
-            .flatMap { [submissionId, userId, interactor] (oldOption: OptionItem, selectedStatus: GradeStatus) in
-                let customGradeStatusId = selectedStatus.isUserDefined ? selectedStatus.id : nil
-                let latePolicyStatus = selectedStatus.isUserDefined ? nil : selectedStatus.id
-                return interactor.updateSubmissionGradeStatus(
-                    submissionId: submissionId,
-                    userId: userId,
-                    customGradeStatusId: customGradeStatusId,
-                    latePolicyStatus: latePolicyStatus
-                )
-                .mapToResult()
-                .map { ($0, oldOption) }
+            .flatMap { (oldOption: OptionItem, selectedStatus: GradeStatus, answer: AnyPublisher<Void, Error>) in
+                answer
+                    .mapToResult()
+                    .map { ($0, oldOption, selectedStatus) }
             }
-            .flatMap { (result: Result<Void, Error>, oldOption: OptionItem) in
+            .flatMap { (result: Result<Void, Error>, oldOption: OptionItem, selectedStatus: GradeStatus) in
                 Self.announceSuccessfulSaveIfNecessary(result: result, oldOption: oldOption)
+                    .map { ($0.0, $0.1, selectedStatus) }
             }
             .receive(on: scheduler)
-            .sink { [weak self] result, oldOption in
+            .sink { [weak self] (result: Result<Void, Error>, oldOption: OptionItem, selectedStatus: GradeStatus) in
                 guard let self else { return }
 
                 if result.isFailure {
+                    failedStatus = selectedStatus
                     selectedOption = oldOption
                     isShowingSaveFailedAlert = true
                 }
@@ -229,6 +247,7 @@ class GradeStatusViewModel: ObservableObject {
             .receive(on: scheduler)
             .sink { [weak self] result in
                 if result.isFailure {
+                    self?.failedStatus = nil
                     self?.isShowingSaveFailedAlert = true
                 }
 

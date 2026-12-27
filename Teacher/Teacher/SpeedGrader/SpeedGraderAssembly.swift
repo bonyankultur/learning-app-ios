@@ -88,6 +88,15 @@ enum SpeedGraderAssembly {
             env: env
         )
 
+        let sayGradeNotSaved = makeSayer(nameless: NamelessLine.grade, env: env)
+        let gradeSender = GradeSender.sender(
+            courseID: assignment.courseID,
+            assignmentID: assignment.id,
+            userID: submission.userID,
+            env: env,
+            sayOnOtherPage: { [line = submission.gradeNotSavedLine(assignment: assignment)] in sayGradeNotSaved(line, $0) }
+        )
+
         return SpeedGraderPageViewModel(
             assignment: assignment,
             latestSubmission: submission,
@@ -97,13 +106,15 @@ enum SpeedGraderAssembly {
                 submission: submission,
                 gradingScheme: gradingScheme,
                 gradeInteractor: gradeInteractor,
-                sayOnOtherPage: makeSayer(nameless: NamelessLine.grade, env: env)
+                sender: gradeSender,
+                sayOnOtherPage: sayGradeNotSaved
             ),
             gradeStatusViewModel: .init(
                 userId: submission.userID,
                 submissionId: submission.id,
                 attempt: submission.attempt,
-                interactor: gradeStatusInteractor
+                interactor: gradeStatusInteractor,
+                sender: gradeSender
             ),
             commentListViewModel: SubmissionCommentsAssembly.makeCommentListViewModel(
                 assignment: assignment,

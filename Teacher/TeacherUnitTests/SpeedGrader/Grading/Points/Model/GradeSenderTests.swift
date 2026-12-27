@@ -1,0 +1,272 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Combine
+@testable import Core
+import Foundation
+@testable import Teacher
+import TestsFoundation
+import XCTest
+
+final class GradeSenderTests: TeacherTestCase {
+
+    private static let testData = (
+        five: GradeSender.Grade(excused: nil, grade: "5"),
+        six: GradeSender.Grade(excused: nil, grade: "6"),
+        seven: GradeSender.Grade(excused: nil, grade: "7")
+    )
+    private lazy var testData = Self.testData
+
+    private var testee: GradeSender!
+    private var page: NSObject!
+    /// In the order in which they go out.
+    private var sent: [String]!
+    private var answers: [PassthroughSubject<Void, Error>]!
+    private var errorCount: Int!
+
+    override func setUp() {
+        super.setUp()
+        sent = []
+        answers = []
+        errorCount = 0
+        page = NSObject()
+        testee = makeSender()
+        testee.didShow(page)
+    }
+
+    override func tearDown() {
+        testee = nil
+        page = nil
+        sent = nil
+        answers = nil
+        errorCount = nil
+        super.tearDown()
+    }
+
+    // MARK: - Order
+
+    func test_send_whileOneIsOnItsWay_shouldSendOnlyTheNewestAfterIt() {
+        testee.send(testData.five)
+        testee.send(testData.six)
+        testee.send(testData.seven)
+        XCTAssertEqual(sent, ["5"])
+
+        answer()
+        XCTAssertEqual(sent, ["5", "7"])
+        XCTAssertEqual(testee.state.value, .saving)
+
+        answer()
+        XCTAssertEqual(testee.state.value, .saved)
+        XCTAssertEqual(testee.unsavedGrade, nil)
+    }
+
+    func test_run_shouldWaitForTheResultThatIsOnItsWay() {
+        var results: [String] = []
+        testee.send(testData.five)
+
+        let subscription = testee.run(setsResult: true) { [self] in work("excused") }
+            .sink(receiveCompletion: { _ in results.append("excused") }, receiveValue: { _ in })
+        testee.forgetGrade()
+        XCTAssertEqual(sent, ["5"])
+
+        answer(.failure(NSError.internalError()))
+        // The older result does not count any more.
+        XCTAssertEqual(sent, ["5", "excused"])
+        XCTAssertEqual(testee.state.value, .idle)
+
+        answer()
+        XCTAssertEqual(results, ["excused"])
+        subscription.cancel()
+    }
+
+    func test_send_afterAStatusThatWaits_shouldGoOutAfterIt() {
+        testee.send(testData.five)
+
+        // WHEN the teacher chooses "Excused" while the save runs, and types a new number right after it
+        _ = testee.run(setsResult: true) { [self] in work("excused") }
+        testee.forgetGrade()
+        testee.send(testData.seven)
+        XCTAssertEqual(sent, ["5"])
+        answer()
+        answer()
+
+        // THEN
+        XCTAssertEqual(sent, ["5", "excused", "7"])
+        XCTAssertEqual(testee.state.value, .saving)
+    }
+
+    func test_forgetGrade_whenItWaitsForAStatus_shouldNotStaySaving() {
+        _ = testee.run(setsResult: false) { [self] in work("late") }
+        testee.send(testData.five)
+        XCTAssertEqual(testee.state.value, .saving)
+
+        testee.forgetGrade()
+        answer()
+
+        XCTAssertEqual(testee.state.value, .idle)
+        XCTAssertEqual(sent, ["late"])
+    }
+
+    // MARK: - Kept while something is on its way
+
+    func test_sender_whileSomethingIsOnItsWay_shouldBeTheSameForThisStudentOnly() {
+        XCTAssertEqual(environment.keptForPerson.isEmpty, true)
+
+        // WHEN
+        testee.send(testData.five)
+        // THEN
+        XCTAssertEqual(makeKeptSender(userID: "3") === testee, true)
+        XCTAssertEqual(makeKeptSender(userID: "4") === testee, false)
+        XCTAssertEqual(makeKeptSender(assignmentID: "8", userID: "3") === testee, false)
+        XCTAssertEqual(environment.hasUnsentWorkInMemory, true)
+
+        // WHEN
+        answer()
+        // THEN
+        XCTAssertEqual(makeKeptSender(userID: "3") === testee, false)
+        XCTAssertEqual(environment.hasUnsentWorkInMemory, false)
+    }
+
+    func test_send_whenThePageIsGone_shouldStillSendTheNextOne() {
+        testee.send(testData.five)
+        testee.send(testData.seven)
+        testee.didLeave(page)
+        testee = nil
+
+        answer()
+
+        XCTAssertEqual(sent, ["5", "7"])
+    }
+
+    // MARK: - Errors
+
+    func test_failure_shouldBeSaidOnceAndOnlyIfNoPageShowsIt() {
+        // WHEN
+        testee.send(testData.five)
+        answer(.failure(NSError.internalError()))
+        // THEN
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.unsavedGrade, testData.five)
+        XCTAssertEqual(errorCount, 0)
+
+        // WHEN
+        testee.didLeave(page)
+        testee.didLeave(page)
+        // THEN
+        XCTAssertEqual(errorCount, 1)
+
+        // WHEN another page is there
+        testee.sendAgain()
+        let next = NSObject()
+        testee.didShow(next)
+        answer(.failure(NSError.internalError()))
+        // THEN
+        XCTAssertEqual(errorCount, 1)
+        XCTAssertEqual(testee.state.value, .failure)
+    }
+
+    func test_run_whenItFailsAndThePageIsGone_shouldBeSaidOnlyIfItSetsTheResult() {
+        testee.didLeave(page)
+
+        // WHEN
+        _ = testee.run(setsResult: false) { [self] in work("late") }
+        answer(.failure(NSError.internalError()))
+        // THEN
+        XCTAssertEqual(errorCount, 0)
+
+        // WHEN
+        _ = testee.run(setsResult: true) { [self] in work("excused") }
+        answer(.failure(NSError.internalError()))
+        // THEN
+        XCTAssertEqual(errorCount, 1)
+    }
+
+    func test_run_whenItFailsAfterThePageHasOpenedAgain_shouldBeSaid() {
+        _ = testee.run(setsResult: true) { [self] in work("excused") }
+
+        // WHEN the new page did not ask, so it shows nothing
+        testee.didLeave(page)
+        let next = NSObject()
+        testee.didShow(next)
+        answer(.failure(NSError.internalError()))
+
+        // THEN
+        XCTAssertEqual(errorCount, 1)
+        withExtendedLifetime(next) {}
+    }
+
+    func test_run_whenItFailsOnThePageThatAsked_shouldNotBeSaidTwice() {
+        _ = testee.run(setsResult: true) { [self] in work("excused") }
+
+        answer(.failure(NSError.internalError()))
+
+        XCTAssertEqual(errorCount, 0)
+    }
+
+    // MARK: - Another person
+
+    func test_waiting_whenThePersonChangesAndComesBack_shouldNeverGoOut() {
+        let session = environment.currentSession
+        testee.send(testData.five)
+        testee.send(testData.seven)
+
+        environment.currentSession = .make(userID: "some other id")
+        environment.currentSession = session
+        answer()
+
+        XCTAssertEqual(sent, ["5"])
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.hasUnsentWork, false)
+        XCTAssertEqual(makeKeptSender(userID: "3") === testee, false)
+    }
+
+    func test_send_whenAnotherPersonHasLoggedIn_shouldFailAndSendNothing() {
+        environment.currentSession = .make(userID: "some other id")
+
+        testee.send(testData.five)
+
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(testee.state.value, .failure)
+    }
+
+    // MARK: - Private helpers
+
+    private func makeSender() -> GradeSender {
+        GradeSender(
+            place: .init(env: environment, name: "result/7/3"),
+            save: { [unowned self] in work($0.grade ?? "") },
+            sayOnOtherPage: { [unowned self] _ in errorCount += 1 },
+            scheduler: .immediate
+        )
+    }
+
+    private func makeKeptSender(assignmentID: String = "7", userID: String) -> GradeSender {
+        .sender(courseID: "1", assignmentID: assignmentID, userID: userID, env: environment, sayOnOtherPage: { _ in })
+    }
+
+    private func work(_ name: String) -> AnyPublisher<Void, Error> {
+        sent.append(name)
+        answers.append(.init())
+        return answers[answers.count - 1].eraseToAnyPublisher()
+    }
+
+    /// To the one that is on its way.
+    private func answer(_ completion: Subscribers.Completion<Error> = .finished) {
+        answers.last?.send(completion: completion)
+    }
+}

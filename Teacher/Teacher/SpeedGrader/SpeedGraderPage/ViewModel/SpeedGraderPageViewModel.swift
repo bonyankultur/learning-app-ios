@@ -71,6 +71,8 @@ class SpeedGraderPageViewModel: ObservableObject {
 
     /// The page sets it. The hand-in that goes away can have the focus, see `FileViewer`, so it must give it up before anything changes.
     var giveUpFocus: () -> Void = {}
+    /// Until the first swipe nobody says who is shown. Then it is this one.
+    private var isShown = true
 
     // MARK: - Private properties
 
@@ -134,12 +136,16 @@ class SpeedGraderPageViewModel: ObservableObject {
     private func observeShownPage(_ shownUserID: AnyPublisher<String, Never>) {
         shownUserID
             .filter { [userID] in $0 != userID }
-            .sink { [weak self] _ in self?.stop() }
+            .sink { [weak self] _ in
+                self?.isShown = false
+                self?.stop()
+            }
             .store(in: &subscriptions)
         // The first student has no swipe. The list was loaded a moment ago then.
         shownUserID
             .filter { [userID] in $0 == userID }
             .sink { [weak self] _ in
+                self?.isShown = true
                 self?.gradeViewModel.didShow()
                 self?.rubricsViewModel.didShow()
             }
@@ -166,11 +172,14 @@ class SpeedGraderPageViewModel: ObservableObject {
     func stop() {
         fileSharer.cancel()
         recordingPlayer.stop()
+        if gradeViewModel.isOnScreen, gradeStatusViewModel.isSayingThatExcusedFailed { gradeViewModel.sayNotSaved() }
         gradeViewModel.didLeave()
         rubricsViewModel.didLeave()
     }
 
+    /// The page beside the one on the screen appears too, and nobody sees it.
     func didAppear() {
+        guard isShown else { return }
         gradeViewModel.didShow()
         rubricsViewModel.didAppear()
     }

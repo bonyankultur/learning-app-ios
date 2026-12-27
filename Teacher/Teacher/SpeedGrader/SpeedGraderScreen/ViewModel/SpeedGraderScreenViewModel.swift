@@ -41,6 +41,8 @@ class SpeedGraderScreenViewModel: ObservableObject {
 
     /// The student whose page the teacher sees now, after each swipe.
     let shownUserID = PassthroughSubject<String, Never>()
+    /// For a page that is made after that. It stands beside the shown one until the next swipe.
+    private var lastShownUserID: String?
 
     // MARK: - Private
 
@@ -172,6 +174,7 @@ class SpeedGraderScreenViewModel: ObservableObject {
     private func sayWhoIsShown(on page: UIViewController) {
         if let index = (page as? Page)?.rootView.content.userIndexInSubmissionList, let userIDs = interactor.data?.userIDs,
            userIDs.indices.contains(index) {
+            lastShownUserID = userIDs[index]
             shownUserID.send(userIDs[index])
         }
     }
@@ -211,6 +214,7 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDataSource {
         let submission = data.submission(at: index, in: environment.database.viewContext)
         let userID = data.userIDs[index]
         let gradingScheme = data.gradingScheme
+        let shown = lastShownUserID.map { shownUserID.prepend($0).eraseToAnyPublisher() } ?? shownUserID.eraseToAnyPublisher()
 
         return SpeedGraderPageView(
             userIndexInSubmissionList: index,
@@ -223,7 +227,7 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDataSource {
                 gradeStatusInteractor: interactor.gradeStatusInteractor,
                 submissionWordCountInteractor: interactor.submissionWordCountInteractor,
                 customGradebookColumnsInteractor: interactor.customGradebookColumnsInteractor,
-                shownUserID: shownUserID.eraseToAnyPublisher(),
+                shownUserID: shown,
                 env: environment
             ),
             landscapeSplitLayoutViewModel: landscapeSplitLayoutViewModel,

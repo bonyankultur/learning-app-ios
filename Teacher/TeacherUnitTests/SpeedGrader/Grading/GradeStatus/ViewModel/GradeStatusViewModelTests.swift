@@ -185,6 +185,62 @@ class GradeStatusViewModelTests: TeacherTestCase {
         }
     }
 
+    // MARK: - One line with the results
+
+    func test_didSelectGradeStatus_shouldWaitForAResultThatIsOnItsWay() {
+        let interactor = GradeStatusInteractorMock()
+        interactor.gradeStatuses = [.excused]
+        let answer = PassthroughSubject<Void, Error>()
+        var sent: [String?] = []
+        let sender = GradeSender(
+            save: {
+                sent.append($0.grade)
+                return answer.eraseToAnyPublisher()
+            },
+            sayOnOtherPage: { _ in },
+            scheduler: .immediate
+        )
+        let testee = GradeStatusViewModel(
+            userId: "user1",
+            submissionId: "sub1",
+            attempt: 1,
+            interactor: interactor,
+            sender: sender,
+            scheduler: .immediate
+        )
+        sender.send(.init(excused: nil, grade: "5"))
+
+        // WHEN
+        testee.didSelectGradeStatus.send(OptionItem(id: "excused", title: "Excused"))
+        // THEN
+        XCTAssertEqual(interactor.updateSubmissionGradeStatusCalled, false)
+
+        // WHEN a new number is typed before the first one is saved
+        sender.send(.init(excused: nil, grade: "7"))
+        answer.send(completion: .finished)
+        // THEN
+        XCTAssertEqual(interactor.updateSubmissionGradeStatusCalled, true)
+        XCTAssertEqual(sent, ["5", "7"])
+    }
+
+    func test_isSayingThatExcusedFailed() {
+        let interactor = GradeStatusInteractorMock()
+        interactor.gradeStatuses = [.late, .excused]
+        interactor.shouldFailUpdateSubmissionGradeStatus = true
+        let testee = makeViewModel(interactor: interactor)
+
+        // WHEN
+        testee.didSelectGradeStatus.send(OptionItem(id: "excused", title: "Excused"))
+        // THEN
+        waitUntil(shouldFail: true) { testee.isShowingSaveFailedAlert }
+        XCTAssertEqual(testee.isSayingThatExcusedFailed, true)
+
+        // WHEN
+        testee.isShowingSaveFailedAlert = false
+        // THEN
+        XCTAssertEqual(testee.isSayingThatExcusedFailed, false)
+    }
+
     private func makeViewModel(interactor: GradeStatusInteractorMock) -> GradeStatusViewModel {
         GradeStatusViewModel(
             userId: "user1",
