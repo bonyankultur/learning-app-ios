@@ -130,6 +130,37 @@ final class RecordingPlayerViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.time, 42)
     }
 
+    func test_play_whenARecordingOrAnotherSoundBegins_shouldPauseAndKeepThePlace() {
+        testee.load(testData.first)
+        drainMainQueue()
+
+        for other in [nil, SoundMock()] as [SoundMock?] {
+            testee.playOrPause()
+            XCTAssertEqual(testee.isPlaying, true)
+            testee.seek(to: 42)
+
+            // WHEN
+            SoundTurn.begin(other)
+            // THEN
+            XCTAssertEqual(testee.isPlaying, false)
+            XCTAssertEqual(sound.isPlaying, false)
+            XCTAssertEqual(testee.time, 42)
+        }
+    }
+
+    func test_play_shouldPauseTheOtherSounds() {
+        testee.load(testData.first)
+        drainMainQueue()
+        let other = SoundMock()
+        var pauseCount = 0
+        let subscription = SoundTurn.whenAnotherBegins(than: other) { pauseCount += 1 }
+
+        testee.playOrPause()
+
+        XCTAssertEqual(pauseCount, 1)
+        subscription.cancel()
+    }
+
     func test_goBack_shouldGoFiveSecondsButNotBeforeTheStart() {
         testee.load(testData.first)
         drainMainQueue()

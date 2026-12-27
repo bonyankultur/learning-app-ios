@@ -17,6 +17,7 @@
 //
 
 import AVKit
+import Combine
 import Foundation
 
 public class AudioPlayerViewController: UIViewController {
@@ -41,6 +42,7 @@ public class AudioPlayerViewController: UIViewController {
     var player: AVAudioPlayer?
     var timer: CADisplayLink?
     var url: URL?
+    private var otherSounds: AnyCancellable?
 
     public static func create() -> AudioPlayerViewController {
         let controller = loadFromStoryboard()
@@ -86,6 +88,10 @@ public class AudioPlayerViewController: UIViewController {
         loadingView?.color = color
         remainingTimeLabel?.accessibilityLabel = String(localized: "Total time", bundle: .core)
         timeSlider?.accessibilityLabel = String(localized: "Current position", bundle: .core)
+        otherSounds = SoundTurn.whenAnotherBegins(than: self) { [weak self] in
+            guard let self, player?.isPlaying == true else { return }
+            stopPlaying()
+        }
     }
 
     public override func viewWillDisappear(_ animated: Bool) {
@@ -132,6 +138,7 @@ public class AudioPlayerViewController: UIViewController {
 
     public func play() {
         guard let player = player else { return }
+        SoundTurn.begin(self)
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback, mode: .default)
@@ -163,13 +170,17 @@ public class AudioPlayerViewController: UIViewController {
         tick()
     }
 
-    public func pause() {
-        guard let player = player else { return }
+    private func stopPlaying() {
         timer?.invalidate()
         timer = nil
-        player.stop()
+        player?.stop()
         playPauseButton?.setImage(.playSolid, for: .normal)
         playPauseButton?.accessibilityLabel = String(localized: "Play", bundle: .core)
+    }
+
+    public func pause() {
+        guard player != nil else { return }
+        stopPlaying()
         try? AVAudioSession.sharedInstance().setActive(false)
     }
 

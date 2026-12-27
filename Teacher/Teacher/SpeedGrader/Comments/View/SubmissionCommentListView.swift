@@ -143,6 +143,7 @@ struct SubmissionCommentListView: View {
 
     func showAudioRecorder() {
         avPermissionViewModel.performAfterMicrophonePermission(from: controller) {
+            SoundTurn.begin(nil)
             isAudioRecorderVisible = true
         }
     }
@@ -157,6 +158,7 @@ struct SubmissionCommentListView: View {
 
     func showVideoRecorder() {
         avPermissionViewModel.performAfterVideoPermissions(from: controller) {
+            SoundTurn.begin(nil)
             isVideoRecorderVisible = true
         }
     }

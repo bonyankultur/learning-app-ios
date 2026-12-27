@@ -85,6 +85,7 @@ public class AudioRecorderViewController: UIViewController, ErrorViewController 
     }
 
     @IBAction func record(_ sender: UIButton) {
+        SoundTurn.begin(nil)
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.record, mode: .default)
