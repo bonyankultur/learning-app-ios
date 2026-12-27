@@ -720,6 +720,35 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertEqual(submission.enteredScore, 9)
     }
 
+    func test_matrixThatSetsNoResult_whenItsAnswerComesAfterANewerResult_shouldLeaveTheResult() {
+        let submission = Submission.make(from: makeAnswer(score: 5), in: databaseClient)
+        let matrix = GradeSubmission(
+            courseID: "1",
+            assignmentID: "2",
+            userID: "user 1",
+            rubricAssessment: ["criterion": .init(points: 4)],
+            matrixSetsResult: false
+        )
+        let grade = GradeSubmission(courseID: "1", assignmentID: "2", userID: "user 1", grade: "7")
+
+        // WHEN
+        let older = api.mock(matrix, value: makeAnswer(score: 5))
+        older.suspend()
+        matrix.fetch(environment: environment)
+        api.mock(grade, value: makeAnswer(score: 7))
+        grade.fetch(environment: environment)
+        older.resume()
+        // THEN
+        XCTAssertEqual(submission.enteredScore, 7)
+        XCTAssertEqual(submission.rubricAssessments?["criterion"]?.points, 4)
+
+        // WHEN nothing newer has come
+        api.mock(matrix, value: makeAnswer(score: 8))
+        matrix.fetch(environment: environment)
+        // THEN
+        XCTAssertEqual(submission.enteredScore, 8)
+    }
+
     func test_save_whenTheAnswerNeverHasAMatrix_shouldKeepThatOfThePhone() {
         makeHandInWithMatrix(id: "id 1", userID: "user 1")
 
