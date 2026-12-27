@@ -22,6 +22,9 @@ import Core
 struct RubricNoteView: View {
 
     let comment: String?
+    /// Not sent yet. The field stays open then, so that the teacher sees it.
+    var typedNote: String?
+    var typed: (String) -> Void = { _ in }
     let updated: (String) -> Void
 
     @State private var isEditFieldShown: Bool = false
@@ -34,12 +37,12 @@ struct RubricNoteView: View {
                 .foregroundStyle(Color.textDark)
                 .accessibilityHidden(true)
 
-            if let comment, comment.isNotEmpty, !isEditFieldShown {
+            if let comment, comment.isNotEmpty, !isEditFieldShown, typedNote == nil {
                 RubricNoteCommentBubbleView(comment: comment) {
                     isEditFieldShown = true
                 }
             } else {
-                RubricNoteCommentEditView(comment: comment ?? "") { newComment in
+                RubricNoteCommentEditView(comment: comment ?? "", typedNote: typedNote, typed: typed) { newComment in
                     updated(newComment)
                     isEditFieldShown = false
                 }

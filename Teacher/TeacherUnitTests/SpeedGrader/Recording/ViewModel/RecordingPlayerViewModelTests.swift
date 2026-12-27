@@ -79,8 +79,27 @@ final class RecordingPlayerViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.state, .ready)
     }
 
-    func test_load_whenItIsNoSound_shouldFail() {
-        testee = .init()
+    func test_load_whenItIsNoSoundForThisPlayer_shouldTryThePlayerForFilms() {
+        var canPlayAsFilm = false
+        testee = .init(makeSound: { _ in throw NSError.internalError() }, canPlayAsFilm: { $1(canPlayAsFilm) })
+
+        // WHEN no player takes it
+        testee.load(testData.first)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state, .failed)
+
+        // WHEN the player for films does
+        canPlayAsFilm = true
+        testee.retry()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state, .onlyAsFilm)
+    }
+
+    func test_load_whenTheServerAnswersWithAnError_shouldFail() {
+        let response = HTTPURLResponse(url: testData.first.url, statusCode: 500, httpVersion: nil, headerFields: nil)
+        api.mock(url: testData.first.url, data: Data("some page".utf8), response: response)
 
         testee.load(testData.first)
         drainMainQueue()
@@ -205,17 +224,4 @@ final class RecordingPlayerViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.isPlaying, false)
         XCTAssertEqual(testee.time, 0)
     }
-}
-
-private final class SoundMock: RecordingSound {
-    var isPlaying = false
-    var currentTime: TimeInterval = 0
-    let duration: TimeInterval = 100
-
-    func play() -> Bool {
-        isPlaying = true
-        return true
-    }
-
-    func pause() { isPlaying = false }
 }

@@ -26,6 +26,7 @@ class RubricGradingInteractorMock: RubricGradingInteractor {
     let showSaveError = PassthroughSubject<Error, Never>()
     let totalRubricScore = CurrentValueSubject<Double, Never>(0)
     let isRubricScoreAvailable = CurrentValueSubject<Bool, Never>(false)
+    weak var page: AnyObject?
 
     let assessmentsSubject = CurrentValueSubject<APIRubricAssessmentMap, Never>([:])
 

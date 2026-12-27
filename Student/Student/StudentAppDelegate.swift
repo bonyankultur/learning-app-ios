@@ -883,6 +883,8 @@ extension StudentAppDelegate: LoginDelegate {
             // The parent comes next, and the push registration on this phone is the parent's own.
             showLoadingPage()
             prepareForNextPerson()
+            // It is not among the saved ones any more.
+            SharedFile.removeAll(openedBy: [session])
         }
         environment.userDidLogout(session: session)
         CoreWebView.stopCookieKeepAlive()

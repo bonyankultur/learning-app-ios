@@ -22,6 +22,8 @@ import Core
 struct RubricNoteCommentEditView: View {
 
     private let comment: String
+    private let typedNote: String?
+    private let typed: (String) -> Void
     private var onSendTapped: (String) -> Void
 
     @ScaledMetric private var uiScale: CGFloat = 1
@@ -30,11 +32,15 @@ struct RubricNoteCommentEditView: View {
 
     init(
         comment: String,
+        typedNote: String? = nil,
+        typed: @escaping (String) -> Void = { _ in },
         onSendTapped: @escaping (String) -> Void
     ) {
         self.comment = comment
+        self.typedNote = typedNote
+        self.typed = typed
         self.onSendTapped = onSendTapped
-        self._text = .init(initialValue: comment)
+        self._text = .init(initialValue: typedNote ?? comment)
     }
 
     var body: some View {
@@ -66,9 +72,10 @@ struct RubricNoteCommentEditView: View {
                     .accessibilityHidden(true)
             }
             .onSubmit(submitText)
+            .onChange(of: text) { typed(text) }
             .focused($isFocused)
             .onFirstAppear {
-                guard comment.isNotEmpty else { return }
+                guard comment.isNotEmpty, typedNote == nil else { return }
                 isFocused = true
             }
             .accessibilityElement(children: .contain)

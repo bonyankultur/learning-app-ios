@@ -56,7 +56,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     let rubricsViewModel: RubricsViewModel
     let gradeViewModel: SpeedGraderSubmissionGradesViewModel
     let fileSharer: StudentFileSharer
-    let recordingPlayer = RecordingPlayerViewModel()
+    let recordingPlayer: RecordingPlayerViewModel
 
     var gradeSavingStatePublisher: CurrentValueSubject<GradeSavingState, Never> {
         gradeViewModel.gradeSavingState
@@ -83,6 +83,7 @@ class SpeedGraderPageViewModel: ObservableObject {
         submissionWordCountViewModel: SubmissionWordCountViewModel,
         studentNotesViewModel: StudentNotesViewModel,
         fileSharer: StudentFileSharer,
+        recordingPlayer: RecordingPlayerViewModel = .init(),
         shownUserID: AnyPublisher<String, Never>
     ) {
         self.assignment = assignment
@@ -96,6 +97,7 @@ class SpeedGraderPageViewModel: ObservableObject {
         self.submissionWordCountViewModel = submissionWordCountViewModel
         self.studentNotesViewModel = studentNotesViewModel
         self.fileSharer = fileSharer
+        self.recordingPlayer = recordingPlayer
 
         contextColor.assign(to: &$contextColor)
 

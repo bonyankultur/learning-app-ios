@@ -72,11 +72,22 @@ struct RubricCriterionView: View {
             }
 
             // They only lose their height, because a text in them that is not saved yet would be lost with them.
-            fieldAndNote
-                .frame(height: areDetailsVisible ? nil : 0, alignment: .top)
-                .clipped()
-                .allowsHitTesting(areDetailsVisible)
-                .accessibilityHidden(!areDetailsVisible)
+            VStack(spacing: 0) {
+                if shouldShowPointsScoreInput {
+                    RubricScoreInputView(viewModel: viewModel)
+                }
+            }
+            .folded(!areDetailsVisible)
+
+            VStack(spacing: 0) {
+                if viewModel.shouldShowNote {
+                    RubricNoteView(comment: viewModel.userComment, typedNote: viewModel.typedNote, typed: viewModel.keepNote) { newComment in
+                        viewModel.updateComment(newComment)
+                    }
+                }
+            }
+            // A note that is not sent yet does not fold away: nobody would think of it any more.
+            .folded(!areDetailsVisible && viewModel.typedNote == nil)
         }
         .elevation(.cardLarge, background: Color.backgroundLightest, isShadowVisible: isShadowVisible)
     }
@@ -132,26 +143,21 @@ struct RubricCriterionView: View {
         .padding(.vertical, 8)
     }
 
-    private var fieldAndNote: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if shouldShowPointsScoreInput {
-                RubricScoreInputView(viewModel: viewModel)
-            }
-
-            if viewModel.shouldShowNote {
-                RubricNoteView(comment: viewModel.userComment) { newComment in
-                    viewModel.updateComment(newComment)
-                }
-            }
-        }
-    }
-
     private var shouldShowPointsScoreInput: Bool {
         if viewModel.shouldShowRubricRatings {
             return viewModel.hideRubricPoints == false
         } else {
             return viewModel.hideRubricPoints == false && isExpanded == false
         }
+    }
+}
+
+private extension View {
+    func folded(_ isFolded: Bool) -> some View {
+        frame(height: isFolded ? 0 : nil, alignment: .top)
+            .clipped()
+            .allowsHitTesting(!isFolded)
+            .accessibilityHidden(isFolded)
     }
 }
 

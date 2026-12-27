@@ -54,6 +54,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     var canEdit: Bool = true
     private var mayEditOwnFile = false
     private var studentFile: StudentFile?
+    private var filmTurn: FilmTurn?
     public var userInfoOfLinks: [String: Any]? { studentFile == nil ? nil : StudentFile.userInfoOfLinks }
 
     private var fileRoute: String {
@@ -353,7 +354,9 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
 
     func embedVideoView(for url: URL) {
         let controller = AVPlayerViewController()
-        controller.player = AVPlayer(url: url)
+        let player = AVPlayer(url: url)
+        controller.player = player
+        filmTurn = FilmTurn(player)
         // In a film that stands still, the system would offer to copy or share a part of the picture.
         controller.allowsVideoFrameAnalysis = studentFile == nil
         controller.view.accessibilityIdentifier = "FileDetails.videoPlayer"

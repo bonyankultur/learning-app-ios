@@ -289,4 +289,88 @@ class RubricGradingInteractorTests: TeacherTestCase {
 
         waitForExpectations(timeout: 2.0)
     }
+
+    // MARK: - After the page has closed
+
+    func test_choices_whenThePageClosesDuringTheFirstUpload_shouldAllGoOut() {
+        let uploads = mockUploads()
+        choose(3)
+        XCTAssertEqual(uploads.bodies.count, 0)
+
+        // WHEN
+        interactor = nil
+        uploads.resume()
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(uploads.bodies.last?.filter { $0.value.points == 1 }.keys.sorted(), ["criterion_1", "criterion_2", "criterion_3"])
+    }
+
+    func test_choices_whenTheyFailAfterThePageHasClosed_shouldSayItOnAnotherPage() {
+        let uploads = mockUploads(error: NSError.internalError())
+        var lines: [String] = []
+        interactor.showOnOtherPage = { lines.append($0) }
+
+        // WHEN the page is there
+        var page: NSObject? = NSObject()
+        interactor.page = page
+        choose(1)
+        uploads.resume()
+        drainMainQueue()
+        // THEN it says it itself
+        XCTAssertEqual(lines, [])
+
+        // WHEN
+        uploads.suspend()
+        choose(2)
+        page = nil
+        interactor = nil
+        uploads.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertNil(page)
+    }
+
+    func test_choices_whenAnotherPersonComesDuringTheUpload_shouldNotGoOutInTheirName() {
+        let uploads = mockUploads()
+        choose(2)
+
+        environment.currentSession = .make(userID: "some other id")
+        interactor = nil
+        uploads.resume()
+        drainMainQueue()
+
+        // The first one was on its way already.
+        XCTAssertEqual(uploads.bodies.count, 1)
+    }
+
+    // MARK: - Private helpers
+
+    private final class Uploads {
+        var bodies: [APIRubricAssessmentMap] = []
+        var mock: APIMock?
+
+        func suspend() { mock?.suspend() }
+        func resume() { mock?.resume() }
+    }
+
+    /// They wait for `resume()`.
+    private func mockUploads(error: Error? = nil) -> Uploads {
+        let uploads = Uploads()
+        let request = GradeSubmission(courseID: assignment.courseID, assignmentID: assignment.id, userID: submission.userID).request
+        uploads.mock = api.mock(withData: request) { request in
+            let body = request.httpBody.flatMap { try? APIJSONDecoder().decode(PutSubmissionGradeRequest.Body.self, from: $0) }
+            uploads.bodies.append(body?.rubric_assessment ?? [:])
+            return (nil, nil, error)
+        }
+        uploads.suspend()
+        return uploads
+    }
+
+    private func choose(_ count: Int) {
+        for number in 1...count {
+            interactor.selectRating(criterionId: "criterion_\(number)", points: 1, ratingId: "r\(number)")
+        }
+    }
 }

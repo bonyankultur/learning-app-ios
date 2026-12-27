@@ -46,7 +46,8 @@ class RubricsViewModel: ObservableObject {
         assignment: Assignment,
         submission: Submission,
         interactor: RubricGradingInteractor,
-        router: Router
+        router: Router,
+        makeNoteDraft: (_ criterionID: String) -> CommentDraft? = { _ in nil }
     ) {
         self.submission = submission
         self.interactor = interactor
@@ -57,9 +58,11 @@ class RubricsViewModel: ObservableObject {
                 criterion: criterion,
                 isFreeFormCommentsEnabled: assignment.freeFormCriterionCommentsOnRubric,
                 hideRubricPoints: assignment.hideRubricPoints,
-                interactor: interactor
+                interactor: interactor,
+                noteDraft: makeNoteDraft(criterion.id)
             )
         }
+        interactor.page = self
 
         if !assignment.hideRubricPoints, !criterionViewModels.isEmpty {
             let possible = assignment.rubricPointsPossible ?? criterionViewModels.reduce(0) { $0 + $1.criterion.points }

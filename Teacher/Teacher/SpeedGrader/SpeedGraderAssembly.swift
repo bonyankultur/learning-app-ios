@@ -115,7 +115,8 @@ enum SpeedGraderAssembly {
                 assignment: assignment,
                 submission: submission,
                 interactor: rubricGradingInteractor,
-                router: env.router
+                router: env.router,
+                makeNoteDraft: { CommentDraft(assignmentID: assignment.id, userID: submission.userID, criterionID: $0, env: env) }
             ),
             submissionWordCountViewModel: .init(
                 userId: submission.userID,

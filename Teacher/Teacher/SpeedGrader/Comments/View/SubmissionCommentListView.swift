@@ -181,6 +181,8 @@ struct SubmissionCommentListView: View {
     }
 
     func showFilePicker() {
+        // The person can film there too.
+        SoundTurn.begin(nil)
         filePicker.env = env
         filePicker.pickAttachments(from: controller) {
             sendFileComment(batchID: $0)

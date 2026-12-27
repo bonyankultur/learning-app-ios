@@ -214,6 +214,30 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         withExtendedLifetime(page) {}
     }
 
+    func test_recordingPlayer_whenTheTeacherLeavesThePage_shouldStop() throws {
+        let url = URL.make("https://some.domain.com/some_file")
+        api.mock(url: url, data: Data("some sound".utf8))
+        submission.userID = "1"
+        submission.type = .online_upload
+        submission.attachments = [.save(.make(contentType: "audio/mp4", url: url, mime_class: "audio"), in: databaseClient)]
+        testee = makeViewModel()
+        testee.recordingPlayer.load(try XCTUnwrap(testee.recording))
+        drainMainQueue()
+
+        // WHEN the teacher swipes to another student
+        testee.recordingPlayer.playOrPause()
+        XCTAssertEqual(testee.recordingPlayer.isPlaying, true)
+        shownUserID.send("2")
+        // THEN
+        XCTAssertEqual(testee.recordingPlayer.isPlaying, false)
+
+        // WHEN the page closes
+        testee.recordingPlayer.playOrPause()
+        testee.stop()
+        // THEN
+        XCTAssertEqual(testee.recordingPlayer.isPlaying, false)
+    }
+
     // MARK: - Name of the student
 
     func test_studentFile_shouldHaveTheNameOnlyIfTheTeacherMayKnowIt() {
@@ -305,6 +329,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
                 scheduler: .immediate
             ),
             fileSharer: .init(env: environment),
+            recordingPlayer: .init { _ in SoundMock() },
             shownUserID: shownUserID.eraseToAnyPublisher()
         )
     }
