@@ -38,6 +38,7 @@ class RubricsViewModel: ObservableObject {
     // MARK: - Private
 
     private let router: Router
+    private let assignment: Assignment
     private var subscriptions = Set<AnyCancellable>()
 
     // MARK: - Public Methods
@@ -52,6 +53,7 @@ class RubricsViewModel: ObservableObject {
         self.submission = submission
         self.interactor = interactor
         self.router = router
+        self.assignment = assignment
 
         criterionViewModels = (assignment.rubric ?? []).map { criterion in
             return RubricCriterionViewModel(
@@ -89,8 +91,10 @@ class RubricsViewModel: ObservableObject {
     // MARK: - Private Methods
 
     private func showError(_ error: Error) {
+        // Two pages of one student can use the same sender. The newer one says it.
+        guard interactor.page === self else { return }
         SchoolTelemetry.seen(.alert, error: error)
-        let alert = UIAlertController(title: nil, message: error.localizedDescription, preferredStyle: .alert)
+        let alert = UIAlertController(title: submission.matrixNotSavedLine(assignment: assignment), message: error.localizedDescription, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default))
         router.show(alert, from: controller, options: .modal())
     }

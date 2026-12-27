@@ -24,6 +24,8 @@ struct RubricNoteView: View {
     let comment: String?
     /// Not sent yet. The field stays open then, so that the teacher sees it.
     var typedNote: String?
+    /// The saved note stands above the typed one then.
+    var showsBoth = false
     var typed: (String) -> Void = { _ in }
     let updated: (String) -> Void
 
@@ -37,6 +39,11 @@ struct RubricNoteView: View {
                 .foregroundStyle(Color.textDark)
                 .accessibilityHidden(true)
 
+            if showsBoth, typedNote != nil, let comment, comment.isNotEmpty {
+                RubricNoteCommentBubbleView(comment: comment, onEdit: nil)
+                    .paddingStyle(.trailing, .standard)
+            }
+
             if let comment, comment.isNotEmpty, !isEditFieldShown, typedNote == nil {
                 RubricNoteCommentBubbleView(comment: comment) {
                     isEditFieldShown = true
@@ -49,9 +56,8 @@ struct RubricNoteView: View {
                 .paddingStyle(.trailing, .standard)
                 .focused($isEditFieldFocused)
                 .onChange(of: isEditFieldFocused) { _, newValue in
-                    if newValue == false {
-                        isEditFieldShown = false
-                    }
+                    // An empty field stays open while the teacher is in it. Else the saved note would come into its place.
+                    isEditFieldShown = newValue
                 }
             }
         }

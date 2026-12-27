@@ -328,8 +328,73 @@ class RubricGradingInteractorTests: TeacherTestCase {
         uploads.resume()
         drainMainQueue()
         // THEN
-        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(lines, ["The rubric for a student was not saved."])
         XCTAssertNil(page)
+    }
+
+    func test_sender_whileChoicesWait_shouldBeTheSameForAPageThatOpensAgain() {
+        let uploads = mockUploads()
+        interactor = .sender(assignment: assignment, submission: submission, env: environment)
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+        choose(2)
+
+        // WHEN the teacher goes away and comes back
+        let first = interactor
+        interactor = .sender(assignment: assignment, submission: submission, env: environment)
+        // THEN the page knows the choices, and one sender sends them in their order
+        XCTAssertEqual(interactor === first, true)
+        XCTAssertEqual(interactor.totalRubricScore.value, 2)
+        XCTAssertEqual(UnsentPages.loss(env: environment), .unknown)
+
+        // WHEN
+        choose(3)
+        uploads.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploads.bodies.count, 2)
+        XCTAssertEqual(uploads.bodies.last?.filter { $0.value.points == 1 }.count, 3)
+        XCTAssertEqual(UnsentPages.loss(env: environment), .nothing)
+        let next = RubricGradingInteractorLive.sender(assignment: assignment, submission: submission, env: environment)
+        XCTAssertEqual(next === first, false)
+    }
+
+    func test_sender_shouldNotBeSharedByTwoStudents() {
+        let uploads = mockUploads()
+        interactor = .sender(assignment: assignment, submission: submission, env: environment)
+        choose(1)
+
+        let other = Submission.make(from: .make(id: "some other submission", user_id: "some other user"), in: databaseClient)
+        let otherSender = RubricGradingInteractorLive.sender(assignment: assignment, submission: other, env: environment)
+
+        XCTAssertEqual(otherSender === interactor, false)
+        uploads.resume()
+    }
+
+    func test_note_shouldStayOnThePhoneUntilTheServerHasIt() {
+        let draft = CommentDraft(assignmentID: assignment.id, userID: submission.userID, criterionID: "criterion_1", env: environment)
+        draft?.keep("some note")
+
+        // WHEN it does not arrive
+        mockUploads(error: NSError.internalError()).resume()
+        interactor.updateComment(criterionId: "criterion_1", comment: "some note")
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(draft?.text, "some note")
+
+        // WHEN
+        mockUploads().resume()
+        interactor.updateComment(criterionId: "criterion_1", comment: "some note")
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(draft?.text, nil)
+    }
+
+    func test_matrixNotSavedLine_shouldNameTheStudentIfTheTeacherMayKnowIt() {
+        submission.user = User.save(.make(name: "Firstname Lastname"), in: databaseClient)
+        XCTAssertEqual(submission.matrixNotSavedLine(assignment: assignment), "The rubric for Firstname was not saved.")
+
+        assignment.anonymizeStudents = true
+        XCTAssertEqual(submission.matrixNotSavedLine(assignment: assignment), "The rubric for a student was not saved.")
     }
 
     func test_choices_whenAnotherPersonComesDuringTheUpload_shouldNotGoOutInTheirName() {

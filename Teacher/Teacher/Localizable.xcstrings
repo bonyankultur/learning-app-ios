@@ -58042,6 +58042,26 @@
         }
       }
     },
+    "The rubric for %@ was not saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matrisen för %@ sparades inte."
+          }
+        }
+      }
+    },
+    "The rubric for a student was not saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matrisen för en elev sparades inte."
+          }
+        }
+      }
+    },
     "There are no contacts for %@." : {
       "localizations" : {
         "sv" : {

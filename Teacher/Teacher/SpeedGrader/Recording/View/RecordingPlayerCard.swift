@@ -39,9 +39,11 @@ struct RecordingPlayerCard<Footer: View>: View {
             case .failed:
                 failure
             case .onlyAsFilm:
-                VideoPlayer(url: recording.url)
-                    .frame(height: 100)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                if let film = player.film {
+                    VideoPlayer(player: film)
+                        .frame(height: 100)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
             case .loading, .ready:
                 HStack(spacing: spacing) {
                     playButton

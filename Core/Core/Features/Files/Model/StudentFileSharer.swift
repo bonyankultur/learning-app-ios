@@ -164,7 +164,11 @@ public final class StudentFileSharer: ObservableObject {
                 copy.remove()
                 return top.snackBarOnScreen().showErrorSnack(String(localized: "Could Not Load", bundle: .core))
             }
-            let willShow = top.transitionCoordinator?.animate(alongsideTransition: nil) { [self] _ in show(copy, from: page) }
+            let count = downloadCount
+            let willShow = top.transitionCoordinator?.animate(alongsideTransition: nil) { [self] _ in
+                // The teacher can have gone to another student or file in this short time.
+                if downloadCount == count { show(copy, from: page) } else { copy.remove() }
+            }
             if willShow == true { return }
         }
         show(copy, from: page)

@@ -95,6 +95,13 @@ final class RecordingPlayerViewModelTests: TeacherTestCase {
         drainMainQueue()
         // THEN
         XCTAssertEqual(testee.state, .onlyAsFilm)
+
+        // WHEN the teacher leaves the page
+        testee.film?.play()
+        XCTAssertEqual(testee.film?.rate, 1)
+        testee.stop()
+        // THEN
+        XCTAssertEqual(testee.film?.rate, 0)
     }
 
     func test_load_whenTheServerAnswersWithAnError_shouldFail() {

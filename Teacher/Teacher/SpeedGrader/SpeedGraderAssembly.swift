@@ -74,7 +74,7 @@ enum SpeedGraderAssembly {
         shownUserID: AnyPublisher<String, Never>,
         env: AppEnvironment
     ) -> SpeedGraderPageViewModel {
-        let rubricGradingInteractor = RubricGradingInteractorLive(
+        let rubricGradingInteractor = RubricGradingInteractorLive.sender(
             assignment: assignment,
             submission: submission,
             env: env
