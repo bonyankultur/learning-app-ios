@@ -141,17 +141,17 @@ public class GetAssignmentsByGroup: UseCase {
             .store(in: &subscriptions)
     }
 
-    public func reset(context: NSManagedObjectContext) {
-        let predicate = NSPredicate(key: #keyPath(Assignment.assignmentGroup.courseID), equals: courseID)
-        context.delete(context.fetch(predicate) as [Assignment])
-    }
-
     public func write(
         response: [AssignmentGroupsByGradingPeriod]?,
         urlResponse: URLResponse?,
         to client: NSManagedObjectContext
     ) {
+        // An assignment that comes again keeps its object, because a page can be open on it.
+        let oldAssignments: [Assignment] = client.fetch(NSPredicate(key: #keyPath(Assignment.assignmentGroup.courseID), equals: courseID))
+        let newIDs = Set((response ?? []).flatMap(\.assignmentGroups).flatMap { $0.assignments ?? [] }.map(\.id.value))
+        client.delete(oldAssignments.filter { !newIDs.contains($0.id) })
         guard let response else { return }
+        oldAssignments.filter { newIDs.contains($0.id) }.forEach { $0.gradingPeriods = [] }
 
         // For teacher roles this API doesn't return any submissions so we don't want to remove them if they already in CoreData
         let updateSubmission = AppEnvironment.shared.app != .teacher && GetAssignmentGroupsRequest.Include.allCases.contains(.submission)

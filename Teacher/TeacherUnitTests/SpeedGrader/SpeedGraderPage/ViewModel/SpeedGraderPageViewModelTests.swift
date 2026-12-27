@@ -187,6 +187,95 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.studentName, "Student")
     }
 
+    // MARK: - Another page loads the hand-ins again
+
+    func test_handIn_whenItIsMadeNew_shouldStayOpenWithItsFileAndSound() throws {
+        let url = URL.make("https://some.domain.com/some_file")
+        api.mock(url: url, data: Data("some sound".utf8))
+        let handIn = APISubmission.make(
+            assignment_id: "7",
+            attachments: [
+                .make(id: "1", contentType: "audio/mp4", url: url, mime_class: "audio"),
+                .make(id: "2", contentType: "image/jpeg", mime_class: "image")
+            ],
+            attempt: 1,
+            id: testData.submissionId,
+            submission_type: .online_upload,
+            user: .make(id: "3", name: "name 1", short_name: "name 1"),
+            user_id: "3"
+        )
+        assignment.id = "7"
+        submission = .make(from: handIn, in: databaseClient)
+        testee = makeViewModel()
+        testee.recordingPlayer.load(try XCTUnwrap(testee.recording))
+        drainMainQueue()
+        testee.recordingPlayer.playOrPause()
+
+        // WHEN
+        databaseClient.delete([submission!])
+        try databaseClient.save()
+        drainMainQueue()
+        submission = .make(from: handIn, in: databaseClient)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.submission === submission, true)
+        XCTAssertEqual(testee.selectedAttempt === submission, true)
+        XCTAssertEqual(testee.studentName, "name 1")
+        XCTAssertEqual(testee.recording, .init(id: "1", url: url))
+        XCTAssertEqual(testee.recordingPlayer.isPlaying, true)
+
+        // WHEN
+        testee.didSelectFile(fileId: "2")
+        // THEN
+        XCTAssertEqual(testee.selectedFile?.id, "2")
+        XCTAssertEqual(testee.selectedFileNumber, 2)
+        XCTAssertEqual(testee.recording, nil)
+        XCTAssertNotNil(testee.fileSharer.title)
+    }
+
+    func test_handIn_whenItIsMadeNew_shouldKeepTheChosenFile() throws {
+        let handIn = APISubmission.make(
+            assignment_id: "7",
+            attachments: [.make(id: "1"), .make(id: "2")],
+            attempt: 1,
+            submission_type: .online_upload,
+            user_id: "3"
+        )
+        assignment.id = "7"
+        submission = .make(from: handIn, in: databaseClient)
+        testee = makeViewModel()
+        drainMainQueue()
+        testee.didSelectFile(fileId: "2")
+
+        // WHEN
+        databaseClient.delete([submission!])
+        try databaseClient.save()
+        submission = .make(from: handIn, in: databaseClient)
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(testee.selectedAttempt === submission, true)
+        XCTAssertEqual(testee.selectedFile?.id, "2")
+    }
+
+    func test_handIn_whenTheFirstOneComes_shouldOpen() throws {
+        assignment.id = "7"
+        submission = .make(from: .make(assignment_id: "7", submitted_at: nil, user_id: "3"), in: databaseClient)
+        testee = makeViewModel()
+        drainMainQueue()
+        XCTAssertEqual(testee.hasSubmissions, false)
+
+        // WHEN
+        databaseClient.delete([submission!])
+        submission = .make(from: .make(assignment_id: "7", attempt: 1, submission_type: .online_text_entry, user_id: "3"), in: databaseClient)
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(testee.hasSubmissions, true)
+        XCTAssertEqual(testee.selectedAttemptNumber, 1)
+        XCTAssertEqual(testee.selectedAttempt === submission, true)
+    }
+
     // MARK: - Swipe to another student
 
     func test_shownUserID_whenItIsAnotherStudent_shouldStopTheDownloadOfTheFile() {

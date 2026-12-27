@@ -35,7 +35,12 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
 
     // MARK: - Outputs
 
-    let criterion: CDRubricCriterion
+    // Values and not the criterion of the store: a load can take that away while the page is open.
+    let criterionID: String
+    let title: String
+    let longDescription: String
+    let points: Double
+    private let isUsingRange: Bool
     let isFreeFormCommentsEnabled: Bool
     let hideRubricPoints: Bool
     let ratingViewModels: [RubricRatingViewModel]
@@ -53,21 +58,13 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
 
     /// Two steps with short numbers, such as 0 and 1, fit beside the name.
     var hasTwoShortSteps: Bool {
-        shouldShowRubricRatings && !hideRubricPoints && !criterion.criterionUseRange
+        shouldShowRubricRatings && !hideRubricPoints && !isUsingRange
             && ratingViewModels.count == 2 && ratingViewModels.allSatisfy { $0.value.count <= 2 }
     }
 
     /// False if the teacher has written other points. They need their own field.
     var hasPointsOfAStep: Bool {
-        userPoints.map { points in ratingViewModels.contains { $0.rating.points == points } } ?? true
-    }
-
-    var title: String {
-        criterion.shortDescription
-    }
-
-    var longDescription: String {
-        criterion.longDescription
+        userPoints.map { points in ratingViewModels.contains { $0.points == points } } ?? true
     }
 
     // MARK: - Private Properties
@@ -83,7 +80,11 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
         interactor: RubricGradingInteractor,
         noteDraft: CommentDraft? = nil
     ) {
-        self.criterion = criterion
+        self.criterionID = criterion.id
+        self.title = criterion.shortDescription
+        self.longDescription = criterion.longDescription
+        self.points = criterion.points
+        self.isUsingRange = criterion.criterionUseRange
         self.isFreeFormCommentsEnabled = isFreeFormCommentsEnabled
         self.hideRubricPoints = hideRubricPoints
         self.interactor = interactor
@@ -142,14 +143,14 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     }
 
     private func updateUserValues(_ assessments: APIRubricAssessmentMap) {
-        let assessment = assessments[criterion.id]
+        let assessment = assessments[criterionID]
 
         userComment = assessment?.comments
         userPoints = assessment?.points
         userRatingId = assessment?.rating_id?.nilIfEmpty
 
         let ratingModel = userRatingId
-            .flatMap { ratingId in ratingViewModels.first { $0.rating.id == ratingId } }
+            .flatMap { ratingId in ratingViewModels.first { $0.ratingID == ratingId } }
         ?? userPoints
             .flatMap({ points in ratingViewModels.first { $0.matchPoints(points) } })
 
@@ -170,21 +171,21 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
         typedNote = nil
         noteDraft?.keep(newComment)
         userComment = newComment
-        interactor.updateComment(criterionId: criterion.id, comment: newComment)
+        interactor.updateComment(criterionId: criterionID, comment: newComment)
     }
 
     func updateCustomRating(_ newPoints: Double) {
-        interactor.selectRating(criterionId: criterion.id, points: newPoints, ratingId: APIRubricAssessment.customRatingId)
+        interactor.selectRating(criterionId: criterionID, points: newPoints, ratingId: APIRubricAssessment.customRatingId)
     }
 
     // MARK: - Rubric Score input
 
     var pointsPossibleText: String {
-        String.format(pts: criterion.points)
+        String.format(pts: points)
     }
 
     var pointsPossibleAccessibilityText: String {
-        String.format(points: criterion.points)
+        String.format(points: points)
     }
 }
 

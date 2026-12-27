@@ -18,6 +18,7 @@
 
 import XCTest
 @testable import Core
+import TestsFoundation
 
 class GetSubmissionsTests: CoreTestCase {
     func testItCreatesSubmission() {
@@ -402,6 +403,68 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertTrue(combinedResults.contains { $0.userID == "2" }) // From users without tags filter
         XCTAssertTrue(combinedResults.contains { $0.userID == "3" }) // From users without tags filter
     }
+    // MARK: - A page can be open on a hand-in
+
+    func test_load_shouldKeepTheObjectOfAHandInThatComesAgain() {
+        let first = Submission.make(from: .make(assignment_id: "2", attempt: 1, user_id: "user 1"))
+        let second = Submission.make(from: .make(assignment_id: "2", attempt: 2, user_id: "user 1"))
+        Submission.make(from: .make(assignment_id: "2", id: "id 2", user_id: "user 2"))
+        let list = GetSubmissions(context: .course("1"), assignmentID: "2")
+        api.mock(list, value: [
+            .make(
+                assignment_id: "2",
+                attempt: 2,
+                score: 42,
+                submission_history: [
+                    .make(assignment_id: "2", attempt: 1, user_id: "user 1"),
+                    .make(assignment_id: "2", attempt: 2, user_id: "user 1")
+                ],
+                user_id: "user 1"
+            )
+        ])
+
+        // WHEN
+        list.fetch(environment: environment, force: true)
+
+        // THEN
+        let saved: [Submission] = databaseClient.fetch(nil, sortDescriptors: [NSSortDescriptor(key: "attempt", ascending: true)])
+        XCTAssertEqual(saved, [first, second])
+        XCTAssertEqual(second.score, 42)
+        XCTAssertEqual(first.isLatest, false)
+    }
+
+    func test_load_shouldDeleteOldHandInsOnlyAfterTheLastPage() {
+        let kept = Submission.make(from: .make(assignment_id: "2", id: "id 1", user_id: "user 1"))
+        Submission.make(from: .make(assignment_id: "2", id: "id 2", user_id: "user 2"))
+        let list = GetSubmissions(context: .course("1"), assignmentID: "2")
+        let nextPage = HTTPURLResponse(next: "https://some.domain.com/next")
+
+        // WHEN
+        list.reset(context: databaseClient)
+        list.write(response: [.make(assignment_id: "2", id: "id 3", user_id: "user 3")], urlResponse: nextPage, to: databaseClient)
+        // THEN
+        XCTAssertEqual((databaseClient.fetch() as [Submission]).count, 3)
+
+        // WHEN
+        list.write(response: [.make(assignment_id: "2", id: "id 1", user_id: "user 1")], urlResponse: nil, to: databaseClient)
+        // THEN
+        let saved: [Submission] = databaseClient.fetch()
+        XCTAssertEqual(Set(saved.map(\.id)), ["id 1", "id 3"])
+        XCTAssertEqual(saved.contains(kept), true)
+    }
+
+    func test_loadOfOneStudent_shouldKeepTheObjectOfAHandInThatComesAgain() {
+        let kept = Submission.make(from: .make(assignment_id: "2", id: "id 1", user_id: "user 1"))
+        Submission.make(from: .make(assignment_id: "3", id: "id 2", user_id: "user 1"))
+        let other = Submission.make(from: .make(assignment_id: "2", id: "id 3", user_id: "user 2"))
+        let load = GetSubmissionsForStudent(context: .course("1"), studentID: "user 1")
+        api.mock(load, value: [.make(assignment_id: "2", id: "id 1", user_id: "user 1")])
+
+        load.fetch(environment: environment, force: true)
+
+        XCTAssertEqual(Set(databaseClient.fetch() as [Submission]), [kept, other])
+    }
+
     // MARK: - Matrix
 
     func test_write_whenAMatrixWasRemovedOnTheWeb_shouldDeleteItOnThePhone() {

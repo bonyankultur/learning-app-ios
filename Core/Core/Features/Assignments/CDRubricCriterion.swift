@@ -50,13 +50,11 @@ public final class CDRubricCriterion: NSManagedObject {
         model.longDescription = item.long_description ?? ""
         model.points = item.points
 
-        if let ratings = model.ratings {
-            context.delete(Array(ratings))
-            model.ratings = nil
-        }
-        if let ratings = item.ratings {
-            model.ratings = ratings.map { CDRubricRating.save($0, assignmentID: assignmentID, in: context) }
-        }
+        // With a new object, a tap on a step of an open page would send 0 points.
+        let oldRatings = model.ratings ?? []
+        let newRatings = item.ratings?.map { CDRubricRating.save($0, assignmentID: assignmentID, in: context) }
+        model.ratings = newRatings
+        context.delete(oldRatings.filter { newRatings?.contains($0) != true })
 
         return model
     }

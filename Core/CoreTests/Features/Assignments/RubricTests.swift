@@ -43,6 +43,25 @@ class RubricTests: CoreTestCase {
         XCTAssertEqual(assessments.first?.points, 200)
     }
 
+    /// A page can be open on them. With new ones, a tap on a step would send 0 points.
+    func test_save_whenTheAssignmentComesAgain_shouldKeepTheObjectsOfItsRubric() throws {
+        let ratings: [APIRubricRating] = [.make(id: "r1", points: 1), .make(id: "r2", points: 2)]
+        let assignment = Assignment.make(from: .make(rubric: [.make(id: "c1", ratings: ratings), .make(id: "c2")]))
+        let criterion = try XCTUnwrap(assignment.rubric?.first)
+        let rating = try XCTUnwrap(criterion.ratings?.first)
+
+        // WHEN
+        Assignment.make(from: .make(rubric: [.make(id: "c1", ratings: [.make(id: "r1", points: 7), .make(id: "r3", points: 3)])]))
+
+        // THEN
+        XCTAssertEqual(assignment.rubric, [criterion])
+        XCTAssertEqual(criterion.ratings?.first, rating)
+        XCTAssertEqual(rating.points, 7)
+        XCTAssertEqual(criterion.ratings?.map(\.id), ["r1", "r3"])
+        XCTAssertEqual((databaseClient.fetch(NSPredicate(format: "id == %@", "r2")) as [CDRubricRating]).count, 0)
+        XCTAssertEqual((databaseClient.fetch() as [CDRubricCriterion]).count, 1)
+    }
+
     func test_matrix_shouldHaveAllOfTheHandInAndNothingElse() {
         RubricAssessment.make(from: .init(comments: "some note", points: 7), id: "id 1", submissionID: "submission 1")
         RubricAssessment.make(from: .init(points: 42), id: "id 2", submissionID: "submission 1")

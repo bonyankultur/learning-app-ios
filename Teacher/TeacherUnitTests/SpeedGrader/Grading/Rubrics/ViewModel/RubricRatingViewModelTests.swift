@@ -135,6 +135,18 @@ class RubricRatingViewModelTests: TeacherTestCase {
         XCTAssertEqual(interactor.criterionIdForClearedRating, "crit341")
     }
 
+    func test_selection_whenTheStepIsGoneFromTheStore_shouldSendTheSamePoints() throws {
+        let rating = CDRubricRating.make(from: .make(id: "r11", points: 10), in: databaseClient)
+        viewModel = RubricRatingViewModel(rating: rating, criterionId: "crit341", interactor: interactor)
+        databaseClient.delete([rating])
+        try databaseClient.save()
+
+        viewModel.isSelected = true
+
+        XCTAssertEqual(interactor.selectedRating?.ratingId, "r11")
+        XCTAssertEqual(interactor.selectedRating?.points, 10)
+    }
+
     func test_display_props() {
         // Given
         let rating = CDRubricRating

@@ -46,7 +46,8 @@ class SpeedGraderPageViewModel: ObservableObject {
     @Published private(set) var contextColor = Color(Brand.shared.primary)
 
     let assignment: Assignment
-    let submission: Submission
+    /// The newest attempt at the time when the page opened.
+    @Published private(set) var submission: Submission
 
     // sub-viewmodels
     let commentListViewModel: SubmissionCommentListViewModel
@@ -71,6 +72,10 @@ class SpeedGraderPageViewModel: ObservableObject {
     // MARK: - Private properties
 
     private var subscriptions = Set<AnyCancellable>()
+    /// The page keeps the numbers. Another page over it can load the hand-ins again, and then the objects here can be gone.
+    private let userID: String
+    private var submissionAttemptNumber: Int
+    private var selectedFileID: String?
 
     init(
         assignment: Assignment,
@@ -89,6 +94,8 @@ class SpeedGraderPageViewModel: ObservableObject {
         self.assignment = assignment
         self.submission = latestSubmission
         self.selectedAttempt = latestSubmission
+        self.userID = latestSubmission.userID
+        self.submissionAttemptNumber = latestSubmission.attempt
 
         self.gradeViewModel = gradeViewModel
         self.gradeStatusViewModel = gradeStatusViewModel
@@ -122,7 +129,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     /// After a swipe to another student, this page stays beside the new one and does not hear that it is gone.
     private func observeShownPage(_ shownUserID: AnyPublisher<String, Never>) {
         shownUserID
-            .filter { [submission] in $0 != submission.userID }
+            .filter { [userID] in $0 != userID }
             .sink { [weak self] _ in self?.stop() }
             .store(in: &subscriptions)
     }
@@ -145,12 +152,21 @@ class SpeedGraderPageViewModel: ObservableObject {
     func didSelectAttempt(attemptNumber: Int) {
         NotificationCenter.default.post(
             name: .SpeedGraderAttemptPickerChanged,
-            object: SpeedGraderAttemptChangeInfo(attemptIndex: attemptNumber, userId: submission.userID)
+            object: SpeedGraderAttemptChangeInfo(attemptIndex: attemptNumber, userId: userID)
         )
         selectedAttempt = attempts.first { $0.attempt == attemptNumber } ?? submission
         selectedAttemptNumber = attemptNumber
         selectedAttemptTitle = String.format(attemptNumber: attemptNumber)
 
+        showFiles(selected: nil)
+
+        gradeStatusViewModel.didChangeAttempt.send(attemptNumber)
+        submissionWordCountViewModel.didChangeAttempt.send(attemptNumber)
+    }
+
+    /// - parameters:
+    ///   - selected: The number of the file that is open and stays open. Without one, the first file opens.
+    private func showFiles(selected: String?) {
         let hasFiles = selectedAttempt.type == .online_upload && selectedAttempt.attachments?.isNotEmpty ?? false
         hasMultipleFiles = hasFiles && selectedAttempt.attachments?.count ?? 0 > 1
         if hasFiles {
@@ -162,14 +178,11 @@ class SpeedGraderPageViewModel: ObservableObject {
                     title: file.shownName
                 )
             }
-            didSelectFile(files.first)
+            didSelectFile(files.first { $0.id == selected } ?? files.first)
         } else {
             filePickerOptions = []
             didSelectFile(nil)
         }
-
-        gradeStatusViewModel.didChangeAttempt.send(attemptNumber)
-        submissionWordCountViewModel.didChangeAttempt.send(attemptNumber)
     }
 
     func didSelectFile(fileId: String?) {
@@ -179,8 +192,11 @@ class SpeedGraderPageViewModel: ObservableObject {
 
     private func didSelectFile(_ file: File?) {
         self.selectedFile = file
+        selectedFileID = file?.id
         selectedFileName = file?.shownName ?? ""
-        recording = makeRecording(file)
+        let newRecording = makeRecording(file)
+        // The same one can come with another address. It stays, or the sound would begin again.
+        if newRecording?.id != recording?.id { recording = newRecording }
         if recording == nil { recordingPlayer.stop() }
         fileSharer.show(
             selectedAttempt,
@@ -209,23 +225,47 @@ class SpeedGraderPageViewModel: ObservableObject {
     }
 
     private func observeAttemptChangesInDatabase() {
-        let useCase = GetSubmissionAttemptsLocal(
-            assignmentId: assignment.id,
-            userId: submission.userID
-        )
+        let useCase = LocalUseCase<Submission>(scope: Scope(
+            predicate: NSPredicate(key: #keyPath(Submission.assignmentID), equals: assignment.id)
+                .and(NSPredicate(key: #keyPath(Submission.userID), equals: userID)),
+            order: [NSSortDescriptor(key: #keyPath(Submission.attempt), ascending: false)]
+        ))
         ReactiveStore(useCase: useCase)
             .getEntities(keepObservingDatabaseChanges: true)
             .replaceError(with: [])
             .receive(on: DispatchQueue.main)
-            .map { Array($0.reversed()) }
-            .sink { [weak self] (attempts: [Submission]) in
+            .sink { [weak self] (saved: [Submission]) in
                 guard let self else { return }
-                self.attempts = attempts
+                // Without a hand-in there is one all the same, for the points. It is no attempt.
+                attempts = saved.filter { $0.submittedAt != nil }
+                takeObjects(from: saved)
                 let latestAttemptIndex = attempts.first?.attempt ?? 0
                 hasSubmissions = latestAttemptIndex > 0
                 updateAttemptPickerOptions()
             }
             .store(in: &subscriptions)
+    }
+
+    /// The attempt and the file that are open stay open.
+    private func takeObjects(from saved: [Submission]) {
+        // The student can also be gone from the task. What the page shows stays then.
+        guard let newest = saved.first else { return }
+
+        let latest = saved.first { $0.attempt == submissionAttemptNumber } ?? newest
+        if latest !== submission {
+            latest.fetchedGroup = latest.fetchedGroup ?? submission.fetchedGroup
+            submission = latest
+            submissionAttemptNumber = latest.attempt
+        }
+
+        guard let selected = saved.first(where: { $0.attempt == selectedAttemptNumber }) else {
+            // The first hand-in has come while the page was open.
+            return didSelectAttempt(attemptNumber: newest.attempt)
+        }
+        guard selected !== selectedAttempt else { return }
+        selected.fetchedGroup = selected.fetchedGroup ?? selectedAttempt.fetchedGroup
+        selectedAttempt = selected
+        showFiles(selected: selectedFileID)
     }
 
     private func updateAttemptPickerOptions() {

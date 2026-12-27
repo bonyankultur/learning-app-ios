@@ -29,6 +29,7 @@ public class GetSubmissions: CollectionUseCase {
 
     public var filter: Filter?
     public var sortMode: SortMode
+    private let replaced = ReplacedSubmissions()
 
     public init(
         context: Context,
@@ -88,17 +89,15 @@ public class GetSubmissions: CollectionUseCase {
     }
 
     public func reset(context: NSManagedObjectContext) {
-        let oldSubmissions: [Submission] = context
-            .fetch(
-                NSPredicate(key: #keyPath(Submission.assignmentID), equals: assignmentID),
-                sortDescriptors: nil
-            )
-        context.delete(oldSubmissions)
+        replaced.begin()
     }
 
     public func write(response: [APISubmission]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
-        guard let response else { return }
-        for item in response { Submission.save(item, in: client) }
-        RubricAssessment.deleteMatrices(missingIn: response, in: client)
+        replaced.save(
+            response ?? [],
+            replacing: NSPredicate(key: #keyPath(Submission.assignmentID), equals: assignmentID),
+            isLastPage: urlResponse.flatMap { getNext(from: $0) } == nil,
+            in: client
+        )
     }
 }
