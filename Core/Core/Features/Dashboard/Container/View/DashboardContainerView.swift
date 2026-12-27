@@ -34,6 +34,7 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
     @Environment(\.appEnvironment) var env
     @Environment(\.viewController) var controller
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public var screenViewTrackingParameters = ScreenViewTrackingParameters(eventName: "/")
 
@@ -273,7 +274,12 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
             coursesHeader(width: size.width, hasHomerooms: hasHomerooms)
 
             let hideColorOverlay = settings.first?.hideDashcardColorOverlays == true
-            let layoutInfo = layoutViewModel.layoutInfo(for: size.width, horizontalSizeClass: horizontalSizeClass, hasHomerooms: hasHomerooms)
+            let layoutInfo = layoutViewModel.layoutInfo(
+                for: size.width,
+                horizontalSizeClass: horizontalSizeClass,
+                hasHomerooms: hasHomerooms,
+                isTextVeryLarge: dynamicTypeSize.isAccessibilitySize
+            )
             DashboardGrid(
                 itemIDs: courseCardList.map { $0.id },
                 itemWidth: layoutInfo.cardWidth,
@@ -290,7 +296,7 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
                         HomeroomCardView(
                             homeroom: card,
                             courses: allCards.courses(inHomeroom: card),
-                            width: layoutInfo.cardWidth
+                            layout: layoutInfo.homeroomCard
                         )
                     } else {
                         DashboardCourseCardView(

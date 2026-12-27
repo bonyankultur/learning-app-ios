@@ -26,6 +26,7 @@ class DashboardLayoutViewModel: ObservableObject {
         let cardMinHeight: CGFloat
         let spacing: CGFloat
         let isWideLayout: Bool
+        let homeroomCard: HomeroomCardLayout
     }
     public static let Spacing: CGFloat = 16
 
@@ -37,10 +38,19 @@ class DashboardLayoutViewModel: ObservableObject {
         triggerUIRefreshOnLayoutChange()
     }
 
-    public func layoutInfo(for width: CGFloat, horizontalSizeClass: UserInterfaceSizeClass?, hasHomerooms: Bool = false) -> LayoutInfo {
+    /// - parameter isTextVeryLarge: One of the text sizes for accessibility.
+    public func layoutInfo(
+        for width: CGFloat,
+        horizontalSizeClass: UserInterfaceSizeClass?,
+        hasHomerooms: Bool = false,
+        isTextVeryLarge: Bool = false
+    ) -> LayoutInfo {
+        let hasWideHomerooms = hasHomerooms && width >= 635
         let columns: CGFloat = {
-            // The card of a class holds a row of courses: too tight in four columns, and too stretched in one.
-            if hasHomerooms, width >= 635 { return 2 }
+            if hasWideHomerooms {
+                // The card of a class holds a row of courses, and that needs about 320 points.
+                return isTextVeryLarge ? 2 : max(2, ((width + Self.Spacing) / (320 + Self.Spacing)).rounded(.down))
+            }
 
             if interactor.layout.value == .grid {
                 return width >= 635 ? 4 : 2
@@ -66,7 +76,8 @@ class DashboardLayoutViewModel: ObservableObject {
                           cardWidth: cardWidth,
                           cardMinHeight: minHeight,
                           spacing: Self.Spacing,
-                          isWideLayout: isWideLayout)
+                          isWideLayout: isWideLayout,
+                          homeroomCard: HomeroomCardLayout(width: cardWidth, isWide: hasWideHomerooms))
     }
 
     private func triggerUIRefreshOnLayoutChange() {

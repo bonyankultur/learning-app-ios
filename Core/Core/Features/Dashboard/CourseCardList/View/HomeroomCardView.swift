@@ -23,7 +23,7 @@ struct HomeroomCardView: View {
 
     @ObservedObject var homeroom: DashboardCard
     let courses: [DashboardCard]
-    let width: CGFloat
+    let layout: HomeroomCardLayout
 
     @Environment(\.appEnvironment) private var env
     @Environment(\.viewController) private var controller
@@ -38,7 +38,9 @@ struct HomeroomCardView: View {
                 courseList
             }
         }
-        .frame(width: width, alignment: .leading)
+        .frame(width: layout.width, alignment: .leading)
+        // The grid offers each card the height of its row.
+        .frame(maxHeight: layout.isWide ? .infinity : nil, alignment: .top)
         .background(Color.backgroundLightest)
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.borderMedium, lineWidth: 1 / displayScale))
@@ -49,7 +51,7 @@ struct HomeroomCardView: View {
             open(homeroom)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                CardImage(card: homeroom, width: width, height: 92)
+                CardImage(card: homeroom, width: layout.width, height: layout.pictureHeight)
                     .overlay(alignment: .topLeading) {
                         // The courses show their own results. A class without courses shows its own.
                         if courses.isEmpty { ResultMark(card: homeroom).padding(4) }
@@ -67,6 +69,8 @@ struct HomeroomCardView: View {
                 .multilineTextAlignment(.leading)
                 .padding(16)
             }
+            // Without courses, the white part below opens the class too.
+            .frame(maxHeight: layout.isWide && courses.isEmpty ? .infinity : nil, alignment: .top)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -81,7 +85,7 @@ struct HomeroomCardView: View {
                     Button {
                         open(course)
                     } label: {
-                        CourseTile(card: course, pictureWidth: CourseTile.pictureWidth(courseCount: courses.count, cardWidth: width))
+                        CourseTile(card: course, picture: layout.coursePicture(courseCount: courses.count))
                     }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
@@ -104,7 +108,7 @@ struct CourseTile: View {
     static let margin: CGFloat = 16
 
     @ObservedObject var card: DashboardCard
-    let pictureWidth: CGFloat
+    let picture: CGSize
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -119,9 +123,9 @@ struct CourseTile: View {
 
     var body: some View {
         let font = UIFont.scaledNamedFont(.regular14)
-        let fit = CourseNameFit(name: card.shortName, font: font, pictureWidth: pictureWidth)
+        let fit = CourseNameFit(name: card.shortName, font: font, pictureWidth: picture.width)
         VStack(alignment: .leading, spacing: 4) {
-            CardImage(card: card, width: pictureWidth, height: 56)
+            CardImage(card: card, width: picture.width, height: picture.height)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(alignment: .topLeading) { ResultMark(card: card) }
             Text(card.shortName)
