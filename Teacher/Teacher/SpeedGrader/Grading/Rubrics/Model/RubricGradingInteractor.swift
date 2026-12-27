@@ -297,7 +297,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         turn.use({ [self] in
             Future<Void, Error> { [self] done in
                 // The line has to know only that it has ended.
-                upload(sent) { done(.success(())) }
+                uploadInLine(sent) { done(.success(())) }
             }
             .eraseToAnyPublisher()
         }, onLost: { [self] in
@@ -305,7 +305,57 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         })
     }
 
-    private func upload(_ sent: APIRubricAssessmentMap, didEnd: @escaping () -> Void = {}) {
+    /// The server gives the student the sum of the matrix as the result, each time that it gets the matrix. That is right after a choice. But a
+    /// note must not take away a result that the teacher has typed, so the app sends that one again. In one request, the matrix would win.
+    private func uploadInLine(_ sent: APIRubricAssessmentMap, didEnd: @escaping () -> Void) {
+        guard !hasNewRating(sent) else { return upload(sent, didEnd: didEnd) }
+
+        // Now, and not earlier: a result before this one in the line has just arrived, and another teacher can have changed it too.
+        readForUpload { [self] answer, error in
+            guard isKept else {
+                end(error: error ?? NSError.internalError())
+                return didEnd()
+            }
+            guard let answer, error == nil else {
+                handleUploadFinished(response: nil, error: error ?? NSError.internalError())
+                return didEnd()
+            }
+            serverHas(answer.rubric_assessment ?? [:])
+            let newest = assessmentsSubject.value
+            upload(newest, keeping: hasNewRating(newest) ? nil : EnteredResult(answer), didEnd: didEnd)
+        }
+    }
+
+    private func hasNewRating(_ assessments: APIRubricAssessmentMap) -> Bool {
+        assessments.contains { !Self.isSameRating($0.value, knownAssessments[$0.key]) }
+    }
+
+    private func readForUpload(_ done: @escaping (APISubmission?, Error?) -> Void) {
+        GetSubmission(context: .course(courseID), assignmentID: assignmentID, userID: userID)
+            .fetch(environment: env, force: true) { response, _, error in performUIUpdate { done(response, error) } }
+    }
+
+    /// - parameter current: Nil if nobody knows what the server has now.
+    private func sendAgain(_ result: EnteredResult, ifNot current: EnteredResult?, didEnd: @escaping () -> Void) {
+        guard current != result else { return didEnd() }
+        let grade = GradeSender.Grade(
+            excused: result.isExcused ? true : nil,
+            grade: result.isExcused ? nil : result.gradeToSend(gradingType: assignment.gradingType, pointsPossible: assignment.pointsPossible)
+        )
+        // The login of the next person must not send it.
+        guard isKept else {
+            line?.resultIsLost(grade, NSError.internalError())
+            return didEnd()
+        }
+        GradeSubmission(courseID: courseID, assignmentID: assignmentID, userID: userID, excused: grade.excused, grade: grade.grade)
+            .fetch(environment: env) { [self] _, _, error in performUIUpdate { [self] in
+                if let error { line?.resultIsLost(grade, error) }
+                didEnd()
+            } }
+    }
+
+    /// - parameter result: The one that the matrix must not change.
+    private func upload(_ sent: APIRubricAssessmentMap, keeping result: EnteredResult? = nil, didEnd: @escaping () -> Void = {}) {
         GradeSubmission(
             courseID: courseID,
             assignmentID: assignmentID,
@@ -317,8 +367,19 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
                 knownAssessments = sent
                 notesDidArrive(sent)
             }
-            handleUploadFinished(response: response, error: error)
-            didEnd()
+            let finish = { [self] in
+                handleUploadFinished(response: response, error: error)
+                didEnd()
+            }
+            guard let result else { return finish() }
+            if error == nil {
+                sendAgain(result, ifNot: response.map { EnteredResult($0) }, didEnd: finish)
+            } else {
+                // Only the answer can be lost, and then the server has the matrix and its sum.
+                readForUpload { [self] answer, _ in
+                    sendAgain(result, ifNot: answer.map { EnteredResult($0) }, didEnd: finish)
+                }
+            }
         } }
     }
 
