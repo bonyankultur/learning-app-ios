@@ -432,6 +432,91 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(submission.studentFile(.file, assignment: assignment).studentName, nil)
     }
 
+    // MARK: - Focus
+
+    func test_giveUpFocus_shouldComeBeforeEachChangeThatThePersonMakes() {
+        submission.type = .online_upload
+        submission.attachments = [.save(.make(id: "1"), in: databaseClient), .save(.make(id: "2"), in: databaseClient)]
+        testee = makeViewModel()
+        var openFiles: [String?] = []
+        testee.giveUpFocus = { [unowned self] in openFiles.append(testee.selectedFile?.id) }
+
+        // WHEN
+        testee.didSelectFile(fileId: "2")
+        // THEN
+        XCTAssertEqual(openFiles, ["1"])
+
+        // WHEN
+        testee.didSelectAttempt(attemptNumber: 0)
+        // THEN
+        XCTAssertEqual(openFiles, ["1", "2"])
+    }
+
+    func test_giveUpFocus_whenTheFirstHandInComes_shouldNotDisturbTheComment() {
+        assignment.id = "7"
+        submission = .make(from: .make(assignment_id: "7", submitted_at: nil, user_id: "3"), in: databaseClient)
+        testee = makeViewModel()
+        drainMainQueue()
+        var count = 0
+        testee.giveUpFocus = { count += 1 }
+
+        Submission.make(from: .make(assignment_id: "7", attempt: 1, submission_type: .online_text_entry, user_id: "3"), in: databaseClient)
+        drainMainQueue()
+
+        XCTAssertEqual(testee.selectedAttemptNumber, 1)
+        XCTAssertEqual(count, 0)
+    }
+
+    /// SwiftUI takes the whole viewer away then.
+    func test_page_whenTheOldFileHasTheFocus_shouldOpenARecordingOrAText() throws {
+        let url = URL.make("https://some.domain.com/some_file")
+        api.mock(url: url, data: Data("some sound".utf8))
+        assignment.id = "7"
+        Submission.make(
+            from: .make(assignment_id: "7", attempt: 1, body: "some text", submission_type: .online_text_entry, user_id: "3"),
+            in: databaseClient
+        )
+        submission = .make(
+            from: .make(
+                assignment_id: "7",
+                attachments: [
+                    .make(id: "1", contentType: "application/pdf", mime_class: "pdf"),
+                    .make(id: "2", contentType: "audio/mp4", url: url, mime_class: "audio")
+                ],
+                attempt: 2,
+                submission_type: .online_upload,
+                user_id: "3"
+            ),
+            in: databaseClient
+        )
+        testee = makeViewModel()
+        drainMainQueue()
+        let page = hostSwiftUIController(SpeedGraderPageView(
+            userIndexInSubmissionList: 0,
+            viewModel: testee,
+            landscapeSplitLayoutViewModel: .init(),
+            handleRefresh: nil
+        ))
+
+        // WHEN
+        var field = try focusInFile(on: page)
+        testee.didSelectFile(fileId: "2")
+        // THEN
+        waitUntil(5, shouldFail: true) { files(in: page).isEmpty }
+        XCTAssertEqual(testee.recording?.id, "2")
+        XCTAssertEqual(field.isFirstResponder, false)
+
+        // WHEN
+        testee.didSelectFile(fileId: "1")
+        waitUntil(5, shouldFail: true) { files(in: page).count == 1 }
+        field = try focusInFile(on: page)
+        testee.didSelectAttempt(attemptNumber: 1)
+        // THEN
+        waitUntil(5, shouldFail: true) { files(in: page).isEmpty }
+        XCTAssertEqual(testee.selectedAttempt.type, .online_text_entry)
+        XCTAssertEqual(field.isFirstResponder, false)
+    }
+
     // MARK: - didSelectAttempt
 
     func test_didSelectAttempt_shouldSignalSubViewModels() {
@@ -452,6 +537,21 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     }
 
     // MARK: - Private helpers
+
+    private func files(in controller: UIViewController) -> [FileDetailsViewController] {
+        controller.children.flatMap { child in
+            (child as? FileDetailsViewController).map { [$0] } ?? files(in: child)
+        }
+    }
+
+    private func focusInFile(on page: UIViewController) throws -> UITextField {
+        waitUntil(5, shouldFail: true) { files(in: page).first?.viewIfLoaded?.window != nil }
+        let file = try XCTUnwrap(files(in: page).first)
+        let field = UITextField()
+        file.view.addSubview(field)
+        XCTAssertEqual(field.becomeFirstResponder(), true)
+        return field
+    }
 
     private func makeViewModel(
         contextColor: AnyPublisher<Color, Never> = Publishers.typedEmpty()

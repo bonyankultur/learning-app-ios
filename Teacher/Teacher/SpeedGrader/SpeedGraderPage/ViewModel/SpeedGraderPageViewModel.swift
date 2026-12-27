@@ -69,6 +69,9 @@ class SpeedGraderPageViewModel: ObservableObject {
 
     // MARK: - Inputs
 
+    /// The page sets it. The hand-in that goes away can have the focus, see `FileViewer`, so it must give it up before anything changes.
+    var giveUpFocus: () -> Void = {}
+
     // MARK: - Private properties
 
     private var subscriptions = Set<AnyCancellable>()
@@ -111,7 +114,7 @@ class SpeedGraderPageViewModel: ObservableObject {
         observeDetailsTabComponentsEmptyState()
         observeAttemptChangesInDatabase()
         observeShownPage(shownUserID)
-        didSelectAttempt(attemptNumber: submission.attempt)
+        open(attemptNumber: submission.attempt)
     }
 
     private func observeDetailsTabComponentsEmptyState() {
@@ -155,6 +158,11 @@ class SpeedGraderPageViewModel: ObservableObject {
     }
 
     func didSelectAttempt(attemptNumber: Int) {
+        giveUpFocus()
+        open(attemptNumber: attemptNumber)
+    }
+
+    private func open(attemptNumber: Int) {
         NotificationCenter.default.post(
             name: .SpeedGraderAttemptPickerChanged,
             object: SpeedGraderAttemptChangeInfo(attemptIndex: attemptNumber, userId: userID)
@@ -191,6 +199,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     }
 
     func didSelectFile(fileId: String?) {
+        giveUpFocus()
         let file = selectedAttempt.attachments?.first { $0.id == fileId }
         didSelectFile(file)
     }
@@ -262,8 +271,10 @@ class SpeedGraderPageViewModel: ObservableObject {
         submissionAttemptNumber = latest.attempt
 
         guard let selected = saved.first(where: { $0.attempt == selectedAttemptNumber }) else {
-            // The first hand-in has come while the page was open.
-            return didSelectAttempt(attemptNumber: newest.attempt)
+            // The first hand-in has come while the page was open. Before it there was nothing that can have the focus, and the teacher can be
+            // writing a comment. So only an attempt that is gone gives it up.
+            if selectedAttemptNumber > 0 { giveUpFocus() }
+            return open(attemptNumber: newest.attempt)
         }
         guard selected !== selectedAttempt else { return }
         selected.fetchedGroup = selected.fetchedGroup ?? selectedAttempt.fetchedGroup
