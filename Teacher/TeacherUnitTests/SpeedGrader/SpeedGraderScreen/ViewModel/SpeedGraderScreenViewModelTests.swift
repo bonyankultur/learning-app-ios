@@ -117,6 +117,12 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
         testee.pagesViewController(pages, didTransitionTo: pages.currentPage)
 
         XCTAssertEqual(shown, [interactorMock.data?.submissions.first?.userID])
+
+        // WHEN the app comes back, the page can be old
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(shown.count, 2)
+        XCTAssertEqual(shown.first, shown.last)
         subscription.cancel()
     }
 
