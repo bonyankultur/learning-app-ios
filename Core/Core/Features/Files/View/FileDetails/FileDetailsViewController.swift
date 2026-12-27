@@ -243,6 +243,8 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     }
 
     private func update() {
+        // Another page can load the same file before this one is on the screen. This page reads it again when it opens.
+        guard isViewLoaded else { return }
         if offlineFileInteractor?.isOffline == true {
             return handleOfflineFileLoad()
         }
