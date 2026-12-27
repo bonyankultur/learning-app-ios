@@ -549,6 +549,35 @@ class TodoInteractorLiveTests: CoreTestCase {
         }
     }
 
+    func test_refresh_whenTheTeacherAsksForTheWorkAgain_shouldBeInTheListAndInTheBadge() {
+        let date = Clock.now.addDays(1)
+        mockCourses([makeCourse(id: "1", name: "Course 1")])
+        mockPlannables([
+            .make(
+                course_id: "1",
+                plannable_id: "p1",
+                plannable_type: "assignment",
+                plannable: .make(title: "title 1"),
+                plannable_date: date,
+                submissions: .make(submitted: true, redo_request: true)
+            ),
+            .make(
+                course_id: "1",
+                plannable_id: "p2",
+                plannable_type: "assignment",
+                plannable: .make(title: "title 2"),
+                plannable_date: date,
+                submissions: .make(submitted: true)
+            )
+        ])
+        let interactor = TodoInteractorLive(alwaysExcludeCompleted: true, sessionDefaults: SessionDefaults(sessionID: "some session"), env: environment)
+
+        XCTAssertFinish(interactor.refresh(ignorePlannablesCache: false, ignoreCoursesCache: false))
+
+        XCTAssertEqual(interactor.todoGroups.value.flatMap(\.items).map(\.title), ["title 1"])
+        XCTAssertEqual(TabBarBadgeCounts.todoListCount, 1)
+    }
+
     func test_refresh_withAlwaysExcludeCompletedFalse_includesCompletedItems() {
         // GIVEN
         let courses = [makeCourse(id: "1", name: "Course 1")]

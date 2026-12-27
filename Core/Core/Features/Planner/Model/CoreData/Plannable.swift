@@ -119,7 +119,9 @@ public final class Plannable: NSManagedObject {
         )
         model.plannerOverrideId = item.planner_override?.id.value
         model.isMarkedComplete = item.planner_override?.marked_complete
-        model.isSubmitted = item.submissions?.value1?.submitted ?? false
+        // The teacher can ask for the work again. Until the student sends it, it is still to do, as on the web.
+        let submission = item.submissions?.value1
+        model.isSubmitted = submission?.submitted == true && submission?.redo_request != true
         return model
     }
 
