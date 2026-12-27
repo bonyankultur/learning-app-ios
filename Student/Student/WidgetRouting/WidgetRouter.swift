@@ -52,12 +52,13 @@ struct WidgetRouter {
     func handling<ViewProxy: AppViewProxy>(_ url: URLComponents, using view: ViewProxy) -> Bool {
         guard url.hasOrigin(originValue) else { return false }
 
-        // Dismiss all modals
-        view.rootViewController.dismiss(animated: false)
-
         for handler in handlers {
             if let params = handler.route.match(url) {
-                handler.action(url, params, view)
+                UnsentPages.askBeforeOpeningTab(env: view.env) {
+                    // Dismiss all modals
+                    view.rootViewController.dismiss(animated: false)
+                    handler.action(url, params, view)
+                }
                 return true
             }
         }

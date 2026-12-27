@@ -77,8 +77,11 @@ extension UITabBarController {
 extension UIViewController {
 
     /// Call it on the first page of the window. The tabs of a parent are inside another page.
+    public func hasTab(for path: String) -> Bool { tabsInside?.indexOfTab(for: path) != nil }
+
+    /// Closes pages without a question. A link goes through the router, which asks first if something there is not sent.
     /// - returns: False if this person has no tab for the page.
-    public func openTab(for path: String) -> Bool {
+    func openTab(for path: String) -> Bool {
         guard let tabs = tabsInside, let index = tabs.indexOfTab(for: path) else { return false }
         let open = {
             (self as? UINavigationController)?.popToRootViewController(animated: false)

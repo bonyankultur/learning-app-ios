@@ -180,6 +180,57 @@ final class StudentAppDelegateTests: StudentTestCase {
         waitUntil(5, shouldFail: true) { questions == 1 }
     }
 
+    // MARK: - Links from outside, and pushes
+
+    func test_openURL_whenItIsATab_shouldOpenIt() {
+        let tabs = showTabs()
+
+        for (link, tab) in [("/calendar", 1), ("/", 0), ("/conversations", 4), ("canvas-courses://some.domain.com", 0)] {
+            XCTAssertEqual(testee.openURL(.make(link)), true, link)
+            XCTAssertEqual(tabs.selectedIndex, tab, link)
+        }
+        XCTAssertNil(tabs.presentedViewController)
+        testee.window?.isHidden = true
+    }
+
+    func test_openURL_whenItIsATabAndSomethingIsNotSent_shouldAskFirst() throws {
+        let tabs = showTabs()
+        let page = UIViewController()
+        tabs.present(page, animated: false)
+        waitUntil(5, shouldFail: true) { page.viewIfLoaded?.window != nil && !page.isBeingPresented }
+
+        // WHEN
+        XCTAssertEqual(testee.openURL(.make("/calendar"), userInfo: ["forceRefresh": true]), true)
+        // THEN
+        waitUntil(5, shouldFail: true) { page.presentedViewController is UIAlertController }
+        XCTAssertEqual(tabs.selectedIndex, 0)
+        XCTAssertEqual(tabs.presentedViewController, page)
+
+        // WHEN
+        let alert = try XCTUnwrap(page.presentedViewController as? UIAlertController)
+        (alert.actions.last as? AlertAction)?.handler?(AlertAction())
+        // THEN
+        waitUntil(5, shouldFail: true) { tabs.selectedIndex == 1 }
+        XCTAssertNil(tabs.presentedViewController)
+        testee.window?.isHidden = true
+    }
+
+    func test_openURL_whenItIsNoTab_shouldOpenItAboveWhatIsNotSent() {
+        for link in ["/calendar?event_id=42", "/conversations/42"] {
+            let tabs = showTabs()
+            let page = UIViewController()
+            tabs.present(page, animated: false)
+            waitUntil(5, shouldFail: true) { page.viewIfLoaded?.window != nil && !page.isBeingPresented }
+
+            XCTAssertEqual(testee.openURL(.make(link)), true, link)
+
+            waitUntil(5, shouldFail: true) { page.presentedViewController is UINavigationController }
+            XCTAssertEqual(tabs.presentedViewController, page, link)
+            XCTAssertEqual(tabs.selectedIndex, 0, link)
+            testee.window?.isHidden = true
+        }
+    }
+
     // MARK: - Late answer
 
     func test_showView_whenAnotherAccountIsOpenSince_shouldLeaveItsPage() {
@@ -201,5 +252,20 @@ final class StudentAppDelegateTests: StudentTestCase {
         // THEN
         XCTAssertEqual(testee.window?.rootViewController, page)
         XCTAssertEqual(env.app, .student)
+    }
+
+    // MARK: - Private helpers
+
+    private func showTabs() -> StudentTabBarController {
+        let tabs = StudentTabBarController(isLearnerDashboardEnabledOnInstance: false)
+        let window = UIWindow.inTestScene()
+        window.rootViewController = tabs
+        window.makeKeyAndVisible()
+        testee.window = window
+        env.window = window
+        // Without a saved login, a link opens the login page.
+        LoginSession.add(currentSession)
+        env.startupDidComplete()
+        return tabs
     }
 }
