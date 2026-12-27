@@ -95,6 +95,66 @@ final class StudentAppDelegateTests: StudentTestCase {
         XCTAssertEqual(env.app, .teacher)
     }
 
+    func test_applicationWillEnterForeground_shouldAskAgainForAClass() {
+        useSchool(["pupils": false])
+        testee.showView(for: .student, experience: .academic, of: currentSession)
+        XCTAssertEqual(testee.hasNoView, true)
+        api.mock(GetOwnEnrollmentTypesRequest(), value: [.init(type: "TeacherEnrollment")])
+
+        testee.applicationWillEnterForeground(.shared)
+
+        waitUntil(5, shouldFail: true) { testee.hasNoView == false }
+    }
+
+    func test_askAgainForAClass_whenAQuestionIsOpen_shouldCloseItBeforeTheViewChanges() throws {
+        useSchool(["pupils": false])
+        let window = UIWindow.inTestScene()
+        testee.window = window
+        window.makeKeyAndVisible()
+        testee.showView(for: .student, experience: .academic, of: currentSession)
+        let page = try XCTUnwrap(window.rootViewController)
+        page.present(UIAlertController(title: "some question", message: nil, preferredStyle: .alert), animated: false)
+        waitUntil(5, shouldFail: true) { page.presentedViewController != nil }
+        api.mock(GetOwnEnrollmentTypesRequest(), value: [.init(type: "TeacherEnrollment")])
+
+        testee.askAgainForAClass()
+
+        waitUntil(5, shouldFail: true) { testee.hasNoView == false }
+        waitUntil(5, shouldFail: true) { page.presentedViewController == nil }
+        window.isHidden = true
+    }
+
+    func test_showView_whenAPersonHasNoView_shouldSendNothingOfTheirs() throws {
+        useSchool(["pupils": false])
+        let file: File = databaseClient.insert()
+        file.filename = "name.txt"
+        file.batchID = "assignment-2"
+        file.localFileURL = UnsentWorkFolder.shared.uploads.appendingPathComponent("StudentAppDelegateTests/name.txt")
+        file.id = "5"
+        file.setUser(session: currentSession)
+        file.context = .submission(courseID: "1", assignmentID: "2", comment: nil)
+        try databaseClient.save()
+        UnsentWorkFolder.shared.setStoppedByLogin(true, for: file)
+        addTeardownBlock { UnsentWorkFolder.shared.setStoppedByLogin(false, for: file) }
+        var questions = 0
+        api.mock(GetAssignmentRequest(courseID: "1", assignmentID: "2", include: [.submission])) { _ in
+            questions += 1
+            return (nil, nil, NSError.internalError())
+        }
+
+        // WHEN the person has no view
+        testee.showView(for: .student, experience: .academic, of: currentSession)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.hasNoView, true)
+        XCTAssertEqual(questions, 0)
+
+        // WHEN the work is sent, to see that the test would hear it
+        StoppedWorkSender(env: env).send()
+        // THEN
+        waitUntil(5, shouldFail: true) { questions == 1 }
+    }
+
     // MARK: - Late answer
 
     func test_showView_whenAnotherAccountIsOpenSince_shouldLeaveItsPage() {
