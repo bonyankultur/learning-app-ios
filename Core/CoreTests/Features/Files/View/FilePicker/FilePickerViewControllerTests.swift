@@ -461,6 +461,21 @@ class FilePickerViewControllerTests: CoreTestCase, FilePickerControllerDelegate 
         XCTAssertEqual((UploadManager.shared as? MockUploadManager)?.cancelWasCalled, true)
     }
 
+    func test_removeButton_whenTheServerHasNamedTheFile_shouldSayTheNameOfTheRow() throws {
+        let url = URL.Directories.temporary.appendingPathComponent("some name 2.txt")
+        try "some text".write(to: url, atomically: true, encoding: .utf8)
+        controller.view.layoutIfNeeded()
+        controller.add(url, source: .files)
+        waitUntil(5, shouldFail: true) { controller.files.count == 1 }
+        let file = try XCTUnwrap(controller.files.first)
+
+        file.filename = "some_name_2.txt"
+
+        let shownRow = try row(of: file)
+        XCTAssertEqual(shownRow.nameLabel.text, "some name 2.txt")
+        XCTAssertEqual(shownRow.removeButton.accessibilityLabel, "Remove some name 2.txt")
+    }
+
     // MARK: - Work that did not go out
 
     func test_failedFiles_shouldBeDeletedOnlyAfterQuestion() throws {

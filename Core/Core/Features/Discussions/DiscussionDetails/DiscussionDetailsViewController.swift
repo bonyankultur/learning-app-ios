@@ -220,12 +220,6 @@ public class DiscussionDetailsViewController: ScreenViewTrackableViewController,
         navigationController?.navigationBar.useContextColor(color)
     }
 
-    deinit {
-        if showRepliesToEntryID == nil {
-            AppStoreReview.handleNavigateFromAssignment()
-        }
-    }
-
     public override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         let depth: UInt = view.traitCollection.horizontalSizeClass == .compact ? 2 : 4
@@ -561,9 +555,6 @@ public class DiscussionDetailsViewController: ScreenViewTrackableViewController,
                 )
                 self.env.router.show(controller, from: self)
             }
-        }
-        if showRepliesToEntryID == nil {
-            AppStoreReview.handleNavigateToAssignment()
         }
         scrollViewDidScroll(scrollView) // read initial
         UIAccessibility.post(notification: .screenChanged, argument: titleSubtitleView)

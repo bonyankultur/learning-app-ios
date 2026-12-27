@@ -43,8 +43,9 @@ class FilePickerCell: UITableViewCell {
         didSet {
             backgroundColor = .backgroundLightest
             nameLabel.text = file?.localFileURL?.lastPathComponent
-            if let filename = file?.filename {
-                removeButton.accessibilityLabel = String.localizedStringWithFormat(String(localized: "Remove %@", bundle: .core), filename)
+            // The name of the row. After an upload, the other one is the server's own name of the file.
+            if let name = file?.localFileURL?.lastPathComponent ?? file?.filename {
+                removeButton.accessibilityLabel = String.localizedStringWithFormat(String(localized: "Remove %@", bundle: .core), name)
             }
             removeButton.isHidden = file?.isUploading == true
             if let wrongKindText {

@@ -66,7 +66,6 @@ class ParentAppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         CoreWebView.keepCookieAlive(for: environment)
-        AppStoreReview.handleLaunch()
         updateInterfaceStyle(for: window)
     }
 
