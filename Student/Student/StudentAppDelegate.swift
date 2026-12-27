@@ -753,7 +753,8 @@ extension StudentAppDelegate {
         }
         environment.performAfterStartup {
             if UITabBarController.isTab(path: url.path), self.window?.rootViewController?.hasTab(for: url.path) != true {
-                // This person has no such tab. Only the messages can be a page instead, for a parent. All others would open the browser.
+                // This person has no such tab. Only the messages can be a page instead, for a parent. For all others the router would open the
+                // browser, and nothing opens instead. The groups never stop here, because everybody has the overview: the router decides.
                 guard url.path == "/conversations" else { return }
             }
             if let from = self.environment.topViewController {
