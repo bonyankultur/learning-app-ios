@@ -40,6 +40,14 @@ final class UrlSubmissionContentViewControllerTests: StudentTestCase {
         XCTAssertEqual(testee.previewButton.isEnabled, false)
     }
 
+    /// The storyboard has a white background, and the text would be white on it in dark mode.
+    func test_colors_shouldFollowDarkMode() {
+        let testee = makeController(attachments: [])
+
+        XCTAssertEqual(testee.view.backgroundColor, .backgroundLightest)
+        XCTAssertEqual(testee.descriptionLabel.textColor, .textDarkest)
+    }
+
     func test_description_whenTheTextIsVeryLarge_shouldGrowAndLetThePageScroll() throws {
         let testee = makeController(attachments: [.make(id: "7")])
         let page = try XCTUnwrap(testee.view.subviews.first as? UIScrollView)
