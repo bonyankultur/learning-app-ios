@@ -378,27 +378,37 @@ final class GradeSenderTests: TeacherTestCase {
         XCTAssertEqual(testee.state.value, .saved)
     }
 
-    func test_run_afterARefusedResult_shouldGiveItBackOnlyIfTheStatusIsRefusedToo() {
-        for saysError in [true, false] {
-            refuse(testData.seven)
+    func test_run_excusedAfterARefusedResult_shouldGiveItBackOnlyIfItIsRefusedToo() {
+        refuse(testData.seven)
 
-            // WHEN
-            testee.forgetGrade()
-            _ = testee.run(saysError: saysError) { [self] in work("status") }
-            XCTAssertEqual(testee.state.value, .idle)
-            answer(.failure(NSError.internalError()))
-            // THEN
+        // WHEN
+        testee.forgetGrade()
+        _ = testee.run(saysError: true) { [self] in work("excused") }
+        XCTAssertEqual(testee.state.value, .idle)
+        answer(.failure(NSError.internalError()))
+        // THEN
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+
+        // WHEN
+        testee.forgetGrade()
+        _ = testee.run(saysError: true) { [self] in work("excused") }
+        answer()
+        testee.choiceDidFail(testee.takeNumber(), NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .idle)
+        XCTAssertEqual(testee.unsavedGrade, nil)
+    }
+
+    func test_run_anotherStatusAfterARefusedResult_shouldLeaveTheOffer() {
+        refuse(testData.seven)
+
+        for completion in [Subscribers.Completion<Error>.finished, .failure(NSError.internalError())] {
+            _ = testee.run(saysError: false) { [self] in work("late") }
+            answer(completion)
+
             XCTAssertEqual(testee.state.value, .failure)
             XCTAssertEqual(testee.unsavedGrade, testData.seven)
-
-            // WHEN
-            testee.forgetGrade()
-            _ = testee.run(saysError: saysError) { [self] in work("status") }
-            answer()
-            testee.choiceDidFail(testee.takeNumber(), NSError.internalError())
-            // THEN
-            XCTAssertEqual(testee.state.value, .idle)
-            XCTAssertEqual(testee.unsavedGrade, nil)
         }
     }
 

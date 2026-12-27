@@ -167,12 +167,6 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         sender.forgetGrade()
     }
 
-    /// A result that is on its way still arrives before the status. But one that was refused is older, and "Retry" would send it after the
-    /// status. A number that the teacher is typing now stays in its field.
-    func didChooseStatus() {
-        if gradeSavingState.value == .failure { sender.forgetGrade() }
-    }
-
     /// The text of a result that an earlier page of this student has sent and that the server does not have yet. Nil if there is none.
     func unsavedText(inputType: GradeInputTextFieldCell.InputType, locale: Locale = .current) -> String? {
         guard let grade = unsavedGrade?.grade else { return nil }

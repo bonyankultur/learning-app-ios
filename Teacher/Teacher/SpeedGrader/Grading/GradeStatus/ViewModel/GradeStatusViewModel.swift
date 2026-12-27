@@ -231,7 +231,7 @@ class GradeStatusViewModel: ObservableObject {
                 let update = { interactor.updateLateDays(submissionId: submissionId, userId: userId, daysLate: newLateDays) }
                 // In the line of the results, because the server makes a new result of both.
                 return if let sender {
-                    sender.run(saysError: false, isChoice: false, update)
+                    sender.run(saysError: false, update)
                 } else {
                     Deferred(createPublisher: update).eraseToAnyPublisher()
                 }
