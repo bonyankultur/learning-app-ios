@@ -39,6 +39,8 @@ protocol RubricGradingInteractor: AnyObject {
     func readInBackground()
     /// Sends what a failed save has left on the page. Does nothing if the server has it all, or if it is on its way.
     func sendAgainIfNotSaved()
+    /// For a page that goes away. One that opens now must not show choices of which we say that they are not saved.
+    func takeBackUnsaved()
 }
 
 class RubricGradingInteractorLive: RubricGradingInteractor {
@@ -187,6 +189,10 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         }
         guard isNotSaved, !isSaving.value else { return }
         change(to: assessmentsSubject.value)
+    }
+
+    func takeBackUnsaved() {
+        assessmentsSubject.send(knownAssessments)
     }
 
     // MARK: - Private Methods
@@ -427,8 +433,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         if page != nil {
             showSaveError.send(error)
         } else if isSamePerson {
-            // A page that opens now must not show choices of which we say that they are not saved.
-            assessmentsSubject.send(knownAssessments)
+            takeBackUnsaved()
             SchoolTelemetry.seen(.snack, error: error)
             showOnOtherPage(notSavedLine)
         }
@@ -489,6 +494,7 @@ class RubricGradingInteractorPreview: RubricGradingInteractor {
     func savedNote(criterionId: String) -> String? { nil }
     func readInBackground() {}
     func sendAgainIfNotSaved() {}
+    func takeBackUnsaved() {}
 
     func with(_ block: (Self) -> Void) -> Self {
         block(self)

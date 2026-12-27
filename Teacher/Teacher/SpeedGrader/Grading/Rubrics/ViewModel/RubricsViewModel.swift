@@ -141,7 +141,10 @@ class RubricsViewModel: ObservableObject {
     private func showError(_ error: Error) {
         // Two pages of one student can use the same sender. The newer one says it.
         guard interactor.page === self else { return }
-        guard !isAway, !controller.value.isClosing else { return sayOnOtherPage(notSavedLine, error) }
+        guard !isAway, !controller.value.isClosing else {
+            interactor.takeBackUnsaved()
+            return sayOnOtherPage(notSavedLine, error)
+        }
         SchoolTelemetry.seen(.alert, error: error)
         let alert = UIAlertController(title: notSavedLine, message: error.localizedDescription, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default))

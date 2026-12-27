@@ -598,6 +598,28 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(second.bodies.count, 1)
     }
 
+    func test_takeBackUnsaved_whenThePageGoesAwayDuringTheError_shouldLeaveOnlyWhatTheServerHas() {
+        interactor.page = self
+        interactor.showSaveError.sink { [unowned self] _ in interactor.takeBackUnsaved() }.store(in: &cancellables)
+        let server = mockServer(["criterion_2": .init(points: 4)])
+        server.suspend()
+        mockUploads(error: NSError.internalError()).resume()
+        choose(1)
+        drainMainQueue()
+
+        // WHEN a page opens before the server has answered
+        let opened = RubricGradingInteractorLive.sender(assignment: assignment, submission: submission, env: environment)
+        // THEN it shows the points from before the choice
+        XCTAssertEqual(opened === interactor, true)
+        XCTAssertEqual(opened.totalRubricScore.value, 5)
+
+        // WHEN
+        server.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(opened.totalRubricScore.value, 4)
+    }
+
     func test_sendAgainIfNotSaved_whileAChoiceIsOnItsWay_shouldNotSendItTwice() {
         let uploads = mockUploads()
         choose(1)
