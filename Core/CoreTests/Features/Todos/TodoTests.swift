@@ -41,6 +41,12 @@ class TodoTests: CoreTestCase {
         XCTAssertEqual(todo.type, TodoType.submitting)
     }
 
+    func test_needsGradingText_shouldHaveNoCapitals() {
+        let todo = Todo.make(from: .make(needs_grading_count: 2, type: .grading))
+
+        XCTAssertEqual(todo.needsGradingText, "2 need grading")
+    }
+
     func testScope() {
         let usecase = GetTodos()
         let allPredicate = NSPredicate(
