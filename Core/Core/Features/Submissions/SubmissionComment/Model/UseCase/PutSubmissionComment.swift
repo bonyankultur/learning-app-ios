@@ -22,6 +22,7 @@ public class PutSubmissionComment: APIUseCase {
     public var cacheKey: String?
 
     public typealias Model = SubmissionComment
+    public typealias Response = APISubmission
 
     let courseID: String
     let assignmentID: String
@@ -30,6 +31,7 @@ public class PutSubmissionComment: APIUseCase {
     let text: String
     let isGroupComment: Bool
     let attempt: Int?
+    private var askedAt: Int?
 
     public init(
         courseID: String,
@@ -70,6 +72,12 @@ public class PutSubmissionComment: APIUseCase {
         guard let item = response else {
             return
         }
-        Submission.save(item, in: client)
+        // A result can have been saved while the comment was on its way.
+        Submission.saveKeepingNewerResult(item, askedAt: askedAt, in: client)
+    }
+
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        askedAt = SavedMatrices.ask()
+        environment.api.makeRequest(request, callback: completionHandler)
     }
 }

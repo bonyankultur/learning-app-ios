@@ -72,6 +72,7 @@ public class GradeSubmission: APIUseCase {
 
     public func write(response: APISubmission?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         guard let item = response, let model = Self.storedAttempt(of: item, in: client) else { return }
+        SavedMatrices.didSaveResult(submissionID: item.id.value)
         model.customGradeStatusId = item.custom_grade_status_id
         model.enteredGrade = item.entered_grade
         model.enteredScore = item.entered_score

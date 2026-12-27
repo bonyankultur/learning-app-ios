@@ -90,7 +90,7 @@ public class GetSubmissions: CollectionUseCase {
     }
 
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
-        askedAt = SavedMatrices.now
+        askedAt = SavedMatrices.ask()
         environment.api.makeRequest(request, callback: completionHandler)
     }
 

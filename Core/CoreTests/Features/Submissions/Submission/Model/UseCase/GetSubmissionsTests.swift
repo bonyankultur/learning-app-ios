@@ -678,6 +678,48 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertEqual(matrix("id 1"), [:])
     }
 
+    func test_read_whenAnotherAnswerIsNewer_shouldNotTakeTheResultBack() {
+        let submission = Submission.make(from: makeAnswer(score: 5), in: databaseClient)
+        let read = GetSubmission(context: .course("1"), assignmentID: "2", userID: "user 1")
+        let grade = GradeSubmission(courseID: "1", assignmentID: "2", userID: "user 1", grade: "7")
+
+        // WHEN a result is saved after the question
+        var older = api.mock(read, value: makeAnswer(score: 5))
+        older.suspend()
+        read.fetch(environment: environment, force: true)
+        api.mock(grade, value: makeAnswer(score: 7))
+        grade.fetch(environment: environment)
+        older.resume()
+        // THEN
+        XCTAssertEqual(submission.enteredScore, 7)
+        XCTAssertEqual(submission.score, 7)
+
+        // WHEN a comment was on its way before the save
+        let comment = PutSubmissionComment(
+            courseID: "1", assignmentID: "2", userID: "user 1", text: "some comment", isGroupComment: false, attempt: nil
+        )
+        older = api.mock(comment, value: makeAnswer(score: 7))
+        older.suspend()
+        comment.fetch(environment: environment)
+        api.mock(grade, value: makeAnswer(score: 8))
+        grade.fetch(environment: environment)
+        older.resume()
+        // THEN
+        XCTAssertEqual(submission.enteredScore, 8)
+
+        // WHEN the answer to a newer question comes first
+        older = api.mock(read, value: makeAnswer(score: 8))
+        older.suspend()
+        read.fetch(environment: environment, force: true)
+        let newer = GetSubmission(context: .course("1"), assignmentID: "2", userID: "user 1")
+        api.mock(newer, value: makeAnswer(score: 9))
+        newer.fetch(environment: environment, force: true)
+        XCTAssertEqual(submission.enteredScore, 9)
+        older.resume()
+        // THEN
+        XCTAssertEqual(submission.enteredScore, 9)
+    }
+
     func test_save_whenTheAnswerNeverHasAMatrix_shouldKeepThatOfThePhone() {
         makeHandInWithMatrix(id: "id 1", userID: "user 1")
 
@@ -687,6 +729,10 @@ class GetSubmissionsTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private func makeAnswer(score: Double) -> APISubmission {
+        .make(assignment_id: "2", entered_score: score, id: "id 1", score: score, user_id: "user 1")
+    }
 
     private func makeHandInWithMatrix(id: String, userID: String) {
         Submission.make(
