@@ -53,6 +53,8 @@ final class RecordingPlayerViewModel: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var time: TimeInterval = 0
     @Published private(set) var duration: TimeInterval = 0
+    /// Set if the state is `onlyAsFilm`.
+    private(set) var film: AVPlayer?
 
     // MARK: - Private state
 
@@ -107,6 +109,7 @@ final class RecordingPlayerViewModel: ObservableObject {
 
     /// Keeps the place, so that the teacher can go on from there.
     func stop() {
+        film?.pause()
         guard pause() else { return }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
@@ -136,6 +139,7 @@ final class RecordingPlayerViewModel: ObservableObject {
         guard let recording else { return }
         state = .loading
         sound = nil
+        film = nil
         time = 0
         duration = 0
         API(urlSession: .shared).makeRequest(recording.url) { [weak self] data, response, error in performUIUpdate {
@@ -150,7 +154,9 @@ final class RecordingPlayerViewModel: ObservableObject {
             } catch {
                 self.canPlayAsFilm(recording.url) { [weak self] canPlay in
                     guard let self, self.recording == recording, self.state == .loading else { return }
-                    if canPlay { self.state = .onlyAsFilm } else { self.fail(error) }
+                    guard canPlay else { return self.fail(error) }
+                    self.film = AVPlayer(url: recording.url)
+                    self.state = .onlyAsFilm
                 }
             }
         } }

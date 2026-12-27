@@ -32,6 +32,8 @@ protocol RubricGradingInteractor: AnyObject {
     func selectRating(criterionId: String, points: Double, ratingId: String)
     func hasAssessmentUserComment(criterionId: String) -> Bool
     func updateComment(criterionId: String, comment: String?)
+    /// Also one that is still on its way.
+    func savedNote(criterionId: String) -> String?
 }
 
 class RubricGradingInteractorLive: RubricGradingInteractor {
@@ -60,6 +62,17 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     private let env: AppEnvironment
 
     // MARK: - Public Methods
+
+    /// While choices are on their way, a page that opens again gets the same sender. A new one would not know them, and each choice sends the
+    /// whole matrix. So an older matrix could arrive last.
+    static func sender(assignment: Assignment, submission: Submission, env: AppEnvironment) -> RubricGradingInteractorLive {
+        env.root.keptForPerson[keptName(assignment: assignment, submission: submission)] as? RubricGradingInteractorLive
+            ?? RubricGradingInteractorLive(assignment: assignment, submission: submission, env: env)
+    }
+
+    private static func keptName(assignment: Assignment, submission: Submission) -> String {
+        "matrix/\(assignment.id)/\(submission.userID)"
+    }
 
     init(
         assignment: Assignment,
@@ -108,6 +121,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     func hasAssessmentUserComment(criterionId: String) -> Bool {
         assessmentsSubject.value[criterionId]?.comments?.isNotEmpty == true
     }
+
+    func savedNote(criterionId: String) -> String? { assessmentsSubject.value[criterionId]?.comments }
 
     /// Updates the comment but leaves the point and rating id intact on the assessment.
     func updateComment(criterionId: String, comment: String?) {
@@ -175,22 +190,40 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     private func uploadRubricAssessments() {
-        if assessmentsSubject.value.isEmpty || env.currentSession?.uniqueID != personID {
-            isSaving.send(false)
+        let sent = assessmentsSubject.value
+        if sent.isEmpty || env.currentSession?.uniqueID != personID {
+            didFinish()
             return
         }
 
+        env.root.keptForPerson[Self.keptName(assignment: assignment, submission: submission)] = self
         isSaving.send(true)
 
         GradeSubmission(
             courseID: assignment.courseID,
             assignmentID: assignment.id,
             userID: submission.userID,
-            rubricAssessment: assessmentsSubject.value
+            rubricAssessment: sent
         // Strong: the next choices wait for this answer, and the teacher can close the page before it comes.
         ).fetch(environment: env) { [self] _, _, error in performUIUpdate { [self] in
+            if error == nil { notesDidArrive(sent) }
             handleUploadFinished(error: error)
         } }
+    }
+
+    private func didFinish() {
+        let name = Self.keptName(assignment: assignment, submission: submission)
+        if env.root.keptForPerson[name] as? RubricGradingInteractorLive === self { env.root.keptForPerson[name] = nil }
+        isSaving.send(false)
+    }
+
+    /// Here and not on the page, because the page can be closed by now.
+    private func notesDidArrive(_ assessments: APIRubricAssessmentMap) {
+        guard env.currentSession?.uniqueID == personID else { return }
+        for (criterionID, assessment) in assessments {
+            guard let note = assessment.comments, note.isNotEmpty else { continue }
+            CommentDraft(assignmentID: assignment.id, userID: submission.userID, criterionID: criterionID, env: env)?.didArrive(note)
+        }
     }
 
     private func handleUploadFinished(error: Error?) {
@@ -200,18 +233,33 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             return
         }
 
-        isSaving.send(false)
+        didFinish()
 
         guard let error else { return }
         if page != nil {
             showSaveError.send(error)
         } else if env.currentSession?.uniqueID == personID {
             SchoolTelemetry.seen(.snack, error: error)
-            showOnOtherPage(String(
-                localized: "There was an error while saving your grade modification. You can retry, or try again later.",
-                bundle: .teacher
-            ))
+            showOnOtherPage(submission.matrixNotSavedLine(assignment: assignment))
         }
+    }
+}
+
+extension RubricGradingInteractorLive: HoldsUnsentWork {
+    /// What waits does not go out after a change of person, and nobody would hear of an error.
+    var hasUnsentWork: Bool { isSaving.value }
+}
+
+extension Submission {
+
+    /// The teacher can be on the page of another student by now, so the line says whose matrix it is.
+    func matrixNotSavedLine(assignment: Assignment) -> String {
+        let shown = UserNameModel(submission: self, assignment: assignment)
+        let name = shown.isGroup ? displayGroupName : user?.name.split(separator: " ").first.map(String.init)
+        guard let name, !assignment.anonymizeStudents else {
+            return String(localized: "The rubric for a student was not saved.", bundle: .teacher)
+        }
+        return String(localized: "The rubric for \(name) was not saved.", bundle: .teacher)
     }
 }
 
@@ -235,6 +283,7 @@ class RubricGradingInteractorPreview: RubricGradingInteractor {
     func selectRating(criterionId: String, points: Double, ratingId: String) {}
     func hasAssessmentUserComment(criterionId: String) -> Bool { false }
     func updateComment(criterionId: String, comment: String?) {}
+    func savedNote(criterionId: String) -> String? { nil }
 
     func with(_ block: (Self) -> Void) -> Self {
         block(self)

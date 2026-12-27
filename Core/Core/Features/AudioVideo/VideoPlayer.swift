@@ -21,16 +21,24 @@ import SwiftUI
 
 public struct VideoPlayer: UIViewControllerRepresentable {
     public let url: URL?
+    private let player: AVPlayer?
 
     public init(url: URL?) {
         self.url = url
+        self.player = nil
+    }
+
+    /// For a page that has to stop the film itself, or that keeps it when this view is made again.
+    public init(player: AVPlayer) {
+        self.url = nil
+        self.player = player
     }
 
     public func makeUIViewController(context: Self.Context) -> AVPlayerViewController {
         let uiViewController = AVPlayerViewController()
         // Only the grading page uses it, for films of students. In a film that stands still, the system would offer to share a part of it.
         uiViewController.allowsVideoFrameAnalysis = false
-        let player = url.map { AVPlayer(url: $0) } ?? AVPlayer()
+        let player = player ?? url.map { AVPlayer(url: $0) } ?? AVPlayer()
         uiViewController.player = player
         context.coordinator.turn = FilmTurn(player)
         return uiViewController
@@ -43,7 +51,11 @@ public struct VideoPlayer: UIViewControllerRepresentable {
     }
 
     public func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Self.Context) {
-        if url != (uiViewController.player?.currentItem?.asset as? AVURLAsset)?.url {
+        if let player {
+            guard uiViewController.player !== player else { return }
+            uiViewController.player = player
+            context.coordinator.turn = FilmTurn(player)
+        } else if url != (uiViewController.player?.currentItem?.asset as? AVURLAsset)?.url {
             uiViewController.player?.replaceCurrentItem(with: url.map { AVPlayerItem(url: $0) })
         }
     }

@@ -214,6 +214,35 @@ final class StudentFileSharerTests: CoreTestCase {
         XCTAssertEqual(sharedFileNames, ["my recording.m4a"])
     }
 
+    func test_share_whenTheTeacherLeavesWhileTheQuestionCloses_shouldShareNothing() throws {
+        try save()
+        let covered = PageUnderAnother()
+        let closing = ClosingPage()
+        page = covered
+        show(makeFile())
+        testee.share(from: page)
+        covered.top = closing
+
+        // WHEN
+        try sayYes()
+        // THEN the sheet waits
+        XCTAssertEqual(router.presented is UIActivityViewController, false)
+
+        // WHEN
+        testee.cancel()
+        closing.coordinator.finish()
+        // THEN
+        XCTAssertEqual(router.presented is UIActivityViewController, false)
+        XCTAssertEqual(sharedFileNames, [])
+
+        // WHEN the teacher stays
+        testee.share(from: page)
+        try sayYes()
+        closing.coordinator.finish()
+        // THEN
+        XCTAssertEqual(router.presented is UIActivityViewController, true)
+    }
+
     func test_cancel_whenTheQuestionIsStillOpen_shouldNotStopALaterYes() throws {
         try save()
         show(makeFile())
@@ -226,6 +255,12 @@ final class StudentFileSharerTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private final class ClosingPage: UIViewController {
+        let coordinator = CoordinatorMock()
+        override var isBeingDismissed: Bool { true }
+        override var transitionCoordinator: UIViewControllerTransitionCoordinator? { coordinator }
+    }
 
     private final class PageUnderAnother: UIViewController {
         var top: UIViewController?
@@ -279,4 +314,49 @@ final class StudentFileSharerTests: CoreTestCase {
         let folders = try? FileManager.default.contentsOfDirectory(at: SharedFile.allCopies, includingPropertiesForKeys: nil)
         return (folders ?? []).flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.path)) ?? [] }
     }
+}
+
+private final class CoordinatorMock: NSObject, UIViewControllerTransitionCoordinator {
+    private var completions: [(UIViewControllerTransitionCoordinatorContext) -> Void] = []
+
+    func finish() {
+        let completions = completions
+        self.completions = []
+        completions.forEach { $0(self) }
+    }
+
+    func animate(
+        alongsideTransition animation: ((UIViewControllerTransitionCoordinatorContext) -> Void)?,
+        completion: ((UIViewControllerTransitionCoordinatorContext) -> Void)?
+    ) -> Bool {
+        completion.map { completions.append($0) }
+        return true
+    }
+
+    func animateAlongsideTransition(
+        in view: UIView?,
+        animation: ((UIViewControllerTransitionCoordinatorContext) -> Void)?,
+        completion: ((UIViewControllerTransitionCoordinatorContext) -> Void)?
+    ) -> Bool {
+        animate(alongsideTransition: animation, completion: completion)
+    }
+
+    func notifyWhenInteractionEnds(_ handler: @escaping (UIViewControllerTransitionCoordinatorContext) -> Void) {}
+    func notifyWhenInteractionChanges(_ handler: @escaping (UIViewControllerTransitionCoordinatorContext) -> Void) {}
+
+    let isAnimated = true
+    let presentationStyle = UIModalPresentationStyle.none
+    let initiallyInteractive = false
+    let isInterruptible = false
+    let isInteractive = false
+    let isCancelled = false
+    let transitionDuration: TimeInterval = 0
+    let percentComplete: CGFloat = 1
+    let completionVelocity: CGFloat = 1
+    let completionCurve = UIView.AnimationCurve.linear
+    let containerView = UIView()
+    let targetTransform = CGAffineTransform.identity
+
+    func viewController(forKey key: UITransitionContextViewControllerKey) -> UIViewController? { nil }
+    func view(forKey key: UITransitionContextViewKey) -> UIView? { nil }
 }

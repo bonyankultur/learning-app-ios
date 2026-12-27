@@ -78,9 +78,43 @@ class RubricCriterionViewModelTests: TeacherTestCase {
 
         // WHEN
         viewModel.updateComment("some note")
+        // THEN it stays on the phone, because the server does not have it yet
+        XCTAssertEqual(viewModel.typedNote, nil)
+        XCTAssertEqual(makeDraft()?.text, "some note")
+
+        // WHEN the page opens again, and the server has it
+        interactor.assessmentsSubject.send(["criterion1": .init(comments: "some note")])
+        viewModel = makeViewModel(points: [0, 1], noteDraft: makeDraft())
         // THEN
         XCTAssertEqual(viewModel.typedNote, nil)
+        XCTAssertEqual(viewModel.hasEarlierNote, false)
         XCTAssertEqual(makeDraft()?.text, nil)
+    }
+
+    func test_init_whenTheServerHasAnotherNote_shouldShowBoth() {
+        let draft = CommentDraft(assignmentID: "some assignment", userID: "some user", criterionID: "criterion1", env: environment)
+        draft?.keep("note 1")
+        interactor.assessmentsSubject.send(["criterion1": .init(comments: "note 2")])
+
+        viewModel = makeViewModel(points: [0, 1], noteDraft: draft)
+
+        XCTAssertEqual(viewModel.userComment, "note 2")
+        XCTAssertEqual(viewModel.typedNote, "note 1")
+        XCTAssertEqual(viewModel.hasEarlierNote, true)
+        draft?.keep("")
+    }
+
+    func test_init_whenANoteIsOnItsWay_shouldKeepItsDraft() {
+        let draft = CommentDraft(assignmentID: "some assignment", userID: "some user", criterionID: "criterion1", env: environment)
+        draft?.keep("some note")
+        interactor.assessmentsSubject.send(["criterion1": .init(comments: "some note")])
+        interactor.isSaving.send(true)
+
+        viewModel = makeViewModel(points: [0, 1], noteDraft: draft)
+
+        XCTAssertEqual(viewModel.typedNote, nil)
+        XCTAssertEqual(draft?.text, "some note")
+        draft?.keep("")
     }
 
     func test_keepNote_whenItIsTheSavedOne_shouldNotCount() {

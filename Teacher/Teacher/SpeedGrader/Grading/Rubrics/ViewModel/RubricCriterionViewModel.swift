@@ -30,6 +30,8 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     @Published var userRatingBubble: RubricRatingBubble?
     /// A note that the teacher has typed and not sent.
     @Published private(set) var typedNote: String?
+    /// True if the note was typed on an earlier visit. The saved one can be newer, so the page shows both.
+    let hasEarlierNote: Bool
 
     // MARK: - Outputs
 
@@ -86,7 +88,13 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
         self.hideRubricPoints = hideRubricPoints
         self.interactor = interactor
         self.noteDraft = noteDraft
-        self.typedNote = noteDraft?.text
+        let saved = interactor.savedNote(criterionId: criterion.id)
+        let draft = noteDraft?.text
+        let isEarlier = draft.map { $0.trimmed() != saved?.trimmed() } ?? false
+        self.typedNote = isEarlier ? draft : nil
+        self.hasEarlierNote = isEarlier
+        // The server has this one. While something is on its way, that is not sure.
+        if let draft, !isEarlier, !interactor.isSaving.value { noteDraft?.didArrive(draft) }
 
         let ratings = (criterion.ratings ?? [])
             .sorted(by: { $0.points < $1.points })
@@ -154,9 +162,10 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
         noteDraft?.keep(typedNote ?? "")
     }
 
+    /// The draft stays until the server has the note, see `RubricGradingInteractor`.
     func updateComment(_ newComment: String) {
         typedNote = nil
-        noteDraft?.keep("")
+        noteDraft?.keep(newComment)
         userComment = newComment
         interactor.updateComment(criterionId: criterion.id, comment: newComment)
     }

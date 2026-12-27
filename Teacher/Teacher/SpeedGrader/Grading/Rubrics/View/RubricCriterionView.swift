@@ -81,7 +81,12 @@ struct RubricCriterionView: View {
 
             VStack(spacing: 0) {
                 if viewModel.shouldShowNote {
-                    RubricNoteView(comment: viewModel.userComment, typedNote: viewModel.typedNote, typed: viewModel.keepNote) { newComment in
+                    RubricNoteView(
+                        comment: viewModel.userComment,
+                        typedNote: viewModel.typedNote,
+                        showsBoth: viewModel.hasEarlierNote,
+                        typed: viewModel.keepNote
+                    ) { newComment in
                         viewModel.updateComment(newComment)
                     }
                 }

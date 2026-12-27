@@ -73,6 +73,20 @@ class RubricsViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.sum, nil)
     }
 
+    // MARK: - Error
+
+    func test_showSaveError_whenTwoPagesUseOneSender_shouldBeSaidOnceAndNameTheStudent() {
+        let submission = Submission.make(from: .make(user: .make(name: "Firstname Lastname")))
+        let older = RubricsViewModel(assignment: .make(), submission: submission, interactor: interactor, router: router)
+        viewModel = RubricsViewModel(assignment: .make(), submission: submission, interactor: interactor, router: router)
+
+        interactor.showSaveError.send(NSError.internalError())
+
+        XCTAssertEqual(router.viewControllerCalls.count, 1)
+        XCTAssertEqual((router.presented as? UIAlertController)?.title, "The rubric for Firstname was not saved.")
+        withExtendedLifetime(older) {}
+    }
+
     // MARK: - Combine Publisher Tests
 
     func test_isSaving_isBoundToInteractor() {

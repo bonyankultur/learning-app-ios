@@ -22,7 +22,8 @@ import Core
 struct RubricNoteCommentBubbleView: View {
 
     let comment: String
-    let onEdit: () -> Void
+    /// Without it, there is no button.
+    let onEdit: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -35,15 +36,17 @@ struct RubricNoteCommentBubbleView: View {
                 .cornerRadius(16)
                 .accessibilityLabel(Text("Rubric Note", bundle: .teacher))
                 .accessibilityValue(comment)
-            Button(action: onEdit) {
-                Image
-                    .editLine
-                    .scaledIcon(size: 24)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .accessibilityHidden(true)
+            if let onEdit {
+                Button(action: onEdit) {
+                    Image
+                        .editLine
+                        .scaledIcon(size: 24)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .accessibilityHidden(true)
+                }
+                .accessibilityLabel(Text("Edit rubric note", bundle: .teacher))
             }
-            .accessibilityLabel(Text("Edit rubric note", bundle: .teacher))
         }
     }
 }
