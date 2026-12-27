@@ -413,7 +413,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.isToday, true)
     }
 
-    func test_didBecomeActive_whenAllDaysAreActiveAgain_shouldKeepTheOpenDayUntilTomorrow() {
+    func test_didBecomeActive_whenAllDaysAreActiveAgain_shouldKeepAnEarlierLesson() {
         mockList(section: "14", day: "2026-10-04", listWithOneMark)
         mockDays(lessons: ["2026-10-04"])
         appear()
@@ -426,11 +426,33 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.canChoose(testee.today), true)
         XCTAssertEqual(testee.chosenDay, AttendanceDay(testData.yesterday, in: .current))
 
+        // WHEN a new day begins
+        Clock.mockNow(testData.tomorrow)
+        testee.didBecomeActive()
+        // THEN
+        XCTAssertEqual(testee.chosenDay, AttendanceDay(testData.yesterday, in: .current))
+    }
+
+    func test_didBecomeActive_whenAllDaysAreActiveBeforeTheFirstLesson_shouldGoOnOnlyToThatLesson() {
+        mockDays(lessons: ["2026-10-07"])
+        appear()
+        mock("/sections/14/marked_days", data: nil, code: 500)
+        testee.viewDidAppear()
+        drainMainQueue()
+        XCTAssertEqual(testee.activeDays, .all)
+
         // WHEN
         Clock.mockNow(testData.tomorrow)
         testee.didBecomeActive()
         // THEN
-        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.firstLesson?.text, "2026-10-07")
+
+        // WHEN
+        Clock.mockNow(.make(year: 2026, month: 10, day: 8))
+        testee.didBecomeActive()
+        // THEN
+        XCTAssertEqual(testee.firstLesson, nil)
+        XCTAssertEqual(testee.chosenDay.text, "2026-10-07")
     }
 
     // MARK: - No marks on a wrong day
@@ -522,15 +544,13 @@ final class AttendanceViewModelTests: TeacherTestCase {
         testee.sendWaitingMarks()
         drainMainQueue()
 
-        // WHEN
-        testee.select(testData.yesterday)
+        // WHEN the page opens again, and the server knows nothing of the mark
+        testee.viewDidDisappear()
+        testee = .init(session: session, haptics: haptics)
+        appear()
         // THEN
         XCTAssertEqual(testee.canChoose(testee.today), true)
-
-        // WHEN the server gives its days again
-        refresh()
-        // THEN
-        XCTAssertEqual(testee.canChoose(testee.today), true)
+        XCTAssertEqual(testee.offersExtraLesson, false)
     }
 
     func test_markRestAsPresent_whenItFailsOnAnEarlierDayAfterThePageIsClosed_shouldNameTheDay() {
@@ -683,7 +703,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.offersExtraLesson, false)
     }
 
-    func test_openExtraLesson_whenNobodyIsMarked_shouldLeaveNothingBehind() {
+    func test_openExtraLesson_whenNobodyIsMarked_shouldCountOnlyWhileThePageIsOpen() {
         mockList(section: "14", [.make(id: nil, studentID: "1")])
         mockDays(lessons: ["2026-10-04"])
         appear()
@@ -695,22 +715,64 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.state, .data)
         XCTAssertEqual(testee.offersExtraLesson, false)
 
-        // WHEN the teacher goes back
+        // WHEN the teacher goes to another day
         testee.select(testData.yesterday)
         // THEN
+        XCTAssertEqual(testee.canChoose(testee.today), true)
+        XCTAssertEqual(testee.offersExtraLesson, false)
+
+        // WHEN the page opens again
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        // THEN
+        XCTAssertEqual(testee.chosenDay, AttendanceDay(testData.yesterday, in: .current))
         XCTAssertEqual(testee.canChoose(testee.today), false)
         XCTAssertEqual(testee.offersExtraLesson, true)
     }
 
-    func test_openExtraLesson_whenSomebodyIsMarked_shouldKeepTodayActive() {
+    func test_openExtraLesson_onTheNextDay_shouldCountOnlyWithMarks() {
         mockDays(lessons: ["2026-10-04"])
-        appear()
 
+        // WHEN nobody was marked
+        mockList(section: "14", [.make(id: nil, studentID: "1")])
+        appear()
         testee.openExtraLesson(askedOn: testee.today)
         testee.select(testData.yesterday)
+        Clock.mockNow(testData.tomorrow)
+        // THEN
+        XCTAssertEqual(testee.canChoose(.init(testData.today, in: .current)), false)
+        XCTAssertEqual(testee.offersExtraLesson, true)
 
+        // WHEN somebody was marked
+        Clock.mockNow(testData.today)
+        mockList(section: "14", listWithOneMark)
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        testee.openExtraLesson(askedOn: testee.today)
+        testee.select(testData.yesterday)
+        Clock.mockNow(testData.tomorrow)
+        // THEN
+        XCTAssertEqual(testee.canChoose(.init(testData.today, in: .current)), true)
+    }
+
+    func test_openExtraLesson_whenTheGroupChanges_shouldKeepToday() {
+        mockDays(lessons: ["2026-10-04"])
+        mockDays(group: "13", lessons: ["2026-10-04"])
+        mockList(section: "13", [.make(id: nil, studentID: "3", student: .make(name: "name 3"))])
+        appear()
+        testee.openExtraLesson(askedOn: testee.today)
+
+        // WHEN
+        testee.select(testee.groups[0])
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.rows.map(\.name), ["name 3"])
+
+        // WHEN
+        testee.select(testData.yesterday)
+        // THEN there is a way back
         XCTAssertEqual(testee.canChoose(testee.today), true)
-        XCTAssertEqual(testee.offersExtraLesson, false)
     }
 
     func test_openExtraLesson_beforeTheFirstLesson_shouldOpenToday() {
