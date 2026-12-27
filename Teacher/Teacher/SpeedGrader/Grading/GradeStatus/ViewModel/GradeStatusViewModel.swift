@@ -44,6 +44,9 @@ class GradeStatusViewModel: ObservableObject {
         buttonTitle: String(localized: "OK", bundle: .teacher)
     )
 
+    /// Only a choice that goes out. The same status again does nothing.
+    let willSendGradeStatus = PassthroughSubject<GradeStatus, Never>()
+
     // MARK: - Inputs
     let didSelectGradeStatus = PassthroughSubject<OptionItem, Never>()
     let didChangeAttempt = PassthroughSubject<Int, Never>()
@@ -96,11 +99,16 @@ class GradeStatusViewModel: ObservableObject {
             .compactMap { [weak self, submissionId, userId, interactor, sender] selectedOption -> (OptionItem, GradeStatus, AnyPublisher<Void, Error>)? in
                 guard
                     let self,
-                    self.selectedOption != selectedOption, // If the user selects the same option, we don't need to do anything
                     let selectedStatus = interactor.gradeStatuses.element(for: selectedOption)
                 else {
                     return nil
                 }
+                // If the user selects the same option, we don't need to do anything. But a result that the server does not have yet would take
+                // away "Excused" when it arrives, so the same choice is a new one then.
+                let isNewerThanResult = selectedStatus == .excused && sender?.unsavedGrade != nil
+                guard self.selectedOption != selectedOption || isNewerThanResult else { return nil }
+
+                self.willSendGradeStatus.send(selectedStatus)
                 self.isLoading = true
                 let oldOption = self.selectedOption
                 // We select the option now to make voiceover properly handle focus
@@ -215,23 +223,24 @@ class GradeStatusViewModel: ObservableObject {
             .compactMap { textInput -> Double? in
                 textInput.doubleValueByFixingDecimalSeparator
             }
-            .map { [weak self] newLateDays in
+            .map { [weak self, interactor, sender] newLateDays -> AnyPublisher<Void, Error> in
                 self?.isLoading = true
-                return newLateDays
+                let update = { interactor.updateLateDays(submissionId: submissionId, userId: userId, daysLate: newLateDays) }
+                // In the line of the results, because the server makes a new result of both.
+                return if let sender {
+                    sender.run(saysError: false, update)
+                } else {
+                    Deferred(createPublisher: update).eraseToAnyPublisher()
+                }
             }
-            .flatMap { newLateDays in
+            .flatMap { answer in
                 UIAccessibility.announcePersistently(
                     String(localized: "Saving days late.", bundle: .teacher)
                 )
-                .map { newLateDays }
+                .map { answer }
             }
-            .flatMap { [interactor] newLateDays in
-                interactor.updateLateDays(
-                    submissionId: submissionId,
-                    userId: userId,
-                    daysLate: newLateDays
-                )
-                .mapToResult()
+            .flatMap { answer in
+                answer.mapToResult()
             }
             .flatMap { result in
                 if result.isSuccess {

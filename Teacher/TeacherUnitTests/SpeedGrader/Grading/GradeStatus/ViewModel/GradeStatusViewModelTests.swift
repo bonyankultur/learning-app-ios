@@ -223,6 +223,63 @@ class GradeStatusViewModelTests: TeacherTestCase {
         XCTAssertEqual(sent, ["5", "7"])
     }
 
+    func test_didSelectGradeStatus_whenExcusedIsChosenAgain_shouldGoOutOnlyIfAResultIsOnItsWay() {
+        let interactor = GradeStatusInteractorMock()
+        interactor.gradeStatuses = [.excused]
+        let answer = PassthroughSubject<Void, Error>()
+        let sender = GradeSender(save: { _ in answer.eraseToAnyPublisher() }, sayOnOtherPage: { _ in }, scheduler: .immediate)
+        let testee = GradeStatusViewModel(
+            userId: "user1",
+            submissionId: "sub1",
+            attempt: 1,
+            interactor: interactor,
+            sender: sender,
+            scheduler: .immediate
+        )
+        var sentCount = 0
+        testee.willSendGradeStatus.sink { _ in sentCount += 1 }.store(in: &cancellables)
+        XCTAssertEqual(testee.selectedOption.id, "excused")
+
+        // WHEN
+        testee.didSelectGradeStatus.send(testee.selectedOption)
+        // THEN
+        XCTAssertEqual(sentCount, 0)
+
+        // WHEN a new number would take it away
+        sender.send(.init(excused: nil, grade: "7"))
+        testee.didSelectGradeStatus.send(testee.selectedOption)
+        answer.send(completion: .finished)
+        // THEN
+        XCTAssertEqual(sentCount, 1)
+        XCTAssertEqual(interactor.updateSubmissionGradeStatusCalled, true)
+    }
+
+    func test_didChangeLateDaysValue_shouldWaitForAResultThatIsOnItsWay() {
+        let interactor = GradeStatusInteractorMock()
+        let answer = PassthroughSubject<Void, Error>()
+        let sender = GradeSender(save: { _ in answer.eraseToAnyPublisher() }, sayOnOtherPage: { _ in }, scheduler: .immediate)
+        let testee = GradeStatusViewModel(
+            userId: "user1",
+            submissionId: "sub1",
+            attempt: 1,
+            interactor: interactor,
+            sender: sender,
+            scheduler: .immediate
+        )
+        sender.send(.init(excused: nil, grade: "7"))
+
+        // WHEN
+        testee.didChangeLateDaysValue.send("5")
+        // THEN
+        XCTAssertEqual(interactor.updateLateDaysCalled, false)
+
+        // WHEN
+        answer.send(completion: .finished)
+        // THEN
+        XCTAssertEqual(interactor.updateLateDaysCalled, true)
+        XCTAssertEqual(interactor.updateLateDaysParams?.daysLate, 5)
+    }
+
     func test_isSayingThatExcusedFailed() {
         let interactor = GradeStatusInteractorMock()
         interactor.gradeStatuses = [.late, .excused]
