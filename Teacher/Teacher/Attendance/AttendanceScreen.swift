@@ -224,15 +224,11 @@ struct AttendanceScreen: View, ScreenViewTrackable {
         .accessibilityLabel(Text("Date picker", bundle: .teacher))
         .identifier("Attendance.selectDateButton")
         .popover(isPresented: $isCalendarVisible) {
-            // Nobody can be present on a day that has not come.
-            DatePicker(selection: chosenDate, in: ...Clock.now, displayedComponents: .date) {
-                Text("Date picker", bundle: .teacher)
+            // With a very large text it can be higher than the screen.
+            ViewThatFits(in: .vertical) {
+                calendar
+                ScrollView { calendar }
             }
-            .datePickerStyle(.graphical)
-            .labelsHidden()
-            .tint(Color(Brand.shared.primary))
-            .frame(width: 320)
-            .padding(12)
             .presentationCompactAdaptation(.popover)
         }
     }
@@ -251,14 +247,14 @@ struct AttendanceScreen: View, ScreenViewTrackable {
         .onChange(of: isCallHomeVisible) { viewModel.isUnderSheet = isCallHomeVisible }
     }
 
-    private var chosenDate: Binding<Date> {
-        Binding(
-            get: { viewModel.date },
-            set: {
-                isCalendarVisible = false
-                viewModel.select($0)
-            }
-        )
+    private var calendar: some View {
+        AttendanceCalendar(chosenDay: viewModel.chosenDay, today: viewModel.today, activeDays: viewModel.activeDays) {
+            isCalendarVisible = false
+            viewModel.select($0)
+        }
+        .tint(Color(Brand.shared.primary))
+        .frame(width: AttendanceCalendar.width)
+        .padding(12)
     }
 }
 

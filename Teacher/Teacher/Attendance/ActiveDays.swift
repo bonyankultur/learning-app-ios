@@ -90,6 +90,11 @@ enum ActiveDays: Equatable {
         }
     }
 
+    func withMarks(on day: AttendanceDay) -> ActiveDays {
+        guard case .only(let lessons, let marked) = self else { return self }
+        return .only(lessons: lessons, marked: marked.union([day]))
+    }
+
     func opening(today: AttendanceDay) -> Opening {
         guard case .only(let lessons, _) = self, !contains(today, today: today) else { return .day(today) }
         // An earlier day with marks can be chosen, but it does not open by itself: a student who came from another group brings the marks of

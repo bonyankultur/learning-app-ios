@@ -53,6 +53,15 @@ final class ActiveDaysTests: XCTestCase {
         XCTAssertEqual(testee.contains(testData.sunday31, today: testData.sunday31), true)
     }
 
+    func test_withMarks_shouldMakeTheDayActive() {
+        testee = .init(lessons: [testData.sunday17], marked: [testData.sunday24])
+        XCTAssertEqual(
+            testee.withMarks(on: testData.wednesday27),
+            .only(lessons: [testData.sunday17], marked: [testData.sunday24, testData.wednesday27])
+        )
+        XCTAssertEqual(ActiveDays.all.withMarks(on: testData.wednesday27), .all)
+    }
+
     // MARK: - Nobody is locked out
 
     func test_init_whenAnAnswerIsMissingOrThereAreNoLessons_shouldBeAllDays() {
