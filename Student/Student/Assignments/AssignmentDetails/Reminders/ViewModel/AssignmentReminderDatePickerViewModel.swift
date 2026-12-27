@@ -46,7 +46,7 @@ class AssignmentReminderDatePickerViewModel: ObservableObject {
         self.selectedTimeInterval = selectedTimeInterval
         buttonTitles = {
             let formatter = AssignmentReminderTimeFormatter()
-            var result = Self.predefinedIntervals.map { formatter.string(from: $0)?.capitalized ?? "" }
+            var result = Self.predefinedIntervals.map { formatter.string(from: $0) ?? "" }
             result.append(String(localized: "Custom", bundle: .student))
             return result
         }()
