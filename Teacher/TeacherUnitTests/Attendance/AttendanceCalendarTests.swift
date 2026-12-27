@@ -29,7 +29,8 @@ final class AttendanceCalendarTests: TeacherTestCase {
     private static let testData = (
         lesson: AttendanceDay(year: 2027, month: 1, day: 17),
         noLesson: AttendanceDay(year: 2027, month: 1, day: 18),
-        today: AttendanceDay(year: 2027, month: 1, day: 24)
+        today: AttendanceDay(year: 2027, month: 1, day: 24),
+        tomorrow: AttendanceDay(year: 2027, month: 1, day: 25)
     )
     private lazy var testData = Self.testData
 
@@ -40,11 +41,7 @@ final class AttendanceCalendarTests: TeacherTestCase {
     override func setUp() {
         super.setUp()
         chosen = []
-        testee = .init(AttendanceCalendar(
-            chosenDay: testData.today,
-            today: testData.today,
-            activeDays: .only(lessons: [testData.lesson], marked: [])
-        ) { [weak self] in self?.chosen.append($0) })
+        testee = .init(makeCalendar(chosenDay: testData.today))
         selection = .init(delegate: testee)
     }
 
@@ -61,9 +58,25 @@ final class AttendanceCalendarTests: TeacherTestCase {
         XCTAssertEqual(testee.dateSelection(selection, canSelectDate: nil), false)
     }
 
+    func test_range_shouldEndWithTheLaterOneOfTodayAndTheOpenDay() {
+        XCTAssertEqual(makeCalendar(chosenDay: testData.lesson).range.end, testData.today.date)
+        XCTAssertEqual(makeCalendar(chosenDay: nil).range.end, testData.today.date)
+        XCTAssertEqual(makeCalendar(chosenDay: testData.tomorrow).range.end, testData.tomorrow.date)
+    }
+
     func test_didSelectDate_shouldGiveTheDay() {
         testee.dateSelection(selection, didSelectDate: testData.lesson.components)
 
         XCTAssertEqual(chosen, [testData.lesson])
+    }
+
+    // MARK: - Private helpers
+
+    private func makeCalendar(chosenDay: AttendanceDay?) -> AttendanceCalendar {
+        AttendanceCalendar(
+            chosenDay: chosenDay,
+            today: testData.today,
+            activeDays: .only(lessons: [testData.lesson], marked: [])
+        ) { [weak self] in self?.chosen.append($0) }
     }
 }

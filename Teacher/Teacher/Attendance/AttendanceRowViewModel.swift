@@ -93,6 +93,8 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
         isSending = true
         var status = saved
         status.attendance = mark.attendance
+        // The list can be from a time when the phone was in another time zone.
+        if let day = AttendanceDay(text: key.day) { status.date = day.date }
         session.updateStatus(status, lost: session.lostMarks[key] ?? []) { [self] result in
             isSending = false
             switch result {

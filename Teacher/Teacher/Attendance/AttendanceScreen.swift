@@ -70,7 +70,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     private var content: some View {
         // Without the right to mark this group, there is nothing to wait for.
         if let firstLesson = viewModel.firstLesson, viewModel.state != .refused {
-            BeforeFirstLessonView(firstLesson: firstLesson, today: viewModel.today, open: viewModel.openExtraLesson)
+            BeforeFirstLessonView(firstLesson: firstLesson, viewModel: viewModel)
         } else {
             openDay
         }
@@ -270,11 +270,8 @@ struct AttendanceScreen: View, ScreenViewTrackable {
             .tint(Color(Brand.shared.primary))
             if viewModel.offersExtraLesson {
                 AUI.Divider()
-                ExtraLessonRow(today: viewModel.today) {
-                    isCalendarVisible = false
-                    viewModel.openExtraLesson()
-                }
-                .padding(.horizontal, 8)
+                ExtraLessonRow(viewModel: viewModel) { isCalendarVisible = false }
+                    .padding(.horizontal, 8)
             }
         }
         .frame(width: AttendanceCalendar.width)

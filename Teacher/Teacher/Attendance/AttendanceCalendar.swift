@@ -29,6 +29,12 @@ struct AttendanceCalendar: UIViewRepresentable {
     let activeDays: ActiveDays
     let choose: (AttendanceDay) -> Void
 
+    /// Nobody can be present on a day that has not come. But the open day must be inside, or the system stops the app: with another time zone
+    /// it can be later than today.
+    var range: DateInterval {
+        DateInterval(start: .distantPast, end: max(today, chosenDay ?? today).date)
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Self.Context) -> UICalendarView {
@@ -38,8 +44,7 @@ struct AttendanceCalendar: UIViewRepresentable {
             calendar.locale = .current
             view.calendar = calendar
         }
-        // Nobody can be present on a day that has not come.
-        view.availableDateRange = DateInterval(start: .distantPast, end: today.date)
+        view.availableDateRange = range
         let selection = UICalendarSelectionSingleDate(delegate: context.coordinator)
         view.selectionBehavior = selection
         selection.setSelected(chosenDay?.components, animated: false)
@@ -52,6 +57,8 @@ struct AttendanceCalendar: UIViewRepresentable {
         let old = context.coordinator.parent
         context.coordinator.parent = self
         guard let selection = view.selectionBehavior as? UICalendarSelectionSingleDate else { return }
+        // First, because a new day can be chosen in the lines below. It never gets shorter while the old day is still chosen.
+        if range.end > view.availableDateRange.end { view.availableDateRange = range }
         // A late answer can come while the calendar is open.
         if old.activeDays != activeDays { selection.updateSelectableDates() }
         if old.chosenDay != chosenDay { selection.setSelected(chosenDay?.components, animated: false) }

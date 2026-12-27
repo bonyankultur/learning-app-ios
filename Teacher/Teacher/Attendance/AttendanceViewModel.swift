@@ -36,8 +36,8 @@ final class AttendanceViewModel: ObservableObject {
     @Published private(set) var className = ""
     @Published private(set) var groups: [AttendanceGroup] = []
     @Published private(set) var group: AttendanceGroup?
-    /// The open day, in the calendar of the phone.
-    @Published private(set) var date: Date
+    /// A day and not a moment, so that it stays the same when the phone comes to another time zone.
+    @Published private(set) var chosenDay: AttendanceDay
     @Published private(set) var activeDays = ActiveDays.all
     /// Is there while no lesson has taken place yet. The page then says when the first one is. The list of today is loaded all the same: it
     /// has the students for "call home", and it opens for an extra lesson.
@@ -57,7 +57,7 @@ final class AttendanceViewModel: ObservableObject {
     var hasUnmarked: Bool { rows.contains { $0.mark.attendance == nil } }
     var isToday: Bool { chosenDay == today }
     var today: AttendanceDay { session.today }
-    var chosenDay: AttendanceDay { AttendanceDay(date, in: .current) }
+    var date: Date { chosenDay.date }
 
     func canChoose(_ day: AttendanceDay) -> Bool { activeDays.contains(day, today: today) }
 
@@ -91,7 +91,7 @@ final class AttendanceViewModel: ObservableObject {
 
     /// The group only if there is a choice, and the day only if it is not today.
     var subtitle: String {
-        let day = isToday ? nil : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        let day = isToday || firstLesson != nil ? nil : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         return [groupName, day].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -102,6 +102,8 @@ final class AttendanceViewModel: ObservableObject {
     private let isOffline: () -> Bool
     /// The screen can stay open over night. It then goes on to the new day, but not away from a day that the teacher chose.
     private var followsToday = true
+    /// False until the first day opens, and before the first lesson.
+    private var hasOpenDay = false
     private var loadCount = 0
     private var isReading = false
     private var hasStarted = false
@@ -132,7 +134,7 @@ final class AttendanceViewModel: ObservableObject {
         self.haptics = haptics
         self.longestWaitForDays = longestWaitForDays
         self.isOffline = isOffline
-        date = session.today.date
+        chosenDay = session.today
         lastToday = session.today
         session.finishedRows
             .sink { [weak self] in self?.rowDidFinishSaving($0) }
@@ -172,9 +174,11 @@ final class AttendanceViewModel: ObservableObject {
     func didBecomeActive() {
         guard !isMarkingRest, !waitsForDays, lastToday != today else { return }
         lastToday = today
-        // A new day without a lesson does not take the place of the last lesson.
-        guard followsToday, !isToday, canChoose(today) else { return }
-        show(group: group, day: today)
+        // The texts can depend on today.
+        objectWillChange.send()
+        // The phone can have been away for a week, and then there is a newer lesson, although today has none. But the page never goes back.
+        guard followsToday, case .day(let day) = activeDays.opening(today: today), day > chosenDay else { return }
+        show(group: group, day: day)
     }
 
     func select(_ group: AttendanceGroup) {
@@ -194,10 +198,18 @@ final class AttendanceViewModel: ObservableObject {
     }
 
     /// Opens the list of today although today has no lesson. The first mark makes today an active day; without one, nothing stays of it.
-    func openExtraLesson() {
-        guard !isMarkingRest, firstLesson != nil || !isToday else { return }
+    /// - parameter day: The one in the question to the teacher.
+    /// - returns: False if that day is over. The teacher has not said yes to the new one, so the question must come again.
+    @discardableResult
+    func openExtraLesson(askedOn day: AttendanceDay) -> Bool {
+        guard day == today else {
+            didBecomeActive()
+            return canChoose(today)
+        }
+        guard !isMarkingRest, firstLesson != nil || !isToday else { return true }
         followsToday = true
         show(group: group, day: today)
+        return true
     }
 
     func retry() {
@@ -271,13 +283,14 @@ final class AttendanceViewModel: ObservableObject {
     }
 
     private func show(group: AttendanceGroup?, day: AttendanceDay, firstLesson: AttendanceDay? = nil) {
-        // The answer with the active days can be older than these marks.
-        if rows.contains(where: { $0.mark.attendance != nil }) { activeDays = activeDays.withMarks(on: chosenDay) }
+        // The answer with the active days can be older than the marks of this list.
+        let markedDays: Set<AttendanceDay> = rows.contains { $0.mark.attendance != nil } ? [chosenDay] : []
         leaveList()
+        if let group { activeDays = session.adding(marksOnThePhoneOf: group.id, to: activeDays.withMarks(on: markedDays)) }
         self.group = group
-        date = day.date
-        lastToday = today
+        chosenDay = day
         self.firstLesson = firstLesson
+        hasOpenDay = group != nil && firstLesson == nil
         if group != nil { load() }
     }
 
@@ -298,7 +311,8 @@ final class AttendanceViewModel: ObservableObject {
         let openDay = { [weak self] in
             guard let self, waitsForDays, listCount == list else { return }
             waitsForDays = false
-            if !followsToday, canChoose(chosenDay) {
+            // Without an answer, another group must not take the teacher from the last lesson to today, which can be a day without one.
+            if hasOpenDay, activeDays == .all || (!followsToday && canChoose(chosenDay)) {
                 show(group: group, day: chosenDay)
             } else {
                 openDayByItself()
@@ -310,6 +324,7 @@ final class AttendanceViewModel: ObservableObject {
 
     private func openDayByItself() {
         followsToday = true
+        lastToday = today
         switch activeDays.opening(today: today) {
         case .day(let day): show(group: group, day: day)
         case .waitsForFirstLesson(let lesson): show(group: group, day: today, firstLesson: lesson)
@@ -334,7 +349,7 @@ final class AttendanceViewModel: ObservableObject {
         sendWaitingMarks()
         throwAwayRead()
         // Nothing has gone out for the rest yet, and now it never does.
-        if isMarkingRest, !isRestOnItsWay { session.tell(.restNotSaved, inFull: true) }
+        if isMarkingRest, !isRestOnItsWay { session.tell(.restNotSaved, day: chosenDay, inFull: true) }
         // The group can be gone while its rest is marked. The answer must not come into the new list, and the page must not wait for it.
         listCount += 1
         waitsForDays = false
@@ -448,10 +463,11 @@ final class AttendanceViewModel: ObservableObject {
         throwAwayRead()
         isRestOnItsWay = true
         let list = listCount
+        let restDay = chosenDay
         session.markRestAsPresent(section: group.id, date: date) { [weak self] result in
             guard let self else { return }
             guard listCount == list else {
-                if case .failure = result { session.tell(.restNotSaved) }
+                if case .failure = result { session.tell(.restNotSaved, day: restDay, inFull: true) }
                 return
             }
             isRestOnItsWay = false
@@ -476,6 +492,6 @@ final class AttendanceViewModel: ObservableObject {
     private func stopRest(_ problem: AttendanceProblem) {
         isMarkingRest = false
         self.problem = problem
-        if !isOnScreen { session.tell(problem) }
+        if !isOnScreen { session.tell(problem, day: chosenDay) }
     }
 }
