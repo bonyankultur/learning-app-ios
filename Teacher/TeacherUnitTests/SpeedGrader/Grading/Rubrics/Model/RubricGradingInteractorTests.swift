@@ -943,6 +943,95 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(interactor.isSaving.value, false)
     }
 
+    // MARK: - One line with the results
+
+    func test_choice_whileAResultIsOnItsWay_shouldWaitForItsAnswer() {
+        let answer = PassthroughSubject<Void, Error>()
+        interactor.line = GradeSender(save: { _ in answer.eraseToAnyPublisher() }, sayOnOtherPage: { _ in })
+        let uploads = mockUploads()
+        uploads.resume()
+        interactor.line?.send(.init(excused: nil, grade: "5"))
+
+        choose(1)
+        drainMainQueue()
+        XCTAssertEqual(uploads.bodies.count, 0)
+        XCTAssertEqual(interactor.isSaving.value, true)
+
+        answer.send(completion: .finished)
+        drainMainQueue()
+        XCTAssertEqual(uploads.bodies.count, 1)
+        XCTAssertEqual(interactor.isSaving.value, false)
+        XCTAssertEqual(interactor.line?.hasUnsentWork, false)
+    }
+
+    func test_result_thatIsTypedAfterTwoChoices_shouldGoOutAfterBoth() {
+        let uploads = mockUploads()
+        var choicesBefore: [Int] = []
+        interactor.line = GradeSender(
+            save: { _ in
+                choicesBefore.append(uploads.bodies.count)
+                return Just(()).setFailureType(to: Error.self).eraseToAnyPublisher()
+            },
+            sayOnOtherPage: { _ in }
+        )
+        choose(1)
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+
+        // WHEN the second choice still waits
+        interactor.line?.send(.init(excused: nil, grade: "7"))
+        uploads.resume()
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(uploads.bodies.count, 2)
+        XCTAssertEqual(choicesBefore, [2])
+    }
+
+    func test_result_whenTheServerCannotBeReadForAChoice_shouldStillGoOut() {
+        interactor.page = self
+        mockServer(nil, error: NSError.internalError())
+        mockUploads(error: NSError.internalError()).resume()
+        choose(1)
+        drainMainQueue()
+        var sentCount = 0
+        interactor.line = GradeSender(
+            save: { _ in
+                sentCount += 1
+                return Just(()).setFailureType(to: Error.self).eraseToAnyPublisher()
+            },
+            sayOnOtherPage: { _ in }
+        )
+
+        // WHEN the choice needs a read first, and that fails
+        choose(1)
+        interactor.line?.send(.init(excused: nil, grade: "7"))
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(sentCount, 1)
+        XCTAssertEqual(interactor.isSaving.value, false)
+    }
+
+    func test_choice_whenThePersonChangesWhileItWaitsForAResult_shouldNotGoOut() {
+        let answer = PassthroughSubject<Void, Error>()
+        interactor.line = GradeSender(
+            place: .init(env: environment, name: "some name"),
+            save: { _ in answer.eraseToAnyPublisher() },
+            sayOnOtherPage: { _ in }
+        )
+        let uploads = mockUploads()
+        uploads.resume()
+        interactor.line?.send(.init(excused: nil, grade: "5"))
+        choose(1)
+
+        environment.currentSession = .make(userID: "some other id")
+        answer.send(completion: .finished)
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.count, 0)
+        XCTAssertEqual(interactor.isSaving.value, false)
+    }
+
     // MARK: - Private helpers
 
     private func makeAnswer(attempt: Int, matrix: APIRubricAssessmentMap? = nil) -> APISubmission {

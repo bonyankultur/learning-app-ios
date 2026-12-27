@@ -79,7 +79,7 @@ final class GradeSenderTests: TeacherTestCase {
         var results: [String] = []
         testee.send(testData.five)
 
-        let subscription = testee.run(setsResult: true) { [self] in work("excused") }
+        let subscription = testee.run(saysError: true) { [self] in work("excused") }
             .sink(receiveCompletion: { _ in results.append("excused") }, receiveValue: { _ in })
         testee.forgetGrade()
         XCTAssertEqual(sent, ["5"])
@@ -98,7 +98,7 @@ final class GradeSenderTests: TeacherTestCase {
         testee.send(testData.five)
 
         // WHEN the teacher chooses "Excused" while the save runs, and types a new number right after it
-        _ = testee.run(setsResult: true) { [self] in work("excused") }
+        _ = testee.run(saysError: true) { [self] in work("excused") }
         testee.forgetGrade()
         testee.send(testData.seven)
         XCTAssertEqual(sent, ["5"])
@@ -111,7 +111,7 @@ final class GradeSenderTests: TeacherTestCase {
     }
 
     func test_forgetGrade_whenItWaitsForAStatus_shouldNotStaySaving() {
-        _ = testee.run(setsResult: false) { [self] in work("late") }
+        _ = testee.run(saysError: false) { [self] in work("late") }
         testee.send(testData.five)
         XCTAssertEqual(testee.state.value, .saving)
 
@@ -120,6 +120,51 @@ final class GradeSenderTests: TeacherTestCase {
 
         XCTAssertEqual(testee.state.value, .idle)
         XCTAssertEqual(sent, ["late"])
+    }
+
+    // MARK: - Turn
+
+    func test_turn_shouldKeepItsPlaceUntilItIsUsed() {
+        let turn = testee.takeTurn()
+        testee.send(testData.seven)
+        XCTAssertEqual(sent, [])
+
+        turn.use({ [self] in work("matrix") }, onLost: {})
+        XCTAssertEqual(sent, ["matrix"])
+
+        answer()
+        XCTAssertEqual(sent, ["matrix", "7"])
+    }
+
+    func test_turn_whenItIsGivenUp_shouldLetTheNextOneGo() {
+        // WHEN its turn has come
+        testee.takeTurn().giveUp()
+        testee.send(testData.five)
+        // THEN
+        XCTAssertEqual(sent, ["5"])
+
+        // WHEN it still waits
+        testee.takeTurn().giveUp()
+        testee.send(testData.seven)
+        answer()
+        // THEN
+        XCTAssertEqual(sent, ["5", "7"])
+    }
+
+    func test_turn_whenThePersonChanges_shouldBeLost() {
+        var lostCount = 0
+        testee.send(testData.five)
+        let used = testee.takeTurn()
+        used.use({ [self] in work("matrix") }, onLost: { lostCount += 1 })
+        let notUsed = testee.takeTurn()
+
+        environment.currentSession = .make(userID: "some other id")
+        answer()
+        XCTAssertEqual(lostCount, 1)
+
+        notUsed.use({ [self] in work("matrix") }, onLost: { lostCount += 1 })
+        XCTAssertEqual(lostCount, 2)
+        XCTAssertEqual(sent, ["5"])
     }
 
     // MARK: - Kept while something is on its way
@@ -184,20 +229,20 @@ final class GradeSenderTests: TeacherTestCase {
         testee.didLeave(page)
 
         // WHEN
-        _ = testee.run(setsResult: false) { [self] in work("late") }
+        _ = testee.run(saysError: false) { [self] in work("late") }
         answer(.failure(NSError.internalError()))
         // THEN
         XCTAssertEqual(errorCount, 0)
 
         // WHEN
-        _ = testee.run(setsResult: true) { [self] in work("excused") }
+        _ = testee.run(saysError: true) { [self] in work("excused") }
         answer(.failure(NSError.internalError()))
         // THEN
         XCTAssertEqual(errorCount, 1)
     }
 
     func test_run_whenItFailsAfterThePageHasOpenedAgain_shouldBeSaid() {
-        _ = testee.run(setsResult: true) { [self] in work("excused") }
+        _ = testee.run(saysError: true) { [self] in work("excused") }
 
         // WHEN the new page did not ask, so it shows nothing
         testee.didLeave(page)
@@ -211,7 +256,7 @@ final class GradeSenderTests: TeacherTestCase {
     }
 
     func test_run_whenItFailsOnThePageThatAsked_shouldNotBeSaidTwice() {
-        _ = testee.run(setsResult: true) { [self] in work("excused") }
+        _ = testee.run(saysError: true) { [self] in work("excused") }
 
         answer(.failure(NSError.internalError()))
 

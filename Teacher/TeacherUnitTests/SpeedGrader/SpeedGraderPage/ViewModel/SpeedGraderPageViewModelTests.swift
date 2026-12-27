@@ -448,6 +448,10 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
             testee.rubricsViewModel.criterionViewModels.first?.ratingViewModels.last?.isSelected = true
 
             XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, setsResult ? 1 : 0)
+
+            testee.rubricsViewModel.criterionViewModels.first?.setPointsFromTextField("7")
+
+            XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, setsResult ? 2 : 0)
         }
     }
 

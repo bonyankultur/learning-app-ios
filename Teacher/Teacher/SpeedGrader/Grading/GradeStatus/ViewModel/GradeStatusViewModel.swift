@@ -125,7 +125,7 @@ class GradeStatusViewModel: ObservableObject {
                 }
                 // It takes its place in the line now, and not after the announcement. A result that is typed after it is newer.
                 let answer: AnyPublisher<Void, Error> = if let sender {
-                    sender.run(setsResult: selectedStatus == .excused, update)
+                    sender.run(saysError: selectedStatus == .excused, update)
                 } else {
                     Deferred(createPublisher: update).eraseToAnyPublisher()
                 }
