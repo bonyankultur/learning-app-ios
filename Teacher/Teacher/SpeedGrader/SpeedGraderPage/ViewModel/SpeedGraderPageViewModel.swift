@@ -52,6 +52,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     let studentNotesViewModel: StudentNotesViewModel
     let rubricsViewModel: RubricsViewModel
     let gradeViewModel: SpeedGraderSubmissionGradesViewModel
+    let fileSharer: StudentFileSharer
 
     var gradeSavingStatePublisher: CurrentValueSubject<GradeSavingState, Never> {
         gradeViewModel.gradeSavingState
@@ -76,7 +77,8 @@ class SpeedGraderPageViewModel: ObservableObject {
         commentListViewModel: SubmissionCommentListViewModel,
         rubricsViewModel: RubricsViewModel,
         submissionWordCountViewModel: SubmissionWordCountViewModel,
-        studentNotesViewModel: StudentNotesViewModel
+        studentNotesViewModel: StudentNotesViewModel,
+        fileSharer: StudentFileSharer
     ) {
         self.assignment = assignment
         self.submission = latestSubmission
@@ -88,6 +90,7 @@ class SpeedGraderPageViewModel: ObservableObject {
         self.rubricsViewModel = rubricsViewModel
         self.submissionWordCountViewModel = submissionWordCountViewModel
         self.studentNotesViewModel = studentNotesViewModel
+        self.fileSharer = fileSharer
 
         contextColor.assign(to: &$contextColor)
 
@@ -97,12 +100,13 @@ class SpeedGraderPageViewModel: ObservableObject {
     }
 
     private func observeDetailsTabComponentsEmptyState() {
-        Publishers.CombineLatest(
+        Publishers.CombineLatest3(
             submissionWordCountViewModel.$hasContent,
-            studentNotesViewModel.$hasContent
+            studentNotesViewModel.$hasContent,
+            fileSharer.$title
         )
         .sink { [weak self] in
-            self?.isDetailsTabEmpty = !($0.0 || $0.1)
+            self?.isDetailsTabEmpty = !($0.0 || $0.1 || $0.2 != nil)
         }
         .store(in: &subscriptions)
     }
@@ -145,6 +149,11 @@ class SpeedGraderPageViewModel: ObservableObject {
     private func didSelectFile(_ file: File?) {
         self.selectedFile = file
         selectedFileName = file?.shownName ?? ""
+        fileSharer.show(
+            selectedAttempt,
+            file: file,
+            studentName: submission.studentFile(.file, assignment: assignment).studentName
+        )
 
         if let fileIndex = filePickerOptions.firstIndex(where: { $0.id == file?.id }) {
             selectedFileNumber = fileIndex + 1

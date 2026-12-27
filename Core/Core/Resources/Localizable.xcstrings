@@ -24537,6 +24537,16 @@
         }
       }
     },
+    "A copy leaves the app. The school can not take it back." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En kopia lämnar appen. Skolan kan inte ta tillbaka den."
+          }
+        }
+      }
+    },
     "A description is required" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -330934,8 +330944,98 @@
         }
       }
     },
+    "Share" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela"
+          }
+        }
+      }
+    },
+    "Share %@’ file?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela %@ fil?"
+          }
+        }
+      }
+    },
+    "Share %@’ recording?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela %@ inspelning?"
+          }
+        }
+      }
+    },
+    "Share %@’s file?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela %@s fil?"
+          }
+        }
+      }
+    },
+    "Share %@’s recording?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela %@s inspelning?"
+          }
+        }
+      }
+    },
     "Share anonymous data about app performance and feature use. This helps us fix bugs and improve the overall application experience. We do not collect personal identifiers." : {
 
+    },
+    "Share File" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela filen"
+          }
+        }
+      }
+    },
+    "Share Recording" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela inspelningen"
+          }
+        }
+      }
+    },
+    "Share the student’s file?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela elevens fil?"
+          }
+        }
+      }
+    },
+    "Share the student’s recording?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dela elevens inspelning?"
+          }
+        }
+      }
     },
     "Show a month at a time" : {
       "extractionState" : "stale",

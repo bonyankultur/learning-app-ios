@@ -28,6 +28,8 @@ public struct VideoPlayer: UIViewControllerRepresentable {
 
     public func makeUIViewController(context: Self.Context) -> AVPlayerViewController {
         let uiViewController = AVPlayerViewController()
+        // Only the grading page uses it, for films of students. In a film that stands still, the system would offer to share a part of it.
+        uiViewController.allowsVideoFrameAnalysis = false
         uiViewController.player = url.map { AVPlayer(url: $0) } ?? AVPlayer()
         return uiViewController
     }

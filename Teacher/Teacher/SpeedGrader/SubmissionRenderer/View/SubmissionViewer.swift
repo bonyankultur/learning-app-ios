@@ -44,7 +44,8 @@ struct SubmissionViewer: View {
                         features: [
                             .userAgent(UserAgent.safariLTI.description),
                             .invertColorsInDarkMode,
-                            .disableLinksOverlayPreviews
+                            .disableLinksOverlayPreviews,
+                            .disableShareMenu
                         ]
                 )
                 .featuresContext(context)
@@ -53,7 +54,7 @@ struct SubmissionViewer: View {
         case .discussion_topic:
             WebSession(url: submission.previewUrl) { url in
                 WebView(url: url,
-                        features: [.invertColorsInDarkMode])
+                        features: [.invertColorsInDarkMode, .disableShareMenu])
                 .featuresContext(context)
                 .onLink(handleLink)
                 .onNavigationFinished(handleRefresh)
@@ -75,7 +76,8 @@ struct SubmissionViewer: View {
                     WebView(url: url,
                             features: [
                                 .invertColorsInDarkMode,
-                                .disableLinksOverlayPreviews
+                                .disableLinksOverlayPreviews,
+                                .disableShareMenu
                             ])
                     .featuresContext(context)
                     .onLink(handleLink)
@@ -88,6 +90,7 @@ struct SubmissionViewer: View {
             WebView(
                 html: submission.body,
                 baseURL: env.currentSession?.baseURL,
+                features: [.disableShareMenu],
                 canToggleTheme: true
             )
             .featuresContext(context)
@@ -95,11 +98,11 @@ struct SubmissionViewer: View {
         case .online_upload:
             let file = submission.attachments?.first { fileID == $0.id } ??
                 submission.attachmentsSorted.first
-            if let id = file?.id {
-                FileViewer(fileID: id)
+            if let file, let id = file.id {
+                FileViewer(fileID: id, studentFile: submission.studentFile(file.isAudio ? .recording : .file, assignment: assignment))
             }
         case .online_url:
-            URLSubmissionViewer(submission: submission)
+            URLSubmissionViewer(submission: submission, studentFile: submission.studentFile(.file, assignment: assignment))
         case .student_annotation:
             // The worksheet of the teacher. The app does not show drawings that were made on it elsewhere.
             if let id = assignment.annotatableAttachmentID {
@@ -128,7 +131,9 @@ struct SubmissionViewer: View {
     }
 
     func handleLink(url: URL) -> Bool {
-        env.router.route(to: url, from: controller, options: .modal(embedInNav: true, addDoneButton: true))
+        // A link in the work of a student can lead to a file of the student.
+        let userInfo = [StudentFile.routeKey: submission.studentFile(.file, assignment: assignment)]
+        env.router.route(to: url, userInfo: userInfo, from: controller, options: .modal(embedInNav: true, addDoneButton: true))
         return true
     }
 
@@ -139,6 +144,13 @@ struct SubmissionViewer: View {
 
     private var context: Context {
         .course(assignment.courseID)
+    }
+}
+
+extension Submission {
+
+    func studentFile(_ kind: StudentFile.Kind, assignment: Assignment) -> StudentFile {
+        StudentFile(kind: kind, studentName: assignment.anonymizeStudents || groupID != nil ? nil : user?.name)
     }
 }
 

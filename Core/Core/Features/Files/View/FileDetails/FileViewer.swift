@@ -22,9 +22,12 @@ public struct FileViewer: UIViewControllerRepresentable {
     @Environment(\.appEnvironment) private var env
 
     public let fileID: String
+    private let studentFile: StudentFile?
 
-    public init(fileID: String) {
+    /// - parameter studentFile: For a file that a student handed in. Then nothing here shares it, and `StudentFileSharer` does.
+    public init(fileID: String, studentFile: StudentFile? = nil) {
         self.fileID = fileID
+        self.studentFile = studentFile
     }
 
     public func makeUIViewController(context: Self.Context) -> UIViewController { UIViewController() }
@@ -33,7 +36,7 @@ public struct FileViewer: UIViewControllerRepresentable {
         let prev = uiViewController.children.first as? FileDetailsViewController
         if prev?.fileID != fileID {
             prev?.unembed()
-            let next = FileDetailsViewController.create(context: nil, fileID: fileID, environment: env)
+            let next = FileDetailsViewController.create(context: nil, fileID: fileID, studentFile: studentFile, environment: env)
             uiViewController.embed(next, in: uiViewController.view)
         }
     }

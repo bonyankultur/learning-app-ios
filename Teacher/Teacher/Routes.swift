@@ -522,7 +522,14 @@ private func fileList(url: URLComponents, params: [String: String], userInfo: [S
 private func fileDetails(url: URLComponents, params: [String: String], userInfo: [String: Any]?, env: AppEnvironment) -> UIViewController? {
     guard let fileID = url.queryItems?.first(where: { $0.name == "preview" })?.value ?? params["fileID"] else { return nil }
     let canEdit = url.queryItems?.first(where: { $0.name == "canEdit" })?.value?.boolValue ?? true
-    return FileDetailsViewController.create(context: Context(path: url.path), fileID: fileID, originURL: url, canEdit: canEdit, environment: env)
+    return FileDetailsViewController.create(
+        context: Context(path: url.path),
+        fileID: fileID,
+        originURL: url,
+        canEdit: canEdit,
+        studentFile: userInfo?[StudentFile.routeKey] as? StudentFile,
+        environment: env
+    )
 }
 
 private func fileEditor(url: URLComponents, params: [String: String], userInfo: [String: Any]?) -> UIViewController? {

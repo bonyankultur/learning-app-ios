@@ -124,7 +124,8 @@ enum SpeedGraderAssembly {
             studentNotesViewModel: .init(
                 userId: submission.userID,
                 interactor: customGradebookColumnsInteractor
-            )
+            ),
+            fileSharer: .init(env: env)
         )
     }
 

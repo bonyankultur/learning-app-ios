@@ -52,6 +52,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     var localURL: URL?
     var originURL: URLComponents?
     var canEdit: Bool = true
+    private var studentFile: StudentFile?
 
     private var fileRoute: String {
         "\(context?.pathComponent ?? "")/files/\(fileID)"
@@ -81,6 +82,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
         originURL: URLComponents? = nil,
         assignmentID: String? = nil,
         canEdit: Bool = true,
+        studentFile: StudentFile? = nil,
         offlineFileInteractor: OfflineFileInteractor = OfflineFileInteractorLive(),
         studentAccessInteractor: StudentAccessInteractor? = nil,
         environment: AppEnvironment,
@@ -94,7 +96,9 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
         controller.env = environment
         controller.offlineFileInteractor = offlineFileInteractor
         controller.studentAccessInteractor = studentAccessInteractor
-        controller.canEdit = canEdit && controller.env.app == .teacher
+        // The bar at the bottom comes with the right to edit, and it has the link and a share button without a question.
+        controller.canEdit = canEdit && controller.env.app == .teacher && studentFile == nil
+        controller.studentFile = studentFile
         controller.scheduler = scheduler
 
         if let context {
@@ -326,6 +330,8 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     func embedVideoView(for url: URL) {
         let controller = AVPlayerViewController()
         controller.player = AVPlayer(url: url)
+        // In a film that stands still, the system would offer to copy or share a part of the picture.
+        controller.allowsVideoFrameAnalysis = studentFile == nil
         controller.view.accessibilityIdentifier = "FileDetails.videoPlayer"
         embed(controller, in: contentView)
         BackgroundVideoPlayer.shared.connect(controller)
@@ -333,7 +339,8 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     }
 
     func embedWebView(for url: URL, isLocalURL: Bool = true) {
-        let webView = CoreWebView(features: [.invertColorsInDarkMode])
+        let features: [CoreWebViewFeature] = studentFile == nil ? [.invertColorsInDarkMode] : [.invertColorsInDarkMode, .disableShareMenu]
+        let webView = CoreWebView(features: features)
         contentView.addSubview(webView)
         webView.pinWithThemeSwitchButton(inside: contentView)
         webView.linkDelegate = self
@@ -396,12 +403,13 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     @IBAction func share(_ sender: UIBarButtonItem) {
         guard offlineFileInteractor?.isOffline == false else { return UIAlertController.showItemNotAvailableInOfflineAlert() }
         guard let url = localURL else { return }
+        guard let studentFile else { return openShareSheet(url, at: sender) }
+        studentFile.askBeforeSharing(from: self, env: env) { [weak self] in self?.openShareSheet(url, at: sender) }
+    }
+
+    private func openShareSheet(_ url: URL, at sender: UIBarButtonItem) {
         let copy = files.first.flatMap { try? SharedFile(copying: url, name: $0.shownName) }
-        let controller = CoreActivityViewController(activityItems: [copy?.url ?? url], applicationActivities: nil)
-        controller.completionWithItemsHandler = { activity, isCompleted, _, _ in
-            // After a cancelled activity the person is back at the choice of apps, and the next one needs the copy.
-            if isCompleted || activity == nil { copy?.remove() }
-        }
+        let controller = copy?.makeShareSheet() ?? CoreActivityViewController(activityItems: [url], applicationActivities: nil)
         controller.popoverPresentationController?.barButtonItem = sender
         env.router.show(controller, from: self, options: .modal())
     }
@@ -572,7 +580,8 @@ extension FileDetailsViewController: URLSessionDownloadDelegate {
         case ("image", _), (_, "image/heic"):
             embedImageOrWebView(for: localURL)
         case (_, "model/vnd.usdz+zip"):
-            embedQLThumbnail()
+            // The full page of Quick Look has a share button.
+            if studentFile == nil { embedQLThumbnail() } else { embedOfficeView() }
         case ("pdf", _), (_, "application/pdf"):
             embedPDFView(for: localURL)
         case ("video", _):

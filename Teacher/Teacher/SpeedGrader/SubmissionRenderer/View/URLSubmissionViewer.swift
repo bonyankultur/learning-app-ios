@@ -21,6 +21,7 @@ import Core
 
 struct URLSubmissionViewer: View {
     let submission: Submission
+    let studentFile: StudentFile
 
     @Environment(\.appEnvironment) var env
     @Environment(\.viewController) var controller
@@ -53,6 +54,7 @@ struct URLSubmissionViewer: View {
                         Button(action: {
                             env.router.route(
                                 to: "/files/\(id)",
+                                userInfo: [StudentFile.routeKey: studentFile],
                                 from: controller,
                                 options: .modal(embedInNav: true, addDoneButton: true)
                             )
