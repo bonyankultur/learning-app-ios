@@ -21,17 +21,26 @@ import SwiftUI
 
 struct RubricCriterionView: View {
     @Environment(\.viewController) var controller
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject var viewModel: RubricCriterionViewModel
     private let isCompact: Bool
     private let isShadowVisible: Bool
+    private let showField: (_ id: String, _ isKeyboardOpening: Bool) -> Void
 
     @State private var isExpanded: Bool
 
     /// - parameter isCompact: A criterion with two steps is one row then. Its texts, its field and its note come after a tap on the name.
-    init(viewModel: RubricCriterionViewModel, isCompact: Bool = false, isShadowVisible: Bool = true) {
+    init(
+        viewModel: RubricCriterionViewModel,
+        isCompact: Bool = false,
+        isShadowVisible: Bool = true,
+        showField: @escaping (_ id: String, _ isKeyboardOpening: Bool) -> Void = { _, _ in }
+    ) {
         self.viewModel = viewModel
         self.isCompact = isCompact
         self.isShadowVisible = isShadowVisible
+        self.showField = showField
 
         let expanded = viewModel.hideRubricPoints && viewModel.userRatingId == nil
         self._isExpanded = .init(initialValue: expanded)
@@ -85,6 +94,8 @@ struct RubricCriterionView: View {
                         comment: viewModel.userComment,
                         typedNote: viewModel.typedNote,
                         showsBoth: viewModel.hasEarlierNote,
+                        fieldID: "note/\(viewModel.criterionID)",
+                        showField: showField,
                         typed: viewModel.keepNote
                     ) { newComment in
                         viewModel.updateComment(newComment)
@@ -94,7 +105,7 @@ struct RubricCriterionView: View {
             // A note that is not sent yet does not fold away: nobody would think of it any more.
             .folded(!areDetailsVisible && viewModel.typedNote == nil)
         }
-        .elevation(.cardLarge, background: Color.backgroundLightest, isShadowVisible: isShadowVisible)
+        .elevation(.cardLarge, background: isCompact ? Color.backgroundLightestElevated : .backgroundLightest, isShadowVisible: isShadowVisible)
     }
 
     private var header: some View {
@@ -130,18 +141,36 @@ struct RubricCriterionView: View {
             Button {
                 withAnimation { isExpanded.toggle() }
             } label: {
-                Text(viewModel.title)
-                    .font(.semibold16)
-                    .foregroundStyle(Color.textDarkest)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text(viewModel.title)
+                            .font(.semibold16)
+                            .foregroundStyle(Color.textDarkest)
+                            .multilineTextAlignment(.leading)
+                        Image.chevronDown
+                            .scaledIcon(size: 16)
+                            .foregroundStyle(Color.textDark)
+                            .rotationEffect(isExpanded ? .degrees(180) : .zero)
+                            .accessibilityHidden(true)
+                    }
+                    if let note = viewModel.noteOfClosedRow, !isExpanded {
+                        Text(note)
+                            .font(.regular14)
+                            .foregroundStyle(Color.textDark)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityHint(expandedHint)
 
-            ForEach(viewModel.ratingViewModels) { rating in
-                RubricStepButton(viewModel: rating, criterion: viewModel.title)
+            // An open row has the same steps with their words.
+            if !isExpanded {
+                ForEach(viewModel.ratingViewModels) { rating in
+                    RubricStepButton(viewModel: rating, criterion: viewModel.title)
+                }
             }
         }
         .padding(.horizontal, 16)

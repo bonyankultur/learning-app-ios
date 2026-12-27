@@ -26,6 +26,8 @@ struct RubricNoteCommentEditView: View {
     private let typed: (String) -> Void
     private var onSendTapped: (String) -> Void
 
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric private var uiScale: CGFloat = 1
     @FocusState private var isFocused: Bool
     @State private var text: String

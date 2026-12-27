@@ -59,9 +59,23 @@ class RubricsViewModelTests: TeacherTestCase {
         let assignment = Assignment.make(from: .make(rubric: [.make(id: "rubric1", points: 1), .make(id: "rubric2", points: 2)]))
         assignment.rubricPointsPossible = 3
         viewModel = RubricsViewModel(assignment: assignment, submission: .make(), interactor: interactor, router: router)
+        // THEN nothing is chosen, and a zero would look like a result
+        XCTAssertEqual(viewModel.sum, "– / \(String.format(pts: 3))")
+        XCTAssertEqual(viewModel.accessibleSum, "No points yet")
+
+        // WHEN there is only a note
+        interactor.assessmentsSubject.send(["rubric1": .init(comments: "some note")])
+        // THEN
+        XCTAssertEqual(viewModel.sum, "– / \(String.format(pts: 3))")
+
+        // WHEN the choice is 0
+        interactor.assessmentsSubject.send(["rubric1": .init(points: 0, rating_id: "r0")])
+        // THEN
         XCTAssertEqual(viewModel.sum, "0 / \(String.format(pts: 3))")
+        XCTAssertEqual(viewModel.accessibleSum, "0 out of \(String.format(points: 3))")
 
         // WHEN
+        interactor.assessmentsSubject.send(["rubric1": .init(points: 0), "rubric2": .init(points: 2)])
         interactor.totalRubricScore.send(2)
         // THEN
         XCTAssertEqual(viewModel.sum, "2 / \(String.format(pts: 3))")

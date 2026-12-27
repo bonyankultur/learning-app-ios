@@ -23,7 +23,13 @@ struct RubricsView: View {
     @ObservedObject var viewModel: RubricsViewModel
     /// For a recording: criteria with two steps are rows of one card, and the sum stands above them.
     var isCompact = false
+    /// False if the next part begins with a line and some room of its own.
+    var endsWithLine = true
+    /// Scrolls until the whole field of a note is above the keyboard.
+    var showField: (_ id: String, _ isKeyboardOpening: Bool) -> Void = { _, _ in }
 
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.appEnvironment) var env
     @Environment(\.viewController) var controller
 
@@ -53,7 +59,8 @@ struct RubricsView: View {
                     RubricCriterionView(
                         viewModel: criterion,
                         isCompact: isCompact,
-                        isShadowVisible: !isOneCard
+                        isShadowVisible: !isOneCard,
+                        showField: showField
                     )
                     if isOneCard, criterion.id != viewModel.criterionViewModels.last?.id {
                         AUI.Divider(.padded)
@@ -62,7 +69,7 @@ struct RubricsView: View {
             }
             .background {
                 if isOneCard {
-                    Color.clear.elevation(.cardLarge, background: Color.backgroundLightest)
+                    Color.clear.elevation(.cardLarge, background: Color.backgroundLightestElevated)
                 }
             }
             .padding(.horizontal, 16)
@@ -70,9 +77,9 @@ struct RubricsView: View {
                 viewModel.controller = controller
             }
 
-            Spacer().frame(height: 32)
+            Spacer().frame(height: endsWithLine ? 32 : 16)
 
-            AUI.Divider()
+            if endsWithLine { AUI.Divider() }
         }
         .background(isCompact ? Color.backgroundLightest : Color.backgroundLight)
     }

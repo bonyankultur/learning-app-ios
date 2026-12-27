@@ -309,7 +309,8 @@ struct SpeedGraderPageView: View {
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) { recordingPickers }
-                    VStack(alignment: .leading, spacing: 0) { recordingPickers }
+                    // The menu for the attempt has room of its own. The text for one attempt has none.
+                    VStack(alignment: .leading, spacing: viewModel.selectedAttemptOfAll == nil ? 8 : 0) { recordingPickers }
                 }
             }
         }

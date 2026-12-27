@@ -69,7 +69,7 @@ struct SpeedGraderSubmissionGradesView: View {
                         switch part {
                         case .grading: gradingSection()
                         case .comments: commentsSection(scrollViewProxy: scrollViewProxy)
-                        case .rubrics: rubricsSection()
+                        case .rubrics: rubricsSection(scrollViewProxy: scrollViewProxy)
                         }
                     }
                 }
@@ -341,14 +341,21 @@ struct SpeedGraderSubmissionGradesView: View {
             .id("comments")
             .focused($focusedInput, equals: .comment)
             .onChange(of: focusedInput) {
-                if focusedInput == .comment {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                        withAnimation {
-                            scrollViewProxy.scrollTo("comments", anchor: .bottom)
-                        }
-                    }
-                }
+                if focusedInput == .comment { showWhole("comments", isKeyboardOpening: true, in: scrollViewProxy) }
             }
+            // The field grows while the teacher writes, and its lower edge would go behind the keyboard.
+            .onHeightChange { _ in
+                if focusedInput == .comment { showWhole("comments", isKeyboardOpening: false, in: scrollViewProxy) }
+            }
+    }
+
+    private func showWhole(_ id: String, isKeyboardOpening: Bool, in scrollViewProxy: ScrollViewProxy) {
+        // The page gets its new height only when the keyboard stands.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (isKeyboardOpening ? 0.5 : 0)) {
+            withAnimation {
+                scrollViewProxy.scrollTo(id, anchor: .bottom)
+            }
+        }
     }
 
     @ViewBuilder
@@ -411,8 +418,14 @@ struct SpeedGraderSubmissionGradesView: View {
     // MARK: - Rubrics
 
     @ViewBuilder
-    private func rubricsSection() -> some View {
-        RubricsView(viewModel: rubricsViewModel, isCompact: isRecording)
+    private func rubricsSection(scrollViewProxy: ScrollViewProxy) -> some View {
+        RubricsView(
+            viewModel: rubricsViewModel,
+            isCompact: isRecording,
+            endsWithLine: !(isRecording && gradeViewModel.shouldShowComments)
+        ) { id, isKeyboardOpening in
+            showWhole(id, isKeyboardOpening: isKeyboardOpening, in: scrollViewProxy)
+        }
     }
 }
 

@@ -26,9 +26,13 @@ struct RubricNoteView: View {
     var typedNote: String?
     /// The saved note stands above the typed one then.
     var showsBoth = false
+    var fieldID = ""
+    var showField: (_ id: String, _ isKeyboardOpening: Bool) -> Void = { _, _ in }
     var typed: (String) -> Void = { _ in }
     let updated: (String) -> Void
 
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isEditFieldShown: Bool = false
     @FocusState private var isEditFieldFocused: Bool
 
@@ -58,7 +62,15 @@ struct RubricNoteView: View {
                 .onChange(of: isEditFieldFocused) { _, newValue in
                     // An empty field stays open while the teacher is in it. Else the saved note would come into its place.
                     isEditFieldShown = newValue
+                    if newValue { showField(fieldID, true) }
                 }
+                .onHeightChange { _ in
+                    if isEditFieldFocused { showField(fieldID, false) }
+                }
+                // Some air between the field and the keyboard.
+                .padding(.bottom, 8)
+                .id(fieldID)
+                .padding(.bottom, -8)
             }
         }
         .padding(.top, 8)

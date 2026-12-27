@@ -21,6 +21,8 @@ import Core
 
 struct RubricRatingExpandedView: View {
     @ObservedObject var viewModel: RubricRatingViewModel
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
 

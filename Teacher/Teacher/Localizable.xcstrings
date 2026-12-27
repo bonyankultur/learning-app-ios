@@ -39079,6 +39079,16 @@
         }
       }
     },
+    "No points yet" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga poäng än"
+          }
+        }
+      }
+    },
     "No Submissions" : {
       "localizations" : {
         "ar" : {

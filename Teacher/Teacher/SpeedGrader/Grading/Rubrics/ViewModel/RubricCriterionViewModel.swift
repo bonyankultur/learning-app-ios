@@ -56,6 +56,12 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     /// The note is a comment to the pupil.
     var shouldShowNote: Bool { SchoolLogin.servesPupils }
 
+    /// The saved note in one line. A note that is not sent has its open field instead.
+    var noteOfClosedRow: String? {
+        guard shouldShowNote, typedNote == nil else { return nil }
+        return userComment?.trimmed().replacingOccurrences(of: "\n", with: " ").nilIfEmpty
+    }
+
     /// Two steps with short numbers, such as 0 and 1, fit beside the name.
     var hasTwoShortSteps: Bool {
         shouldShowRubricRatings && !hideRubricPoints && !isUsingRange
