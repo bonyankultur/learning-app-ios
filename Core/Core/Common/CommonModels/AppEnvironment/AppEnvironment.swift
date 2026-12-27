@@ -264,7 +264,12 @@ open class AppEnvironment {
 
     public func tabBar(isVisible: Bool) {
         let currentTabBar = (window?.rootViewController as? UITabBarController)
-        currentTabBar?.setTabBarHidden(!isVisible, animated: false)
+        if let currentTabBar = currentTabBar as? CoreTabBarController {
+            // Inside a class on an iPad the tabs stay away, also when the page does not need their place.
+            currentTabBar.pageHidesTabs = !isVisible
+        } else {
+            currentTabBar?.setTabBarHidden(!isVisible, animated: false)
+        }
     }
 
     public func switchToTab(at index: Int) {
