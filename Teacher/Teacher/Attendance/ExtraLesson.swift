@@ -67,13 +67,13 @@ struct ExtraLessonRow: View {
             // The colour of a link is too weak on the ground of the bubble in dark mode. So the plus sign shows that it is a button.
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "plus")
-                    .font(.semibold16)
+                    .font(.scaledRestrictly(.semibold16))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Extra lesson today", bundle: .teacher)
-                        .font(.semibold16)
+                        .font(.scaledRestrictly(.semibold16))
                     Text("\(viewModel.today.longTextAtTheBeginning) is not in the schedule", bundle: .teacher)
-                        .font(.regular13)
+                        .font(.scaledRestrictly(.regular13))
                 }
             }
             .foregroundStyle(Color.textDarkest)
@@ -82,6 +82,8 @@ struct ExtraLessonRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // With a larger text the row would fill the smallest screen, and the calendar would have no room.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .identifier("Attendance.extraLessonRow")
     }
 }
