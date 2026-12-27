@@ -71,6 +71,18 @@ class StringExtensionsTests: XCTestCase {
         XCTAssertEqual("test".nilIfEmpty, "test")
     }
 
+    func test_number_shouldTakeTheCommaOfSwedishAndTheDot() {
+        let swedish = Locale(identifier: "sv_SE")
+
+        XCTAssertEqual("2,5".number(writtenIn: swedish), 2.5)
+        XCTAssertEqual("0,5".number(writtenIn: swedish), 0.5)
+        XCTAssertEqual("83,33".number(writtenIn: swedish), 83.33)
+        XCTAssertEqual("2.5".number(writtenIn: swedish), 2.5)
+        XCTAssertEqual("2.5".number(writtenIn: Locale(identifier: "en_US")), 2.5)
+        XCTAssertEqual("some text".number(writtenIn: swedish), nil)
+        XCTAssertEqual("".number(writtenIn: swedish), nil)
+    }
+
     func testNSRange() {
         XCTAssertEqual("test".nsRange, NSRange(location: 0, length: 4))
     }

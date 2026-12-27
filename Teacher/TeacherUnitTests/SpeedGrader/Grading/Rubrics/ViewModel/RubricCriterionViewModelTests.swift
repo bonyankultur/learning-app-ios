@@ -169,6 +169,34 @@ class RubricCriterionViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.hasPointsOfAStep, false)
     }
 
+    // MARK: - Points from the field
+
+    func test_setPointsFromTextField_whenWrittenInSwedish_shouldSendTheNumber() {
+        let swedish = Locale(identifier: "sv_SE")
+        viewModel = makeViewModel(points: [0, 5])
+
+        // WHEN
+        viewModel.setPointsFromTextField("2,5", locale: swedish)
+        // THEN
+        XCTAssertEqual(interactor.selectedRating?.points, 2.5)
+        XCTAssertEqual(interactor.selectedRating?.ratingId, APIRubricAssessment.customRatingId)
+
+        // WHEN
+        viewModel.setPointsFromTextField("0,5", locale: swedish)
+        // THEN
+        XCTAssertEqual(interactor.selectedRating?.points, 0.5)
+        XCTAssertEqual(interactor.criterionIdForClearedRating, nil)
+    }
+
+    func test_setPointsFromTextField_whenEmpty_shouldTakeThePointsAway() {
+        viewModel = makeViewModel(points: [0, 5])
+
+        viewModel.setPointsFromTextField("")
+
+        XCTAssertEqual(interactor.criterionIdForClearedRating, "criterion1")
+        XCTAssertEqual(interactor.selectedRating?.points, nil)
+    }
+
     private func makeViewModel(
         points: [Double],
         hideRubricPoints: Bool = false,

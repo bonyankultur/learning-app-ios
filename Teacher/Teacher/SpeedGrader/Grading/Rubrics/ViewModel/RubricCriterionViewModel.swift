@@ -18,6 +18,7 @@
 
 import Combine
 import Core
+import Foundation
 import SwiftUI
 
 class RubricCriterionViewModel: ObservableObject, Identifiable {
@@ -182,6 +183,15 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
 
     func updateCustomRating(_ newPoints: Double) {
         interactor.selectRating(criterionId: criterionID, points: newPoints, ratingId: APIRubricAssessment.customRatingId)
+    }
+
+    /// An empty field takes the points away, and the note stays. Else the field would be empty while the server still has the points.
+    func setPointsFromTextField(_ text: String, locale: Locale = .current) {
+        if text.isEmpty {
+            interactor.clearRating(criterionId: criterionID)
+        } else if let number = text.number(writtenIn: locale) {
+            updateCustomRating(number)
+        }
     }
 
     // MARK: - Rubric Score input

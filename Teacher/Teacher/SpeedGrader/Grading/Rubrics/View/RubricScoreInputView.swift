@@ -30,11 +30,7 @@ struct RubricScoreInputView: View {
     var body: some View {
         let textBinding = Binding(
             get: { userPoints },
-            set: { newText in
-                if let number = newText.doubleValue {
-                    viewModel.updateCustomRating(number)
-                }
-            }
+            set: { viewModel.setPointsFromTextField($0) }
         )
 
         GradeInputTextFieldCell(
