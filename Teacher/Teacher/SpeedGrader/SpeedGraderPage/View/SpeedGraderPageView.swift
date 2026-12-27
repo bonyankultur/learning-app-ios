@@ -40,7 +40,7 @@ struct SpeedGraderPageView: View {
 
     // MARK: - Tab & Drawer properties
 
-    @State private var drawerState: DrawerState = .mid
+    @State private var drawerState: DrawerState
     @State private var selectedTab: SpeedGraderPageTab = .grades
     @AccessibilityFocusState private var a11yFocusedTab: SpeedGraderPageTab?
 
@@ -79,8 +79,10 @@ struct SpeedGraderPageView: View {
         userIndexInSubmissionList: Int,
         viewModel: SpeedGraderPageViewModel,
         landscapeSplitLayoutViewModel: SpeedGraderPageLandscapeSplitLayoutViewModel,
+        drawerState: DrawerState = .mid,
         handleRefresh: (() -> Void)?
     ) {
+        self._drawerState = State(initialValue: drawerState)
         self.userIndexInSubmissionList = userIndexInSubmissionList
         self._viewModel = StateObject(wrappedValue: viewModel)
         self.landscapeSplitLayoutViewModel = landscapeSplitLayoutViewModel
@@ -209,6 +211,7 @@ struct SpeedGraderPageView: View {
         let isRecording = viewModel.recording != nil
         let isCrowded = isRecording && hasNoRoomForText(visibleHeight: visibleHeight)
         let topHeight = (isCrowded ? 0 : recordingHeaderHeight) + recordingCardHeight
+        let isCoveredByDrawer = drawerState.isFullyOpen && !isRecording
 
         return ZStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 0) {
@@ -221,7 +224,7 @@ struct SpeedGraderPageView: View {
                 .onHeightChange(update: $recordingHeaderHeight)
                 .frame(height: isCrowded ? 0 : nil, alignment: .top)
                 .clipped()
-                .accessibilityHidden(isCrowded)
+                .accessibilityHidden(isCrowded || isCoveredByDrawer)
 
                 if let recording = viewModel.recording {
                     VStack(spacing: 0) {
@@ -261,7 +264,8 @@ struct SpeedGraderPageView: View {
             ) {
                 tabsView(bottomInset: bottomInset, tabsContainerType: isRecording ? .fixed : .drawer, isPickerHidden: isCrowded)
             }
-            .accessibilityAddTraits(drawerState.isFullyOpen && !isRecording ? .isModal : [])
+            // Not modal when it covers the page. With that mark the points and the matrix were missing for a screen reader, most likely because each
+            // part of the drawer gets the mark, and only one of them counts then. What is behind the drawer is hidden above.
         }
         .onAppear { didChangeLayout(to: .portrait) }
     }
