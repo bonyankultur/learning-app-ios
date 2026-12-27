@@ -32,12 +32,15 @@ final class PDFViewerViewController: UIViewController {
 
     private let document: PDFDocument
     private let env: AppEnvironment
+    private let userInfoOfLinks: [String: Any]?
     private lazy var findInteraction = UIFindInteraction(sessionDelegate: self)
 
     /// Gives nil if there is no PDF in the file, so that the caller can show it in another way.
-    init?(url: URL, env: AppEnvironment) {
+    /// - parameter userInfoOfLinks: What the next page has to know about this PDF, see `StudentFile`.
+    init?(url: URL, userInfoOfLinks: [String: Any]? = nil, env: AppEnvironment) {
         guard let document = PDFDocument(url: url) else { return nil }
         self.document = document
+        self.userInfoOfLinks = userInfoOfLinks
         self.env = env
         super.init(nibName: nil, bundle: nil)
     }
@@ -154,7 +157,7 @@ final class PDFViewerViewController: UIViewController {
 extension PDFViewerViewController: PDFViewDelegate {
     /// Links go the same way as links in web pages, so that a link to the school opens in the app.
     func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
-        env.router.route(to: url, from: self)
+        env.router.route(to: url, userInfo: userInfoOfLinks, from: self)
     }
 }
 

@@ -48,6 +48,22 @@ class RoutesTests: XCTestCase {
         super.tearDown()
     }
 
+    func test_file_whenItIsOfAStudent_shouldHaveNoBar() throws {
+        AppEnvironment.shared.app = .teacher
+
+        // WHEN
+        var page = try XCTUnwrap(router.match("/files/1", userInfo: StudentFile.userInfoOfLinks) as? FileDetailsViewController)
+        page.loadViewIfNeeded()
+        // THEN
+        XCTAssertEqual(page.toolbar.isHidden, true)
+
+        // WHEN it is the teacher's own
+        page = try XCTUnwrap(router.match("/files/1") as? FileDetailsViewController)
+        page.loadViewIfNeeded()
+        // THEN
+        XCTAssertEqual(page.toolbar.isHidden, false)
+    }
+
     func testRoutes() {
         XCTAssert(router.match("/courses/2/attendance/5") is CoreHostingController<AttendanceScreen>)
         XCTAssert(router.match("/courses") is CoreHostingController<AllCoursesView>)

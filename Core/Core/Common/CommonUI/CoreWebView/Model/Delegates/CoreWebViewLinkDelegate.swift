@@ -20,6 +20,8 @@ import WebKit
 
 public protocol CoreWebViewLinkDelegate: AnyObject {
     var routeLinksFrom: UIViewController { get }
+    /// What the next page has to know about this one, see `StudentFile`.
+    var userInfoOfLinks: [String: Any]? { get }
 
     func handleLink(_ url: URL) -> Bool
     func finishedNavigation()
@@ -35,6 +37,7 @@ public protocol CoreWebViewLinkDelegate: AnyObject {
 }
 
 extension CoreWebViewLinkDelegate {
+    public var userInfoOfLinks: [String: Any]? { nil }
     public func finishedNavigation() {}
     public func coreWebView(_ webView: CoreWebView, didStartProvisionalNavigation navigation: WKNavigation!) {}
     public func coreWebView(_ webView: CoreWebView, didCommit navigation: WKNavigation!) {}

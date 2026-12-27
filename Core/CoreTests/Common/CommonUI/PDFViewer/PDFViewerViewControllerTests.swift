@@ -63,6 +63,16 @@ final class PDFViewerViewControllerTests: CoreTestCase {
         testee.pdfViewWillClick(onLink: testee.pdfView, with: link)
 
         XCTAssertEqual(router.lastRoutedTo(link), true)
+        XCTAssertNil(router.lastUserInfo)
+    }
+
+    func test_link_whenThePDFIsOfAStudent_shouldSayItToTheNextPage() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "instructure", withExtension: "pdf"))
+        let testee = try XCTUnwrap(PDFViewerViewController(url: url, userInfoOfLinks: StudentFile.userInfoOfLinks, env: environment))
+
+        testee.pdfViewWillClick(onLink: testee.pdfView, with: .make("https://some.host/files/42"))
+
+        XCTAssertNotNil(router.lastUserInfo?[StudentFile.routeKey])
     }
 
     func test_searchBarGround_shouldBeDarkOnlyInDarkMode() throws {

@@ -172,8 +172,14 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         // THEN
         XCTAssertEqual(submission.studentFile(.file, assignment: assignment).studentName, nil)
 
-        // WHEN the names are hidden
+        // WHEN only the app knows the group
         submission.groupID = nil
+        submission.fetchedGroup = .init(id: "7", name: "some group")
+        // THEN
+        XCTAssertEqual(submission.studentFile(.file, assignment: assignment).studentName, nil)
+
+        // WHEN the names are hidden
+        submission.fetchedGroup = nil
         assignment.anonymizeStudents = true
         // THEN
         XCTAssertEqual(submission.studentFile(.file, assignment: assignment).studentName, nil)

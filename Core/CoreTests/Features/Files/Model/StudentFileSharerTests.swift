@@ -168,6 +168,38 @@ final class StudentFileSharerTests: CoreTestCase {
         XCTAssertEqual(sharedFileNames, [])
     }
 
+    func test_share_whenAnotherFileOpensDuringTheQuestion_shouldShareNothing() throws {
+        try save()
+        show(makeFile())
+        testee.share(from: page)
+
+        show(makeFile(id: "8", filename: "some_name.pdf", contentType: "application/pdf", mimeClass: "pdf"))
+        try sayYes()
+
+        XCTAssertEqual(router.presented is UIActivityViewController, false)
+        XCTAssertEqual(testee.isPreparing, false)
+        XCTAssertEqual(sharedFileNames, [])
+    }
+
+    func test_share_whenAnotherPageIsOnTopByNow_shouldSayThatItDidNotCome() throws {
+        let covered = PageUnderAnother()
+        let top = UIViewController()
+        page = covered
+        let download = api.mockDownload(testData.fileURL, value: try makeDownloadedFile())
+        download.suspend()
+        show(makeFile())
+        testee.share(from: page)
+        try sayYes()
+
+        covered.top = top
+        download.resume()
+
+        waitUntil(5, shouldFail: true) { top.snackBarOnScreen().visibleSnack != nil }
+        XCTAssertEqual(top.snackBarOnScreen().visibleSnack, "Could Not Load")
+        XCTAssertEqual(router.presented is UIActivityViewController, false)
+        XCTAssertEqual(sharedFileNames, [])
+    }
+
     func test_cancel_whenTheQuestionIsStillOpen_shouldNotStopALaterYes() throws {
         try save()
         show(makeFile())
@@ -180,6 +212,11 @@ final class StudentFileSharerTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private final class PageUnderAnother: UIViewController {
+        var top: UIViewController?
+        override var presentedViewController: UIViewController? { top }
+    }
 
     private func makeFile(
         id: String = "7",

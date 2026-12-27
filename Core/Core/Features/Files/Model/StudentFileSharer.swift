@@ -156,6 +156,11 @@ public final class StudentFileSharer: ObservableObject {
         guard let copy else {
             return page.snackBarOnScreen().showErrorSnack(String(localized: "Could Not Load", bundle: .core))
         }
+        // The teacher has opened something else during the download. The system shows no second page here, and it does not say so.
+        if let top = page.presentedViewController {
+            copy.remove()
+            return top.snackBarOnScreen().showErrorSnack(String(localized: "Could Not Load", bundle: .core))
+        }
         let sheet = copy.makeShareSheet()
         // On an iPad the sheet points at something. The row can be gone by now, so it stands in the middle.
         if let popover = sheet.popoverPresentationController {

@@ -33,11 +33,24 @@ public struct StudentFile: Equatable {
     public let kind: Kind
     /// Nil if the teacher must not know the name, or if the file belongs to a group.
     public let studentName: String?
+    /// False for a file behind a link. It can also be a file of the teacher, for example in the question of a quiz. The page of the file asks
+    /// the server then, and it counts as the file of a student until the server says something else.
+    let isOwnerKnown: Bool
 
     public init(kind: Kind, studentName: String?) {
+        self.init(kind: kind, studentName: studentName, isOwnerKnown: true)
+    }
+
+    private init(kind: Kind, studentName: String?, isOwnerKnown: Bool) {
         self.kind = kind
         self.studentName = studentName
+        self.isOwnerKnown = isOwnerKnown
     }
+
+    /// For the links in what a student has written or handed in.
+    public static let userInfoOfLinks: [String: Any] = [
+        routeKey: StudentFile(kind: .file, studentName: nil, isOwnerKnown: false)
+    ]
 
     /// For the row that begins with it.
     var shareTitle: String {

@@ -21,6 +21,7 @@ import SwiftUI
 public struct EmbeddedWebPageContainerScreen: View {
     @ObservedObject private var viewModel: EmbeddedWebPageContainerViewModel
     @Environment(\.viewController) private var viewController
+    @Environment(\.appEnvironment) private var env
     private var features: [CoreWebViewFeature] = [
         .disableZoom,
         .darkModeForWebDiscussions,
@@ -50,6 +51,8 @@ public struct EmbeddedWebPageContainerScreen: View {
                 configuration: viewModel.webViewConfig
             )
             .featuresContext(viewModel.context)
+            // A teacher reads here what the students have written, with their files.
+            .userInfoOfLinks(env.app == .teacher ? StudentFile.userInfoOfLinks : nil)
             .onProvisionalNavigationStarted { webView, navigation in
                 viewModel.webView(webView, didStartProvisionalNavigation: navigation)
             }

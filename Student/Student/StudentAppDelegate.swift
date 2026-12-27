@@ -810,6 +810,7 @@ extension StudentAppDelegate: LoginDelegate {
         roleView.reset()
         // Pages in the app's own browser keep their logins apart from the rest of the app.
         SFSafariViewController.DataStore.default.clearWebsiteData {}
+        SharedFile.removeAll(openedBy: LoginSession.sessions)
     }
 
     func stopActing() {
@@ -905,6 +906,8 @@ extension StudentAppDelegate: LoginDelegate {
         LogoutInteractor(session: session).logout(pushToken: pushToken)
         userDidStopActing(as: session)
         if wasOnScreen { changeUser() }
+        // It is not among the saved ones any more.
+        SharedFile.removeAll(openedBy: [session])
     }
 
     func actAsFakeStudent(withID _: String) {}
