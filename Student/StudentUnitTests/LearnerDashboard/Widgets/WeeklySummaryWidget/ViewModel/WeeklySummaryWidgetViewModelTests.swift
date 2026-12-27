@@ -26,6 +26,23 @@ import XCTest
 
 final class WeeklySummaryWidgetViewModelTests: StudentTestCase {
 
+    /// The text of a week has the years only around the new year, so no test here may use the real day.
+    private static let testData = (
+        insideOneYear: Date.make(year: 2025, month: 9, day: 17),
+        lastDaysOfTheYear: Date.make(year: 2026, month: 12, day: 30)
+    )
+    private lazy var testData = Self.testData
+
+    override func setUp() {
+        super.setUp()
+        Clock.mockNow(testData.insideOneYear)
+    }
+
+    override func tearDown() {
+        Clock.reset()
+        super.tearDown()
+    }
+
     // MARK: - Basic properties
 
     func test_basicProperties() {
@@ -93,12 +110,20 @@ final class WeeklySummaryWidgetViewModelTests: StudentTestCase {
 
     // MARK: - weekRangeText
 
-    func test_weekRangeText_shouldFormatCorrectly() {
+    func test_weekRangeText_whenTheWeekIsInsideTheYear_shouldHaveNoYear() {
         let testee = makeViewModel()
-        let endDate = testee.weekStartDate.addDays(6)
-        let expected = "\(testee.weekStartDate.shortDayMonth) - \(endDate.shortDayMonth)"
 
-        XCTAssertEqual(testee.weekRangeText, expected)
+        let endDate = testee.weekStartDate.addDays(6)
+        XCTAssertEqual(testee.weekRangeText, "\(testee.weekStartDate.shortDayMonth) - \(endDate.shortDayMonth)")
+    }
+
+    func test_weekRangeText_whenTheWeekGoesOverTheNewYear_shouldHaveBothYears() {
+        Clock.mockNow(testData.lastDaysOfTheYear)
+
+        let testee = makeViewModel()
+
+        let endDate = testee.weekStartDate.addDays(6)
+        XCTAssertEqual(testee.weekRangeText, "\(testee.weekStartDate.shortDayMonth), 2026 - \(endDate.shortDayMonth), 2027")
     }
 
     // MARK: - Week navigation
