@@ -32,7 +32,7 @@ final class GradeSender {
         let grade: String?
     }
 
-    /// A step of the matrix, a result or a status: a higher number is newer. So the answers can come in any order, and it is still known which
+    /// A step of the matrix, a result or "Excused": a higher number is newer. So the answers can come in any order, and it is still known which
     /// choice counts. It is one row of numbers for all students, because a page that opens again can have a new sender.
     typealias ChoiceNumber = Int
     private static var lastNumber: ChoiceNumber = 0
@@ -94,7 +94,7 @@ final class GradeSender {
     private struct Job {
         /// Nil for a change of the status or of the matrix. They wait here too, because they can change the result.
         let grade: Grade?
-        /// Nil if it is no choice that sets the result: the days of a late work, and the matrix, which has its own number for each step.
+        /// Nil if it does not set the result: another status, the days of a late work, and the matrix, which has a number for each step.
         var number: ChoiceNumber?
         /// Only for "Excused".
         let saysError: Bool
@@ -133,7 +133,7 @@ final class GradeSender {
     private var lastError: Error?
     /// The newest result that the server does not have. It goes when it arrives, or when a newer choice arrives.
     private var kept: (grade: Grade, number: ChoiceNumber)?
-    /// The step or the status that has taken the place of `kept`. If the server refuses it, nobody has the result, and it is offered again.
+    /// The step or "Excused" that has taken the place of `kept`. If the server refuses it, nobody has the result, and it is offered again.
     private var replacedBy: ChoiceNumber?
     /// Of a result or of "Excused".
     private var lastArrived: ChoiceNumber = 0
@@ -225,7 +225,7 @@ final class GradeSender {
         return lastNumber
     }
 
-    /// For a step or a status. If a choice has the place of an unsaved result already, this one has it now.
+    /// For a step or "Excused". If a choice has the place of an unsaved result already, this one has it now.
     func takeNumber() -> ChoiceNumber {
         let number = Self.nextNumber()
         if replacedBy != nil { replacedBy = number }
@@ -235,7 +235,7 @@ final class GradeSender {
     /// The server has a result, or "Excused", that the teacher chose after this step.
     func hasResult(after step: ChoiceNumber) -> Bool { lastArrived > step }
 
-    /// The server has set the result by a step, or it has a new status. An unsaved result that is newer stays.
+    /// The server has set the result by a step, or it has "Excused". An unsaved result that is newer stays.
     func choiceDidArrive(_ number: ChoiceNumber) {
         guard let kept, kept.number < number else { return }
         self.kept = nil
@@ -253,12 +253,11 @@ final class GradeSender {
         return true
     }
 
-    /// For the menu of the status.
-    /// - parameters:
-    ///   - saysError: True if the teacher must hear of an error also when the page is closed.
-    ///   - isChoice: False if it leaves an older result that was refused as it is.
-    func run(saysError: Bool, isChoice: Bool = true, _ work: @escaping () -> Answer) -> Answer {
-        let number = isChoice ? takeNumber() : nil
+    /// For the menu of the status. Only "Excused" takes the place of a result. Another status sets none, so a result that was refused is still
+    /// missing after it.
+    /// - parameter saysError: True for "Excused". The teacher must hear of its error also when the page is closed.
+    func run(saysError: Bool, _ work: @escaping () -> Answer) -> Answer {
+        let number = saysError ? takeNumber() : nil
         return Future<Void, Error> { [self] done in
             add(Job(grade: nil, number: number, saysError: saysError, askers: shownPages(), work: work) {
                 switch $0 {
@@ -328,7 +327,7 @@ final class GradeSender {
     private func didFinish(_ job: Job, _ completion: Subscribers.Completion<Error>) {
         running = nil
         let isEnded = !isKept
-        let isOfferedAgain = job.grade == nil ? statusDidFinish(job, completion) : false
+        let isOfferedAgain = job.saysError ? excusedDidFinish(job, completion) : false
         if job.grade != nil { gradeDidFinish(job, completion) }
         job.done(completion)
         // One line is enough where no page can show what has failed.
@@ -337,11 +336,11 @@ final class GradeSender {
         if isEnded { end() } else { runNext() }
     }
 
-    /// - returns: True if the result whose place the status had is offered again.
-    private func statusDidFinish(_ job: Job, _ completion: Subscribers.Completion<Error>) -> Bool {
+    /// - returns: True if the result whose place "Excused" had is offered again.
+    private func excusedDidFinish(_ job: Job, _ completion: Subscribers.Completion<Error>) -> Bool {
         guard let number = job.number else { return false }
         if case .failure(let error) = completion { return choiceDidFail(number, error) }
-        if job.saysError { lastArrived = number }
+        lastArrived = number
         choiceDidArrive(number)
         return false
     }
