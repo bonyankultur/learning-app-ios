@@ -96,7 +96,13 @@ enum SpeedGraderAssembly {
                 assignment: assignment,
                 submission: submission,
                 gradingScheme: gradingScheme,
-                gradeInteractor: gradeInteractor
+                gradeInteractor: gradeInteractor,
+                sayOnOtherPage: { [personID = env.currentSession?.uniqueID] line, error in
+                    // Another person must not hear of it.
+                    guard env.currentSession?.uniqueID == personID else { return }
+                    SchoolTelemetry.seen(.snack, error: error)
+                    env.topViewController?.snackBarOnScreen().showSnack(line, seconds: 6)
+                }
             ),
             gradeStatusViewModel: .init(
                 userId: submission.userID,

@@ -121,7 +121,11 @@ struct SpeedGraderPageView: View {
         .clipped()
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isKeyboardOpen = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isKeyboardOpen = false }
-        .onAppear { viewModel.giveUpFocus = { [controller] in controller.view.endEditing(true) } }
+        .onAppear {
+            viewModel.giveUpFocus = { [controller] in controller.view.endEditing(true) }
+            // Also when another screen above the page has closed.
+            viewModel.gradeViewModel.didShow()
+        }
         .onDisappear(perform: viewModel.stop)
     }
 

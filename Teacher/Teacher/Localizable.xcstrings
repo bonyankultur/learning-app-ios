@@ -58032,6 +58032,26 @@
         }
       }
     },
+    "The grade for %@ was not saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultatet för %@ sparades inte."
+          }
+        }
+      }
+    },
+    "The grade for a student was not saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultatet för en elev sparades inte."
+          }
+        }
+      }
+    },
     "The mark for %@ was not saved." : {
       "localizations" : {
         "sv" : {

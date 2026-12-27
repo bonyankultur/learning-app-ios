@@ -253,6 +253,49 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.isShowingGradeSavingErrorAlert, true)
     }
 
+    // MARK: - After the page has closed
+
+    func test_save_whenItFailsAfterThePageHasClosed_shouldSayItOnAnotherPage() {
+        var lines: [String] = []
+        var testee: SpeedGraderSubmissionGradesViewModel? = makeViewModel { lines.append($0) }
+        testee?.setPointsGrade(42)
+        testee?.didLeave()
+        testee = nil
+        XCTAssertEqual(lines, [])
+
+        gradeInteractorMock.saveGradeSubject.send(completion: .failure(NSError.internalError()))
+
+        XCTAssertEqual(lines, ["The grade for a student was not saved."])
+    }
+
+    func test_save_whenItFailsOnThePage_shouldSayItWhenTheTeacherLeaves() {
+        var lines: [String] = []
+        let testee = makeViewModel { lines.append($0) }
+        testee.setPointsGrade(42)
+
+        // WHEN
+        gradeInteractorMock.saveGradeSubject.send(completion: .failure(NSError.internalError()))
+        // THEN the mark on the page says it
+        XCTAssertEqual(lines, [])
+
+        // WHEN
+        testee.didLeave()
+        testee.didLeave()
+        // THEN
+        XCTAssertEqual(lines, ["The grade for a student was not saved."])
+    }
+
+    func test_didLeave_whenAllIsSaved_shouldSayNothing() {
+        var lines: [String] = []
+        let testee = makeViewModel { lines.append($0) }
+        testee.setPointsGrade(42)
+        gradeInteractorMock.saveGradeSubject.send(completion: .finished)
+
+        testee.didLeave()
+
+        XCTAssertEqual(lines, [])
+    }
+
     // MARK: - No Grade Button Tests
 
     func test_isNoGradeButtonDisabled_withoutGradeAndNotExcused_isDisabled() {
@@ -468,7 +511,8 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
     // MARK: - Private helpers
 
     private func makeViewModel(
-        mainScheduler: AnySchedulerOf<DispatchQueue> = .immediate
+        mainScheduler: AnySchedulerOf<DispatchQueue> = .immediate,
+        sayOnOtherPage: @escaping (String) -> Void = { _ in }
     ) -> SpeedGraderSubmissionGradesViewModel {
         let assignment = Assignment.make(from: .make(), in: databaseClient)
         let submission = Submission.make(from: .make(), in: databaseClient)
@@ -476,6 +520,7 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
             assignment: assignment,
             submission: submission,
             gradeInteractor: gradeInteractorMock,
+            sayOnOtherPage: { line, _ in sayOnOtherPage(line) },
             mainScheduler: mainScheduler
         )
     }
