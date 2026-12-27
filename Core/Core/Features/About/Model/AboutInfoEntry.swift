@@ -32,6 +32,14 @@ public struct AboutInfoEntry: Identifiable, Equatable {
         self.title = title
         self.label = label
     }
+
+    /// One sentence that needs no title.
+    init(text: String) {
+        self.id = text
+        self.a11yLabel = text
+        self.title = ""
+        self.label = text
+    }
 }
 
 public extension AboutInfoEntry {
@@ -66,6 +74,14 @@ public extension AboutInfoEntry {
     /// The licence asks for this line. Names are not translated. The whole text is in the app, beside the font.
     static func quranFont() -> Self {
         Self(title: "Scheherazade New 4.5", label: "Copyright (c) 1994-2026, SIL Global. SIL Open Font License, Version 1.1.")
+    }
+}
+
+public extension AboutInfoEntry {
+    /// Nil for a school that has no such pictures.
+    static func picturesMadeWithAI(_ school: SchoolLogin? = .current) -> Self? {
+        guard school?.hasPicturesMadeWithAI == true else { return nil }
+        return Self(text: String(localized: "The class pictures are made with AI.", bundle: .core))
     }
 }
 

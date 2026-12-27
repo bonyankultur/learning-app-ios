@@ -27,14 +27,16 @@ public struct AboutView: View {
             VStack(spacing: 0) {
                 ForEach(viewModel.entries) { entry in
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(entry.title)
-                            .foregroundColor(.textDarkest)
-                            .font(.semibold16, lineHeight: .fit)
-                            .padding(.bottom, 2)
+                        if entry.title.isNotEmpty {
+                            Text(entry.title)
+                                .foregroundColor(.textDarkest)
+                                .font(.semibold16, lineHeight: .fit)
+                                .padding(.bottom, 2)
+                        }
                         Text(entry.label)
                             .foregroundColor(.textDark)
                             .font(.regular14, lineHeight: .fit)
-                            .accessibilityIdentifier(entry.title)
+                            .accessibilityIdentifier(entry.id)
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
