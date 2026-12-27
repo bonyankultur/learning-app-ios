@@ -65,9 +65,9 @@ final class AttendanceViewModel: ObservableObject {
 
     func canChoose(_ day: AttendanceDay) -> Bool { activeDays.contains(day, today: today) }
 
-    /// Not while the list of today is open.
+    /// Under the calendar. Not while the list of today is open, and not before the first lesson: that page has its own button.
     var offersExtraLesson: Bool {
-        activeDays.offersExtraLesson(today: today) && (firstLesson != nil || !isToday)
+        activeDays.offersExtraLesson(today: today) && firstLesson == nil && !isToday
     }
 
     func shows(_ row: AttendanceRowViewModel) -> Bool { rows.contains { $0 === row } }

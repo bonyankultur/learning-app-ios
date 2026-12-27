@@ -64,14 +64,19 @@ struct ExtraLessonRow: View {
 
     var body: some View {
         ExtraLessonButton(viewModel: viewModel, didOpen: didOpen) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Extra lesson today", bundle: .teacher)
+            // The colour of a link is too weak on the ground of the bubble in dark mode. So the plus sign shows that it is a button.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "plus")
                     .font(.semibold16)
-                    .foregroundStyle(Color(Brand.shared.linkColor))
-                Text("\(viewModel.today.longTextAtTheBeginning) is not in the schedule", bundle: .teacher)
-                    .font(.regular13)
-                    .foregroundStyle(Color.textDark)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Extra lesson today", bundle: .teacher)
+                        .font(.semibold16)
+                    Text("\(viewModel.today.longTextAtTheBeginning) is not in the schedule", bundle: .teacher)
+                        .font(.regular13)
+                }
             }
+            .foregroundStyle(Color.textDarkest)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
