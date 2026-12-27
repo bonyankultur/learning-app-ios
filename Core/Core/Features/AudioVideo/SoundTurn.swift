@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import AVFoundation
 import Combine
 import Foundation
 
@@ -37,5 +38,23 @@ public enum SoundTurn {
                 guard let owner, notification.object as AnyObject? !== owner else { return }
                 pause()
             }
+    }
+}
+
+/// `SoundTurn` for a film. Its buttons belong to the system, so the player itself says when it begins. Keep it as long as the player.
+final class FilmTurn {
+    private var subscriptions = Set<AnyCancellable>()
+
+    init(_ player: AVPlayer) {
+        player.publisher(for: \.timeControlStatus)
+            .map { $0 != .paused }
+            .removeDuplicates()
+            .filter { $0 }
+            .receive(on: DispatchQueue.main)
+            // Without a player, `begin` would stop all sounds.
+            .sink { [weak player] _ in if let player { SoundTurn.begin(player) } }
+            .store(in: &subscriptions)
+        SoundTurn.whenAnotherBegins(than: player) { [weak player] in player?.pause() }
+            .store(in: &subscriptions)
     }
 }

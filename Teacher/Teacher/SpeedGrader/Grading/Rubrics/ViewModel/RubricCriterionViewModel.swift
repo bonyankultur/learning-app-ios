@@ -28,6 +28,8 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     @Published var userPoints: Double?
     @Published var userRatingId: String?
     @Published var userRatingBubble: RubricRatingBubble?
+    /// A note that the teacher has typed and not sent.
+    @Published private(set) var typedNote: String?
 
     // MARK: - Outputs
 
@@ -69,18 +71,22 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     // MARK: - Private Properties
 
     private let interactor: RubricGradingInteractor
+    private let noteDraft: CommentDraft?
     private var subscriptions = Set<AnyCancellable>()
 
     init(
         criterion: CDRubricCriterion,
         isFreeFormCommentsEnabled: Bool,
         hideRubricPoints: Bool,
-        interactor: RubricGradingInteractor
+        interactor: RubricGradingInteractor,
+        noteDraft: CommentDraft? = nil
     ) {
         self.criterion = criterion
         self.isFreeFormCommentsEnabled = isFreeFormCommentsEnabled
         self.hideRubricPoints = hideRubricPoints
         self.interactor = interactor
+        self.noteDraft = noteDraft
+        self.typedNote = noteDraft?.text
 
         let ratings = (criterion.ratings ?? [])
             .sorted(by: { $0.points < $1.points })
@@ -141,7 +147,16 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
 
     // MARK: - User Actions
 
+    /// Call it after each change, so that the note is still there after a swipe to another student.
+    func keepNote(_ text: String) {
+        let isUnsent = !text.trimmed().isEmpty && text.trimmed() != userComment?.trimmed()
+        typedNote = isUnsent ? text : nil
+        noteDraft?.keep(typedNote ?? "")
+    }
+
     func updateComment(_ newComment: String) {
+        typedNote = nil
+        noteDraft?.keep("")
         userComment = newComment
         interactor.updateComment(criterionId: criterion.id, comment: newComment)
     }

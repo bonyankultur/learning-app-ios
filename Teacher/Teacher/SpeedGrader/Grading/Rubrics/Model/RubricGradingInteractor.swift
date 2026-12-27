@@ -19,7 +19,9 @@
 import Combine
 import Core
 
-protocol RubricGradingInteractor {
+protocol RubricGradingInteractor: AnyObject {
+    /// Who shows `showSaveError`. It must be weak: the choices go out also after the page has closed, and then nobody hears of an error there.
+    var page: AnyObject? { get set }
     var assessments: AnyPublisher<APIRubricAssessmentMap, Never> { get }
     var isSaving: CurrentValueSubject<Bool, Never> { get }
     var showSaveError: PassthroughSubject<Error, Never> { get }
@@ -41,9 +43,14 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     let showSaveError = PassthroughSubject<Error, Never>()
     let totalRubricScore = CurrentValueSubject<Double, Never>(0)
     let isRubricScoreAvailable = CurrentValueSubject<Bool, Never>(false)
+    weak var page: AnyObject?
+    /// For an error after the page has closed.
+    var showOnOtherPage: (String) -> Void
 
     // MARK: - Private Properties
 
+    /// The choices of one teacher must not go out with the login of the next one.
+    private let personID: String?
     private var assessmentsChangedDuringUpload = false
     private var subscriptions = Set<AnyCancellable>()
     private let assignment: Assignment
@@ -63,6 +70,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         self.submission = submission
         self.assessments = assessmentsSubject.removeDuplicates().eraseToAnyPublisher()
         self.env = env
+        personID = env.currentSession?.uniqueID
+        showOnOtherPage = { env.topViewController?.snackBarOnScreen().showSnack($0, seconds: 6) }
 
         uploadGrades(onChangeOf: assessmentsSubject)
         calculateRubricScore(onChangeOf: assessmentsSubject)
@@ -166,7 +175,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     private func uploadRubricAssessments() {
-        if assessmentsSubject.value.isEmpty {
+        if assessmentsSubject.value.isEmpty || env.currentSession?.uniqueID != personID {
             isSaving.send(false)
             return
         }
@@ -178,8 +187,9 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             assignmentID: assignment.id,
             userID: submission.userID,
             rubricAssessment: assessmentsSubject.value
-        ).fetch(environment: env) { [weak self] _, _, error in performUIUpdate {
-            self?.handleUploadFinished(error: error)
+        // Strong: the next choices wait for this answer, and the teacher can close the page before it comes.
+        ).fetch(environment: env) { [self] _, _, error in performUIUpdate { [self] in
+            handleUploadFinished(error: error)
         } }
     }
 
@@ -192,8 +202,15 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
         isSaving.send(false)
 
-        if let error {
+        guard let error else { return }
+        if page != nil {
             showSaveError.send(error)
+        } else if env.currentSession?.uniqueID == personID {
+            SchoolTelemetry.seen(.snack, error: error)
+            showOnOtherPage(String(
+                localized: "There was an error while saving your grade modification. You can retry, or try again later.",
+                bundle: .teacher
+            ))
         }
     }
 }
@@ -206,6 +223,7 @@ class RubricGradingInteractorPreview: RubricGradingInteractor {
     let showSaveError = PassthroughSubject<Error, Never>()
     let totalRubricScore = CurrentValueSubject<Double, Never>(0)
     let isRubricScoreAvailable = CurrentValueSubject<Bool, Never>(false)
+    weak var page: AnyObject?
 
     let assessmentsSubject = CurrentValueSubject<APIRubricAssessmentMap, Never>([:])
 

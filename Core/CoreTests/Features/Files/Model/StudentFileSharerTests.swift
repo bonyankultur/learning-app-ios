@@ -200,6 +200,20 @@ final class StudentFileSharerTests: CoreTestCase {
         XCTAssertEqual(sharedFileNames, [])
     }
 
+    func test_share_whenTheQuestionIsStillOnItsWayOut_shouldStillShare() throws {
+        try save()
+        let covered = PageUnderAnother()
+        page = covered
+        show(makeFile())
+        testee.share(from: page)
+
+        covered.top = router.presented
+        try sayYes()
+
+        XCTAssertEqual(router.presented is UIActivityViewController, true)
+        XCTAssertEqual(sharedFileNames, ["my recording.m4a"])
+    }
+
     func test_cancel_whenTheQuestionIsStillOpen_shouldNotStopALaterYes() throws {
         try save()
         show(makeFile())

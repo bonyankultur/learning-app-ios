@@ -26,14 +26,15 @@ public struct CommentDraft {
     private let env: AppEnvironment
 
     /// - returns: Nil if nobody is logged in.
-    public init?(assignmentID: String, userID: String, env: AppEnvironment) {
-        self.init(assignmentID: assignmentID, userID: userID, env: env, store: TextDraftStore())
+    /// - parameter criterionID: For the note to one criterion of the matrix.
+    public init?(assignmentID: String, userID: String, criterionID: String? = nil, env: AppEnvironment) {
+        self.init(assignmentID: assignmentID, userID: userID, criterionID: criterionID, env: env, store: TextDraftStore())
     }
 
-    init?(assignmentID: String, userID: String, env: AppEnvironment, store: TextDraftStore) {
+    init?(assignmentID: String, userID: String, criterionID: String? = nil, env: AppEnvironment, store: TextDraftStore) {
         guard let owner = env.root.sessionOnScreen else { return nil }
         self.store = store
-        self.place = .init(kind: .comment, assignmentID: assignmentID, userID: userID)
+        self.place = .init(kind: criterionID == nil ? .comment : .matrixNote, assignmentID: assignmentID, userID: userID, part: criterionID)
         self.owner = owner
         self.env = env
     }

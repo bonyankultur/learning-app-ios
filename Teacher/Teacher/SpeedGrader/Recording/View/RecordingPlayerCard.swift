@@ -35,9 +35,14 @@ struct RecordingPlayerCard<Footer: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if player.state == .failed {
+            switch player.state {
+            case .failed:
                 failure
-            } else {
+            case .onlyAsFilm:
+                VideoPlayer(url: recording.url)
+                    .frame(height: 100)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            case .loading, .ready:
                 HStack(spacing: spacing) {
                     playButton
                     line
@@ -45,7 +50,7 @@ struct RecordingPlayerCard<Footer: View>: View {
                 }
             }
             footer
-                .padding(.leading, player.state == .failed ? 0 : buttonSize + spacing)
+                .padding(.leading, hasPlayButton ? buttonSize + spacing : 0)
         }
         .padding(spacing)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -55,6 +60,8 @@ struct RecordingPlayerCard<Footer: View>: View {
         .accessibilityElement(children: .contain)
         .onChange(of: recording, initial: true) { player.load(recording) }
     }
+
+    private var hasPlayButton: Bool { player.state == .loading || player.state == .ready }
 
     private var playButton: some View {
         Button(action: player.playOrPause) {

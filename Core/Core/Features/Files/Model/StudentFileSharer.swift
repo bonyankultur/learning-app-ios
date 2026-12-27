@@ -43,6 +43,7 @@ public final class StudentFileSharer: ObservableObject {
 
     private let env: AppEnvironment
     private var source: Source?
+    private weak var question: UIViewController?
     private var task: APITask?
     /// So that the answer to a download that was stopped is known.
     private var downloadCount = 0
@@ -66,7 +67,7 @@ public final class StudentFileSharer: ObservableObject {
 
     public func share(from page: UIViewController) {
         guard let source, !isPreparing else { return }
-        source.student.askBeforeSharing(from: page, env: env) { [weak self, weak page] in
+        question = source.student.askBeforeSharing(from: page, env: env) { [weak self, weak page] in
             // Another file can have been opened since.
             guard let self, let page, self.source == source, !isPreparing else { return }
             prepare(source, for: page)
@@ -156,11 +157,20 @@ public final class StudentFileSharer: ObservableObject {
         guard let copy else {
             return page.snackBarOnScreen().showErrorSnack(String(localized: "Could Not Load", bundle: .core))
         }
-        // The teacher has opened something else during the download. The system shows no second page here, and it does not say so.
         if let top = page.presentedViewController {
-            copy.remove()
-            return top.snackBarOnScreen().showErrorSnack(String(localized: "Could Not Load", bundle: .core))
+            // The question does not count: it can still be on its way out when the answer comes.
+            guard top === question || top.isBeingDismissed else {
+                // The teacher has opened something else during the download. The system shows no second page here, and it does not say so.
+                copy.remove()
+                return top.snackBarOnScreen().showErrorSnack(String(localized: "Could Not Load", bundle: .core))
+            }
+            let willShow = top.transitionCoordinator?.animate(alongsideTransition: nil) { [self] _ in show(copy, from: page) }
+            if willShow == true { return }
         }
+        show(copy, from: page)
+    }
+
+    private func show(_ copy: SharedFile, from page: UIViewController) {
         let sheet = copy.makeShareSheet()
         // On an iPad the sheet points at something. The row can be gone by now, so it stands in the middle.
         if let popover = sheet.popoverPresentationController {

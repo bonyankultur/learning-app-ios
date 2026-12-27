@@ -179,7 +179,8 @@ public class AudioPlayerViewController: UIViewController {
     }
 
     public func pause() {
-        guard player != nil else { return }
+        // The page also calls it when this one has not played. Another sound can play then, or the person records, and that must go on.
+        guard timer != nil else { return }
         stopPlaying()
         try? AVAudioSession.sharedInstance().setActive(false)
     }

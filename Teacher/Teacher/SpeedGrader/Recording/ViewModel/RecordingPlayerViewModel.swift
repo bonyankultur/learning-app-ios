@@ -43,6 +43,8 @@ final class RecordingPlayerViewModel: ObservableObject {
 
     enum State {
         case loading, ready, failed
+        /// A recording that was made in Canvas can have a format that only the player for films takes.
+        case onlyAsFilm
     }
 
     // MARK: - Outputs
@@ -56,13 +58,18 @@ final class RecordingPlayerViewModel: ObservableObject {
 
     private static let step: TimeInterval = 5
     private let makeSound: (Data) throws -> RecordingSound
+    private let canPlayAsFilm: (URL, @escaping (Bool) -> Void) -> Void
     private var recording: Recording?
     private var sound: RecordingSound?
     private var timer: Timer?
     private var otherSounds: AnyCancellable?
 
-    init(makeSound: @escaping (Data) throws -> RecordingSound = { try AVAudioPlayer(data: $0) }) {
+    init(
+        makeSound: @escaping (Data) throws -> RecordingSound = { try AVAudioPlayer(data: $0) },
+        canPlayAsFilm: @escaping (URL, @escaping (Bool) -> Void) -> Void = RecordingPlayerViewModel.askTheSystem
+    ) {
         self.makeSound = makeSound
+        self.canPlayAsFilm = canPlayAsFilm
         otherSounds = SoundTurn.whenAnotherBegins(than: self) { [weak self] in self?.pause() }
     }
 
@@ -131,20 +138,34 @@ final class RecordingPlayerViewModel: ObservableObject {
         sound = nil
         time = 0
         duration = 0
-        API(urlSession: .shared).makeRequest(recording.url) { [weak self] data, _, error in performUIUpdate {
+        API(urlSession: .shared).makeRequest(recording.url) { [weak self] data, response, error in performUIUpdate {
             // The teacher can have opened another attempt since.
             guard let self, self.recording == recording, self.state == .loading else { return }
+            guard let data, error == nil, (response as? HTTPURLResponse)?.statusCode ?? 200 < 400 else { return self.fail(error) }
             do {
-                guard let data, error == nil else { throw error ?? NSError.internalError() }
                 let sound = try self.makeSound(data)
                 self.sound = sound
                 self.duration = sound.duration
                 self.state = .ready
             } catch {
-                self.state = .failed
-                SchoolTelemetry.seen(.screen, error: error)
+                self.canPlayAsFilm(recording.url) { [weak self] canPlay in
+                    guard let self, self.recording == recording, self.state == .loading else { return }
+                    if canPlay { self.state = .onlyAsFilm } else { self.fail(error) }
+                }
             }
         } }
+    }
+
+    private func fail(_ error: Error?) {
+        state = .failed
+        SchoolTelemetry.seen(.screen, error: error ?? NSError.internalError())
+    }
+
+    static func askTheSystem(_ url: URL, completion: @escaping (Bool) -> Void) {
+        Task {
+            let canPlay = (try? await AVURLAsset(url: url).load(.isPlayable)) ?? false
+            await MainActor.run { completion(canPlay) }
+        }
     }
 
     private func play() {

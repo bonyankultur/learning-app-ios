@@ -180,6 +180,37 @@ final class StudentAppDelegateTests: StudentTestCase {
         waitUntil(5, shouldFail: true) { questions == 1 }
     }
 
+    // MARK: - Files that a person has opened
+
+    func test_openedFiles_whenThePersonLeaves_shouldGo() throws {
+        let window = UIWindow.inTestScene()
+        window.rootViewController = UIViewController()
+        testee.window = window
+        env.window = window
+        let session: LoginSession = currentSession
+
+        // WHEN another person comes, and the login stays
+        LoginSession.add(session)
+        var file = try saveOpenedFile(of: session)
+        testee.changeUser()
+        // THEN
+        XCTAssertEqual(FileManager.default.fileExists(atPath: file.path), false)
+
+        // WHEN the person logs out
+        env.currentSession = session
+        file = try saveOpenedFile(of: session)
+        testee.userDidLogout(session: session)
+        // THEN
+        XCTAssertEqual(FileManager.default.fileExists(atPath: file.path), false)
+    }
+
+    private func saveOpenedFile(of session: LoginSession) throws -> URL {
+        let file = URL.Directories.temporary.appendingPathComponent("\(session.uniqueID)/7/some_name.txt")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("some text".utf8).write(to: file)
+        return file
+    }
+
     // MARK: - Links from outside, and pushes
 
     func test_openURL_whenItIsATab_shouldOpenIt() {

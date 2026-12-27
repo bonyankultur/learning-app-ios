@@ -76,7 +76,9 @@ public struct StudentFile: Equatable {
         return String.localizedStringWithFormat(template, firstName)
     }
 
-    func askBeforeSharing(from page: UIViewController, env: AppEnvironment, share: @escaping () -> Void) {
+    /// - returns: The question.
+    @discardableResult
+    func askBeforeSharing(from page: UIViewController, env: AppEnvironment, share: @escaping () -> Void) -> UIViewController {
         let alert = UIAlertController(
             title: question,
             message: String(localized: "A copy leaves the app. The school can not take it back.", bundle: .core),
@@ -85,5 +87,6 @@ public struct StudentFile: Equatable {
         alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(String(localized: "Share", bundle: .core), style: .default) { _ in share() })
         env.router.show(alert, from: page, options: .modal())
+        return alert
     }
 }

@@ -46,7 +46,8 @@ public struct EmbeddedWebPageContainerScreen: View {
         WebSession(url: viewModel.url) { sessionURL in
             WebView(
                 url: sessionURL,
-                features: features,
+                // The pictures there are of students too.
+                features: env.app == .teacher && isForReading ? features + [.disableShareMenu] : features,
                 canToggleTheme: true,
                 configuration: viewModel.webViewConfig
             )

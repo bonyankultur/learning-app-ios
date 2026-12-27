@@ -61,6 +61,39 @@ class RubricCriterionViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.ratingViewModels.last?.ratingPointsLowerBound, 5)
     }
 
+    // MARK: - Note that is not sent
+
+    func test_keepNote_shouldBeThereAgainUntilItIsSent() {
+        let makeDraft = { CommentDraft(assignmentID: "some assignment", userID: "some user", criterionID: "criterion1", env: self.environment) }
+        makeDraft()?.keep("")
+        viewModel = makeViewModel(points: [0, 1], noteDraft: makeDraft())
+        XCTAssertEqual(viewModel.typedNote, nil)
+
+        // WHEN the teacher types, and comes back to the student later
+        viewModel.keepNote("some note")
+        viewModel = makeViewModel(points: [0, 1], noteDraft: makeDraft())
+        // THEN
+        XCTAssertEqual(viewModel.typedNote, "some note")
+        XCTAssertEqual(interactor.updatedComment?.comment, nil)
+
+        // WHEN
+        viewModel.updateComment("some note")
+        // THEN
+        XCTAssertEqual(viewModel.typedNote, nil)
+        XCTAssertEqual(makeDraft()?.text, nil)
+    }
+
+    func test_keepNote_whenItIsTheSavedOne_shouldNotCount() {
+        viewModel = makeViewModel(points: [0, 1])
+        interactor.assessmentsSubject.send(["criterion1": .init(comments: "some note")])
+
+        viewModel.keepNote("some note ")
+        XCTAssertEqual(viewModel.typedNote, nil)
+
+        viewModel.keepNote("some note 2")
+        XCTAssertEqual(viewModel.typedNote, "some note 2")
+    }
+
     // MARK: - Two steps
 
     func test_hasTwoShortSteps() {
@@ -90,7 +123,8 @@ class RubricCriterionViewModelTests: TeacherTestCase {
     private func makeViewModel(
         points: [Double],
         hideRubricPoints: Bool = false,
-        isFreeFormCommentsEnabled: Bool = false
+        isFreeFormCommentsEnabled: Bool = false,
+        noteDraft: CommentDraft? = nil
     ) -> RubricCriterionViewModel {
         let ratings = points.map { APIRubricRating.make(id: ID("rating\($0)"), points: $0) }
         let criterion = CDRubricCriterion.save(
@@ -102,7 +136,8 @@ class RubricCriterionViewModelTests: TeacherTestCase {
             criterion: criterion,
             isFreeFormCommentsEnabled: isFreeFormCommentsEnabled,
             hideRubricPoints: hideRubricPoints,
-            interactor: interactor
+            interactor: interactor,
+            noteDraft: noteDraft
         )
     }
 

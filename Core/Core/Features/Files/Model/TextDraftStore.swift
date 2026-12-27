@@ -24,15 +24,20 @@ struct TextDraftStore {
     /// One place on a page where a person writes.
     struct Place: Equatable {
         enum Kind: String {
-            case handIn, comment
+            case handIn, comment, matrixNote
         }
 
         let kind: Kind
         let assignmentID: String
         /// The student whose work it is about. A teacher can write a comment to each one.
         let userID: String
+        /// The criterion, for a note in the matrix.
+        var part: String?
 
-        fileprivate var fileName: String { "\(kind.rawValue)-\(assignmentID)-\(userID).json" }
+        fileprivate var fileName: String {
+            let part = part?.addingPercentEncoding(withAllowedCharacters: .alphanumerics).map { "-" + $0 } ?? ""
+            return "\(kind.rawValue)-\(assignmentID)-\(userID)\(part).json"
+        }
     }
 
     private struct Draft: Codable {
