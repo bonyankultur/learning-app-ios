@@ -42,7 +42,7 @@ final class ReplacedSubmissions {
         let stale = (context.fetch(old) as [Submission]).filter { !saved.contains($0.nameOfAttempt) }
         // The hand-in of another student can have taken its task away, see `Assignment.submission`. Only the task says which course it is.
         for submission in stale where submission.assignment == nil {
-            submission.assignment = context.first(where: #keyPath(Assignment.id), equals: submission.assignmentID)
+            submission.assignment = context.first(where: (\Assignment.id).string, equals: submission.assignmentID)
         }
         context.delete(stale.filter { old.evaluate(with: $0) })
     }
