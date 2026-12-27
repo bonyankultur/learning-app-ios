@@ -108,15 +108,16 @@ public enum UnsentPages {
 
     /// For a link to a page that is a tab.
     /// - parameters:
-    ///   - tabPages: What closes in the tabs. The pages that lie over everything close too, and a discussion or an announcement there is
-    ///     asked in the same way: a person who opened it from a notice and only reads loses nothing.
+    ///   - tabPages: What closes in the tabs, or nil if that is not known. The pages that lie over everything close too, and a discussion or
+    ///     an announcement there is asked in the same way: a person who opened it from a notice and only reads loses nothing.
     ///   - open: Called at once if nothing is lost, or when the person wants to leave all the same.
-    static func askBeforeOpeningTab(closing tabPages: [UIViewController], env: AppEnvironment, open: @escaping () -> Void) {
+    public static func askBeforeOpeningTab(closing tabPages: [UIViewController]? = nil, env: AppEnvironment, open: @escaping () -> Void) {
         guard !isAskingBeforeChange else { return }
         isAskingBeforeChange = true
         let account = env.sessionOnScreen
         let onTop = pages(env: env)
-        addDiscussions(to: loss(of: onTop.filter { !isDiscussion($0) }), in: tabPages + onTop, env: env) { loss in
+        let inTabs = tabPages ?? [env.window?.rootViewController].compactMap { $0 }
+        addDiscussions(to: loss(of: onTop.filter { !isDiscussion($0) }), in: inTabs + onTop, env: env) { loss in
             isAskingBeforeChange = false
             guard env.sessionOnScreen == account else { return }
             guard loss != .nothing, let page = env.topViewController else { return open() }

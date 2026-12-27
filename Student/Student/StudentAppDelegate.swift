@@ -752,13 +752,14 @@ extension StudentAppDelegate {
             RemoteLogger.shared.logBreadcrumb(route: "/login", viewController: window?.rootViewController)
         }
         environment.performAfterStartup {
-            if UITabBarController.isTab(path: url.path) {
-                if self.window?.rootViewController?.openTab(for: url.path) == true { return }
+            if UITabBarController.isTab(path: url.path), self.window?.rootViewController?.hasTab(for: url.path) != true {
                 // This person has no such tab. Only the messages can be a page instead, for a parent. All others would open the browser.
                 guard url.path == "/conversations" else { return }
             }
             if let from = self.environment.topViewController {
                 var components = URLComponents(url: url, resolvingAgainstBaseURL: true)
+                // An address without a path is the first page.
+                if components?.path.isEmpty == true { components?.path = "/" }
                 if let url = components,
                    let viewProxy = StudentAppViewProxy(window: self.window, env: self.environment) {
                     if self.todoWidgetRouter.handling(url, using: viewProxy) { return }

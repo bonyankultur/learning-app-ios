@@ -62,6 +62,29 @@ class WidgetRouterTests: StudentTestCase {
         XCTAssertEqual(urlsHandled.last, "/section/page")
     }
 
+    func test_handling_whenSomethingIsNotSent_shouldAskFirst() throws {
+        let window = UIWindow.inTestScene()
+        window.rootViewController = view.rootViewController
+        window.makeKeyAndVisible()
+        env.window = window
+        view.rootViewController.present(UIViewController(), animated: false)
+        waitUntil(5, shouldFail: true) { view.rootViewController.presentedViewController != nil }
+
+        // WHEN
+        XCTAssertEqual(widgetRouter.handling(testURL(path: "/section/page", query: ["origin": testWidgetName]), using: view), true)
+        // THEN
+        XCTAssertEqual(urlsHandled, [])
+        XCTAssertNotNil(view.rootViewController.presentedViewController)
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+
+        // WHEN
+        (alert.actions.last as? AlertAction)?.handler?(AlertAction())
+        // THEN
+        XCTAssertEqual(urlsHandled, ["/section/page"])
+        waitUntil(5, shouldFail: true) { view.rootViewController.presentedViewController == nil }
+        window.rootViewController = nil
+    }
+
     func testWidgetRouteViewProxy() {
 
         var url = testURL(path: "/section/page", query: ["origin": testWidgetName])
