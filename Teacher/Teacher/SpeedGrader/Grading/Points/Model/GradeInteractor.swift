@@ -39,7 +39,10 @@ class GradeInteractorLive: GradeInteractor {
     private let gradeStateSubject = CurrentValueSubject<GradeState, Never>(GradeState.empty)
     private var cancellables = Set<AnyCancellable>()
     private let assignment: Assignment
-    private let submission: Submission
+    /// The numbers and not the hand-in: another page can load that again, and the object here would be gone.
+    private let courseID: String
+    private let assignmentID: String
+    private let userID: String
     private let gradingScheme: GradingScheme?
     private let rubricGradingInteractor: RubricGradingInteractor
     private let gradeStateInteractor: GradeStateInteractor
@@ -56,7 +59,9 @@ class GradeInteractorLive: GradeInteractor {
         env: AppEnvironment
     ) {
         self.assignment = assignment
-        self.submission = submission
+        self.courseID = assignment.courseID
+        self.assignmentID = assignment.id
+        self.userID = submission.userID
         self.gradingScheme = gradingScheme
         self.rubricGradingInteractor = rubricGradingInteractor
         self.gradeStateInteractor = gradeStateInteractor
@@ -65,16 +70,16 @@ class GradeInteractorLive: GradeInteractor {
             .dropFirst() // to skip initial empty value
             .eraseToAnyPublisher()
 
-        observeChanges(of: submission.objectID)
+        observeChanges(ofAssignment: submission.assignmentID)
     }
 
     // MARK: - Public Methods
 
     func saveGrade(excused: Bool? = nil, grade: String? = nil) -> AnyPublisher<Void, Error> {
         GradeSubmission(
-            courseID: assignment.courseID,
-            assignmentID: assignment.id,
-            userID: submission.userID,
+            courseID: courseID,
+            assignmentID: assignmentID,
+            userID: userID,
             excused: excused,
             grade: grade
         )
@@ -85,10 +90,12 @@ class GradeInteractorLive: GradeInteractor {
 
     // MARK: - Private Methods
 
-    private func observeChanges(of submissionObjectID: NSManagedObjectID) {
+    /// The newest attempt has the grade.
+    private func observeChanges(ofAssignment assignmentID: String) {
         let submissionPublisher = {
-            let predicate = NSPredicate(format: "SELF == %@", submissionObjectID)
-            let scope = Scope(predicate: predicate, order: [])
+            let predicate = NSPredicate(key: #keyPath(Submission.assignmentID), equals: assignmentID)
+                .and(NSPredicate(key: #keyPath(Submission.userID), equals: userID))
+            let scope = Scope(predicate: predicate, order: [NSSortDescriptor(key: #keyPath(Submission.attempt), ascending: false)])
             let useCase = LocalUseCase<Submission>(scope: scope)
             return ReactiveStore(useCase: useCase, environment: env)
                 .getEntitiesFromDatabase(keepObservingDatabaseChanges: true)

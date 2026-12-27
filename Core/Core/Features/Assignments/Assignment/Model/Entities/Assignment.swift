@@ -269,14 +269,11 @@ public class Assignment: NSManagedObject {
             self.discussionTopic = nil
         }
 
-        if let exitstingRubrics = rubric {
-            client.delete(Array(exitstingRubrics))
-            self.rubric = nil
-        }
-
-        if let apiRubrics = item.rubric, !apiRubrics.isEmpty {
-            rubric = apiRubrics.map { CDRubricCriterion.save($0, assignmentID: item.id.value, in: client) }
-        }
+        // A criterion that comes again keeps its object: the page where a teacher marks can be open on it.
+        let oldRubric = rubric ?? []
+        let newRubric = (item.rubric ?? []).map { CDRubricCriterion.save($0, assignmentID: item.id.value, in: client) }
+        rubric = newRubric.isEmpty ? nil : newRubric
+        client.delete(oldRubric.filter { !newRubric.contains($0) })
 
         freeFormCriterionCommentsOnRubric = item.rubric_settings?.free_form_criterion_comments == true
         hideRubricPoints = item.rubric_settings?.hide_points == true || hideQuantitativeData

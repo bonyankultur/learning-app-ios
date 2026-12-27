@@ -43,13 +43,16 @@ class SpeedGraderPageHeaderViewModel: ObservableObject {
     }
 
     private func observeSubmissionStatusInDatabase(_ submission: Submission) {
-        let filter = NSPredicate(key: (\Submission.id).string, equals: submission.id)
-            .and(NSPredicate(key: #keyPath(Submission.attempt), equals: submission.attempt))
-        let useCase = LocalUseCase<Submission>(scope: .init(predicate: filter, order: []))
+        let attempt = submission.attempt
+        let useCase = LocalUseCase<Submission>(scope: .init(
+            predicate: NSPredicate(key: (\Submission.id).string, equals: submission.id),
+            order: [NSSortDescriptor(key: #keyPath(Submission.attempt), ascending: false)]
+        ))
         ReactiveStore(useCase: useCase)
             .getEntitiesFromDatabase(keepObservingDatabaseChanges: true)
             .catch { _ in Publishers.typedJust([]) }
-            .compactMap { $0.first }
+            // The first hand-in takes the place of the one that is there for the points only.
+            .compactMap { saved in saved.first { $0.attempt == attempt } ?? saved.first }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] updatedSubmission in
                 self?.submissionStatus = updatedSubmission.status.labelModel

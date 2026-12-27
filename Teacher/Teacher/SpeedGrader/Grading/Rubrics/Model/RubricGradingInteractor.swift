@@ -61,7 +61,11 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     private var isShowingWithoutUpload = false
     private var subscriptions = Set<AnyCancellable>()
     private let assignment: Assignment
-    private let submission: Submission
+    /// The numbers and not the hand-in: another page can load that again, and the object here would be gone.
+    private let courseID: String
+    private let assignmentID: String
+    private let userID: String
+    private let notSavedLine: String
     /// Modification is only allowed internally to keep logic inside this class. Read-only values are accessible via the `assessments` property.
     private let assessmentsSubject = CurrentValueSubject<APIRubricAssessmentMap, Never>([:])
     private let env: AppEnvironment
@@ -71,15 +75,15 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     /// While choices are on their way, a page that opens again gets the same sender. A new one would not know them, and each choice sends the
     /// whole matrix. So an older matrix could arrive last.
     static func sender(assignment: Assignment, submission: Submission, env: AppEnvironment) -> RubricGradingInteractorLive {
-        env.root.keptForPerson[keptName(assignment: assignment, submission: submission)] as? RubricGradingInteractorLive
+        env.root.keptForPerson[keptName(assignmentID: assignment.id, userID: submission.userID)] as? RubricGradingInteractorLive
             ?? RubricGradingInteractorLive(assignment: assignment, submission: submission, env: env)
     }
 
-    private static func keptName(assignment: Assignment, submission: Submission) -> String {
-        "matrix/\(assignment.id)/\(submission.userID)"
+    private static func keptName(assignmentID: String, userID: String) -> String {
+        "matrix/\(assignmentID)/\(userID)"
     }
 
-    private var keptName: String { Self.keptName(assignment: assignment, submission: submission) }
+    private var keptName: String { Self.keptName(assignmentID: assignmentID, userID: userID) }
     private var isSamePerson: Bool { env.currentSession?.uniqueID == personID }
     /// False when the person has changed since the upload began, also if the same one is back: the environment then forgets all that it kept.
     private var isKept: Bool { env.root.keptForPerson[keptName] as? RubricGradingInteractorLive === self }
@@ -102,7 +106,10 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         env: AppEnvironment
     ) {
         self.assignment = assignment
-        self.submission = submission
+        courseID = assignment.courseID
+        assignmentID = assignment.id
+        userID = submission.userID
+        notSavedLine = submission.matrixNotSavedLine(assignment: assignment)
         self.assessments = assessmentsSubject.removeDuplicates().eraseToAnyPublisher()
         self.env = env
         personID = env.currentSession?.uniqueID
@@ -244,9 +251,9 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         }
 
         GradeSubmission(
-            courseID: assignment.courseID,
-            assignmentID: assignment.id,
-            userID: submission.userID,
+            courseID: courseID,
+            assignmentID: assignmentID,
+            userID: userID,
             rubricAssessment: sent
         // Strong: the next choices wait for this answer, and the teacher can close the page before it comes.
         ).fetch(environment: env) { [self] response, _, error in performUIUpdate { [self] in
@@ -261,9 +268,9 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     /// Gets the matrix of the student again, and sends the choices that wait.
     private func readServer() {
         GetSubmission(
-            context: .course(assignment.courseID),
-            assignmentID: assignment.id,
-            userID: submission.userID
+            context: .course(courseID),
+            assignmentID: assignmentID,
+            userID: userID
         ).fetch(environment: env, force: true) { [self] response, _, error in performUIUpdate { [self] in
             guard isKept else { return end(error: nil) }
             if let response, error == nil {
@@ -331,7 +338,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         guard isSamePerson else { return }
         for (criterionID, assessment) in assessments {
             guard let note = assessment.comments, note.isNotEmpty else { continue }
-            CommentDraft(assignmentID: assignment.id, userID: submission.userID, criterionID: criterionID, env: env)?.didArrive(note)
+            CommentDraft(assignmentID: assignmentID, userID: userID, criterionID: criterionID, env: env)?.didArrive(note)
         }
     }
 
@@ -360,7 +367,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             // A page that opens now must not show choices of which we say that they are not saved.
             showWithoutUpload(knownAssessments)
             SchoolTelemetry.seen(.snack, error: error)
-            showOnOtherPage(submission.matrixNotSavedLine(assignment: assignment))
+            showOnOtherPage(notSavedLine)
         }
     }
 }

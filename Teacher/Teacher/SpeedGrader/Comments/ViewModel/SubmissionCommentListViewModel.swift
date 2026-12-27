@@ -145,7 +145,7 @@ class SubmissionCommentListViewModel: ObservableObject {
 
         NotificationCenter.default.publisher(for: .SpeedGraderAttemptPickerChanged)
             .compactMap { $0.object as? SpeedGraderAttemptChangeInfo }
-            .filter { $0.userId == latestSubmission.userID }
+            .filter { [userID = latestSubmission.userID] in $0.userId == userID }
             .map { $0.attemptIndex }
             .sink { [weak self] in
                 self?.updateComments(attempt: $0)
@@ -181,8 +181,11 @@ class SubmissionCommentListViewModel: ObservableObject {
     }
 
     private func submissionForComment(_ comment: SubmissionComment) -> Submission {
-        let result = submissions.first(where: { $0.attempt == comment.attempt }) ?? latestSubmission
-        if result.assignment == nil {
+        // The one from the start can be gone after another page has loaded the hand-ins again.
+        let result = submissions.first(where: { $0.attempt == comment.attempt })
+            ?? (latestSubmission.managedObjectContext == nil ? submissions.max { $0.attempt < $1.attempt } : nil)
+            ?? latestSubmission
+        if result.assignment == nil, result.managedObjectContext != nil, result.managedObjectContext === assignment.managedObjectContext {
             result.assignment = assignment
         }
         return result

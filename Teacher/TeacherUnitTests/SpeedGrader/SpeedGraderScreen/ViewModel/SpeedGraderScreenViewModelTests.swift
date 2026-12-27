@@ -120,6 +120,23 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
         subscription.cancel()
     }
 
+    func test_data_whenAHandInIsMadeNew_shouldGiveTheNewOneOfTheSameStudent() throws {
+        let assignment = Assignment.make(from: .make(id: "7"), in: databaseClient)
+        let old = Submission.make(from: .make(assignment_id: "7", user_id: "3"), in: databaseClient)
+        old.fetchedGroup = .init(id: "42", name: "some group")
+        let data = SpeedGraderData(assignment: assignment, submissions: [old], focusedSubmissionIndex: 0)
+        XCTAssertEqual(data.submission(at: 0, in: databaseClient) === old, true)
+
+        // WHEN
+        databaseClient.delete([old])
+        let new = Submission.make(from: .make(assignment_id: "7", user_id: "3"), in: databaseClient)
+
+        // THEN
+        XCTAssertEqual(data.submission(at: 0, in: databaseClient) === new, true)
+        XCTAssertEqual(new.fetchedGroup?.name, "some group")
+        XCTAssertEqual(data.userIDs, ["3"])
+    }
+
     // MARK: - User Actions
 
     func test_didTapPostPolicyButton() {

@@ -186,7 +186,8 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDataSource {
         else { return nil }
 
         let assignment = data.assignment
-        let submission = data.submissions[index]
+        let submission = data.submission(at: index, in: environment.database.viewContext)
+        let userID = data.userIDs[index]
         let gradingScheme = data.gradingScheme
 
         return SpeedGraderPageView(
@@ -207,7 +208,7 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDataSource {
             handleRefresh: { [weak self] in
                 guard let self else { return }
                 interactor
-                    .refreshSubmission(forUserId: submission.userID)
+                    .refreshSubmission(forUserId: userID)
                     .sink()
                     .store(in: &subscriptions)
             }
@@ -241,9 +242,9 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDelegate {
         pages.pauseMediaPlayback()
         // Close keyboard
         pages.view.endEditing(true)
-        if let index = (page as? Page)?.rootView.content.userIndexInSubmissionList, let submissions = interactor.data?.submissions,
-           submissions.indices.contains(index) {
-            shownUserID.send(submissions[index].userID)
+        if let index = (page as? Page)?.rootView.content.userIndexInSubmissionList, let userIDs = interactor.data?.userIDs,
+           userIDs.indices.contains(index) {
+            shownUserID.send(userIDs[index])
         }
     }
 }

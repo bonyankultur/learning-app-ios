@@ -147,6 +147,16 @@ extension Submission {
 }
 
 extension Submission: WriteableModel {
+    /// The newest attempt that the phone has. A page that holds an object for long asks here again, because a load can replace it.
+    public static func newest(assignmentID: String, userID: String, in context: NSManagedObjectContext) -> Submission? {
+        let submissions: [Submission] = context.fetch(
+            NSPredicate(key: #keyPath(Submission.assignmentID), equals: assignmentID)
+                .and(NSPredicate(key: #keyPath(Submission.userID), equals: userID)),
+            sortDescriptors: [NSSortDescriptor(key: #keyPath(Submission.attempt), ascending: false)]
+        )
+        return submissions.first
+    }
+
     public typealias JSON = APISubmission
 
     @discardableResult
@@ -172,6 +182,8 @@ extension Submission: WriteableModel {
                 where: #keyPath(CDCustomGradeStatus.id), equals: customStatusId
             )
             model.customGradeStatusName = customStatus?.name
+        } else {
+            model.customGradeStatusName = nil
         }
 
         model.dueAt = item.cached_due_date

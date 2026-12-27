@@ -18,6 +18,7 @@
 
 import Combine
 import Core
+import CoreData
 import SwiftUI
 
 protocol SpeedGraderInteractor: AnyObject {
@@ -51,6 +52,10 @@ struct SpeedGraderData {
     /// Latest submission for each student
     let submissions: [Submission]
 
+    /// They stay when a load takes a hand-in away.
+    let userIDs: [String]
+    private let assignmentID: String
+
     /// Index for the selected student
     let focusedSubmissionIndex: Int
 
@@ -60,8 +65,18 @@ struct SpeedGraderData {
     init(assignment: Assignment, submissions: [Submission], focusedSubmissionIndex: Int, gradingScheme: GradingScheme? = nil) {
         self.assignment = assignment
         self.submissions = submissions
+        self.userIDs = submissions.map(\.userID)
+        self.assignmentID = assignment.id
         self.focusedSubmissionIndex = focusedSubmissionIndex
         self.gradingScheme = gradingScheme
+    }
+
+    /// The hand-in as it is on the phone now. Another page can have loaded it again since this list was made.
+    func submission(at index: Int, in context: NSManagedObjectContext) -> Submission {
+        let old = submissions[index]
+        guard let submission = Submission.newest(assignmentID: assignmentID, userID: userIDs[index], in: context) else { return old }
+        submission.fetchedGroup = submission.fetchedGroup ?? old.fetchedGroup
+        return submission
     }
 }
 

@@ -25,7 +25,6 @@ class RubricsViewModel: ObservableObject {
     // MARK: - Outputs
 
     @Published private(set) var isSaving = false
-    @Published private(set) var submission: Submission
     /// For example "2 / 3 pts". Nil if the matrix has no points.
     @Published private(set) var sum: String?
     @Published private(set) var accessibleSum: String?
@@ -38,7 +37,8 @@ class RubricsViewModel: ObservableObject {
     // MARK: - Private
 
     private let router: Router
-    private let assignment: Assignment
+    /// From the start, because the hand-in can be gone later.
+    private let notSavedLine: String
     private var subscriptions = Set<AnyCancellable>()
 
     // MARK: - Public Methods
@@ -50,10 +50,9 @@ class RubricsViewModel: ObservableObject {
         router: Router,
         makeNoteDraft: (_ criterionID: String) -> CommentDraft? = { _ in nil }
     ) {
-        self.submission = submission
+        self.notSavedLine = submission.matrixNotSavedLine(assignment: assignment)
         self.interactor = interactor
         self.router = router
-        self.assignment = assignment
 
         criterionViewModels = (assignment.rubric ?? []).map { criterion in
             return RubricCriterionViewModel(
@@ -67,7 +66,7 @@ class RubricsViewModel: ObservableObject {
         interactor.page = self
 
         if !assignment.hideRubricPoints, !criterionViewModels.isEmpty {
-            let possible = assignment.rubricPointsPossible ?? criterionViewModels.reduce(0) { $0 + $1.criterion.points }
+            let possible = assignment.rubricPointsPossible ?? criterionViewModels.reduce(0) { $0 + $1.points }
             interactor.totalRubricScore
                 .map { score -> String? in "\(score.formatted()) / \(String.format(pts: possible))" }
                 .assign(to: &$sum)
@@ -94,7 +93,7 @@ class RubricsViewModel: ObservableObject {
         // Two pages of one student can use the same sender. The newer one says it.
         guard interactor.page === self else { return }
         SchoolTelemetry.seen(.alert, error: error)
-        let alert = UIAlertController(title: submission.matrixNotSavedLine(assignment: assignment), message: error.localizedDescription, preferredStyle: .alert)
+        let alert = UIAlertController(title: notSavedLine, message: error.localizedDescription, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default))
         router.show(alert, from: controller, options: .modal())
     }

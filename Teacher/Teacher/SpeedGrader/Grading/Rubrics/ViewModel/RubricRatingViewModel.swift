@@ -28,8 +28,8 @@ class RubricRatingViewModel: ObservableObject, Identifiable {
             if isSelected {
                 interactor.selectRating(
                     criterionId: criterionId,
-                    points: rating.points,
-                    ratingId: rating.id
+                    points: points,
+                    ratingId: ratingID
                 )
             } else {
                 interactor.clearRating(criterionId: criterionId)
@@ -37,24 +37,16 @@ class RubricRatingViewModel: ObservableObject, Identifiable {
         }
     }
 
-    var value: String {
-        rating.points.formatted()
-    }
+    // Values and not the step of the store: if that one is gone, a tap would send 0 points.
+    let ratingID: String
+    let points: Double
+    let bubble: RubricRatingBubble
 
-    var bubble: RubricRatingBubble {
-        RubricRatingBubble(
-            title: rating.shortDescription,
-            subtitle: rating.longDescription
-        )
-    }
-
-    var accessibilityLabel: String {
-        rating.shortDescription.nilIfEmpty ?? value
-    }
+    var value: String { points.formatted() }
+    var accessibilityLabel: String { bubble.title.nilIfEmpty ?? value }
 
     // MARK: - Private Properties
 
-    let rating: CDRubricRating
     let ratingPointsLowerBound: Double?
     private let criterionId: String
     private let interactor: RubricGradingInteractor
@@ -68,21 +60,23 @@ class RubricRatingViewModel: ObservableObject, Identifiable {
         criterionId: String,
         interactor: RubricGradingInteractor
     ) {
-        self.rating = rating
+        self.ratingID = rating.id
+        self.points = rating.points
+        self.bubble = RubricRatingBubble(title: rating.shortDescription, subtitle: rating.longDescription)
         self.ratingPointsLowerBound = ratingPointsLowerBound
         self.criterionId = criterionId
         self.interactor = interactor
 
         interactor.assessments
-            .map { [weak self] in
+            .map { [weak self, ratingID] in
                 let assessmentForRubric = $0[criterionId]
                 guard let assessment = assessmentForRubric else { return false }
 
-                if assessment.rating_id == rating.id {
+                if assessment.rating_id == ratingID {
                     return true
                 }
 
-                if let id = assessment.rating_id, stepIDs.contains(id) {
+                if let chosenID = assessment.rating_id, stepIDs.contains(chosenID) {
                     return false
                 }
 
@@ -98,8 +92,8 @@ class RubricRatingViewModel: ObservableObject, Identifiable {
 
     func matchPoints(_ points: Double, strict: Bool = false) -> Bool {
         if let ratingPointsLowerBound, !strict {
-            return points > ratingPointsLowerBound && points <= rating.points
+            return points > ratingPointsLowerBound && points <= self.points
         }
-        return points == rating.points
+        return points == self.points
     }
 }

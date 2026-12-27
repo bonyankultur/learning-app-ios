@@ -59,6 +59,30 @@ class GetAssignmentsByGroupTests: CoreTestCase {
         XCTAssertTrue(assignment.gradingPeriods.isEmpty)
     }
 
+    func test_write_shouldKeepTheObjectOfAnAssignmentThatComesAgain() {
+        let testee = GetAssignmentsByGroup(courseID: "tc")
+        let first = APIAssignment.make(assignment_group_id: "1", id: "1", name: "name 1")
+        let second = APIAssignment.make(assignment_group_id: "1", id: "2", name: "name 2")
+        testee.write(
+            response: [.init(gradingPeriod: .make(id: "g1"), assignmentGroups: [.make(id: "1", assignments: [first, second])])],
+            urlResponse: nil,
+            to: databaseClient
+        )
+        let kept: Assignment? = databaseClient.first(where: #keyPath(Assignment.id), equals: "1")
+        XCTAssertEqual(kept?.gradingPeriods.count, 1)
+
+        // WHEN
+        testee.write(
+            response: [.init(gradingPeriod: nil, assignmentGroups: [.make(id: "1", assignments: [first])])],
+            urlResponse: nil,
+            to: databaseClient
+        )
+
+        // THEN
+        XCTAssertEqual(databaseClient.fetch() as [Assignment], [kept].compactMap { $0 })
+        XCTAssertEqual(kept?.gradingPeriods.count, 0)
+    }
+
     func test_makeRequest_whenPersonChangesBetweenTheSteps_shouldAskBothForTheSamePerson() {
         var logins: [String?] = []
         api.mock(GetGradingPeriodsRequest(courseID: "tc")) { [environment] request in

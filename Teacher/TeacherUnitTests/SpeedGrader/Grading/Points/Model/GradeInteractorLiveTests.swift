@@ -126,6 +126,31 @@ class GradeInteractorLiveTests: TeacherTestCase {
         waitForExpectations(timeout: 1)
     }
 
+    // MARK: - Another page loads the hand-ins again
+
+    func test_grade_whenTheHandInIsMadeNew_shouldFollowTheNewOneAndGoToTheSameStudent() throws {
+        try databaseClient.save()
+        gradeStateInteractor.gradeStateOutput = .make(score: 10)
+        let testee = makeInteractor()
+
+        // WHEN
+        databaseClient.delete([submission!])
+        try databaseClient.save()
+        submission = Submission.make(from: .make(user_id: testData.userId), in: databaseClient)
+        // THEN
+        waitUntil(5, shouldFail: true) { gradeStateInteractor.gradeStateInput?.submission === submission }
+
+        // WHEN
+        var paths: [String?] = []
+        api.mock(PutSubmissionGradeRequest(courseID: testData.courseId, assignmentID: testData.assignmentId, userID: testData.userId)) { request in
+            paths.append(request.url?.lastPathComponent)
+            return (nil, nil, nil)
+        }
+        XCTAssertFinish(testee.saveGrade(grade: "95"))
+        // THEN
+        XCTAssertEqual(paths, [testData.userId])
+    }
+
     private func makeInteractor() -> GradeInteractorLive {
         GradeInteractorLive(
             assignment: assignment,
