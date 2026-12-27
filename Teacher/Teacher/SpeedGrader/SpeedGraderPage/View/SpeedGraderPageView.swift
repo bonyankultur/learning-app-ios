@@ -59,6 +59,11 @@ struct SpeedGraderPageView: View {
         controller.value.navigationController?.view.frame.size ?? .zero
     }
 
+    /// The parts above the tabs, if the student has handed in a recording.
+    @State private var recordingHeaderHeight: CGFloat = 0
+    @State private var recordingCardHeight: CGFloat = 0
+    @State private var isKeyboardOpen = false
+
     // MARK: - Misc properties
 
     @StateObject private var viewModel: SpeedGraderPageViewModel
@@ -95,7 +100,8 @@ struct SpeedGraderPageView: View {
             mainLayout(
                 bottomInset: bottomInset,
                 minHeight: minHeight,
-                maxHeight: maxHeight
+                maxHeight: maxHeight,
+                visibleHeight: geometry.size.height
             )
             .cornerRadius(cornerRadius)
             .scaleEffect(scale)
@@ -109,19 +115,23 @@ struct SpeedGraderPageView: View {
         }
         .tint(viewModel.contextColor)
         .clipped()
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isKeyboardOpen = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isKeyboardOpen = false }
+        .onDisappear(perform: viewModel.stop)
     }
 
     @ViewBuilder
     private func mainLayout(
         bottomInset: CGFloat,
         minHeight: CGFloat,
-        maxHeight: CGFloat
+        maxHeight: CGFloat,
+        visibleHeight: CGFloat
     ) -> some View {
         switch layout(for: containerSize) {
         case .landscape:
             landscapeLayout(bottomInset: bottomInset)
         case .portrait:
-            portraitLayout(minHeight: minHeight, maxHeight: maxHeight, bottomInset: bottomInset)
+            portraitLayout(minHeight: minHeight, maxHeight: maxHeight, visibleHeight: visibleHeight, bottomInset: bottomInset)
         }
     }
 
@@ -157,18 +167,24 @@ struct SpeedGraderPageView: View {
             AUI.Divider()
 
             VStack(alignment: .leading, spacing: 0) {
-                if viewModel.hasSubmissions {
-                    attemptAndFilePickers
-                    AUI.Divider()
-                }
-
-                ZStack(alignment: .top) {
-                    VStack(spacing: 0) {
-                        similarityScoreView
-                        submissionViewer
+                if let recording = viewModel.recording {
+                    recordingCard(recording)
+                    similarityScoreView
+                    Spacer(minLength: 0)
+                } else {
+                    if viewModel.hasSubmissions {
+                        attemptAndFilePickers
+                        AUI.Divider()
                     }
+
+                    ZStack(alignment: .top) {
+                        VStack(spacing: 0) {
+                            similarityScoreView
+                            submissionViewer
+                        }
+                    }
+                    Spacer().frame(height: bottomInset)
                 }
-                Spacer().frame(height: bottomInset)
             }
             .zIndex(1)
             .accessibility(sortPriority: 1)
@@ -184,42 +200,72 @@ struct SpeedGraderPageView: View {
     private func portraitLayout(
         minHeight: CGFloat,
         maxHeight: CGFloat,
+        visibleHeight: CGFloat,
         bottomInset: CGFloat
     ) -> some View {
-        ZStack(alignment: .bottom) {
+        let isRecording = viewModel.recording != nil
+        let isCrowded = isRecording && hasNoRoomForText(visibleHeight: visibleHeight)
+        let topHeight = (isCrowded ? 0 : recordingHeaderHeight) + recordingCardHeight
+
+        return ZStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 0) {
-                headerView(isLandscapeLayout: false)
-
-                AUI.Divider()
-
-                if viewModel.hasSubmissions {
-                    attemptAndFilePickers
-                        .accessibilityElement(children: .contain)
-                        .accessibilityHidden(drawerState.isFullyOpen)
+                VStack(spacing: 0) {
+                    headerView(isLandscapeLayout: false)
                     AUI.Divider()
                 }
+                // Its own height, also while it is not to be seen. With another one it would come and go in turns.
+                .fixedSize(horizontal: false, vertical: true)
+                .onHeightChange(update: $recordingHeaderHeight)
+                .frame(height: isCrowded ? 0 : nil, alignment: .top)
+                .clipped()
+                .accessibilityHidden(isCrowded)
 
-                VStack(spacing: 0) {
-                    similarityScoreView
-                    submissionViewer
+                if let recording = viewModel.recording {
+                    VStack(spacing: 0) {
+                        recordingCard(recording)
+                        similarityScoreView
+                    }
+                    .onHeightChange(update: $recordingCardHeight)
+                    Spacer(minLength: 0)
+                } else {
+                    if viewModel.hasSubmissions {
+                        attemptAndFilePickers
+                            .accessibilityElement(children: .contain)
+                            .accessibilityHidden(drawerState.isFullyOpen)
+                        AUI.Divider()
+                    }
+
+                    VStack(spacing: 0) {
+                        similarityScoreView
+                        submissionViewer
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityHidden(drawerState.isOpen)
+
+                    Spacer()
+                        .frame(height: drawerState.isClosed ? minHeight : (minHeight + maxHeight) / 2)
                 }
-                .accessibilityElement(children: .contain)
-                .accessibilityHidden(drawerState.isOpen)
-
-                Spacer()
-                    .frame(height: drawerState.isClosed ? minHeight : (minHeight + maxHeight) / 2)
             }
 
             DrawerContainer(
                 state: $drawerState,
                 minHeight: minHeight,
-                maxHeight: maxHeight
+                maxHeight: maxHeight,
+                fixedHeight: isRecording ? max(0, maxHeight - topHeight) : nil
             ) {
-                tabsView(bottomInset: bottomInset, tabsContainerType: .drawer)
+                tabsView(bottomInset: bottomInset, tabsContainerType: isRecording ? .fixed : .drawer, isPickerHidden: isCrowded)
             }
-            .accessibilityAddTraits(drawerState.isFullyOpen ? .isModal : [])
+            .accessibilityAddTraits(drawerState.isFullyOpen && !isRecording ? .isModal : [])
         }
         .onAppear { didChangeLayout(to: .portrait) }
+    }
+
+    /// The player stays while the teacher writes. On a small phone, or with a very large text, the field would have no room then. So the line
+    /// with the student and the tabs go away until the keyboard closes.
+    private func hasNoRoomForText(visibleHeight: CGFloat) -> Bool {
+        let tabsHeight: CGFloat = 60
+        let roomForText: CGFloat = 120
+        return isKeyboardOpen && visibleHeight - recordingHeaderHeight - recordingCardHeight - tabsHeight < roomForText
     }
 
     // MARK: - Components
@@ -248,54 +294,94 @@ struct SpeedGraderPageView: View {
         )
     }
 
+    // MARK: - Recording
+
+    private func recordingCard(_ recording: RecordingPlayerViewModel.Recording) -> some View {
+        RecordingPlayerCard(player: viewModel.recordingPlayer, recording: recording) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { recordingPickers }
+                VStack(alignment: .leading, spacing: 0) { recordingPickers }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var recordingPickers: some View {
+        if let title = viewModel.selectedAttemptOfAll {
+            attemptPicker {
+                HStack(spacing: 4) {
+                    Text(title)
+                        .font(.semibold14)
+                    Image.chevronDown
+                        .scaledIcon(size: 16)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Color(Brand.shared.linkColor))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+        } else if viewModel.hasSubmissions {
+            Text(viewModel.selectedAttemptTitle)
+                .font(.regular14)
+                .foregroundStyle(Color.textDark)
+        }
+        if viewModel.hasMultipleFiles { filePicker }
+    }
+
     // MARK: - Attempt and File pickers
 
     private var attemptAndFilePickers: some View {
         HStack(alignment: .center, spacing: 12) {
-            AUI.PickerMenu(
-                selectedId: Binding(
-                    get: { viewModel.selectedAttemptNumber },
-                    set: { attemptPickerDidSelect(index: $0) }
-                ),
-                allOptions: viewModel.attemptPickerOptions,
-                label: {
-                    pickerButton(
-                        title: viewModel.selectedAttemptTitle,
-                        icon: .resetHistoryLine,
-                        count: nil, // not displaying count badge, partly to sidestep the issue of missing attempt numbers
-                        truncationMode: .head
-                    )
-                }
-            )
-            .accessibilityShowsLargeContentViewer {
-                Text(viewModel.selectedAttemptTitle)
+            attemptPicker {
+                pickerButton(
+                    title: viewModel.selectedAttemptTitle,
+                    icon: .resetHistoryLine,
+                    count: nil, // not displaying count badge, partly to sidestep the issue of missing attempt numbers
+                    truncationMode: .head
+                )
             }
 
-            if viewModel.hasMultipleFiles {
-                AUI.PickerMenu(
-                    selectedId: Binding(
-                        get: { viewModel.selectedFile?.id },
-                        set: { filePickerDidSelect(id: $0) }
-                    ),
-                    allOptions: viewModel.filePickerOptions,
-                    label: {
-                        pickerButton(
-                            title: viewModel.selectedFileName,
-                            icon: .documentLine,
-                            count: viewModel.filePickerOptions.count,
-                            truncationMode: .tail
-                        )
-                    }
-                )
-                .accessibilityLabel(Text("File \(viewModel.selectedFileNumber) of \(viewModel.filePickerOptions.count)", bundle: .teacher, comment: "Example: File 1 of 2"))
-                .accessibilityValue(viewModel.selectedFileName)
-                .accessibilityShowsLargeContentViewer {
-                    Text(viewModel.selectedFileName)
-                }
-            }
+            if viewModel.hasMultipleFiles { filePicker }
         }
         .paddingStyle(.horizontal, .standard)
         .padding(.vertical, 6)
+    }
+
+    private func attemptPicker(@ViewBuilder label: () -> some View) -> some View {
+        AUI.PickerMenu(
+            selectedId: Binding(
+                get: { viewModel.selectedAttemptNumber },
+                set: { attemptPickerDidSelect(index: $0) }
+            ),
+            allOptions: viewModel.attemptPickerOptions,
+            label: label
+        )
+        .accessibilityShowsLargeContentViewer {
+            Text(viewModel.selectedAttemptTitle)
+        }
+    }
+
+    private var filePicker: some View {
+        AUI.PickerMenu(
+            selectedId: Binding(
+                get: { viewModel.selectedFile?.id },
+                set: { filePickerDidSelect(id: $0) }
+            ),
+            allOptions: viewModel.filePickerOptions,
+            label: {
+                pickerButton(
+                    title: viewModel.selectedFileName,
+                    icon: .documentLine,
+                    count: viewModel.filePickerOptions.count,
+                    truncationMode: .tail
+                )
+            }
+        )
+        .accessibilityLabel(Text("File \(viewModel.selectedFileNumber) of \(viewModel.filePickerOptions.count)", bundle: .teacher, comment: "Example: File 1 of 2"))
+        .accessibilityValue(viewModel.selectedFileName)
+        .accessibilityShowsLargeContentViewer {
+            Text(viewModel.selectedFileName)
+        }
     }
 
     private func attemptPickerDidSelect(index: Int) {
@@ -329,10 +415,15 @@ struct SpeedGraderPageView: View {
 
     // MARK: - Drawer
 
-    private func tabsView(bottomInset: CGFloat, tabsContainerType: SpeedGraderPageTabsView.ContainerType) -> some View {
+    private func tabsView(
+        bottomInset: CGFloat,
+        tabsContainerType: SpeedGraderPageTabsView.ContainerType,
+        isPickerHidden: Bool = false
+    ) -> some View {
         SpeedGraderPageTabsView(
             containerType: tabsContainerType,
             bottomInset: bottomInset,
+            isPickerHidden: isPickerHidden,
             selectedTab: $selectedTab,
             a11yFocusedTab: _a11yFocusedTab,
             drawerState: $drawerState,

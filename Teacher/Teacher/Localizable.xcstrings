@@ -2631,6 +2631,16 @@
         }
       }
     },
+    "5 seconds back" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 sekunder tillbaka"
+          }
+        }
+      }
+    },
     "< %@ to %@" : {
       "comment" : "'< 94% to 84%', or '< 230 to 160'",
       "localizations" : {
@@ -6568,6 +6578,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "嘗試%lld"
+          }
+        }
+      }
+    },
+    "Attempt %lld of %lld" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Försök %1$lld av %2$lld"
           }
         }
       }
@@ -58008,6 +58028,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Markeringen för %@ sparades inte."
+          }
+        }
+      }
+    },
+    "The recording could not be loaded." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen kunde inte laddas."
           }
         }
       }

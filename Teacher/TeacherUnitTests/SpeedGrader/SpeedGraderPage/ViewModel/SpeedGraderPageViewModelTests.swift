@@ -134,6 +134,48 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.fileSharer.title, "Share Recording")
     }
 
+    // MARK: - Recording
+
+    func test_recording_whenTheHandInIsAFile_shouldBeThereOnlyForSound() {
+        let url = URL.make("https://some.domain.com/some_file")
+        submission.type = .online_upload
+        submission.attachments = [
+            .save(.make(id: "1", contentType: "audio/mp4", url: url, mime_class: "audio"), in: databaseClient),
+            .save(.make(id: "2", contentType: "image/jpeg", mime_class: "image"), in: databaseClient)
+        ]
+
+        testee = makeViewModel()
+        XCTAssertEqual(testee.recording, .init(id: "1", url: url))
+
+        // WHEN
+        testee.didSelectFile(fileId: "2")
+        // THEN
+        XCTAssertEqual(testee.recording, nil)
+    }
+
+    func test_recording_whenItWasMadeInCanvas_shouldBeThereOnlyForSound() {
+        let url = URL.make("https://some.domain.com/some_media")
+        submission.type = .media_recording
+
+        // WHEN
+        submission.mediaComment = .save(.make(content_type: "audio/mp4", media_id: "7", media_type: .audio, url: url), in: databaseClient)
+        testee = makeViewModel()
+        // THEN
+        XCTAssertEqual(testee.recording, .init(id: "7", url: url))
+
+        // WHEN
+        submission.mediaComment = .save(.make(media_type: .video), in: databaseClient)
+        testee = makeViewModel()
+        // THEN
+        XCTAssertEqual(testee.recording, nil)
+    }
+
+    func test_selectedAttemptOfAll_whenThereIsOneAttempt_shouldBeNil() {
+        testee = makeViewModel()
+
+        XCTAssertEqual(testee.selectedAttemptOfAll, nil)
+    }
+
     // MARK: - Swipe to another student
 
     func test_shownUserID_whenItIsAnotherStudent_shouldStopTheDownloadOfTheFile() {
