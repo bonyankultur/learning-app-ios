@@ -132,6 +132,11 @@ class SpeedGraderPageViewModel: ObservableObject {
             .filter { [userID] in $0 != userID }
             .sink { [weak self] _ in self?.stop() }
             .store(in: &subscriptions)
+        // The first student has no swipe. The list was loaded a moment ago then.
+        shownUserID
+            .filter { [userID] in $0 == userID }
+            .sink { [weak self] _ in self?.rubricsViewModel.didShow() }
+            .store(in: &subscriptions)
     }
 
     /// The teacher leaves the page.

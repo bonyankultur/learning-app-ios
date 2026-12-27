@@ -27,6 +27,7 @@ public class GetSubmissionsForStudent: CollectionUseCase {
     public let request: GetSubmissionsForStudentRequest
     public var scope: Scope
     private let replaced = ReplacedSubmissions()
+    private var askedAt: Int?
 
     init(context: Context, studentID: String) {
         cacheKey = "\(context.pathComponent)/students/\(studentID)/submissions"
@@ -42,6 +43,11 @@ public class GetSubmissionsForStudent: CollectionUseCase {
         )
     }
 
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        askedAt = SavedMatrices.now
+        environment.api.makeRequest(request, callback: completionHandler)
+    }
+
     public func reset(context: NSManagedObjectContext) {
         replaced.begin()
     }
@@ -49,6 +55,7 @@ public class GetSubmissionsForStudent: CollectionUseCase {
     public func write(response: [APISubmission]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         replaced.save(
             response ?? [],
+            askedAt: askedAt,
             replacing: scope.predicate,
             isLastPage: urlResponse.flatMap { getNext(from: $0) } == nil,
             in: client

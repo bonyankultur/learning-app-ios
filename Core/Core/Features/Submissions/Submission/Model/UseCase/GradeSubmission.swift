@@ -90,6 +90,7 @@ public class GradeSubmission: APIUseCase {
 
         // The API submission response doesn't include rubrics, so we save what we posted.
         if let rubricAssessmentMap = rubricAssessment {
+            SavedMatrices.didSave(submissionID: item.id.value)
             let allPredicate = NSPredicate(format: "%K == %@", #keyPath(RubricAssessment.submissionID), item.id.value)
             let all: [RubricAssessment] = client.fetch(allPredicate)
             client.delete(all)

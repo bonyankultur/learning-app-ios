@@ -39,6 +39,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     private var gradeStatusInteractorMock: GradeStatusInteractorMock!
     private var submissionWordCountInteractor: SubmissionWordCountInteractorMock!
     private var customGradebookColumnsInteractor: CustomGradebookColumnsInteractorMock!
+    private var rubricGradingInteractor: RubricGradingInteractorMock!
     private var shownUserID: PassthroughSubject<String, Never>!
 
     override func setUp() {
@@ -54,6 +55,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         gradeStatusInteractorMock = .init()
         submissionWordCountInteractor = .init()
         customGradebookColumnsInteractor = .init()
+        rubricGradingInteractor = .init()
     }
 
     override func tearDown() {
@@ -62,6 +64,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         gradeStatusInteractorMock = nil
         submissionWordCountInteractor = nil
         customGradebookColumnsInteractor = nil
+        rubricGradingInteractor = nil
         shownUserID = nil
         testee = nil
         super.tearDown()
@@ -303,6 +306,17 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         withExtendedLifetime(page) {}
     }
 
+    func test_shownUserID_whenItIsThisStudent_shouldReadTheMatrix() {
+        submission.userID = "1"
+        testee = makeViewModel()
+
+        shownUserID.send("2")
+        XCTAssertEqual(rubricGradingInteractor.readCount, 0)
+
+        shownUserID.send("1")
+        XCTAssertEqual(rubricGradingInteractor.readCount, 1)
+    }
+
     func test_recordingPlayer_whenTheTeacherLeavesThePage_shouldStop() throws {
         let url = URL.make("https://some.domain.com/some_file")
         api.mock(url: url, data: Data("some sound".utf8))
@@ -403,7 +417,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
             rubricsViewModel: .init(
                 assignment: assignment,
                 submission: submission,
-                interactor: RubricGradingInteractorMock(),
+                interactor: rubricGradingInteractor,
                 router: environment.router
             ),
             submissionWordCountViewModel: .init(

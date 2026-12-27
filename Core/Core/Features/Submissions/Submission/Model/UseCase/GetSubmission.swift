@@ -23,6 +23,7 @@ public class GetSubmission: APIUseCase {
     public let context: Context
     public let assignmentID: String
     public let userID: String
+    private var askedAt: Int?
 
     public typealias Model = Submission
 
@@ -57,7 +58,11 @@ public class GetSubmission: APIUseCase {
         guard let item = response else {
             return
         }
-        Submission.save(item, in: client)
-        RubricAssessment.deleteMatrices(missingIn: [item], in: client)
+        Submission.saveWithMatrix([item], askedAt: askedAt, in: client)
+    }
+
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        askedAt = SavedMatrices.now
+        environment.api.makeRequest(request, callback: completionHandler)
     }
 }

@@ -87,6 +87,11 @@ class RubricsViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
+    /// The page of this student is on the screen now.
+    func didShow() {
+        interactor.readInBackground()
+    }
+
     // MARK: - Private Methods
 
     private func showError(_ error: Error) {
