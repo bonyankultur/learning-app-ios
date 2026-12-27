@@ -24,6 +24,7 @@ public class TestRouter: Router {
         super.init(routes: []) { _, _, _, _ in }
     }
     public var calls = [(URLComponents?, UIViewController, RouteOptions)]()
+    public private(set) var lastUserInfo: [String: Any]?
     /// (presented, source, options)
     public var viewControllerCalls = [(UIViewController, UIViewController, RouteOptions)]()
     public var presented: UIViewController? {
@@ -76,6 +77,7 @@ public class TestRouter: Router {
     public var routeExpectation = XCTestExpectation(description: "route")
     public override func route(to url: URLComponents, userInfo: [String: Any]? = nil, from: UIViewController, options: RouteOptions = .push) {
         calls.append((url, from, options))
+        lastUserInfo = userInfo
         routeExpectation.fulfill()
     }
 

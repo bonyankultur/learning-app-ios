@@ -58,6 +58,7 @@ final class SubmissionCommentListCellViewModel: ObservableObject {
     private let comment: SubmissionComment
     private let submission: Submission
     private let courseId: String
+    private let isAnonymous: Bool
     private let router: Router
 
     private var subscriptions = Set<AnyCancellable>()
@@ -76,6 +77,7 @@ final class SubmissionCommentListCellViewModel: ObservableObject {
         self.comment = comment
         self.submission = submission
         self.courseId = assignment.courseID
+        self.isAnonymous = assignment.anonymizeStudents
         self.router = router
 
         self.id = comment.id
@@ -135,11 +137,19 @@ final class SubmissionCommentListCellViewModel: ObservableObject {
 
                 router.route(
                     to: "/files/\(fileId)",
+                    userInfo: studentFile(id: fileId).map { [StudentFile.routeKey: $0] },
                     from: controller,
                     options: .modal(embedInNav: true, addDoneButton: true)
                 )
             }
             .store(in: &subscriptions)
+    }
+
+    /// Nil for a file of the teacher who is here.
+    private func studentFile(id: String) -> StudentFile? {
+        guard !author.isCurrentUser else { return nil }
+        let isAudio = comment.attachments?.first { $0.id == id }?.isAudio == true
+        return StudentFile(kind: isAudio ? .recording : .file, studentName: isAnonymous ? nil : comment.authorName)
     }
 
     // MARK: - Accessibility

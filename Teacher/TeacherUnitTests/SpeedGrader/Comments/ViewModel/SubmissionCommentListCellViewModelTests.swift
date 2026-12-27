@@ -240,6 +240,33 @@ class SubmissionCommentListCellViewModelTests: TeacherTestCase {
         XCTAssertEqual(router.calls.last?.2, .modal(embedInNav: true, addDoneButton: true))
     }
 
+    func test_didTapFileButton_shouldSayWhoseFileItIs() {
+        let file = File.save(.make(id: "7", contentType: "audio/mp4", mime_class: "audio"), in: databaseClient)
+        comment.attachments = [file]
+
+        // WHEN the comment is of somebody else
+        testee = makeViewModel()
+        testee.didTapFileButton.send(("7", .init(UIViewController())))
+        // THEN
+        XCTAssertEqual(
+            router.lastUserInfo?[StudentFile.routeKey] as? StudentFile,
+            StudentFile(kind: .recording, studentName: TestConstants.authorName)
+        )
+
+        // WHEN the teacher must not know who it is
+        assignment.anonymizeStudents = true
+        testee = makeViewModel()
+        testee.didTapFileButton.send(("7", .init(UIViewController())))
+        // THEN
+        XCTAssertEqual(router.lastUserInfo?[StudentFile.routeKey] as? StudentFile, StudentFile(kind: .recording, studentName: nil))
+
+        // WHEN it is the teacher's own comment
+        testee = makeViewModel(currentUserId: TestConstants.authorId)
+        testee.didTapFileButton.send(("7", .init(UIViewController())))
+        // THEN
+        XCTAssertNil(router.lastUserInfo?[StudentFile.routeKey])
+    }
+
     // MARK: - Accessibility
 
     func test_accessibilityLabelForHeader() {

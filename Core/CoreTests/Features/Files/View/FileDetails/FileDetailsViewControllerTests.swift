@@ -318,6 +318,54 @@ class FileDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.toolbar.isHidden, true)
     }
 
+    // MARK: - File of a student
+
+    func test_shareButton_whenTheFileIsOfAStudent_shouldAskFirstAndHaveNoLink() throws {
+        makeControllerForStudentFile()
+        mock(APIFile.make(display_name: "some name.txt", filename: "some_name.txt", contentType: "text/plain", mime_class: "file"))
+
+        controller.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(controller.toolbar.isHidden, true)
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem, controller.shareButton)
+
+        // WHEN
+        _ = controller.shareButton.target?.perform(controller.shareButton.action, with: controller.shareButton)
+        // THEN
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.title, "Share the student’s file?")
+
+        // WHEN
+        (alert.actions.last as? AlertAction)?.handler?(AlertAction())
+        // THEN
+        XCTAssertEqual(router.presented is UIActivityViewController, true)
+    }
+
+    func test_model_whenTheFileIsOfAStudent_shouldNotOpenTheFullPageOfQuickLook() {
+        makeControllerForStudentFile()
+        mock(APIFile.make(filename: "File.usdz", contentType: "model/vnd.usdz+zip", mime_class: "file"))
+
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual(controller.arButton.isHidden, true)
+        XCTAssertEqual(controller.children.first is QLPreviewController, true)
+    }
+
+    func test_video_whenTheFileIsOfAStudent_shouldNotOfferPartsOfThePicture() {
+        makeControllerForStudentFile()
+        mock(APIFile.make(filename: "File.m4v", contentType: "video/m4v", mime_class: "video"))
+
+        controller.view.layoutIfNeeded()
+
+        XCTAssertEqual((controller.children.first as? AVPlayerViewController)?.allowsVideoFrameAnalysis, false)
+    }
+
+    private func makeControllerForStudentFile() {
+        environment.app = .teacher
+        controller = .create(context: context, fileID: "1", studentFile: .init(kind: .file, studentName: nil), environment: environment)
+        navigation = UINavigationController(rootViewController: controller)
+    }
+
     func testTeacher() {
         environment.app = .teacher
         controller.canEdit = true

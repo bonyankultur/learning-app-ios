@@ -120,6 +120,34 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         waitUntil(shouldFail: true) { testee.isDetailsTabEmpty == true }
     }
 
+    func test_isDetailsTabEmpty_whenThereIsAFile_shouldOfferToShareIt() {
+        submission.type = .online_upload
+        submission.attachments = [.save(.make(contentType: "audio/mp4", mime_class: "audio"), in: databaseClient)]
+
+        testee = makeViewModel()
+
+        XCTAssertEqual(testee.isDetailsTabEmpty, false)
+        XCTAssertEqual(testee.fileSharer.title, "Share Recording")
+    }
+
+    // MARK: - Name of the student
+
+    func test_studentFile_shouldHaveTheNameOnlyIfTheTeacherMayKnowIt() {
+        submission.user = User.save(.make(name: "name 1"), in: databaseClient)
+        XCTAssertEqual(submission.studentFile(.file, assignment: assignment).studentName, "name 1")
+
+        // WHEN a group has handed it in
+        submission.groupID = "7"
+        // THEN
+        XCTAssertEqual(submission.studentFile(.file, assignment: assignment).studentName, nil)
+
+        // WHEN the names are hidden
+        submission.groupID = nil
+        assignment.anonymizeStudents = true
+        // THEN
+        XCTAssertEqual(submission.studentFile(.file, assignment: assignment).studentName, nil)
+    }
+
     // MARK: - didSelectAttempt
 
     func test_didSelectAttempt_shouldSignalSubViewModels() {
@@ -185,7 +213,8 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
                 userId: submission.userID,
                 interactor: customGradebookColumnsInteractor,
                 scheduler: .immediate
-            )
+            ),
+            fileSharer: .init(env: environment)
         )
     }
 }

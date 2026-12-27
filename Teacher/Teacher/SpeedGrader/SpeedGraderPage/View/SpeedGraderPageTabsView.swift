@@ -189,6 +189,8 @@ struct SpeedGraderPageTabsView: View {
             VStack(spacing: 0) {
                 AUI.TopDivider()
 
+                StudentFileShareRow(sharer: viewModel.fileSharer)
+
                 if viewModel.submissionWordCountViewModel.hasContent {
                     AUI.LabelValueCell(
                         label: Text("Word Count", bundle: .teacher),

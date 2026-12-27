@@ -246,6 +246,8 @@ extension File: WriteableModel {
         return model
     }
 
+    public var isAudio: Bool { mimeClass == "audio" || contentType?.hasPrefix("audio/") == true }
+
     public var icon: UIImage { File.icon(mimeClass: mimeClass, contentType: contentType) }
 
     static func icon(mimeClass: String?, contentType: String?) -> UIImage {

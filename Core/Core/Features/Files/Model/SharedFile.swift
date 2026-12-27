@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Foundation
+import UIKit
 
 /// A copy of a saved file for other apps, with the name that the person gave the file. The saved file keeps the name from Canvas.
 public struct SharedFile {
@@ -36,6 +36,16 @@ public struct SharedFile {
             remove()
             throw error
         }
+    }
+
+    /// The sheet of the system with this copy. The copy goes when the person is done.
+    func makeShareSheet() -> UIActivityViewController {
+        let sheet = CoreActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { activity, isCompleted, _, _ in
+            // After a cancelled activity the person is back at the choice of apps, and the next one needs the copy.
+            if isCompleted || activity == nil { remove() }
+        }
+        return sheet
     }
 
     func remove() {
