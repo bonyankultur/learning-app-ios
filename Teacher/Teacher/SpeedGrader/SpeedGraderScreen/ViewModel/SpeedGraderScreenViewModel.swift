@@ -124,6 +124,8 @@ class SpeedGraderScreenViewModel: ObservableObject {
     ) {
         didTapDoneButton
             .sink { [router = environment.router] viewController in
+                // Before the page closes, so that a field on it can still send its text.
+                viewController.view.endEditing(true)
                 router.dismiss(viewController)
             }
             .store(in: &subscriptions)

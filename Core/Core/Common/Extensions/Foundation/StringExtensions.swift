@@ -76,16 +76,32 @@ extension String {
         number(writtenIn: .current)
     }
 
-    /// Takes the dot in each language, and also the separator of the given one.
+    /// Takes the dot in each language, and also the separator of the given one. One comma without a dot is always the decimal sign: a phone can
+    /// have the region US while its person writes "2,5", and that must never become 25. So a field shows no separators of thousands.
     public func number(writtenIn locale: Locale) -> Double? {
         if let value = Double(self) {
             return value
+        }
+
+        let parts = components(separatedBy: ",")
+        if parts.count == 2, !contains("."), let value = Double(parts.joined(separator: ".")) {
+            return value
+        }
+        // "1,000,000" is a number in English, and "2,,5" is a slip.
+        if parts.count > 2, parts.dropFirst().contains(where: { $0.prefix { $0 != "." }.count != 3 }) {
+            return nil
         }
 
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.locale = locale
         return formatter.number(from: self)?.doubleValue
+    }
+
+    /// For a field where a person can change the number, see `number(writtenIn:)`.
+    public func withoutThousandsSeparators(locale: Locale = .current) -> String {
+        guard containsNumber, let separator = locale.groupingSeparator else { return self }
+        return replacingOccurrences(of: separator, with: "")
     }
 
     public var nilIfEmpty: String? {

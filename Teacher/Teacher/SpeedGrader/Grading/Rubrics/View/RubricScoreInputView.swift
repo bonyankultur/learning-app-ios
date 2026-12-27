@@ -40,11 +40,14 @@ struct RubricScoreInputView: View {
             pointsPossibleAccessibilityText: viewModel.pointsPossibleAccessibilityText,
             isExcused: false,
             text: textBinding,
-            isSaving: viewModel.isSaving
+            isSaving: viewModel.isSaving,
+            otherChoiceCount: viewModel.stepTapCount,
+            onEndWithoutChange: { _ in viewModel.sendAgainIfNotSaved() }
         )
+        .errorAlert(isPresented: $viewModel.isShowingErrorAlert, presenting: viewModel.errorAlertViewModel)
     }
 
     private var userPoints: String {
-        viewModel.userPoints?.formatted() ?? ""
+        viewModel.userPoints?.formatted(.number.grouping(.never)) ?? ""
     }
 }

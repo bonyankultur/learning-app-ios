@@ -129,6 +129,32 @@ final class GradeInputTextTests: TeacherTestCase {
         XCTAssertEqual(testee.text, testData.otherText)
     }
 
+    // MARK: - Another choice of the teacher
+
+    func test_forget_shouldDropTheTypedTextAndNotSendIt() {
+        testee = makeTestee("2")
+        testee.text = "5"
+
+        // WHEN the teacher taps "No Grade", and the server answers later
+        testee.forget(saved: "2")
+        XCTAssertEqual(testee.text, "2")
+        testee.savedTextDidChange(to: "")
+
+        // THEN
+        XCTAssertEqual(testee.text, "")
+        XCTAssertEqual(end(saved: ""), nil)
+    }
+
+    func test_end_whenTheTextIsNoNumber_shouldGiveItEachTime() {
+        testee = makeTestee("2")
+        testee.text = "2,,5"
+        XCTAssertEqual(end(saved: "2"), "2,,5")
+
+        testee.begin(saved: "2")
+
+        XCTAssertEqual(end(saved: "2"), "2,,5")
+    }
+
     // MARK: - After a failed save
 
     func test_end_whenTheSaveBeforeFailed_shouldKeepTheTextOfTheTeacher() {

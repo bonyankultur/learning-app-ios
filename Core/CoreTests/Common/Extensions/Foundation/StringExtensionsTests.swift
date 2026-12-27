@@ -83,6 +83,26 @@ class StringExtensionsTests: XCTestCase {
         XCTAssertEqual("".number(writtenIn: swedish), nil)
     }
 
+    func test_number_whenTheRegionHasCommasBetweenThousands_shouldTakeOneCommaAsTheDecimalSign() {
+        let english = Locale(identifier: "en_US")
+
+        XCTAssertEqual("2,5".number(writtenIn: english), 2.5)
+        XCTAssertEqual("0,5".number(writtenIn: english), 0.5)
+        XCTAssertEqual("83,33".number(writtenIn: english), 83.33)
+        XCTAssertEqual("1,000.5".number(writtenIn: english), 1000.5)
+        XCTAssertEqual("1,000,000".number(writtenIn: english), 1000000)
+        XCTAssertEqual("2,,5".number(writtenIn: english), nil)
+        XCTAssertEqual("2,,5".number(writtenIn: Locale(identifier: "sv_SE")), nil)
+    }
+
+    func test_withoutThousandsSeparators() {
+        let english = Locale(identifier: "en_US")
+
+        XCTAssertEqual("1,234.5".withoutThousandsSeparators(locale: english), "1234.5")
+        XCTAssertEqual("1\u{00a0}234,5".withoutThousandsSeparators(locale: Locale(identifier: "sv_SE")), "1234,5")
+        XCTAssertEqual("some, text".withoutThousandsSeparators(locale: english), "some, text")
+    }
+
     func testNSRange() {
         XCTAssertEqual("test".nsRange, NSRange(location: 0, length: 4))
     }

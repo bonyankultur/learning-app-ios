@@ -33,6 +33,9 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     @Published private(set) var typedNote: String?
     /// True if the note was typed on an earlier visit. The saved one can be newer, so the page shows both.
     let hasEarlierNote: Bool
+    @Published private(set) var stepTapCount = 0
+    @Published var isShowingErrorAlert = false
+    private(set) var errorAlertViewModel = ErrorAlertViewModel()
 
     // MARK: - Outputs
 
@@ -141,6 +144,10 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
                 }
         }
 
+        for step in ratingViewModels {
+            step.didTap = { [weak self] in self?.stepTapCount += 1 }
+        }
+
         interactor
             .assessments
             .sink { [weak self] assessments in
@@ -191,7 +198,16 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
             interactor.clearRating(criterionId: criterionID)
         } else if let number = text.number(writtenIn: locale) {
             updateCustomRating(number)
+        } else {
+            errorAlertViewModel = .invalidGrade(text)
+            isShowingErrorAlert = true
         }
+    }
+
+    /// The teacher has left the field for the points and has not changed it. After a failed save, the page can still show points that the
+    /// server does not have.
+    func sendAgainIfNotSaved() {
+        interactor.sendAgainIfNotSaved()
     }
 
     // MARK: - Rubric Score input

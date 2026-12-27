@@ -25,6 +25,7 @@ class RubricRatingViewModel: ObservableObject, Identifiable {
 
     @Published var isSelected: Bool = false {
         didSet {
+            didTap()
             if isSelected {
                 interactor.selectRating(
                     criterionId: criterionId,
@@ -36,6 +37,9 @@ class RubricRatingViewModel: ObservableObject, Identifiable {
             }
         }
     }
+
+    /// Not called when the choice comes from the server or from another step.
+    var didTap: () -> Void = {}
 
     // Values and not the step of the store: if that one is gone, a tap would send 0 points.
     let ratingID: String

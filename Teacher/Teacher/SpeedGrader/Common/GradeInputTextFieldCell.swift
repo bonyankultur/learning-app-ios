@@ -37,7 +37,12 @@ struct GradeInputTextFieldCell: View {
 
     @FocusState private var isFocused: Bool
     private let isSaving: CurrentValueSubject<Bool, Never>
+    private let otherChoiceCount: Int
+    private let onEndWithoutChange: (_ text: String) -> Void
 
+    /// - parameters:
+    ///   - otherChoiceCount: Another number for each choice that the teacher makes outside the field. It takes the place of a typed text.
+    ///   - onEndWithoutChange: The text can still be one that the server does not have, after a failed save.
     init(
         title: String,
         subtitle: String?,
@@ -46,7 +51,9 @@ struct GradeInputTextFieldCell: View {
         suffix: String?,
         customAccessibilitySuffix: String? = nil,
         text: Binding<String>,
-        isSaving: CurrentValueSubject<Bool, Never>
+        isSaving: CurrentValueSubject<Bool, Never>,
+        otherChoiceCount: Int = 0,
+        onEndWithoutChange: @escaping (_ text: String) -> Void = { _ in }
     ) {
         self.title = title
         self.subtitle = subtitle
@@ -57,6 +64,8 @@ struct GradeInputTextFieldCell: View {
         self._externalText = text
         self.input = GradeInputText(text: text.wrappedValue)
         self.isSaving = isSaving
+        self.otherChoiceCount = otherChoiceCount
+        self.onEndWithoutChange = onEndWithoutChange
     }
 
     var body: some View {
@@ -92,6 +101,21 @@ struct GradeInputTextFieldCell: View {
             // This onChange didn't trigger sometimes when it was called on `numericTextField`.
             input.savedTextDidChange(to: externalText)
         }
+        .onChange(of: otherChoiceCount) {
+            input.forget(saved: externalText)
+        }
+    }
+
+    private func end() {
+        var ended = input
+        let changedText = ended.end(saved: externalText)
+        input = ended
+
+        if let changedText {
+            externalText = changedText
+        } else {
+            onEndWithoutChange(ended.text)
+        }
     }
 
     @ViewBuilder
@@ -100,13 +124,6 @@ struct GradeInputTextFieldCell: View {
             numericTextField
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .focused($isFocused)
-                .onChange(of: isFocused) {
-                    if isFocused {
-                        input.begin(saved: externalText)
-                    } else if let changedText = input.end(saved: externalText) {
-                        externalText = changedText
-                    }
-                }
                 .accessibilityLabel(accessibilityLabel)
                 .accessibilityValue(accessibilityValue)
 
@@ -130,7 +147,10 @@ struct GradeInputTextFieldCell: View {
                 textFont: .semibold16,
                 placeholderFont: .regular16,
                 textAlignment: .right
-            )
+            ),
+            // From the field itself. The focus of SwiftUI comes later, and not at all if the page closes or the layout changes first.
+            onBeginEditing: { input.begin(saved: externalText) },
+            onEndEditing: { end() }
         )
     }
 
@@ -162,7 +182,9 @@ extension GradeInputTextFieldCell {
         pointsPossibleAccessibilityText: String,
         isExcused: Bool,
         text: Binding<String>,
-        isSaving: CurrentValueSubject<Bool, Never>
+        isSaving: CurrentValueSubject<Bool, Never>,
+        otherChoiceCount: Int = 0,
+        onEndWithoutChange: @escaping (_ text: String) -> Void = { _ in }
     ) {
         let subtitle: String? = switch inputType {
         case .points: nil
@@ -202,7 +224,19 @@ extension GradeInputTextFieldCell {
             suffix: suffix,
             customAccessibilitySuffix: a11ySuffix,
             text: text,
-            isSaving: isSaving
+            isSaving: isSaving,
+            otherChoiceCount: otherChoiceCount,
+            onEndWithoutChange: onEndWithoutChange
+        )
+    }
+}
+
+extension ErrorAlertViewModel {
+
+    static func invalidGrade(_ text: String) -> ErrorAlertViewModel {
+        .init(
+            title: String(localized: "Invalid Grade", bundle: .teacher),
+            message: String(localized: "\"\(text)\" is not a valid grade.", bundle: .teacher)
         )
     }
 }

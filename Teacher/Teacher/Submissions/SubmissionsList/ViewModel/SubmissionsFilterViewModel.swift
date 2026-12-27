@@ -102,14 +102,14 @@ struct SubmissionsFilterViewModel {
         scoredMoreFilterValue = .init(listViewModel
             .scoreBasedFilters
             .moreThanFilter
-            .flatMap({ formatter.string(from: NSNumber(value: $0.score)) }) ?? ""
+            .flatMap({ formatter.string(from: NSNumber(value: $0.score))?.withoutThousandsSeparators() }) ?? ""
         )
 
         scoredLessFilterValue = .init(
             listViewModel
                 .scoreBasedFilters
                 .lessThanFilter
-                .flatMap({ formatter.string(from: NSNumber(value: $0.score)) }) ?? ""
+                .flatMap({ formatter.string(from: NSNumber(value: $0.score))?.withoutThousandsSeparators() }) ?? ""
         )
     }
 

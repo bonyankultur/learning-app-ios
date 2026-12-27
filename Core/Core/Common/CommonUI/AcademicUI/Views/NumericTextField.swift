@@ -46,6 +46,8 @@ extension AUI {
         private let placeholder: String
         private let hasDecimal: Bool
         private let style: Style
+        private let onBeginEditing: () -> Void
+        private let onEndEditing: () -> Void
 
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @AccessibilityFocusState private var isA11yFocused: Bool
@@ -54,12 +56,16 @@ extension AUI {
             text: Binding<String>,
             placeholder: String,
             hasDecimal: Bool = true,
-            style: Style
+            style: Style,
+            onBeginEditing: @escaping () -> Void = {},
+            onEndEditing: @escaping () -> Void = {}
         ) {
             self._text = text
             self.placeholder = placeholder
             self.hasDecimal = hasDecimal
             self.style = style
+            self.onBeginEditing = onBeginEditing
+            self.onEndEditing = onEndEditing
         }
 
         public func makeCoordinator() -> Coordinator {
@@ -114,7 +120,13 @@ extension AUI {
             return textField
         }
 
+        /// A field can go away while a person writes in it, for example when the layout changes. Then its text would be lost.
+        public static func dismantleUIView(_ textField: UITextField, coordinator: Coordinator) {
+            textField.resignFirstResponder()
+        }
+
         public func updateUIView(_ textField: UITextField, context: Context) {
+            context.coordinator.parent = self
             let isEnabled = context.environment.isEnabled
             textField.textColor = isEnabled ? style.textColor : .disabledGray
             textField.isEnabled = isEnabled
@@ -143,7 +155,7 @@ extension AUI {
         }
 
         public class Coordinator: NSObject, UITextFieldDelegate {
-            private let parent: NumericTextField
+            fileprivate var parent: NumericTextField
 
             init(_ parent: NumericTextField) {
                 self.parent = parent
@@ -153,7 +165,12 @@ extension AUI {
                 parent.text = textField.text ?? ""
             }
 
+            public func textFieldDidEndEditing(_ textField: UITextField) {
+                parent.onEndEditing()
+            }
+
             public func textFieldDidBeginEditing(_ textField: UITextField) {
+                parent.onBeginEditing()
                 // when focused: select text
                 if parent.text.isNotEmpty {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {

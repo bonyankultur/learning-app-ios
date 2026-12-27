@@ -197,6 +197,39 @@ class RubricCriterionViewModelTests: TeacherTestCase {
         XCTAssertEqual(interactor.selectedRating?.points, nil)
     }
 
+    func test_setPointsFromTextField_whenItIsNoNumber_shouldSayIt() {
+        viewModel = makeViewModel(points: [0, 5])
+
+        viewModel.setPointsFromTextField("2,,5")
+
+        XCTAssertEqual(viewModel.isShowingErrorAlert, true)
+        XCTAssertEqual(viewModel.errorAlertViewModel.message, "\"2,,5\" is not a valid grade.")
+        XCTAssertEqual(interactor.selectedRating?.points, nil)
+        XCTAssertEqual(interactor.criterionIdForClearedRating, nil)
+    }
+
+    func test_sendAgainIfNotSaved_shouldAskTheInteractor() {
+        viewModel = makeViewModel(points: [0, 5])
+
+        viewModel.sendAgainIfNotSaved()
+
+        XCTAssertEqual(interactor.sendAgainCount, 1)
+    }
+
+    func test_stepTapCount_shouldCountOnlyTheTapsOfTheTeacher() {
+        viewModel = makeViewModel(points: [0, 5])
+
+        // WHEN
+        interactor.assessmentsSubject.send(["criterion1": .init(points: 5)])
+        // THEN
+        XCTAssertEqual(viewModel.stepTapCount, 0)
+
+        // WHEN
+        viewModel.ratingViewModels.first?.isSelected = true
+        // THEN
+        XCTAssertEqual(viewModel.stepTapCount, 1)
+    }
+
     private func makeViewModel(
         points: [Double],
         hideRubricPoints: Bool = false,

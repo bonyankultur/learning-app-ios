@@ -50,6 +50,9 @@ class RubricGradingInteractorMock: RubricGradingInteractor {
     private(set) var readCount = 0
     func readInBackground() { readCount += 1 }
 
+    private(set) var sendAgainCount = 0
+    func sendAgainIfNotSaved() { sendAgainCount += 1 }
+
     func savedNote(criterionId: String) -> String? { assessmentsSubject.value[criterionId]?.comments }
 
     private(set) var updatedComment: UpdatedComment?

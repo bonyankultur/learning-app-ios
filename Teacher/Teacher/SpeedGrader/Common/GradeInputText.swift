@@ -44,6 +44,12 @@ struct GradeInputText {
         if start != nil { start = (saved, saved) }
     }
 
+    /// The teacher has made another choice, such as a step of the matrix or "No Grade". The text from before it must not go out after it.
+    mutating func forget(saved: String) {
+        text = saved
+        if start != nil { start = (saved, saved) }
+    }
+
     /// - returns: The text to send, or nil if the teacher has not changed it. "2,50" is the same as "2,5".
     mutating func end(saved: String, locale: Locale = .current) -> String? {
         let start = self.start ?? (text: saved, saved: saved)
@@ -51,7 +57,9 @@ struct GradeInputText {
 
         let number = text.number(writtenIn: locale)
         let isChanged = text != start.text && (number == nil || number != start.text.number(writtenIn: locale))
-        if isChanged { return text }
+        // A text that is no number goes out each time, so that the page says each time that it is not saved.
+        let isSlip = number == nil && !text.isEmpty && text != saved
+        if isChanged || isSlip { return text }
 
         // After a failed save, the field still shows what the teacher wants. So it takes the saved value only if that is a new one.
         text = saved == start.saved ? start.text : saved

@@ -259,6 +259,7 @@ extension GradeStatusViewModel {
         let formatter = NumberFormatter()
         formatter.locale = Locale.current
         formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false // see `String.number(writtenIn:)`
         formatter.minimumFractionDigits = 0
         formatter.maximumFractionDigits = 3 // 1 hour is 0,04166667 days
         return formatter
