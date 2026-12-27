@@ -67,11 +67,17 @@ class RubricsViewModel: ObservableObject {
 
         if !assignment.hideRubricPoints, !criterionViewModels.isEmpty {
             let possible = assignment.rubricPointsPossible ?? criterionViewModels.reduce(0) { $0 + $1.points }
-            interactor.totalRubricScore
-                .map { score -> String? in "\(score.formatted()) / \(String.format(pts: possible))" }
+            // A zero would look like a result while nothing is chosen. A step with 0 points is a choice.
+            let score = Publishers.CombineLatest(interactor.assessments, interactor.totalRubricScore)
+                .map { assessments, score -> Double? in assessments.values.contains { $0.points != nil } ? score : nil }
+            score
+                .map { score -> String? in "\(score?.formatted() ?? "–") / \(String.format(pts: possible))" }
                 .assign(to: &$sum)
-            interactor.totalRubricScore
-                .map { score -> String? in "\(score.formatted()) " + String(localized: "out of \(String.format(points: possible))", bundle: .teacher) }
+            score
+                .map { score -> String? in
+                    guard let score else { return String(localized: "No points yet", bundle: .teacher) }
+                    return "\(score.formatted()) " + String(localized: "out of \(String.format(points: possible))", bundle: .teacher)
+                }
                 .assign(to: &$accessibleSum)
         }
 

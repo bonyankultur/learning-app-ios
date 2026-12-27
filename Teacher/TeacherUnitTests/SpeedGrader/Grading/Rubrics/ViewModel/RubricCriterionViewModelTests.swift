@@ -91,6 +91,21 @@ class RubricCriterionViewModelTests: TeacherTestCase {
         XCTAssertEqual(makeDraft()?.text, nil)
     }
 
+    func test_noteOfClosedRow_shouldBeTheSavedNoteInOneLine() {
+        viewModel = makeViewModel(points: [0, 1])
+        XCTAssertEqual(viewModel.noteOfClosedRow, nil)
+
+        // WHEN
+        interactor.assessmentsSubject.send(["criterion1": .init(comments: " line 1\nline 2 ")])
+        // THEN
+        XCTAssertEqual(viewModel.noteOfClosedRow, "line 1 line 2")
+
+        // WHEN another one is typed, its field is open
+        viewModel.keepNote("some other note")
+        // THEN
+        XCTAssertEqual(viewModel.noteOfClosedRow, nil)
+    }
+
     func test_init_whenTheServerHasAnotherNote_shouldShowBoth() {
         let draft = CommentDraft(assignmentID: "some assignment", userID: "some user", criterionID: "criterion1", env: environment)
         draft?.keep("note 1")
