@@ -34,7 +34,7 @@
                                         <constraint firstAttribute="height" constant="18" id="IEE-Zj-Ayi"/>
                                     </constraints>
                                 </imageView>
-                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Offline" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Bly-U5-Ddc" customClass="DynamicLabel" customModule="Core" customModuleProvider="target">
+                                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Bly-U5-Ddc" customClass="DynamicLabel" customModule="Core" customModuleProvider="target">
                                     <rect key="frame" x="22" y="8" width="38" height="14"/>
                                     <fontDescription key="fontDescription" type="system" pointSize="12"/>
                                     <color key="textColor" name="textDarkest"/>
@@ -63,7 +63,7 @@
                 <view contentMode="scaleToFill" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="jRu-na-zJM" userLabel="Back Online Container">
                     <rect key="frame" x="0.0" y="1" width="393" height="30"/>
                     <subviews>
-                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Back Online" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="uhu-dn-Z3K" userLabel="Back Online" customClass="DynamicLabel" customModule="Core" customModuleProvider="target">
+                        <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="uhu-dn-Z3K" userLabel="Back Online" customClass="DynamicLabel" customModule="Core" customModuleProvider="target">
                             <rect key="frame" x="161.66666666666666" y="7.9999999999999991" width="70" height="13.666666666666664"/>
                             <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="12"/>
                             <color key="textColor" name="textLightest"/>
@@ -103,6 +103,7 @@
                 <outlet property="offlineIconCenter" destination="pzC-a9-96I" id="4IA-kW-7wr"/>
                 <outlet property="offlineLabel" destination="Bly-U5-Ddc" id="Gb3-4g-USB"/>
                 <outlet property="onlineContainer" destination="jRu-na-zJM" id="eeL-wY-qqn"/>
+                <outlet property="onlineLabel" destination="uhu-dn-Z3K" id="On5-Lb-q8R"/>
                 <outlet property="separator" destination="RWc-49-a4g" id="hgB-ZF-RkX"/>
                 <outlet property="separatorHeight" destination="uUs-E1-c6G" id="fvr-8q-Bhm"/>
             </connections>

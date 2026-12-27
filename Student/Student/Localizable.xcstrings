@@ -126229,6 +126229,16 @@
         }
       }
     },
+    "Preview" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förhandsvisning"
+          }
+        }
+      }
+    },
     "Previous item" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -162996,6 +163006,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inlämningen kom inte fram"
+          }
+        }
+      }
+    },
+    "The submission is a web address." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inlämningen är en webbadress."
+          }
+        }
+      }
+    },
+    "The submission is a web address. The picture shows how the page looked when it was submitted." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inlämningen är en webbadress. Bilden visar hur sidan såg ut när den lämnades in."
           }
         }
       }

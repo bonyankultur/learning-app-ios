@@ -223,14 +223,21 @@ class MasteryPathAssignmentSetSelectCell: UIView {
 }
 
 class MasteryPathAssignmentSetDivider: UIView {
+    @IBOutlet weak var orLabel: UILabel!
+
     override init(frame: CGRect) {
         super.init(frame: frame)
-        loadFromXib().backgroundColor = .backgroundLightest
+        setup()
     }
 
     required init?(coder aDecoder: NSCoder) {
         super.init(coder: aDecoder)
+        setup()
+    }
+
+    private func setup() {
         loadFromXib().backgroundColor = .backgroundLightest
+        orLabel.text = String(localized: "or", bundle: .core, comment: "Stands between two paths, and the student chooses one of them")
     }
 }
 

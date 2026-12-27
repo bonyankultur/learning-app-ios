@@ -61,7 +61,7 @@ class MasteryPathViewControllerTests: CoreTestCase {
         select1.button.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(select1.button.title(for: .normal), "Selected!")
 
-        XCTAssertNotNil(controller.stackView.arrangedSubviews[1] as? MasteryPathAssignmentSetDivider)
+        XCTAssertEqual((controller.stackView.arrangedSubviews[1] as? MasteryPathAssignmentSetDivider)?.orLabel.text, "or")
 
         let option2 = controller.stackView.arrangedSubviews[2] as! MasteryPathAssignmentSetView
         let select2 = option2.stackView.arrangedSubviews[1] as! MasteryPathAssignmentSetSelectCell

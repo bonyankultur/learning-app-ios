@@ -38,6 +38,7 @@ class ActAsUserViewControllerTests: CoreTestCase, LoginDelegate {
 
         XCTAssertEqual(nav.navigationBar.barStyle, .default)
         XCTAssertEqual(controller.title, "Act as User")
+        XCTAssertEqual(controller.actAsUserButton.title(for: .normal), "Act as User")
 
         XCTAssertEqual(controller.actAsUserButton.isEnabled, false)
         controller.userIDTextField.text = "1"

@@ -41,8 +41,14 @@ class UrlSubmissionContentViewController: UIViewController {
         }
 
         if let attachment = submission?.attachments?.first {
+            descriptionLabel.text = String(
+                localized: "The submission is a web address. The picture shows how the page looked when it was submitted.",
+                bundle: .student
+            )
             previewImageView.load(url: attachment.url)
         } else {
+            // Not each server makes a picture of the page.
+            descriptionLabel.text = String(localized: "The submission is a web address.", bundle: .student)
             previewButton.isEnabled = false
         }
     }

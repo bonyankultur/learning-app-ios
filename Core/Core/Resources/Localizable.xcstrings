@@ -65313,6 +65313,16 @@
         }
       }
     },
+    "Back Online" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Online igen"
+          }
+        }
+      }
+    },
     "Back to editing" : {
       "localizations" : {
         "ar" : {
@@ -271204,6 +271214,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選項"
+          }
+        }
+      }
+    },
+    "or" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eller"
           }
         }
       }

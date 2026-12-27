@@ -24,6 +24,7 @@ class UrlSubmissionViewController: UIViewController {
     @IBOutlet weak var textField: UITextField!
     @IBOutlet weak var webView: CoreWebView!
     @IBOutlet weak var loadingView: UIView!
+    @IBOutlet weak var previewLabel: UILabel!
     var presenter: UrlSubmissionPresenter!
     var assignmentID: String!
     var courseID: String!
@@ -42,6 +43,7 @@ class UrlSubmissionViewController: UIViewController {
         loadingView?.backgroundColor = .backgroundLightest
         title = String(localized: "Website Address", bundle: .student)
         textField.accessibilityLabel = title
+        previewLabel.text = String(localized: "Preview", bundle: .student)
 
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Submit", bundle: .student), style: .plain, target: self, action: #selector(submit))
         navigationItem.rightBarButtonItem?.accessibilityIdentifier = "URLSubmission.submit"
