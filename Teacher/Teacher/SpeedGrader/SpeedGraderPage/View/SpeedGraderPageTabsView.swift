@@ -113,30 +113,29 @@ struct SpeedGraderPageTabsView: View {
         }
     }
 
-    @ViewBuilder
     private func tabPicker(shouldOpenDrawerIfNeeded: Bool) -> some View {
-        let content = {
-            ForEach(SpeedGraderPageTab.allCases, id: \.self) { tab in
-                Text(tabTitle(tab))
-                    .tag(tab)
+        SpeedGraderTabPicker(
+            tabs: SpeedGraderPageTab.allCases.map { .init(title: tabTitle($0), shortTitle: shortTabTitle($0)) },
+            selectedIndex: Binding(
+                get: { selectedTab.rawValue },
+                set: { selectedTab = SpeedGraderPageTab(rawValue: $0) ?? selectedTab }
+            ),
+            onTapSelected: {
+                if shouldOpenDrawerIfNeeded, drawerState.isClosed { snapDrawer(to: .mid) }
             }
-        }
-        if shouldOpenDrawerIfNeeded {
-            AUI.SegmentedPicker(
-                selection: $selectedTab,
-                segmentCount: SpeedGraderPageTab.allCases.count,
-                onTapSelectedTab: {
-                    if drawerState.isClosed {
-                        snapDrawer(to: .mid)
+        )
+        // A screen reader reads the whole words, also where the control shows the short ones.
+        .accessibilityRepresentation {
+            HStack(spacing: 0) {
+                ForEach(SpeedGraderPageTab.allCases, id: \.self) { tab in
+                    Button(tabTitle(tab)) {
+                        if shouldOpenDrawerIfNeeded, tab == selectedTab, drawerState.isClosed { snapDrawer(to: .mid) }
+                        selectedTab = tab
                     }
-                },
-                content: content
-            )
-        } else {
-            AUI.SegmentedPicker(
-                selection: $selectedTab,
-                content: content
-            )
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(tab == selectedTab ? .isSelected : [])
+                }
+            }
         }
     }
 
@@ -234,6 +233,13 @@ struct SpeedGraderPageTabsView: View {
             return (drawerState.isOpen && isTabSelected)
         case .splitView, .fixed:
             return isTabSelected
+        }
+    }
+
+    private func shortTabTitle(_ tab: SpeedGraderPageTab) -> String {
+        switch tab {
+        case .details: tabTitle(tab)
+        case .grades: String(localized: "Grade", bundle: .teacher)
         }
     }
 

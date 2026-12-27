@@ -39,17 +39,15 @@ struct RubricsView: View {
         VStack {
             if !isCompact { AUI.Divider() }
 
-            HStack(spacing: 8) {
-                Text("Rubric", bundle: .teacher)
-                    .font(.semibold16)
-                    .foregroundColor(.textDarkest)
-                    .accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if isCompact, let sum = viewModel.sum {
-                    Text(sum)
-                        .font(.regular16)
-                        .foregroundStyle(Color.textDark)
-                        .accessibilityLabel(viewModel.accessibleSum ?? sum)
+            // The sum goes under the title before it would break.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    title
+                    sum
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    title
+                    sum
                 }
             }
             .paddingStyle(set: .standardCell)
@@ -82,6 +80,26 @@ struct RubricsView: View {
             if endsWithLine { AUI.Divider() }
         }
         .background(isCompact ? Color.backgroundLightest : Color.backgroundLight)
+    }
+
+    private var title: some View {
+        Text("Rubric", bundle: .teacher)
+            .font(.semibold16)
+            .foregroundColor(.textDarkest)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var sum: some View {
+        if isCompact, let sum = viewModel.sum {
+            Text(sum)
+                .font(.regular16)
+                .foregroundStyle(Color.textDark)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityLabel(viewModel.accessibleSum ?? sum)
+        }
     }
 }
 

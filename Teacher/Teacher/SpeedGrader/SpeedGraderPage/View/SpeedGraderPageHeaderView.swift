@@ -100,6 +100,7 @@ struct SpeedGraderPageHeaderView: View {
                 resizeDragger
             }
         }
+        .dynamicTypeSize(...SpeedGraderTabPicker.largestSize)
         .onReceive(gradeSavingStatePublisher) { state in
             withAnimation {
                 gradeSavingState = state
@@ -119,17 +120,17 @@ struct SpeedGraderPageHeaderView: View {
 
     private var nameText: some View {
         return Text(viewModel.userNameModel.name)
-            .font(.semibold16)
+            .font(.scaledRestrictly(.semibold16))
             .foregroundStyle(.textDarkest)
     }
 
     private var status: some View {
-        SubmissionStatusLabel(model: viewModel.submissionStatus)
+        SubmissionStatusLabel(model: viewModel.submissionStatus, respectsSizeLimit: true)
     }
 
     private var dueText: some View {
         Text(submission.dueText)
-            .font(.regular14)
+            .font(.scaledRestrictly(.regular14))
             .foregroundStyle(.textDark)
     }
 
@@ -186,7 +187,7 @@ struct SpeedGraderPageHeaderView: View {
 
             HStack(spacing: 4) {
                 Text("Saving", bundle: .teacher)
-                    .font(.regular14)
+                    .font(.scaledRestrictly(.regular14))
                     .foregroundStyle(.textDark)
                 ProgressView()
                     .progressViewStyle(.circular)
@@ -199,7 +200,7 @@ struct SpeedGraderPageHeaderView: View {
         case .saved:
 
             Text("Saved", bundle: .teacher)
-                .font(.regular14)
+                .font(.scaledRestrictly(.regular14))
                 .foregroundStyle(.textSuccess)
                 .paddingStyle(.leading, .standard)
                 .paddingStyle(.trailing, trailingPadding)
@@ -210,7 +211,7 @@ struct SpeedGraderPageHeaderView: View {
 
                 HStack(spacing: 4) {
                     Text("Failed", bundle: .teacher)
-                        .font(.regular14)
+                        .font(.scaledRestrictly(.regular14))
                         .foregroundStyle(.textDark)
                     Image.infoSolid
                         .scaledIcon(size: 16)

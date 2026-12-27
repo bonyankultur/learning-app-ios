@@ -94,7 +94,7 @@ struct SpeedGraderPageView: View {
     var body: some View {
         GeometryReader { geometry in
             let bottomInset = geometry.safeAreaInsets.bottom
-            let minHeight = bottomInset + 87
+            let minHeight = bottomInset + 55 + SpeedGraderTabPicker.height(for: dynamicTypeSize)
             let maxHeight = bottomInset + geometry.size.height
             // At 1/4 of a screen offset, scale to 90% and round corners to 20
             let delta = abs(geometry.frame(in: .global).minX / max(1, geometry.size.width))
@@ -277,7 +277,7 @@ struct SpeedGraderPageView: View {
     /// The player stays while the teacher writes. On a small phone, or with a very large text, the field would have no room then. So the line
     /// with the student and the tabs go away until the keyboard closes.
     private func hasNoRoomForText(visibleHeight: CGFloat) -> Bool {
-        let tabsHeight: CGFloat = 60
+        let tabsHeight = 28 + SpeedGraderTabPicker.height(for: dynamicTypeSize)
         let roomForText: CGFloat = 120
         return isKeyboardOpen && visibleHeight - recordingHeaderHeight - recordingCardFullHeight - tabsHeight < roomForText
     }
@@ -336,7 +336,7 @@ struct SpeedGraderPageView: View {
                     .fixedSize()
             }
         }
-        .font(.regular14)
+        .font(.scaledRestrictly(.regular14))
         .lineLimit(1)
         .accessibilityElement(children: .combine)
         .identifier("SpeedGrader.recording.student")
@@ -348,7 +348,7 @@ struct SpeedGraderPageView: View {
             attemptPicker {
                 HStack(spacing: 4) {
                     Text(title)
-                        .font(.semibold14)
+                        .font(.scaledRestrictly(.semibold14))
                     Image.chevronDown
                         .scaledIcon(size: 16)
                         .accessibilityHidden(true)
@@ -359,7 +359,7 @@ struct SpeedGraderPageView: View {
             }
         } else if viewModel.hasSubmissions {
             Text(viewModel.selectedAttemptTitle)
-                .font(.regular14)
+                .font(.scaledRestrictly(.regular14))
                 .foregroundStyle(Color.textDark)
         }
         if viewModel.hasMultipleFiles { filePicker }
@@ -382,6 +382,7 @@ struct SpeedGraderPageView: View {
         }
         .paddingStyle(.horizontal, .standard)
         .padding(.vertical, 6)
+        .dynamicTypeSize(...SpeedGraderTabPicker.largestSize)
     }
 
     private func attemptPicker(@ViewBuilder label: () -> some View) -> some View {
@@ -438,7 +439,7 @@ struct SpeedGraderPageView: View {
                 .instBadge(count, style: .hostSize18, isOverlayed: false, color: viewModel.contextColor)
                 .accessibilityHidden(true)
             Text(title)
-                .font(.regular16)
+                .font(.scaledRestrictly(.regular16))
         }
         .lineLimit(1)
         .truncationMode(truncationMode)

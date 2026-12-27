@@ -24,15 +24,19 @@ public struct SubmissionStatusLabel: View {
     private let model: Model
     private let iconSize: CGFloat
     private let font: UIFont.Name
+    private let respectsSizeLimit: Bool
 
+    /// - parameter respectsSizeLimit: For a view with a limit from `dynamicTypeSize(_:)`. The usual fonts of the app do not know it.
     public init(
         model: Model,
         iconSize: CGFloat = 16,
-        font: UIFont.Name = .regular14
+        font: UIFont.Name = .regular14,
+        respectsSizeLimit: Bool = false
     ) {
         self.model = model
         self.iconSize = iconSize
         self.font = font
+        self.respectsSizeLimit = respectsSizeLimit
     }
 
     public var body: some View {
@@ -40,8 +44,13 @@ public struct SubmissionStatusLabel: View {
             model.icon
                 .scaledIcon(size: iconSize)
                 .accessibilityHidden(true)
-            Text(model.text)
-                .font(font, lineHeight: .fit)
+            if respectsSizeLimit {
+                Text(model.text)
+                    .font(.scaledRestrictly(font))
+            } else {
+                Text(model.text)
+                    .font(font, lineHeight: .fit)
+            }
         }
         .foregroundStyle(model.color)
     }
