@@ -121,8 +121,11 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         notSavedLine = submission.matrixNotSavedLine(assignment: assignment)
         self.assessments = assessmentsSubject.removeDuplicates().eraseToAnyPublisher()
         self.env = env
-        personID = env.currentSession?.uniqueID
-        showOnOtherPage = { env.topViewController?.snackBarOnScreen().showSnack($0, seconds: 6) }
+        let personID = env.currentSession?.uniqueID
+        self.personID = personID
+        showOnOtherPage = { line in
+            env.showLineOnTopPage { env.currentSession?.uniqueID == personID ? line : NamelessLine.matrix }
+        }
 
         calculateRubricScore(onChangeOf: assessmentsSubject)
         calculateRubricScoreAvailability(onChangeOf: assessmentsSubject, useRubricForGrading: assignment.useRubricForGrading)

@@ -122,6 +122,26 @@ final class GradeSenderTests: TeacherTestCase {
         XCTAssertEqual(sent, ["late"])
     }
 
+    func test_hasResultAfterExcused_shouldLookAtWhatIsNewerThanExcused() {
+        XCTAssertEqual(testee.hasResultAfterExcused, false)
+
+        // WHEN a matrix is on its way
+        testee.takeTurn().use({ [self] in work("matrix") }, onLost: {})
+        // THEN
+        XCTAssertEqual(testee.hasResultAfterExcused, true)
+
+        // WHEN
+        _ = testee.run(saysError: true) { [self] in work("excused") }
+        _ = testee.run(saysError: false) { [self] in work("late") }
+        // THEN
+        XCTAssertEqual(testee.hasResultAfterExcused, false)
+
+        // WHEN
+        testee.send(testData.five)
+        // THEN
+        XCTAssertEqual(testee.hasResultAfterExcused, true)
+    }
+
     // MARK: - Turn
 
     func test_turn_shouldKeepItsPlaceUntilItIsUsed() {

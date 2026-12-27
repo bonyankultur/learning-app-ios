@@ -568,6 +568,25 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         waitUntil(5, shouldFail: true) { lines.count == 1 }
     }
 
+    func test_didDisappear_whenTheMatrixFailsBeforeThePageIsGone_shouldSayALineAndShowNoAlert() {
+        var lines: [String] = []
+        testee = makeViewModel { line, _ in lines.append(line) }
+
+        // WHEN
+        testee.didDisappear()
+        rubricGradingInteractor.showSaveError.send(NSError.internalError())
+        // THEN
+        XCTAssertEqual(lines, ["The rubric for a student was not saved."])
+        XCTAssertEqual(router.viewControllerCalls.count, 0)
+
+        // WHEN the page has come back
+        testee.didAppear()
+        rubricGradingInteractor.showSaveError.send(NSError.internalError())
+        // THEN
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(router.viewControllerCalls.count, 1)
+    }
+
     func test_didDisappear_whenAMessageClosesWithItsPage_shouldStillSayIt() {
         var lines: [String] = []
         testee = makeViewModel(sayGradeOnOtherPage: { line, _ in lines.append(line) })

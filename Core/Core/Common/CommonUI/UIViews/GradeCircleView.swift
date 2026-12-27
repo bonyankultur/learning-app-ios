@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Foundation
 import UIKit
 
 /// This is the Grade card itself used in Student app, not just the circle.
@@ -78,7 +79,7 @@ public class GradeCircleView: UIView {
 
         // Update grade circle
         if let score = submission.score {
-            circlePoints.text = NumberFormatter.localizedString(from: NSNumber(value: score), number: .decimal)
+            circlePoints.text = Self.text(of: score)
 
             if let pointsPossible = assignment.pointsPossible {
                 gradeCircle.progress = CGFloat(score / pointsPossible)
@@ -156,5 +157,13 @@ public class GradeCircleView: UIView {
                                                       latePenaltyLabel.isHidden &&
                                                       finalGradeLabel.isHidden
         displayGradeSpacerToCenterWithCircleGrade.constant = shouldCenterDisplayGradeWithCircleGrade ? 3 : 0
+    }
+
+    /// For the eye and for a screen reader: "77" and not "77.0", and "8,5" in Swedish.
+    static func text(of score: Double, locale: Locale = .current) -> String? {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.locale = locale
+        return formatter.string(from: NSNumber(value: score))
     }
 }

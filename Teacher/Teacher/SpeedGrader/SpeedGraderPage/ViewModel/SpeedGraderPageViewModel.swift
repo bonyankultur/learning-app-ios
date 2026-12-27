@@ -177,6 +177,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     /// When an iPad turns, the page goes away and comes back at once. Then nothing must be said as if the teacher had left it.
     func didDisappear() {
         stopFiles()
+        rubricsViewModel.pageDidChange(isAway: true)
         leaving?.cancel()
         // As they are now: a message can close together with its page, and nobody has read it.
         let messages = openMessages
@@ -208,6 +209,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     func didAppear() {
         leaving?.cancel()
         leaving = nil
+        rubricsViewModel.pageDidChange(isAway: false)
         guard isShown else { return }
         gradeViewModel.didShow()
         rubricsViewModel.didAppear()

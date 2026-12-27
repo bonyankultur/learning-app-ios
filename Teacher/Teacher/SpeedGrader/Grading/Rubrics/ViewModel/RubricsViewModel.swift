@@ -42,6 +42,8 @@ class RubricsViewModel: ObservableObject {
     private let notSavedLine: String
     private let sayOnOtherPage: (_ line: String, _ error: Error) -> Void
     private var isOnScreen = true
+    /// From the moment when the page goes away. It can still come back, but an alert on it could be lost.
+    private var isAway = false
     private var subscriptions = Set<AnyCancellable>()
 
     // MARK: - Public Methods
@@ -117,6 +119,10 @@ class RubricsViewModel: ObservableObject {
         isOnScreen = true
     }
 
+    func pageDidChange(isAway: Bool) {
+        self.isAway = isAway
+    }
+
     var isShowingErrorAlert: Bool { criterionViewModels.contains(where: \.isShowingErrorAlert) }
 
     /// - parameter hasUnreadError: The message about a text that is no number can come while the page is closing.
@@ -135,6 +141,7 @@ class RubricsViewModel: ObservableObject {
     private func showError(_ error: Error) {
         // Two pages of one student can use the same sender. The newer one says it.
         guard interactor.page === self else { return }
+        guard !isAway, !controller.value.isClosing else { return sayOnOtherPage(notSavedLine, error) }
         SchoolTelemetry.seen(.alert, error: error)
         let alert = UIAlertController(title: notSavedLine, message: error.localizedDescription, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default))

@@ -254,6 +254,34 @@ class GradeStatusViewModelTests: TeacherTestCase {
         XCTAssertEqual(interactor.updateSubmissionGradeStatusCalled, true)
     }
 
+    func test_didSelectGradeStatus_whenExcusedIsChosenAgainAndFails_shouldShowTheStatusOfTheServer() {
+        let interactor = GradeStatusInteractorMock()
+        interactor.gradeStatuses = [.excused, .missing]
+        interactor.shouldFailUpdateSubmissionGradeStatus = true
+        let answer = PassthroughSubject<Void, Error>()
+        let sender = GradeSender(save: { _ in answer.eraseToAnyPublisher() }, sayOnOtherPage: { _ in }, scheduler: .immediate)
+        let testee = GradeStatusViewModel(
+            userId: "user1",
+            submissionId: "sub1",
+            attempt: 1,
+            interactor: interactor,
+            sender: sender,
+            scheduler: .immediate
+        )
+        sender.send(.init(excused: nil, grade: "7"))
+        testee.didSelectGradeStatus.send(testee.selectedOption)
+
+        // WHEN the result has taken "Excused" away on the server
+        interactor.gradeStatuses = [.missing, .excused]
+        testee.didChangeAttempt.send(1)
+        answer.send(completion: .finished)
+
+        // THEN
+        waitUntil(5, shouldFail: true) { testee.isShowingSaveFailedAlert }
+        XCTAssertEqual(testee.selectedOption.id, "missing")
+        XCTAssertEqual(testee.isSayingThatExcusedFailed, true)
+    }
+
     func test_didChangeLateDaysValue_shouldWaitForAResultThatIsOnItsWay() {
         let interactor = GradeStatusInteractorMock()
         let answer = PassthroughSubject<Void, Error>()

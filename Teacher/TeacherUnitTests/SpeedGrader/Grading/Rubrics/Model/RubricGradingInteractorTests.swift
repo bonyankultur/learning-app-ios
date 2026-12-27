@@ -1012,6 +1012,53 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(interactor.isSaving.value, false)
     }
 
+    func test_turn_whenThePersonChangesDuringTheRead_shouldLetTheLineGo() {
+        let line = GradeSender(
+            place: .init(env: environment, name: "some name"),
+            save: { _ in Just(()).setFailureType(to: Error.self).eraseToAnyPublisher() },
+            sayOnOtherPage: { _ in }
+        )
+        loseAnswerAndRead()
+        let server = mockServer(["criterion_2": .init(points: 4)])
+        server.suspend()
+        let uploads = mockUploads()
+        uploads.resume()
+        interactor.line = line
+        choose(1)
+        XCTAssertEqual(line.hasUnsentWork, true)
+
+        environment.currentSession = .make(userID: "some other id")
+        server.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.count, 0)
+        XCTAssertEqual(line.hasUnsentWork, false)
+        XCTAssertEqual(interactor.isSaving.value, false)
+    }
+
+    func test_turn_whenThePageClosesDuringTheRead_shouldGoOutAndLetTheLineGo() {
+        let line = GradeSender(
+            place: .init(env: environment, name: "some name"),
+            save: { _ in Just(()).setFailureType(to: Error.self).eraseToAnyPublisher() },
+            sayOnOtherPage: { _ in }
+        )
+        loseAnswerAndRead()
+        let server = mockServer(["criterion_2": .init(points: 4)])
+        server.suspend()
+        let uploads = mockUploads()
+        uploads.resume()
+        interactor.line = line
+        choose(1)
+
+        interactor = nil
+        server.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.map { $0.mapValues(\.points) }, [["criterion_1": 1, "criterion_2": 4]])
+        XCTAssertEqual(line.hasUnsentWork, false)
+        XCTAssertEqual(environment.keptForPerson.isEmpty, true)
+    }
+
     func test_choice_whenThePersonChangesWhileItWaitsForAResult_shouldNotGoOut() {
         let answer = PassthroughSubject<Void, Error>()
         interactor.line = GradeSender(
