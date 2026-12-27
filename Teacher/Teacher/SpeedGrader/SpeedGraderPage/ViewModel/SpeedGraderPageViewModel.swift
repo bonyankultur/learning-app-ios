@@ -38,6 +38,9 @@ class SpeedGraderPageViewModel: ObservableObject {
     @Published private(set) var selectedFileNumber: Int = 0
     @Published private(set) var selectedFileName: String = ""
 
+    /// Set if the chosen attempt or file is a recording. The page then has a player at its top, and no drawer.
+    @Published private(set) var recording: RecordingPlayerViewModel.Recording?
+
     @Published private(set) var isDetailsTabEmpty: Bool = true
 
     @Published private(set) var contextColor = Color(Brand.shared.primary)
@@ -53,6 +56,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     let rubricsViewModel: RubricsViewModel
     let gradeViewModel: SpeedGraderSubmissionGradesViewModel
     let fileSharer: StudentFileSharer
+    let recordingPlayer = RecordingPlayerViewModel()
 
     var gradeSavingStatePublisher: CurrentValueSubject<GradeSavingState, Never> {
         gradeViewModel.gradeSavingState
@@ -117,8 +121,20 @@ class SpeedGraderPageViewModel: ObservableObject {
     private func observeShownPage(_ shownUserID: AnyPublisher<String, Never>) {
         shownUserID
             .filter { [submission] in $0 != submission.userID }
-            .sink { [weak self] _ in self?.fileSharer.cancel() }
+            .sink { [weak self] _ in self?.stop() }
             .store(in: &subscriptions)
+    }
+
+    /// The teacher leaves the page.
+    func stop() {
+        fileSharer.cancel()
+        recordingPlayer.stop()
+    }
+
+    /// With the number of the newest attempt, if there is a choice.
+    var selectedAttemptOfAll: String? {
+        guard attempts.count > 1, let newest = attempts.map(\.attempt).max() else { return nil }
+        return String(localized: "Attempt \(selectedAttemptNumber) of \(newest)", bundle: .teacher)
     }
 
     func didSelectAttempt(attemptNumber: Int) {
@@ -159,6 +175,8 @@ class SpeedGraderPageViewModel: ObservableObject {
     private func didSelectFile(_ file: File?) {
         self.selectedFile = file
         selectedFileName = file?.shownName ?? ""
+        recording = makeRecording(file)
+        if recording == nil { recordingPlayer.stop() }
         fileSharer.show(
             selectedAttempt,
             file: file,
@@ -169,6 +187,19 @@ class SpeedGraderPageViewModel: ObservableObject {
             selectedFileNumber = fileIndex + 1
         } else {
             selectedFileNumber = 0
+        }
+    }
+
+    private func makeRecording(_ file: File?) -> RecordingPlayerViewModel.Recording? {
+        switch selectedAttempt.type {
+        case .online_upload:
+            guard let file, file.isAudio, let id = file.id, let url = file.url else { return nil }
+            return .init(id: id, url: url)
+        case .media_recording:
+            guard let media = selectedAttempt.mediaComment, media.mediaType == .audio, let url = media.url else { return nil }
+            return .init(id: media.mediaID, url: url)
+        default:
+            return nil
         }
     }
 

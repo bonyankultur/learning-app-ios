@@ -25,6 +25,8 @@ struct SpeedGraderPageTabsView: View {
     enum ContainerType {
         case drawer
         case splitView
+        /// Below the player of a recording.
+        case fixed
     }
 
     @Environment(\.viewController) private var controller
@@ -32,6 +34,8 @@ struct SpeedGraderPageTabsView: View {
 
     private let containerType: ContainerType
     private let bottomInset: CGFloat
+    /// While the teacher writes on a small phone.
+    private let isPickerHidden: Bool
 
     @Binding private var selectedTab: SpeedGraderPageTab
     @AccessibilityFocusState private var a11yFocusedTab: SpeedGraderPageTab?
@@ -43,6 +47,7 @@ struct SpeedGraderPageTabsView: View {
     init(
         containerType: ContainerType,
         bottomInset: CGFloat,
+        isPickerHidden: Bool = false,
         selectedTab: Binding<SpeedGraderPageTab>,
         a11yFocusedTab: AccessibilityFocusState<SpeedGraderPageTab?>,
         drawerState: Binding<DrawerState>,
@@ -51,6 +56,7 @@ struct SpeedGraderPageTabsView: View {
     ) {
         self.containerType = containerType
         self.bottomInset = bottomInset
+        self.isPickerHidden = isPickerHidden
         self._selectedTab = selectedTab
         self._a11yFocusedTab = a11yFocusedTab
         self._drawerState = drawerState
@@ -69,11 +75,17 @@ struct SpeedGraderPageTabsView: View {
                 case .splitView:
                     tabPicker(shouldOpenDrawerIfNeeded: false)
                         .frame(height: splitViewHeaderHeight)
+                case .fixed:
+                    tabPicker(shouldOpenDrawerIfNeeded: false)
+                        .padding(.bottom, 12)
                 }
             }
+            .frame(height: isPickerHidden ? 0 : nil)
+            .clipped()
+            .accessibilityHidden(isPickerHidden)
             .padding(.horizontal, 16)
             .onChange(of: selectedTab) {
-                if drawerState.isClosed {
+                if containerType == .drawer, drawerState.isClosed {
                     snapDrawer(to: .mid)
                 }
                 controller.view.endEditing(true)
@@ -219,7 +231,7 @@ struct SpeedGraderPageTabsView: View {
         switch containerType {
         case .drawer:
             return (drawerState.isOpen && isTabSelected)
-        case .splitView:
+        case .splitView, .fixed:
             return isTabSelected
         }
     }

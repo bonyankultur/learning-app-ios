@@ -46,6 +46,10 @@ struct DrawerContainer<Content: View>: View {
         }
     }
 
+    /// Set if the content has a place of its own on the page. Then there is nothing to pull. It is the same view all the same, because a text
+    /// that is not sent yet would be lost with another one.
+    private let fixedHeight: CGFloat?
+
     @Binding private var state: DrawerState {
         didSet {
             if state.isClosed {
@@ -64,33 +68,37 @@ struct DrawerContainer<Content: View>: View {
         state: Binding<DrawerState>,
         minHeight: CGFloat,
         maxHeight: CGFloat,
+        fixedHeight: CGFloat? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.content = content()
         self.minHeight = minHeight
         self.maxHeight = maxHeight
+        self.fixedHeight = fixedHeight
         self._state = state
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 4) {
-                expandCollapseButton
+            if fixedHeight == nil {
+                HStack(spacing: 4) {
+                    expandCollapseButton
 
-                dragIndicator
-                    .frame(maxWidth: .infinity)
+                    dragIndicator
+                        .frame(maxWidth: .infinity)
 
-                openCloseButton
+                    openCloseButton
+                }
+                .paddingStyle(.horizontal, .standard)
+                .padding(.vertical, 8)
             }
-            .paddingStyle(.horizontal, .standard)
-            .padding(.vertical, 8)
 
             content
         }
-        .frame(maxHeight: max(minHeight, min(maxHeight, height + translation)))
+        .frame(maxHeight: fixedHeight ?? max(minHeight, min(maxHeight, height + translation)))
         .background(DrawerBackground()
             .fill(Color.backgroundLightest)
-            .shadow(color: Color.black.opacity(0.3), radius: 3, x: 0, y: 0)
+            .shadow(color: Color.black.opacity(fixedHeight == nil ? 0.3 : 0), radius: 3, x: 0, y: 0)
         )
     }
 
