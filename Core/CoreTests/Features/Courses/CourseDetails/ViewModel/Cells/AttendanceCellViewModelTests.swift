@@ -29,6 +29,24 @@ class AttendanceCellViewModelTests: CoreTestCase {
         let testee = AttendanceCellViewModel(tab: tab, course: course, attendanceToolID: "123", selectedCallback: {})
         testee.selected(environment: environment, viewController: WeakViewController(UIViewController()))
 
-        XCTAssertTrue(router.lastRoutedTo(URL(string: "/courses/1/attendance/123")!))
+        XCTAssertTrue(router.lastRoutedTo(URL(string: "/courses/1/attendance/123")!, withOptions: .detail))
+    }
+
+    func test_isOpen_shouldBeOnlyForTheAttendanceOfThisClass() {
+        let tab: Tab = databaseClient.insert()
+        tab.save(.make(), in: databaseClient, context: .course("1"))
+        let course = Course.save(.make(), in: databaseClient)
+        let testee = AttendanceCellViewModel(tab: tab, course: course, attendanceToolID: "123", selectedCallback: {})
+        let page = UIViewController()
+        let detail = UINavigationController(rootViewController: page)
+
+        XCTAssertEqual(testee.isOpen(in: nil), false)
+        XCTAssertEqual(testee.isOpen(in: detail), false)
+
+        page.openedAddress = URL(string: "/courses/2/attendance/123")
+        XCTAssertEqual(testee.isOpen(in: detail), false)
+
+        page.openedAddress = URL(string: "/courses/1/attendance/123")
+        XCTAssertEqual(testee.isOpen(in: detail), true)
     }
 }

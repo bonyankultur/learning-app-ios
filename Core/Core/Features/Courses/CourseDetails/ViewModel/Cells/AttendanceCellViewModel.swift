@@ -16,6 +16,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import UIKit
+
 class AttendanceCellViewModel: CourseDetailsCellViewModel {
     private let route: String
 
@@ -33,6 +35,13 @@ class AttendanceCellViewModel: CourseDetailsCellViewModel {
 
     public override func selected(environment: AppEnvironment, viewController: WeakViewController) {
         super.selected(environment: environment, viewController: viewController)
-        environment.router.route(to: route, from: viewController)
+        let split = viewController.value.splitViewController
+        if split?.isCollapsed == false, isOpen(in: split?.detailNavigationController) { return }
+        environment.router.route(to: route, from: viewController, options: .detail)
+    }
+
+    /// The page stands beside this row on an iPad. A new one would forget the day and the group that the teacher has chosen.
+    func isOpen(in detail: UINavigationController?) -> Bool {
+        detail?.topViewController?.openedAddress?.path == route
     }
 }
