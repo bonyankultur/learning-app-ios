@@ -67,7 +67,8 @@ public struct APICourse: Codable, Equatable {
     // let restrict_enrollments_to_course_dates: Bool?
     // let course_format: String?
     let access_restricted_by_date: Bool?
-    // let time_zone: TimeZone?
+    /// For example "Europe/Stockholm".
+    public let time_zone: String?
     // let blueprint: Bool?
     // let blueprint_restrictions: ?
     // let blueprint_restrictions_by_object_type: ?
@@ -168,6 +169,7 @@ extension APICourse {
         hide_final_grades: Bool? = false,
         homeroom_course: Bool? = false,
         access_restricted_by_date: Bool? = nil,
+        time_zone: String? = nil,
         banner_image_download_url: String? = nil,
         image_download_url: String? = nil,
         is_favorite: Bool? = nil,
@@ -203,6 +205,7 @@ extension APICourse {
             hide_final_grades: hide_final_grades,
             homeroom_course: homeroom_course,
             access_restricted_by_date: access_restricted_by_date,
+            time_zone: time_zone,
             banner_image_download_url: banner_image_download_url,
             image_download_url: image_download_url,
             is_favorite: is_favorite,
