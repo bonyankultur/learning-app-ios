@@ -59,6 +59,8 @@ struct AttendanceRowView: View {
             Color.borderMedium
                 .frame(height: 0.5)
                 .padding(.leading, 64)
+                // As far as the button below the list.
+                .padding(.trailing, 16)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
