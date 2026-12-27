@@ -39,7 +39,7 @@ struct ContextCardGradesView: View {
                 return grades.currentGrade ?? grades.enrollment?.convertedLetterGrade(gradingPeriodID: grades.gradingPeriodID,
                                                                                       gradingScheme: gradingScheme)
             } else {
-                return grades.currentGrade ?? "\(grades.currentScore ?? 0)%"
+                return grades.currentGrade ?? GradeFormatter.percent(grades.currentScore ?? 0)
             }
         }()
 
@@ -50,7 +50,7 @@ struct ContextCardGradesView: View {
                 unpostedGrade = grades.enrollment?.convertedLetterGrade(scorePercentage: unpostedScore,
                                                                         gradingScheme: gradingScheme)
             } else {
-                unpostedGrade = "\(unpostedScore)%"
+                unpostedGrade = GradeFormatter.percent(unpostedScore)
             }
         }
         if unpostedGrade == grade {
@@ -64,7 +64,7 @@ struct ContextCardGradesView: View {
                 overrideGrade = grades.enrollment?.convertedLetterGrade(scorePercentage: overrideScore,
                                                                         gradingScheme: gradingScheme)
             } else {
-                overrideGrade = "\(Int(overrideScore))%"
+                overrideGrade = GradeFormatter.percent(overrideScore)
             }
         }
 
@@ -79,27 +79,32 @@ struct ContextCardGradesView: View {
                     .font(.semibold14)
                     .foregroundColor(.textDark)
                 HStack {
-                    let subTitle = unpostedGrade != nil ? Text("Grade before posting", bundle: .core) : Text("Current Grade", bundle: .core)
-                    ContextCardBoxView(title: Text(grade), subTitle: subTitle, selectedColor: gradeSelected ? color : nil)
-                        .accessibility(label: Text("\(subTitle.key ?? "") \(grade)", bundle: .core))
+                    let title = unpostedGrade != nil
+                        ? String(localized: "Grade before posting", bundle: .core)
+                        : String(localized: "Current Grade", bundle: .core)
+                    box(title: title, grade: grade, selectedColor: gradeSelected ? color : nil)
                         .identifier("ContextCard.currentGradeLabel")
                     if let unpostedGrade = unpostedGrade {
-                        let subTitle = Text("Grade after posting", bundle: .core)
-                        ContextCardBoxView(title: Text(unpostedGrade), subTitle: subTitle, selectedColor: unpostedSelected ? color : nil)
-                            .accessibility(label: Text("\(subTitle.key ?? "") \(unpostedGrade)", bundle: .core))
+                        let title = String(localized: "Grade after posting", bundle: .core)
+                        box(title: title, grade: unpostedGrade, selectedColor: unpostedSelected ? color : nil)
                             .identifier("ContextCard.unpostedGradeLabel")
                     }
                     if let overrideGrade = overrideGrade {
-                        let subTitle = Text("Grade Override", bundle: .core)
-
-                        ContextCardBoxView(title: Text(overrideGrade), subTitle: subTitle, selectedColor: color)
-                            .accessibility(label: Text("\(subTitle.key ?? "") \(overrideGrade)", bundle: .core))
+                        box(title: String(localized: "Grade Override", bundle: .core), grade: overrideGrade, selectedColor: color)
                             .identifier("ContextCard.overrideGradeLabel")
                     }
                 }
             }.padding(.horizontal, 16).padding(.vertical, 8)
         }
     }
+
+    private func box(title: String, grade: String, selectedColor: Color?) -> some View {
+        ContextCardBoxView(title: Text(verbatim: grade), subTitle: Text(verbatim: title), selectedColor: selectedColor)
+            .accessibilityLabel(Text(verbatim: Self.accessibilityText(title: title, grade: grade)))
+    }
+
+    /// Both are in the language of the person already. A text with two places would only find its English key.
+    static func accessibilityText(title: String, grade: String) -> String { "\(title), \(grade)" }
 }
 
 #if DEBUG

@@ -67,6 +67,10 @@ class ContextCardTests: CoreTestCase {
         XCTAssertNotNil(tree?.find(id: "ContextCard.overrideGradeLabel"))
     }
 
+    func test_accessibilityText_shouldHaveTheTitleAndTheGrade() {
+        XCTAssertEqual(ContextCardGradesView.accessibilityText(title: "some title", grade: "82,61 %"), "some title, 82,61 %")
+    }
+
     func testSubmissions() {
         let controller = hostSwiftUIController(ContextCardView(model: ContextCardViewModel(courseID: "1", userID: "1", currentUserID: "0", env: environment)))
         let tree = controller.testTree

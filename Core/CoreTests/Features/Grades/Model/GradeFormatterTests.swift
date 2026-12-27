@@ -254,6 +254,41 @@ class GradeFormatterTests: CoreTestCase {
         XCTAssertEqual(formatter.a11yString(from: submission), "5 out of 10 (50%)")
     }
 
+    func test_percent_shouldBeWrittenAsInTheLanguageOfThePerson() {
+        let swedish = Locale(identifier: "sv_SE")
+        let english = Locale(identifier: "en_US")
+
+        // The space does not break the line.
+        XCTAssertEqual(GradeFormatter.percent(82.61, locale: swedish), "82,61\u{00a0}%")
+        XCTAssertEqual(GradeFormatter.percent(82.61, locale: english), "82.61%")
+        XCTAssertEqual(GradeFormatter.percent(80, locale: swedish), "80\u{00a0}%")
+        XCTAssertEqual(GradeFormatter.percent(99.999, locale: english), "100%")
+
+        XCTAssertEqual(GradeFormatter.percent(ofServer: "82.61%", locale: swedish), "82,61\u{00a0}%")
+        XCTAssertEqual(GradeFormatter.percent(ofServer: "A-", locale: swedish), "A-")
+        XCTAssertEqual(GradeFormatter.percent(ofServer: "", locale: swedish), "")
+    }
+
+    func test_percentNumber_shouldKeepAllDigitsForTheField() {
+        let swedish = Locale(identifier: "sv_SE")
+
+        XCTAssertEqual(GradeFormatter.percentNumber(ofServer: "82.345678%", locale: swedish), "82,345678")
+        XCTAssertEqual(GradeFormatter.percentNumber(ofServer: "85%", locale: swedish), "85")
+        XCTAssertEqual(GradeFormatter.percentNumber(ofServer: "82.345678%", locale: Locale(identifier: "en_US")), "82.345678")
+        XCTAssertEqual(GradeFormatter.percentNumber(ofServer: "some.text", locale: swedish), "some.text")
+    }
+
+    func test_percent_whenTheServerHasDecimals_shouldShowThemInTheGrade() {
+        formatter.gradingType = .percent
+        submission.grade = "82.61%"
+        submission.score = 8.261
+        formatter.gradeStyle = .short
+        XCTAssertEqual(formatter.string(from: submission), GradeFormatter.percent(82.61))
+
+        formatter.gradeStyle = .medium
+        XCTAssertEqual(formatter.string(from: submission)?.hasSuffix("(\(GradeFormatter.percent(82.61)))"), true)
+    }
+
     func testPercentScoresHidden() {
         _ = Course.save(.make(grading_scheme: [
             [
