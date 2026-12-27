@@ -39,10 +39,57 @@ final class GradeSender {
         let name: String
     }
 
+    /// A place in the line that is taken before it is known what goes out. The matrix must sometimes read the server first, and a number that the
+    /// teacher types meanwhile is newer.
+    final class Turn {
+        private var work: (() -> Answer)?
+        private var onLost: (() -> Void)?
+        private var isReached = false
+        private var isGivenUp = false
+        private var isLost = false
+        private let answer = PassthroughSubject<Void, Error>()
+        private var subscription: AnyCancellable?
+
+        /// - parameter onLost: Another person has logged in, and it will never go out.
+        func use(_ work: @escaping () -> Answer, onLost: @escaping () -> Void) {
+            if isLost { return onLost() }
+            guard isReached else {
+                self.work = work
+                self.onLost = onLost
+                return
+            }
+            subscription = work().subscribe(answer)
+        }
+
+        /// The line goes on without it. Nothing happens if it is in use.
+        func giveUp() {
+            guard work == nil, subscription == nil else { return }
+            isGivenUp = true
+            if isReached { answer.send(completion: .finished) }
+        }
+
+        fileprivate func reach() -> Answer {
+            isReached = true
+            onLost = nil
+            if isGivenUp { return Just(()).setFailureType(to: Error.self).eraseToAnyPublisher() }
+            guard let work else { return answer.eraseToAnyPublisher() }
+            self.work = nil
+            return work()
+        }
+
+        fileprivate func lose() {
+            isLost = true
+            work = nil
+            let tell = onLost
+            onLost = nil
+            tell?()
+        }
+    }
+
     private struct Job {
-        /// Nil for a change of the status. It waits here too, because it can take away the result.
+        /// Nil for a change of the status or of the matrix. They wait here too, because they can change the result.
         let grade: Grade?
-        let setsResult: Bool
+        let saysError: Bool
         /// Those that were on the screen then. Weak, because a page can close before the answer.
         let askers: NSHashTable<AnyObject>
         let work: () -> Answer
@@ -130,7 +177,7 @@ final class GradeSender {
         waiting.removeAll { $0.grade != nil }
         unsavedGrade = grade
         state.send(.saving)
-        add(Job(grade: grade, setsResult: true, askers: shownPages(), work: { [save] in save(grade) }, done: { _ in }))
+        add(Job(grade: grade, saysError: true, askers: shownPages(), work: { [save] in save(grade) }, done: { _ in }))
     }
 
     func sendAgain() {
@@ -139,10 +186,10 @@ final class GradeSender {
     }
 
     /// For the menu of the status.
-    /// - parameter setsResult: True if the teacher must hear of an error also when the page is closed.
-    func run(setsResult: Bool, _ work: @escaping () -> Answer) -> Answer {
+    /// - parameter saysError: True if the teacher must hear of an error also when the page is closed.
+    func run(saysError: Bool, _ work: @escaping () -> Answer) -> Answer {
         Future<Void, Error> { [self] done in
-            add(Job(grade: nil, setsResult: setsResult, askers: shownPages(), work: work) {
+            add(Job(grade: nil, saysError: saysError, askers: shownPages(), work: work) {
                 switch $0 {
                 case .finished: done(.success(()))
                 case .failure(let error): done(.failure(error))
@@ -150,6 +197,15 @@ final class GradeSender {
             })
         }
         .eraseToAnyPublisher()
+    }
+
+    /// For the matrix. It says its errors itself. Each turn must be used or given up, or the line stands still.
+    func takeTurn() -> Turn {
+        let turn = Turn()
+        add(Job(grade: nil, saysError: false, askers: shownPages(), work: turn.reach) {
+            if case .failure = $0 { turn.lose() }
+        })
+        return turn
     }
 
     /// The teacher has made a newer choice that sets the result in another way.
@@ -232,14 +288,14 @@ final class GradeSender {
         lost.forEach { $0.done(.failure(error)) }
         if lost.contains(where: { $0.grade != nil }) {
             fail(error)
-        } else if let status = lost.last(where: \.setsResult) {
+        } else if let status = lost.last(where: \.saysError) {
             sayStatusError(error, of: status)
         }
     }
 
     /// The page that asked shows it itself. Another page of the same student knows nothing of it.
     private func sayStatusError(_ error: Error, of job: Job) {
-        guard job.grade == nil, job.setsResult, !job.askers.allObjects.contains(where: { pages.contains($0) }) else { return }
+        guard job.grade == nil, job.saysError, !job.askers.allObjects.contains(where: { pages.contains($0) }) else { return }
         sayOnOtherPage(error)
     }
 

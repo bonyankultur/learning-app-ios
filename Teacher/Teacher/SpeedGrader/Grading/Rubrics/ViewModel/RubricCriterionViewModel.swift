@@ -34,6 +34,8 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     /// True if the note was typed on an earlier visit. The saved one can be newer, so the page shows both.
     let hasEarlierNote: Bool
     @Published private(set) var stepTapCount = 0
+    /// Points that the teacher has typed or cleared in the field.
+    @Published private(set) var typedPointsCount = 0
     @Published var isShowingErrorAlert = false
     private(set) var errorAlertViewModel = ErrorAlertViewModel()
 
@@ -195,8 +197,10 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     /// An empty field takes the points away, and the note stays. Else the field would be empty while the server still has the points.
     func setPointsFromTextField(_ text: String, locale: Locale = .current) {
         if text.isEmpty {
+            typedPointsCount += 1
             interactor.clearRating(criterionId: criterionID)
         } else if let number = text.number(writtenIn: locale) {
+            typedPointsCount += 1
             updateCustomRating(number)
         } else {
             errorAlertViewModel = .invalidGrade(text)

@@ -53,8 +53,13 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     weak var page: AnyObject?
     /// For an error after the page has closed.
     var showOnOtherPage: (String) -> Void
+    /// Set if the matrix sets the result. Then a choice and a typed result must arrive in the order in which the teacher made them.
+    var line: GradeSender?
 
     // MARK: - Private Properties
+
+    /// The place in `line` of the choices that have not gone out. It is as old as the first of them.
+    private var turn: GradeSender.Turn?
 
     /// The choices of one teacher must not go out with the login of the next one.
     private let personID: String?
@@ -239,6 +244,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     /// A choice or a note of the teacher. What comes from the server goes to `assessmentsSubject` alone.
     private func change(to assessments: APIRubricAssessmentMap) {
+        turn = turn ?? line?.takeTurn()
         assessmentsSubject.send(assessments)
         // Only now, when all have heard of the choice. If an answer came during that, some would hear of the choice after the newer matrix of
         // the server, and the sum and the squares would be old.
@@ -276,6 +282,21 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             return
         }
 
+        guard let turn else { return upload(sent) }
+        // The next choice takes a turn of its own.
+        self.turn = nil
+        turn.use({ [self] in
+            Future<Void, Error> { [self] done in
+                // The line has to know only that it has ended.
+                upload(sent) { done(.success(())) }
+            }
+            .eraseToAnyPublisher()
+        }, onLost: { [self] in
+            end(error: NSError.internalError())
+        })
+    }
+
+    private func upload(_ sent: APIRubricAssessmentMap, didEnd: @escaping () -> Void = {}) {
         GradeSubmission(
             courseID: courseID,
             assignmentID: assignmentID,
@@ -288,7 +309,13 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
                 notesDidArrive(sent)
             }
             handleUploadFinished(response: response, error: error)
+            didEnd()
         } }
+    }
+
+    private func giveUpTurn() {
+        turn?.giveUp()
+        turn = nil
     }
 
     /// Gets the matrix of the student again, and sends the choices that wait.
@@ -351,12 +378,14 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     private func didFinish() {
+        giveUpTurn()
         if isKept { env.root.keptForPerson[keptName] = nil }
         isSaving.send(false)
     }
 
     /// The person has changed. What waits never goes out, or it could cross with the choices of a new page if the same person is back.
     private func end(error: Error?) {
+        giveUpTurn()
         let isLost = error != nil || assessmentsChangedDuringUpload
         assessmentsChangedDuringUpload = false
         isSaving.send(false)

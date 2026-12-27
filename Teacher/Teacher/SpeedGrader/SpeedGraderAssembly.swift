@@ -97,6 +97,9 @@ enum SpeedGraderAssembly {
             sayOnOtherPage: { [line = submission.gradeNotSavedLine(assignment: assignment)] in sayGradeNotSaved(line, $0) }
         )
 
+        // Also for a sender of the matrix that an earlier page has left. While it has a place in a line, the line is kept too, so it is this one.
+        rubricGradingInteractor.line = assignment.useRubricForGrading ? gradeSender : nil
+
         return SpeedGraderPageViewModel(
             assignment: assignment,
             latestSubmission: submission,
