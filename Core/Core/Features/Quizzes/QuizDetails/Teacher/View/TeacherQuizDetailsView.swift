@@ -36,6 +36,7 @@ public struct TeacherQuizDetailsView<ViewModel: TeacherQuizDetailsViewModel>: Vi
                 [
                     UIBarButtonItemWithCompletion(
                         title: String(localized: "Edit", bundle: .core),
+                        image: .editLine,
                         actionHandler: {
                             viewModel.editTapped(router: env.router, viewController: controller)
                         }

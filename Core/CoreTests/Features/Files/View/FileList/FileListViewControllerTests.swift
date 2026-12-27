@@ -150,6 +150,7 @@ class FileListViewControllerTests: CoreTestCase {
         }
 
         XCTAssertEqual(controller.navigationItem.rightBarButtonItems?.contains(controller.editButton), true)
+        XCTAssertEqual(controller.editButton.accessibilityLabel, "Edit")
         _ = controller.editButton.target?.perform(controller.editButton.action)
         XCTAssert(router.lastRoutedTo("/folders/2/edit", withOptions: .modal(isDismissable: false, embedInNav: true)))
 

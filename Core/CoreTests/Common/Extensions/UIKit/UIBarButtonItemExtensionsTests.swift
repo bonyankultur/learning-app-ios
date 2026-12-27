@@ -39,4 +39,15 @@ class UIBarButtonItemExtensionsTests: XCTestCase {
 
         XCTAssertEqual(actionCallsCount, 1)
     }
+
+    func test_edit_shouldBeAPenWithTheWordForAScreenReader() {
+        let target = NSObject()
+        let testee = UIBarButtonItem.edit(target: target, action: #selector(NSObject.copy))
+
+        XCTAssertEqual(testee.image, .editLine)
+        XCTAssertEqual(testee.largeContentSizeImage, .editLine)
+        XCTAssertEqual(testee.title, "Edit")
+        XCTAssertEqual(testee.accessibilityLabel, "Edit")
+        XCTAssertEqual(testee.target === target, true)
+    }
 }

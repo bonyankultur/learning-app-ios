@@ -27,6 +27,19 @@ public extension UIBarButtonItem {
         appearance.setTitleTextAttributes(attributes, for: .disabled)
     }
 
+    /// A pen, for the one thing that the page shows. A screen reader says the word, and so does a long press while the texts are very large.
+    static func edit(target: AnyObject, action: Selector) -> UIBarButtonItem {
+        let item = UIBarButtonItem(title: String(localized: "Edit", bundle: .core), image: .editLine, target: target, action: action)
+        item.nameIcon()
+        return item
+    }
+
+    /// A bar shows only the image of an item that has both.
+    internal func nameIcon() {
+        accessibilityLabel = title
+        largeContentSizeImage = image
+    }
+
     static func back(actionHandler: @escaping () -> Void) -> UIBarButtonItem {
         if #available(iOS 26, *) {
             let backImage = UIImage(systemName: "chevron.backward")
