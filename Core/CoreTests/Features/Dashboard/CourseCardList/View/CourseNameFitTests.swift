@@ -55,6 +55,22 @@ final class CourseNameFitTests: XCTestCase {
         XCTAssertEqual(testee.width, 100)
     }
 
+    // MARK: - Width of the pictures
+
+    func test_pictureWidth() {
+        // WHEN three courses are on the card of the smallest phone
+        let width = CourseTile.pictureWidth(courseCount: 3, cardWidth: 343)
+        // THEN all of them and the margins fit
+        XCTAssertEqual(width, 98)
+        XCTAssertLessThanOrEqual(3 * width + 2 * CourseTile.spacing + 2 * CourseTile.margin, 343)
+
+        // WHEN there is room, or the row scrolls in any case
+        for (count, cardWidth) in [(3, 398), (2, 343), (4, 343), (0, 343)] as [(Int, CGFloat)] {
+            // THEN
+            XCTAssertEqual(CourseTile.pictureWidth(courseCount: count, cardWidth: cardWidth), 108, "\(count)")
+        }
+    }
+
     // MARK: - Private helpers
 
     private let font = UIFont.systemFont(ofSize: 40)

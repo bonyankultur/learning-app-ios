@@ -76,19 +76,19 @@ struct HomeroomCardView: View {
 
     private var courseList: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: CourseTile.spacing) {
                 ForEach(courses, id: \.id) { course in
                     Button {
                         open(course)
                     } label: {
-                        CourseTile(card: course)
+                        CourseTile(card: course, pictureWidth: CourseTile.pictureWidth(courseCount: courses.count, cardWidth: width))
                     }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
                     .identifier("Dashboard.HomeroomCard.courseButton")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, CourseTile.margin)
         }
         .padding(.bottom, 16)
     }
@@ -98,13 +98,24 @@ struct HomeroomCardView: View {
     }
 }
 
-private struct CourseTile: View {
+struct CourseTile: View {
+
+    static let spacing: CGFloat = 8
+    static let margin: CGFloat = 16
 
     @ObservedObject var card: DashboardCard
+    let pictureWidth: CGFloat
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let pictureWidth: CGFloat = 108
+    /// Three courses fit into the card of a small phone. Else the last picture is cut so little that it looks like a fault, and not like a
+    /// row that goes on. With more courses the row scrolls in any case.
+    static func pictureWidth(courseCount: Int, cardWidth: CGFloat) -> CGFloat {
+        let full: CGFloat = 108
+        guard (1...3).contains(courseCount) else { return full }
+        let count = CGFloat(courseCount)
+        return min(full, ((cardWidth - 2 * margin - (count - 1) * spacing) / count).rounded(.down))
+    }
 
     var body: some View {
         let font = UIFont.scaledNamedFont(.regular14)
