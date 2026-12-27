@@ -1241,8 +1241,8 @@ class RubricGradingInteractorTests: TeacherTestCase {
         // WHEN
         server.refusedMatrixCount = 1
         interactor.line?.forgetGrade()
-        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
         XCTAssertEqual(interactor.line?.state.value, .idle)
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
         drainMainQueue(thoroughness: 40)
         // THEN
         XCTAssertEqual(interactor.line?.state.value, .failure)
@@ -1265,6 +1265,36 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(server.result.score, 9)
         XCTAssertEqual(interactor.line?.state.value, .idle)
         XCTAssertEqual(interactor.line?.unsavedGrade, nil)
+    }
+
+    func test_step_whenItChangesNothing_shouldStillCountAsAChoice() {
+        let server = useServer(.init(grade: "7", score: 7))
+
+        interactor.selectRating(criterionId: "criterion_1", points: 5, ratingId: "")
+        drainMainQueue(thoroughness: 40)
+
+        XCTAssertEqual(server.log, ["matrix"])
+        XCTAssertEqual(server.result.score, 5)
+    }
+
+    /// The points are taken away, that is refused, and a note takes it along. The matrix of the server has no points either.
+    func test_note_whenARefusedChoiceLeavesNoTraceInTheMatrix_shouldStillLetItSetTheResult() {
+        interactor.page = self
+        let server = useServer(.init(grade: "7", score: 7))
+        server.matrix = [:]
+        interactor.readInBackground()
+        drainMainQueue(thoroughness: 40)
+        server.refusedMatrixCount = 1
+        server.saves?.suspend()
+
+        interactor.clearRating(criterionId: "criterion_1")
+        interactor.updateComment(criterionId: "criterion_2", comment: "new note")
+        server.saves?.resume()
+        drainMainQueue(thoroughness: 60)
+
+        XCTAssertEqual(server.log.suffix(1), ["matrix"])
+        XCTAssertEqual(server.result.score, 0)
+        XCTAssertEqual(interactor.line?.hasUnsentWork, false)
     }
 
     /// A step, then a result, then a note. The step is refused, and the note takes it along.
@@ -1488,6 +1518,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
         var refusedMatrixCount = 0
         var didGetMatrix: () -> Void = {}
         var reads: APIMock?
+        var saves: APIMock?
 
         func suspendReads() { reads?.suspend() }
         func resumeReads() { reads?.resume() }
@@ -1556,7 +1587,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
             return server.failsForReads ? (nil, nil, NSError.internalError()) : (makeAnswer(), nil, nil)
         }
         let save = GradeSubmission(courseID: testData.courseId, assignmentID: testData.assignmentId, userID: testData.userId)
-        api.mock(withData: save.request) { request in
+        server.saves = api.mock(withData: save.request) { request in
             let isSaved = server.take(request.httpBody.flatMap { try? APIJSONDecoder().decode(PutSubmissionGradeRequest.Body.self, from: $0) })
             return isSaved ? (try? APIJSONEncoder().encode(makeAnswer()), nil, nil) : (nil, nil, NSError.internalError())
         }

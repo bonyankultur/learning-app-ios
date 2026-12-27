@@ -212,7 +212,12 @@ final class GradeSender {
     /// - parameter step: The newest one in that matrix. The result is as old, so a newer step takes its place.
     func resultIsLost(_ grade: Grade, step: ChoiceNumber, _ error: Error) {
         // A newer one that waits sets it anyway. And one that the teacher has typed and that was not saved is worth more.
-        guard kept == nil, !waiting.contains(where: { $0.grade != nil || $0.saysError }) else { return }
+        guard !waiting.contains(where: { $0.grade != nil || $0.saysError }) else { return }
+        guard kept == nil else {
+            // The mark stands on the page already. But the page can be closed, and the line about it was before this error.
+            if state.value == .failure { sayIfNoPageIsShown(error) }
+            return
+        }
         kept = (grade, step)
         replacedBy = nil
         fail(error)
@@ -247,8 +252,13 @@ final class GradeSender {
     /// - returns: True if the result whose place this choice had is offered again.
     @discardableResult
     func choiceDidFail(_ number: ChoiceNumber, _ error: Error) -> Bool {
-        guard kept != nil, let replacedBy, replacedBy <= number else { return false }
+        guard let kept, let replacedBy, replacedBy <= number else { return false }
         self.replacedBy = nil
+        // The result is still on its way, and it says itself how that ends.
+        if running?.number == kept.number {
+            state.send(.saving)
+            return false
+        }
         fail(error)
         return true
     }
@@ -359,7 +369,8 @@ final class GradeSender {
         if case .failure(let error) = completion {
             fail(error)
         } else {
-            state.send(.saved)
+            // An older one can arrive after a newer one has come to nothing. The newer one is still missing then.
+            state.send(unsavedGrade == nil ? .saved : .failure)
         }
     }
 

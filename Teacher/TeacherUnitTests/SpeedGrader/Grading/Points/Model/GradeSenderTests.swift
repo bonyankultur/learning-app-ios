@@ -310,6 +310,17 @@ final class GradeSenderTests: TeacherTestCase {
         XCTAssertEqual(testee.unsavedGrade, testData.seven)
     }
 
+    func test_resultIsLost_whenATypedOneWasNotSavedAndThePageIsGone_shouldBeSaid() {
+        refuse(testData.seven)
+        testee.didLeave(page)
+        XCTAssertEqual(errorCount, 1)
+
+        testee.resultIsLost(testData.five, step: testee.takeNumber(), NSError.internalError())
+
+        XCTAssertEqual(errorCount, 2)
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+    }
+
     // MARK: - Order of the choices
 
     func test_choiceDidArrive_shouldForgetOnlyAnOlderResult() {
@@ -376,6 +387,36 @@ final class GradeSenderTests: TeacherTestCase {
 
         XCTAssertEqual(testee.unsavedGrade, nil)
         XCTAssertEqual(testee.state.value, .saved)
+    }
+
+    func test_choiceDidFail_whileTheResultIsStillOnItsWay_shouldWaitForItsAnswer() {
+        testee.send(testData.seven)
+        let step = testee.forgetGrade()
+
+        // WHEN
+        testee.choiceDidFail(step, NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .saving)
+
+        // WHEN
+        answer(.failure(NSError.internalError()))
+        // THEN
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+    }
+
+    func test_send_whenAnOlderResultArrivesAfterANewerOneHasComeToNothing_shouldKeepTheOffer() {
+        testee.send(testData.five)
+        testee.send(testData.seven)
+        // The step takes the place of 7, which has not gone out, and comes to nothing.
+        testee.choiceDidFail(testee.forgetGrade(), NSError.internalError())
+        XCTAssertEqual(testee.state.value, .failure)
+
+        answer()
+
+        XCTAssertEqual(sent, ["5"])
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
     }
 
     func test_run_excusedAfterARefusedResult_shouldGiveItBackOnlyIfItIsRefusedToo() {

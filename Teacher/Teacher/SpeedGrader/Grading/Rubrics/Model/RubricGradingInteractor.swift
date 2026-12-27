@@ -155,7 +155,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         var assessments = assessmentsSubject.value
         let assessmentForCriterion = assessments[criterionId]
         assessments[criterionId] = APIRubricAssessment(comments: assessmentForCriterion?.comments)
-        change(to: assessments)
+        change(to: assessments, isStep: true)
     }
 
     /// Selects the given rating on the criterion while keeping the previously added comment.
@@ -171,7 +171,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             points: points,
             rating_id: ratingId
         )
-        change(to: assessments)
+        change(to: assessments, isStep: true)
     }
 
     func hasAssessmentUserComment(criterionId: String) -> Bool {
@@ -275,9 +275,9 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     /// A choice or a note of the teacher. What comes from the server goes to `assessmentsSubject` alone.
-    private func change(to assessments: APIRubricAssessmentMap) {
-        let isChoice = assessments.contains { !Self.isSameRating($0.value, assessmentsSubject.value[$0.key]) }
-        if isChoice {
+    /// - parameter isStep: True for steps and points, also if they are the same as before: the page has told the sender of the result of the tap.
+    private func change(to assessments: APIRubricAssessmentMap, isStep: Bool = false) {
+        if isStep {
             hasNewChoice = true
             step = line?.takeNumber() ?? 0
             giveUpTurn()
@@ -306,6 +306,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     private func uploadRubricAssessments() {
         let sent = assessmentsSubject.value
         if sent.isEmpty || !isSamePerson {
+            // The step has come to nothing, for example because it was taken back at once. So the result from before it counts again.
+            if hasNewChoice { line?.choiceDidFail(step, NSError.internalError()) }
             didFinish()
             // A typed number can come at the moment when another person logs in.
             if !isSamePerson { showOnOtherPage(NamelessLine.matrix) }
@@ -428,6 +430,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
                 if result == nil { line?.choiceDidArrive(step) }
             } else if result == nil {
                 refused = (sent, step)
+                // If something waits, the choice goes along with that, and it is still a choice.
+                hasNewChoice = true
             }
             let finish = { [self] in
                 handleUploadFinished(response: response, error: error)
