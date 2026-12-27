@@ -239,10 +239,12 @@ struct SpeedGraderSubmissionGradesView: View {
             pointsPossibleAccessibilityText: gradeState.pointsPossibleAccessibilityText,
             isExcused: gradeState.isExcused,
             text: Binding(
-                get: { textValue },
+                get: { textValue.withoutThousandsSeparators() },
                 set: { gradeViewModel.setGradeFromTextField($0, inputType: inputType) }
             ),
-            isSaving: .init(isGradeSaving)
+            isSaving: .init(isGradeSaving),
+            otherChoiceCount: gradeViewModel.otherChoiceCount,
+            onEndWithoutChange: { gradeViewModel.sendTextAgainIfNotSaved($0, inputType: inputType) }
         )
     }
 

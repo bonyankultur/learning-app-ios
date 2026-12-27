@@ -37,6 +37,8 @@ protocol RubricGradingInteractor: AnyObject {
     func savedNote(criterionId: String) -> String?
     /// Someone can have changed or removed the matrix since the list of students was loaded.
     func readInBackground()
+    /// Sends what a failed save has left on the page. Does nothing if the server has it all, or if it is on its way.
+    func sendAgainIfNotSaved()
 }
 
 class RubricGradingInteractorLive: RubricGradingInteractor {
@@ -170,7 +172,25 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         change(to: assessments)
     }
 
+    func sendAgainIfNotSaved() {
+        let isNotSaved = assessmentsSubject.value.contains { criterionID, mine in
+            let known = knownAssessments[criterionID]
+            return !Self.isSameRating(mine, known) || !Self.isSameNote(mine, known)
+        }
+        guard isNotSaved, !isSaving.value else { return }
+        change(to: assessmentsSubject.value)
+    }
+
     // MARK: - Private Methods
+
+    private static func isSameRating(_ mine: APIRubricAssessment, _ other: APIRubricAssessment?) -> Bool {
+        mine.points == other?.points && mine.rating_id?.nilIfEmpty == other?.rating_id?.nilIfEmpty
+    }
+
+    /// An empty text and none are the same, or a note alone would take away the points of the server.
+    private static func isSameNote(_ mine: APIRubricAssessment, _ other: APIRubricAssessment?) -> Bool {
+        mine.comments?.nilIfEmpty == other?.comments?.nilIfEmpty
+    }
 
     /// The server gives a criterion that has only a note the id of its step with 0 points. Without points nothing is chosen, so that id goes.
     /// The server gives the points also if the matrix hides them.
@@ -312,9 +332,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         var merged = assessments
         for (criterionID, mine) in assessmentsSubject.value {
             let known = knownAssessments[criterionID]
-            // An empty text and none are the same, or a note alone would take away the points of the server.
-            let isMyRating = mine.points != known?.points || mine.rating_id?.nilIfEmpty != known?.rating_id?.nilIfEmpty
-            let isMyNote = mine.comments?.nilIfEmpty != known?.comments?.nilIfEmpty
+            let isMyRating = !Self.isSameRating(mine, known)
+            let isMyNote = !Self.isSameNote(mine, known)
             guard isMyRating || isMyNote else { continue }
             let server = assessments[criterionID]
             let rating = isMyRating ? mine : server
@@ -422,6 +441,7 @@ class RubricGradingInteractorPreview: RubricGradingInteractor {
     func updateComment(criterionId: String, comment: String?) {}
     func savedNote(criterionId: String) -> String? { nil }
     func readInBackground() {}
+    func sendAgainIfNotSaved() {}
 
     func with(_ block: (Self) -> Void) -> Self {
         block(self)

@@ -162,6 +162,8 @@ public class PagesViewController: UIViewController, UIScrollViewDelegate {
         @unknown default: onLeft = false
         }
         guard let page = getPage(onLeft: onLeft) else { return false }
+        // Before the page goes away, so that a field on it can still send its text.
+        view.endEditing(true)
         setCurrentPage(page)
         notifyUpdated()
         return true

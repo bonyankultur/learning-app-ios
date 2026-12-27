@@ -547,6 +547,50 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(uploads.bodies.last?["criterion_1"]?.comments, "newer note")
     }
 
+    func test_sendAgainIfNotSaved_shouldSendOnlyWhatTheServerDoesNotHave() {
+        interactor.page = self
+        mockServer(["criterion_2": .init(points: 4)])
+
+        // WHEN the server has it all
+        let first = mockUploads()
+        first.resume()
+        interactor.sendAgainIfNotSaved()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(first.bodies.count, 0)
+
+        // WHEN a save has failed, and the page still shows the choice
+        mockUploads(error: NSError.internalError()).resume()
+        choose(1)
+        drainMainQueue()
+        XCTAssertEqual(interactor.isSaving.value, false)
+        let second = mockUploads()
+        second.resume()
+        interactor.sendAgainIfNotSaved()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(second.bodies.count, 1)
+        XCTAssertEqual(second.bodies.last?["criterion_1"]?.points, 1)
+        XCTAssertEqual(second.bodies.last?["criterion_2"]?.points, 4)
+
+        // WHEN it is saved now
+        interactor.sendAgainIfNotSaved()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(second.bodies.count, 1)
+    }
+
+    func test_sendAgainIfNotSaved_whileAChoiceIsOnItsWay_shouldNotSendItTwice() {
+        let uploads = mockUploads()
+        choose(1)
+
+        interactor.sendAgainIfNotSaved()
+        uploads.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.count, 1)
+    }
+
     /// In the app each answer comes later, and never during the tap.
     func test_matrixOfTheServer_whenTheAnswersComeLater_shouldBeOnThePage() {
         let server = mockServer(["criterion_1": .init(points: 1), "criterion_2": .init(points: 4)], attempt: 42)

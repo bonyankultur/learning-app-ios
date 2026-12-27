@@ -61,6 +61,8 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     let shouldShowSelector: Bool
     @Published var sliderValue: Double = 0
     @Published var isNoGradeButtonDisabled: Bool = false
+    /// Outside the field for the points.
+    @Published private(set) var otherChoiceCount = 0
     let selectGradeOption = CurrentValueSubject<OptionItem?, Never>(nil)
     let didSelectGradeOption = PassthroughSubject<OptionItem?, Never>()
 
@@ -121,40 +123,44 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     // MARK: - User Actions
 
     func removeGrade() {
+        otherChoiceCount += 1
         saveGrade(grade: "")
     }
 
     func excuseStudent() {
+        otherChoiceCount += 1
         saveGrade(excused: true)
     }
 
     func setGradeFromTextField(_ text: String, inputType: GradeInputTextFieldCell.InputType, locale: Locale = .current) {
-        if text.isEmpty {
-            removeGrade()
-            return
+        if let grade = Self.grade(ofText: text, inputType: inputType, locale: locale) {
+            saveGrade(grade: grade)
+        } else {
+            errorAlertViewModel = .invalidGrade(text)
+            isShowingErrorAlert = true
         }
+    }
 
-        guard let value = text.number(writtenIn: locale) else {
-            showInvalidGradeError(grade: text)
-            return
-        }
-
-        switch inputType {
-        case .points: setPointsGrade(value)
-        case .percentage: setPercentGrade(value)
-        }
+    /// The teacher has typed the same text again after it was not saved, or has only been in the field. The server still does not have it.
+    func sendTextAgainIfNotSaved(_ text: String, inputType: GradeInputTextFieldCell.InputType, locale: Locale = .current) {
+        guard gradeSavingState.value == .failure, let retryParams, let grade = retryParams.grade,
+              grade == Self.grade(ofText: text, inputType: inputType, locale: locale)
+        else { return }
+        saveGrade(retryParams)
     }
 
     func setPointsGrade(_ points: Double) {
-        saveGrade(grade: String(points))
+        otherChoiceCount += 1
+        saveGrade(grade: Self.grade(ofPoints: points))
     }
 
     func setPercentGrade(_ percent: Double) {
-        let percentValue = "\(percent)%"
-        saveGrade(grade: percentValue)
+        otherChoiceCount += 1
+        saveGrade(grade: Self.grade(ofPercent: percent))
     }
 
     func setGradeOption(_ item: OptionItem) {
+        otherChoiceCount += 1
         saveGrade(grade: item.id)
     }
 
@@ -169,6 +175,19 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     }
 
     // MARK: - Private Methods
+
+    /// As the server wants it. An empty text removes the result. Nil if the text is no number.
+    private static func grade(ofText text: String, inputType: GradeInputTextFieldCell.InputType, locale: Locale) -> String? {
+        if text.isEmpty { return "" }
+        guard let value = text.number(writtenIn: locale) else { return nil }
+        return switch inputType {
+        case .points: grade(ofPoints: value)
+        case .percentage: grade(ofPercent: value)
+        }
+    }
+
+    private static func grade(ofPoints points: Double) -> String { String(points) }
+    private static func grade(ofPercent percent: Double) -> String { "\(percent)%" }
 
     private func observeGradeStateChanges() {
         gradeInteractor.gradeState
@@ -245,14 +264,6 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
                 .delay(for: 3, scheduler: mainScheduler)
                 .sink { [weak self] in self?.gradeSavingState.send($0) }
         }
-    }
-
-    private func showInvalidGradeError(grade: String) {
-        errorAlertViewModel = .init(
-            title: String(localized: "Invalid Grade", bundle: .teacher),
-            message: String(localized: "\"\(grade)\" is not a valid grade.", bundle: .teacher)
-        )
-        isShowingErrorAlert = true
     }
 }
 

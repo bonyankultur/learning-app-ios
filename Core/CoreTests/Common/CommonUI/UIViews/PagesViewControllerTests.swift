@@ -118,6 +118,20 @@ class PagesViewControllerTests: CoreTestCase {
         XCTAssertFalse(controller.accessibilityScroll(.left))
     }
 
+    func test_accessibilityScroll_shouldFirstCloseTheFieldOnThePage() {
+        let field = UITextField()
+        window.rootViewController = controller
+        controller.view.layoutIfNeeded()
+        controller.currentPage.view.addSubview(field)
+        XCTAssertEqual(field.becomeFirstResponder(), true)
+        var wasOnThePage: Bool?
+        field.addAction(UIAction { [controller] _ in wasOnThePage = field.isDescendant(of: controller.view) }, for: .editingDidEnd)
+
+        XCTAssertEqual(controller.accessibilityScroll(.left), true)
+
+        XCTAssertEqual(wasOnThePage, true)
+    }
+
     func testSetCurrentPage() {
         controller.view.frame = UIScreen.main.bounds
         controller.view.layoutIfNeeded()

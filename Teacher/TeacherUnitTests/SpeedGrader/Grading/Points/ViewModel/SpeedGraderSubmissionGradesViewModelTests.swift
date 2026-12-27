@@ -140,6 +140,42 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(gradeInteractorMock.lastExcused, nil)
     }
 
+    func test_sendTextAgainIfNotSaved_shouldSendOnlyTheTextThatFailed() {
+        // WHEN nothing has failed
+        viewModel.sendTextAgainIfNotSaved("5", inputType: .points)
+        // THEN
+        XCTAssertEqual(gradeInteractorMock.saveGradeCalled, false)
+
+        // WHEN
+        viewModel.setGradeFromTextField("5", inputType: .points)
+        gradeInteractorMock.saveGradeSubject.send(completion: .failure(NSError.internalError()))
+        gradeInteractorMock.reset()
+        viewModel.sendTextAgainIfNotSaved("7", inputType: .points)
+        // THEN
+        XCTAssertEqual(gradeInteractorMock.saveGradeCalled, false)
+
+        // WHEN
+        viewModel.sendTextAgainIfNotSaved("5", inputType: .points)
+        // THEN
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "5.0")
+        XCTAssertEqual(viewModel.gradeSavingState.value, .saving)
+    }
+
+    func test_otherChoiceCount_shouldNotCountTheFieldItself() {
+        // WHEN
+        viewModel.setGradeFromTextField("5", inputType: .points)
+        viewModel.setGradeFromTextField("", inputType: .points)
+        // THEN
+        XCTAssertEqual(viewModel.otherChoiceCount, 0)
+
+        // WHEN
+        viewModel.removeGrade()
+        viewModel.excuseStudent()
+        viewModel.setPointsGrade(7)
+        // THEN
+        XCTAssertEqual(viewModel.otherChoiceCount, 3)
+    }
+
     func test_setPointsGrade_callsSaveGradeWithPointsAsString() {
         viewModel.setPointsGrade(87.5)
 

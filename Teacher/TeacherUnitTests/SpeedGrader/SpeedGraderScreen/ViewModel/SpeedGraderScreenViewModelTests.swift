@@ -164,6 +164,21 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
         wait(for: [router.dismissExpectation])
         XCTAssertEqual(router.dismissed, controller)
     }
+
+    func test_didTapDoneButton_shouldFirstCloseTheField() {
+        let controller = UIViewController()
+        let field = UITextField()
+        controller.view.addSubview(field)
+        window.rootViewController = controller
+        XCTAssertEqual(field.becomeFirstResponder(), true)
+        var wasDismissed: Bool?
+        field.addAction(UIAction { [router] _ in wasDismissed = router.dismissed != nil }, for: .editingDidEnd)
+
+        testee.didTapDoneButton.send(WeakViewController(controller))
+
+        XCTAssertEqual(wasDismissed, false)
+        XCTAssertEqual(router.dismissed, controller)
+    }
 }
 
 class SpeedGraderInteractorMock: SpeedGraderInteractor {
