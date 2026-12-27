@@ -243,7 +243,7 @@ struct SpeedGraderSubmissionGradesView: View {
                 set: { gradeViewModel.setGradeFromTextField($0, inputType: inputType) }
             ),
             isSaving: .init(isGradeSaving),
-            otherChoiceCount: gradeViewModel.otherChoiceCount,
+            otherChoiceCount: { gradeViewModel.otherChoiceCount },
             onEndWithoutChange: { gradeViewModel.sendTextAgainIfNotSaved($0, inputType: inputType) }
         )
     }

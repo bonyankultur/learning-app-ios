@@ -419,6 +419,22 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(uploads.bodies.count, 1)
     }
 
+    func test_choice_whenAnotherPersonHasLoggedIn_shouldNotGoOutAndNameNobody() {
+        submission.user = User.save(.make(name: "Firstname Lastname"), in: databaseClient)
+        interactor = RubricGradingInteractorLive(assignment: assignment, submission: submission, env: environment)
+        let uploads = mockUploads()
+        uploads.resume()
+        var lines: [String] = []
+        interactor.showOnOtherPage = { lines.append($0) }
+
+        environment.currentSession = .make(userID: "some other id")
+        choose(1)
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.count, 0)
+        XCTAssertEqual(lines, ["The rubric for a student was not saved."])
+    }
+
     func test_choices_whenThePersonComesBackBeforeTheAnswer_shouldNotGoOut() {
         let uploads = mockUploads()
         let session = environment.currentSession

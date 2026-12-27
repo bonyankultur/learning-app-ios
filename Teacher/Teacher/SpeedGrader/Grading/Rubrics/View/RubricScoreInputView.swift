@@ -41,7 +41,7 @@ struct RubricScoreInputView: View {
             isExcused: false,
             text: textBinding,
             isSaving: viewModel.isSaving,
-            otherChoiceCount: viewModel.stepTapCount,
+            otherChoiceCount: { viewModel.stepTapCount },
             onEndWithoutChange: { _ in viewModel.sendAgainIfNotSaved() }
         )
         .errorAlert(isPresented: $viewModel.isShowingErrorAlert, presenting: viewModel.errorAlertViewModel)

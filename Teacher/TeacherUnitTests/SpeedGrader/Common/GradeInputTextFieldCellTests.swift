@@ -55,7 +55,7 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
                 suffix: nil,
                 text: Binding(get: { model.savedText }, set: { model.sent.append($0) }),
                 isSaving: .init(false),
-                otherChoiceCount: model.otherChoiceCount,
+                otherChoiceCount: { model.otherChoiceCount },
                 onEndWithoutChange: { model.endedWithoutChange.append($0) }
             )
         }
@@ -139,6 +139,32 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
         XCTAssertNil(findField(in: page.view))
         XCTAssertEqual(model.sent, ["5"])
         XCTAssertLessThan(seconds, 1)
+    }
+
+    func test_field_whenItGoesAwayWithAnotherChoice_shouldNotSendTheTypedText() {
+        enter()
+        type("0.7")
+
+        // WHEN the teacher taps a step, and the criterion becomes one row
+        model.otherChoiceCount += 1
+        model.isFieldShown = false
+        drainMainQueue()
+
+        // THEN
+        XCTAssertNil(findField(in: page.view))
+        XCTAssertEqual(model.sent, [])
+    }
+
+    func test_field_whenANumberIsTypedAfterAnotherChoice_shouldSendIt() {
+        enter()
+        type("5")
+        model.otherChoiceCount += 1
+        drainMainQueue()
+
+        type("7")
+        leave()
+
+        XCTAssertEqual(model.sent, ["7"])
     }
 
     func test_field_whenTheLayoutChanges_shouldSendTheTypedTextOnceAndNotStandStill() {
