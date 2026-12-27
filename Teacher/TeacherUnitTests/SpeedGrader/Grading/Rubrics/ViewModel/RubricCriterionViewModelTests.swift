@@ -61,6 +61,51 @@ class RubricCriterionViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.ratingViewModels.last?.ratingPointsLowerBound, 5)
     }
 
+    // MARK: - Two steps
+
+    func test_hasTwoShortSteps() {
+        // WHEN the steps are 0 and 1
+        XCTAssertEqual(makeViewModel(points: [0, 1]).hasTwoShortSteps, true)
+
+        // WHEN there are more, or longer numbers
+        XCTAssertEqual(makeViewModel(points: [0, 1, 2]).hasTwoShortSteps, false)
+        XCTAssertEqual(makeViewModel(points: [0, 0.5]).hasTwoShortSteps, false)
+
+        // WHEN the matrix has no points, or no steps to choose
+        XCTAssertEqual(makeViewModel(points: [0, 1], hideRubricPoints: true).hasTwoShortSteps, false)
+        XCTAssertEqual(makeViewModel(points: [0, 1], isFreeFormCommentsEnabled: true).hasTwoShortSteps, false)
+    }
+
+    func test_hasPointsOfAStep_whenTheTeacherHasWrittenOtherPoints_shouldBeFalse() {
+        viewModel = makeViewModel(points: [0, 1])
+        XCTAssertEqual(viewModel.hasPointsOfAStep, true)
+
+        interactor.assessmentsSubject.send(["criterion1": .init(points: 1)])
+        XCTAssertEqual(viewModel.hasPointsOfAStep, true)
+
+        interactor.assessmentsSubject.send(["criterion1": .init(points: 0.5)])
+        XCTAssertEqual(viewModel.hasPointsOfAStep, false)
+    }
+
+    private func makeViewModel(
+        points: [Double],
+        hideRubricPoints: Bool = false,
+        isFreeFormCommentsEnabled: Bool = false
+    ) -> RubricCriterionViewModel {
+        let ratings = points.map { APIRubricRating.make(id: ID("rating\($0)"), points: $0) }
+        let criterion = CDRubricCriterion.save(
+            .make(criterion_use_range: false, id: "criterion1", ratings: ratings),
+            assignmentID: assignment.id,
+            in: databaseClient
+        )
+        return RubricCriterionViewModel(
+            criterion: criterion,
+            isFreeFormCommentsEnabled: isFreeFormCommentsEnabled,
+            hideRubricPoints: hideRubricPoints,
+            interactor: interactor
+        )
+    }
+
     // MARK: - State Update Tests
 
     func test_updateUserValues_updatesPublishedProperties() {

@@ -53,6 +53,26 @@ class RubricsViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.criterionViewModels.count, 2)
     }
 
+    // MARK: - Sum
+
+    func test_sum_shouldFollowTheChoices() {
+        let assignment = Assignment.make(from: .make(rubric: [.make(id: "rubric1", points: 1), .make(id: "rubric2", points: 2)]))
+        assignment.rubricPointsPossible = 3
+        viewModel = RubricsViewModel(assignment: assignment, submission: .make(), interactor: interactor, router: router)
+        XCTAssertEqual(viewModel.sum, "0 / \(String.format(pts: 3))")
+
+        // WHEN
+        interactor.totalRubricScore.send(2)
+        // THEN
+        XCTAssertEqual(viewModel.sum, "2 / \(String.format(pts: 3))")
+
+        // WHEN the matrix has no points
+        assignment.hideRubricPoints = true
+        viewModel = RubricsViewModel(assignment: assignment, submission: .make(), interactor: interactor, router: router)
+        // THEN
+        XCTAssertEqual(viewModel.sum, nil)
+    }
+
     // MARK: - Combine Publisher Tests
 
     func test_isSaving_isBoundToInteractor() {

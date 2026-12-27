@@ -22,47 +22,32 @@ import SwiftUI
 struct RubricCriterionView: View {
     @Environment(\.viewController) var controller
     @ObservedObject var viewModel: RubricCriterionViewModel
+    private let isCompact: Bool
+    private let isShadowVisible: Bool
 
     @State private var isExpanded: Bool
 
-    init(viewModel: RubricCriterionViewModel) {
+    /// - parameter isCompact: A criterion with two steps is one row then. Its texts, its field and its note come after a tap on the name.
+    init(viewModel: RubricCriterionViewModel, isCompact: Bool = false, isShadowVisible: Bool = true) {
         self.viewModel = viewModel
+        self.isCompact = isCompact
+        self.isShadowVisible = isShadowVisible
 
         let expanded = viewModel.hideRubricPoints && viewModel.userRatingId == nil
         self._isExpanded = .init(initialValue: expanded)
     }
 
+    private var isRow: Bool { isCompact && viewModel.hasTwoShortSteps && viewModel.hasPointsOfAStep }
+    private var areDetailsVisible: Bool { !isRow || isExpanded }
+    private var expandedHint: String {
+        isExpanded
+            ? String(localized: "Expanded", bundle: .teacher)
+            : String(localized: "Collapsed", bundle: .teacher)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button(
-                action: {
-                    withAnimation { isExpanded.toggle() }
-                },
-                label: {
-                    HStack {
-                        Text(viewModel.title)
-                            .font(.semibold16)
-                            .foregroundColor(.textDarkest)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 16)
-
-                        Image
-                            .chevronDown
-                            .scaledIcon(size: 24)
-                            .foregroundStyle(Color.textDark)
-                            .padding(12)
-                            .rotationEffect(isExpanded ? .degrees(180) : .zero)
-                    }
-                    .contentShape(Rectangle())
-                }
-            )
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityHint(
-                isExpanded
-                    ? String(localized: "Expanded", bundle: .teacher)
-                    : String(localized: "Collapsed", bundle: .teacher)
-            )
+            if isRow { nameAndSteps } else { header }
 
             if isExpanded {
 
@@ -77,7 +62,7 @@ struct RubricCriterionView: View {
                 }
             }
 
-            if viewModel.shouldShowRubricRatings {
+            if viewModel.shouldShowRubricRatings, areDetailsVisible {
 
                 if viewModel.hideRubricPoints {
                     RubricTextRatingsListView(isExpanded: $isExpanded, viewModel: viewModel)
@@ -86,6 +71,69 @@ struct RubricCriterionView: View {
                 }
             }
 
+            // They only lose their height, because a text in them that is not saved yet would be lost with them.
+            fieldAndNote
+                .frame(height: areDetailsVisible ? nil : 0, alignment: .top)
+                .clipped()
+                .allowsHitTesting(areDetailsVisible)
+                .accessibilityHidden(!areDetailsVisible)
+        }
+        .elevation(.cardLarge, background: Color.backgroundLightest, isShadowVisible: isShadowVisible)
+    }
+
+    private var header: some View {
+        Button(
+            action: {
+                withAnimation { isExpanded.toggle() }
+            },
+            label: {
+                HStack {
+                    Text(viewModel.title)
+                        .font(.semibold16)
+                        .foregroundColor(.textDarkest)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+
+                    Image
+                        .chevronDown
+                        .scaledIcon(size: 24)
+                        .foregroundStyle(Color.textDark)
+                        .padding(12)
+                        .rotationEffect(isExpanded ? .degrees(180) : .zero)
+                }
+                .contentShape(Rectangle())
+            }
+        )
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint(expandedHint)
+    }
+
+    private var nameAndSteps: some View {
+        HStack(spacing: 10) {
+            Button {
+                withAnimation { isExpanded.toggle() }
+            } label: {
+                Text(viewModel.title)
+                    .font(.semibold16)
+                    .foregroundStyle(Color.textDarkest)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expandedHint)
+
+            ForEach(viewModel.ratingViewModels) { rating in
+                RubricStepButton(viewModel: rating, criterion: viewModel.title)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private var fieldAndNote: some View {
+        VStack(alignment: .leading, spacing: 0) {
             if shouldShowPointsScoreInput {
                 RubricScoreInputView(viewModel: viewModel)
             }
@@ -96,7 +144,6 @@ struct RubricCriterionView: View {
                 }
             }
         }
-        .elevation(.cardLarge, background: Color.backgroundLightest)
     }
 
     private var shouldShowPointsScoreInput: Bool {

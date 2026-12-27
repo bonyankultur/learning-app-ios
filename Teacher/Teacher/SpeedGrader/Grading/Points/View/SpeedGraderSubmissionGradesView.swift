@@ -34,6 +34,12 @@ struct SpeedGraderSubmissionGradesView: View {
     @ObservedObject var gradeStatusViewModel: GradeStatusViewModel
     @ObservedObject var commentListViewModel: SubmissionCommentListViewModel
     @ObservedObject var rubricsViewModel: RubricsViewModel
+    /// Most teachers mark a recording with the matrix while they listen, so it comes first then.
+    let isRecording: Bool
+
+    private enum Part {
+        case grading, comments, rubrics
+    }
 
     private enum FocusedInput: Hashable {
         case gradeRow
@@ -58,10 +64,13 @@ struct SpeedGraderSubmissionGradesView: View {
                 )
             ) { _ in
                 VStack(spacing: 0) {
-                    gradingSection()
-                    if gradeViewModel.shouldShowComments { commentsSection(scrollViewProxy: scrollViewProxy) }
-                    if assignment.rubric?.isEmpty == false {
-                        rubricsSection()
+                    // With names, so that each part stays the same view when the order changes. A text that is not saved would be lost.
+                    ForEach(parts, id: \.self) { part in
+                        switch part {
+                        case .grading: gradingSection()
+                        case .comments: commentsSection(scrollViewProxy: scrollViewProxy)
+                        case .rubrics: rubricsSection()
+                        }
                     }
                 }
             }
@@ -69,6 +78,18 @@ struct SpeedGraderSubmissionGradesView: View {
         }
         .onReceive(gradeViewModel.gradeSavingState) { state in
             isGradeSaving = state == .saving
+        }
+    }
+
+    private var parts: [Part] {
+        let hasRubrics = assignment.rubric?.isEmpty == false
+        let order: [Part] = isRecording && hasRubrics ? [.rubrics, .comments, .grading] : [.grading, .comments, .rubrics]
+        return order.filter { part in
+            switch part {
+            case .grading: true
+            case .comments: gradeViewModel.shouldShowComments
+            case .rubrics: hasRubrics
+            }
         }
     }
 
@@ -391,7 +412,7 @@ struct SpeedGraderSubmissionGradesView: View {
 
     @ViewBuilder
     private func rubricsSection() -> some View {
-        RubricsView(viewModel: rubricsViewModel)
+        RubricsView(viewModel: rubricsViewModel, isCompact: isRecording)
     }
 }
 

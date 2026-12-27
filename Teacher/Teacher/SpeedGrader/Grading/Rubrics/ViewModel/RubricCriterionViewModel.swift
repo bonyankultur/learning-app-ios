@@ -47,6 +47,17 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     /// The note is a comment to the pupil.
     var shouldShowNote: Bool { SchoolLogin.servesPupils }
 
+    /// Two steps with short numbers, such as 0 and 1, fit beside the name.
+    var hasTwoShortSteps: Bool {
+        shouldShowRubricRatings && !hideRubricPoints && !criterion.criterionUseRange
+            && ratingViewModels.count == 2 && ratingViewModels.allSatisfy { $0.value.count <= 2 }
+    }
+
+    /// False if the teacher has written other points. They need their own field.
+    var hasPointsOfAStep: Bool {
+        userPoints.map { points in ratingViewModels.contains { $0.rating.points == points } } ?? true
+    }
+
     var title: String {
         criterion.shortDescription
     }
