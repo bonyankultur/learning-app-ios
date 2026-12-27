@@ -27,6 +27,7 @@ public class GetSubmissionComments: APIUseCase {
     private var askedAt: Int?
 
     public typealias Model = SubmissionComment
+    public typealias Response = APISubmission
 
     public init(context: Context, assignmentID: String, userID: String, isAscendingOrder: Bool = false) {
         self.assignmentID = assignmentID

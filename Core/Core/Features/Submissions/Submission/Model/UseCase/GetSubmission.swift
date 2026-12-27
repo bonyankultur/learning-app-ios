@@ -26,6 +26,7 @@ public class GetSubmission: APIUseCase {
     private var askedAt: Int?
 
     public typealias Model = Submission
+    public typealias Response = APISubmission
 
     public init(context: Context, assignmentID: String, userID: String) {
         self.assignmentID = assignmentID
