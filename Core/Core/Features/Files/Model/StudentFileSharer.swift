@@ -44,6 +44,7 @@ public final class StudentFileSharer: ObservableObject {
     private let env: AppEnvironment
     private var source: Source?
     private weak var question: UIViewController?
+    private let popoverCenter = PopoverCenter()
     private var task: APITask?
     /// So that the answer to a download that was stopped is known.
     private var downloadCount = 0
@@ -179,9 +180,26 @@ public final class StudentFileSharer: ObservableObject {
         // On an iPad the sheet points at something. The row can be gone by now, so it stands in the middle.
         if let popover = sheet.popoverPresentationController {
             popover.sourceView = page.view
-            popover.sourceRect = CGRect(x: page.view.bounds.midX, y: page.view.bounds.midY, width: 0, height: 0)
+            popover.sourceRect = PopoverCenter.middle(of: page.view)
             popover.permittedArrowDirections = []
+            popover.delegate = popoverCenter
         }
         env.router.show(sheet, from: page, options: .modal())
+    }
+}
+
+/// Keeps a popover in the middle of its page, also when the iPad turns. The system would keep the old place.
+final class PopoverCenter: NSObject, UIPopoverPresentationControllerDelegate {
+
+    static func middle(of view: UIView) -> CGRect {
+        CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
+    }
+
+    func popoverPresentationController(
+        _ popoverPresentationController: UIPopoverPresentationController,
+        willRepositionPopoverTo rect: UnsafeMutablePointer<CGRect>,
+        in view: AutoreleasingUnsafeMutablePointer<UIView>
+    ) {
+        rect.pointee = Self.middle(of: view.pointee)
     }
 }
