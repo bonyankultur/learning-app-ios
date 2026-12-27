@@ -378,6 +378,27 @@ class PlannableTests: CoreTestCase {
         XCTAssertFalse(plannable2.isCompleted)
     }
 
+    func test_isCompleted_whenTheTeacherAsksForTheWorkAgain_shouldBeFalseUntilItIsSentOrMarkedAsDone() {
+        // WHEN the teacher asks for it again
+        var testee = Plannable.save(.make(submissions: .make(submitted: true, redo_request: true)), userId: nil, in: databaseClient)
+        // THEN
+        XCTAssertEqual(testee.isCompleted, false)
+
+        // WHEN the student marks it as done
+        testee = Plannable.save(
+            .make(planner_override: .make(marked_complete: true), submissions: .make(submitted: true, redo_request: true)),
+            userId: nil,
+            in: databaseClient
+        )
+        // THEN
+        XCTAssertEqual(testee.isCompleted, true)
+
+        // WHEN the student has sent it again
+        testee = Plannable.save(.make(submissions: .make(submitted: true, redo_request: false)), userId: nil, in: databaseClient)
+        // THEN
+        XCTAssertEqual(testee.isCompleted, true)
+    }
+
     func testIsCompleted_userOverrideTakesPrecedence() {
         let plannable = APIPlannable.make(
             planner_override: .make(marked_complete: true),
