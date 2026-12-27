@@ -453,12 +453,14 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertEqual(saved.contains(kept), true)
     }
 
+    /// The server sends the history with each hand-in, also an empty one. The app takes that for the mark of the newest attempt, and the page of a
+    /// student has only those.
     func test_loadOfOneStudent_shouldKeepTheObjectOfAHandInThatComesAgain() {
-        let kept = Submission.make(from: .make(assignment_id: "2", id: "id 1", user_id: "user 1"))
-        Submission.make(from: .make(assignment_id: "3", id: "id 2", user_id: "user 1"))
-        let other = Submission.make(from: .make(assignment_id: "2", id: "id 3", user_id: "user 2"))
+        let kept = Submission.make(from: .make(assignment_id: "2", id: "id 1", submission_history: [], user_id: "user 1"))
+        Submission.make(from: .make(assignment_id: "3", id: "id 2", submission_history: [], user_id: "user 1"))
+        let other = Submission.make(from: .make(assignment_id: "2", id: "id 3", submission_history: [], user_id: "user 2"))
         let load = GetSubmissionsForStudent(context: .course("1"), studentID: "user 1")
-        api.mock(load, value: [.make(assignment_id: "2", id: "id 1", user_id: "user 1")])
+        api.mock(load, value: [.make(assignment_id: "2", id: "id 1", submission_history: [], user_id: "user 1")])
 
         load.fetch(environment: environment, force: true)
 
@@ -469,11 +471,11 @@ class GetSubmissionsTests: CoreTestCase {
         let here = APIAssignment.make(course_id: "1", id: "2")
         let gone = APIAssignment.make(course_id: "1", id: "3")
         let elsewhere = APIAssignment.make(course_id: "42", id: "4")
-        Submission.make(from: .make(assignment: here, assignment_id: "2", id: "id 1", user_id: "user 1"))
-        Submission.make(from: .make(assignment: gone, assignment_id: "3", id: "id 2", user_id: "user 1"))
-        Submission.make(from: .make(assignment: elsewhere, assignment_id: "4", id: "id 3", user_id: "user 1"))
+        Submission.make(from: .make(assignment: here, assignment_id: "2", id: "id 1", submission_history: [], user_id: "user 1"))
+        Submission.make(from: .make(assignment: gone, assignment_id: "3", id: "id 2", submission_history: [], user_id: "user 1"))
+        Submission.make(from: .make(assignment: elsewhere, assignment_id: "4", id: "id 3", submission_history: [], user_id: "user 1"))
         let load = GetSubmissionsForStudent(context: .course("1"), studentID: "user 1")
-        api.mock(load, value: [.make(assignment: here, assignment_id: "2", id: "id 1", user_id: "user 1")])
+        api.mock(load, value: [.make(assignment: here, assignment_id: "2", id: "id 1", submission_history: [], user_id: "user 1")])
 
         load.fetch(environment: environment, force: true)
 
@@ -485,8 +487,8 @@ class GetSubmissionsTests: CoreTestCase {
         let here = APIAssignment.make(course_id: "1", id: "2")
         let elsewhere = APIAssignment.make(course_id: "42", id: "4")
         for user in ["user 1", "user 2"] {
-            Submission.make(from: .make(assignment: here, assignment_id: "2", id: "here \(user)", user_id: user))
-            Submission.make(from: .make(assignment: elsewhere, assignment_id: "4", id: "elsewhere \(user)", user_id: user))
+            Submission.make(from: .make(assignment: here, assignment_id: "2", id: "here \(user)", submission_history: [], user_id: user))
+            Submission.make(from: .make(assignment: elsewhere, assignment_id: "4", id: "elsewhere \(user)", submission_history: [], user_id: user))
         }
         let load = GetSubmissionsForStudent(context: .course("1"), studentID: "user 1")
         api.mock(load, value: [])

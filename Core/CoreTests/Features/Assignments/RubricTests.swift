@@ -50,10 +50,17 @@ class RubricTests: CoreTestCase {
         let criterion = try XCTUnwrap(assignment.rubric?.first)
         let rating = try XCTUnwrap(criterion.ratings?.first)
 
-        // WHEN
-        Assignment.make(from: .make(rubric: [.make(id: "c1", ratings: [.make(id: "r1", points: 7), .make(id: "r3", points: 3)])]))
+        // WHEN it is saved as the app does it. The helper `make` would make a second assignment with the same number.
+        Assignment.save(
+            .make(rubric: [.make(id: "c1", ratings: [.make(id: "r1", points: 7), .make(id: "r3", points: 3)])]),
+            in: databaseClient,
+            updateSubmission: false,
+            updateScoreStatistics: false
+        )
+        try databaseClient.save()
 
         // THEN
+        XCTAssertEqual((databaseClient.fetch() as [Assignment]).count, 1)
         XCTAssertEqual(assignment.rubric, [criterion])
         XCTAssertEqual(criterion.ratings?.first, rating)
         XCTAssertEqual(rating.points, 7)
