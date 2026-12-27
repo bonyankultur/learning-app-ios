@@ -84,6 +84,22 @@ final class TeacherTabBarControllerTests: TeacherTestCase {
         XCTAssertEqual(testee.selectedIndex, 1)
     }
 
+    func test_linkInTheApp_shouldOpenTheTabAndNotAPageOnTop() {
+        testee = makeController()
+        window.rootViewController = testee
+
+        for (link, tab) in [
+            ("/calendar", "TabBar.calendarTab"),
+            ("/conversations", "TabBar.inboxTab"),
+            ("/to-do", "TabBar.todoTab"),
+            ("/", "TabBar.dashboardTab")
+        ] {
+            Teacher.router.route(to: link, from: testee)
+            XCTAssertEqual(testee.selectedViewController?.tabBarItem.accessibilityIdentifier, tab, link)
+        }
+        XCTAssertNil(testee.presentedViewController)
+    }
+
     // MARK: - Private helpers
 
     private func makeController() -> TeacherTabBarController {

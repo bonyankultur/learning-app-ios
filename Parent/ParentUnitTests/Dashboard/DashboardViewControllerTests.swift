@@ -113,6 +113,39 @@ class DashboardViewControllerTests: ParentTestCase {
         XCTAssertEqual(vc.tabsController.selectedIndex, 0)
     }
 
+    func test_linkInTheApp_shouldOpenTheTabAndOnlyTheMessagesAsAPage() {
+        api.mock(GetObservedStudents(observerID: "1"), value: [.make(observed_user: .make(id: "1"))])
+        api.mock(GetContextPermissionsRequest(context: .account("self"), permissions: [.becomeUser]), value: APIPermissions.make())
+        env.app = .parent
+        let root = UINavigationController(rootViewController: vc)
+        let window = UIWindow.inTestScene()
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        env.window = window
+        waitUntil(5, shouldFail: true) { vc.tabsController.viewControllers?.count == 3 }
+
+        // WHEN the link is on a page over the tabs
+        let page = UIViewController()
+        root.pushViewController(page, animated: false)
+        Parent.router.route(to: "/calendar", from: page)
+        // THEN
+        XCTAssertEqual(vc.tabsController.selectedIndex, 1)
+        XCTAssertEqual(root.viewControllers, [vc])
+
+        // WHEN
+        Parent.router.route(to: "/courses", from: vc)
+        // THEN
+        XCTAssertEqual(vc.tabsController.selectedIndex, 0)
+        XCTAssertEqual(root.viewControllers, [vc])
+
+        // WHEN a parent has no such tab
+        Parent.router.route(to: "/conversations", from: vc)
+        // THEN
+        waitUntil(5, shouldFail: true) { root.viewControllers.count == 2 }
+        XCTAssertEqual(vc.tabsController.selectedIndex, 0)
+        window.rootViewController = nil
+    }
+
     func testAdmin() {
         env.currentSession = LoginSession.make(baseURL: URL(string: "https://siteadmin")!)
         api.mock(GetObservedStudents(observerID: "1"), value: [])

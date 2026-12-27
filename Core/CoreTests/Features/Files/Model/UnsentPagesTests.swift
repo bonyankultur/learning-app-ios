@@ -238,6 +238,38 @@ final class UnsentPagesTests: CoreTestCase {
         XCTAssertEqual(losses.map(lossWithDiscussions), losses)
     }
 
+    // MARK: - Link to a tab
+
+    func test_askBeforeOpeningTab_shouldAskOnlyIfSomethingIsLost() throws {
+        let discussion = DiscussionPageStub.make(env: environment)
+        discussion.webView.answer = true
+        let closing = UINavigationController(rootViewController: discussion.page)
+        let staying = UIViewController()
+        let tabs = UITabBarController()
+        tabs.viewControllers = [staying, closing]
+        window.rootViewController = tabs
+        var openCount = 0
+
+        // WHEN the answer is in a tab that stays as it is
+        UnsentPages.askBeforeOpeningTab(closing: [staying], env: environment) { openCount += 1 }
+        // THEN
+        XCTAssertEqual(openCount, 1)
+        XCTAssertNil(router.presented)
+
+        // WHEN it is in the tab that opens
+        UnsentPages.askBeforeOpeningTab(closing: [closing], env: environment) { openCount += 1 }
+        // THEN
+        XCTAssertEqual(openCount, 1)
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.message, "Your answer in the discussion is not sent. It is lost if you leave.")
+        XCTAssertEqual(alert.actions.map(\.title), ["Cancel", "Leave"])
+
+        // WHEN
+        (alert.actions.last as? AlertAction)?.handler?(AlertAction())
+        // THEN
+        XCTAssertEqual(openCount, 2)
+    }
+
     // MARK: - Message
 
     func test_messagePage_shouldKeepItsWork() throws {
