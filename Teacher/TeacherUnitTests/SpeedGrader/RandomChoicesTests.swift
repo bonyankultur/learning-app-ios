@@ -231,6 +231,9 @@ private final class RandomPlay {
     private var noteCount = 0
 
     private var doors: [(student: String, door: Door, mock: APIMock)] = []
+    /// One for all students, as on the server. `APIMock` could not tell them apart: it knows a GraphQL question only by its outer values, and
+    /// the student and the status stand inside `input`.
+    private let statusDoor: APIMock
     private var answers: [ObjectIdentifier: (data: Data?, error: Error?)] = [:]
     private var names: [ObjectIdentifier: String] = [:]
     private var isStatusBehindResult = false
@@ -246,6 +249,8 @@ private final class RandomPlay {
         students = ["\(seed)a", "\(seed)b"]
         shown = students[0]
         API.resetMocks()
+        statusDoor = env.api.mock(withData: UpdateSubmissionGradeStatusRequest(submissionId: "")) { _ in (nil, nil, nil) }
+        statusDoor.suspend()
         for student in students {
             var start = Work()
             if !isEmpty, Bool.random(using: &dice) { start.score = number(for: student) }
@@ -258,13 +263,19 @@ private final class RandomPlay {
     }
 
     func run() {
+        // A pool for each step, as in the app: a page that has closed must be gone at the next step, and not at the end of all plays.
         for _ in 0..<Int.random(in: 4...16, using: &dice) where faults.isEmpty {
-            choose()
-            for _ in 0..<Int.random(in: 0...5, using: &dice) { moveOneRequest() }
+            autoreleasepool { choose() }
+            for _ in 0..<Int.random(in: 0...5, using: &dice) { autoreleasepool { moveOneRequest() } }
             check()
         }
         finish()
-        env.database.viewContext.delete(Array(submissions.values))
+        // Each play leaves the store empty, or the plays get slower and slower.
+        let context = env.database.viewContext
+        RubricAssessment.deleteMatrices(missingIn: students.map { answer(for: $0, hasMatrix: false) }, in: context)
+        context.delete(Array(submissions.values))
+        let answerTimes: [TTL] = context.fetch()
+        context.delete(answerTimes)
     }
 
     /// - parameter end: Nil if the dice decides.
@@ -273,12 +284,13 @@ private final class RandomPlay {
         while faults.isEmpty, !waiting.isEmpty || page.isQuestionOpen {
             count += 1
             if count > 2000 { faults.append("The requests have no end") }
-            if waiting.isEmpty { choose() } else { moveOneRequest(end) }
+            autoreleasepool { waiting.isEmpty ? choose() : moveOneRequest(end) }
         }
         check()
     }
 
     private func check() {
+        if statusDoor.queue.contains(where: { status(in: $0) == nil }) { faults.append("A status is for nobody") }
         guard faults.isEmpty, waiting.isEmpty, !page.isQuestionOpen else { return }
         for student in students {
             if let page = pages[student], page.sender.hasUnsentWork || page.interactor.isSaving.value {
@@ -562,13 +574,9 @@ private final class RandomPlay {
     private func addDoors(for student: String) {
         let grade = PutSubmissionGradeRequest(courseID: "1", assignmentID: assignment.id, userID: student)
         let read = GetSubmission(context: .course("1"), assignmentID: assignment.id, userID: student).request
-        let late = UpdateSubmissionGradeStatusRequest(submissionId: submissionID(student), latePolicyStatus: "late")
-        let excused = UpdateSubmissionGradeStatusRequest(submissionId: submissionID(student), latePolicyStatus: "excused")
         let new: [(Door, APIMock)] = [
             (.grade, env.api.mock(withData: grade) { _ in (nil, nil, nil) }),
-            (.read, env.api.mock(withData: read) { _ in (nil, nil, nil) }),
-            (.lateStatus, env.api.mock(withData: late) { _ in (nil, nil, nil) }),
-            (.excusedStatus, env.api.mock(withData: excused) { _ in (nil, nil, nil) })
+            (.read, env.api.mock(withData: read) { _ in (nil, nil, nil) })
         ]
         for (door, mock) in new {
             mock.suspend()
@@ -576,18 +584,47 @@ private final class RandomPlay {
         }
     }
 
-    private var waiting: [(student: String, door: Door, mock: APIMock, task: MockAPITask)] {
-        doors.flatMap { door in door.mock.queue.map { (door.student, door.door, door.mock, $0) } }
+    private struct StatusBody: Decodable {
+        let variables: UpdateSubmissionGradeStatusRequest.Variables
+    }
+
+    /// - returns: Nil if the student or the status is unknown.
+    private func status(in task: MockAPITask) -> (student: String, door: Door)? {
+        guard let body = task.request.httpBody,
+              let input = try? APIJSONDecoder().decode(StatusBody.self, from: body).variables.input,
+              let student = students.first(where: { submissionID($0) == input.submissionId })
+        else { return nil }
+        switch input.latePolicyStatus {
+        case "late": return (student, .lateStatus)
+        case "excused": return (student, .excusedStatus)
+        default: return nil
+        }
+    }
+
+    private typealias Question = (student: String, door: Door, mock: APIMock, task: MockAPITask)
+
+    private var waiting: [Question] {
+        var questions: [Question] = []
+        for student in students {
+            for door in doors where door.student == student {
+                questions += door.mock.queue.map { (student, door.door, door.mock, $0) }
+            }
+            for task in statusDoor.queue {
+                guard let status = status(in: task), status.student == student else { continue }
+                questions.append((student, status.door, statusDoor, task))
+            }
+        }
+        return questions
     }
 
     private func moveOneRequest(_ end: End? = nil) {
         guard let next = waiting.randomElement(using: &dice) else { return }
         guard answers[ObjectIdentifier(next.task)] == nil else { return deliver(next.task, of: next.student, next.door, next.mock) }
         // The server takes the questions at one door in their order. Else nobody could know which answer is the newer one.
-        let task = next.mock.queue.first { answers[ObjectIdentifier($0)] == nil } ?? next.task
+        let first = waiting.first { $0.student == next.student && $0.mock === next.mock && answers[ObjectIdentifier($0.task)] == nil } ?? next
         let hasTrouble = Double.random(in: 0..<1, using: &dice) < trouble
         let isLost = Bool.random(using: &dice)
-        serve(task, of: next.student, next.door, end ?? (hasTrouble ? isLost ? .lost : .refused : .saved))
+        serve(first.task, of: first.student, first.door, end ?? (hasTrouble ? isLost ? .lost : .refused : .saved))
     }
 
     /// For a play that is written down: a result that is not served yet.
@@ -673,7 +710,7 @@ private final class RandomPlay {
     private func answer(for student: String, hasMatrix: Bool = true) -> APISubmission {
         let work = work[student] ?? Work()
         return .make(
-            assignment_id: ID(assignment.id),
+            assignment_id: assignment.id,
             attempt: 1,
             entered_grade: work.score.map { "\($0)" },
             entered_score: work.score,
