@@ -22,6 +22,7 @@ import UIKit
 public class LoadingViewController: UIViewController {
     @IBOutlet weak var spinner: CircleProgressView?
     private let symbolView = UIImageView()
+    private lazy var symbolSide = symbolView.widthAnchor.constraint(equalToConstant: 0)
 
     public static func create() -> UIViewController {
         let controller = loadFromStoryboard()
@@ -38,8 +39,8 @@ public class LoadingViewController: UIViewController {
         NSLayoutConstraint.activate([
             symbolView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             symbolView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            symbolView.widthAnchor.constraint(equalToConstant: 96),
-            symbolView.heightAnchor.constraint(equalToConstant: 96)
+            symbolSide,
+            symbolView.heightAnchor.constraint(equalTo: symbolView.widthAnchor)
         ])
         showSymbol()
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (controller: LoadingViewController, _) in
@@ -51,6 +52,17 @@ public class LoadingViewController: UIViewController {
     public override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         showSymbol()
+    }
+
+    /// Before the layout, so that the symbol never stands there in another size.
+    public override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        symbolSide.constant = Self.symbolSide(in: (view.window ?? view).bounds.size)
+    }
+
+    /// The same after a turn, because only the short side counts.
+    static func symbolSide(in window: CGSize) -> CGFloat {
+        min(min(window.width, window.height) / 3, 200).rounded()
     }
 
     private func showSymbol() {

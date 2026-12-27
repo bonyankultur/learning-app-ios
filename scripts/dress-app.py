@@ -6,7 +6,7 @@ The public code has no school in it. A school keeps this folder private, and run
                            "crash_reports": address of the school's Sentry project, "environment": see SchoolTelemetry.swift
   icon-120.png and icon-152.png, icon-167.png, icon-180.png
   SchoolLogo@3x.png        for the start page, 200 points wide. SchoolLogoDark@3x.png is for dark mode.
-  SchoolSymbol@3x.png      for the loading page, 96 points wide. SchoolSymbolDark@3x.png is for dark mode.
+  SchoolSymbol@3x.png      for the loading page, up to 200 points wide (600 pixels). SchoolSymbolDark@3x.png is for dark mode.
 The Swedish words in texts/sv.json go in at the same time.
 A missing picture is not a fault: the app then shows the name, or a spinner. Sign the app again after this.
 """
