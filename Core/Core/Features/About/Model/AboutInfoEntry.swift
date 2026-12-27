@@ -63,6 +63,13 @@ public extension AboutInfoEntry {
 }
 
 public extension AboutInfoEntry {
+    /// The licence asks for this line. Names are not translated. The whole text is in the app, beside the font.
+    static func quranFont() -> Self {
+        Self(title: "Scheherazade New 4.5", label: "Copyright (c) 1994-2026, SIL Global. SIL Open Font License, Version 1.1.")
+    }
+}
+
+public extension AboutInfoEntry {
     static func version(_ bundle: Bundle = Bundle.main) -> Self {
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? UnknownLabel
         return Self(title: String(localized: "Version", bundle: .core),

@@ -41,6 +41,16 @@ open class CoreWebView: WKWebView {
         return try! String(contentsOf: url, encoding: .utf8)
     }()
 
+    /// For the lines of the Quran. The font of the phone draws some of the small signs on top of each other. The file is as its makers
+    /// gave it out: its licence keeps the name for the unchanged font.
+    private static let quranCSS: String = {
+        guard let url = Bundle.core.url(forResource: "ScheherazadeNew-Regular", withExtension: "ttf"), let font = try? Data(contentsOf: url) else { return "" }
+        return """
+            @font-face { font-family: "Scheherazade New"; src: url(data:font/ttf;base64,\(font.base64EncodedString())); }
+            .quran { font-family: "Scheherazade New"; }
+            """
+    }()
+
     @IBInspectable public var autoresizesHeight: Bool = false
 
     public weak var linkDelegate: CoreWebViewLinkDelegate?
@@ -293,11 +303,17 @@ open class CoreWebView: WKWebView {
             >
             <meta name="viewport" content="initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no" />
             <style>\(css)</style>
+            \(Self.hasQuranLines(content) ? "<style>\(Self.quranCSS)</style>" : "")
             \(optionalDarkModeCssStyle(for: content))
             \(jquery)
             \(content)
             </html>
         """
+    }
+
+    /// The mark of the school for a line of the Quran is class="quran". The font is large, so a page without the mark does not get it.
+    static func hasQuranLines(_ content: String) -> Bool {
+        content.range(of: #"\sclass\s*=\s*(["'])([^"']*\s)?quran(\s[^"']*)?\1"#, options: .regularExpression) != nil
     }
 
     /** Only inject dark theme css if there's none present yet.  */

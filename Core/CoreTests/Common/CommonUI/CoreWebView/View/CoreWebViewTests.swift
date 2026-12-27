@@ -84,6 +84,54 @@ class CoreWebViewTests: CoreTestCase {
         XCTAssertEqual(CoreWebView.jQueryLibrary.lowercased().contains("</script"), false)
     }
 
+    // MARK: - Lines of the Quran
+
+    func test_html_whenThePageHasALineOfTheQuran_shouldHaveItsFont() {
+        let view = CoreWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        for mark in ["class=\"quran\"", "dir=\"rtl\" class=\"some quran other\"", "class='quran'"] {
+            let html = view.html(for: "<p \(mark)>some line</p>")
+            XCTAssertEqual(html.contains("@font-face { font-family: \"Scheherazade New\"; src: url(data:font/ttf;base64,AAEAAA"), true, mark)
+            XCTAssertEqual(html.contains(".quran { font-family: \"Scheherazade New\"; }"), true, mark)
+        }
+    }
+
+    func test_html_whenThePageHasNoLineOfTheQuran_shouldNotHaveItsFont() {
+        let view = CoreWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        for content in [
+            "",
+            "<p dir=\"rtl\" lang=\"ar\">some letters</p>",
+            "<p>The class of the quran, class = quran</p>",
+            "<p class=\"quran-list\">some text</p>",
+            "<p class=\"other\" title=\"quran\">some text</p>"
+        ] {
+            XCTAssertEqual(view.html(for: content).contains("Scheherazade"), false, content)
+        }
+    }
+
+    func test_quranFont_shouldLoadInThePageWithoutTheInternet() {
+        let view = CoreWebView(frame: CGRect(x: 0, y: 0, width: 300, height: 300), configuration: WKWebViewConfiguration())
+        view.loadHTMLString("<p class=\"quran\" id=\"line\">\u{0628}\u{0650}</p>", baseURL: nil)
+        let script = """
+            await document.fonts.load('20px "Scheherazade New"', '\u{0628}')
+            const isLoaded = [...document.fonts].some(font => font.family.includes('Scheherazade New') && font.status === 'loaded')
+            return isLoaded && getComputedStyle(document.getElementById('line')).fontFamily.includes('Scheherazade New')
+            """
+        var isUsed = false
+
+        waitUntil(10, shouldFail: true) {
+            view.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
+                if case .success(let value) = result, value as? Bool == true { isUsed = true }
+            }
+            return isUsed
+        }
+    }
+
+    func test_licenceOfTheQuranFont_shouldBeInTheApp() throws {
+        let url = try XCTUnwrap(Bundle.core.url(forResource: "ScheherazadeNew-OFL", withExtension: "txt"))
+
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8).contains("SIL OPEN FONT LICENSE Version 1.1"), true)
+    }
+
     func testCss() {
         let view = CoreWebView(frame: .zero, configuration: WKWebViewConfiguration())
         XCTAssert(view.css.contains(Brand.shared.buttonPrimaryBackground.hexString))
