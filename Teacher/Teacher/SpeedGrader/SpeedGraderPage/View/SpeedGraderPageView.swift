@@ -412,12 +412,19 @@ struct SpeedGraderPageView: View {
     }
 
     private func attemptPickerDidSelect(index: Int) {
+        giveUpFocus()
         withTransaction(.exclusive()) {
             viewModel.didSelectAttempt(attemptNumber: index)
         }
     }
 
+    /// Before the page changes: the hand-in that goes away can have it, see `FileViewer`.
+    private func giveUpFocus() {
+        controller.view.endEditing(true)
+    }
+
     private func filePickerDidSelect(id: String?) {
+        giveUpFocus()
         viewModel.didSelectFile(fileId: id)
         snapDrawer(to: .min)
     }

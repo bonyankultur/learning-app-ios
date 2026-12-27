@@ -30,14 +30,34 @@ public struct FileViewer: UIViewControllerRepresentable {
         self.studentFile = studentFile
     }
 
-    public func makeUIViewController(context: Self.Context) -> UIViewController { UIViewController() }
+    public func makeUIViewController(context: Self.Context) -> UIViewController { FileViewerContainer() }
 
     public func updateUIViewController(_ uiViewController: UIViewController, context: Self.Context) {
-        let prev = uiViewController.children.first as? FileDetailsViewController
-        if prev?.fileID != fileID {
-            prev?.unembed()
-            let next = FileDetailsViewController.create(context: nil, fileID: fileID, studentFile: studentFile, environment: env)
-            uiViewController.embed(next, in: uiViewController.view)
+        (uiViewController as? FileViewerContainer)?.show(fileID) { [studentFile, env] in
+            .create(context: nil, fileID: fileID, studentFile: studentFile, environment: env)
+        }
+    }
+}
+
+private final class FileViewerContainer: UIViewController {
+    private var wantedFileID: String?
+
+    /// The old file can have the focus, for example a text in a PDF. If it goes away during an update of SwiftUI, the page loses the focus, and
+    /// SwiftUI asks for the page again inside of the same update. That never ends, and the app stands still. So the change comes after it.
+    func show(_ fileID: String, make: @escaping () -> FileDetailsViewController) {
+        guard fileID != wantedFileID else { return }
+        let isFirst = wantedFileID == nil
+        wantedFileID = fileID
+        if isFirst { return embed(make(), in: view) }
+
+        DispatchQueue.main.async { [weak self] in
+            // The person can have chosen the next file already.
+            guard let self, wantedFileID == fileID else { return }
+            let old = children.first as? FileDetailsViewController
+            guard old?.fileID != fileID else { return }
+            old?.view.endEditing(true)
+            old?.unembed()
+            embed(make(), in: view)
         }
     }
 }
