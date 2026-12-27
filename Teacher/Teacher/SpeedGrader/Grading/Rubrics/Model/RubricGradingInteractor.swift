@@ -60,7 +60,6 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     private var assessmentsChangedDuringUpload = false
     /// The matrix that the server had when we last heard of it. What differs from it is a choice of this teacher that is not saved.
     private var knownAssessments: APIRubricAssessmentMap = [:]
-    private var isShowingWithoutUpload = false
     private var isReading = false
     private var subscriptions = Set<AnyCancellable>()
     private let assignment: Assignment
@@ -118,7 +117,6 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         personID = env.currentSession?.uniqueID
         showOnOtherPage = { env.topViewController?.snackBarOnScreen().showSnack($0, seconds: 6) }
 
-        uploadGrades(onChangeOf: assessmentsSubject)
         calculateRubricScore(onChangeOf: assessmentsSubject)
         calculateRubricScoreAvailability(onChangeOf: assessmentsSubject, useRubricForGrading: assignment.useRubricForGrading)
 
@@ -135,7 +133,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         var assessments = assessmentsSubject.value
         let assessmentForCriterion = assessments[criterionId]
         assessments[criterionId] = APIRubricAssessment(comments: assessmentForCriterion?.comments)
-        assessmentsSubject.send(assessments)
+        change(to: assessments)
     }
 
     /// Selects the given rating on the criterion while keeping the previously added comment.
@@ -151,7 +149,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             points: points,
             rating_id: ratingId
         )
-        assessmentsSubject.send(assessments)
+        change(to: assessments)
     }
 
     func hasAssessmentUserComment(criterionId: String) -> Bool {
@@ -169,7 +167,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             points: oldAssessment?.points,
             rating_id: oldAssessment?.rating_id ?? APIRubricAssessment.customRatingId
         )
-        assessmentsSubject.send(assessments)
+        change(to: assessments)
     }
 
     // MARK: - Private Methods
@@ -219,17 +217,11 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             .store(in: &subscriptions)
     }
 
-    private func uploadGrades(onChangeOf assessmentsSubject: CurrentValueSubject<APIRubricAssessmentMap, Never>) {
-        assessmentsSubject
-            .dropFirst(2) // 1st is the initial value, 2nd is the load from the submission
-            .sink { [weak self] _ in
-                self?.rubricAssessmentDidChange()
-            }
-            .store(in: &subscriptions)
-    }
-
-    private func rubricAssessmentDidChange() {
-        if isShowingWithoutUpload { return }
+    /// A choice or a note of the teacher. What comes from the server goes to `assessmentsSubject` alone.
+    private func change(to assessments: APIRubricAssessmentMap) {
+        assessmentsSubject.send(assessments)
+        // Only now, when all have heard of the choice. If an answer came during that, some would hear of the choice after the newer matrix of
+        // the server, and the sum and the squares would be old.
         if isSaving.value {
             assessmentsChangedDuringUpload = true
         } else if isReading {
@@ -334,13 +326,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         }
         knownAssessments = assessments
         notesDidArrive(assessments)
-        showWithoutUpload(merged)
-    }
-
-    private func showWithoutUpload(_ assessments: APIRubricAssessmentMap) {
-        isShowingWithoutUpload = true
-        assessmentsSubject.send(assessments)
-        isShowingWithoutUpload = false
+        assessmentsSubject.send(merged)
     }
 
     private func didFinish() {
@@ -389,7 +375,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             showSaveError.send(error)
         } else if isSamePerson {
             // A page that opens now must not show choices of which we say that they are not saved.
-            showWithoutUpload(knownAssessments)
+            assessmentsSubject.send(knownAssessments)
             SchoolTelemetry.seen(.snack, error: error)
             showOnOtherPage(notSavedLine)
         }

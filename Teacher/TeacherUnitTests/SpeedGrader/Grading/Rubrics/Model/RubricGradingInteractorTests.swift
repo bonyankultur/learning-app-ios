@@ -547,6 +547,45 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(uploads.bodies.last?["criterion_1"]?.comments, "newer note")
     }
 
+    /// In the app each answer comes later, and never during the tap.
+    func test_matrixOfTheServer_whenTheAnswersComeLater_shouldBeOnThePage() {
+        let server = mockServer(["criterion_1": .init(points: 1), "criterion_2": .init(points: 4)], attempt: 42)
+        server.suspend()
+        let uploads = mockUploads(answer: makeAnswer(attempt: 42))
+        choose(1)
+        XCTAssertEqual(interactor.totalRubricScore.value, 1)
+
+        // WHEN the student has handed in again
+        uploads.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(server.queue.count, 1)
+        XCTAssertEqual(interactor.isSaving.value, true)
+
+        // WHEN
+        server.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(interactor.totalRubricScore.value, 5)
+        XCTAssertEqual(interactor.isSaving.value, false)
+    }
+
+    func test_assessments_whenTheAnswerComesDuringTheTap_shouldEndWithTheMatrixOfTheServer() {
+        interactor.page = self
+        mockServer(["criterion_2": .init(points: 4)])
+        mockUploads(error: NSError.internalError()).resume()
+        // Many, because the order in which they hear of a change is not fixed.
+        var last: [Int: APIRubricAssessmentMap] = [:]
+        for number in 1...20 {
+            interactor.assessments.sink { last[number] = $0 }.store(in: &cancellables)
+        }
+
+        choose(1)
+        drainMainQueue()
+
+        XCTAssertEqual(last.values.filter { $0["criterion_2"]?.points == 4 }.count, 20)
+    }
+
     func test_choices_whenTheServerCannotBeReadAfterAnError_shouldNotGoOut() {
         interactor.page = self
         var errorCount = 0

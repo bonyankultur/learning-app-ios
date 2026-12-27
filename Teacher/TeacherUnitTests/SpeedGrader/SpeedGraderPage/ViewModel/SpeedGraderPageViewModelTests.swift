@@ -207,7 +207,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
             user: .make(id: "3", name: "name 1", short_name: "name 1"),
             user_id: "3"
         )
-        assignment.id = "7"
+        useAssignment(.make(id: "7"))
         submission = .make(from: handIn, in: databaseClient)
         testee = makeViewModel()
         testee.recordingPlayer.load(try XCTUnwrap(testee.recording))
@@ -244,7 +244,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
             submission_type: .online_upload,
             user_id: "3"
         )
-        assignment.id = "7"
+        useAssignment(.make(id: "7"))
         submission = .make(from: handIn, in: databaseClient)
         testee = makeViewModel()
         drainMainQueue()
@@ -262,7 +262,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     }
 
     func test_handIn_whenTheFirstOneComes_shouldOpen() {
-        assignment.id = "7"
+        useAssignment(.make(id: "7"))
         submission = .make(from: .make(assignment_id: "7", submitted_at: nil, user_id: "3"), in: databaseClient)
         testee = makeViewModel()
         drainMainQueue()
@@ -301,7 +301,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
             user: .make(id: "3", name: "name 1", short_name: "name 1"),
             user_id: "3"
         )
-        assignment = .make(from: task, in: databaseClient)
+        useAssignment(task)
         submission = .make(from: handIn, in: databaseClient)
         testee = SpeedGraderAssembly.makePageViewModel(
             context: .course("1"),
@@ -453,7 +453,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     }
 
     func test_giveUpFocus_whenTheFirstHandInComes_shouldNotDisturbTheComment() {
-        assignment.id = "7"
+        useAssignment(.make(id: "7"))
         submission = .make(from: .make(assignment_id: "7", submitted_at: nil, user_id: "3"), in: databaseClient)
         testee = makeViewModel()
         drainMainQueue()
@@ -471,7 +471,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     func test_page_whenTheOldFileHasTheFocus_shouldOpenARecordingOrAText() throws {
         let url = URL.make("https://some.domain.com/some_file")
         api.mock(url: url, data: Data("some sound".utf8))
-        assignment.id = "7"
+        useAssignment(.make(id: "7"))
         Submission.make(
             from: .make(assignment_id: "7", attempt: 1, body: "some text", submission_type: .online_text_entry, user_id: "3"),
             in: databaseClient
@@ -537,6 +537,13 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     }
 
     // MARK: - Private helpers
+
+    /// The two of `setUp` have no numbers and no names, so the store cannot save anything beside them.
+    private func useAssignment(_ item: APIAssignment) {
+        databaseClient.delete([assignment!])
+        databaseClient.delete([submission!])
+        assignment = .make(from: item, in: databaseClient)
+    }
 
     private func files(in controller: UIViewController) -> [FileDetailsViewController] {
         controller.children.flatMap { child in
