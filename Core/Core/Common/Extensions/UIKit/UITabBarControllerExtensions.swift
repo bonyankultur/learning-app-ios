@@ -93,6 +93,15 @@ extension UIViewController {
         return true
     }
 
+    /// Call it on the first page of the window.
+    /// - returns: The pages that close when the tab opens: all in that tab, and those that a parent has over the tabs. Nil if this person has
+    ///   no tab for the page.
+    func pagesThatClose(whenTabOpensFor path: String) -> [UIViewController]? {
+        guard let tabs = tabsInside, let index = tabs.indexOfTab(for: path), let tab = tabs.viewControllers?[index] else { return nil }
+        let overTheTabs = (self as? UINavigationController)?.viewControllers.dropFirst() ?? []
+        return [tab] + overTheTabs
+    }
+
     private var tabsInside: UITabBarController? {
         self as? UITabBarController ?? children.lazy.compactMap(\.tabsInside).first
     }

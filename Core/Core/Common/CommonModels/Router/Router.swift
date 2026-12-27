@@ -200,6 +200,8 @@ open class Router {
         // A link to a new message in the child's view opens nothing, and also not the browser.
         if AppEnvironment.shared.sessionOnScreen?.canOpenPage(at: url.path) == false { return }
 
+        if openTab(for: url) { return }
+
         // block disabled course tab urls
         if env.app == .student,
            let courseTabUrlInteractor,
@@ -227,6 +229,21 @@ open class Router {
             }
         }
         fallback(url, userInfo, from, options)
+    }
+
+    /// A page that is a tab for this person opens as that tab. On top of another tab, the bar would mark the wrong one.
+    private func openTab(for url: URLComponents) -> Bool {
+        let env = AppEnvironment.shared
+        let path = url.path.count > 1 && url.path.hasSuffix("/") ? String(url.path.dropLast()) : url.path
+        // Two pages have an address of a tab and are none: the list of all courses, which the overview opens, and one event of the calendar.
+        let isAllCourses = path == "/courses" && env.app != .parent
+        let isEvent = url.queryItems?.contains { $0.name == "event_id" } == true
+        guard path.isNotEmpty, !isAllCourses, !isEvent,
+              let root = env.window?.rootViewController,
+              let pages = root.pagesThatClose(whenTabOpensFor: path)
+        else { return false }
+        UnsentPages.askBeforeOpeningTab(closing: pages, env: env) { _ = root.openTab(for: path) }
+        return true
     }
 
     private func isExternalWebsiteURL(_ url: URLComponents) -> Bool {

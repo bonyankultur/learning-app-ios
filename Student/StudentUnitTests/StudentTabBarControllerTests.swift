@@ -85,7 +85,76 @@ final class StudentTabBarControllerTests: StudentTestCase {
         XCTAssertEqual(testee.selectedIndex, 0)
     }
 
+    func test_linkInTheApp_shouldOpenTheTabAndNotAPageOnTop() {
+        let testee = makeController()
+        let window = show(testee)
+        let page = PageSpy()
+
+        for (link, tab) in [
+            ("/calendar", "TabBar.calendarTab"),
+            ("/conversations/", "TabBar.inboxTab"),
+            ("/notifications", "TabBar.notificationsTab"),
+            ("/", "TabBar.dashboardTab")
+        ] {
+            academicRouter.route(to: link, from: page)
+            XCTAssertEqual(testee.selectedViewController?.tabBarItem.accessibilityIdentifier, tab, link)
+        }
+        XCTAssertNil(page.shown)
+        window.rootViewController = nil
+    }
+
+    func test_linkInTheApp_whenThePageOnlyHasTheAddressOfATab_shouldOpenThatPage() {
+        let testee = makeController()
+        let window = show(testee)
+        testee.selectedIndex = 4
+
+        for link in ["/courses", "/calendar?event_id=42"] {
+            let page = PageSpy()
+            academicRouter.route(to: link, from: page)
+            XCTAssertNotNil(page.shown, link)
+        }
+        XCTAssertEqual(testee.selectedIndex, 4)
+        window.rootViewController = nil
+    }
+
+    func test_linkInTheApp_whenSomethingIsNotSent_shouldAskFirst() throws {
+        let testee = makeController()
+        let window = show(testee)
+        let page = PageSpy()
+        testee.present(page, animated: false)
+        waitUntil(5, shouldFail: true) { page.viewIfLoaded?.window != nil && !page.isBeingPresented }
+
+        // WHEN
+        academicRouter.route(to: "/calendar", from: page)
+        // THEN
+        XCTAssertEqual(testee.selectedIndex, 0)
+        XCTAssertNotNil(testee.presentedViewController)
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.message, "Anything that you have not sent or saved is lost.")
+
+        // WHEN
+        (alert.actions.last as? AlertAction)?.handler?(AlertAction())
+        // THEN
+        waitUntil(5, shouldFail: true) { testee.selectedIndex == 1 }
+        XCTAssertNil(testee.presentedViewController)
+        window.rootViewController = nil
+    }
+
     // MARK: - Private helpers
+
+    private final class PageSpy: UIViewController {
+        var shown: UIViewController?
+        override func show(_ page: UIViewController, sender: Any?) { shown = page }
+    }
+
+    /// The environment does not keep the window.
+    private func show(_ controller: UIViewController) -> UIWindow {
+        let window = UIWindow.inTestScene()
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        env.window = window
+        return window
+    }
 
     private func makeController() -> StudentTabBarController {
         let controller = StudentTabBarController(isLearnerDashboardEnabledOnInstance: false)

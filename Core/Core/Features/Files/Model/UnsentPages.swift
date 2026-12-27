@@ -61,14 +61,16 @@ public enum UnsentPages {
     /// else. So there is no warning for those.
     /// - parameters:
     ///   - loss: The answer of `loss(env:)`.
+    ///   - pages: The pages that close, if not all of them do.
     ///   - timeout: A discussion that does not answer in this time can hold something.
     public static func addDiscussions(
         to loss: Loss,
+        in pages: [UIViewController]? = nil,
         env: AppEnvironment = .shared,
         timeout: TimeInterval = 2,
         completion: @escaping (Loss) -> Void
     ) {
-        let webViews = loss == .unknown ? [] : discussions(in: env.window?.rootViewController)
+        let webViews = loss == .unknown ? [] : (pages ?? [env.window?.rootViewController].compactMap { $0 }).flatMap { discussions(in: $0) }
         guard !webViews.isEmpty else { return completion(loss) }
         var answers: [Bool?] = []
         for webView in webViews {
@@ -97,6 +99,31 @@ public enum UnsentPages {
             isAskingBeforeChange = false
             guard env.sessionOnScreen == account, let page = env.topViewController else { return changeIfStillThere() }
             LoginAgainViewModel.confirmChangeOfUser(losing: loss, from: page, router: env.router, change: changeIfStillThere)
+        }
+    }
+
+    /// For a link to a page that is a tab.
+    /// - parameters:
+    ///   - pages: What closes in the tabs. The pages that lie over everything close too.
+    ///   - open: Called at once if nothing is lost, or when the person wants to leave all the same.
+    static func askBeforeOpeningTab(closing pages: [UIViewController], env: AppEnvironment, open: @escaping () -> Void) {
+        guard !isAskingBeforeChange else { return }
+        isAskingBeforeChange = true
+        let account = env.sessionOnScreen
+        addDiscussions(to: loss(env: env), in: pages, env: env) { loss in
+            isAskingBeforeChange = false
+            guard env.sessionOnScreen == account else { return }
+            guard loss != .nothing, let page = env.topViewController else { return open() }
+            let message = loss == .discussion
+                ? String(localized: "Your answer in the discussion is not sent. It is lost if you leave.", bundle: .core)
+                : String(localized: "Anything that you have not sent or saved is lost.", bundle: .core)
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(AlertAction(String(localized: "Cancel", bundle: .core), style: .cancel))
+            alert.addAction(AlertAction(String(localized: "Leave", bundle: .core), style: .default) { _ in
+                UnsentRecording.all.forEach { $0.discard() }
+                open()
+            })
+            env.router.show(alert, from: page, options: .modal())
         }
     }
 
