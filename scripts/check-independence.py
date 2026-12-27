@@ -22,6 +22,11 @@ ALLOWED = {
     "the address of our own crash service in the EU": "crash reports go only there, see SchoolTelemetry.swift",
     "https://docs.sentry.io/": "a help page named in a message of the crash package, never opened",
 }
+# Only the bare name, compared as a whole: an address with one more character is found as before.
+ALLOWED_NAMES = {
+    "instructure.com": "the app hides help links to it, see HelpLinkRoute.swift",
+    "canvaslms.com": "the app hides help links to it, see HelpLinkRoute.swift",
+}
 ALLOWED_SERVICES = {
     "sentrysdk": "the crash package, which sends only to the school's own project, see SchoolTelemetry.swift",
     "crashlytics": "only in the name of the function shouldRecordInCrashlytics, no package",
@@ -111,7 +116,7 @@ for name, data in files(sys.argv[1]):
 bad = 0
 print("ADDRESSES")
 for address, places in sorted(found.items()):
-    reason = next((why for allowed, why in ALLOWED.items() if allowed in address), None)
+    reason = ALLOWED_NAMES.get(address) or next((why for allowed, why in ALLOWED.items() if allowed in address), None)
     bad += reason is None
     print(f"  {'stays: ' + reason if reason else 'FOUND'} | {address} | {', '.join(sorted(places)[:3])}")
 print("NAMES OF TRACKING SERVICES AND CLOSED PACKAGES IN THE PROGRAMS")
