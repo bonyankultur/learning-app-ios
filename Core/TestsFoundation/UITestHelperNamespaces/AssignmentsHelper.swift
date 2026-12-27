@@ -206,12 +206,12 @@ public class AssignmentsHelper: BaseHelper {
         }
 
         public struct Reminder {
-            public static var fiveMinButton: XCUIElement { app.find(label: "5 Minutes Before", type: .button) }
-            public static var fifteenMinButton: XCUIElement { app.find(label: "15 Minutes Before", type: .button) }
-            public static var thirtyMinButton: XCUIElement { app.find(label: "30 Minutes Before", type: .button) }
-            public static var oneHourButton: XCUIElement { app.find(label: "1 Hour Before", type: .button) }
-            public static var oneDayButton: XCUIElement { app.find(label: "1 Day Before", type: .button) }
-            public static var oneWeekButton: XCUIElement { app.find(label: "1 Week Before", type: .button) }
+            public static var fiveMinButton: XCUIElement { app.find(label: "5 minutes before", type: .button) }
+            public static var fifteenMinButton: XCUIElement { app.find(label: "15 minutes before", type: .button) }
+            public static var thirtyMinButton: XCUIElement { app.find(label: "30 minutes before", type: .button) }
+            public static var oneHourButton: XCUIElement { app.find(label: "1 hour before", type: .button) }
+            public static var oneDayButton: XCUIElement { app.find(label: "1 day before", type: .button) }
+            public static var oneWeekButton: XCUIElement { app.find(label: "1 week before", type: .button) }
             public static var customButton: XCUIElement { app.find(label: "Custom", type: .button) }
             public static var doneButton: XCUIElement { app.find(label: "Done", type: .button) }
 

@@ -42,12 +42,12 @@ class AssignmentReminderDatePickerViewModelTests: XCTestCase {
         let testee = AssignmentReminderDatePickerViewModel(selectedTimeInterval: selectedTimeIntervalReceiver)
 
         XCTAssertEqual(testee.buttonTitles, [
-            "5 Minutes Before",
-            "15 Minutes Before",
-            "30 Minutes Before",
-            "1 Hour Before",
-            "1 Day Before",
-            "1 Week Before",
+            "5 minutes before",
+            "15 minutes before",
+            "30 minutes before",
+            "1 hour before",
+            "1 day before",
+            "1 week before",
             "Custom"
         ])
     }
@@ -63,7 +63,7 @@ class AssignmentReminderDatePickerViewModelTests: XCTestCase {
     func testSelectingAnOptionEnablesDoneButton() {
         let testee = AssignmentReminderDatePickerViewModel(selectedTimeInterval: selectedTimeIntervalReceiver)
 
-        testee.buttonDidTap(title: "5 Minutes Before")
+        testee.buttonDidTap(title: "5 minutes before")
 
         XCTAssertTrue(testee.doneButtonActive)
     }
@@ -96,17 +96,17 @@ class AssignmentReminderDatePickerViewModelTests: XCTestCase {
             .store(in: &subscriptions)
 
         // WHEN
-        testee.buttonDidTap(title: "5 Minutes Before")
+        testee.buttonDidTap(title: "5 minutes before")
         testee.doneButtonDidTap(host: host)
-        testee.buttonDidTap(title: "15 Minutes Before")
+        testee.buttonDidTap(title: "15 minutes before")
         testee.doneButtonDidTap(host: host)
-        testee.buttonDidTap(title: "30 Minutes Before")
+        testee.buttonDidTap(title: "30 minutes before")
         testee.doneButtonDidTap(host: host)
-        testee.buttonDidTap(title: "1 Hour Before")
+        testee.buttonDidTap(title: "1 hour before")
         testee.doneButtonDidTap(host: host)
-        testee.buttonDidTap(title: "1 Day Before")
+        testee.buttonDidTap(title: "1 day before")
         testee.doneButtonDidTap(host: host)
-        testee.buttonDidTap(title: "1 Week Before")
+        testee.buttonDidTap(title: "1 week before")
         testee.doneButtonDidTap(host: host)
 
         // THEN
