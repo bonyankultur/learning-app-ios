@@ -46,8 +46,12 @@ public enum UnsentPages {
 
     /// If it is not `nothing`, a person must hear it before these pages close.
     public static func loss(env: AppEnvironment = .shared) -> Loss {
+        loss(of: pages(env: env))
+    }
+
+    private static func loss(of pages: [UIViewController]) -> Loss {
         let recordings = UnsentRecording.all
-        let others = pages(env: env).filter { page in !recordings.contains { $0.page === page } }
+        let others = pages.filter { page in !recordings.contains { $0.page === page } }
         // Only the pages on top are asked. A picker of the system that lies directly over a tab can belong to a web page there, such as a
         // discussion, in which the person has written something.
         if let first = others.first, isPickerOfTheSystem(first) { return .unknown }
@@ -104,13 +108,15 @@ public enum UnsentPages {
 
     /// For a link to a page that is a tab.
     /// - parameters:
-    ///   - pages: What closes in the tabs. The pages that lie over everything close too.
+    ///   - tabPages: What closes in the tabs. The pages that lie over everything close too, and a discussion or an announcement there is
+    ///     asked in the same way: a person who opened it from a notice and only reads loses nothing.
     ///   - open: Called at once if nothing is lost, or when the person wants to leave all the same.
-    static func askBeforeOpeningTab(closing pages: [UIViewController], env: AppEnvironment, open: @escaping () -> Void) {
+    static func askBeforeOpeningTab(closing tabPages: [UIViewController], env: AppEnvironment, open: @escaping () -> Void) {
         guard !isAskingBeforeChange else { return }
         isAskingBeforeChange = true
         let account = env.sessionOnScreen
-        addDiscussions(to: loss(env: env), in: pages, env: env) { loss in
+        let onTop = pages(env: env)
+        addDiscussions(to: loss(of: onTop.filter { !isDiscussion($0) }), in: tabPages + onTop, env: env) { loss in
             isAskingBeforeChange = false
             guard env.sessionOnScreen == account else { return }
             guard loss != .nothing, let page = env.topViewController else { return open() }
@@ -129,11 +135,15 @@ public enum UnsentPages {
 
     private static func discussions(in page: UIViewController?) -> [CoreWebView] {
         guard let page else { return [] }
-        // The app shows only discussions with this screen.
-        if page is CoreHostingController<EmbeddedWebPageContainerScreen> {
+        if isDiscussion(page) {
             return Array(page.viewIfLoaded?.findAllSubviews(ofType: CoreWebView.self) ?? [])
         }
         return page.children.flatMap { discussions(in: $0) }
+    }
+
+    /// The app shows only discussions and announcements with this screen.
+    private static func isDiscussion(_ page: UIViewController) -> Bool {
+        page is CoreHostingController<EmbeddedWebPageContainerScreen>
     }
 
     /// Call it before the pages close for another user, while the account of this one is still open.

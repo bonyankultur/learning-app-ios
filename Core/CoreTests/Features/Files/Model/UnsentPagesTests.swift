@@ -270,6 +270,27 @@ final class UnsentPagesTests: CoreTestCase {
         XCTAssertEqual(openCount, 2)
     }
 
+    func test_askBeforeOpeningTab_whenADiscussionLiesOverTheTabs_shouldAskThatPageToo() {
+        let discussion = DiscussionPageStub.make(env: environment)
+        let root = RootWithPageOnTop()
+        root.pageOnTop = discussion.page
+        window.rootViewController = root
+        var openCount = 0
+
+        // WHEN the person came from a notice and only reads
+        UnsentPages.askBeforeOpeningTab(closing: [], env: environment) { openCount += 1 }
+        // THEN
+        XCTAssertEqual(openCount, 1)
+        XCTAssertNil(router.presented)
+
+        // WHEN there is an answer
+        discussion.webView.answer = true
+        UnsentPages.askBeforeOpeningTab(closing: [], env: environment) { openCount += 1 }
+        // THEN
+        XCTAssertEqual(openCount, 1)
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "Your answer in the discussion is not sent. It is lost if you leave.")
+    }
+
     // MARK: - Message
 
     func test_messagePage_shouldKeepItsWork() throws {
@@ -281,6 +302,12 @@ final class UnsentPagesTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    /// On the screen, the real web page of the discussion would load. So it is only said to be there.
+    private final class RootWithPageOnTop: UIViewController {
+        var pageOnTop: UIViewController?
+        override var presentedViewController: UIViewController? { pageOnTop }
+    }
 
     private final class SavedPage<Content: View>: UIHostingController<Content>, KeepsUnsentWork {
         var keepsUnsentWork: Bool { true }

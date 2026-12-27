@@ -36,6 +36,33 @@ enum RollCallError: Error, Equatable {
     case failed
 }
 
+/// What did not arrive, and the line about it.
+enum AttendanceProblem: Equatable {
+    /// Some marks did not reach the server, so it is not known who the rest are.
+    case unsavedMarks
+    case restNotSaved
+    /// The teacher does not see the row, so the line has the name.
+    case markNotSaved(student: String)
+
+    /// For the page of the class.
+    var line: String {
+        switch self {
+        case .unsavedMarks: String(localized: "Some marks were not saved. Tap them again.", bundle: .teacher)
+        case .restNotSaved: String(localized: "Could not save. Try again.", bundle: .teacher)
+        case .markNotSaved(let student): String(localized: "The mark for \(student) was not saved.", bundle: .teacher)
+        }
+    }
+
+    /// For another page. There, a teacher who has just sent a message would think that the short line is about the message.
+    func line(about place: String) -> String {
+        switch self {
+        case .unsavedMarks: String(localized: "\(place): some marks were not saved. Open Attendance again.", bundle: .teacher)
+        case .restNotSaved: String(localized: "\(place): the rest was not saved. Open Attendance again.", bundle: .teacher)
+        case .markNotSaved(let student): String(localized: "\(place): the mark for \(student) was not saved.", bundle: .teacher)
+        }
+    }
+}
+
 /// The way to the attendance server. Canvas opens the tool for this person, and the login of the tool is then used for the requests.
 ///
 /// The session opens at the first request, and once again when the server has forgotten it. All answers come on the main thread.
@@ -68,6 +95,8 @@ final class RollCallSession {
     let context: Context
     let env: AppEnvironment
     let toolID: String
+    /// For a line on another page.
+    var className = ""
 
     /// A session never opens for another person than the one it was made for.
     private let personID: String?
@@ -83,7 +112,7 @@ final class RollCallSession {
         self.toolID = toolID
         self.env = env
         personID = env.currentSession?.uniqueID
-        showOnOtherPage = { env.topViewController?.snackBarOnScreen().showSnack($0) }
+        showOnOtherPage = { env.topViewController?.snackBarOnScreen().showSnack($0, seconds: Self.secondsOfLongLine) }
     }
 
     /// The same session each time that this person opens this class. The server keeps it for hours, and to open a new one takes seconds.
@@ -109,6 +138,8 @@ final class RollCallSession {
     private var rowsOnTheirWay: [AttendanceMarkKey: AttendanceRowViewModel] = [:]
     /// The marks that did not arrive, until the teacher tries again. They are never sent from here. The next list says "not saved" with them.
     private var unsavedMarks: [AttendanceMarkKey: AttendanceMark] = [:]
+    /// All marks that went out since the last answer about this student. The server can have one of them, because also an answer can be lost.
+    var lostMarks: [AttendanceMarkKey: Set<AttendanceMark>] = [:]
     /// Each open page hears of each mark that has arrived or failed.
     let finishedRows = PassthroughSubject<AttendanceRowViewModel, Never>()
     /// The page of this class that the teacher sees now, if there is one.
@@ -117,6 +148,7 @@ final class RollCallSession {
     var pagesAtWork: [AttendanceViewModel] = []
     /// For a line about this class while the teacher is on a page of something else.
     var showOnOtherPage: (String) -> Void
+    private static let secondsOfLongLine: CGFloat = 6
 
     func rowOnItsWay(_ key: AttendanceMarkKey) -> AttendanceRowViewModel? { rowsOnTheirWay[key] }
 
@@ -138,7 +170,7 @@ final class RollCallSession {
         if let unsaved {
             unsavedMarks[row.key] = unsaved
             // A row that the teacher sees says it itself.
-            if pageOnScreen?.shows(row) != true { tell(String(localized: "The mark for \(row.name) was not saved.", bundle: .teacher)) }
+            if pageOnScreen?.shows(row) != true { tell(.markNotSaved(student: row.name)) }
         }
         finishedRows.send(row)
     }
@@ -146,11 +178,13 @@ final class RollCallSession {
     func hasUnsavedMark(_ key: AttendanceMarkKey) -> Bool { unsavedMarks[key] != nil }
 
     /// Says it where the teacher is now. Another person who has logged in since then must not read the name of a student here.
-    func tell(_ line: String) {
-        if let pageOnScreen {
-            pageOnScreen.snackBarViewModel.showSnack(line)
+    /// - parameter inFull: The page of the class shows something else already, so also there the short line would say too little.
+    func tell(_ problem: AttendanceProblem, inFull: Bool = false) {
+        let place = [String(localized: "Attendance", bundle: .teacher), className].filter { $0.isNotEmpty }.joined(separator: ", ")
+        if let pageOnScreen, !pageOnScreen.isUnderSheet {
+            pageOnScreen.snackBarViewModel.showSnack(inFull ? problem.line(about: place) : problem.line, seconds: inFull ? Self.secondsOfLongLine : nil)
         } else if env.sessionOnScreen?.uniqueID == personID {
-            showOnOtherPage(line)
+            showOnOtherPage(problem.line(about: place))
         }
     }
 
@@ -193,8 +227,9 @@ final class RollCallSession {
     }
 
     /// The answer is the mark that the server has now.
-    func updateStatus(_ status: Status, completed: @escaping (Result<Status, RollCallError>) -> Void) {
-        guard status.id != nil || status.attendance != nil else { return takeAwayUnknownMark(status, completed: completed) }
+    /// - parameter lost: See `lostMarks`.
+    func updateStatus(_ status: Status, lost: Set<AttendanceMark> = [], completed: @escaping (Result<Status, RollCallError>) -> Void) {
+        guard status.id != nil || status.attendance != nil else { return takeAwayLostMark(status, lost: lost, completed: completed) }
         var path = "/statuses"
         var method = APIMethod.post
         if let id = status.id?.value {
@@ -220,13 +255,15 @@ final class RollCallSession {
 
     /// The answer to the first mark of a student was lost, and with it the number of the mark. Without the number nobody can take it away,
     /// so the list has to say if there is one.
-    private func takeAwayUnknownMark(_ status: Status, completed: @escaping (Result<Status, RollCallError>) -> Void) {
+    private func takeAwayLostMark(_ status: Status, lost: Set<AttendanceMark>, completed: @escaping (Result<Status, RollCallError>) -> Void) {
         fetchStatuses(section: status.sectionID.value, date: status.date) { [self] result in
             switch result {
             case .success(let statuses):
                 guard var known = statuses.first(where: { $0.studentID == status.studentID && $0.id != nil }) else {
                     return completed(.success(status))
                 }
+                // Another teacher has made this mark in the meantime. It stays, and the teacher here sees it.
+                guard lost.contains(AttendanceMark(attendance: known.attendance)) else { return completed(.success(known)) }
                 known.attendance = nil
                 updateStatus(known, completed: completed)
             case .failure(let error):

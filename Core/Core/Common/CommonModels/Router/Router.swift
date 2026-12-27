@@ -238,7 +238,11 @@ open class Router {
         // Two pages have an address of a tab and are none: the list of all courses, which the overview opens, and one event of the calendar.
         let isAllCourses = path == "/courses" && env.app != .parent
         let isEvent = url.queryItems?.contains { $0.name == "event_id" } == true
-        guard path.isNotEmpty, !isAllCourses, !isEvent,
+        // Only the overview of a pupil shows groups.
+        let hasNoGroups = path == "/groups" && env.app != .student
+        // The link of another app can have such a path too.
+        let isOurs = url.scheme.map { ["http", "https"].contains($0.lowercased()) || $0.lowercased().hasPrefix("canvas-") } ?? true
+        guard isOurs, path.isNotEmpty, !isAllCourses, !isEvent, !hasNoGroups,
               let root = env.window?.rootViewController,
               let pages = root.pagesThatClose(whenTabOpensFor: path)
         else { return false }

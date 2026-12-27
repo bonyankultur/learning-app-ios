@@ -174,6 +174,36 @@ class CoreWebViewTests: CoreTestCase {
         }
     }
 
+    func test_addressWithoutFragment() {
+        for (base, link, expected) in [
+            ("https://some.host", "https://some.host/#part2", true),
+            ("https://some.host/", "https://some.host/#part2", true),
+            ("https://some.host/courses/1#part1", "https://some.host/courses/1#part2", true),
+            ("https://some.host", "https://some.host/courses/1#part2", false),
+            ("https://some.host", "https://another.host/#part2", false)
+        ] {
+            let isOnePage = CoreWebView.addressWithoutFragment(.make(base)) == CoreWebView.addressWithoutFragment(.make(link))
+            XCTAssertEqual(isOnePage, expected, link)
+        }
+        XCTAssertEqual(CoreWebView.addressWithoutFragment(nil), nil)
+    }
+
+    func test_decidePolicy_whenLinkGoesToAHeadingAndTheBaseHasNoPath_shouldStayOnThePage() {
+        let view = TestableCoreWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        view.shouldReturnSameFrame = true
+        let linkDelegate = LinkDelegate { _ in
+            XCTFail("Should not leave the text")
+            return true
+        }
+        view.linkDelegate = linkDelegate
+        view.loadHTMLString("", baseURL: URL(string: "https://some.host"))
+        var answer: WKNavigationActionPolicy?
+
+        view.webView(view, decidePolicyFor: MockNavigationAction(url: "https://some.host/#part2", type: .linkActivated)) { answer = $0 }
+
+        XCTAssertEqual(answer, .allow)
+    }
+
     func testDecidePolicyForInternal() {
         let view = TestableCoreWebView(frame: .zero, configuration: WKWebViewConfiguration())
         view.webView(view, decidePolicyFor: MockNavigationAction(url: "example.com", type: .linkActivated)) { policy in

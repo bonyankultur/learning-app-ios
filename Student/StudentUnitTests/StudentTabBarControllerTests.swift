@@ -103,6 +103,70 @@ final class StudentTabBarControllerTests: StudentTestCase {
         window.rootViewController = nil
     }
 
+    func test_linkInTheApp_whenItBelongsToAnotherApp_shouldOpenAsBefore() {
+        let testee = makeController()
+        let window = show(testee)
+        testee.selectedIndex = 4
+        var others: [String?] = []
+        let router = Router(routes: []) { url, _, _, _ in others.append(url.scheme) }
+
+        // WHEN
+        for link in ["bankid:///?a=b", "otherapp://some.domain.com/calendar"] { router.route(to: link, from: testee) }
+        // THEN
+        XCTAssertEqual(others, ["bankid", "otherapp"])
+        XCTAssertEqual(testee.selectedIndex, 4)
+
+        // WHEN the scheme is one of this app
+        router.route(to: "canvas-courses://some.domain.com/calendar", from: testee)
+        // THEN
+        XCTAssertEqual(others.count, 2)
+        XCTAssertEqual(testee.selectedIndex, 1)
+        window.rootViewController = nil
+    }
+
+    func test_linkInTheApp_whenItIsTheListOfGroups_shouldOpenTheOverviewOnlyForAPupil() {
+        let testee = makeController()
+        let window = show(testee)
+        testee.selectedIndex = 1
+        var others = 0
+        let router = Router(routes: []) { _, _, _, _ in others += 1 }
+
+        // WHEN
+        env.app = .teacher
+        router.route(to: "/groups", from: testee)
+        // THEN
+        XCTAssertEqual(others, 1)
+        XCTAssertEqual(testee.selectedIndex, 1)
+
+        // WHEN
+        env.app = .student
+        router.route(to: "/groups", from: testee)
+        // THEN
+        XCTAssertEqual(others, 1)
+        XCTAssertEqual(testee.selectedIndex, 0)
+        window.rootViewController = nil
+    }
+
+    func test_linkInTheApp_whenItIsChildView_shouldOpenTheTabsOfThePupilButNoNewMessage() {
+        env.currentSession = currentSession.childView(of: .make(id: "42"))
+        let testee = makeController()
+        let window = show(testee)
+        let page = PageSpy()
+
+        // WHEN
+        academicRouter.route(to: "/conversations", from: page)
+        // THEN
+        XCTAssertEqual(testee.selectedViewController?.tabBarItem.accessibilityIdentifier, Self.messages)
+
+        // WHEN
+        academicRouter.route(to: "/calendar", from: page)
+        academicRouter.route(to: "/conversations/compose", from: page)
+        // THEN
+        XCTAssertEqual(testee.selectedViewController?.tabBarItem.accessibilityIdentifier, "TabBar.calendarTab")
+        XCTAssertNil(page.shown)
+        window.rootViewController = nil
+    }
+
     func test_linkInTheApp_whenThePageOnlyHasTheAddressOfATab_shouldOpenThatPage() {
         let testee = makeController()
         let window = show(testee)

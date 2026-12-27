@@ -700,6 +700,30 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.rows[0].hasFailed, false)
     }
 
+    func test_choose_afterALostAnswer_shouldNotTakeAwayTheMarkOfAnotherTeacher() {
+        let day = testData.today
+        mockList(section: "14", [.make(id: nil, studentID: "2", sectionID: "14", date: day)])
+        appear()
+        mock("/statuses", method: "POST", data: nil, code: 500)
+        testee.rows[0].choose(.init(attendance: .absent))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+        mockList(section: "14", [.make(id: "92", studentID: "2", sectionID: "14", date: day, attendance: .late)])
+        var deleteCount = 0
+        api.mock(withData: request("/statuses/92", method: "DELETE")) { _ in
+            deleteCount += 1
+            return (Data("{}".utf8), nil, nil)
+        }
+
+        testee.rows[0].choose(.init(attendance: nil))
+        testee.sendWaitingMarks()
+        drainMainQueue()
+
+        XCTAssertEqual(deleteCount, 0)
+        XCTAssertEqual(testee.rows[0].mark.attendance, .late)
+        XCTAssertEqual(testee.rows[0].saved.id, "92")
+    }
+
     // MARK: - After the page is closed
 
     func test_markRestAsPresent_whenThePageIsClosed_shouldGoOnToTheEnd() {
@@ -739,7 +763,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         rest.resume()
         drainMainQueue()
 
-        XCTAssertEqual(linesOnOtherPages, ["Could not save. Try again."])
+        XCTAssertEqual(linesOnOtherPages, ["Attendance, some class: the rest was not saved. Open Attendance again."])
         XCTAssertEqual(session.pagesAtWork.count, 0)
         XCTAssertEqual(haptics.calls, [])
     }
@@ -758,7 +782,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         mark.resume()
         drainMainQueue()
         // THEN
-        XCTAssertEqual(linesOnOtherPages, ["The mark for name 2 was not saved."])
+        XCTAssertEqual(linesOnOtherPages, ["Attendance, some class: the mark for name 2 was not saved."])
 
         // WHEN the rest waits for it
         linesOnOtherPages = []
@@ -772,7 +796,10 @@ final class AttendanceViewModelTests: TeacherTestCase {
         mark.resume()
         drainMainQueue()
         // THEN
-        XCTAssertEqual(linesOnOtherPages, ["The mark for name 2 was not saved.", "Some marks were not saved. Tap them again."])
+        XCTAssertEqual(linesOnOtherPages, [
+            "Attendance, some class: the mark for name 2 was not saved.",
+            "Attendance, some class: some marks were not saved. Open Attendance again."
+        ])
         XCTAssertEqual(didMarkRest, false)
         XCTAssertEqual(session.pagesAtWork.count, 0)
     }
@@ -789,6 +816,22 @@ final class AttendanceViewModelTests: TeacherTestCase {
 
         XCTAssertEqual(testee.snackBarViewModel.visibleSnack, "The mark for name 2 was not saved.")
         XCTAssertEqual(linesOnOtherPages, [])
+    }
+
+    func test_mark_whenItFailsUnderTheSheet_shouldBeSaidAboveIt() {
+        appear()
+        let mark = mock("/statuses", method: "POST", data: nil, code: 500)
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        mockList(section: "13", [])
+        testee.select(testee.groups[0])
+
+        testee.isUnderSheet = true
+        mark.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(testee.snackBarViewModel.visibleSnack, nil)
+        XCTAssertEqual(linesOnOtherPages, ["Attendance, some class: the mark for name 2 was not saved."])
     }
 
     func test_mark_whenItFailsAfterAnotherPersonCame_shouldNotTellThemTheName() {
@@ -940,6 +983,36 @@ final class AttendanceViewModelTests: TeacherTestCase {
         // THEN
         XCTAssertEqual(calls, ["mark", "rest"])
         XCTAssertEqual(testee.rows.map(\.saved.attendance), [.present, .absent])
+    }
+
+    func test_markRestAsPresent_whenTheGroupIsGoneBeforeItGoesOut_shouldSayIt() {
+        appear()
+        let groups = mock("/courses/42/sections", data: Data("[{\"id\": \"13\", \"name\": \"group 1\"}]".utf8))
+        groups.suspend()
+        mockList(section: "13", [])
+        testee = .init(session: session, haptics: haptics)
+        appear()
+        var didMarkRest = false
+        mockRest { didMarkRest = true }
+        let mark = mockAbsentMark {}
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        testee.markRestAsPresent()
+
+        // WHEN
+        groups.resume()
+        drainMainQueue()
+        // THEN
+        let line = "Attendance, some class: the rest was not saved. Open Attendance again."
+        XCTAssertEqual(testee.snackBarViewModel.visibleSnack, line)
+        XCTAssertEqual(testee.isMarkingRest, false)
+        XCTAssertEqual(linesOnOtherPages, [])
+
+        // WHEN
+        mark.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(didMarkRest, false)
     }
 
     func test_markRestAsPresent_whenAllGroupsAreGoneInTheMeantime_shouldNotKeepThePageBusy() {

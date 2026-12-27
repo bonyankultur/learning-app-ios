@@ -29,19 +29,6 @@ final class AttendanceViewModel: ObservableObject {
         case refused
     }
 
-    enum Problem {
-        /// Some marks did not reach the server, so it is not known who the rest are.
-        case unsavedMarks
-        case restNotSaved
-
-        var line: String {
-            switch self {
-            case .unsavedMarks: String(localized: "Some marks were not saved. Tap them again.", bundle: .teacher)
-            case .restNotSaved: String(localized: "Could not save. Try again.", bundle: .teacher)
-            }
-        }
-    }
-
     // MARK: - Outputs
 
     @Published private(set) var state = State.loading
@@ -56,8 +43,10 @@ final class AttendanceViewModel: ObservableObject {
             if isMarkingRest { session.pagesAtWork.append(self) }
         }
     }
-    @Published private(set) var problem: Problem?
+    @Published private(set) var problem: AttendanceProblem?
     let snackBarViewModel = SnackBarViewModel()
+    /// The sheet with the people to call covers the page, and with it the lines of `snackBarViewModel`.
+    var isUnderSheet = false
 
     var markedCount: Int { rows.filter { $0.isMarked }.count }
     var hasUnmarked: Bool { rows.contains { $0.mark.attendance == nil } }
@@ -229,7 +218,10 @@ final class AttendanceViewModel: ObservableObject {
     }
 
     private func update() {
-        if let name = course.first?.name { className = name }
+        if let name = course.first?.name {
+            className = name
+            session.className = name
+        }
         // A teacher can mark all groups of the class, but the group that the teacher belongs to opens first.
         let ownIDs = Set(course.first?.sections.map { $0.id } ?? [])
         let hasAnswer = course.requested && !course.pending
@@ -248,6 +240,8 @@ final class AttendanceViewModel: ObservableObject {
     private func leaveList() {
         sendWaitingMarks()
         throwAwayRead()
+        // Nothing has gone out for the rest yet, and now it never does.
+        if isMarkingRest, !isRestOnItsWay { session.tell(.restNotSaved, inFull: true) }
         // The group can be gone while its rest is marked. The answer must not come into the new list, and the page must not wait for it.
         listCount += 1
         isMarkingRest = false
@@ -361,7 +355,7 @@ final class AttendanceViewModel: ObservableObject {
         session.markRestAsPresent(section: group.id, date: date) { [weak self] result in
             guard let self else { return }
             guard listCount == list else {
-                if case .failure = result { session.tell(Problem.restNotSaved.line) }
+                if case .failure = result { session.tell(.restNotSaved) }
                 return
             }
             isRestOnItsWay = false
@@ -383,9 +377,9 @@ final class AttendanceViewModel: ObservableObject {
         }
     }
 
-    private func stopRest(_ problem: Problem) {
+    private func stopRest(_ problem: AttendanceProblem) {
         isMarkingRest = false
         self.problem = problem
-        if !isOnScreen { session.tell(problem.line) }
+        if !isOnScreen { session.tell(problem) }
     }
 }

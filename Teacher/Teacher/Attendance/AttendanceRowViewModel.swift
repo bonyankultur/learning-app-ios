@@ -46,8 +46,6 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
     private let delay: TimeInterval = 1
     private(set) var timer: Timer?
     private var isSending = false
-    /// The server can have a mark although its answer was lost. So after a failure `saved` is no reason to leave out the next choice.
-    private var mustSend: Bool
 
     init(status: Status, key: AttendanceMarkKey, session: RollCallSession, haptics: AttendanceHaptics) {
         self.id = key.studentID
@@ -57,7 +55,6 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
         self.haptics = haptics
         // The mark can have failed after the teacher left the page, and nobody has said it yet.
         self.hasFailed = session.hasUnsavedMark(key)
-        self.mustSend = session.hasUnsavedMark(key)
     }
 
     // MARK: - Inputs
@@ -87,7 +84,8 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
         timer?.invalidate()
         timer = nil
         guard let mark = waiting, !isSending else { return }
-        guard mustSend || mark.attendance != saved.attendance else {
+        // The server can have a mark although its answer was lost. So after a failure `saved` is no reason to leave out the next choice.
+        guard session.lostMarks[key] != nil || mark.attendance != saved.attendance else {
             waiting = nil
             return session.rowDidFinish(self)
         }
@@ -95,11 +93,11 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
         isSending = true
         var status = saved
         status.attendance = mark.attendance
-        session.updateStatus(status) { [self] result in
+        session.updateStatus(status, lost: session.lostMarks[key] ?? []) { [self] result in
             isSending = false
             switch result {
             case .success(let answer):
-                mustSend = false
+                session.lostMarks[key] = nil
                 saved.id = answer.id
                 saved.attendance = answer.attendance
                 if waiting == mark {
@@ -114,7 +112,7 @@ final class AttendanceRowViewModel: ObservableObject, Identifiable {
                 timer = nil
                 waiting = nil
                 hasFailed = true
-                mustSend = true
+                session.lostMarks[key, default: []].insert(mark)
                 session.report(.attendanceMark)
                 return session.rowDidFinish(self, unsaved: unsaved)
             }

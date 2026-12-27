@@ -596,6 +596,14 @@ open class CoreWebView: WKWebView {
             .store(in: &subscriptions)
     }
 
+    /// WebKit writes "https://some.host/#heading" for a link in a text whose base is "https://some.host". The two are one page.
+    static func addressWithoutFragment(_ url: URL?) -> String? {
+        guard let url, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return nil }
+        parts.fragment = nil
+        if parts.path.isEmpty, parts.host != nil { parts.path = "/" }
+        return parts.string
+    }
+
     func isSourceFrameSameAsTarget(_ action: WKNavigationAction) -> Bool {
         return action.sourceFrame == action.targetFrame
     }
@@ -633,9 +641,8 @@ extension CoreWebView: WKNavigationDelegate {
            isSourceFrameSameAsTarget(action),
            let url = action.request.url, let fragment = url.fragment,
            // self.url isn't set when using loadHTMLString, so we check the baseURL that is set when calling that method
-           let lhsString: String.SubSequence = (self.url ?? baseURL)?.absoluteString.split(separator: "#").first,
-           let rhsString: String.SubSequence = url.absoluteString.split(separator: "#").first,
-           lhsString == rhsString {
+           let thisPage = Self.addressWithoutFragment(self.url ?? baseURL),
+           thisPage == Self.addressWithoutFragment(url) {
             scrollIntoView(fragment: fragment)
             return decisionHandler(.allow) // let web view scroll to link too, if necessary
         }

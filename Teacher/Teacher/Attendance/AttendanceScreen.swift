@@ -248,6 +248,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
         .accessibilityLabel(Text("Call Home", bundle: .teacher))
         .identifier("Attendance.callHomeButton")
         .sheet(isPresented: $isCallHomeVisible) { CallHomeScreen(viewModel: viewModel) }
+        .onChange(of: isCallHomeVisible) { viewModel.isUnderSheet = isCallHomeVisible }
     }
 
     private var chosenDate: Binding<Date> {

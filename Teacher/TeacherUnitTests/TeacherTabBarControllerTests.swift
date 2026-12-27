@@ -100,6 +100,23 @@ final class TeacherTabBarControllerTests: TeacherTestCase {
         XCTAssertNil(testee.presentedViewController)
     }
 
+    func test_linkInTheApp_whenOnlyTeachersHaveALogin_shouldOpenOnlyTheTabsThatAreThere() {
+        useSchool(["pupils": false])
+        testee = makeController()
+        window.rootViewController = testee
+
+        // WHEN
+        Teacher.router.route(to: "/calendar", from: testee)
+        // THEN
+        XCTAssertEqual(testee.selectedIndex, 1)
+
+        // WHEN there is no tab for the messages
+        Teacher.router.route(to: "/conversations", from: testee)
+        // THEN
+        XCTAssertEqual(testee.selectedIndex, 1)
+        XCTAssertNil(testee.presentedViewController)
+    }
+
     // MARK: - Private helpers
 
     private func makeController() -> TeacherTabBarController {

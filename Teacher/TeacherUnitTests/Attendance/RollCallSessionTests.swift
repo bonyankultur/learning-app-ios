@@ -267,10 +267,15 @@ final class RollCallSessionTests: TeacherTestCase {
             return (Data("{}".utf8), nil, nil)
         }
 
-        // WHEN the server has a mark
+        // WHEN the server has the lost mark
         mock(list, data: encoded([Status.make(id: "8", studentID: "3", attendance: .late), Status.make(id: "9", studentID: "2", attendance: .absent)]))
         // THEN
-        XCTAssertNotNil(update(unknown))
+        XCTAssertEqual(update(unknown, lost: [.init(attendance: .absent)])?.attendance, nil)
+        XCTAssertEqual(deleteCount, 1)
+
+        // WHEN it has the mark of another teacher
+        XCTAssertEqual(update(unknown, lost: [.init(attendance: .late)])?.attendance, .absent)
+        // THEN
         XCTAssertEqual(deleteCount, 1)
 
         // WHEN it has none
@@ -494,9 +499,9 @@ final class RollCallSessionTests: TeacherTestCase {
         return result
     }
 
-    private func update(_ status: Status) -> Status? {
+    private func update(_ status: Status, lost: Set<AttendanceMark> = []) -> Status? {
         var result: Result<Status, RollCallError>?
-        testee.updateStatus(status) { result = $0 }
+        testee.updateStatus(status, lost: lost) { result = $0 }
         return try? result?.get()
     }
 }
