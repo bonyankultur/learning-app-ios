@@ -98,6 +98,26 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(attendanceRows(rows), ["some attendance"])
     }
 
+    func test_markAttendance_shouldMarkItsRowOnlyWhileItIsOpen() {
+        let tab: Tab = databaseClient.insert()
+        tab.save(.make(), in: databaseClient, context: .course("1"))
+        let course = Course.save(.make(id: "1"), in: databaseClient)
+        let testee = CourseDetailsViewModel(state: .data([
+            SyllabusCellViewModel(tab: tab, course: course, selectedCallback: {}),
+            AttendanceCellViewModel(tab: tab, course: course, attendanceToolID: "2", selectedCallback: {})
+        ]))
+        let page = UIViewController()
+        let detail = UINavigationController(rootViewController: page)
+        let before = testee.selectionViewModel.selectedIndex
+
+        testee.markAttendance(ifOpenIn: detail)
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, before)
+
+        page.openedAddress = URL(string: "/courses/1/attendance/2")
+        testee.markAttendance(ifOpenIn: detail)
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, testee.showHome ? 2 : 1)
+    }
+
     private func attendanceRows(_ cells: [CourseDetailsCellViewModel]?) -> [String]? {
         cells?.filter { $0 is AttendanceCellViewModel }.map(\.label)
     }

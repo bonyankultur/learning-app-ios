@@ -130,6 +130,7 @@ public class CourseDetailsViewModel: ObservableObject {
 
     public func viewDidAppear() {
         selectionViewModel.viewDidAppear()
+        markOpenAttendance()
         headerViewModel.viewDidAppear()
         legacyHeaderViewModel.viewDidAppear()
         isOnScreen = true
@@ -188,8 +189,24 @@ public class CourseDetailsViewModel: ObservableObject {
 
     private func bindSplitViewModeObserverToSelectionManager() {
         splitModeObserver.isCollapsed
-            .subscribe(selectionViewModel.isSplitViewCollapsed)
+            .sink { [weak self] isCollapsed in
+                self?.selectionViewModel.isSplitViewCollapsed.send(isCollapsed)
+                self?.markOpenAttendance()
+            }
             .store(in: &subscriptions)
+    }
+
+    private func markOpenAttendance() {
+        guard let split = splitModeObserver.splitViewController, !split.isCollapsed else { return }
+        markAttendance(ifOpenIn: split.detailNavigationController)
+    }
+
+    /// The choice of a row is forgotten each time that this page appears, for example when the left column opens again. But the attendance is
+    /// still open beside it then.
+    func markAttendance(ifOpenIn detail: UINavigationController?) {
+        guard case .data(let cellViewModels) = state else { return }
+        let index = cellViewModels.firstIndex { ($0 as? AttendanceCellViewModel)?.isOpen(in: detail) == true }
+        if let index { selectionViewModel.cellTapped(at: index + (showHome ? 1 : 0)) }
     }
 
     private func updateCellSelectionStates(on cells: [CourseDetailsCellViewModel], selectedIndex: Int?) {
@@ -332,6 +349,7 @@ public class CourseDetailsViewModel: ObservableObject {
             // The open row can have another place in the new list.
             selectionViewModel.cellTapped(at: index + (showHome ? 1 : 0))
         }
+        markOpenAttendance()
         if let attendanceTool, cellViewModels.contains(where: { $0 is AttendanceCellViewModel }) {
             Self.attendanceIsNear?(context, attendanceTool)
         }
