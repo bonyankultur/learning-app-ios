@@ -14,7 +14,7 @@ on:
       test:
         description: What to do with the app
         type: choice
-        options: [start screens, live login, crash report]
+        options: [start screens, live login, crash report, tab key]
         default: start screens
       other-identity:
         description: Start screens only - run the app under another bundle identity
@@ -38,7 +38,7 @@ jobs:
     name: Student app
     # Standard Macs are free for public repositories only, so the job is skipped
     # if this repository is ever made private.
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && inputs.test != 'tab key' }}
     # Keep the plain label. It is a standard Mac, and free for public repositories. The "-large" and "-xlarge" Macs always cost money.
     runs-on: xcode-27
     timeout-minutes: 60
@@ -342,6 +342,65 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: simulator-run
+          path: ${{ runner.temp }}/output/
+          retention-days: 3
+          if-no-files-found: warn
+
+  # Real presses of Tab on an iPad, in a tiny app with invented fields. It needs no secrets.
+  tab-key:
+    name: Tab key
+    if: ${{ !github.event.repository.private && inputs.test == 'tab key' }}
+    # A standard Mac, free for public repositories.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start an iPad
+        run: |
+          mkdir -p "$RUNNER_TEMP/output"
+          # As if a keyboard was connected.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool true
+          chosen=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | test("SimRuntime\\.iOS-27-")) | .key as $system
+              | .value[] | select(.name | test("^iPad Air 11|^iPad Pro 11")) | {$system, udid, name}]
+            | sort_by(.system) | last // empty | "\(.udid) \(.name), \(.system)"')
+          [[ -n "$chosen" ]] || { echo "::error::No iPad with iOS 27"; xcrun simctl list devices available; exit 1; }
+          echo "SIMULATOR ${chosen#* }"
+          echo "SIMULATOR_ID=${chosen%% *}" >> "$GITHUB_ENV"
+          # The first start is slow, so it runs beside the build.
+          xcrun simctl boot "${chosen%% *}"
+
+      - name: Build
+        run: |
+          command -v xcodegen || brew install xcodegen
+          (cd TabProof && xcodegen)
+          xcodebuild build-for-testing -project TabProof/TabProof.xcodeproj -scheme TabProof \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath "$RUNNER_TEMP/data" 2>&1 | xcbeautify --quiet
+
+      - name: Press the keys
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR_ID"
+          result=0
+          xcodebuild test-without-building -project TabProof/TabProof.xcodeproj -scheme TabProof \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -derivedDataPath "$RUNNER_TEMP/data" -resultBundlePath "$RUNNER_TEMP/tab.xcresult" \
+            > "$RUNNER_TEMP/output/tab.log" 2>&1 || result=1
+          grep -E '^PROOF|error:|^Test Case .*(passed|failed)|^\*\* TEST' "$RUNNER_TEMP/output/tab.log" || tail -50 "$RUNNER_TEMP/output/tab.log"
+          exit "$result"
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tab-key
           path: ${{ runner.temp }}/output/
           retention-days: 3
           if-no-files-found: warn
