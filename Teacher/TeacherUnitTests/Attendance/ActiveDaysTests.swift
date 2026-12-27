@@ -56,10 +56,10 @@ final class ActiveDaysTests: XCTestCase {
     func test_withMarks_shouldMakeTheDayActive() {
         testee = .init(lessons: [testData.sunday17], marked: [testData.sunday24])
         XCTAssertEqual(
-            testee.withMarks(on: testData.wednesday27),
+            testee.withMarks(on: [testData.wednesday27]),
             .only(lessons: [testData.sunday17], marked: [testData.sunday24, testData.wednesday27])
         )
-        XCTAssertEqual(ActiveDays.all.withMarks(on: testData.wednesday27), .all)
+        XCTAssertEqual(ActiveDays.all.withMarks(on: [testData.wednesday27]), .all)
     }
 
     // MARK: - Nobody is locked out
@@ -179,6 +179,15 @@ final class ActiveDaysTests: XCTestCase {
         XCTAssertEqual(Status.dateFormatter.string(from: testData.sunday24.date), "2027-01-24")
         XCTAssertEqual(testData.sunday24.components.day, 24)
         XCTAssertEqual(AttendanceDay(year: 2026, month: 12, day: 31) < AttendanceDay(year: 2027, month: 1, day: 1), true)
+    }
+
+    func test_date_whenThePhoneComesToAnotherTimeZone_shouldStayOnTheDay() {
+        let day = testData.sunday24
+        let offset = TimeZone.current.secondsFromGMT(for: day.date)
+
+        [-11, 11].forEach { hours in
+            XCTAssertEqual(AttendanceDay(day.date, in: TimeZone(secondsFromGMT: offset + hours * 3600) ?? .gmt), day)
+        }
     }
 
     func test_longText_shouldHaveACapitalLetterOnlyAtTheBeginningOfASentence() {

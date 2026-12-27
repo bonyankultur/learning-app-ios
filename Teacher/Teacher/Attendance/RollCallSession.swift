@@ -139,7 +139,7 @@ final class RollCallSession {
     /// or close the page and open it again, before a mark has arrived. The next list must know it all the same.
     private var rowsOnTheirWay: [AttendanceMarkKey: AttendanceRowViewModel] = [:]
     /// The marks that did not arrive, until the teacher tries again. They are never sent from here. The next list says "not saved" with them.
-    private var unsavedMarks: [AttendanceMarkKey: AttendanceMark] = [:]
+    private var unsavedMarks: [AttendanceMarkKey: (mark: AttendanceMark, groupID: String)] = [:]
     /// All marks that went out since the last answer about this student. The server can have one of them, because also an answer can be lost.
     var lostMarks: [AttendanceMarkKey: Set<AttendanceMark>] = [:]
     /// Each open page hears of each mark that has arrived or failed.
@@ -170,7 +170,7 @@ final class RollCallSession {
         // The teacher can have chosen another mark in the meantime, and that one is still to be sent.
         if !row.isBusy { rowsOnTheirWay[row.key] = nil }
         if let unsaved {
-            unsavedMarks[row.key] = unsaved
+            unsavedMarks[row.key] = (unsaved, row.saved.sectionID.value)
             // A row that the teacher sees says it itself.
             if pageOnScreen?.shows(row) != true { tell(.markNotSaved(student: row.name)) }
         }
@@ -179,10 +179,27 @@ final class RollCallSession {
 
     func hasUnsavedMark(_ key: AttendanceMarkKey) -> Bool { unsavedMarks[key] != nil }
 
+    /// The server does not know these marks yet, so it does not count their days.
+    private func daysOfMarksOnThePhone(groupID: String) -> Set<AttendanceDay> {
+        let onTheirWay = rowsOnTheirWay.values.filter { $0.saved.sectionID.value == groupID }.map(\.key)
+        let unsaved = unsavedMarks.filter { $0.value.groupID == groupID }.map(\.key)
+        return Set((onTheirWay + unsaved).compactMap { AttendanceDay(text: $0.day) })
+    }
+
+    func adding(marksOnThePhoneOf groupID: String, to days: ActiveDays) -> ActiveDays {
+        days.withMarks(on: daysOfMarksOnThePhone(groupID: groupID))
+    }
+
     /// Says it where the teacher is now. Another person who has logged in since then must not read the name of a student here.
-    /// - parameter inFull: The page of the class shows something else already, so also there the short line would say too little.
-    func tell(_ problem: AttendanceProblem, inFull: Bool = false) {
-        let place = [String(localized: "Attendance", bundle: .teacher), className].filter { $0.isNotEmpty }.joined(separator: ", ")
+    /// - parameters:
+    ///   - day: The page can open on another day the next time. So the line names the day if it is not today.
+    ///   - inFull: The page of the class shows something else already, so also there the short line would say too little.
+    func tell(_ problem: AttendanceProblem, day: AttendanceDay? = nil, inFull: Bool = false) {
+        let day = day == today ? nil : day?.longText
+        let place = [String(localized: "Attendance", bundle: .teacher), className, day]
+            .compactMap { $0 }
+            .filter { $0.isNotEmpty }
+            .joined(separator: ", ")
         if let pageOnScreen, !pageOnScreen.isUnderSheet {
             pageOnScreen.snackBarViewModel.showSnack(inFull ? problem.line(about: place) : problem.line, seconds: inFull ? Self.secondsOfLongLine : nil)
         } else if env.sessionOnScreen?.uniqueID == personID {
@@ -197,7 +214,7 @@ final class RollCallSession {
         if let attendance, lostMarks[key]?.contains(AttendanceMark(attendance: attendance)) == true, rowsOnTheirWay[key] == nil {
             lostMarks[key] = nil
         }
-        if let unsaved = unsavedMarks[key], unsaved.attendance == attendance { unsavedMarks[key] = nil }
+        if let unsaved = unsavedMarks[key], unsaved.mark.attendance == attendance { unsavedMarks[key] = nil }
     }
 
     // MARK: - Requests
@@ -255,7 +272,7 @@ final class RollCallSession {
                 // Without the place of the class, a lesson could be on the wrong day.
                 timeZone.map { ActiveDays.lessons(in: events, courseID: context.id, groupID: groupID, timeZone: $0) }
             }
-            completed(ActiveDays(lessons: lessons, marked: marked))
+            completed(adding(marksOnThePhoneOf: groupID, to: ActiveDays(lessons: lessons, marked: marked)))
         }
 
         fetchTimeZone(completed: didAnswer)

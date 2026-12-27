@@ -46,8 +46,13 @@ struct AttendanceDay: Hashable, Comparable {
         return DateComponents(calendar: Self.calendar(in: .current), year: numbers[0], month: numbers[1], day: numbers[2])
     }
 
-    /// The same day in the calendar of the phone, for a text on the screen and for a mark.
-    var date: Date { components.date ?? Clock.now }
+    /// The same day in the calendar of the phone, for a text on the screen and for a mark. It is noon, because midnight would be on the day
+    /// before as soon as the phone comes to another time zone.
+    var date: Date {
+        var noon = components
+        noon.hour = 12
+        return noon.date ?? Clock.now
+    }
 
     /// "söndag 10 januari", for the middle of a sentence.
     var longText: String { date.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
@@ -96,9 +101,9 @@ enum ActiveDays: Equatable {
         }
     }
 
-    func withMarks(on day: AttendanceDay) -> ActiveDays {
+    func withMarks(on days: Set<AttendanceDay>) -> ActiveDays {
         guard case .only(let lessons, let marked) = self else { return self }
-        return .only(lessons: lessons, marked: marked.union([day]))
+        return .only(lessons: lessons, marked: marked.union(days))
     }
 
     func opening(today: AttendanceDay) -> Opening {
