@@ -111,7 +111,10 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         calculateRubricScore(onChangeOf: assessmentsSubject)
         calculateRubricScoreAvailability(onChangeOf: assessmentsSubject, useRubricForGrading: assignment.useRubricForGrading)
 
-        let loadedAssessments = RubricAssessment.matrix(submissionID: submission.id, in: submission.managedObjectContext ?? env.database.viewContext)
+        let loadedAssessments = Self.goingByPoints(
+            RubricAssessment.matrix(submissionID: submission.id, in: submission.managedObjectContext ?? env.database.viewContext),
+            assignment: assignment
+        )
         knownAssessments = loadedAssessments
         assessmentsSubject.send(loadedAssessments)
     }
@@ -159,6 +162,18 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     }
 
     // MARK: - Private Methods
+
+    /// The server gives a criterion that has only a note the id of its step with 0 points. Without points nothing is chosen, so that id goes.
+    /// Where the matrix hides its points, a missing number says nothing, and the id is all that there is.
+    private static func goingByPoints(_ assessments: APIRubricAssessmentMap, assignment: Assignment) -> APIRubricAssessmentMap {
+        guard !assignment.hideRubricPoints else { return assessments }
+        let steps = (assignment.rubric ?? []).flatMap { $0.ratings ?? [] }
+        let emptyStepIDs = Set(steps.filter { $0.points == 0 }.map(\.id))
+        return assessments.mapValues {
+            guard $0.points == nil, let stepID = $0.rating_id, emptyStepIDs.contains(stepID) else { return $0 }
+            return APIRubricAssessment(comments: $0.comments)
+        }
+    }
 
     private func calculateRubricScore(
         onChangeOf assessmentsSubject: CurrentValueSubject<APIRubricAssessmentMap, Never>
@@ -250,15 +265,16 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
             userID: submission.userID
         ).fetch(environment: env, force: true) { [self] response, _, error in performUIUpdate { [self] in
             guard isKept else { return end(error: nil) }
-            if error == nil {
+            if let response, error == nil {
                 mustReadServer = false
-                if let assessments = response?.rubric_assessment { serverHas(assessments) }
+                // The server leaves the matrix out if there is none.
+                serverHas(response.rubric_assessment ?? [:])
             }
             guard assessmentsChangedDuringUpload else { return didFinish() }
             assessmentsChangedDuringUpload = false
-            if let error {
+            if mustReadServer {
                 didFinish()
-                say(error)
+                say(error ?? NSError.internalError())
             } else {
                 uploadRubricAssessments()
             }
@@ -268,7 +284,7 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
     /// What the teacher has chosen and what is not saved stays on the page, over the matrix of the server. Points and note count each for
     /// itself: the server replaces the whole matrix, so an old note beside new points would take away the newer note.
     private func serverHas(_ answer: APIRubricAssessmentMap) {
-        let assessments = answer.mapValues(\.goingByPoints)
+        let assessments = Self.goingByPoints(answer, assignment: assignment)
         var merged = assessments
         for (criterionID, mine) in assessmentsSubject.value {
             let known = knownAssessments[criterionID]

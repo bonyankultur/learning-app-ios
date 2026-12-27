@@ -402,4 +402,50 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertTrue(combinedResults.contains { $0.userID == "2" }) // From users without tags filter
         XCTAssertTrue(combinedResults.contains { $0.userID == "3" }) // From users without tags filter
     }
+    // MARK: - Matrix
+
+    func test_write_whenAMatrixWasRemovedOnTheWeb_shouldDeleteItOnThePhone() {
+        makeHandInWithMatrix(id: "id 1", userID: "user 1")
+        makeHandInWithMatrix(id: "id 2", userID: "user 2")
+        makeHandInWithMatrix(id: "id 3", userID: "user 3")
+
+        // WHEN the list loads again
+        let list = GetSubmissions(context: .course("1"), assignmentID: "2")
+        api.mock(list, value: [
+            .make(assignment_id: "2", id: "id 1", user_id: "user 1"),
+            .make(assignment_id: "2", id: "id 2", rubric_assessment: ["criterion": .init(points: 42)], user_id: "user 2")
+        ])
+        list.fetch(environment: environment, force: true)
+        // THEN
+        XCTAssertEqual(matrix("id 1"), [:])
+        XCTAssertEqual(matrix("id 2"), ["criterion": .init(points: 42)])
+        XCTAssertEqual(matrix("id 3"), ["criterion": .init(points: 7)])
+
+        // WHEN one student loads again
+        let one = GetSubmission(context: .course("1"), assignmentID: "2", userID: "user 3")
+        one.write(response: .make(assignment_id: "2", id: "id 3", user_id: "user 3"), urlResponse: nil, to: databaseClient)
+        // THEN
+        XCTAssertEqual(matrix("id 3"), [:])
+    }
+
+    func test_save_whenTheAnswerNeverHasAMatrix_shouldKeepThatOfThePhone() {
+        makeHandInWithMatrix(id: "id 1", userID: "user 1")
+
+        Submission.save(.make(assignment_id: "2", id: "id 1", user_id: "user 1"), in: databaseClient)
+
+        XCTAssertEqual(matrix("id 1"), ["criterion": .init(points: 7)])
+    }
+
+    // MARK: - Private helpers
+
+    private func makeHandInWithMatrix(id: String, userID: String) {
+        Submission.make(
+            from: .make(assignment_id: "2", id: id, rubric_assessment: ["criterion": .init(points: 7)], user_id: userID),
+            in: databaseClient
+        )
+    }
+
+    private func matrix(_ submissionID: String) -> APIRubricAssessmentMap {
+        RubricAssessment.matrix(submissionID: submissionID, in: databaseClient)
+    }
 }

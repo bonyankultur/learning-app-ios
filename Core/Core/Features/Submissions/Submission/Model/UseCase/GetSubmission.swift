@@ -58,5 +58,6 @@ public class GetSubmission: APIUseCase {
             return
         }
         Submission.save(item, in: client)
+        RubricAssessment.deleteMatrices(missingIn: [item], in: client)
     }
 }

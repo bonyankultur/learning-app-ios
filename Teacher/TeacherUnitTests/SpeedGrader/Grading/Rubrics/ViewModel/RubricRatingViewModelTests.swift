@@ -69,6 +69,31 @@ class RubricRatingViewModelTests: TeacherTestCase {
         XCTAssertFalse(viewModel.isSelected)
     }
 
+    func test_isSelected_whenTwoStepsHaveTheSamePoints_shouldBeOnlyTheChosenOne() {
+        let ratings = ["rating1", "rating2"].map {
+            CDRubricRating.save(.make(id: ID($0), points: 10), assignmentID: assignment.id, in: databaseClient)
+        }
+        let steps = ratings.map {
+            RubricRatingViewModel(rating: $0, stepIDs: ["rating1", "rating2"], criterionId: "criterion1", interactor: interactor)
+        }
+
+        // WHEN
+        interactor.assessmentsSubject.send(["criterion1": .init(points: 10, rating_id: "rating1")])
+        // THEN
+        XCTAssertEqual(steps.map(\.isSelected), [true, false])
+
+        // WHEN
+        steps.last?.isSelected.toggle()
+        // THEN
+        XCTAssertEqual(interactor.selectedRating?.ratingId, "rating2")
+        XCTAssertEqual(interactor.criterionIdForClearedRating, nil)
+
+        // WHEN the server does not name a step
+        interactor.assessmentsSubject.send(["criterion1": .init(points: 10)])
+        // THEN
+        XCTAssertEqual(steps.first?.isSelected, true)
+    }
+
     // MARK: - Logic Tests
 
     func test_matchPoints_strict() {

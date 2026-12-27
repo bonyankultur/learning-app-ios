@@ -48,7 +48,10 @@ class RubricGradingInteractorTests: TeacherTestCase {
                 id: ID(testData.assignmentId),
                 rubric: [
                     .make(description: "Criterion 1", id: "criterion_1", points: 10.0),
-                    .make(description: "Criterion 2", id: "criterion_2", points: 5.0),
+                    .make(description: "Criterion 2", id: "criterion_2", points: 5.0, ratings: [
+                        .make(id: "r0", points: 0),
+                        .make(id: "r4", points: 4)
+                    ]),
                     .make(description: "Criterion 3", id: "criterion_3", ignore_for_scoring: true, points: 15.0)
                 ],
                 use_rubric_for_grading: true
@@ -308,6 +311,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
     }
 
     func test_choices_whenTheyFailAfterThePageHasClosed_shouldSayItOnAnotherPage() {
+        mockServer([:])
         let uploads = mockUploads(error: NSError.internalError())
         var lines: [String] = []
         interactor.showOnOtherPage = { lines.append($0) }
@@ -376,6 +380,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
         draft?.keep("some note")
 
         // WHEN it does not arrive
+        mockServer([:])
         mockUploads(error: NSError.internalError()).resume()
         interactor.updateComment(criterionId: "criterion_1", comment: "some note")
         drainMainQueue()
@@ -467,12 +472,11 @@ class RubricGradingInteractorTests: TeacherTestCase {
     }
 
     /// The server gives a criterion with only a note the id of the step with 0 points.
-    func test_note_whenTheServerNamesTheStepWithZeroPoints_shouldNotBeAChoice() {
+    func test_note_whenTheServerNamesTheStepWithZeroPoints_shouldNotBeAChoice() throws {
         let onlyANote: APIRubricAssessmentMap = ["criterion_2": .init(comments: "only a note", rating_id: "r0")]
         submission = Submission.make(from: makeAnswer(attempt: 7, matrix: onlyANote), in: databaseClient)
         interactor = RubricGradingInteractorLive(assignment: assignment, submission: submission, env: environment)
-        let rating = CDRubricRating.make(from: .make(id: "r0", points: 0), in: databaseClient)
-        let step = RubricRatingViewModel(rating: rating, criterionId: "criterion_2", interactor: interactor)
+        let step = try makeStep("r0")
         XCTAssertEqual(step.isSelected, false)
         XCTAssertEqual(interactor.isRubricScoreAvailable.value, false)
 
@@ -632,7 +636,76 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(uploads.bodies.last?.mapValues(\.points), ["criterion_1": 1, "criterion_2": 4])
     }
 
-    func test_choice_whenTheServerAnswersWithoutAMatrix_shouldGoOutWithThatOfThePhone() {
+    func test_zeroPoints_shouldStayAChoiceThroughAReadAndASave() throws {
+        let zero: APIRubricAssessmentMap = ["criterion_2": .init(comments: "some note", points: 0, rating_id: "r0")]
+        submission = Submission.make(from: makeAnswer(attempt: 7, matrix: zero), in: databaseClient)
+        interactor = RubricGradingInteractorLive(assignment: assignment, submission: submission, env: environment)
+        let step = try makeStep("r0")
+        XCTAssertEqual(step.isSelected, true)
+
+        // WHEN
+        readAfterAnError(server: zero)
+        // THEN
+        XCTAssertEqual(step.isSelected, true)
+
+        // WHEN
+        let uploads = mockUploads()
+        uploads.resume()
+        choose(1)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploads.bodies.last?["criterion_2"], zero["criterion_2"])
+    }
+
+    /// If the server leaves the points out here, the id of the step is all that says what is chosen.
+    func test_choices_whenTheMatrixHidesItsPoints_shouldStayWithoutPoints() throws {
+        assignment.hideRubricPoints = true
+        let hidden: APIRubricAssessmentMap = ["criterion_1": .init(rating_id: "r0"), "criterion_2": .init(rating_id: "r4")]
+        submission = Submission.make(from: makeAnswer(attempt: 7, matrix: hidden), in: databaseClient)
+        interactor = RubricGradingInteractorLive(assignment: assignment, submission: submission, env: environment)
+        let step = try makeStep("r4")
+        XCTAssertEqual(step.isSelected, true)
+
+        // WHEN
+        readAfterAnError(server: hidden)
+        let uploads = mockUploads()
+        uploads.resume()
+        interactor.selectRating(criterionId: "criterion_3", points: 3, ratingId: "r3")
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(step.isSelected, true)
+        XCTAssertEqual(uploads.bodies.last?.mapValues(\.rating_id), ["criterion_1": "r0", "criterion_2": "r4", "criterion_3": "r3"])
+    }
+
+    func test_choice_whenOnlyAStepWithPointsIsNamed_shouldStay() {
+        submission = Submission.make(from: makeAnswer(attempt: 7, matrix: ["criterion_2": .init(rating_id: "r4")]), in: databaseClient)
+        interactor = RubricGradingInteractorLive(assignment: assignment, submission: submission, env: environment)
+        let uploads = mockUploads()
+        uploads.resume()
+
+        choose(1)
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.last?["criterion_2"], APIRubricAssessment(rating_id: "r4"))
+    }
+
+    func test_criterionOutsideTheSum_shouldKeepItsPointsAndNotCount() {
+        let matrix: APIRubricAssessmentMap = ["criterion_3": .init(comments: "some note", points: 7, rating_id: "r7")]
+        submission = Submission.make(from: makeAnswer(attempt: 7, matrix: matrix), in: databaseClient)
+        interactor = RubricGradingInteractorLive(assignment: assignment, submission: submission, env: environment)
+        readAfterAnError(server: matrix)
+        let uploads = mockUploads()
+        uploads.resume()
+
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        drainMainQueue()
+
+        XCTAssertEqual(interactor.totalRubricScore.value, 4)
+        XCTAssertEqual(uploads.bodies.last?["criterion_3"], matrix["criterion_3"])
+    }
+
+    func test_choice_whenTheServerAnswersWithoutAMatrix_shouldGoOutAlone() {
         loseAnswerAndRead()
 
         // WHEN
@@ -641,8 +714,20 @@ class RubricGradingInteractorTests: TeacherTestCase {
         drainMainQueue()
 
         // THEN
-        XCTAssertEqual(uploads.bodies.last?.mapValues(\.points), ["criterion_1": 5, "criterion_2": 4])
-        XCTAssertEqual(uploads.bodies.last?["criterion_1"]?.comments, "comment")
+        XCTAssertEqual(uploads.bodies.last, ["criterion_2": .init(points: 4, rating_id: "r4")])
+    }
+
+    func test_choices_whenTheMatrixWasRemovedOnTheWeb_shouldKeepOnlyWhatIsNotSaved() {
+        // WHEN
+        interactor.page = self
+        mockServer(nil)
+        mockUploads(error: NSError.internalError()).resume()
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(interactor.totalRubricScore.value, 4)
+        XCTAssertEqual(RubricAssessment.matrix(submissionID: submission.id, in: databaseClient), [:])
     }
 
     // MARK: - Private helpers
@@ -655,6 +740,22 @@ class RubricGradingInteractorTests: TeacherTestCase {
             rubric_assessment: matrix,
             user_id: testData.userId
         )
+    }
+
+    private func makeStep(_ id: String) throws -> RubricRatingViewModel {
+        let criterion = try XCTUnwrap(assignment.rubric?.first { $0.id == "criterion_2" })
+        let ratings = try XCTUnwrap(criterion.ratings)
+        let rating = try XCTUnwrap(ratings.first { $0.id == id })
+        return RubricRatingViewModel(rating: rating, stepIDs: Set(ratings.map(\.id)), criterionId: criterion.id, interactor: interactor)
+    }
+
+    /// The page stays open, so it keeps the choice.
+    private func readAfterAnError(server: APIRubricAssessmentMap) {
+        interactor.page = self
+        mockServer(server)
+        mockUploads(error: NSError.internalError()).resume()
+        interactor.updateComment(criterionId: "criterion_2", comment: interactor.savedNote(criterionId: "criterion_2"))
+        drainMainQueue()
     }
 
     /// The page closes after a choice whose answer is lost, and the read after it fails too.
