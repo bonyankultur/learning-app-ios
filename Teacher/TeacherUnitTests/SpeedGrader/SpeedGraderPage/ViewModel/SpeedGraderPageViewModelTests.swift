@@ -424,6 +424,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     // MARK: - Another choice while a number is typed
 
     func test_statusMenu_whenTheStudentIsExcused_shouldTakeThePlaceOfATypedNumber() {
+        gradeStatusInteractorMock.gradeStatuses = [.missing, .late, .excused]
         testee = makeViewModel()
 
         // WHEN the status does not change the result
@@ -435,6 +436,24 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         testee.gradeStatusViewModel.didSelectGradeStatus.send(OptionItem(id: "excused", title: "some title"))
         // THEN
         XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, 1)
+    }
+
+    func test_statusMenu_whenTheStudentIsExcusedAlready_shouldNotForgetTheNumberThatWaits() {
+        let gradeInteractor = GradeInteractorMock()
+        gradeStatusInteractorMock.gradeStatuses = [.excused]
+        testee = makeViewModel(gradeInteractor: gradeInteractor)
+        testee.gradeViewModel.setPointsGrade(5)
+        testee.gradeViewModel.setPointsGrade(7)
+        let choiceCount = testee.gradeViewModel.otherChoiceCount
+
+        // WHEN
+        testee.gradeStatusViewModel.didSelectGradeStatus.send(testee.gradeStatusViewModel.selectedOption)
+        gradeInteractor.answer()
+
+        // THEN
+        waitUntil(shouldFail: true) { gradeInteractor.lastGrade == "7.0" }
+        XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, choiceCount)
+        XCTAssertEqual(gradeStatusInteractorMock.updateSubmissionGradeStatusCalled, false)
     }
 
     func test_stepOfTheMatrix_shouldTakeThePlaceOfATypedNumberOnlyIfTheMatrixSetsTheResult() {
@@ -457,6 +476,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
 
     func test_newerChoice_afterANumberThatWasNotSaved_shouldTakeItsPlace() {
         let gradeInteractor = GradeInteractorMock()
+        gradeStatusInteractorMock.gradeStatuses = [.missing, .excused]
         useAssignment(.make(
             id: "7",
             rubric: [.make(id: "c1", ratings: [.make(id: "r0", points: 0), .make(id: "r1", points: 1)])],
@@ -489,6 +509,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     // MARK: - Swipe away and back while a result is on its way
 
     func test_page_thatOpensAgain_shouldShowTheResultOnItsWayAndTheMarkOfItsFailure() {
+        gradeStatusInteractorMock.gradeStatuses = [.missing, .excused]
         useAssignment(.make(course_id: "1", id: "7"))
         submission = .make(from: .make(assignment_id: "7", user_id: "3"), in: databaseClient)
         var sent: [String?] = []
