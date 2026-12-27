@@ -601,7 +601,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     func test_didAppear_whenAnotherStudentIsShown_shouldNotCountAsShown() {
         submission.userID = "3"
         var lines: [String] = []
-        testee = makeViewModel { line, _ in lines.append(line) }
+        testee = makeViewModel(sayGradeOnOtherPage: { line, _ in lines.append(line) })
 
         // WHEN the page stands beside the shown one
         shownUserID.send("4")
