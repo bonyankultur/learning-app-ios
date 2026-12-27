@@ -181,7 +181,7 @@ public final class Todo: NSManagedObject, WriteableModel {
 
     public var needsGradingText: String {
         let format = String(localized: "d_needs_grading", bundle: .core)
-        return String.localizedStringWithFormat(format, needsGradingCount).localizedUppercase
+        return String.localizedStringWithFormat(format, needsGradingCount)
     }
 }
 
