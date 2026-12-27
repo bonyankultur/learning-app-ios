@@ -291,7 +291,8 @@ struct SpeedGraderPageView: View {
             isLandscapeLayout: isLandscapeLayout,
             landscapeSplitLayoutViewModel: landscapeSplitLayoutViewModel,
             gradeSavingState: viewModel.gradeSavingStatePublisher,
-            gradeSavingFailureTapped: viewModel.gradeSavingFailureTapped
+            gradeSavingFailureTapped: viewModel.gradeSavingFailureTapped,
+            gradeNotSavedMessage: { [gradeViewModel = viewModel.gradeViewModel] in gradeViewModel.gradeNotSavedMessage }
         )
     }
 
@@ -462,6 +463,7 @@ struct SpeedGraderPageView: View {
             containerType: tabsContainerType,
             bottomInset: bottomInset,
             isPickerHidden: isPickerHidden,
+            isNotSavedLineHidden: tabsContainerType == .fixed && isKeyboardOpen,
             selectedTab: $selectedTab,
             a11yFocusedTab: _a11yFocusedTab,
             drawerState: $drawerState,

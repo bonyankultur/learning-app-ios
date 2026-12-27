@@ -263,6 +263,16 @@
         }
       }
     },
+    "“%@” could not be saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "”%@” kunde inte sparas."
+          }
+        }
+      }
+    },
     "“%@” could not be saved. Try again." : {
       "localizations" : {
         "sv" : {
