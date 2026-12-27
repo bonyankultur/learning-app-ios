@@ -49,4 +49,51 @@ extension UITabBarController {
     open override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         selectedViewController?.supportedInterfaceOrientations ?? super.supportedInterfaceOrientations
     }
+
+    // MARK: - Links to a tab
+
+    /// A tab is found by its name and not by its place, because a pupil, a teacher and a parent have different tabs.
+    private static let pathsOfTabs = [
+        "TabBar.dashboardTab": ["/", "", "/courses", "/groups"],
+        "TabBar.coursesTab": ["/", "", "/courses", "/groups"],
+        "TabBar.calendarTab": ["/calendar"],
+        "TabBar.todoTab": ["/to-do"],
+        "TabBar.notificationsTab": ["/notifications"],
+        "TabBar.inboxTab": ["/conversations", "/inbox"]
+    ]
+
+    /// True if the page is a tab for somebody, but not always for the person who is here.
+    public static func isTab(path: String) -> Bool {
+        pathsOfTabs.values.contains { $0.contains(path) }
+    }
+
+    fileprivate func indexOfTab(for path: String) -> Int? {
+        viewControllers?.firstIndex { tab in
+            tab.tabBarItem.accessibilityIdentifier.flatMap { Self.pathsOfTabs[$0] }?.contains(path) == true
+        }
+    }
+}
+
+extension UIViewController {
+
+    /// Call it on the first page of the window. The tabs of a parent are inside another page.
+    /// - returns: False if this person has no tab for the page.
+    public func openTab(for path: String) -> Bool {
+        guard let tabs = tabsInside, let index = tabs.indexOfTab(for: path) else { return false }
+        let open = {
+            (self as? UINavigationController)?.popToRootViewController(animated: false)
+            tabs.selectedIndex = index
+            tabs.resetSelectedViewController()
+        }
+        if presentedViewController == nil {
+            open()
+        } else {
+            dismiss(animated: true) { DispatchQueue.main.async(execute: open) }
+        }
+        return true
+    }
+
+    private var tabsInside: UITabBarController? {
+        self as? UITabBarController ?? children.lazy.compactMap(\.tabsInside).first
+    }
 }

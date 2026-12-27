@@ -1,0 +1,65 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+@testable import Teacher
+import TestsFoundation
+import XCTest
+
+final class TeacherTabBarControllerTests: TeacherTestCase {
+
+    private var testee: TeacherTabBarController!
+
+    override func tearDown() {
+        testee = nil
+        super.tearDown()
+    }
+
+    // MARK: - Links to a tab
+
+    func test_openTab_shouldOpenTheTabOfThePage() {
+        testee = makeController()
+
+        for (path, tab) in [
+            "/calendar": "TabBar.calendarTab",
+            "/to-do": "TabBar.todoTab",
+            "/conversations": "TabBar.inboxTab",
+            "/": "TabBar.dashboardTab"
+        ] {
+            XCTAssertEqual(testee.openTab(for: path), true, path)
+            XCTAssertEqual(testee.selectedViewController?.tabBarItem.accessibilityIdentifier, tab, path)
+        }
+    }
+
+    func test_openTab_whenATeacherHasNoSuchTab_shouldStayOnTheTab() {
+        testee = makeController()
+        XCTAssertEqual(testee.openTab(for: "/calendar"), true)
+
+        XCTAssertEqual(testee.openTab(for: "/notifications"), false)
+
+        XCTAssertEqual(testee.selectedIndex, 1)
+    }
+
+    // MARK: - Private helpers
+
+    private func makeController() -> TeacherTabBarController {
+        let controller = TeacherTabBarController()
+        controller.loadViewIfNeeded()
+        return controller
+    }
+}
