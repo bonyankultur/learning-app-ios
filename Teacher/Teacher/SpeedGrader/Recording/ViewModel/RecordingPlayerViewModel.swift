@@ -17,6 +17,7 @@
 //
 
 import AVFoundation
+import Combine
 import Core
 import Foundation
 
@@ -58,9 +59,11 @@ final class RecordingPlayerViewModel: ObservableObject {
     private var recording: Recording?
     private var sound: RecordingSound?
     private var timer: Timer?
+    private var otherSounds: AnyCancellable?
 
     init(makeSound: @escaping (Data) throws -> RecordingSound = { try AVAudioPlayer(data: $0) }) {
         self.makeSound = makeSound
+        otherSounds = SoundTurn.whenAnotherBegins(than: self) { [weak self] in self?.pause() }
     }
 
     deinit {
@@ -97,11 +100,7 @@ final class RecordingPlayerViewModel: ObservableObject {
 
     /// Keeps the place, so that the teacher can go on from there.
     func stop() {
-        timer?.invalidate()
-        timer = nil
-        guard isPlaying else { return }
-        sound?.pause()
-        isPlaying = false
+        guard pause() else { return }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -114,6 +113,17 @@ final class RecordingPlayerViewModel: ObservableObject {
     }
 
     // MARK: - Private methods
+
+    /// - returns: False if nothing has played.
+    @discardableResult
+    private func pause() -> Bool {
+        timer?.invalidate()
+        timer = nil
+        guard isPlaying else { return false }
+        sound?.pause()
+        isPlaying = false
+        return true
+    }
 
     private func load() {
         guard let recording else { return }
@@ -139,6 +149,7 @@ final class RecordingPlayerViewModel: ObservableObject {
 
     private func play() {
         guard let sound else { return }
+        SoundTurn.begin(self)
         let session = AVAudioSession.sharedInstance()
         // Also with the switch for silence on.
         try? session.setCategory(.playback, mode: .default)

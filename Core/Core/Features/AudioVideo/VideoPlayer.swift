@@ -17,6 +17,7 @@
 //
 
 import AVKit
+import Combine
 import SwiftUI
 
 public struct VideoPlayer: UIViewControllerRepresentable {
@@ -30,8 +31,29 @@ public struct VideoPlayer: UIViewControllerRepresentable {
         let uiViewController = AVPlayerViewController()
         // Only the grading page uses it, for films of students. In a film that stands still, the system would offer to share a part of it.
         uiViewController.allowsVideoFrameAnalysis = false
-        uiViewController.player = url.map { AVPlayer(url: $0) } ?? AVPlayer()
+        let player = url.map { AVPlayer(url: $0) } ?? AVPlayer()
+        uiViewController.player = player
+        context.coordinator.takeTurns(player)
         return uiViewController
+    }
+
+    public func makeCoordinator() -> Coordinator { Coordinator() }
+
+    /// The buttons of a film belong to the system, so the player itself says when it begins.
+    public final class Coordinator {
+        private var subscriptions = Set<AnyCancellable>()
+
+        func takeTurns(_ player: AVPlayer) {
+            player.publisher(for: \.timeControlStatus)
+                .map { $0 != .paused }
+                .removeDuplicates()
+                .filter { $0 }
+                .receive(on: DispatchQueue.main)
+                .sink { [weak player] _ in SoundTurn.begin(player) }
+                .store(in: &subscriptions)
+            SoundTurn.whenAnotherBegins(than: player) { [weak player] in player?.pause() }
+                .store(in: &subscriptions)
+        }
     }
 
     public func updateUIViewController(_ uiViewController: AVPlayerViewController, context: Self.Context) {
