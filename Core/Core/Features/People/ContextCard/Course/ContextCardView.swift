@@ -29,10 +29,15 @@ public struct ContextCardView: View {
     public var body: some View {
         contextCard
             .toolbar {
-                if #available(iOS 26, *) {
-                    emailButton
-                } else {
-                    legacyEmailButton
+                // An item without a button can leave an empty circle in the bar.
+                if model.shouldShowMessageButton {
+                    ToolbarItem {
+                        if #available(iOS 26, *) {
+                            emailButton
+                        } else {
+                            legacyEmailButton
+                        }
+                    }
                 }
             }
             .navigationTitles(

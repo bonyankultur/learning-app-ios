@@ -37,6 +37,10 @@ public enum AppRole: String, Equatable {
         }
     }
 
+    /// Where only the teachers have a login, the app opens for nobody else. A person without a course counts as a student, so a teacher whose
+    /// courses are not there yet has no view either, and does not see the one of a pupil.
+    public var hasView: Bool { self == .teacher || SchoolLogin.servesPupils }
+
     /// Asks the server at each start, because a role can change. If it does not answer, the role of the last start counts, so that
     /// saved courses open without a network. Without a saved role this fails: a teacher must not get the view of a student.
     public static func ofCurrentUser(env: AppEnvironment) -> AnyPublisher<AppRole, Error> {

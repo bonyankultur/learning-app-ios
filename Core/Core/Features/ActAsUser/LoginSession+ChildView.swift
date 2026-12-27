@@ -25,7 +25,8 @@ extension LoginSession {
     public var isChildView: Bool { actAsUserID != nil && !isFakeStudent }
 
     /// The child's view shows the messages, but nobody writes there in the name of the child: it has no page and no button for that.
-    public var canWriteMessages: Bool { !isChildView }
+    /// And where no pupil and no parent has a login, a message would wait there unread.
+    public var canWriteMessages: Bool { !isChildView && SchoolLogin.servesPupils }
 
     /// - parameters:
     ///   - path: With or without a query.
@@ -33,7 +34,9 @@ extension LoginSession {
         var places = path.split(separator: "?").first?.split(separator: "/") ?? []
         // The router leaves these out too.
         if places.starts(with: ["api", "v1"]) { places.removeFirst(2) }
-        guard !canWriteMessages, places.first == "conversations", places.count > 1 else { return true }
+        guard places.first == "conversations" else { return true }
+        guard SchoolLogin.servesPupils else { return false }
+        guard !canWriteMessages, places.count > 1 else { return true }
         // The settings are only for the signature below a new message.
         return !["compose", "new_message", "settings"].contains(places[1])
     }

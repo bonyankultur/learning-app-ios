@@ -109,7 +109,8 @@ class SpeedGraderScreenViewModel: ObservableObject {
         onChangeOf subject: CurrentValueSubject<SpeedGraderInteractorState, Never>
     ) {
         subject
-            .map { $0 == .data }
+            // The page behind the button says that all pupils can see the results.
+            .map { $0 == .data && SchoolLogin.servesPupils }
             .assign(to: &$isPostPolicyButtonVisible)
     }
 

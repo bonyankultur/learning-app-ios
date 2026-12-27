@@ -22,22 +22,33 @@ import SwiftUI
 /// This app is the only one of the school, so the person can only log in as somebody else.
 public final class WrongAppViewController: UIViewController {
 
-    private weak var delegate: LoginDelegate?
+    public enum Reason {
+        case noCourses
+        /// Only the teachers have a login, and this person is not a teacher of a class yet.
+        case noClassYet
+    }
 
-    public static func create(delegate: LoginDelegate?) -> WrongAppViewController {
+    private weak var delegate: LoginDelegate?
+    private var reason = Reason.noCourses
+
+    public static func create(delegate: LoginDelegate?, reason: Reason = .noCourses) -> WrongAppViewController {
         let controller = WrongAppViewController()
         controller.delegate = delegate
+        controller.reason = reason
         return controller
     }
 
     public override func viewDidLoad() {
         super.viewDidLoad()
         navigationController?.setNavigationBarHidden(true, animated: false)
-        let content = WrongAppView { [weak self] in
+        let logInAgain = { [weak self] in
             guard let session = AppEnvironment.shared.currentSession else { return }
             self?.delegate?.userDidLogout(session: session)
         }
-        embed(CoreHostingController(content), in: view)
+        switch reason {
+        case .noCourses: embed(CoreHostingController(WrongAppView(logInAgain: logInAgain)), in: view)
+        case .noClassYet: embed(CoreHostingController(NoClassYetView(logInAgain: logInAgain)), in: view)
+        }
     }
 }
 
@@ -57,6 +68,41 @@ private struct WrongAppView: View {
             }
             .identifier("WrongApp.loginButton")
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.backgroundLightest)
+    }
+}
+
+private struct NoClassYetView: View {
+    let logInAgain: () -> Void
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(spacing: 24) {
+            VStack(spacing: 8) {
+                Text("No Class Yet", bundle: .core)
+                    .font(.semibold20)
+                    .foregroundStyle(Color.textDarkest)
+                    .accessibilityAddTraits(.isHeader)
+                    .identifier("NoClassYet.title")
+                Text("You are not added to any class in the app. Contact the school.", bundle: .core)
+                    .font(.regular16)
+                    .foregroundStyle(Color.textDarkest)
+            }
+            .multilineTextAlignment(.center)
+            Button(action: logInAgain) {
+                Text("Log In Again", bundle: .core)
+                    .font(.bold16)
+                    .foregroundStyle(Color(Brand.shared.buttonPrimaryText))
+                    .padding(.horizontal, 40)
+                    .frame(minHeight: 50)
+                    .background(Color(Brand.shared.buttonPrimaryBackground), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .identifier("NoClassYet.loginButton")
+        }
+        .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.backgroundLightest)
     }

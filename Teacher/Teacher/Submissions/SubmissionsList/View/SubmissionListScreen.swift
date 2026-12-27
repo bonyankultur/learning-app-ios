@@ -131,22 +131,25 @@ struct SubmissionListScreen: View, ScreenViewTrackable {
                     .tint(Color.textLightest)
             }
 
-            Button {
-                viewModel.openPostPolicy(from: controller)
-            } label: {
-                Image.eyeLine
-            }
-            .toolbarItemTint(Color.textLightest)
-            .accessibilityLabel(Text("Post settings", bundle: .teacher))
-            .accessibilityIdentifier("SubmissionsList.postPolicyButton")
+            // Both are about what the pupils see.
+            if SchoolLogin.servesPupils {
+                Button {
+                    viewModel.openPostPolicy(from: controller)
+                } label: {
+                    Image.eyeLine
+                }
+                .toolbarItemTint(Color.textLightest)
+                .accessibilityLabel(Text("Post settings", bundle: .teacher))
+                .accessibilityIdentifier("SubmissionsList.postPolicyButton")
 
-            Button {
-                viewModel.messageUsers(from: controller)
-            } label: {
-                Image.emailLine
+                Button {
+                    viewModel.messageUsers(from: controller)
+                } label: {
+                    Image.emailLine
+                }
+                .toolbarItemTint(Color.textLightest)
+                .accessibility(label: Text("Send message to users", bundle: .teacher))
             }
-            .toolbarItemTint(Color.textLightest)
-            .accessibility(label: Text("Send message to users", bundle: .teacher))
         }
     }
 

@@ -34,6 +34,15 @@ public struct QuizSubmissionListView: View, ScreenViewTrackable {
     }
 
     public var body: some View {
+        // Without pupils nobody would read the message. The button is not only empty then, because that can leave an empty circle in the bar.
+        if SchoolLogin.servesPupils {
+            content.navigationBarItems(trailing: messageUsersButton)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             filterBarView
             Color.borderMedium
@@ -64,7 +73,6 @@ public struct QuizSubmissionListView: View, ScreenViewTrackable {
             }
         }
         .background(Color.backgroundLightest)
-        .navigationBarItems(trailing: messageUsersButton)
         .navigationTitles(title: model.title, subtitle: model.subTitle, style: .color(nil))
         .alert(isPresented: $model.showError) {
             Alert(title: Text("Practice quizzes & surveys do not have detail views.", bundle: .teacher))

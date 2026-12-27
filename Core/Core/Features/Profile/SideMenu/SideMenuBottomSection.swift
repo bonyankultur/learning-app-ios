@@ -21,6 +21,7 @@ import SwiftUI
 struct SideMenuBottomSection: View {
     @Environment(\.appEnvironment) var env
     @Environment(\.viewController) var controller
+    @Environment(\.openURL) private var openURL
 
     @ObservedObject var helpLinks: Store<GetAccountHelpLinks>
     @ObservedObject var permissions: Store<GetContextPermissions>
@@ -85,6 +86,15 @@ struct SideMenuBottomSection: View {
                 .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
             }
 
+            if let mail = FaultMail() {
+                Button {
+                    write(mail)
+                } label: {
+                    SideMenuItem(id: "reportFault", image: .warningLine, title: Text("Report a Fault", bundle: .core))
+                }
+                .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
+            }
+
             if canActAsUser {
                 PrimaryButton(isAvailable: !$offlineModeViewModel.isOffline) {
                     self.route(to: "/act-as-user", options: .modal(embedInNav: true))
@@ -142,6 +152,26 @@ struct SideMenuBottomSection: View {
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
             showDevMenu = Self.readDevMenuVisibilityFromUserDefaults()
         }
+    }
+
+    private func write(_ mail: FaultMail) {
+        let dashboard = dashboard
+        env.router.dismiss(controller) {
+            guard let url = mail.url() else { return }
+            openURL(url) { isOpen in
+                if !isOpen { showAddress(of: mail, from: dashboard) }
+            }
+        }
+    }
+
+    /// The phone has no app for mails, so the person can write from another place.
+    private func showAddress(of mail: FaultMail, from page: UIViewController) {
+        let alert = UIAlertController(title: String(localized: "Report a Fault", bundle: .core), message: mail.address, preferredStyle: .alert)
+        alert.addAction(AlertAction(String(localized: "Copy the Address", bundle: .core), style: .default) { _ in
+            UIPasteboard.general.string = mail.address
+        })
+        alert.addAction(AlertAction(String(localized: "Close", bundle: .core), style: .cancel))
+        env.router.show(alert, from: page, options: .modal())
     }
 
     func handleLogout() {

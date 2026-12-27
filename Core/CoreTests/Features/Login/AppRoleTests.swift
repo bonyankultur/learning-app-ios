@@ -32,6 +32,25 @@ final class AppRoleTests: CoreTestCase {
         XCTAssertEqual(AppRole(enrollmentTypes: []), .student)
     }
 
+    // MARK: - Who gets a view
+
+    func test_hasView_shouldBeTrueForAll() {
+        for role in [AppRole.student, .teacher, .parent] {
+            XCTAssertEqual(role.hasView, true, role.rawValue)
+        }
+    }
+
+    func test_hasView_whenOnlyTeachersHaveALogin_shouldBeTrueForEachPersonWhoTeaches() {
+        useSchool(["pupils": false])
+
+        for types in [["TeacherEnrollment"], ["TaEnrollment"], ["DesignerEnrollment"], ["ObserverEnrollment", "StudentEnrollment", "TeacherEnrollment"]] {
+            XCTAssertEqual(AppRole(enrollmentTypes: types).hasView, true, "\(types)")
+        }
+        for types in [[], ["StudentEnrollment"], ["ObserverEnrollment"]] {
+            XCTAssertEqual(AppRole(enrollmentTypes: types).hasView, false, "\(types)")
+        }
+    }
+
     // MARK: - Answer of the server
 
     func test_ofCurrentUser_shouldSaveTheRole() {

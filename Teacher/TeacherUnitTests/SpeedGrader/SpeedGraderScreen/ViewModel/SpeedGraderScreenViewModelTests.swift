@@ -42,6 +42,15 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
 
     // MARK: - Outputs
 
+    func test_isPostPolicyButtonVisible_whenOnlyTeachersHaveALogin_shouldBeFalse() {
+        useSchool(["pupils": false])
+
+        interactorMock.state.send(.data)
+
+        XCTAssertSingleOutputEquals(testee.$state.filter { $0 != .loading }, .data(loadingOverlay: false))
+        XCTAssertEqual(testee.isPostPolicyButtonVisible, false)
+    }
+
     func test_interactorState_mapsToViewModelStateState() {
         XCTAssertEqual(testee.state, .loading)
         XCTAssertEqual(testee.isPostPolicyButtonVisible, false)

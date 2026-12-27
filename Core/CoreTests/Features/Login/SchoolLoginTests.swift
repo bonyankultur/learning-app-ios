@@ -41,6 +41,42 @@ final class SchoolLoginTests: CoreTestCase {
         XCTAssertEqual(LoginSession.sessions, [own])
     }
 
+    // MARK: - What the school offers
+
+    func test_offers_whenTheSettingsSayNothing_shouldBeAll() {
+        // WHEN there is no school
+        XCTAssertEqual(SchoolLogin.servesPupils, true)
+        XCTAssertEqual(SchoolLogin.offersCallHome, true)
+
+        // WHEN
+        useSchool()
+        // THEN
+        XCTAssertEqual(SchoolLogin.current?.host, "school.example.com")
+        XCTAssertEqual(SchoolLogin.servesPupils, true)
+        XCTAssertEqual(SchoolLogin.offersCallHome, true)
+        XCTAssertEqual(SchoolLogin.current?.supportAddress, nil)
+    }
+
+    func test_offers_whenOnlyTeachersHaveALogin_shouldHaveCallHomeOnlyIfTheSettingsSayIt() {
+        // WHEN
+        useSchool(["pupils": false])
+        // THEN
+        XCTAssertEqual(SchoolLogin.servesPupils, false)
+        XCTAssertEqual(SchoolLogin.offersCallHome, false)
+
+        // WHEN
+        useSchool(["pupils": false, "callHome": true])
+        // THEN
+        XCTAssertEqual(SchoolLogin.servesPupils, false)
+        XCTAssertEqual(SchoolLogin.offersCallHome, true)
+
+        // WHEN
+        useSchool(["callHome": false])
+        // THEN
+        XCTAssertEqual(SchoolLogin.servesPupils, true)
+        XCTAssertEqual(SchoolLogin.offersCallHome, false)
+    }
+
     // MARK: - Private helpers
 
     private func offlineFolder(of session: LoginSession) -> URL {

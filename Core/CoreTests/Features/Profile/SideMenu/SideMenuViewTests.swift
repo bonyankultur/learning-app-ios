@@ -74,6 +74,15 @@ class SideMenuViewTests: CoreTestCase {
         XCTAssertNil(try XCTUnwrap(controller(.student).testTree).find(id: "Profile.helpButton"))
     }
 
+    func test_reportFault_shouldShowOnlyIfTheSchoolHasAnAddress() throws {
+        useSchool()
+        XCTAssertNil(try XCTUnwrap(controller(.teacher).testTree).find(id: "Profile.reportFaultButton"))
+
+        useSchool(["support": "support@example.com"])
+
+        XCTAssertNotNil(try XCTUnwrap(controller(.teacher).testTree).find(id: "Profile.reportFaultButton"))
+    }
+
     func testTeacherItems() throws {
         let tree = try XCTUnwrap(controller(.teacher).testTree)
 

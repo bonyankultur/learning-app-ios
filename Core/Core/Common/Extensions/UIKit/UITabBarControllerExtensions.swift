@@ -67,7 +67,7 @@ extension UITabBarController {
         pathsOfTabs.values.contains { $0.contains(path) }
     }
 
-    fileprivate func indexOfTab(for path: String) -> Int? {
+    public func indexOfTab(for path: String) -> Int? {
         viewControllers?.firstIndex { tab in
             tab.tabBarItem.accessibilityIdentifier.flatMap { Self.pathsOfTabs[$0] }?.contains(path) == true
         }

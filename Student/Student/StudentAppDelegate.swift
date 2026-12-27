@@ -187,6 +187,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
                     MessageDraftWatcher.shared.start(env: unownedSelf.environment)
                     unownedSelf.refreshNotificationTab()
                     Analytics.shared.logSession(session)
+                    guard role.hasView else { return unownedSelf.showNoClassYet() }
                     switch role {
                     case .student:
                         unownedSelf.setTabBarControllerFor(experience: experience, isStartup: true, session: session)
@@ -456,6 +457,16 @@ extension StudentAppDelegate {
             .store(in: &subscriptions)
     }
 
+    /// No link and no notice opens here, because its page would be one of a pupil.
+    private func showNoClassYet() {
+        openAfterLogin = nil
+        window?.rootViewController?.dismiss(animated: false)
+        window?.rootViewController = WrongAppViewController.create(delegate: self, reason: .noClassYet)
+        environment.startupDidEndWithoutView()
+    }
+
+    private var hasNoView: Bool { window?.rootViewController is WrongAppViewController }
+
     private func setRootViewController(for role: AppRole) {
         guard let window, let controller = roleView.makeRootViewController(for: role) else { return }
         controller.view.layoutIfNeeded()
@@ -569,7 +580,7 @@ extension StudentAppDelegate: UNUserNotificationCenterDelegate {
     }
 
     private func openNotice(_ url: URL, userInfo: [String: Any]) {
-        guard !LoginSession.startsWithStartPage else { return }
+        guard !LoginSession.startsWithStartPage, !hasNoView else { return }
         guard SchoolLogin.current?.hasPush == true else {
             openURL(url, userInfo: userInfo)
             return
@@ -709,7 +720,7 @@ extension StudentAppDelegate {
 extension StudentAppDelegate {
     @objc @discardableResult func openURL(_ url: URL, userInfo: [String: Any]? = nil) -> Bool {
         // The start page does not know whose link it is. If the link waited, it would open for the next person who logs in.
-        guard !LoginSession.startsWithStartPage else { return false }
+        guard !LoginSession.startsWithStartPage, !hasNoView else { return false }
         if LoginSession.mostRecent == nil, url.host != nil {
             let loginNav = LoginNavigationController.create(loginDelegate: self, app: .student)
             window?.rootViewController = loginNav

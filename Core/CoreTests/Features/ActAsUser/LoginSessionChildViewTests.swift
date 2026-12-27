@@ -124,6 +124,19 @@ final class LoginSessionChildViewTests: XCTestCase {
         XCTAssertEqual(testee.canOpenPage(at: "/conversations/compose"), true)
     }
 
+    func test_canOpenPage_whenOnlyTeachersHaveALogin_shouldBeFalseForAllMessages() {
+        useSchool(["pupils": false])
+        let testee = LoginSession.make(userID: "42")
+
+        XCTAssertEqual(testee.canWriteMessages, false)
+        for path in ["/conversations", "/conversations?a=b", "/conversations/1", "/conversations/compose", "/api/v1/conversations/7"] {
+            XCTAssertEqual(testee.canOpenPage(at: path), false, path)
+        }
+        for path in ["", "/", "/calendar", "/courses/1", "/courses/1/conversations"] {
+            XCTAssertEqual(testee.canOpenPage(at: path), true, path)
+        }
+    }
+
     func test_isChildView_whenNobodyActs_shouldBeFalse() {
         XCTAssertEqual(LoginSession.make().isChildView, false)
         XCTAssertEqual(LoginSession.make().original(in: [.make()]), nil)

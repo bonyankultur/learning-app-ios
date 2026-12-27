@@ -30,6 +30,35 @@ final class TeacherTabBarControllerTests: TeacherTestCase {
         super.tearDown()
     }
 
+    // MARK: - Tabs
+
+    func test_tabs_shouldFollowTheStartPageOfThePerson() {
+        environment.userDefaults?.landingPath = "/conversations"
+
+        testee = makeController()
+
+        XCTAssertEqual(tabs, ["TabBar.dashboardTab", "TabBar.calendarTab", "TabBar.todoTab", "TabBar.inboxTab"])
+        XCTAssertEqual(testee.selectedIndex, 3)
+    }
+
+    func test_tabs_whenOnlyTeachersHaveALogin_shouldBeTheCoursesAndTheCalendar() {
+        useSchool(["pupils": false])
+        environment.userDefaults?.landingPath = "/conversations"
+
+        testee = makeController()
+
+        XCTAssertEqual(tabs, ["TabBar.dashboardTab", "TabBar.calendarTab"])
+        XCTAssertEqual(testee.selectedIndex, 0)
+        XCTAssertEqual(testee.openTab(for: "/to-do"), false)
+        XCTAssertEqual(testee.openTab(for: "/conversations"), false)
+        XCTAssertEqual(testee.openTab(for: "/calendar"), true)
+        XCTAssertEqual(testee.selectedIndex, 1)
+    }
+
+    private var tabs: [String?] {
+        testee.viewControllers?.map(\.tabBarItem.accessibilityIdentifier) ?? []
+    }
+
     // MARK: - Links to a tab
 
     func test_openTab_shouldOpenTheTabOfThePage() {
