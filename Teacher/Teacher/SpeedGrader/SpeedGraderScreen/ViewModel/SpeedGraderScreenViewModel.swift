@@ -42,7 +42,7 @@ class SpeedGraderScreenViewModel: ObservableObject {
     /// The student whose page the teacher sees now, after each swipe.
     let shownUserID = PassthroughSubject<String, Never>()
     /// For a page that is made after that. It stands beside the shown one until the next swipe.
-    private var lastShownUserID: String?
+    private(set) var lastShownUserID: String?
 
     // MARK: - Private
 
@@ -243,6 +243,8 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDataSource {
 
     private func updatePages(_ pages: PagesViewController) {
         guard let data = interactor.data else { return }
+        // After a new load of the list, the first page is not the one from before.
+        lastShownUserID = nil
 
         if let page = controller(for: data.focusedSubmissionIndex) {
             pages.setCurrentPage(page)
@@ -253,6 +255,9 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDataSource {
                 page.rootView.content = grader
             }
         }
+
+        // For the pages beside this one. It needs no word itself: the list was loaded a moment ago, so it has nothing to read.
+        if data.userIDs.indices.contains(data.focusedSubmissionIndex) { lastShownUserID = data.userIDs[data.focusedSubmissionIndex] }
     }
 }
 

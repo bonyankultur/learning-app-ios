@@ -126,6 +126,34 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
         subscription.cancel()
     }
 
+    func test_lastShownUserID_shouldBeTheFirstStudentUntilASwipe() {
+        let assignment = Assignment.save(.make(id: "7"), in: databaseClient, updateSubmission: false, updateScoreStatistics: false)
+        interactorMock.data = SpeedGraderData(
+            assignment: assignment,
+            submissions: ["3", "4"].map { Submission.save(.make(assignment_id: "7", id: "s\($0)", user_id: $0), in: databaseClient) },
+            focusedSubmissionIndex: 1
+        )
+        let pages = PagesViewController()
+        XCTAssertEqual(testee.lastShownUserID, nil)
+
+        // WHEN
+        testee.didShowPagesViewController.send(pages)
+        // THEN
+        XCTAssertEqual(testee.lastShownUserID, "4")
+
+        // WHEN
+        let other = testee.pagesViewController(pages, pageBefore: pages.currentPage)
+        XCTAssertNotNil(other)
+        other.map { testee.pagesViewController(pages, didTransitionTo: $0) }
+        // THEN
+        XCTAssertEqual(testee.lastShownUserID, "3")
+
+        // WHEN the list is loaded again
+        testee.didShowPagesViewController.send(PagesViewController())
+        // THEN
+        XCTAssertEqual(testee.lastShownUserID, "4")
+    }
+
     func test_data_whenAHandInIsMadeNew_shouldGiveTheNewOneOfTheSameStudent() throws {
         let assignment = Assignment.make(from: .make(id: "7"), in: databaseClient)
         let old = Submission.make(from: .make(assignment_id: "7", user_id: "3"), in: databaseClient)
