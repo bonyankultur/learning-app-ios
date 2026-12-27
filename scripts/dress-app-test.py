@@ -42,6 +42,12 @@ class CheckLogin(unittest.TestCase):
     def test_stops_at_a_word_outside_login(self):
         self.stops("'pupils' must stand in 'login'", pupils=False)
         self.stops("'support' must stand in 'login'", support="support@example.com")
+        self.stops("'pupil' is not known", pupil=False)
+
+    def test_takes_each_word_outside_login_that_the_script_reads(self):
+        self.check(version="1.2", build=42, crash_reports="some address", environment="some name")
+        with open(f"{HERE}/dress-app.py") as f:
+            self.assertEqual(set(re.findall(r'school(?:\["|\.get\(")(\w+)"', f.read())), dress_app.OUTSIDE)
 
     def test_stops_at_a_wrong_value(self):
         for value in ("false", 0, None):

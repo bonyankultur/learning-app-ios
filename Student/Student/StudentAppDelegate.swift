@@ -473,6 +473,8 @@ extension StudentAppDelegate {
                 receiveCompletion: { _ in },
                 receiveValue: { [weak self] role in
                     guard let self, hasNoView, role.hasView else { return }
+                    // The question before a logout can be open here. It must not stay over the new page.
+                    window?.rootViewController?.dismiss(animated: false)
                     showView(for: role, experience: .academic, of: session)
                 }
             )

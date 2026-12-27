@@ -31,6 +31,8 @@ PARTS = {"Student": "", "Core": "Frameworks/Core.framework/", "Teacher": "Framew
 # the school wants to switch off. So a slip of the pen must stop the signing.
 YES_OR_NO = {"push", "pushTest", "pupils", "callHome"}
 LOGIN = {"host", "clientID", "clientSecret", "color", "privacy", "support"} | YES_OR_NO
+# All that this script reads outside "login".
+OUTSIDE = {"name", "version", "build", "login", "crash_reports", "environment"}
 
 
 def check_login(school):
@@ -38,6 +40,7 @@ def check_login(school):
     login = school.get("login", {})
     wrong = [f"'{word}' in 'login' is not known" for word in sorted(set(login) - LOGIN)]
     wrong += [f"'{word}' must stand in 'login'" for word in sorted(set(school) & LOGIN)]
+    wrong += [f"'{word}' is not known" for word in sorted(set(school) - OUTSIDE - LOGIN)]
     wrong += [f"'{word}' must be true or false" for word in sorted(set(login) & YES_OR_NO) if not isinstance(login[word], bool)]
     support = login.get("support")
     if support is not None and not (isinstance(support, str) and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s.]+", support)):
