@@ -121,6 +121,8 @@ public struct GetCalendarEventsRequest: APIRequestable {
         return "calendar_events"
     }
     public let contexts: [Context]?
+    /// For a group of a class, "course_section_13". Canvas takes at most ten codes, and says nothing about the rest.
+    private let otherContextCodes: [String]
     public let startDate: Date?
     public let endDate: Date?
     public let type: CalendarEventType
@@ -138,6 +140,7 @@ public struct GetCalendarEventsRequest: APIRequestable {
 
     public init(
         contexts: [Context]? = nil,
+        otherContextCodes: [String] = [],
         startDate: Date = Clock.now.addYears(-2).startOfDay(),
         endDate: Date = Clock.now.addYears(1).endOfDay(),
         calendar: Calendar = .current,
@@ -150,6 +153,7 @@ public struct GetCalendarEventsRequest: APIRequestable {
         importantDates: Bool? = nil
     ) {
         self.contexts = contexts
+        self.otherContextCodes = otherContextCodes
         self.startDate = startDate
         self.endDate = endDate
         Self.dateFormatter.calendar = calendar
@@ -172,7 +176,7 @@ public struct GetCalendarEventsRequest: APIRequestable {
             .optionalBool("important_dates", importantDates)
         ]
         if let contexts = contexts {
-            query.append(.array("context_codes", contexts.map { $0.canvasContextID }))
+            query.append(.array("context_codes", contexts.map { $0.canvasContextID } + otherContextCodes))
         }
         if let allEvents = allEvents {
             query.append(.bool("all_events", allEvents))

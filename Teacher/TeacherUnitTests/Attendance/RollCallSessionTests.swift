@@ -17,6 +17,7 @@
 //
 
 @testable import Core
+import Foundation
 @testable import Teacher
 import TestsFoundation
 import XCTest
@@ -39,6 +40,7 @@ final class RollCallSessionTests: TeacherTestCase {
     }
 
     override func tearDown() {
+        Clock.reset()
         testee = nil
         super.tearDown()
     }
@@ -306,6 +308,63 @@ final class RollCallSessionTests: TeacherTestCase {
         XCTAssertEqual(try? result?.get().map(\.attendance), [.present])
     }
 
+    // MARK: - Active days
+
+    func test_fetchMarkedDays() {
+        open()
+
+        // WHEN
+        mock("/sections/13/marked_days", data: Data("[\"2026-09-27\", \"2026-10-04\"]".utf8))
+        // THEN
+        XCTAssertEqual(fetchMarkedDays(), .success([.init(year: 2026, month: 9, day: 27), .init(year: 2026, month: 10, day: 4)]))
+
+        // WHEN there are no marks
+        mock("/sections/13/marked_days", data: Data("[]".utf8))
+        // THEN
+        XCTAssertEqual(fetchMarkedDays(), .success([]))
+
+        // WHEN one day can not be read
+        mock("/sections/13/marked_days", data: Data("[\"2026-09-27\", \"some text\"]".utf8))
+        // THEN
+        XCTAssertEqual(fetchMarkedDays(), .failure(.failed))
+    }
+
+    func test_fetchActiveDays_shouldBeAtThePlaceOfTheClass() {
+        open()
+        // It is Monday the 5th in Auckland already.
+        let sundayInTheEvening = ISO8601DateFormatter().date(from: "2026-10-04T21:00:00Z")
+        api.mock(GetCourseRequest(courseID: testData.courseID, include: []), value: .make(time_zone: "Pacific/Auckland"))
+        mockEvents([.make(start_at: sundayInTheEvening, context_code: "course_section_13")])
+        mock("/sections/13/marked_days", data: Data("[\"2026-09-27\"]".utf8))
+
+        XCTAssertEqual(fetchActiveDays(), .only(
+            lessons: [.init(year: 2026, month: 10, day: 5)],
+            marked: [.init(year: 2026, month: 9, day: 27)]
+        ))
+    }
+
+    func test_fetchActiveDays_whenAnAnswerIsMissing_shouldBeAllDays() {
+        open()
+        let lesson = APICalendarEvent.make(start_at: testData.date, context_code: "course_42")
+        mockEvents([lesson])
+        mock("/sections/13/marked_days", data: Data("[]".utf8))
+
+        // WHEN the place of the class is not known
+        XCTAssertEqual(fetchActiveDays(), .all)
+
+        // WHEN the server does not know the question
+        api.mock(GetCourseRequest(courseID: testData.courseID, include: []), value: .make(time_zone: "Europe/Stockholm"))
+        mock("/sections/13/marked_days", data: Data("{}".utf8), code: 404)
+        // THEN
+        XCTAssertEqual(fetchActiveDays(), .all)
+
+        // WHEN Canvas gives no events
+        mock("/sections/13/marked_days", data: Data("[]".utf8))
+        mockEvents(nil)
+        // THEN
+        XCTAssertEqual(fetchActiveDays(), .all)
+    }
+
     // MARK: - Marks on their way
 
     func test_rowDidFinish_whenAnotherRowHasANewerChoiceForTheStudent_shouldKeepThatOne() {
@@ -497,6 +556,31 @@ final class RollCallSessionTests: TeacherTestCase {
         testee.fetchGroups { result = $0 }
         waitUntil(5, shouldFail: true) { result != nil }
         return result
+    }
+
+    private func fetchMarkedDays() -> Result<[AttendanceDay], RollCallError>? {
+        var result: Result<[AttendanceDay], RollCallError>?
+        testee.fetchMarkedDays(section: testData.section) { result = $0 }
+        waitUntil(5, shouldFail: true) { result != nil }
+        return result
+    }
+
+    private func fetchActiveDays() -> ActiveDays? {
+        var result: ActiveDays?
+        testee.fetchActiveDays(groupID: testData.section) { result = $0 }
+        waitUntil(5, shouldFail: true) { result != nil }
+        return result
+    }
+
+    /// The period of the question comes from the clock, so the clock must stand still.
+    private func mockEvents(_ events: [APICalendarEvent]?) {
+        Clock.mockNow(testData.date)
+        api.mock(GetCalendarEventsRequest(
+            contexts: [.course(testData.courseID)],
+            otherContextCodes: ["course_section_\(testData.section)"],
+            startDate: Clock.now.addYears(-1),
+            endDate: Clock.now.addYears(1)
+        ), value: events)
     }
 
     private func update(_ status: Status, lost: Set<AttendanceMark> = []) -> Status? {

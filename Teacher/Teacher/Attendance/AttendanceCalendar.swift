@@ -1,0 +1,89 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import SwiftUI
+import UIKit
+
+/// One month, in which only some days can be chosen. The date picker of the system cannot switch off single days.
+struct AttendanceCalendar: UIViewRepresentable {
+    static let width: CGFloat = 320
+
+    let chosenDay: AttendanceDay
+    let today: AttendanceDay
+    let activeDays: ActiveDays
+    let choose: (AttendanceDay) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Self.Context) -> UICalendarView {
+        let view = UICalendarView()
+        if Calendar.current.identifier != .gregorian {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.locale = .current
+            view.calendar = calendar
+        }
+        // Nobody can be present on a day that has not come.
+        view.availableDateRange = DateInterval(start: .distantPast, end: today.date)
+        let selection = UICalendarSelectionSingleDate(delegate: context.coordinator)
+        view.selectionBehavior = selection
+        selection.setSelected(chosenDay.components, animated: false)
+        view.setVisibleDateComponents(chosenDay.components, animated: false)
+        view.setContentHuggingPriority(.required, for: .vertical)
+        return view
+    }
+
+    func updateUIView(_ view: UICalendarView, context: Self.Context) {
+        let old = context.coordinator.parent
+        context.coordinator.parent = self
+        guard let selection = view.selectionBehavior as? UICalendarSelectionSingleDate else { return }
+        // A late answer can come while the calendar is open.
+        if old.activeDays != activeDays { selection.updateSelectableDates() }
+        if old.chosenDay != chosenDay { selection.setSelected(chosenDay.components, animated: false) }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: UICalendarView, context: Self.Context) -> CGSize? {
+        view.systemLayoutSizeFitting(
+            CGSize(width: Self.width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+    }
+
+    final class Coordinator: NSObject, UICalendarSelectionSingleDateDelegate {
+        var parent: AttendanceCalendar
+
+        init(_ parent: AttendanceCalendar) {
+            self.parent = parent
+        }
+
+        /// Without a day, the person would take away the choice. One day is always open.
+        func dateSelection(_ selection: UICalendarSelectionSingleDate, canSelectDate components: DateComponents?) -> Bool {
+            guard let day = day(of: components) else { return false }
+            return day == parent.chosenDay || parent.activeDays.contains(day, today: parent.today)
+        }
+
+        func dateSelection(_ selection: UICalendarSelectionSingleDate, didSelectDate components: DateComponents?) {
+            if let day = day(of: components) { parent.choose(day) }
+        }
+
+        private func day(of components: DateComponents?) -> AttendanceDay? {
+            guard let components, let date = components.date ?? Calendar(identifier: .gregorian).date(from: components) else { return nil }
+            return AttendanceDay(date, in: .current)
+        }
+    }
+}

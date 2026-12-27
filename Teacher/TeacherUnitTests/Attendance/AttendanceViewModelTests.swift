@@ -18,6 +18,7 @@
 
 @testable import Core
 @testable import Teacher
+import Foundation
 import SwiftUI
 import TestsFoundation
 import XCTest
@@ -267,6 +268,182 @@ final class AttendanceViewModelTests: TeacherTestCase {
         testee.didBecomeActive()
         // THEN
         XCTAssertEqual(testee.date, testData.yesterday)
+    }
+
+    // MARK: - Only days with a lesson
+
+    func test_viewDidAppear_whenTodayHasALesson_shouldOpenToday() {
+        mockDays(lessons: ["2026-10-04", "2026-10-05"])
+
+        appear()
+
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.canChoose(.init(year: 2026, month: 10, day: 3)), false)
+    }
+
+    func test_viewDidAppear_whenTodayHasNoLesson_shouldOpenTheLatestLesson() {
+        mockList(section: "14", day: "2026-10-03", [.make(id: "92", studentID: "1", attendance: .late)])
+        mockDays(lessons: ["2026-10-03", "2026-10-11"], marked: ["2026-10-04"])
+
+        appear()
+
+        XCTAssertEqual(testee.chosenDay.text, "2026-10-03")
+        XCTAssertEqual(testee.rows.map(\.mark.attendance), [.late])
+        XCTAssertEqual(testee.subtitle.hasPrefix("group 2 · "), true)
+        // It has marks.
+        XCTAssertEqual(testee.canChoose(.init(year: 2026, month: 10, day: 4)), true)
+        XCTAssertEqual(testee.canChoose(.init(year: 2026, month: 10, day: 2)), false)
+        XCTAssertEqual(testee.canChoose(.init(year: 2026, month: 10, day: 11)), false)
+    }
+
+    func test_select_whenTheDayHasNoLesson_shouldStay() {
+        mockDays(lessons: ["2026-10-05"])
+        appear()
+
+        testee.select(testData.yesterday)
+
+        XCTAssertEqual(testee.isToday, true)
+    }
+
+    func test_viewDidAppear_whenTheServerDoesNotKnowMarkedDays_shouldWorkAsWithoutTheRule() {
+        mockDays(lessons: ["2026-10-04"])
+        mock("/sections/14/marked_days", data: Data("{}".utf8), code: 404)
+
+        appear()
+
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.activeDays, .all)
+    }
+
+    func test_viewDidAppear_whenTheDaysComeTooLate_shouldOpenTodayAndKeepIt() {
+        testee = .init(session: session, haptics: haptics, longestWaitForDays: 0.1)
+        let marked = mockDays(lessons: ["2026-10-04"])
+        marked.suspend()
+
+        // WHEN
+        appear()
+        // THEN
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.state, .data)
+        XCTAssertEqual(testee.canChoose(.init(year: 2026, month: 10, day: 3)), true)
+
+        // WHEN the teacher works on the list
+        marked.resume()
+        drainMainQueue()
+        // THEN only the calendar changes
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.rows.count, 2)
+        XCTAssertEqual(testee.canChoose(.init(year: 2026, month: 10, day: 3)), false)
+        XCTAssertEqual(testee.canChoose(testee.today), false)
+
+        // WHEN the teacher looks at another day
+        testee.select(testData.yesterday)
+        // THEN there is a way back to the marks of today
+        XCTAssertEqual(testee.date, testData.yesterday)
+        XCTAssertEqual(testee.canChoose(testee.today), true)
+    }
+
+    func test_refresh_shouldAskForTheDaysAgainAndKeepTheOpenDay() {
+        mockDays(lessons: ["2026-10-05"])
+        appear()
+
+        // WHEN the lesson was moved
+        mockDays(lessons: ["2026-10-04"])
+        refresh()
+        // THEN
+        XCTAssertEqual(testee.isToday, true)
+        XCTAssertEqual(testee.canChoose(.init(year: 2026, month: 10, day: 4)), true)
+        XCTAssertEqual(testee.canChoose(testee.today), false)
+
+        // WHEN there is no answer
+        mock("/sections/14/marked_days", data: nil, code: 500)
+        refresh()
+        // THEN nobody is locked out
+        XCTAssertEqual(testee.activeDays, .all)
+    }
+
+    func test_selectGroup_whenItHasOtherDays_shouldOpenItsOwnDay() {
+        mockDays(lessons: ["2026-10-05"])
+        mockDays(group: "13", lessons: ["2026-10-04"])
+        mockList(section: "13", day: "2026-10-04", [.make(id: nil, studentID: "3", student: .make(name: "name 3"))])
+        appear()
+
+        testee.select(testee.groups[0])
+        drainMainQueue()
+
+        XCTAssertEqual(testee.date, testData.yesterday)
+        XCTAssertEqual(testee.rows.map(\.name), ["name 3"])
+    }
+
+    func test_selectGroup_whenTheTeacherHasChosenADay_shouldKeepItIfItIsActive() {
+        mockDays(lessons: ["2026-10-04", "2026-10-05"])
+        mockDays(group: "13", lessons: ["2026-10-04", "2026-10-05"])
+        mockList(section: "14", day: "2026-10-04", [.make(id: "92", studentID: "1", attendance: .late)])
+        mockList(section: "13", day: "2026-10-04", [.make(id: nil, studentID: "3", student: .make(name: "name 3"))])
+        appear()
+        testee.select(testData.yesterday)
+
+        testee.select(testee.groups[0])
+        drainMainQueue()
+
+        XCTAssertEqual(testee.date, testData.yesterday)
+        XCTAssertEqual(testee.rows.map(\.name), ["name 3"])
+    }
+
+    func test_didBecomeActive_onTheNextDay_shouldGoOnOnlyToAnActiveDay() {
+        mockList(section: "14", day: "2026-10-07", [.make(id: nil, studentID: "1")])
+        mockDays(lessons: ["2026-10-05", "2026-10-07"])
+        appear()
+
+        // WHEN
+        Clock.mockNow(testData.tomorrow)
+        testee.didBecomeActive()
+        // THEN
+        XCTAssertEqual(testee.date, testData.today)
+
+        // WHEN
+        Clock.mockNow(testData.tomorrow.addDays(1))
+        testee.didBecomeActive()
+        // THEN
+        XCTAssertEqual(testee.isToday, true)
+    }
+
+    func test_didBecomeActive_whenAllDaysAreActiveAgain_shouldKeepTheOpenDayUntilTomorrow() {
+        mockList(section: "14", day: "2026-10-04", listWithOneMark)
+        mockDays(lessons: ["2026-10-04"])
+        appear()
+
+        // WHEN the days can not be loaded any more
+        mock("/sections/14/marked_days", data: nil, code: 500)
+        refresh()
+        testee.didBecomeActive()
+        // THEN
+        XCTAssertEqual(testee.canChoose(testee.today), true)
+        XCTAssertEqual(testee.date, testData.yesterday)
+
+        // WHEN
+        Clock.mockNow(testData.tomorrow)
+        testee.didBecomeActive()
+        // THEN
+        XCTAssertEqual(testee.isToday, true)
+    }
+
+    func test_mark_whenItArrivesWhileTheDayOfAnotherGroupIsNotKnown_shouldNotOpenAList() {
+        appear()
+        let mark = mockAbsentMark {}
+        mark.suspend()
+        testee.rows[1].choose(.init(attendance: .absent))
+        let marked = mockDays(group: "13", lessons: ["2026-10-04"])
+        marked.suspend()
+        testee.select(testee.groups[0])
+
+        mark.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(testee.state, .loading)
+        XCTAssertEqual(testee.rows.count, 0)
     }
 
     // MARK: - One mark
@@ -1428,6 +1605,23 @@ final class AttendanceViewModelTests: TeacherTestCase {
         testee.viewDidAppear()
         waitUntil(5, shouldFail: true) { testee.state != .loading }
         drainMainQueue()
+    }
+
+    /// - returns: The answer about the days with marks.
+    @discardableResult
+    private func mockDays(group: String = "14", lessons: [String], marked: [String] = []) -> APIMock {
+        api.mock(GetCourseRequest(courseID: "42", include: []), value: .make(id: "42", time_zone: "Europe/Stockholm"))
+        let events = lessons.map {
+            APICalendarEvent.make(start_at: ISO8601DateFormatter().date(from: "\($0)T10:00:00Z"), context_code: "course_section_\(group)")
+        }
+        // As the page asks. Then the test does not depend on the way in which the period is written.
+        api.mock(GetCalendarEventsRequest(
+            contexts: [.course("42")],
+            otherContextCodes: ["course_section_\(group)"],
+            startDate: Clock.now.addYears(-1),
+            endDate: Clock.now.addYears(1)
+        ), value: events)
+        return mock("/sections/\(group)/marked_days", data: try? JSONEncoder().encode(marked))
     }
 
     private func listPath(section: String, day: String = "2026-10-05") -> String {

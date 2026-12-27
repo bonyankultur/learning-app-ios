@@ -97,6 +97,8 @@ final class RollCallSession {
     let toolID: String
     /// For a line on another page.
     var className = ""
+    /// Of the class, not of the phone. It does not change while the app is open.
+    private var timeZone: TimeZone?
 
     /// A session never opens for another person than the one it was made for.
     private let personID: String?
@@ -228,6 +230,68 @@ final class RollCallSession {
         let date = Status.dateFormatter.string(from: date)
         send(path: "/statuses?section_id=\(section)&class_date=\(date)") { [decoder] result in
             completed(result.decoded(by: decoder))
+        }
+    }
+
+    // MARK: - Active days
+
+    /// At the place of the class. Until Canvas has said where that is, at the place of the phone.
+    var today: AttendanceDay { AttendanceDay(Clock.now, in: timeZone ?? .current) }
+
+    /// Asks for the lessons in the calendar of Canvas and for the days that have marks, at the same time.
+    ///
+    /// It asks only for the class and this one group: Canvas takes at most ten calendars at once.
+    func fetchActiveDays(groupID: String, completed: @escaping (ActiveDays) -> Void) {
+        // The API of the environment belongs to the person who is logged in now.
+        guard env.currentSession?.uniqueID == personID else { return completed(.all) }
+
+        var events: [APICalendarEvent]?
+        var marked: Set<AttendanceDay>?
+        var missingAnswers = 3
+        let didAnswer = { [self] in
+            missingAnswers -= 1
+            guard missingAnswers == 0 else { return }
+            let lessons = events.flatMap { events in
+                // Without the place of the class, a lesson could be on the wrong day.
+                timeZone.map { ActiveDays.lessons(in: events, courseID: context.id, groupID: groupID, timeZone: $0) }
+            }
+            completed(ActiveDays(lessons: lessons, marked: marked))
+        }
+
+        fetchTimeZone(completed: didAnswer)
+        let request = GetCalendarEventsRequest(
+            contexts: [context],
+            otherContextCodes: ["course_section_\(groupID)"],
+            startDate: Clock.now.addYears(-1),
+            endDate: Clock.now.addYears(1)
+        )
+        env.api.exhaust(request) { answer, _, _ in performUIUpdate {
+            events = answer
+            didAnswer()
+        } }
+        fetchMarkedDays(section: groupID) { result in
+            marked = result.value.map { Set($0) }
+            didAnswer()
+        }
+    }
+
+    private func fetchTimeZone(completed: @escaping () -> Void) {
+        guard timeZone == nil else { return completed() }
+        env.api.makeRequest(GetCourseRequest(courseID: context.id, include: [])) { [self] course, _, _ in performUIUpdate { [self] in
+            if let course { timeZone = course.time_zone.flatMap { TimeZone(identifier: $0) } ?? .current }
+            completed()
+        } }
+    }
+
+    /// The days on which at least one student of the group has a mark. A server that does not know this question yet answers that it is gone.
+    func fetchMarkedDays(section: String, completed: @escaping (Result<[AttendanceDay], RollCallError>) -> Void) {
+        send(path: "/sections/\(section)/marked_days") { [decoder] result in
+            let texts: Result<[String], RollCallError> = result.decoded(by: decoder)
+            completed(texts.flatMap { texts in
+                let days = texts.compactMap { AttendanceDay(text: $0) }
+                // A day that nobody can read must not look like a day without marks.
+                return days.count == texts.count ? .success(days) : .failure(.failed)
+            })
         }
     }
 
