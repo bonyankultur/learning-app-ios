@@ -18,7 +18,7 @@
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="This submission is a URL to an external page. We've included a snapshot of a what the page looked like when it was submitted." lineBreakMode="wordWrap" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="qIN-xp-4Y0" customClass="DynamicLabel" customModule="Student" customModuleProvider="target">
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="" lineBreakMode="wordWrap" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="qIN-xp-4Y0" customClass="DynamicLabel" customModule="Student" customModuleProvider="target">
                                 <rect key="frame" x="16" y="40" width="343" height="80"/>
                                 <accessibility key="accessibilityConfiguration" identifier="SubmissionDetails.urlSubmissionBlurb"/>
                                 <constraints>

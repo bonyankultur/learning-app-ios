@@ -48,7 +48,8 @@ public class ActAsUserViewController: UIViewController {
         actAsUserDescription.text = String(localized: "\"Act as\" is essentially logging in as this user without a password. You will be able to take any action as if you were this user, and from other users' points of view, as if this user performed them. However, audit logs record that you were the one who performed the actions on behalf of this user.", bundle: .core)
         domainTextField.placeholder = String(localized: "Domain", bundle: .core)
         userIDTextField.placeholder = String(localized: "User ID", bundle: .core)
-        actAsUserButton.titleLabel?.text = String(localized: "Act as User", bundle: .core)
+        // Not the text of its label: the button writes its own title over that.
+        actAsUserButton.setTitle(String(localized: "Act as User", bundle: .core), for: .normal)
         // The storyboard names two colours that do not exist any more.
         actAsUserButton.backgroundColor = Brand.shared.primaryGround
         actAsUserButton.setTitleColor(.white, for: .normal)

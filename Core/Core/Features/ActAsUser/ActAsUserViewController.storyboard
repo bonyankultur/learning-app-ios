@@ -70,7 +70,7 @@
                                             <constraint firstAttribute="height" constant="50" id="nwi-dr-yNw"/>
                                         </constraints>
                                         <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="16"/>
-                                        <state key="normal" title="Act as User"/>
+                                        <state key="normal" title=""/>
                                         <userDefinedRuntimeAttributes>
                                             <userDefinedRuntimeAttribute type="string" keyPath="backgroundColorName" value="electric"/>
                                             <userDefinedRuntimeAttribute type="string" keyPath="textColorName" value="white"/>

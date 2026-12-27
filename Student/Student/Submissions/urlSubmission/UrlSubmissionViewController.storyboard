@@ -40,7 +40,7 @@
                                     <wkPreferences key="preferences"/>
                                 </wkWebViewConfiguration>
                             </wkWebView>
-                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Preview" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="HUl-LN-a0G" customClass="DynamicLabel" customModule="Student" customModuleProvider="target">
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="HUl-LN-a0G" customClass="DynamicLabel" customModule="Student" customModuleProvider="target">
                                 <rect key="frame" x="16" y="71" width="343" height="20.5"/>
                                 <accessibility key="accessibilityConfiguration" identifier="URLSubmission.preview">
                                     <bool key="isElement" value="YES"/>
@@ -105,6 +105,7 @@
                     </view>
                     <connections>
                         <outlet property="loadingView" destination="Vba-b2-M5N" id="FwI-eU-hQ2"/>
+                        <outlet property="previewLabel" destination="HUl-LN-a0G" id="Pv3-Lb-k9T"/>
                         <outlet property="textField" destination="Ezm-Hd-igs" id="ZOx-0A-FBX"/>
                         <outlet property="webView" destination="doz-0C-rzv" id="yvK-No-lrb"/>
                     </connections>

@@ -31,6 +31,7 @@ class OfflineBannerView: UIView {
     @IBOutlet weak var offlineLabel: DynamicLabel!
 
     @IBOutlet weak var onlineContainer: UIView!
+    @IBOutlet weak var onlineLabel: UILabel!
 
     private weak var containerController: UIViewController?
     private var bottomConstraint: NSLayoutConstraint?
@@ -51,6 +52,8 @@ class OfflineBannerView: UIView {
 
     public static func create(viewModel: OfflineBannerViewModel) -> Self {
         let view = loadFromXib()
+        view.offlineLabel.text = String(localized: "Offline", bundle: .core)
+        view.onlineLabel.text = String(localized: "Back Online", bundle: .core)
         view.viewModel = viewModel
         return view
     }
