@@ -107,6 +107,19 @@ class SpeedGraderScreenViewModelTests: TeacherTestCase {
         XCTAssertTrue(pagesViewController.mediaPlaybackPaused)
     }
 
+    func test_didTransitionTo_shouldSayWhichStudentItIs() {
+        let pages = PagesViewController()
+        interactorMock.mockData(viewContext: databaseClient)
+        testee.didShowPagesViewController.send(pages)
+        var shown: [String] = []
+        let subscription = testee.shownUserID.sink { shown.append($0) }
+
+        testee.pagesViewController(pages, didTransitionTo: pages.currentPage)
+
+        XCTAssertEqual(shown, [interactorMock.data?.submissions.first?.userID])
+        subscription.cancel()
+    }
+
     // MARK: - User Actions
 
     func test_didTapPostPolicyButton() {

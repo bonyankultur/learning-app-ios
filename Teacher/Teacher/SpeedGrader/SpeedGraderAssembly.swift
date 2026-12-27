@@ -71,6 +71,7 @@ enum SpeedGraderAssembly {
         gradeStatusInteractor: GradeStatusInteractor,
         submissionWordCountInteractor: SubmissionWordCountInteractor,
         customGradebookColumnsInteractor: CustomGradebookColumnsInteractor,
+        shownUserID: AnyPublisher<String, Never>,
         env: AppEnvironment
     ) -> SpeedGraderPageViewModel {
         let rubricGradingInteractor = RubricGradingInteractorLive(
@@ -125,7 +126,8 @@ enum SpeedGraderAssembly {
                 userId: submission.userID,
                 interactor: customGradebookColumnsInteractor
             ),
-            fileSharer: .init(env: env)
+            fileSharer: .init(env: env),
+            shownUserID: shownUserID
         )
     }
 

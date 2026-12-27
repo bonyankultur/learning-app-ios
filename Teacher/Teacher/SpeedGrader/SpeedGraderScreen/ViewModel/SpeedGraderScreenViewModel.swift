@@ -39,6 +39,9 @@ class SpeedGraderScreenViewModel: ObservableObject {
     let didTapPostPolicyButton = PassthroughSubject<WeakViewController, Never>()
     let didShowPagesViewController = PassthroughSubject<PagesViewController, Never>()
 
+    /// The student whose page the teacher sees now, after each swipe.
+    let shownUserID = PassthroughSubject<String, Never>()
+
     // MARK: - Private
 
     private let interactor: SpeedGraderInteractor
@@ -197,6 +200,7 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDataSource {
                 gradeStatusInteractor: interactor.gradeStatusInteractor,
                 submissionWordCountInteractor: interactor.submissionWordCountInteractor,
                 customGradebookColumnsInteractor: interactor.customGradebookColumnsInteractor,
+                shownUserID: shownUserID.eraseToAnyPublisher(),
                 env: environment
             ),
             landscapeSplitLayoutViewModel: landscapeSplitLayoutViewModel,
@@ -237,5 +241,9 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDelegate {
         pages.pauseMediaPlayback()
         // Close keyboard
         pages.view.endEditing(true)
+        if let index = (page as? Page)?.rootView.content.userIndexInSubmissionList, let submissions = interactor.data?.submissions,
+           submissions.indices.contains(index) {
+            shownUserID.send(submissions[index].userID)
+        }
     }
 }

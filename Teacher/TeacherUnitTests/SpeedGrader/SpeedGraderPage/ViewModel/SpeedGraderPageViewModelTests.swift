@@ -39,9 +39,12 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     private var gradeStatusInteractorMock: GradeStatusInteractorMock!
     private var submissionWordCountInteractor: SubmissionWordCountInteractorMock!
     private var customGradebookColumnsInteractor: CustomGradebookColumnsInteractorMock!
+    private var shownUserID: PassthroughSubject<String, Never>!
 
     override func setUp() {
         super.setUp()
+
+        shownUserID = .init()
 
         assignment = Assignment(context: databaseClient)
 
@@ -59,6 +62,7 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         gradeStatusInteractorMock = nil
         submissionWordCountInteractor = nil
         customGradebookColumnsInteractor = nil
+        shownUserID = nil
         testee = nil
         super.tearDown()
     }
@@ -128,6 +132,33 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
 
         XCTAssertEqual(testee.isDetailsTabEmpty, false)
         XCTAssertEqual(testee.fileSharer.title, "Share Recording")
+    }
+
+    // MARK: - Swipe to another student
+
+    func test_shownUserID_whenItIsAnotherStudent_shouldStopTheDownloadOfTheFile() {
+        let url = URL.make("https://some.domain.com/some_file")
+        submission.userID = "1"
+        submission.type = .online_upload
+        submission.attachments = [.save(.make(id: "some_new_file", url: url), in: databaseClient)]
+        testee = makeViewModel()
+        let download = api.mockDownload(url)
+        download.suspend()
+        let page = UIViewController()
+        testee.fileSharer.share(from: page)
+        ((router.presented as? UIAlertController)?.actions.last as? AlertAction)?.handler?(AlertAction())
+        XCTAssertEqual(testee.fileSharer.isPreparing, true)
+
+        // WHEN the teacher comes back to this student
+        shownUserID.send("1")
+        // THEN
+        XCTAssertEqual(testee.fileSharer.isPreparing, true)
+
+        // WHEN
+        shownUserID.send("2")
+        // THEN
+        XCTAssertEqual(testee.fileSharer.isPreparing, false)
+        withExtendedLifetime(page) {}
     }
 
     // MARK: - Name of the student
@@ -214,7 +245,8 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
                 interactor: customGradebookColumnsInteractor,
                 scheduler: .immediate
             ),
-            fileSharer: .init(env: environment)
+            fileSharer: .init(env: environment),
+            shownUserID: shownUserID.eraseToAnyPublisher()
         )
     }
 }
