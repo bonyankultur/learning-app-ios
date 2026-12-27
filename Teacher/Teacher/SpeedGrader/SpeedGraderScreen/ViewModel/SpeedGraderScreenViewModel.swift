@@ -47,6 +47,7 @@ class SpeedGraderScreenViewModel: ObservableObject {
     private let interactor: SpeedGraderInteractor
     private let landscapeSplitLayoutViewModel = SpeedGraderPageLandscapeSplitLayoutViewModel()
     private let environment: AppEnvironment
+    private weak var pages: PagesViewController?
     private var subscriptions = Set<AnyCancellable>()
 
     init(
@@ -60,6 +61,7 @@ class SpeedGraderScreenViewModel: ObservableObject {
         )
 
         showFocusedSubmission(on: didShowPagesViewController)
+        sayWhoIsShownWhenTheAppComesBack()
         showPostPolicyScreen(on: didTapPostPolicyButton)
         dismissScreen(on: didTapDoneButton)
 
@@ -149,9 +151,27 @@ class SpeedGraderScreenViewModel: ObservableObject {
     ) {
         subject
             .sink { [weak self] pages in
+                self?.pages = pages
                 self?.updatePages(pages)
             }
             .store(in: &subscriptions)
+    }
+
+    /// The page can be hours old then, and it asks the server again for what someone can have changed on the web.
+    private func sayWhoIsShownWhenTheAppComesBack() {
+        NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in
+                guard let self, let page = pages?.currentPage else { return }
+                sayWhoIsShown(on: page)
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func sayWhoIsShown(on page: UIViewController) {
+        if let index = (page as? Page)?.rootView.content.userIndexInSubmissionList, let userIDs = interactor.data?.userIDs,
+           userIDs.indices.contains(index) {
+            shownUserID.send(userIDs[index])
+        }
     }
 }
 
@@ -242,9 +262,6 @@ extension SpeedGraderScreenViewModel: PagesViewControllerDelegate {
         pages.pauseMediaPlayback()
         // Close keyboard
         pages.view.endEditing(true)
-        if let index = (page as? Page)?.rootView.content.userIndexInSubmissionList, let userIDs = interactor.data?.userIDs,
-           userIDs.indices.contains(index) {
-            shownUserID.send(userIDs[index])
-        }
+        sayWhoIsShown(on: page)
     }
 }
