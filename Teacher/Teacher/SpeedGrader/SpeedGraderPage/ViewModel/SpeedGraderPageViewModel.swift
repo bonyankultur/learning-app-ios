@@ -78,7 +78,8 @@ class SpeedGraderPageViewModel: ObservableObject {
         rubricsViewModel: RubricsViewModel,
         submissionWordCountViewModel: SubmissionWordCountViewModel,
         studentNotesViewModel: StudentNotesViewModel,
-        fileSharer: StudentFileSharer
+        fileSharer: StudentFileSharer,
+        shownUserID: AnyPublisher<String, Never>
     ) {
         self.assignment = assignment
         self.submission = latestSubmission
@@ -96,6 +97,7 @@ class SpeedGraderPageViewModel: ObservableObject {
 
         observeDetailsTabComponentsEmptyState()
         observeAttemptChangesInDatabase()
+        observeShownPage(shownUserID)
         didSelectAttempt(attemptNumber: submission.attempt)
     }
 
@@ -109,6 +111,14 @@ class SpeedGraderPageViewModel: ObservableObject {
             self?.isDetailsTabEmpty = !($0.0 || $0.1 || $0.2 != nil)
         }
         .store(in: &subscriptions)
+    }
+
+    /// After a swipe to another student, this page stays beside the new one and does not hear that it is gone.
+    private func observeShownPage(_ shownUserID: AnyPublisher<String, Never>) {
+        shownUserID
+            .filter { [submission] in $0 != submission.userID }
+            .sink { [weak self] _ in self?.fileSharer.cancel() }
+            .store(in: &subscriptions)
     }
 
     func didSelectAttempt(attemptNumber: Int) {
