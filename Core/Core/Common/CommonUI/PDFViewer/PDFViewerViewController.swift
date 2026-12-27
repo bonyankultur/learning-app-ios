@@ -147,7 +147,7 @@ final class PDFViewerViewController: UIViewController {
     /// PDFKit lets a person write in the fields of a form, but nothing saves that text. So it must not look possible.
     @objc private func lockFormFields() {
         for page in pdfView.visiblePages {
-            for annotation in page.annotations where annotation.type == "Widget" {
+            for annotation in page.annotations where annotation.type == "Widget" && !annotation.isReadOnly {
                 annotation.isReadOnly = true
             }
         }

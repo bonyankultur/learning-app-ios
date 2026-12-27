@@ -252,7 +252,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     /// The attempt and the file that are open stay open.
     private func takeObjects(from saved: [Submission]) {
         // The student can also be gone from the task. What the page shows stays then.
-        guard let newest = saved.first else { return }
+        guard let newest = saved.first(where: \.isLatest) ?? saved.first else { return }
 
         let latest = saved.first { $0.attempt == submissionAttemptNumber } ?? newest
         if latest !== submission {

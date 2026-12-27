@@ -481,6 +481,48 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertEqual((databaseClient.fetch(scope: load.scope) as [Submission]).map(\.id), ["id 1"])
     }
 
+    func test_loadOfOneStudent_whenAnotherStudentHasTheSameTasks_shouldKeepTheHandInsInOtherCourses() {
+        let here = APIAssignment.make(course_id: "1", id: "2")
+        let elsewhere = APIAssignment.make(course_id: "42", id: "4")
+        for user in ["user 1", "user 2"] {
+            Submission.make(from: .make(assignment: here, assignment_id: "2", id: "here \(user)", user_id: user))
+            Submission.make(from: .make(assignment: elsewhere, assignment_id: "4", id: "elsewhere \(user)", user_id: user))
+        }
+        let load = GetSubmissionsForStudent(context: .course("1"), studentID: "user 1")
+        api.mock(load, value: [])
+
+        load.fetch(environment: environment, force: true)
+
+        XCTAssertEqual(
+            Set((databaseClient.fetch() as [Submission]).map(\.id)),
+            ["elsewhere user 1", "here user 2", "elsewhere user 2"]
+        )
+        XCTAssertEqual((databaseClient.fetch(scope: load.scope) as [Submission]).count, 0)
+    }
+
+    func test_earlierAttempt_whenTheNewestStateIsEmpty_shouldNotTakeItsPlace() {
+        let empty = Submission.make(from: .make(assignment_id: "2", id: "id 1", submitted_at: nil, user_id: "user 1"))
+
+        Submission.save(
+            .make(
+                assignment_id: "2",
+                attempt: nil,
+                id: "id 1",
+                submission_history: [.make(assignment_id: "2", attempt: 1, id: "id 1", user_id: "user 1")],
+                submitted_at: nil,
+                user_id: "user 1",
+                workflow_state: .unsubmitted
+            ),
+            in: databaseClient
+        )
+
+        let saved: [Submission] = databaseClient.fetch(nil, sortDescriptors: [NSSortDescriptor(key: "attempt", ascending: true)])
+        XCTAssertEqual(saved.map(\.attempt), [0, 1])
+        XCTAssertEqual(saved.map(\.isLatest), [true, false])
+        XCTAssertEqual(saved.first, empty)
+        XCTAssertEqual(Submission.newest(assignmentID: "2", userID: "user 1", in: databaseClient), empty)
+    }
+
     func test_load_whenAnAnswerBreaksOff_shouldBeRightAfterTheNextOne() {
         let kept = Submission.make(from: .make(assignment_id: "2", id: "id 1", user_id: "user 1"))
         Submission.make(from: .make(assignment_id: "2", id: "id 2", user_id: "user 2"))
