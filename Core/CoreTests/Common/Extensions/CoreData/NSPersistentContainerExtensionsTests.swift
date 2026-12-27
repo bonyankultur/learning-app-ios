@@ -18,6 +18,8 @@
 
 @testable import Core
 import CoreData
+import Foundation
+import TestsFoundation
 import XCTest
 
 final class NSPersistentContainerExtensionsTests: CoreTestCase {
@@ -50,5 +52,62 @@ final class NSPersistentContainerExtensionsTests: CoreTestCase {
         let brokenError = NSError(domain: NSCocoaErrorDomain, code: NSFileReadCorruptFileError, userInfo: [NSSQLiteErrorDomain: 11])
         // THEN
         XCTAssertEqual(NSPersistentContainer.isPhoneFull(brokenError), false)
+    }
+
+    // MARK: - Backup
+
+    func test_create_shouldKeepTheFolderOfTheAccountOutOfTheBackup() throws {
+        let session = LoginSession.make(userID: "some user of the backup test")
+        let folder = URL.Directories.documents.appendingPathComponent(session.uniqueID, isDirectory: true)
+        let database = folder.appendingPathComponent("Offline/Database.sqlite")
+        try? FileManager.default.removeItem(at: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        // WHEN the account opens for the first time
+        try open(session)
+        // THEN
+        XCTAssertEqual(FileManager.default.fileExists(atPath: database.path), true)
+        XCTAssertEqual(try isOutOfBackup(folder), true)
+
+        // WHEN the folder is from an older version, without the mark
+        try setOutOfBackup(false, folder)
+        XCTAssertEqual(try isOutOfBackup(folder), false)
+        try open(session)
+        // THEN
+        XCTAssertEqual(try isOutOfBackup(folder), true)
+
+        // WHEN a logout has taken the files away, and the same person logs in again
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("Offline"))
+        try open(session)
+        // THEN
+        XCTAssertEqual(try isOutOfBackup(folder), true)
+
+        // WHEN the whole folder is new
+        try FileManager.default.removeItem(at: folder)
+        try open(session)
+        // THEN
+        XCTAssertEqual(try isOutOfBackup(folder), true)
+    }
+
+    // MARK: - Private helpers
+
+    /// As at each start of the app. The files are closed again, so that the test can take them away.
+    private func open(_ session: LoginSession) throws {
+        let container = NSPersistentContainer.create(appGroup: nil, session: session)
+        for store in container.persistentStoreCoordinator.persistentStores {
+            try container.persistentStoreCoordinator.remove(store)
+        }
+    }
+
+    /// A new address each time, because one keeps the values that it has read.
+    private func isOutOfBackup(_ folder: URL) throws -> Bool? {
+        try URL(fileURLWithPath: folder.path, isDirectory: true).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+    }
+
+    private func setOutOfBackup(_ isOut: Bool, _ folder: URL) throws {
+        var folder = URL(fileURLWithPath: folder.path, isDirectory: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = isOut
+        try folder.setResourceValues(values)
     }
 }

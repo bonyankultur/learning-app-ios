@@ -18,6 +18,7 @@
 
 import Combine
 import CoreData
+import Foundation
 import UIKit
 
 extension NSManagedObjectModel {
@@ -45,6 +46,7 @@ extension NSPersistentContainer {
             let url = URL.Directories.databaseURL(appGroup: appGroup, session: session)
             let parentDirectory = url.deletingLastPathComponent()
             try? FileManager.default.createDirectory(at: parentDirectory, withIntermediateDirectories: true, attributes: nil)
+            if let session { keepOutOfBackup(session, databaseFolder: parentDirectory) }
             return  url
         }()
 
@@ -132,6 +134,25 @@ extension NSPersistentContainer {
     }
 
     // MARK: - Private Methods
+
+    /// The lists of a class hold the names of pupils, and they have no place in the private cloud of a teacher. The app gets them again from
+    /// the server.
+    ///
+    /// The mark is on the folder of the account, so it counts for all in it: each file of the database, also one that is made later, and the
+    /// files for offline use. It is set at each start, because the folder can be new, and a phone can have one from an older version.
+    private static func keepOutOfBackup(_ session: LoginSession, databaseFolder: URL) {
+        // With an app group, the database is in the shared folder, and the offline files are in the app's own.
+        let folders = Set([
+            databaseFolder.deletingLastPathComponent(),
+            URL.Directories.documents.appendingPathComponent(session.uniqueID, isDirectory: true)
+        ])
+        for var folder in folders {
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? folder.setResourceValues(values)
+        }
+    }
 
     /// Between a restart of the phone and its first unlock, nobody can read the files of the app. The system can start the app or a
     /// widget then. The database is not broken, so it must not be destroyed.
