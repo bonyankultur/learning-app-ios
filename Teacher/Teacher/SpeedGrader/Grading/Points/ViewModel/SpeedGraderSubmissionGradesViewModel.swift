@@ -161,10 +161,11 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
 
     /// A choice in another part of the page that also sets the result. All that is older must not go out after it: a number that is typed, one
     /// that waits, and one that a tap on the mark of a failed save would send again.
-    func didChooseElsewhere() {
+    /// - parameter isStep: It is a step or points of the matrix. If the server refuses that, the older result is offered again.
+    func didChooseElsewhere(isStep: Bool = false) {
         otherChoiceCount += 1
         unsavedGrade = nil
-        sender.forgetGrade()
+        sender.forgetGrade(isStep: isStep)
     }
 
     /// A result that is on its way still arrives before the status. But one that was refused is older, and "Retry" would send it after the

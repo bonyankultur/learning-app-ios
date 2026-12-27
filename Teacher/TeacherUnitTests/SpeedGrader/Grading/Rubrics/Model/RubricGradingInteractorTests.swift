@@ -1201,6 +1201,54 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(server.result.score, 9)
     }
 
+    func test_choice_whenTheServerHasItSinceALostAnswer_shouldStillSetTheResult() {
+        interactor.page = self
+        let server = useServer(.init())
+        server.losesAnswerOfMatrix = true
+        server.failsForReads = true
+        let tapStep = { [self] in interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4") }
+
+        // WHEN the server has the step, and the teacher reads that it was not saved
+        tapStep()
+        drainMainQueue(thoroughness: 40)
+        interactor.didReadError()
+        // THEN
+        XCTAssertEqual(server.result.score, 9)
+        XCTAssertEqual(interactor.totalRubricScore.value, 5)
+
+        // WHEN
+        server.losesAnswerOfMatrix = false
+        server.failsForReads = false
+        interactor.line?.send(.init(excused: nil, grade: "7"))
+        drainMainQueue(thoroughness: 40)
+        XCTAssertEqual(server.result.score, 7)
+        tapStep()
+        drainMainQueue(thoroughness: 40)
+        // THEN the newer choice wins
+        XCTAssertEqual(server.result.score, 9)
+        XCTAssertEqual(server.log.last, "matrix")
+        XCTAssertEqual(interactor.line?.hasUnsentWork, false)
+    }
+
+    func test_choice_whenItIsRefusedAfterARefusedResult_shouldOfferTheResultAgain() {
+        interactor.page = self
+        let server = useServer(.init())
+        server.failsForResults = true
+        interactor.line?.send(.init(excused: nil, grade: "7"))
+        drainMainQueue(thoroughness: 40)
+        XCTAssertEqual(interactor.line?.state.value, .failure)
+
+        // WHEN
+        server.losesAnswerOfMatrix = true
+        interactor.line?.forgetGrade(isStep: true)
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        XCTAssertEqual(interactor.line?.state.value, .idle)
+        drainMainQueue(thoroughness: 40)
+        // THEN
+        XCTAssertEqual(interactor.line?.state.value, .failure)
+        XCTAssertEqual(interactor.line?.unsavedGrade, .init(excused: nil, grade: "7"))
+    }
+
     func test_note_whenTheStudentIsExcusedOrHasNoResult_shouldKeepThat() {
         // WHEN
         var server = useServer(.init(isExcused: true))
