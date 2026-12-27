@@ -126,6 +126,20 @@ class GradeInteractorLiveTests: TeacherTestCase {
         waitForExpectations(timeout: 1)
     }
 
+    func test_saveGrade_whenAnotherPersonHasLoggedIn_shouldFailAndSendNothing() {
+        var requestCount = 0
+        api.mock(PutSubmissionGradeRequest(courseID: testData.courseId, assignmentID: testData.assignmentId, userID: testData.userId)) { _ in
+            requestCount += 1
+            return (nil, nil, nil)
+        }
+        let testee = makeInteractor()
+
+        environment.currentSession = .make(userID: "some other id")
+
+        XCTAssertFailure(testee.saveGrade(grade: "95"))
+        XCTAssertEqual(requestCount, 0)
+    }
+
     // MARK: - Another page loads the hand-ins again
 
     func test_grade_whenTheHandInIsMadeNew_shouldFollowTheNewOneAndGoToTheSameStudent() throws {

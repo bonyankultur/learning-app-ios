@@ -88,13 +88,6 @@ enum SpeedGraderAssembly {
             env: env
         )
 
-        let sayOnOtherPage = { [personID = env.currentSession?.uniqueID] (line: String, error: Error) in
-            // Another person must not hear of it.
-            guard env.currentSession?.uniqueID == personID else { return }
-            SchoolTelemetry.seen(.snack, error: error)
-            env.topViewController?.snackBarOnScreen().showSnack(line, seconds: 6)
-        }
-
         return SpeedGraderPageViewModel(
             assignment: assignment,
             latestSubmission: submission,
@@ -104,7 +97,7 @@ enum SpeedGraderAssembly {
                 submission: submission,
                 gradingScheme: gradingScheme,
                 gradeInteractor: gradeInteractor,
-                sayOnOtherPage: sayOnOtherPage
+                sayOnOtherPage: makeSayer(nameless: NamelessLine.grade, env: env)
             ),
             gradeStatusViewModel: .init(
                 userId: submission.userID,
@@ -124,7 +117,7 @@ enum SpeedGraderAssembly {
                 submission: submission,
                 interactor: rubricGradingInteractor,
                 router: env.router,
-                sayOnOtherPage: sayOnOtherPage,
+                sayOnOtherPage: makeSayer(nameless: NamelessLine.matrix, env: env),
                 makeNoteDraft: { CommentDraft(assignmentID: assignment.id, userID: submission.userID, criterionID: $0, env: env) }
             ),
             submissionWordCountViewModel: .init(
@@ -139,6 +132,16 @@ enum SpeedGraderAssembly {
             fileSharer: .init(env: env),
             shownUserID: shownUserID
         )
+    }
+
+    /// Another person can have logged in before the line comes. They hear that something was not saved, but no name.
+    private static func makeSayer(nameless: String, env: AppEnvironment) -> (_ line: String, _ error: Error) -> Void {
+        let personID = env.currentSession?.uniqueID
+        return { line, error in
+            SchoolTelemetry.seen(.snack, error: error)
+            let isSamePerson = env.currentSession?.uniqueID == personID
+            env.topViewController?.snackBarOnScreen().showSnack(isSamePerson ? line : nameless, seconds: 6)
+        }
     }
 
 #if DEBUG

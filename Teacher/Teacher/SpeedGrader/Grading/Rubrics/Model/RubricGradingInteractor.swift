@@ -263,6 +263,8 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
         let sent = assessmentsSubject.value
         if sent.isEmpty || !isSamePerson {
             didFinish()
+            // A typed number can come at the moment when another person logs in.
+            if !isSamePerson { showOnOtherPage(NamelessLine.matrix) }
             return
         }
 
@@ -406,20 +408,22 @@ extension RubricGradingInteractorLive: HoldsUnsentWork {
     var hasUnsentWork: Bool { isSaving.value }
 }
 
+/// Where the teacher must not know the name, or where another person has logged in by now.
+enum NamelessLine {
+    static var matrix: String { String(localized: "The rubric for a student was not saved.", bundle: .teacher) }
+    static var grade: String { String(localized: "The grade for a student was not saved.", bundle: .teacher) }
+}
+
 extension Submission {
 
     /// The teacher can be on the page of another student by now, so the line says whose matrix it is.
     func matrixNotSavedLine(assignment: Assignment) -> String {
-        guard let name = nameInALine(assignment: assignment) else {
-            return String(localized: "The rubric for a student was not saved.", bundle: .teacher)
-        }
+        guard let name = nameInALine(assignment: assignment) else { return NamelessLine.matrix }
         return String(localized: "The rubric for \(name) was not saved.", bundle: .teacher)
     }
 
     func gradeNotSavedLine(assignment: Assignment) -> String {
-        guard let name = nameInALine(assignment: assignment) else {
-            return String(localized: "The grade for a student was not saved.", bundle: .teacher)
-        }
+        guard let name = nameInALine(assignment: assignment) else { return NamelessLine.grade }
         return String(localized: "The grade for \(name) was not saved.", bundle: .teacher)
     }
 

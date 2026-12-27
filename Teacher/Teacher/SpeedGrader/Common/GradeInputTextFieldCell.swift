@@ -37,11 +37,12 @@ struct GradeInputTextFieldCell: View {
 
     @FocusState private var isFocused: Bool
     private let isSaving: CurrentValueSubject<Bool, Never>
-    private let otherChoiceCount: Int
+    private let otherChoiceCount: () -> Int
     private let onEndWithoutChange: (_ text: String) -> Void
 
     /// - parameters:
-    ///   - otherChoiceCount: Another number for each choice that the teacher makes outside the field. It takes the place of a typed text.
+    ///   - otherChoiceCount: Another number for each choice that the teacher makes outside the field. It takes the place of a typed text. The
+    ///     field asks again when the text goes out, because it can go away together with such a choice.
     ///   - onEndWithoutChange: The text can still be one that the server does not have, after a failed save.
     init(
         title: String,
@@ -52,7 +53,7 @@ struct GradeInputTextFieldCell: View {
         customAccessibilitySuffix: String? = nil,
         text: Binding<String>,
         isSaving: CurrentValueSubject<Bool, Never>,
-        otherChoiceCount: Int = 0,
+        otherChoiceCount: @escaping () -> Int = { 0 },
         onEndWithoutChange: @escaping (_ text: String) -> Void = { _ in }
     ) {
         self.title = title
@@ -101,23 +102,29 @@ struct GradeInputTextFieldCell: View {
             // This onChange didn't trigger sometimes when it was called on `numericTextField`.
             input.savedTextDidChange(to: externalText)
         }
-        .onChange(of: otherChoiceCount) {
-            input.forget(saved: externalText)
+        .onChange(of: otherChoiceCount()) {
+            input.forget(saved: externalText, choiceCount: otherChoiceCount())
         }
     }
 
     private func begin() -> AUI.NumericTextField.AfterUpdate {
         let text = input.text
         let saved = externalText
-        return { input.begin(text: text, saved: saved) }
+        let choiceCount = otherChoiceCount()
+        return { input.begin(text: text, saved: saved, choiceCount: choiceCount) }
     }
 
     /// The page can be gone when the text goes out. The binding still belongs to the same student then.
     private func end() -> AUI.NumericTextField.AfterUpdate {
+        let typed = input
         var ended = input
         let changedText = ended.end(saved: externalText)
         return { [ended] in
             input = ended
+            if typed.isOlder(thanChoice: otherChoiceCount()) {
+                input.forget(saved: externalText)
+                return
+            }
             if let changedText {
                 externalText = changedText
             } else {
@@ -191,7 +198,7 @@ extension GradeInputTextFieldCell {
         isExcused: Bool,
         text: Binding<String>,
         isSaving: CurrentValueSubject<Bool, Never>,
-        otherChoiceCount: Int = 0,
+        otherChoiceCount: @escaping () -> Int = { 0 },
         onEndWithoutChange: @escaping (_ text: String) -> Void = { _ in }
     ) {
         let subtitle: String? = switch inputType {

@@ -27,33 +27,40 @@ struct GradeInputText {
 
     var text: String
     /// What stood in the field and what was saved when the teacher came in. Nil while nobody is in the field.
-    private var start: (text: String, saved: String)?
+    private var start: (text: String, saved: String, choiceCount: Int)?
 
     init(text: String) {
         self.text = text
     }
 
-    /// - parameter text: What stood in the field at that moment. The teacher can have typed since then.
-    mutating func begin(text: String, saved: String) {
-        start = (text, saved)
+    /// - parameters:
+    ///   - text: What stood in the field at that moment. The teacher can have typed since then.
+    ///   - choiceCount: The choices of the teacher outside the field until then.
+    mutating func begin(text: String, saved: String, choiceCount: Int = 0) {
+        start = (text, saved, choiceCount)
+    }
+
+    /// True if the teacher has made another choice since the typed text began. That one is newer.
+    func isOlder(thanChoice choiceCount: Int) -> Bool {
+        start.map { $0.choiceCount != choiceCount } ?? false
     }
 
     /// A new value can come from the server at any time. It does not take away what the teacher is writing.
     mutating func savedTextDidChange(to saved: String) {
         if let start, start.text != text { return }
         text = saved
-        if start != nil { start = (saved, saved) }
+        if let start { self.start = (saved, saved, start.choiceCount) }
     }
 
     /// The teacher has made another choice, such as a step of the matrix or "No Grade". The text from before it must not go out after it.
-    mutating func forget(saved: String) {
+    mutating func forget(saved: String, choiceCount: Int = 0) {
         text = saved
-        if start != nil { start = (saved, saved) }
+        if start != nil { start = (saved, saved, choiceCount) }
     }
 
     /// - returns: The text to send, or nil if the teacher has not changed it. "2,50" is the same as "2,5".
     mutating func end(saved: String, locale: Locale = .current) -> String? {
-        let start = self.start ?? (text: saved, saved: saved)
+        let start = self.start ?? (text: saved, saved: saved, choiceCount: 0)
         self.start = nil
 
         let number = text.number(writtenIn: locale)
