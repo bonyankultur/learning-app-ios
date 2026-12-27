@@ -32,6 +32,7 @@ public final class UpdateSubmissionGradeStatus: UseCase {
     private let updateRequest: UpdateSubmissionGradeStatusRequest
     private let refreshSubmissionRequest: GetSubmissionRequest
     private var subscriptions = Set<AnyCancellable>()
+    private var askedAt: Int?
 
     public init(
         courseId: String,
@@ -69,8 +70,9 @@ public final class UpdateSubmissionGradeStatus: UseCase {
         // Each step asks for the same person, also if another one opens the app between them.
         let api = environment.api
         api.makeRequest(updateRequest)
-            .flatMap { [refreshSubmissionRequest] _ in
-                api.makeRequest(refreshSubmissionRequest)
+            .flatMap { [refreshSubmissionRequest, weak self] _ in
+                self?.askedAt = SavedMatrices.ask()
+                return api.makeRequest(refreshSubmissionRequest)
             }
             .sinkFailureOrValue { error in
                 completionHandler(nil, nil, error)
@@ -78,5 +80,11 @@ public final class UpdateSubmissionGradeStatus: UseCase {
                 completionHandler(submission, nil, nil)
             }
             .store(in: &subscriptions)
+    }
+
+    /// Another read of the same hand-in can be on its way, and it can be older or newer than this one.
+    public func write(response: APISubmission?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
+        guard let response else { return }
+        Submission.saveKeepingNewerResult(response, askedAt: askedAt, in: client)
     }
 }
