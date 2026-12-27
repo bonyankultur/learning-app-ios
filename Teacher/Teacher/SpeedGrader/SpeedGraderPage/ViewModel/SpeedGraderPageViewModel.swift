@@ -138,7 +138,10 @@ class SpeedGraderPageViewModel: ObservableObject {
         // The first student has no swipe. The list was loaded a moment ago then.
         shownUserID
             .filter { [userID] in $0 == userID }
-            .sink { [weak self] _ in self?.rubricsViewModel.didShow() }
+            .sink { [weak self] _ in
+                self?.gradeViewModel.didShow()
+                self?.rubricsViewModel.didShow()
+            }
             .store(in: &subscriptions)
     }
 
@@ -146,6 +149,7 @@ class SpeedGraderPageViewModel: ObservableObject {
     func stop() {
         fileSharer.cancel()
         recordingPlayer.stop()
+        gradeViewModel.didLeave()
     }
 
     /// As in the line above the page: a group has its own name, and with hidden names it is only "Student".

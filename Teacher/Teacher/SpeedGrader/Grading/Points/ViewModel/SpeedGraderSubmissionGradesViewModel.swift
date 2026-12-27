@@ -85,6 +85,12 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     private let mainScheduler: AnySchedulerOf<DispatchQueue>
     private var autoHideCancellable: AnyCancellable?
     private var retryParams: GradeSavingParameters?
+    /// After a swipe the page stays beside the next one, and nobody sees its mark for a failed save.
+    private var isOnScreen = true
+    /// From the start, because the hand-in can be gone later.
+    private let notSavedLine: String
+    private let sayOnOtherPage: (_ line: String, _ error: Error) -> Void
+    private var lastError: Error?
 
     // MARK: - Init
 
@@ -93,8 +99,11 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         submission: Submission,
         gradingScheme: GradingScheme? = nil,
         gradeInteractor: GradeInteractor,
+        sayOnOtherPage: @escaping (_ line: String, _ error: Error) -> Void = { _, _ in },
         mainScheduler: AnySchedulerOf<DispatchQueue> = .main
     ) {
+        self.notSavedLine = submission.gradeNotSavedLine(assignment: assignment)
+        self.sayOnOtherPage = sayOnOtherPage
         self.assignment = assignment
         self.gradeInteractor = gradeInteractor
         self.mainScheduler = mainScheduler
@@ -118,6 +127,18 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
 
         updateGradeOnGradePickerSelection()
         observeGradeStateChanges()
+    }
+
+    // MARK: - Page
+
+    func didShow() {
+        isOnScreen = true
+    }
+
+    func didLeave() {
+        guard isOnScreen else { return }
+        isOnScreen = false
+        if gradeSavingState.value == .failure { sayOnOtherPage(notSavedLine, lastError ?? NSError.internalError()) }
     }
 
     // MARK: - User Actions
@@ -238,21 +259,24 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         retryParams = params
         reportGradeSavingState(.saving)
 
-        gradeInteractor.saveGrade(excused: params.excused, grade: params.grade)
+        // It keeps itself until the answer comes. The page can be closed by then, and the teacher must hear of an error all the same.
+        var subscription: AnyCancellable?
+        subscription = gradeInteractor.saveGrade(excused: params.excused, grade: params.grade)
             .receive(on: mainScheduler)
             .sink(
-                receiveCompletion: { [weak self] completion in
-                    guard let self else { return }
-
-                    if case .failure = completion {
-                        reportGradeSavingState(.failure)
+                receiveCompletion: { [weak self, notSavedLine, sayOnOtherPage] completion in
+                    if case .failure(let error) = completion {
+                        self?.lastError = error
+                        self?.reportGradeSavingState(.failure)
+                        if self?.isOnScreen != true { sayOnOtherPage(notSavedLine, error) }
                     } else {
-                        reportGradeSavingState(.saved)
+                        self?.reportGradeSavingState(.saved)
                     }
+                    subscription?.cancel()
+                    subscription = nil
                 },
                 receiveValue: { _ in }
             )
-            .store(in: &cancellables)
     }
 
     private func reportGradeSavingState(_ state: GradeSavingState) {

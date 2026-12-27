@@ -410,12 +410,24 @@ extension Submission {
 
     /// The teacher can be on the page of another student by now, so the line says whose matrix it is.
     func matrixNotSavedLine(assignment: Assignment) -> String {
-        let shown = UserNameModel(submission: self, assignment: assignment)
-        let name = shown.isGroup ? displayGroupName : user?.name.split(separator: " ").first.map(String.init)
-        guard let name, !assignment.anonymizeStudents else {
+        guard let name = nameInALine(assignment: assignment) else {
             return String(localized: "The rubric for a student was not saved.", bundle: .teacher)
         }
         return String(localized: "The rubric for \(name) was not saved.", bundle: .teacher)
+    }
+
+    func gradeNotSavedLine(assignment: Assignment) -> String {
+        guard let name = nameInALine(assignment: assignment) else {
+            return String(localized: "The grade for a student was not saved.", bundle: .teacher)
+        }
+        return String(localized: "The grade for \(name) was not saved.", bundle: .teacher)
+    }
+
+    /// Nil if the teacher must not know it.
+    private func nameInALine(assignment: Assignment) -> String? {
+        guard !assignment.anonymizeStudents else { return nil }
+        let shown = UserNameModel(submission: self, assignment: assignment)
+        return shown.isGroup ? displayGroupName : user?.name.split(separator: " ").first.map(String.init)
     }
 }
 
