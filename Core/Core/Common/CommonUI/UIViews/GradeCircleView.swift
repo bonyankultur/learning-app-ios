@@ -84,7 +84,7 @@ public class GradeCircleView: UIView {
                 gradeCircle.progress = CGFloat(score / pointsPossible)
                 gradeCircle.accessibilityLabel = assignment.scoreOutOfPointsPossibleText
             } else {
-                gradeCircle.accessibilityLabel = "\(score) \(assignment.pointsText ?? "")"
+                gradeCircle.accessibilityLabel = "\(circlePoints.text ?? "") \(assignment.pointsText ?? "")"
             }
         }
 

@@ -70,6 +70,32 @@ public class GradeFormatter {
         return formatter
     }()
 
+    /// "82,61 %" in Swedish.
+    /// - parameters:
+    ///   - score: In the range of 0 to 100, as the server gives it.
+    public static func percent(_ score: Double, locale: Locale = .current) -> String {
+        (score / 100).formatted(
+            .percent
+                .precision(.fractionLength(0...2))
+                .rounded(rule: .toNearestOrAwayFromZero)
+                .locale(locale)
+        )
+    }
+
+    /// The server writes a grade in percent always as "82.61%". Any other grade stays as it is.
+    static func percent(ofServer grade: String, locale: Locale = .current) -> String {
+        guard grade.hasSuffix("%"), let score = Double(grade.dropLast()) else { return grade }
+        return percent(score, locale: locale)
+    }
+
+    /// Without the sign, for a field where a person can change the number. It keeps all digits: the field sends its number also if nobody has
+    /// changed it.
+    static func percentNumber(ofServer grade: String, locale: Locale = .current) -> String {
+        let number = grade.replacingOccurrences(of: "%", with: "")
+        guard Double(number) != nil else { return number }
+        return number.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
+    }
+
     public var gradeStyle: Style = .short
     public var gradingType: GradingType = .points
     public var pointsPossible: Double = 0
@@ -204,9 +230,9 @@ public class GradeFormatter {
             }
             switch gradeStyle {
             case .short:
-                return grade
+                return grade.map { Self.percent(ofServer: $0) }
             case .medium:
-                return medium(score: score, grade: grade)
+                return medium(score: score, grade: grade.map { Self.percent(ofServer: $0) })
             }
         case .letter_grade:
 
@@ -319,8 +345,7 @@ public class GradeFormatter {
             return numberFormatter.string(from: truncate(score))
 
         case .percent:
-            guard let grade else { return nil }
-            return grade.replacingOccurrences(of: "%", with: "")
+            return grade.map { percentNumber(ofServer: $0) }
 
         case .letter_grade, .gpa_scale:
             return grade
