@@ -89,6 +89,8 @@ public enum UnsentPages {
 
     /// The page with the choice has closed, and the person can open it again before a discussion has answered. The first choice counts.
     private static var isAskingBeforeChange = false
+    /// A person can tap a notice while the check for another link still runs. The last tap counts then, and it gets a check of its own.
+    private static var newerLink: (() -> Void)?
 
     /// For each menu in which a person chooses another user. Close that menu first: it is a page on top too.
     /// - parameters:
@@ -101,6 +103,8 @@ public enum UnsentPages {
         let changeIfStillThere = { if env.sessionOnScreen == account { change() } }
         addDiscussions(to: loss(env: env), env: env) { loss in
             isAskingBeforeChange = false
+            // It would open a page for the person who is about to leave.
+            newerLink = nil
             guard env.sessionOnScreen == account, let page = env.topViewController else { return changeIfStillThere() }
             LoginAgainViewModel.confirmChangeOfUser(losing: loss, from: page, router: env.router, change: changeIfStillThere)
         }
@@ -112,14 +116,20 @@ public enum UnsentPages {
     ///     an announcement there is asked in the same way: a person who opened it from a notice and only reads loses nothing.
     ///   - open: Called at once if nothing is lost, or when the person wants to leave all the same.
     public static func askBeforeOpeningTab(closing tabPages: [UIViewController]? = nil, env: AppEnvironment, open: @escaping () -> Void) {
-        guard !isAskingBeforeChange else { return }
+        guard !isAskingBeforeChange else {
+            newerLink = { askBeforeOpeningTab(closing: tabPages, env: env, open: open) }
+            return
+        }
         isAskingBeforeChange = true
         let account = env.sessionOnScreen
         let onTop = pages(env: env)
         let inTabs = tabPages ?? [env.window?.rootViewController].compactMap { $0 }
         addDiscussions(to: loss(of: onTop.filter { !isDiscussionToRead($0) }), in: inTabs + onTop, env: env) { loss in
             isAskingBeforeChange = false
+            let newer = newerLink
+            newerLink = nil
             guard env.sessionOnScreen == account else { return }
+            if let newer { return newer() }
             guard loss != .nothing, let page = env.topViewController else { return open() }
             let message = loss == .discussion
                 ? String(localized: "Your answer in the discussion is not sent. It is lost if you leave.", bundle: .core)

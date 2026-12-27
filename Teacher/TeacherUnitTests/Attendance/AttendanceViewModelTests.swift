@@ -651,8 +651,6 @@ final class AttendanceViewModelTests: TeacherTestCase {
     func test_choose_afterALostAnswer_shouldAlsoSendTheMarkThatWasThereBefore() {
         appear()
         mock("/statuses/91", method: "PUT", data: nil, code: 500)
-        // The new list, which would show what the server has, does not come.
-        mock(listPath(section: "14"), data: nil, code: 500)
         testee.rows[0].choose(.init(attendance: .absent))
         testee.sendWaitingMarks()
         drainMainQueue()
@@ -726,7 +724,7 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.rows[0].saved.id, "92")
     }
 
-    func test_lostMark_whenAListShowsAMark_shouldBeForgotten() {
+    func test_lostMark_whenAListShowsIt_shouldBeForgotten() {
         appear()
         let key = AttendanceMarkKey(studentID: "2", day: "2026-10-05")
         mock("/statuses", method: "POST", data: nil, code: 500)
@@ -735,8 +733,14 @@ final class AttendanceViewModelTests: TeacherTestCase {
         drainMainQueue()
         XCTAssertEqual(session.lostMarks[key], [.init(attendance: .absent)])
 
-        // WHEN another teacher has made a mark
+        // WHEN the list has another mark
         mockList(section: "14", [.make(id: "91", studentID: "1", attendance: .present), .make(id: "92", studentID: "2", attendance: .late)])
+        refresh()
+        // THEN the lost one can still come
+        XCTAssertEqual(session.lostMarks[key], [.init(attendance: .absent)])
+
+        // WHEN
+        mockList(section: "14", [.make(id: "91", studentID: "1", attendance: .present), .make(id: "92", studentID: "2", attendance: .absent)])
         refresh()
         // THEN
         XCTAssertEqual(session.lostMarks[key], nil)

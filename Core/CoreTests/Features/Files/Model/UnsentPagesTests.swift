@@ -307,6 +307,27 @@ final class UnsentPagesTests: CoreTestCase {
         XCTAssertEqual((router.presented as? UIAlertController)?.message, "Anything that you have not sent or saved is lost.")
     }
 
+    func test_askBeforeOpeningTab_whenAnotherLinkComesDuringTheCheck_shouldOpenOnlyTheLastOne() {
+        let discussion = DiscussionPageStub.make(env: environment)
+        discussion.webView.isSlow = true
+        let tab = UINavigationController(rootViewController: discussion.page)
+        window.rootViewController = UIViewController()
+        var opened: [String] = []
+
+        // WHEN
+        for link in ["link 1", "link 2", "link 3"] {
+            UnsentPages.askBeforeOpeningTab(closing: [tab], env: environment) { opened.append(link) }
+        }
+        discussion.webView.giveAnswer()
+        // THEN the last one has its own check
+        XCTAssertEqual(opened, [])
+
+        // WHEN
+        discussion.webView.giveAnswer()
+        // THEN
+        XCTAssertEqual(opened, ["link 3"])
+    }
+
     // MARK: - Message
 
     func test_messagePage_shouldKeepItsWork() throws {
