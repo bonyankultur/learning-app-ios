@@ -53,10 +53,7 @@ public class FileListViewController: ScreenViewTrackableViewController, ColoredN
 
     @available(iOS, deprecated: 26, message: "Non-legacy version exists")
     lazy var legacyAddButton = UIBarButtonItem(image: .addSolid, style: .plain, target: self, action: #selector(addItem))
-    lazy var editButton = UIBarButtonItem(
-        title: String(localized: "Edit", bundle: .core), style: .plain,
-        target: self, action: #selector(edit)
-    )
+    lazy var editButton = UIBarButtonItem.edit(target: self, action: #selector(edit))
 
     let batchID = UUID.string
     public var color: UIColor?

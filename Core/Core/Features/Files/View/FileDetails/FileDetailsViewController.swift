@@ -39,7 +39,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     @IBOutlet weak var toolbarShareButton: UIBarButtonItem!
     @IBOutlet weak var viewModulesButton: UIButton!
 
-    lazy var editButton = UIBarButtonItem(title: String(localized: "Edit", bundle: .core), style: .plain, target: self, action: #selector(edit))
+    lazy var editButton = UIBarButtonItem.edit(target: self, action: #selector(edit))
     lazy var shareButton = UIBarButtonItem(barButtonSystemItem: .action, target: self, action: #selector(share(_:)))
 
     var assignmentID: String?

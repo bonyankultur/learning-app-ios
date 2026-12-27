@@ -57,6 +57,7 @@ public class UIBarButtonItemWithCompletion: UIBarButtonItem {
         )
         self.target = self
         self.actionHandler = actionHandler
+        nameIcon()
     }
 
     @objc func buttonDidTap(sender: UIBarButtonItem) {

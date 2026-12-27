@@ -386,6 +386,7 @@ class FileDetailsViewControllerTests: CoreTestCase {
         // THEN
         waitUntil(5, shouldFail: true) { controller.toolbar.isHidden == false }
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem, controller.editButton)
+        XCTAssertEqual(controller.editButton.accessibilityLabel, "Edit")
     }
 
     func test_link_whenTheFileIsOfAStudent_shouldSayItToTheNextPage() {

@@ -55,10 +55,7 @@ open class SyllabusTabViewController: ScreenViewTrackableHorizontalMenuViewContr
         self?.update()
     }
 
-    lazy var editButton = UIBarButtonItem(
-        title: String(localized: "Edit", bundle: .core), style: .plain,
-        target: self, action: #selector(edit)
-    )
+    lazy var editButton = UIBarButtonItem.edit(target: self, action: #selector(edit))
 
     private var emptyPandaViewController: CoreHostingController<InteractivePanda> = {
         let vc = CoreHostingController(

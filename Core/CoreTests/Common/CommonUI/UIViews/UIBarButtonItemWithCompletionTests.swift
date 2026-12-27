@@ -47,6 +47,14 @@ class UIBarButtonItemWithCompletionTests: XCTestCase {
         XCTAssertEqual(view.style, style)
     }
 
+    func test_init_withTitleAndImage_shouldGiveTheTitleToAScreenReader() {
+        let testee = UIBarButtonItemWithCompletion(title: "some title", image: .editLine, actionHandler: {})
+
+        XCTAssertEqual(testee.image, .editLine)
+        XCTAssertEqual(testee.accessibilityLabel, "some title")
+        XCTAssertEqual(testee.largeContentSizeImage, .editLine)
+    }
+
     func testCompletionWithTitle() {
         let expectation = expectation(description: "Completion gets called")
         let completion: () -> Void = {

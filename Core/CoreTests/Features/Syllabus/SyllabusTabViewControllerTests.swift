@@ -169,7 +169,7 @@ class SyllabusTabViewControllerTests: CoreTestCase {
 
         controller.view.layoutIfNeeded()
         controller.viewWillAppear(false)
-        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Edit")
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.accessibilityLabel, "Edit")
     }
 
     func testEditAvailableForManageCourseContentPermission() {
@@ -178,7 +178,7 @@ class SyllabusTabViewControllerTests: CoreTestCase {
 
         controller.view.layoutIfNeeded()
         controller.viewWillAppear(false)
-        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Edit")
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.accessibilityLabel, "Edit")
     }
 
     func testEditButton() {
