@@ -193,6 +193,14 @@ final class GradeSender {
         send(unsavedGrade)
     }
 
+    /// The matrix has set the result, and the one from before could not be sent again. The mark offers to send it once more.
+    func resultIsLost(_ grade: Grade, _ error: Error) {
+        // A newer one that waits sets it anyway.
+        guard !waiting.contains(where: { $0.grade != nil || $0.saysError }) else { return }
+        unsavedGrade = grade
+        fail(error)
+    }
+
     /// For the menu of the status.
     /// - parameter saysError: True if the teacher must hear of an error also when the page is closed.
     func run(saysError: Bool, _ work: @escaping () -> Answer) -> Answer {

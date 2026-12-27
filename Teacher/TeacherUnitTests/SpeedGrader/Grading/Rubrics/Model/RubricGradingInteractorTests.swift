@@ -1101,7 +1101,237 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(interactor.isSaving.value, false)
     }
 
+    // MARK: - A note does not change the result
+
+    func test_note_whenTheResultWasTyped_shouldSendTheResultAgainAfterTheMatrix() {
+        let server = useServer(.init(grade: "7", score: 7))
+
+        // WHEN
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 30)
+        // THEN
+        XCTAssertEqual(server.log, ["read", "matrix", "result 7.0"])
+        XCTAssertEqual(server.result.score, 7)
+        XCTAssertEqual(server.matrix["criterion_1"]?.comments, "new note")
+        XCTAssertEqual(interactor.isSaving.value, false)
+        XCTAssertEqual(interactor.line?.hasUnsentWork, false)
+    }
+
+    func test_note_whenTheResultIsTheSum_shouldSendOnlyTheMatrix() {
+        let server = useServer(.init(grade: "5", score: 5))
+
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 30)
+
+        XCTAssertEqual(server.log, ["read", "matrix"])
+    }
+
+    func test_choice_whenTheResultWasTyped_shouldLetTheMatrixSetIt() {
+        let server = useServer(.init(grade: "7", score: 7))
+
+        // WHEN a step is chosen, together with a note
+        interactor.selectRating(criterionId: "criterion_2", points: 4, ratingId: "r4")
+        interactor.updateComment(criterionId: "criterion_2", comment: "some note")
+        drainMainQueue(thoroughness: 30)
+
+        // THEN
+        XCTAssertEqual(server.log.contains { $0.hasPrefix("result") }, false)
+        XCTAssertEqual(server.result.score, 9)
+    }
+
+    func test_note_whenTheStudentIsExcusedOrHasNoResult_shouldKeepThat() {
+        // WHEN
+        var server = useServer(.init(isExcused: true))
+        interactor.updateComment(criterionId: "criterion_1", comment: "note 1")
+        drainMainQueue(thoroughness: 30)
+        // THEN
+        XCTAssertEqual(server.log, ["read", "matrix", "excused"])
+
+        // WHEN
+        server = useServer(.init())
+        interactor.updateComment(criterionId: "criterion_1", comment: "note 2")
+        drainMainQueue(thoroughness: 30)
+        // THEN
+        XCTAssertEqual(server.log, ["read", "matrix", "result "])
+    }
+
+    func test_note_whileAResultIsOnItsWay_shouldKeepTheNewResult() {
+        let server = useServer(.init(grade: "5", score: 5))
+
+        interactor.line?.send(.init(excused: nil, grade: "8"))
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 30)
+
+        XCTAssertEqual(server.log, ["result 8", "read", "matrix", "result 8.0"])
+    }
+
+    func test_result_thatIsTypedAfterANote_shouldWin() {
+        let server = useServer(.init(grade: "7", score: 7))
+
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        interactor.line?.send(.init(excused: nil, grade: "8"))
+        drainMainQueue(thoroughness: 40)
+
+        XCTAssertEqual(server.log.last, "result 8")
+        XCTAssertEqual(server.result.score, 8)
+    }
+
+    func test_note_whenTheResultCannotBeSentAgain_shouldSetTheMark() {
+        let server = useServer(.init(grade: "7", score: 7))
+        server.failsForResults = true
+
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 30)
+
+        XCTAssertEqual(interactor.line?.state.value, .failure)
+        XCTAssertEqual(interactor.line?.unsavedGrade, .init(excused: nil, grade: "7.0"))
+    }
+
+    func test_note_whenOnlyTheAnswerIsLost_shouldStillKeepTheResult() {
+        interactor.page = self
+        let server = useServer(.init(grade: "7", score: 7))
+        server.losesAnswerOfMatrix = true
+
+        // WHEN
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 40)
+        // THEN
+        XCTAssertEqual(server.log.prefix(4), ["read", "matrix", "read", "result 7.0"])
+        XCTAssertEqual(server.result.score, 7)
+
+        // WHEN it goes out again, without any change
+        server.losesAnswerOfMatrix = false
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 40)
+        // THEN
+        XCTAssertEqual(server.result.score, 7)
+    }
+
+    func test_note_whenTheResultCannotBeRead_shouldNotSendTheMatrix() {
+        interactor.page = self
+        var errorCount = 0
+        interactor.showSaveError.sink { _ in errorCount += 1 }.store(in: &cancellables)
+        let server = useServer(.init(grade: "7", score: 7))
+        server.failsForReads = true
+
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 30)
+
+        XCTAssertEqual(server.log.contains("matrix"), false)
+        XCTAssertEqual(errorCount, 1)
+        XCTAssertEqual(interactor.isSaving.value, false)
+        XCTAssertEqual(interactor.line?.hasUnsentWork, false)
+    }
+
+    func test_note_whenThePersonChangesAfterTheMatrix_shouldNotSendTheResult() {
+        let server = useServer(.init(grade: "7", score: 7))
+        server.didGetMatrix = { [environment] in environment?.currentSession = .make(userID: "some other id") }
+
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 30)
+
+        XCTAssertEqual(server.log, ["read", "matrix"])
+        XCTAssertEqual(interactor.line?.state.value, .failure)
+    }
+
+    func test_note_whenTheMatrixDoesNotSetTheResult_shouldOnlySendTheMatrix() {
+        let server = useServer(.init(grade: "7", score: 7))
+        interactor.line = nil
+
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 30)
+
+        XCTAssertEqual(server.log, ["matrix"])
+    }
+
     // MARK: - Private helpers
+
+    /// Does as the real one: each matrix sets the result to its sum.
+    private final class Server {
+        struct Result {
+            var isExcused = false
+            var grade: String?
+            var score: Double?
+        }
+
+        var matrix: APIRubricAssessmentMap = ["criterion_1": .init(comments: "comment", points: 5)]
+        var result: Result
+        var log: [String] = []
+        var failsForReads = false
+        var failsForResults = false
+        var losesAnswerOfMatrix = false
+        var didGetMatrix: () -> Void = {}
+
+        init(_ result: Result) {
+            self.result = result
+        }
+
+        /// - returns: False if the app must see an error.
+        func take(_ body: PutSubmissionGradeRequest.Body?) -> Bool {
+            if let matrix = body?.rubric_assessment {
+                log.append("matrix")
+                self.matrix = matrix
+                let sum = matrix.values.compactMap(\.points).reduce(0, +)
+                result = .init(grade: String(Int(sum)), score: sum)
+                didGetMatrix()
+                return !losesAnswerOfMatrix
+            }
+            if body?.submission?.excuse == true {
+                log.append("excused")
+                if !failsForResults { result = .init(isExcused: true) }
+            } else {
+                let grade = body?.submission?.posted_grade ?? ""
+                log.append("result \(grade)")
+                if !failsForResults { result = .init(grade: grade, score: Double(grade)) }
+            }
+            return !failsForResults
+        }
+    }
+
+    private func useServer(_ result: Server.Result) -> Server {
+        let server = Server(result)
+        // The phone knows the attempt of the answers. Else each answer would start a read.
+        submission.assignmentID = testData.assignmentId
+        submission.attempt = 0
+        let makeAnswer = { [testData] in
+            APISubmission.make(
+                assignment_id: testData.assignmentId,
+                attempt: 0,
+                entered_grade: server.result.grade,
+                entered_score: server.result.score,
+                excused: server.result.isExcused,
+                id: testData.submissionId,
+                rubric_assessment: server.matrix,
+                user_id: testData.userId
+            )
+        }
+        let read = GetSubmission(context: .course(testData.courseId), assignmentID: testData.assignmentId, userID: testData.userId)
+        api.mock(read.request) { _ in
+            server.log.append("read")
+            return server.failsForReads ? (nil, nil, NSError.internalError()) : (makeAnswer(), nil, nil)
+        }
+        let save = GradeSubmission(courseID: testData.courseId, assignmentID: testData.assignmentId, userID: testData.userId)
+        api.mock(withData: save.request) { request in
+            let isSaved = server.take(request.httpBody.flatMap { try? APIJSONDecoder().decode(PutSubmissionGradeRequest.Body.self, from: $0) })
+            return isSaved ? (try? APIJSONEncoder().encode(makeAnswer()), nil, nil) : (nil, nil, NSError.internalError())
+        }
+        interactor.line = GradeSender(
+            save: { [testData, environment] in
+                GradeSubmission(
+                    courseID: testData.courseId,
+                    assignmentID: testData.assignmentId,
+                    userID: testData.userId,
+                    excused: $0.excused,
+                    grade: $0.grade
+                )
+                .fetchWithFuture(environment: environment!)
+                .mapToVoid()
+                .eraseToAnyPublisher()
+            },
+            sayOnOtherPage: { _ in }
+        )
+        return server
+    }
 
     private func makeAnswer(attempt: Int, matrix: APIRubricAssessmentMap? = nil) -> APISubmission {
         .make(
