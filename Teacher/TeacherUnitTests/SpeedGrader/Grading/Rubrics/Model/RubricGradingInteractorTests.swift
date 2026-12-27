@@ -229,6 +229,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
         let errorExpectation = expectation(description: "showSaveError sends an error on failure")
         let savingExpectation = expectation(description: "isSaving becomes false after failed upload")
         let expectedError = NSError(domain: "TestError", code: 123, userInfo: nil)
+        interactor.page = self
 
         interactor.showSaveError
             .sink { error in
