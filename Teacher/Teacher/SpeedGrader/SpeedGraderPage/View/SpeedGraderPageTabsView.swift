@@ -163,7 +163,8 @@ struct SpeedGraderPageTabsView: View {
                 gradeViewModel: viewModel.gradeViewModel,
                 gradeStatusViewModel: viewModel.gradeStatusViewModel,
                 commentListViewModel: viewModel.commentListViewModel,
-                rubricsViewModel: viewModel.rubricsViewModel
+                rubricsViewModel: viewModel.rubricsViewModel,
+                isRecording: viewModel.recording != nil
             )
             .clipped()
             Spacer().frame(height: bottomInset)

@@ -21,26 +21,48 @@ import SwiftUI
 
 struct RubricsView: View {
     @ObservedObject var viewModel: RubricsViewModel
+    /// For a recording: criteria with two steps are rows of one card, and the sum stands above them.
+    var isCompact = false
 
     @Environment(\.appEnvironment) var env
     @Environment(\.viewController) var controller
 
     var body: some View {
+        let isOneCard = isCompact && viewModel.criterionViewModels.allSatisfy(\.hasTwoShortSteps)
+
         VStack {
-            AUI.Divider()
+            if !isCompact { AUI.Divider() }
 
-            Text("Rubric", bundle: .teacher)
-                .font(.semibold16)
-                .foregroundColor(.textDarkest)
-                .accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .paddingStyle(set: .standardCell)
+            HStack(spacing: 8) {
+                Text("Rubric", bundle: .teacher)
+                    .font(.semibold16)
+                    .foregroundColor(.textDarkest)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if isCompact, let sum = viewModel.sum {
+                    Text(sum)
+                        .font(.regular16)
+                        .foregroundStyle(Color.textDark)
+                        .accessibilityLabel(viewModel.accessibleSum ?? sum)
+                }
+            }
+            .paddingStyle(set: .standardCell)
 
-            VStack(spacing: 16) {
-                ForEach(viewModel.criterionViewModels) { viewModel in
+            VStack(spacing: isOneCard ? 0 : 16) {
+                ForEach(viewModel.criterionViewModels) { criterion in
                     RubricCriterionView(
-                        viewModel: viewModel
+                        viewModel: criterion,
+                        isCompact: isCompact,
+                        isShadowVisible: !isOneCard
                     )
+                    if isOneCard, criterion.id != viewModel.criterionViewModels.last?.id {
+                        AUI.Divider(.padded)
+                    }
+                }
+            }
+            .background {
+                if isOneCard {
+                    Color.clear.elevation(.cardLarge, background: Color.backgroundLightest)
                 }
             }
             .padding(.horizontal, 16)
@@ -52,7 +74,7 @@ struct RubricsView: View {
 
             AUI.Divider()
         }
-        .background(Color.backgroundLight)
+        .background(isCompact ? Color.backgroundLightest : Color.backgroundLight)
     }
 }
 

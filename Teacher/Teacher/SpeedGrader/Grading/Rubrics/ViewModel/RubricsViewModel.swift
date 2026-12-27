@@ -26,6 +26,9 @@ class RubricsViewModel: ObservableObject {
 
     @Published private(set) var isSaving = false
     @Published private(set) var submission: Submission
+    /// For example "2 / 3 pts". Nil if the matrix has no points.
+    @Published private(set) var sum: String?
+    @Published private(set) var accessibleSum: String?
 
     private(set) var criterionViewModels: [RubricCriterionViewModel] = []
     let interactor: RubricGradingInteractor
@@ -56,6 +59,16 @@ class RubricsViewModel: ObservableObject {
                 hideRubricPoints: assignment.hideRubricPoints,
                 interactor: interactor
             )
+        }
+
+        if !assignment.hideRubricPoints, !criterionViewModels.isEmpty {
+            let possible = assignment.rubricPointsPossible ?? criterionViewModels.reduce(0) { $0 + $1.criterion.points }
+            interactor.totalRubricScore
+                .map { score -> String? in "\(score.formatted()) / \(String.format(pts: possible))" }
+                .assign(to: &$sum)
+            interactor.totalRubricScore
+                .map { score -> String? in "\(score.formatted()) " + String(localized: "out of \(String.format(points: possible))", bundle: .teacher) }
+                .assign(to: &$accessibleSum)
         }
 
         interactor
