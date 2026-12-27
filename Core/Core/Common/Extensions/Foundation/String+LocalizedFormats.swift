@@ -94,7 +94,7 @@ extension String {
 
     // MARK: - Needs Grading
 
-    /// Localized string for number of submissions need grading. Example: "5 Needs Grading"
+    /// Localized string for number of submissions need grading. Example: "5 need grading"
     public static func format(needsGrading count: Int) -> String? {
         guard count > 0 else { return nil }
 
@@ -102,7 +102,6 @@ extension String {
             String(localized: "d_needs_grading", bundle: .core),
             count
         )
-        .localizedCapitalized
     }
 
     // MARK: - "Error: Invalid start time"

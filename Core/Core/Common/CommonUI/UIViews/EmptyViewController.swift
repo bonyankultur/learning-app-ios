@@ -26,6 +26,38 @@ public class EmptyViewController: UIViewController {
         view.backgroundColor = .backgroundLightest
     }
 
+    private lazy var hint: UILabel = {
+        let label = UILabel()
+        label.text = String(localized: "Choose something in the list on the left.", bundle: .core)
+        label.font = .scaledNamedFont(.regular16)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .textDark
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        let page = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            label.centerYAnchor.constraint(equalTo: page.centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 16),
+            label.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -16)
+        ])
+        return label
+    }()
+    private var hasHint = false
+
+    public override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        showHint(isInSplitViewDetail && splitViewController?.isCollapsed == false)
+    }
+
+    /// Only beside a list. In other places this page stands for a page that is gone, and there is nothing to choose.
+    func showHint(_ isBesideList: Bool) {
+        guard isBesideList != hasHint else { return }
+        hasHint = isBesideList
+        hint.isHidden = !isBesideList
+    }
+
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         DispatchQueue.main.asyncAfter(deadline: DispatchTime.now() + 0.1) {

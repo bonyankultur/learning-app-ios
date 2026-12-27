@@ -71,8 +71,8 @@ class StringLocalizedFormatsTests: XCTestCase {
     }
 
     func test_format_needsGrading() {
-        XCTAssertEqual(String.format(needsGrading: 1), "1 Needs Grading")
-        XCTAssertEqual(String.format(needsGrading: 5), "5 Need Grading")
+        XCTAssertEqual(String.format(needsGrading: 1), "1 needs grading")
+        XCTAssertEqual(String.format(needsGrading: 5), "5 need grading")
         XCTAssertEqual(String.format(needsGrading: 0), nil)
     }
 

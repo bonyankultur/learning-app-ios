@@ -75086,6 +75086,16 @@
         }
       }
     },
+    "Choose something in the list on the left." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj något i listan till vänster."
+          }
+        }
+      }
+    },
     "Choose your app appearance!\nYou can change it later in the settings menu." : {
       "extractionState" : "stale",
       "localizations" : {

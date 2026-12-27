@@ -111,7 +111,7 @@ final class TeacherAssignmentListItemTests: CoreTestCase {
             needs_grading_count: 7
         ))
         // THEN
-        XCTAssertEqual(testee.needsGrading, "7 Need Grading")
+        XCTAssertEqual(testee.needsGrading, "7 need grading")
 
         // WHEN count is zero
         testee = makeListItem(.make(
