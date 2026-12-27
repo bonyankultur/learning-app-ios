@@ -30,12 +30,14 @@ extension UIViewController {
 
 extension AppEnvironment {
 
-    /// For an error whose own page is gone. It waits until the page on top stays, and until the person has answered a question. Over a question,
-    /// the line could cover one of its buttons.
+    /// For an error whose own page is gone. It waits until the page on top stays, and until the person has answered a question or closed a menu.
+    /// Over a question, the line could cover one of its buttons. On a menu, it would go away with it.
     /// - parameter line: Asked at the last moment, because another person can log in meanwhile.
     func showLineOnTopPage(_ line: @escaping () -> String, triesLeft: Int = 10) {
         guard let top = topViewController else { return }
-        let isQuestion = top is UIAlertController
+        // The system has no public name for the page of an open menu.
+        let isMenu = String(describing: type(of: top)).contains("ContextMenu")
+        let isQuestion = top is UIAlertController || isMenu
         guard isQuestion || (top.isClosing && triesLeft > 0) else {
             return top.snackBarOnScreen().showSnack(line(), seconds: 6)
         }
