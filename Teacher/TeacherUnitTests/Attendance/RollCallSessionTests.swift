@@ -257,6 +257,34 @@ final class RollCallSessionTests: TeacherTestCase {
         XCTAssertNil(update(.make(id: "9", attendance: nil)))
     }
 
+    func test_updateStatus_whenAMarkWithoutItsNumberIsTakenAway_shouldAskTheListForIt() {
+        open()
+        let unknown = Status.make(id: nil, studentID: "2", sectionID: "13", date: testData.date, attendance: nil)
+        let list = "/statuses?section_id=13&class_date=2026-10-05"
+        var deleteCount = 0
+        api.mock(withData: request("/statuses/9", method: "DELETE")) { _ in
+            deleteCount += 1
+            return (Data("{}".utf8), nil, nil)
+        }
+
+        // WHEN the server has a mark
+        mock(list, data: encoded([Status.make(id: "8", studentID: "3", attendance: .late), Status.make(id: "9", studentID: "2", attendance: .absent)]))
+        // THEN
+        XCTAssertNotNil(update(unknown))
+        XCTAssertEqual(deleteCount, 1)
+
+        // WHEN it has none
+        mock(list, data: encoded([Status.make(id: nil, studentID: "2")]))
+        // THEN
+        XCTAssertNotNil(update(unknown))
+        XCTAssertEqual(deleteCount, 1)
+
+        // WHEN the list does not come
+        mock(list, data: Data(), code: 500)
+        // THEN
+        XCTAssertNil(update(unknown))
+    }
+
     func test_markRestAsPresent_shouldSendTheGroupAndTheDay() {
         open()
         var body: [String: String]?
@@ -271,6 +299,35 @@ final class RollCallSessionTests: TeacherTestCase {
 
         XCTAssertEqual(body, ["section_id": "13", "class_date": "2026-10-05"])
         XCTAssertEqual(try? result?.get().map(\.attendance), [.present])
+    }
+
+    // MARK: - Marks on their way
+
+    func test_rowDidFinish_whenAnotherRowHasANewerChoiceForTheStudent_shouldKeepThatOne() {
+        open()
+        testee.showOnOtherPage = { _ in }
+        mock("/statuses", method: "POST", data: Data(), code: 500)
+        let key = AttendanceMarkKey(studentID: "2", day: "2026-10-05")
+        let rows = (1...2).map { _ in
+            AttendanceRowViewModel(status: .make(id: nil, studentID: "2"), key: key, session: testee, haptics: AttendanceHapticsLive(prepare: {}, play: { _ in }))
+        }
+        rows[0].choose(.init(attendance: .absent))
+        rows[1].choose(.init(attendance: .late))
+
+        // WHEN
+        rows[0].sendWaitingMark()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(rows[0].hasFailed, true)
+        XCTAssertEqual(testee.rowOnItsWay(key) === rows[1], true)
+        XCTAssertEqual(testee.hasUnsavedMark(key), false)
+
+        // WHEN
+        rows[1].sendWaitingMark()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.rowOnItsWay(key) == nil, true)
+        XCTAssertEqual(testee.hasUnsavedMark(key), true)
     }
 
     // MARK: - Emergency contacts

@@ -18,7 +18,7 @@
 
 import Combine
 import Core
-import Foundation
+import UIKit
 
 /// There is one mark for each student of a class and day, whatever group the teacher looks at.
 struct AttendanceMarkKey: Hashable {
@@ -83,6 +83,7 @@ final class RollCallSession {
         self.toolID = toolID
         self.env = env
         personID = env.currentSession?.uniqueID
+        showOnOtherPage = { env.topViewController?.snackBarOnScreen().showSnack($0) }
     }
 
     /// The same session each time that this person opens this class. The server keeps it for hours, and to open a new one takes seconds.
@@ -110,6 +111,12 @@ final class RollCallSession {
     private var unsavedMarks: [AttendanceMarkKey: AttendanceMark] = [:]
     /// Each open page hears of each mark that has arrived or failed.
     let finishedRows = PassthroughSubject<AttendanceRowViewModel, Never>()
+    /// The page of this class that the teacher sees now, if there is one.
+    weak var pageOnScreen: AttendanceViewModel?
+    /// Pages that still mark the rest. They stay to the end of that, also when the teacher goes back in the meantime.
+    var pagesAtWork: [AttendanceViewModel] = []
+    /// For a line about this class while the teacher is on a page of something else.
+    var showOnOtherPage: (String) -> Void
 
     func rowOnItsWay(_ key: AttendanceMarkKey) -> AttendanceRowViewModel? { rowsOnTheirWay[key] }
 
@@ -124,16 +131,27 @@ final class RollCallSession {
 
     /// - parameter unsaved: The mark that the teacher wanted, if it did not arrive.
     func rowDidFinish(_ row: AttendanceRowViewModel, unsaved: AttendanceMark? = nil) {
+        // Two open pages can have a row each for one student. Then only the newer choice counts, and that one is still to come.
+        guard rowsOnTheirWay[row.key] === row else { return }
         // The teacher can have chosen another mark in the meantime, and that one is still to be sent.
         if !row.isBusy { rowsOnTheirWay[row.key] = nil }
-        if let unsaved { unsavedMarks[row.key] = unsaved }
+        if let unsaved {
+            unsavedMarks[row.key] = unsaved
+            // A row that the teacher sees says it itself.
+            if pageOnScreen?.shows(row) != true { tell(String(localized: "The mark for \(row.name) was not saved.", bundle: .teacher)) }
+        }
         finishedRows.send(row)
     }
 
     func hasUnsavedMark(_ key: AttendanceMarkKey) -> Bool { unsavedMarks[key] != nil }
 
-    func forgetUnsavedMark(_ key: AttendanceMarkKey) {
-        unsavedMarks[key] = nil
+    /// Says it where the teacher is now. Another person who has logged in since then must not read the name of a student here.
+    func tell(_ line: String) {
+        if let pageOnScreen {
+            pageOnScreen.snackBarViewModel.showSnack(line)
+        } else if env.sessionOnScreen?.uniqueID == personID {
+            showOnOtherPage(line)
+        }
     }
 
     /// The answer to a mark can be lost although the server has the mark. A list shows that it did arrive.
@@ -176,6 +194,7 @@ final class RollCallSession {
 
     /// The answer is the mark that the server has now.
     func updateStatus(_ status: Status, completed: @escaping (Result<Status, RollCallError>) -> Void) {
+        guard status.id != nil || status.attendance != nil else { return takeAwayUnknownMark(status, completed: completed) }
         var path = "/statuses"
         var method = APIMethod.post
         if let id = status.id?.value {
@@ -195,6 +214,23 @@ final class RollCallSession {
                 updateStatus(withoutID, completed: completed)
             default:
                 completed(result.decoded(by: decoder))
+            }
+        }
+    }
+
+    /// The answer to the first mark of a student was lost, and with it the number of the mark. Without the number nobody can take it away,
+    /// so the list has to say if there is one.
+    private func takeAwayUnknownMark(_ status: Status, completed: @escaping (Result<Status, RollCallError>) -> Void) {
+        fetchStatuses(section: status.sectionID.value, date: status.date) { [self] result in
+            switch result {
+            case .success(let statuses):
+                guard var known = statuses.first(where: { $0.studentID == status.studentID && $0.id != nil }) else {
+                    return completed(.success(status))
+                }
+                known.attendance = nil
+                updateStatus(known, completed: completed)
+            case .failure(let error):
+                completed(.failure(error))
             }
         }
     }
