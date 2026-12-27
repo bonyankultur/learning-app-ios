@@ -36,6 +36,8 @@ struct GradeInputTextFieldCell: View {
     @State private var input: GradeInputText
 
     @FocusState private var isFocused: Bool
+    /// For a number with three digits.
+    @ScaledMetric(relativeTo: .body) private var minFieldWidth: CGFloat = 40
     private let isSaving: CurrentValueSubject<Bool, Never>
     private let otherChoiceCount: () -> Int
     private let onEndWithoutChange: (_ text: String) -> Void
@@ -135,7 +137,7 @@ struct GradeInputTextFieldCell: View {
 
     @ViewBuilder
     private var textFieldViews: some View {
-        HStack(alignment: .center, spacing: 8) {
+        GradeFieldLayout(minFieldWidth: minFieldWidth) {
             numericTextField
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .focused($isFocused)
@@ -146,6 +148,8 @@ struct GradeInputTextFieldCell: View {
                 Text(suffix)
                     .font(.regular16, lineHeight: .fit)
                     .foregroundStyle(.textDark)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .accessibility(hidden: true)
             }
         }
@@ -180,6 +184,53 @@ struct GradeInputTextFieldCell: View {
             input.text.nilIfEmpty ?? placeholder,
             customAccessibilitySuffix ?? suffix
         ].accessibilityJoined()
+    }
+}
+
+/// The field, and beside it what the number is out of. That goes below the field in one line if the number would have too little room. It goes
+/// by the text beside the field and not by the number, and it moves the views and makes no new ones: the field must not change while a person
+/// types in it.
+struct GradeFieldLayout: Layout {
+    let minFieldWidth: CGFloat
+    private let spacing: CGFloat = 8
+
+    func isSuffixBelow(width: CGFloat?, suffixWidth: CGFloat) -> Bool {
+        width.map { $0 - spacing - suffixWidth < minFieldWidth } ?? false
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let field = subviews.first else { return .zero }
+        guard subviews.count > 1 else { return field.sizeThatFits(proposal) }
+        let suffix = subviews[1].sizeThatFits(.unspecified)
+        if isSuffixBelow(width: proposal.width, suffixWidth: suffix.width) {
+            let size = field.sizeThatFits(.init(width: proposal.width, height: nil))
+            return CGSize(width: max(size.width, proposal.width ?? 0), height: size.height + suffix.height)
+        }
+        let size = field.sizeThatFits(.init(width: proposal.width.map { $0 - spacing - suffix.width }, height: nil))
+        return CGSize(width: size.width + spacing + suffix.width, height: max(size.height, suffix.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let field = subviews.first else { return }
+        guard subviews.count > 1 else {
+            return field.place(at: bounds.origin, proposal: .init(bounds.size))
+        }
+        let suffix = subviews[1].sizeThatFits(.unspecified)
+        if isSuffixBelow(width: bounds.width, suffixWidth: suffix.width) {
+            field.place(at: bounds.origin, proposal: .init(width: bounds.width, height: bounds.height - suffix.height))
+            subviews[1].place(
+                at: CGPoint(x: bounds.maxX, y: bounds.maxY),
+                anchor: .bottomTrailing,
+                proposal: .init(width: bounds.width, height: suffix.height)
+            )
+        } else {
+            field.place(
+                at: CGPoint(x: bounds.minX, y: bounds.midY),
+                anchor: .leading,
+                proposal: .init(width: bounds.width - spacing - suffix.width, height: bounds.height)
+            )
+            subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .init(suffix))
+        }
     }
 }
 
