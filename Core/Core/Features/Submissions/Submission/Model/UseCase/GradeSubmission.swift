@@ -56,8 +56,8 @@ public class GradeSubmission: APIUseCase {
         self.rubricAssessment = rubricAssessment
     }
 
-    public func write(response: APISubmission?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
-        guard let item = response else { return }
+    /// The attempt of the answer on the phone. Nil if the student has handed in again and the phone does not know it: `write` stores nothing then.
+    public static func storedAttempt(of item: APISubmission, in client: NSManagedObjectContext) -> Submission? {
         let predicate = NSPredicate(
             format: "%K == %@ AND %K == %@ AND %K == %d",
             #keyPath(Submission.assignmentID),
@@ -67,7 +67,11 @@ public class GradeSubmission: APIUseCase {
             #keyPath(Submission.attempt),
             item.attempt ?? 0
         )
-        guard let model: Submission = client.fetch(predicate).first else { return }
+        return client.fetch(predicate).first
+    }
+
+    public func write(response: APISubmission?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
+        guard let item = response, let model = Self.storedAttempt(of: item, in: client) else { return }
         model.customGradeStatusId = item.custom_grade_status_id
         model.enteredGrade = item.entered_grade
         model.enteredScore = item.entered_score

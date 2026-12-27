@@ -45,7 +45,7 @@ public struct APISubmission: Codable, Equatable {
     let points_deducted: Double?
     let posted_at: Date?
     let preview_url: URL?
-    var rubric_assessment: APIRubricAssessmentMap?  // include[]=rubric_assessment
+    public var rubric_assessment: APIRubricAssessmentMap?  // include[]=rubric_assessment
     let seconds_late: Int?
     public var score: Double?
     var submission_comments: [APISubmissionComment]? // include[]=submission_comments
