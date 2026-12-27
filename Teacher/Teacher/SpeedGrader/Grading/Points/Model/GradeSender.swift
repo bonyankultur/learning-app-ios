@@ -32,6 +32,11 @@ final class GradeSender {
         let grade: String?
     }
 
+    /// A step of the matrix, a result or a status: a higher number is newer. So the answers can come in any order, and it is still known which
+    /// choice counts. It is one row of numbers for all students, because a page that opens again can have a new sender.
+    typealias ChoiceNumber = Int
+    private static var lastNumber: ChoiceNumber = 0
+
     typealias Answer = AnyPublisher<Void, Error>
 
     struct Place {
@@ -89,6 +94,8 @@ final class GradeSender {
     private struct Job {
         /// Nil for a change of the status or of the matrix. They wait here too, because they can change the result.
         let grade: Grade?
+        /// Nil if it is no choice that sets the result: the days of a late work, and the matrix, which has its own number for each step.
+        var number: ChoiceNumber?
         /// Only for "Excused".
         let saysError: Bool
         var isMatrix = false
@@ -102,8 +109,8 @@ final class GradeSender {
 
     /// Of the result, not of the status.
     let state = CurrentValueSubject<GradeSavingState, Never>(.idle)
-    /// The newest result that the server does not have. Nil also if the teacher has made a newer choice elsewhere.
-    private(set) var unsavedGrade: Grade?
+    /// The newest result that the server does not have. Nil also while a newer choice has its place.
+    var unsavedGrade: Grade? { replacedBy == nil ? kept?.grade : nil }
 
     /// A result, or a matrix that sets it, that would take "Excused" away when it arrives.
     var hasResultAfterExcused: Bool {
@@ -124,10 +131,12 @@ final class GradeSender {
     private var waiting: [Job] = []
     private var running: Job?
     private var lastError: Error?
-    /// True if the unsaved result is the one from before a note. A step that arrives later takes its place.
-    private var isUnsavedFromBeforeNote = false
-    /// The one whose place a step of the matrix has taken, until the step has arrived. If the server refuses the step, nobody has this one.
-    private var gradeBeforeStep: Grade?
+    /// The newest result that the server does not have. It goes when it arrives, or when a newer choice arrives.
+    private var kept: (grade: Grade, number: ChoiceNumber)?
+    /// The step or the status that has taken the place of `kept`. If the server refuses it, nobody has the result, and it is offered again.
+    private var replacedBy: ChoiceNumber?
+    /// Of a result or of "Excused".
+    private var lastArrived: ChoiceNumber = 0
 
     private var isSamePerson: Bool { place.map { $0.env.currentSession?.uniqueID == personID } ?? true }
     /// False when the person has changed since the work began, also if the same one is back: the environment then forgets all that it kept.
@@ -187,11 +196,11 @@ final class GradeSender {
     /// Only the newest result waits.
     func send(_ grade: Grade) {
         waiting.removeAll { $0.grade != nil }
-        unsavedGrade = grade
-        gradeBeforeStep = nil
-        isUnsavedFromBeforeNote = false
+        let number = Self.nextNumber()
+        kept = (grade, number)
+        replacedBy = nil
         state.send(.saving)
-        add(Job(grade: grade, saysError: false, askers: shownPages(), work: { [save] in save(grade) }, done: { _ in }))
+        add(Job(grade: grade, number: number, saysError: false, askers: shownPages(), work: { [save] in save(grade) }, done: { _ in }))
     }
 
     func sendAgain() {
@@ -200,40 +209,58 @@ final class GradeSender {
     }
 
     /// The matrix has set the result, and the one from before could not be sent again. The mark offers to send it once more.
-    func resultIsLost(_ grade: Grade, _ error: Error) {
+    /// - parameter step: The newest one in that matrix. The result is as old, so a newer step takes its place.
+    func resultIsLost(_ grade: Grade, step: ChoiceNumber, _ error: Error) {
         // A newer one that waits sets it anyway. And one that the teacher has typed and that was not saved is worth more.
-        guard unsavedGrade == nil, !waiting.contains(where: { $0.grade != nil || $0.saysError }) else { return }
-        unsavedGrade = grade
-        isUnsavedFromBeforeNote = true
+        guard kept == nil, !waiting.contains(where: { $0.grade != nil || $0.saysError }) else { return }
+        kept = (grade, step)
+        replacedBy = nil
         fail(error)
     }
 
-    /// A step or points of the matrix have arrived, and the server has set the result by them.
-    func choiceDidArrive() {
-        gradeBeforeStep = nil
-        guard isUnsavedFromBeforeNote, state.value == .failure else { return }
-        isUnsavedFromBeforeNote = false
-        unsavedGrade = nil
+    // MARK: - Order of the choices
+
+    private static func nextNumber() -> ChoiceNumber {
+        lastNumber += 1
+        return lastNumber
+    }
+
+    /// For a step or a status. If a choice has the place of an unsaved result already, this one has it now.
+    func takeNumber() -> ChoiceNumber {
+        let number = Self.nextNumber()
+        if replacedBy != nil { replacedBy = number }
+        return number
+    }
+
+    /// The server has a result, or "Excused", that the teacher chose after this step.
+    func hasResult(after step: ChoiceNumber) -> Bool { lastArrived > step }
+
+    /// The server has set the result by a step, or it has a new status. An unsaved result that is newer stays.
+    func choiceDidArrive(_ number: ChoiceNumber) {
+        guard let kept, kept.number < number else { return }
+        self.kept = nil
+        replacedBy = nil
         lastError = nil
-        state.send(.idle)
+        if state.value == .failure { state.send(.idle) }
     }
 
-    /// The server has refused a step or points of the matrix.
-    func choiceDidFail(_ error: Error) {
-        guard let grade = gradeBeforeStep else { return }
-        gradeBeforeStep = nil
-        guard unsavedGrade == nil, !waiting.contains(where: \.saysError) else { return }
-        unsavedGrade = grade
+    /// - returns: True if the result whose place this choice had is offered again.
+    @discardableResult
+    func choiceDidFail(_ number: ChoiceNumber, _ error: Error) -> Bool {
+        guard kept != nil, let replacedBy, replacedBy <= number else { return false }
+        self.replacedBy = nil
         fail(error)
+        return true
     }
 
     /// For the menu of the status.
-    /// - parameter saysError: True if the teacher must hear of an error also when the page is closed.
-    func run(saysError: Bool, _ work: @escaping () -> Answer) -> Answer {
-        // The status is newer.
-        gradeBeforeStep = nil
+    /// - parameters:
+    ///   - saysError: True if the teacher must hear of an error also when the page is closed.
+    ///   - isChoice: False if it leaves an older result that was refused as it is.
+    func run(saysError: Bool, isChoice: Bool = true, _ work: @escaping () -> Answer) -> Answer {
+        let number = isChoice ? takeNumber() : nil
         return Future<Void, Error> { [self] done in
-            add(Job(grade: nil, saysError: saysError, askers: shownPages(), work: work) {
+            add(Job(grade: nil, number: number, saysError: saysError, askers: shownPages(), work: work) {
                 switch $0 {
                 case .finished: done(.success(()))
                 case .failure(let error): done(.failure(error))
@@ -255,15 +282,15 @@ final class GradeSender {
     }
 
     /// The teacher has made a newer choice that sets the result in another way.
-    /// - parameter isStep: It is a step or points of the matrix.
-    func forgetGrade(isStep: Bool = false) {
-        gradeBeforeStep = isStep ? unsavedGrade ?? gradeBeforeStep : nil
+    @discardableResult
+    func forgetGrade() -> ChoiceNumber {
         waiting.removeAll { $0.grade != nil }
-        unsavedGrade = nil
-        isUnsavedFromBeforeNote = false
+        let number = Self.nextNumber()
+        if kept != nil { replacedBy = number }
         lastError = nil
         // One that is on its way still says that it is saved.
         if state.value == .failure || (state.value == .saving && running?.grade == nil) { state.send(.idle) }
+        return number
     }
 
     // MARK: - Private Methods
@@ -301,22 +328,38 @@ final class GradeSender {
     private func didFinish(_ job: Job, _ completion: Subscribers.Completion<Error>) {
         running = nil
         let isEnded = !isKept
+        let isOfferedAgain = job.grade == nil ? statusDidFinish(job, completion) : false
         if job.grade != nil { gradeDidFinish(job, completion) }
         job.done(completion)
-        if case .failure(let error) = completion { sayStatusError(error, of: job) }
+        // One line is enough where no page can show what has failed.
+        if case .failure(let error) = completion, !isOfferedAgain || !pages.allObjects.isEmpty { sayStatusError(error, of: job) }
 
         if isEnded { end() } else { runNext() }
     }
 
+    /// - returns: True if the result whose place the status had is offered again.
+    private func statusDidFinish(_ job: Job, _ completion: Subscribers.Completion<Error>) -> Bool {
+        guard let number = job.number else { return false }
+        if case .failure(let error) = completion { return choiceDidFail(number, error) }
+        if job.saysError { lastArrived = number }
+        choiceDidArrive(number)
+        return false
+    }
+
     private func gradeDidFinish(_ job: Job, _ completion: Subscribers.Completion<Error>) {
+        if case .finished = completion, let number = job.number {
+            lastArrived = number
+            if let kept, kept.number <= number {
+                self.kept = nil
+                replacedBy = nil
+            }
+        }
         // A newer one waits, and it says how it ends.
         guard !waiting.contains(where: { $0.grade != nil }) else { return }
-        if case .finished = completion, job.grade == gradeBeforeStep { gradeBeforeStep = nil }
 
         if case .failure(let error) = completion {
             fail(error)
         } else {
-            unsavedGrade = nil
             state.send(.saved)
         }
     }

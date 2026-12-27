@@ -286,90 +286,149 @@ final class GradeSenderTests: TeacherTestCase {
     // MARK: - The result from before a note
 
     func test_resultIsLost_shouldOfferItUntilAStepArrives() {
+        let step = testee.takeNumber()
+
         // WHEN
-        testee.resultIsLost(testData.seven, NSError.internalError())
+        testee.resultIsLost(testData.seven, step: step, NSError.internalError())
         // THEN
         XCTAssertEqual(testee.state.value, .failure)
         XCTAssertEqual(testee.unsavedGrade, testData.seven)
 
         // WHEN
-        testee.choiceDidArrive()
+        testee.choiceDidArrive(testee.takeNumber())
         // THEN
         XCTAssertEqual(testee.state.value, .idle)
         XCTAssertEqual(testee.unsavedGrade, nil)
     }
 
     func test_resultIsLost_whenATypedOneWasNotSaved_shouldKeepTheTypedOne() {
-        testee.send(testData.seven)
-        answer(.failure(NSError.internalError()))
+        let step = testee.takeNumber()
+        refuse(testData.seven)
 
-        // WHEN
-        testee.resultIsLost(testData.five, NSError.internalError())
-        // THEN
-        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+        testee.resultIsLost(testData.five, step: step, NSError.internalError())
 
-        // WHEN
-        testee.choiceDidArrive()
-        // THEN it can be newer than the step
         XCTAssertEqual(testee.unsavedGrade, testData.seven)
-        XCTAssertEqual(testee.state.value, .failure)
     }
 
-    // MARK: - The result from before a step
+    // MARK: - Order of the choices
 
-    func test_choiceDidFail_shouldOfferTheResultWhosePlaceTheStepHasTaken() {
-        testee.send(testData.seven)
-        answer(.failure(NSError.internalError()))
+    func test_choiceDidArrive_shouldForgetOnlyAnOlderResult() {
+        let stepBefore = testee.takeNumber()
+        refuse(testData.seven)
 
         // WHEN
-        testee.forgetGrade(isStep: true)
-        testee.forgetGrade(isStep: true)
-        XCTAssertEqual(testee.state.value, .idle)
-        testee.choiceDidFail(NSError.internalError())
+        testee.choiceDidArrive(stepBefore)
         // THEN
-        XCTAssertEqual(testee.state.value, .failure)
         XCTAssertEqual(testee.unsavedGrade, testData.seven)
-        XCTAssertEqual(sent, ["7"])
-    }
+        XCTAssertEqual(testee.state.value, .failure)
 
-    func test_choiceDidFail_whenSomethingNewerIsThere_shouldOfferNothing() {
-        let refuse = { [self] in
-            testee.send(testData.seven)
-            answer(.failure(NSError.internalError()))
-        }
-
-        // WHEN another step has arrived
-        refuse()
-        testee.forgetGrade(isStep: true)
-        testee.choiceDidArrive()
-        testee.choiceDidFail(NSError.internalError())
-        // THEN
-        XCTAssertEqual(testee.state.value, .idle)
-
-        // WHEN the student was excused after the step
-        refuse()
-        testee.forgetGrade(isStep: true)
-        testee.forgetGrade()
-        testee.choiceDidFail(NSError.internalError())
-        // THEN
-        XCTAssertEqual(testee.state.value, .idle)
-
-        // WHEN a new status was chosen after the step
-        refuse()
-        testee.forgetGrade(isStep: true)
-        _ = testee.run(saysError: false) { Just(()).setFailureType(to: Error.self).eraseToAnyPublisher() }
-        testee.choiceDidFail(NSError.internalError())
-        // THEN
-        XCTAssertEqual(testee.state.value, .idle)
-
-        // WHEN the result has arrived all the same, because it was on its way
-        testee.send(testData.seven)
-        testee.forgetGrade(isStep: true)
-        answer()
-        testee.choiceDidFail(NSError.internalError())
+        // WHEN
+        testee.choiceDidArrive(testee.takeNumber())
         // THEN
         XCTAssertEqual(testee.unsavedGrade, nil)
+        XCTAssertEqual(testee.state.value, .idle)
+    }
+
+    /// Step A, then 7, then step B. A is saved, and B is refused.
+    func test_choiceDidFail_whenAnOlderStepHasArrived_shouldOfferTheResultBetweenThem() {
+        testee.takeTurn().use({ [self] in work("A") }, onLost: {})
+        let stepA = testee.forgetGrade()
+        testee.send(testData.seven)
+        let stepB = testee.forgetGrade()
+
+        // WHEN
+        testee.choiceDidArrive(stepA)
+        answer()
+        // THEN
+        XCTAssertEqual(testee.state.value, .idle)
+
+        // WHEN
+        testee.choiceDidFail(stepB, NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+        XCTAssertEqual(sent, ["A"])
+    }
+
+    func test_choiceDidFail_whenANewerChoiceHasThePlace_shouldWaitForThatOne() {
+        refuse(testData.seven)
+        let step = testee.forgetGrade()
+        let newerStep = testee.forgetGrade()
+
+        // WHEN
+        testee.choiceDidFail(step, NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .idle)
+
+        // WHEN
+        testee.choiceDidFail(newerStep, NSError.internalError())
+        // THEN
+        XCTAssertEqual(testee.state.value, .failure)
+        XCTAssertEqual(testee.unsavedGrade, testData.seven)
+    }
+
+    func test_choiceDidFail_whenTheResultHasArrivedAllTheSame_shouldOfferNothing() {
+        testee.send(testData.seven)
+        let step = testee.forgetGrade()
+
+        answer()
+        testee.choiceDidFail(step, NSError.internalError())
+
+        XCTAssertEqual(testee.unsavedGrade, nil)
         XCTAssertEqual(testee.state.value, .saved)
+    }
+
+    func test_run_afterARefusedResult_shouldGiveItBackOnlyIfTheStatusIsRefusedToo() {
+        for saysError in [true, false] {
+            refuse(testData.seven)
+
+            // WHEN
+            testee.forgetGrade()
+            _ = testee.run(saysError: saysError) { [self] in work("status") }
+            XCTAssertEqual(testee.state.value, .idle)
+            answer(.failure(NSError.internalError()))
+            // THEN
+            XCTAssertEqual(testee.state.value, .failure)
+            XCTAssertEqual(testee.unsavedGrade, testData.seven)
+
+            // WHEN
+            testee.forgetGrade()
+            _ = testee.run(saysError: saysError) { [self] in work("status") }
+            answer()
+            testee.choiceDidFail(testee.takeNumber(), NSError.internalError())
+            // THEN
+            XCTAssertEqual(testee.state.value, .idle)
+            XCTAssertEqual(testee.unsavedGrade, nil)
+        }
+    }
+
+    func test_run_whenItFailsWithoutAPageAfterARefusedResult_shouldSayOneLine() {
+        refuse(testData.seven)
+        testee.forgetGrade()
+        _ = testee.run(saysError: true) { [self] in work("excused") }
+        testee.didLeave(page)
+        XCTAssertEqual(errorCount, 0)
+
+        answer(.failure(NSError.internalError()))
+
+        XCTAssertEqual(errorCount, 1)
+    }
+
+    func test_hasResultAfter_shouldBeTrueOnlyWhenItHasArrived() {
+        let step = testee.takeNumber()
+        testee.send(testData.seven)
+        XCTAssertEqual(testee.hasResult(after: step), false)
+
+        answer()
+        XCTAssertEqual(testee.hasResult(after: step), true)
+        XCTAssertEqual(testee.hasResult(after: testee.takeNumber()), false)
+
+        // WHEN
+        let nextStep = testee.takeNumber()
+        _ = testee.run(saysError: true) { [self] in work("excused") }
+        answer()
+        // THEN
+        XCTAssertEqual(testee.hasResult(after: nextStep), true)
     }
 
     // MARK: - Another person
@@ -417,6 +476,11 @@ final class GradeSenderTests: TeacherTestCase {
         sent.append(name)
         answers.append(.init())
         return answers[answers.count - 1].eraseToAnyPublisher()
+    }
+
+    private func refuse(_ grade: GradeSender.Grade) {
+        testee.send(grade)
+        answer(.failure(NSError.internalError()))
     }
 
     /// To the one that is on its way.
