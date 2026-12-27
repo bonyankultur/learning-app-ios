@@ -18,6 +18,7 @@
 
 import Combine
 import Core
+import Foundation
 
 protocol RubricGradingInteractor: AnyObject {
     /// Who shows `showSaveError`. It must be weak: the choices go out also after the page has closed, and then nobody hears of an error there.
