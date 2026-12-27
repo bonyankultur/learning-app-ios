@@ -21,16 +21,14 @@ import Foundation
 public class AboutViewModel: ObservableObject {
     /// Made new each time. Another person can have logged in since the page was open.
     public static var DefaultEntries: [AboutInfoEntry] {
-        let entries: [AboutInfoEntry?] = [
+        [
             .app(),
             .domain(),
             .loginID(),
             .email(),
             .version(),
-            .quranFont(),
-            .picturesMadeWithAI()
+            .quranFont()
         ]
-        return entries.compactMap { $0 }
     }
     public let title = String(localized: "About", bundle: .core)
     public let entries: [AboutInfoEntry]

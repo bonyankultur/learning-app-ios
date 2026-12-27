@@ -45,8 +45,6 @@ public struct SchoolLogin {
     let hasCallHome: Bool
     /// "support": who gets a mail about a fault in the app. Without an address, the app shows no row for it.
     let supportAddress: String?
-    /// "aiPictures": the school's pictures of its classes are made with AI, and the page about the app says so. Without the word, it does not.
-    let hasPicturesMadeWithAI: Bool
 
     var baseURL: URL? { URL(string: "https://\(host)") }
 
@@ -76,7 +74,6 @@ public struct SchoolLogin {
         self.hasPupils = values?["pupils"] as? Bool ?? true
         self.hasCallHome = values?["callHome"] as? Bool ?? hasPupils
         self.supportAddress = (values?["support"] as? String).flatMap { $0.contains("@") ? $0 : nil }
-        self.hasPicturesMadeWithAI = values?["aiPictures"] as? Bool ?? false
         self.name = Bundle.main.displayName
         self.client = APIVerifyClient(authorized: true, base_url: URL(string: "https://\(host)"), client_id: id, client_secret: secret)
     }
