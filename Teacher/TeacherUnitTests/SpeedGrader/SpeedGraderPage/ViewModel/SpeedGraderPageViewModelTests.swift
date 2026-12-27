@@ -545,6 +545,22 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.gradeViewModel.unsavedText(inputType: .points), nil)
     }
 
+    func test_page_ofTheNextStudent_shouldNotSayThatTheResultOfAnotherOneIsNotSaved() {
+        useAssignment(.make(course_id: "1", id: "7"))
+        submission = .make(from: .make(assignment_id: "7", id: "31", user_id: "3"), in: databaseClient)
+        api.mock(withData: PutSubmissionGradeRequest(courseID: "1", assignmentID: "7", userID: "3")) { _ in (nil, nil, NSError.internalError()) }
+        testee = makeLivePage()
+        testee.gradeViewModel.setGradeFromTextField("7", inputType: .points)
+        waitUntil(5, shouldFail: true) { testee.gradeViewModel.gradeNotSavedMessage != nil }
+
+        submission = .make(from: .make(assignment_id: "7", id: "41", user_id: "4"), in: databaseClient)
+        let next = makeLivePage()
+
+        XCTAssertEqual(next.gradeViewModel.gradeNotSavedMessage, nil)
+        XCTAssertEqual(next.gradeSavingStatePublisher.value, .idle)
+        XCTAssertNotNil(testee.gradeViewModel.gradeNotSavedMessage)
+    }
+
     func test_didDisappear_whenThePageComesBackAtOnce_shouldSayNothing() {
         let gradeInteractor = GradeInteractorMock()
         var lines: [String] = []

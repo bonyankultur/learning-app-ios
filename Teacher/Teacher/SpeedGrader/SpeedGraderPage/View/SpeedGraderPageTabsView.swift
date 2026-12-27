@@ -36,6 +36,8 @@ struct SpeedGraderPageTabsView: View {
     private let bottomInset: CGFloat
     /// While the teacher writes on a small phone.
     private let isPickerHidden: Bool
+    /// Below a player there is hardly room for the field while the keyboard is open.
+    private let isNotSavedLineHidden: Bool
 
     @Binding private var selectedTab: SpeedGraderPageTab
     @AccessibilityFocusState private var a11yFocusedTab: SpeedGraderPageTab?
@@ -48,6 +50,7 @@ struct SpeedGraderPageTabsView: View {
         containerType: ContainerType,
         bottomInset: CGFloat,
         isPickerHidden: Bool = false,
+        isNotSavedLineHidden: Bool = false,
         selectedTab: Binding<SpeedGraderPageTab>,
         a11yFocusedTab: AccessibilityFocusState<SpeedGraderPageTab?>,
         drawerState: Binding<DrawerState>,
@@ -57,6 +60,7 @@ struct SpeedGraderPageTabsView: View {
         self.containerType = containerType
         self.bottomInset = bottomInset
         self.isPickerHidden = isPickerHidden
+        self.isNotSavedLineHidden = isNotSavedLineHidden
         self._selectedTab = selectedTab
         self._a11yFocusedTab = a11yFocusedTab
         self._drawerState = drawerState
@@ -96,6 +100,12 @@ struct SpeedGraderPageTabsView: View {
             .identifier("SpeedGrader.toolPicker")
 
             AUI.Divider()
+
+            if !isNotSavedLineHidden {
+                GradeNotSavedLine(viewModel: viewModel.gradeViewModel)
+                    // A closed drawer ends above it, and the mark beside the student is to be seen then.
+                    .accessibilityHidden(containerType == .drawer && drawerState.isClosed)
+            }
 
             GeometryReader { geometry in
                 HStack(spacing: 0) {

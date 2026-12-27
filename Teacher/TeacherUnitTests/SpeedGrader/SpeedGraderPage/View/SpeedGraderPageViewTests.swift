@@ -62,6 +62,25 @@ final class SpeedGraderPageViewTests: TeacherTestCase {
         XCTAssertEqual(has("Attempt 1", in: fullyOpen), false, "\(fullyOpen)")
     }
 
+    /// The drawer covers the line of the student, and the mark for a failed save stands there.
+    func test_drawer_atItsFullHeight_shouldSayThatTheResultIsNotSaved() throws {
+        let request = PutSubmissionGradeRequest(courseID: "1", assignmentID: "7", userID: "3")
+        api.mock(withData: request) { _ in (nil, nil, NSError.internalError()) }
+
+        let before = labels(drawerState: .max)
+        try XCTSkipIf(before.isEmpty, "No elements for a screen reader")
+        XCTAssertEqual(has("could not be saved", in: before), false, "\(before)")
+
+        let after = labels(drawerState: .max) { [self] page in
+            page.gradeViewModel.setPointsGrade(7)
+            waitUntil(5, shouldFail: true) { page.gradeSavingStatePublisher.value == .failure }
+        }
+        XCTAssertEqual(has("“\(String.format(pts: 7))” could not be saved.", in: after), true, "\(after)")
+        XCTAssertEqual(has("Retry", in: after), true, "\(after)")
+        // The field for the points is still there.
+        XCTAssertEqual(has("Grade", in: after), true, "\(after)")
+    }
+
     // MARK: - Private helpers
 
     /// Without a screen reader, SwiftUI makes no elements for one. This switch of the system is the one that UI tests turn on.
@@ -82,7 +101,7 @@ final class SpeedGraderPageViewTests: TeacherTestCase {
         labels.contains { $0.contains(text) }
     }
 
-    private func labels(drawerState: DrawerState) -> [String] {
+    private func labels(drawerState: DrawerState, prepare: (SpeedGraderPageViewModel) -> Void = { _ in }) -> [String] {
         let assignment = Assignment.make(
             from: .make(id: "7", rubric: [.make(description: testData.criterionName, id: "c1")]),
             in: databaseClient
@@ -103,6 +122,7 @@ final class SpeedGraderPageViewTests: TeacherTestCase {
             shownUserID: Publishers.typedEmpty(),
             env: environment
         )
+        prepare(viewModel)
         let page = hostSwiftUIController(SpeedGraderPageView(
             userIndexInSubmissionList: 0,
             viewModel: viewModel,

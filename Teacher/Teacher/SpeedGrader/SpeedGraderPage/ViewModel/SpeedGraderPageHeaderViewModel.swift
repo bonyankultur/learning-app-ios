@@ -61,8 +61,9 @@ class SpeedGraderPageHeaderViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
-    func announceState(_ state: GradeSavingState, completion: @escaping () -> Void) {
-        if let message = state.accessibilityAnnouncementMessage {
+    /// - parameter failure: Says which result is not saved.
+    func announceState(_ state: GradeSavingState, failure: String? = nil, completion: @escaping () -> Void) {
+        if let message = (state == .failure ? failure : nil) ?? state.accessibilityAnnouncementMessage {
             announcement?.cancel()
             announcement = UIAccessibility
                 .announcePersistently(message, handler: accessibilityHandler)

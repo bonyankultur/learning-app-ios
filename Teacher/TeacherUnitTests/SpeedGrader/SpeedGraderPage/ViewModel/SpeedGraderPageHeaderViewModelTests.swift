@@ -148,6 +148,17 @@ final class SpeedGraderPageHeaderViewModelTests: TeacherTestCase {
         }
     }
 
+    func test_announceState_whenItIsKnownWhichResultFailed_shouldNameIt() {
+        let handler = MockAccessibilityHandler()
+        let testee = makeViewModel(handler: handler)
+
+        testee.announceState(.failure, failure: "some message") { }
+        XCTAssertEqual(handler.attempts.last?.value, "some message")
+
+        testee.announceState(.saving, failure: "some message") { }
+        XCTAssertEqual(handler.attempts.last?.value, GradeSavingState.saving.accessibilityAnnouncementMessage)
+    }
+
     // MARK: - Private helpers
 
     private func makeViewModel(

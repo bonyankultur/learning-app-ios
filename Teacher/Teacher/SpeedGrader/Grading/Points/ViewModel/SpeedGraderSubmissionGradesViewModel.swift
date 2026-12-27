@@ -48,6 +48,9 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
 
     let gradeSavingState = CurrentValueSubject<GradeSavingState, Never>(.idle)
 
+    /// Names the result that the server does not have. It stands in the drawer, because that can cover the mark beside the student.
+    @Published private(set) var gradeNotSavedMessage: String?
+
     /// A comment is for the pupil.
     var shouldShowComments: Bool { SchoolLogin.servesPupils }
 
@@ -323,6 +326,10 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
 
     private func reportGradeSavingState(_ state: GradeSavingState) {
         autoHideCancellable = nil
+        // First, because a screen reader reads it when it hears of the new state.
+        gradeNotSavedMessage = state == .failure ? sender.unsavedGrade.map {
+            String(localized: "“\(textOfResult($0))” could not be saved.", bundle: .teacher)
+        } : nil
         gradeSavingState.send(state)
 
         if state == .saved {

@@ -374,6 +374,56 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.gradeSavingErrorMessage.hasPrefix("“No Grade”"), true)
     }
 
+    // MARK: - Line in the drawer
+
+    func test_gradeNotSavedMessage_shouldStayUntilTheResultIsSavedOrAnotherOneIsChosen() {
+        let fail = { [self] in gradeInteractorMock.answer(.failure(NSError.internalError())) }
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, nil)
+
+        // WHEN
+        viewModel.setPointsGrade(7)
+        // THEN
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, nil)
+
+        // WHEN
+        fail()
+        // THEN
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, "“\(String.format(pts: 7))” could not be saved.")
+
+        // WHEN the teacher tries again
+        viewModel.gradeSavingRetryTapped()
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, nil)
+        fail()
+        // THEN
+        XCTAssertNotNil(viewModel.gradeNotSavedMessage)
+
+        // WHEN
+        viewModel.gradeSavingRetryTapped()
+        gradeInteractorMock.answer()
+        // THEN
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, nil)
+
+        // WHEN a step of the matrix sets the result after a failure
+        viewModel.setPointsGrade(8)
+        fail()
+        viewModel.didChooseElsewhere()
+        // THEN
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, nil)
+    }
+
+    func test_gradeNotSavedMessage_whenTheStateIsHeard_shouldBeThereAlready() {
+        var message: String?
+        viewModel.gradeSavingState
+            .filter { $0 == .failure }
+            .sink { [unowned self] _ in message = viewModel.gradeNotSavedMessage }
+            .store(in: &cancellables)
+
+        viewModel.excuseStudent()
+        gradeInteractorMock.answer(.failure(NSError.internalError()))
+
+        XCTAssertEqual(message, "“Excused” could not be saved.")
+    }
+
     // MARK: - After the page has closed
 
     func test_didLeave_whenTheTextWasNoNumber_shouldSayThatItIsNotSaved() {

@@ -26,6 +26,7 @@ struct SpeedGraderPageHeaderView: View {
     let isLandscapeLayout: Bool
     let gradeSavingStatePublisher: CurrentValueSubject<GradeSavingState, Never>
     let gradeSavingFailureTapped: () -> Void
+    private let gradeNotSavedMessage: () -> String?
 
     @Environment(\.appEnvironment) var env
     @Environment(\.viewController) var controller
@@ -43,7 +44,8 @@ struct SpeedGraderPageHeaderView: View {
         isLandscapeLayout: Bool,
         landscapeSplitLayoutViewModel: SpeedGraderPageLandscapeSplitLayoutViewModel,
         gradeSavingState: CurrentValueSubject<GradeSavingState, Never>,
-        gradeSavingFailureTapped: @escaping () -> Void
+        gradeSavingFailureTapped: @escaping () -> Void,
+        gradeNotSavedMessage: @escaping () -> String? = { nil }
     ) {
         self.assignment = assignment
         self.submission = submission
@@ -51,6 +53,7 @@ struct SpeedGraderPageHeaderView: View {
         self.landscapeSplitLayoutViewModel = landscapeSplitLayoutViewModel
         self.gradeSavingStatePublisher = gradeSavingState
         self.gradeSavingFailureTapped = gradeSavingFailureTapped
+        self.gradeNotSavedMessage = gradeNotSavedMessage
 
         _gradeSavingState = .init(initialValue: gradeSavingState.value)
         _viewModel = StateObject(wrappedValue: SpeedGraderPageHeaderViewModel(assignment: assignment, submission: submission))
@@ -106,7 +109,7 @@ struct SpeedGraderPageHeaderView: View {
                 gradeSavingState = state
             }
 
-            viewModel.announceState(state) {
+            viewModel.announceState(state, failure: gradeNotSavedMessage()) {
                 if case .failure = state {
                     isSavingFailureFocused = true
                 }

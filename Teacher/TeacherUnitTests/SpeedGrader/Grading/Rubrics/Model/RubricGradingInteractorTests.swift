@@ -1249,6 +1249,33 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(interactor.line?.unsavedGrade, .init(excused: nil, grade: "7.0"))
     }
 
+    func test_note_whenTheResultCannotBeSentAgain_shouldSayItInTheDrawerUntilItIsSaved() {
+        let server = useServer(.init(grade: "7", score: 7))
+        server.failsForResults = true
+        let page = SpeedGraderSubmissionGradesViewModel(
+            assignment: assignment,
+            submission: submission,
+            gradeInteractor: GradeInteractorMock(),
+            sender: interactor.line
+        )
+
+        // WHEN
+        interactor.updateComment(criterionId: "criterion_1", comment: "new note")
+        drainMainQueue(thoroughness: 30)
+        // THEN the server has the sum, the line names the other one, and the field does not show it as if it was saved
+        XCTAssertEqual(server.result.score, 5)
+        XCTAssertEqual(page.gradeNotSavedMessage, "“\(String.format(pts: 7))” could not be saved.")
+        XCTAssertEqual(page.unsavedText(inputType: .points), nil)
+
+        // WHEN
+        server.failsForResults = false
+        page.gradeSavingRetryTapped()
+        drainMainQueue(thoroughness: 30)
+        // THEN
+        XCTAssertEqual(server.result.score, 7)
+        XCTAssertEqual(page.gradeNotSavedMessage, nil)
+    }
+
     func test_note_whenOnlyTheAnswerIsLost_shouldStillKeepTheResult() {
         interactor.page = self
         let server = useServer(.init(grade: "7", score: 7))
