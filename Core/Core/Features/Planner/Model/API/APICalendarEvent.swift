@@ -23,21 +23,21 @@ public struct APICalendarEvent: Codable, Equatable {
     let id: ID
     let html_url: URL
     let title: String
-    let start_at: Date?
+    public let start_at: Date?
     let end_at: Date?
-    let all_day: Bool
+    public let all_day: Bool
     let type: CalendarEventType
-    let context_code: String
+    public let context_code: String
     let effective_context_code: String?
     let context_name: String?
     let created_at: Date
     let updated_at: Date
-    let workflow_state: CalendarEventWorkflowState
+    public let workflow_state: CalendarEventWorkflowState
     let assignment: APIAssignment?
     let description: String?
     let location_name: String?
     let location_address: String?
-    let hidden: Bool?
+    public let hidden: Bool?
     let important_dates: Bool
     /// The event repetition rule
     let rrule: String?
