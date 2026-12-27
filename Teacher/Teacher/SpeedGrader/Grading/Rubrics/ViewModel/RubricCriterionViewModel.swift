@@ -44,6 +44,9 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
         !isFreeFormCommentsEnabled
     }
 
+    /// The note is a comment to the pupil.
+    var shouldShowNote: Bool { SchoolLogin.servesPupils }
+
     var title: String {
         criterion.shortDescription
     }

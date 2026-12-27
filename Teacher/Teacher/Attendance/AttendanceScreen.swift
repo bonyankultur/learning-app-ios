@@ -45,7 +45,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
                 ToolbarItem(placement: .principal) { groupMenu }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     calendarButton
-                    if SchoolLogin.offersCallHome { callHomeButton }
+                    if viewModel.hasCallHomeButton { callHomeButton }
                 }
             }
             .snackBar(viewModel: viewModel.snackBarViewModel)

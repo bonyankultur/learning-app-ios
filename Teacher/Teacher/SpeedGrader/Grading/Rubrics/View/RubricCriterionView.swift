@@ -90,8 +90,10 @@ struct RubricCriterionView: View {
                 RubricScoreInputView(viewModel: viewModel)
             }
 
-            RubricNoteView(comment: viewModel.userComment) { newComment in
-                viewModel.updateComment(newComment)
+            if viewModel.shouldShowNote {
+                RubricNoteView(comment: viewModel.userComment) { newComment in
+                    viewModel.updateComment(newComment)
+                }
             }
         }
         .elevation(.cardLarge, background: Color.backgroundLightest)

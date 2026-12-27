@@ -55,6 +55,7 @@ final class AttendanceViewModel: ObservableObject {
 
     // MARK: - Call home
 
+    var hasCallHomeButton: Bool { SchoolLogin.offersCallHome }
     var classAndGroup: String { [className, groupName].compactMap { $0 }.joined(separator: " · ") }
     var receptionPhone: PhoneNumber? { session.env.userDefaults?.receptionPhone.map { PhoneNumber($0) } }
 

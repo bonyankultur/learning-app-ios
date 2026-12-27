@@ -19,6 +19,7 @@
 import Combine
 import CombineSchedulers
 import CoreData
+import TestsFoundation
 import XCTest
 @testable import Core
 @testable import Teacher
@@ -38,6 +39,14 @@ class QuizSubmissionViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.submissions.count, 4)
         XCTAssertEqual(testee.filter, .all)
         XCTAssertEqual(testee.subTitle, "QuizTitle")
+    }
+
+    func test_hasMessageButton_shouldBeTrueOnlyIfPupilsHaveALogin() {
+        XCTAssertEqual(testee.hasMessageButton, true)
+
+        useSchool(["pupils": false])
+
+        XCTAssertEqual(testee.hasMessageButton, false)
     }
 
     // MARK: - Inputs

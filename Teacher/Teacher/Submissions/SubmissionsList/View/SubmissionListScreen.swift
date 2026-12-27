@@ -131,8 +131,7 @@ struct SubmissionListScreen: View, ScreenViewTrackable {
                     .tint(Color.textLightest)
             }
 
-            // Both are about what the pupils see.
-            if SchoolLogin.servesPupils {
+            if viewModel.hasButtonsForPupils {
                 Button {
                     viewModel.openPostPolicy(from: controller)
                 } label: {

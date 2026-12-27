@@ -34,8 +34,8 @@ public struct QuizSubmissionListView: View, ScreenViewTrackable {
     }
 
     public var body: some View {
-        // Without pupils nobody would read the message. The button is not only empty then, because that can leave an empty circle in the bar.
-        if SchoolLogin.servesPupils {
+        // Not only an empty button, because that can leave an empty circle in the bar.
+        if model.hasMessageButton {
             content.navigationBarItems(trailing: messageUsersButton)
         } else {
             content

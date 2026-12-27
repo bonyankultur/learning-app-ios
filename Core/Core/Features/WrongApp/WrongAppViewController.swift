@@ -41,14 +41,23 @@ public final class WrongAppViewController: UIViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         navigationController?.setNavigationBarHidden(true, animated: false)
-        let logInAgain = { [weak self] in
-            guard let session = AppEnvironment.shared.currentSession else { return }
-            self?.delegate?.userDidLogout(session: session)
-        }
+        let logInAgain: () -> Void = { [weak self] in self?.logInAgain() }
         switch reason {
         case .noCourses: embed(CoreHostingController(WrongAppView(logInAgain: logInAgain)), in: view)
         case .noClassYet: embed(CoreHostingController(NoClassYetView(logInAgain: logInAgain)), in: view)
         }
+    }
+}
+
+extension WrongAppViewController {
+
+    /// Ends the login, and asks first if something is not sent yet.
+    func logInAgain() {
+        let env = AppEnvironment.shared
+        guard let session = env.sessionOnScreen else { return }
+        LogoutQuestion.ask(for: session, env: env, from: self, logout: { [weak self] in
+            self?.delegate?.userDidLogout(session: session)
+        })
     }
 }
 

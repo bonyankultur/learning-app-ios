@@ -36,6 +36,9 @@ class QuizSubmissionListViewModel: ObservableObject {
     public let title = String(localized: "Submissions", bundle: .teacher)
     public let filters = QuizSubmissionListFilter.allCases
 
+    /// Without pupils nobody would read the message.
+    var hasMessageButton: Bool { SchoolLogin.servesPupils }
+
     // MARK: - Inputs
     public let refreshDidTrigger = PassthroughSubject<() -> Void, Never>()
     public let messageUsersDidTap = PassthroughSubject<WeakViewController, Never>()

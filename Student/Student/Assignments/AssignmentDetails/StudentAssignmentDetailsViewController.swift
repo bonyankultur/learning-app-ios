@@ -238,6 +238,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         attemptsUsedValueLabel.text = nil
 
         //  locked
+        lockedSectionHeader.text = String(localized: "Locked", bundle: .core)
         lockedIconImageView.image = UIImage(named: Panda.Locked.name, in: .core, compatibleWith: nil)
 
         // Routing from description

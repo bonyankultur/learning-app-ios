@@ -63,6 +63,14 @@ final class SubmissionListViewModelTests: TeacherTestCase {
         XCTAssertTrue(viewModel.sections.isEmpty)
     }
 
+    func test_hasButtonsForPupils_shouldBeTrueOnlyIfPupilsHaveALogin() {
+        XCTAssertEqual(viewModel.hasButtonsForPupils, true)
+
+        useSchool(["pupils": false])
+
+        XCTAssertEqual(viewModel.hasButtonsForPupils, false)
+    }
+
     func testAssignmentAndCourseFetch() {
         // Given
         let assignment = TestConstants.assignment(in: databaseClient)

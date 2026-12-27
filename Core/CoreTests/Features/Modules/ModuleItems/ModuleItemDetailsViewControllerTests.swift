@@ -51,6 +51,8 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         XCTAssertTrue(controller.lockedView.isHidden)
         XCTAssertFalse(controller.container.isHidden)
         XCTAssertNotNil(controller.children.first as? FileDetailsViewController)
+        // The storyboard has no word for it, so this one comes from the texts that are translated.
+        XCTAssertEqual(controller.lockedStateLabel.text, "Locked")
 
         if #available(iOS 26, *) {
             XCTAssertEqual(controller.navigationItem.title, "File Details")

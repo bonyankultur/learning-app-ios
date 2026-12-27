@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import TestsFoundation
 import XCTest
 import Combine
 @testable import Core
@@ -77,6 +78,16 @@ class RubricCriterionViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.userComment, "comment")
         XCTAssertEqual(viewModel.userPoints, 8.0)
         XCTAssertEqual(viewModel.userRatingId, "rating1")
+    }
+
+    func test_shouldShowNote_shouldBeTrueOnlyIfPupilsHaveALogin() {
+        let criterion = CDRubricCriterion.save(.make(id: "criterion1"), assignmentID: assignment.id, in: databaseClient)
+        viewModel = RubricCriterionViewModel(criterion: criterion, isFreeFormCommentsEnabled: false, hideRubricPoints: false, interactor: interactor)
+        XCTAssertEqual(viewModel.shouldShowNote, true)
+
+        useSchool(["pupils": false])
+
+        XCTAssertEqual(viewModel.shouldShowNote, false)
     }
 
     func test_showRubricRatings() {
