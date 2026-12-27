@@ -50,6 +50,13 @@ public final class RubricAssessment: NSManagedObject {
         return model
     }
 
+    /// The matrix of a hand-in, whichever attempt it is stored under. It moves to a new attempt as soon as the phone knows that one, and a page
+    /// that still has the old attempt would find nothing there.
+    public static func matrix(submissionID: String, in context: NSManagedObjectContext) -> APIRubricAssessmentMap {
+        let saved: [RubricAssessment] = context.fetch(NSPredicate(format: "%K == %@", #keyPath(RubricAssessment.submissionID), submissionID))
+        return Dictionary(saved.map { ($0.id, $0.apiEntity.goingByPoints) }, uniquingKeysWith: { first, _ in first })
+    }
+
     public var apiEntity: APIRubricAssessment {
         APIRubricAssessment(
             comments: comments,
