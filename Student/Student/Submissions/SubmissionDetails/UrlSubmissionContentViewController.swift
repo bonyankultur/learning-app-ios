@@ -36,6 +36,8 @@ class UrlSubmissionContentViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.backgroundColor = .backgroundLightest
+        descriptionLabel.textColor = .textDarkest
         if let url = submission?.url {
             urlButton.setTitle(url.absoluteString, for: .normal)
         }

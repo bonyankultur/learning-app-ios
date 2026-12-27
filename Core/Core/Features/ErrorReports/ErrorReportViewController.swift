@@ -100,6 +100,8 @@ public class ErrorReportViewController: ScreenViewTrackableViewController {
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Send", bundle: .core), style: .done, target: self, action: #selector(send))
         navigationItem.rightBarButtonItem?.isEnabled = false
 
+        // The form does not fill the page to its lower edge.
+        view.backgroundColor = .backgroundLightest
         backgroundColorView?.backgroundColor = .backgroundLightest
 
         emailField?.textAlignment = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? .left : .right

@@ -49,5 +49,7 @@ public class ChatBubbleView: UIView {
 
     func setupFromNib() {
         contentView = loadFromXib()
+        // It shows at the corners of the bubble. The xib has white there, also in dark mode.
+        contentView.backgroundColor = .backgroundLightest
     }
 }
