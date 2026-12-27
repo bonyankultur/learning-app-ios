@@ -295,13 +295,15 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
                 if isNeeded { mustReadServer = false }
                 // The server leaves the matrix out if there is none.
                 serverHas(response.rubric_assessment ?? [:])
+            } else {
+                // Also after a read in the background. The matrix on the phone can be as old as the list of students.
+                mustReadServer = true
             }
             guard assessmentsChangedDuringUpload else {
                 if isSaving.value { didFinish() }
                 return
             }
             assessmentsChangedDuringUpload = false
-            // A read in the background can fail. The choice goes out all the same, if no save has failed before it.
             if mustReadServer {
                 didFinish()
                 say(error ?? NSError.internalError())

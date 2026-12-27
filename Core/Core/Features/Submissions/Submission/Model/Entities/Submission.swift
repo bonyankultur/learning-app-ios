@@ -163,17 +163,21 @@ extension Submission: WriteableModel {
     // swiftlint:disable:next function_body_length
     static public func save(_ item: APISubmission, in client: NSManagedObjectContext) -> Submission {
         let predicate = NSPredicate(
-            format: "%K == %@ AND %K == %@ AND %K == %d",
+            format: "%K == %@ AND %K == %@",
             #keyPath(Submission.assignmentID),
             item.assignment_id.value,
             #keyPath(Submission.userID),
-            item.user_id.value,
-            #keyPath(Submission.attempt),
-            item.attempt ?? 0
+            item.user_id.value
         )
-        let model: Submission = client.fetch(predicate).first ?? client.insert()
+        let saved: [Submission] = client.fetch(predicate)
+        let attempt = item.attempt ?? 0
+        // Before the first hand-in there is an empty one, for the points. The first hand-in takes its place, or the student would stand in the
+        // list two times. It also takes its object, because a page can be open on it.
+        let empty = attempt > 0 ? saved.first { $0.attempt == 0 && $0.id == item.id.value } : nil
+        let model: Submission = saved.first { $0.attempt == attempt } ?? empty ?? client.insert()
+        if let empty, empty !== model { client.delete(empty) }
         model.assignmentID = item.assignment_id.value
-        model.attempt = item.attempt ?? 0
+        model.attempt = attempt
         model.body = item.body
         model.customGradeStatusId = item.custom_grade_status_id
 
