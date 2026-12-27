@@ -40,4 +40,14 @@ class EmptyViewControllerTests: CoreTestCase {
 
         XCTAssertEqual(controller.view.subviews.count, 0)
     }
+
+    func test_showHint_shouldBeOnlyBesideAList() {
+        controller.showHint(true)
+        let hint = controller.view.subviews.first as? UILabel
+        XCTAssertEqual(hint?.text, "Choose something in the list on the left.")
+        XCTAssertEqual(hint?.isHidden, false)
+
+        controller.showHint(false)
+        XCTAssertEqual(hint?.isHidden, true)
+    }
 }

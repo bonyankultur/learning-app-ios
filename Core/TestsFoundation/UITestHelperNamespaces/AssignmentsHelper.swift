@@ -48,7 +48,7 @@ public class AssignmentsHelper: BaseHelper {
     }
 
     public static func oneNeedsGradingLabel(assignmentItem: XCUIElement) -> XCUIElement {
-        return assignmentItem.find(label: "1 Needs Grading", type: .staticText)
+        return assignmentItem.find(label: "1 needs grading", type: .staticText)
     }
 
     public struct SpeedGrader {
