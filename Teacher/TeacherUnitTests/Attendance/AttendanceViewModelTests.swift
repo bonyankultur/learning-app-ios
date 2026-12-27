@@ -100,6 +100,15 @@ final class AttendanceViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.classAndGroup, "some class · group 2")
     }
 
+    func test_titleLine_shouldNameTheClassTheGroupAndTheDay() {
+        appear()
+        XCTAssertEqual(testee.titleLine, "some class · group 2")
+
+        testee.select(testData.yesterday)
+        let day = testData.yesterday.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        XCTAssertEqual(testee.titleLine, "some class · group 2 · \(day)")
+    }
+
     func test_callHomeProblem() {
         var isOffline = false
         testee = .init(session: session, haptics: haptics) { isOffline }

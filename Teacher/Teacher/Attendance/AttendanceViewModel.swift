@@ -99,6 +99,11 @@ final class AttendanceViewModel: ObservableObject {
         return [groupName, day].compactMap { $0 }.joined(separator: " · ")
     }
 
+    /// Everything in one line, for a page whose bar has no place for the title.
+    var titleLine: String { [className, subtitle].filter { $0.isNotEmpty }.joined(separator: " · ") }
+
+    var isOnScreen: Bool { session.pageOnScreen === self }
+
     // MARK: - Private state
 
     private let session: RollCallSession
@@ -124,7 +129,6 @@ final class AttendanceViewModel: ObservableObject {
     private var listCount = 0
     private var subscriptions = Set<AnyCancellable>()
     private var day: String { chosenDay.text }
-    private var isOnScreen: Bool { session.pageOnScreen === self }
 
     private lazy var course = session.env.subscribe(GetCourse(courseID: session.context.id)) { [weak self] in
         self?.update()
