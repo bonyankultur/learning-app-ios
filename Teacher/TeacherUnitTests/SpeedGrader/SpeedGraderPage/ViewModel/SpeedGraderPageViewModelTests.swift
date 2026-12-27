@@ -438,6 +438,23 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, 1)
     }
 
+    func test_statusMenu_afterAResultWasRefused_shouldTakeItsPlace() {
+        let gradeInteractor = GradeInteractorMock()
+        gradeStatusInteractorMock.gradeStatuses = [.missing, .late, .excused]
+        testee = makeViewModel(gradeInteractor: gradeInteractor)
+        testee.gradeViewModel.setPointsGrade(7)
+        gradeInteractor.answer(.failure(NSError.internalError()))
+        waitUntil(shouldFail: true) { testee.gradeViewModel.gradeNotSavedMessage != nil }
+
+        // WHEN
+        gradeInteractor.reset()
+        testee.gradeStatusViewModel.didSelectGradeStatus.send(OptionItem(id: "missing", title: "some title"))
+        testee.gradeViewModel.gradeSavingRetryTapped()
+        // THEN
+        XCTAssertEqual(testee.gradeViewModel.gradeNotSavedMessage, nil)
+        XCTAssertEqual(gradeInteractor.saveGradeCalled, false)
+    }
+
     func test_statusMenu_whenNothingGoesOutForTheSameChoice_shouldNotForgetTheNumberThatWaits() {
         let gradeInteractor = GradeInteractorMock()
         gradeStatusInteractorMock.gradeStatuses = [.excused]

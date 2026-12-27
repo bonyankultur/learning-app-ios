@@ -40741,6 +40741,16 @@
         }
       }
     },
+    "Now: %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu: %@."
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "ar" : {

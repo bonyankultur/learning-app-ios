@@ -48,7 +48,8 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
 
     let gradeSavingState = CurrentValueSubject<GradeSavingState, Never>(.idle)
 
-    /// Names the result that the server does not have. It stands in the drawer, because that can cover the mark beside the student.
+    /// Names the result that the server does not have, and the one that is there now: it can be newer, and "Retry" would take its place. It
+    /// stands in the drawer, because that can cover the mark beside the student.
     @Published private(set) var gradeNotSavedMessage: String?
 
     /// A comment is for the pupil.
@@ -166,6 +167,12 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         sender.forgetGrade()
     }
 
+    /// A result that is on its way still arrives before the status. But one that was refused is older, and "Retry" would send it after the
+    /// status.
+    func didChooseStatus() {
+        if gradeSavingState.value == .failure { didChooseElsewhere() }
+    }
+
     /// The text of a result that an earlier page of this student has sent and that the server does not have yet. Nil if there is none.
     func unsavedText(inputType: GradeInputTextFieldCell.InputType, locale: Locale = .current) -> String? {
         guard let grade = unsavedGrade?.grade else { return nil }
@@ -240,6 +247,24 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         return grade
     }
 
+    private func updateNotSavedMessage(_ state: GradeSavingState) {
+        let message = state == .failure ? sender.unsavedGrade.map { notSavedMessage($0) } : nil
+        if message != gradeNotSavedMessage { gradeNotSavedMessage = message }
+    }
+
+    private func notSavedMessage(_ unsaved: GradeSender.Grade) -> String {
+        let name = textOfResult(unsaved)
+        let line = String(localized: "“\(name)” could not be saved.", bundle: .teacher)
+        // The same one can be old: the phone has not heard then that a note in the matrix has changed it.
+        guard let current = textOfCurrentResult, current != name else { return line }
+        return line + " " + String(localized: "Now: \(current).", bundle: .teacher)
+    }
+
+    private var textOfCurrentResult: String? {
+        if gradeState.isExcused { return textOfResult(.init(excused: true, grade: nil)) }
+        return gradeState.originalGrade?.nilIfEmpty.map { textOfResult(.init(excused: nil, grade: $0)) }
+    }
+
     func gradeSavingRetryTapped() {
         sender.sendAgain()
     }
@@ -286,6 +311,8 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         self.gradeState = gradeState
         if isUnsavedGradeOnServer { unsavedGrade = nil }
 
+        updateNotSavedMessage(gradeSavingState.value)
+
         gradeInputType = gradeState.gradeInputType
         sliderValue = gradeState.score
         isNoGradeButtonDisabled = (!gradeState.isGraded && !gradeState.isExcused)
@@ -327,9 +354,7 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     private func reportGradeSavingState(_ state: GradeSavingState) {
         autoHideCancellable = nil
         // First, because a screen reader reads it when it hears of the new state.
-        gradeNotSavedMessage = state == .failure ? sender.unsavedGrade.map {
-            String(localized: "“\(textOfResult($0))” could not be saved.", bundle: .teacher)
-        } : nil
+        updateNotSavedMessage(state)
         gradeSavingState.send(state)
 
         if state == .saved {

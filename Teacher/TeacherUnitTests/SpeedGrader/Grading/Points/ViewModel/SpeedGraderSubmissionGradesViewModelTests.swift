@@ -411,6 +411,32 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.gradeNotSavedMessage, nil)
     }
 
+    func test_gradeNotSavedMessage_shouldNameTheResultThatIsThereNow() {
+        gradeInteractorMock.gradeStateSubject.send(.make(gradingType: .points, originalGrade: "7"))
+        viewModel.setPointsGrade(7)
+        gradeInteractorMock.answer(.failure(NSError.internalError()))
+        let line = "“\(String.format(pts: 7))” could not be saved."
+        // THEN the phone has not heard of another one yet
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, line)
+
+        // WHEN
+        gradeInteractorMock.gradeStateSubject.send(.make(gradingType: .points, originalGrade: "9"))
+        // THEN
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, "\(line) Now: \(String.format(pts: 9)).")
+
+        // WHEN
+        gradeInteractorMock.gradeStateSubject.send(.make(gradingType: .points, isExcused: true))
+        // THEN
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, "\(line) Now: Excused.")
+
+        // WHEN the result is saved
+        viewModel.gradeSavingRetryTapped()
+        gradeInteractorMock.answer()
+        gradeInteractorMock.gradeStateSubject.send(.make(gradingType: .points, originalGrade: "7"))
+        // THEN
+        XCTAssertEqual(viewModel.gradeNotSavedMessage, nil)
+    }
+
     func test_gradeNotSavedMessage_whenTheStateIsHeard_shouldBeThereAlready() {
         var message: String?
         viewModel.gradeSavingState
