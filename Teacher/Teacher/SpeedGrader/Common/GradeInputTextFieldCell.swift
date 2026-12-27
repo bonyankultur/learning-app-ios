@@ -106,15 +106,23 @@ struct GradeInputTextFieldCell: View {
         }
     }
 
-    private func end() {
+    private func begin() -> AUI.NumericTextField.AfterUpdate {
+        let text = input.text
+        let saved = externalText
+        return { input.begin(text: text, saved: saved) }
+    }
+
+    /// The page can be gone when the text goes out. The binding still belongs to the same student then.
+    private func end() -> AUI.NumericTextField.AfterUpdate {
         var ended = input
         let changedText = ended.end(saved: externalText)
-        input = ended
-
-        if let changedText {
-            externalText = changedText
-        } else {
-            onEndWithoutChange(ended.text)
+        return { [ended] in
+            input = ended
+            if let changedText {
+                externalText = changedText
+            } else {
+                onEndWithoutChange(ended.text)
+            }
         }
     }
 
@@ -149,8 +157,8 @@ struct GradeInputTextFieldCell: View {
                 textAlignment: .right
             ),
             // From the field itself. The focus of SwiftUI comes later, and not at all if the page closes or the layout changes first.
-            onBeginEditing: { input.begin(saved: externalText) },
-            onEndEditing: { end() }
+            onBeginEditing: begin,
+            onEndEditing: end
         )
     }
 

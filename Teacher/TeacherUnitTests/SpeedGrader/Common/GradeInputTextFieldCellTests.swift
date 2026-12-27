@@ -18,6 +18,7 @@
 
 import Combine
 @testable import Core
+import Foundation
 import SwiftUI
 @testable import Teacher
 import TestsFoundation
@@ -29,6 +30,8 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
     private final class Model: ObservableObject {
         @Published var savedText = "2.33"
         @Published var otherChoiceCount = 0
+        @Published var isFieldShown = true
+        @Published var width: CGFloat = 400
         var sent: [String] = []
         var endedWithoutChange: [String] = []
     }
@@ -37,6 +40,14 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
         @ObservedObject var model: Model
 
         var body: some View {
+            if model.isFieldShown {
+                cell
+                    .frame(width: model.width)
+                    .environment(\.dynamicTypeSize, .accessibility5)
+            }
+        }
+
+        private var cell: some View {
             GradeInputTextFieldCell(
                 title: "some title",
                 subtitle: nil,
@@ -52,11 +63,12 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
 
     private var model: Model!
     private var field: UITextField!
+    private var page: UIViewController!
 
     override func setUp() {
         super.setUp()
         model = Model()
-        let page = hostSwiftUIController(Page(model: model))
+        page = hostSwiftUIController(Page(model: model))
         page.view.layoutIfNeeded()
         drainMainQueue()
         field = findField(in: page.view)
@@ -65,6 +77,7 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
     override func tearDown() {
         model = nil
         field = nil
+        page = nil
         super.tearDown()
     }
 
@@ -76,11 +89,10 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
         XCTAssertEqual(model.endedWithoutChange, ["2.33"])
     }
 
-    func test_field_whenANumberIsTyped_shouldSendItBeforeAnythingElseHappens() {
+    func test_field_whenANumberIsTyped_shouldSendItOnce() {
         enter()
         type("5")
-
-        field.resignFirstResponder()
+        leave()
 
         XCTAssertEqual(model.sent, ["5"])
         XCTAssertEqual(model.endedWithoutChange, [])
@@ -116,7 +128,52 @@ final class GradeInputTextFieldCellTests: TeacherTestCase {
         XCTAssertEqual(model.sent, [])
     }
 
+    // MARK: - The field goes away while the teacher types
+
+    func test_field_whenItGoesAway_shouldSendTheTypedTextOnceAndNotStandStill() {
+        enter()
+        type("5")
+
+        let seconds = secondsOf { model.isFieldShown = false }
+
+        XCTAssertNil(findField(in: page.view))
+        XCTAssertEqual(model.sent, ["5"])
+        XCTAssertLessThan(seconds, 1)
+    }
+
+    func test_field_whenTheLayoutChanges_shouldSendTheTypedTextOnceAndNotStandStill() {
+        enter()
+        type("5")
+
+        let seconds = secondsOf { model.width = 120 }
+
+        XCTAssertEqual(findField(in: page.view) === field, false, "The layout has not changed, so this test says nothing")
+        XCTAssertEqual(model.sent, ["5"])
+        XCTAssertLessThan(seconds, 1)
+    }
+
+    func test_field_whenThePageCloses_shouldSendTheTypedTextOnce() {
+        enter()
+        type("5")
+
+        window.rootViewController = UIViewController()
+        page = nil
+        field = nil
+        drainMainQueue()
+
+        XCTAssertEqual(model.sent, ["5"])
+    }
+
     // MARK: - Private helpers
+
+    private func secondsOf(_ change: () -> Void) -> TimeInterval {
+        let start = ProcessInfo.processInfo.systemUptime
+        change()
+        drainMainQueue()
+        page.view.layoutIfNeeded()
+        drainMainQueue()
+        return ProcessInfo.processInfo.systemUptime - start
+    }
 
     private func enter() {
         XCTAssertEqual(field.becomeFirstResponder(), true)

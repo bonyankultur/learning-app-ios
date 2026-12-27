@@ -33,7 +33,8 @@ struct GradeInputText {
         self.text = text
     }
 
-    mutating func begin(saved: String) {
+    /// - parameter text: What stood in the field at that moment. The teacher can have typed since then.
+    mutating func begin(text: String, saved: String) {
         start = (text, saved)
     }
 
