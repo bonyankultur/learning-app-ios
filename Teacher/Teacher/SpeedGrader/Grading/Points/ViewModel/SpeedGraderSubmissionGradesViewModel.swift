@@ -20,6 +20,7 @@ import Combine
 import CombineSchedulers
 import Core
 import CoreData
+import Foundation
 
 enum GradeInputType {
     case pointsTextField
@@ -127,13 +128,13 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
         saveGrade(excused: true)
     }
 
-    func setGradeFromTextField(_ text: String, inputType: GradeInputTextFieldCell.InputType) {
+    func setGradeFromTextField(_ text: String, inputType: GradeInputTextFieldCell.InputType, locale: Locale = .current) {
         if text.isEmpty {
             removeGrade()
             return
         }
 
-        guard let value = text.doubleValueByFixingDecimalSeparator else {
+        guard let value = text.number(writtenIn: locale) else {
             showInvalidGradeError(grade: text)
             return
         }

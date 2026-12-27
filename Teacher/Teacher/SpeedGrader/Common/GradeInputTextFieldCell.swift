@@ -33,7 +33,7 @@ struct GradeInputTextFieldCell: View {
     private let customAccessibilitySuffix: String?
 
     @Binding private var externalText: String
-    @State private var internalText: String
+    @State private var input: GradeInputText
 
     @FocusState private var isFocused: Bool
     private let isSaving: CurrentValueSubject<Bool, Never>
@@ -55,7 +55,7 @@ struct GradeInputTextFieldCell: View {
         self.suffix = suffix
         self.customAccessibilitySuffix = customAccessibilitySuffix
         self._externalText = text
-        self.internalText = text.wrappedValue
+        self.input = GradeInputText(text: text.wrappedValue)
         self.isSaving = isSaving
     }
 
@@ -90,7 +90,7 @@ struct GradeInputTextFieldCell: View {
         }
         .onChange(of: externalText) {
             // This onChange didn't trigger sometimes when it was called on `numericTextField`.
-            internalText = externalText
+            input.savedTextDidChange(to: externalText)
         }
     }
 
@@ -101,9 +101,10 @@ struct GradeInputTextFieldCell: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .focused($isFocused)
                 .onChange(of: isFocused) {
-                    // on end editing: send current text
-                    if !isFocused {
-                        externalText = internalText
+                    if isFocused {
+                        input.begin(saved: externalText)
+                    } else if let changedText = input.end(saved: externalText) {
+                        externalText = changedText
                     }
                 }
                 .accessibilityLabel(accessibilityLabel)
@@ -122,7 +123,7 @@ struct GradeInputTextFieldCell: View {
 
     private var numericTextField: some View {
         AUI.NumericTextField(
-            text: $internalText,
+            text: $input.text,
             placeholder: placeholder,
             style: .init(
                 textColor: .tintColor,
@@ -141,7 +142,7 @@ struct GradeInputTextFieldCell: View {
     private var accessibilityValue: String {
         [
             "", // adding pause before `value`
-            internalText.nilIfEmpty ?? placeholder,
+            input.text.nilIfEmpty ?? placeholder,
             customAccessibilitySuffix ?? suffix
         ].accessibilityJoined()
     }

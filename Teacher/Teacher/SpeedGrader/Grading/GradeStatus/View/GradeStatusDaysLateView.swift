@@ -71,6 +71,7 @@ struct GradeStatusDaysLateView: View {
     }
 
     private func presentNumberInputDialog() {
+        let shownDays = viewModel.daysLate
         let alert = UIAlertController(
             title: String(localized: "Enter days late", bundle: .teacher),
             message: nil,
@@ -79,7 +80,7 @@ struct GradeStatusDaysLateView: View {
         alert.addTextField { textField in
             textField.placeholder = String(localized: "Days late", bundle: .teacher)
             textField.keyboardType = .decimalPad
-            textField.text = viewModel.daysLate
+            textField.text = shownDays
         }
         alert.addAction(UIAlertAction(
             title: String(localized: "Cancel", bundle: .teacher),
@@ -90,7 +91,8 @@ struct GradeStatusDaysLateView: View {
             title: String(localized: "OK", bundle: .teacher),
             style: .default
         ) { _ in
-            if let text = alert.textFields?.first?.text {
+            // The server can have more decimals than the field shows. So the same text must not go out.
+            if let text = alert.textFields?.first?.text, text != shownDays {
                 viewModel.didChangeLateDaysValue.send(text)
             }
             isA11yFocused = true

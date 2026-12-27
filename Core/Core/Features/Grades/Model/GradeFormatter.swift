@@ -88,8 +88,8 @@ public class GradeFormatter {
         return percent(score, locale: locale)
     }
 
-    /// Without the sign, for a field where a person can change the number. It keeps all digits: the field sends its number also if nobody has
-    /// changed it.
+    /// Without the sign, for a field where a person can change the number. It keeps all digits, so that the
+    /// person sees what the server has.
     static func percentNumber(ofServer grade: String, locale: Locale = .current) -> String {
         let number = grade.replacingOccurrences(of: "%", with: "")
         guard Double(number) != nil else { return number }

@@ -113,6 +113,33 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(gradeInteractorMock.lastGrade, "42.0")
     }
 
+    func test_setGradeFromTextField_whenWrittenInSwedish_shouldSendTheDot() {
+        let swedish = Locale(identifier: "sv_SE")
+
+        // WHEN
+        viewModel.setGradeFromTextField("2,5", inputType: .points, locale: swedish)
+        // THEN
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "2.5")
+
+        // WHEN
+        viewModel.setGradeFromTextField("0,5", inputType: .points, locale: swedish)
+        // THEN
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "0.5")
+
+        // WHEN
+        viewModel.setGradeFromTextField("83,33", inputType: .percentage, locale: swedish)
+        // THEN
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "83.33%")
+    }
+
+    func test_setGradeFromTextField_whenEmpty_shouldRemoveTheResult() {
+        viewModel.setGradeFromTextField("", inputType: .points)
+
+        XCTAssertEqual(gradeInteractorMock.saveGradeCalled, true)
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "")
+        XCTAssertEqual(gradeInteractorMock.lastExcused, nil)
+    }
+
     func test_setPointsGrade_callsSaveGradeWithPointsAsString() {
         viewModel.setPointsGrade(87.5)
 
