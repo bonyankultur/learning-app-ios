@@ -34,5 +34,6 @@ class AboutViewModelTests: XCTestCase {
         XCTAssertEqual(testee.entries[2].title, "Login ID")
         XCTAssertEqual(testee.entries[3].title, "Email")
         XCTAssertEqual(testee.entries[4].title, "Version")
+        XCTAssertEqual(testee.entries[5].title, "Scheherazade New 4.5")
     }
 }
