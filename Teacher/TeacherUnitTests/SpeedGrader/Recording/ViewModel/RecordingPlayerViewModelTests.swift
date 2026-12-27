@@ -79,6 +79,28 @@ final class RecordingPlayerViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.state, .ready)
     }
 
+    func test_load_whenTheSameOneHasANewerAddress_shouldGoOnAndRetryWithThatOne() {
+        let newer = RecordingPlayerViewModel.Recording(id: testData.first.id, url: .make("https://some.domain.com/some_newer_address"))
+        testee.load(testData.first)
+        drainMainQueue()
+        testee.playOrPause()
+
+        // WHEN
+        testee.load(newer)
+        // THEN
+        XCTAssertEqual(testee.state, .ready)
+        XCTAssertEqual(testee.isPlaying, true)
+
+        // WHEN the old address does not answer any more
+        testee.stop()
+        api.mock(url: testData.first.url, error: NSError.internalError())
+        api.mock(url: newer.url, data: Data("some sound".utf8))
+        testee.retry()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state, .ready)
+    }
+
     func test_load_whenItIsNoSoundForThisPlayer_shouldTryThePlayerForFilms() {
         var canPlayAsFilm = false
         testee = .init(makeSound: { _ in throw NSError.internalError() }, canPlayAsFilm: { $1(canPlayAsFilm) })

@@ -84,6 +84,11 @@ final class RecordingPlayerViewModel: ObservableObject {
     /// The card calls it when it is on the page. A page that nobody has opened yet loads nothing.
     func load(_ recording: Recording) {
         guard recording != self.recording else { return }
+        if recording.id == self.recording?.id {
+            // The same one with a newer address, after another page has loaded it again. The sound goes on, and "Retry" takes the new address.
+            self.recording = recording
+            return
+        }
         stop()
         self.recording = recording
         load()
@@ -144,7 +149,7 @@ final class RecordingPlayerViewModel: ObservableObject {
         duration = 0
         API(urlSession: .shared).makeRequest(recording.url) { [weak self] data, response, error in performUIUpdate {
             // The teacher can have opened another attempt since.
-            guard let self, self.recording == recording, self.state == .loading else { return }
+            guard let self, self.recording?.id == recording.id, self.state == .loading else { return }
             guard let data, error == nil, (response as? HTTPURLResponse)?.statusCode ?? 200 < 400 else { return self.fail(error) }
             do {
                 let sound = try self.makeSound(data)
@@ -153,7 +158,7 @@ final class RecordingPlayerViewModel: ObservableObject {
                 self.state = .ready
             } catch {
                 self.canPlayAsFilm(recording.url) { [weak self] canPlay in
-                    guard let self, self.recording == recording, self.state == .loading else { return }
+                    guard let self, self.recording?.id == recording.id, self.state == .loading else { return }
                     guard canPlay else { return self.fail(error) }
                     self.film = AVPlayer(url: recording.url)
                     self.state = .onlyAsFilm

@@ -199,9 +199,7 @@ class SpeedGraderPageViewModel: ObservableObject {
         self.selectedFile = file
         selectedFileID = file?.id
         selectedFileName = file?.shownName ?? ""
-        let newRecording = makeRecording(file)
-        // The same one can come with another address. It stays, or the sound would begin again.
-        if newRecording?.id != recording?.id { recording = newRecording }
+        recording = makeRecording(file)
         if recording == nil { recordingPlayer.stop() }
         fileSharer.show(
             selectedAttempt,
@@ -260,8 +258,8 @@ class SpeedGraderPageViewModel: ObservableObject {
         if latest !== submission {
             latest.fetchedGroup = latest.fetchedGroup ?? submission.fetchedGroup
             submission = latest
-            submissionAttemptNumber = latest.attempt
         }
+        submissionAttemptNumber = latest.attempt
 
         guard let selected = saved.first(where: { $0.attempt == selectedAttemptNumber }) else {
             // The first hand-in has come while the page was open.

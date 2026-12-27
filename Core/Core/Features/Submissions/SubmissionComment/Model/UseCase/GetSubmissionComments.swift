@@ -24,6 +24,7 @@ public class GetSubmissionComments: APIUseCase {
     let context: Context
     let userID: String
     let isAscendingOrder: Bool
+    private var askedAt: Int?
 
     public typealias Model = SubmissionComment
 
@@ -57,6 +58,11 @@ public class GetSubmissionComments: APIUseCase {
 
     public func write(response: APISubmission?, urlResponse _: URLResponse?, to client: NSManagedObjectContext) {
         guard let item = response else { return }
-        Submission.save(item, in: client)
+        Submission.saveWithMatrix([item], askedAt: askedAt, in: client)
+    }
+
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        askedAt = SavedMatrices.now
+        environment.api.makeRequest(request, callback: completionHandler)
     }
 }

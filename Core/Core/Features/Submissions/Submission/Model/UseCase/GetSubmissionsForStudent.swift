@@ -32,8 +32,16 @@ public class GetSubmissionsForStudent: CollectionUseCase {
     init(context: Context, studentID: String) {
         cacheKey = "\(context.pathComponent)/students/\(studentID)/submissions"
         request = GetSubmissionsForStudentRequest(context: context, studentID: studentID)
+        var predicates = [NSPredicate]()
+        if context.contextType == .course {
+            // The answer is about this course only, so the hand-ins in the others must stay.
+            predicates.append(NSCompoundPredicate(orPredicateWithSubpredicates: [
+                NSPredicate(key: #keyPath(Submission.assignment.courseID), equals: context.id),
+                NSPredicate(format: "%K == nil", #keyPath(Submission.assignment))
+            ]))
+        }
         scope = Scope(
-            predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
+            predicate: NSCompoundPredicate(andPredicateWithSubpredicates: predicates + [
                 NSPredicate(key: #keyPath(Submission.userID), equals: studentID),
                 NSPredicate(key: #keyPath(Submission.isLatest), equals: true)
             ]),

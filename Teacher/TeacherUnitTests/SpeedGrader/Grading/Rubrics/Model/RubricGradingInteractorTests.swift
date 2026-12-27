@@ -785,7 +785,7 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(interactor.isSaving.value, false)
     }
 
-    func test_choice_whenTheReadInBackgroundFails_shouldGoOutAllTheSame() {
+    func test_choice_whenTheReadInBackgroundFails_shouldWaitForAGoodRead() {
         let uploads = mockUploads()
         uploads.resume()
         var errorCount = 0
@@ -795,12 +795,35 @@ class RubricGradingInteractorTests: TeacherTestCase {
         server.suspend()
         interactor.readInBackground()
 
+        // WHEN
         choose(1)
         server.resume()
         drainMainQueue()
+        // THEN the matrix on the phone can be old
+        XCTAssertEqual(uploads.bodies.count, 0)
+        XCTAssertEqual(errorCount, 1)
+        XCTAssertEqual(interactor.isSaving.value, false)
 
-        XCTAssertEqual(uploads.bodies.count, 1)
+        // WHEN
+        mockServer(["criterion_2": .init(points: 4)])
+        choose(1)
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploads.bodies.last?.mapValues(\.points), ["criterion_1": 1, "criterion_2": 4])
+        XCTAssertEqual(errorCount, 1)
+    }
+
+    func test_readInBackground_whenItFailsAndNothingWaits_shouldSayNothing() {
+        var errorCount = 0
+        interactor.page = self
+        interactor.showSaveError.sink { _ in errorCount += 1 }.store(in: &cancellables)
+        mockServer(nil, error: NSError.internalError())
+
+        interactor.readInBackground()
+        drainMainQueue()
+
         XCTAssertEqual(errorCount, 0)
+        XCTAssertEqual(interactor.totalRubricScore.value, 5)
     }
 
     func test_choice_duringAReadInBackground_whenThePersonChanges_shouldNotGoOut() {

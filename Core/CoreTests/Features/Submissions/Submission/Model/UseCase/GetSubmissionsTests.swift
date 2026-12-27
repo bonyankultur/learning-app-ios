@@ -465,6 +465,69 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertEqual(Set(databaseClient.fetch() as [Submission]), [kept, other])
     }
 
+    func test_loadOfOneStudent_shouldKeepTheHandInsInOtherCourses() {
+        let here = APIAssignment.make(course_id: "1", id: "2")
+        let gone = APIAssignment.make(course_id: "1", id: "3")
+        let elsewhere = APIAssignment.make(course_id: "42", id: "4")
+        Submission.make(from: .make(assignment: here, assignment_id: "2", id: "id 1", user_id: "user 1"))
+        Submission.make(from: .make(assignment: gone, assignment_id: "3", id: "id 2", user_id: "user 1"))
+        Submission.make(from: .make(assignment: elsewhere, assignment_id: "4", id: "id 3", user_id: "user 1"))
+        let load = GetSubmissionsForStudent(context: .course("1"), studentID: "user 1")
+        api.mock(load, value: [.make(assignment: here, assignment_id: "2", id: "id 1", user_id: "user 1")])
+
+        load.fetch(environment: environment, force: true)
+
+        XCTAssertEqual(Set((databaseClient.fetch() as [Submission]).map(\.id)), ["id 1", "id 3"])
+        XCTAssertEqual((databaseClient.fetch(scope: load.scope) as [Submission]).map(\.id), ["id 1"])
+    }
+
+    func test_load_whenAnAnswerBreaksOff_shouldBeRightAfterTheNextOne() {
+        let kept = Submission.make(from: .make(assignment_id: "2", id: "id 1", user_id: "user 1"))
+        Submission.make(from: .make(assignment_id: "2", id: "id 2", user_id: "user 2"))
+        let list = GetSubmissions(context: .course("1"), assignmentID: "2")
+        let nextPage = HTTPURLResponse(next: "https://some.domain.com/next")
+        let firstPage: [APISubmission] = [.make(assignment_id: "2", id: "id 3", user_id: "user 3")]
+
+        // WHEN the second page does not come
+        list.reset(context: databaseClient)
+        list.write(response: firstPage, urlResponse: nextPage, to: databaseClient)
+        // THEN
+        XCTAssertEqual(Set((databaseClient.fetch() as [Submission]).map(\.id)), ["id 1", "id 2", "id 3"])
+
+        // WHEN
+        list.reset(context: databaseClient)
+        list.write(response: firstPage, urlResponse: nextPage, to: databaseClient)
+        list.write(response: [.make(assignment_id: "2", id: "id 1", user_id: "user 1")], urlResponse: nil, to: databaseClient)
+        // THEN
+        let saved: [Submission] = databaseClient.fetch()
+        XCTAssertEqual(saved.map(\.id).sorted(), ["id 1", "id 3"])
+        XCTAssertEqual(saved.contains(kept), true)
+    }
+
+    func test_firstHandIn_shouldTakeThePlaceOfTheEmptyOne() {
+        let empty = Submission.make(from: .make(assignment_id: "2", id: "id 1", submitted_at: nil, user_id: "user 1"))
+
+        // WHEN one student is read, and not the list
+        let read = GetSubmission(context: .course("1"), assignmentID: "2", userID: "user 1")
+        api.mock(read, value: .make(
+            assignment_id: "2",
+            attempt: 2,
+            id: "id 1",
+            submission_history: [
+                .make(assignment_id: "2", attempt: 1, id: "id 1", user_id: "user 1"),
+                .make(assignment_id: "2", attempt: 2, id: "id 1", user_id: "user 1")
+            ],
+            user_id: "user 1"
+        ))
+        read.fetch(environment: environment, force: true)
+
+        // THEN
+        let saved: [Submission] = databaseClient.fetch(nil, sortDescriptors: [NSSortDescriptor(key: "attempt", ascending: true)])
+        XCTAssertEqual(saved.map(\.attempt), [1, 2])
+        XCTAssertEqual(saved.last, empty)
+        XCTAssertEqual(saved.map(\.isLatest), [false, true])
+    }
+
     // MARK: - Matrix
 
     func test_write_whenAMatrixWasRemovedOnTheWeb_shouldDeleteItOnThePhone() {
@@ -510,6 +573,18 @@ class GetSubmissionsTests: CoreTestCase {
         // THEN
         XCTAssertEqual(matrix("id 1"), ["criterion": .init(points: 42)])
         XCTAssertEqual(matrix("id 2"), [:])
+
+        // WHEN an older answer to the question for the comments comes
+        let comments = GetSubmissionComments(context: .course("1"), assignmentID: "2", userID: "user 1")
+        let older = api.mock(comments, value: .make(
+            assignment_id: "2", id: "id 1", rubric_assessment: ["criterion": .init(points: 7)], user_id: "user 1"
+        ))
+        older.suspend()
+        comments.fetch(environment: environment, force: true)
+        grade.fetch(environment: environment)
+        older.resume()
+        // THEN
+        XCTAssertEqual(matrix("id 1"), ["criterion": .init(points: 42)])
 
         // WHEN the question comes after the save
         answer.suspend()

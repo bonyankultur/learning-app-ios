@@ -261,22 +261,89 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.selectedFile?.id, "2")
     }
 
-    func test_handIn_whenTheFirstOneComes_shouldOpen() throws {
+    func test_handIn_whenTheFirstOneComes_shouldOpen() {
         assignment.id = "7"
         submission = .make(from: .make(assignment_id: "7", submitted_at: nil, user_id: "3"), in: databaseClient)
         testee = makeViewModel()
         drainMainQueue()
         XCTAssertEqual(testee.hasSubmissions, false)
 
-        // WHEN
-        databaseClient.delete([submission!])
-        submission = .make(from: .make(assignment_id: "7", attempt: 1, submission_type: .online_text_entry, user_id: "3"), in: databaseClient)
+        // WHEN the app reads this student again
+        let read = GetSubmission(context: .course("1"), assignmentID: "7", userID: "3")
+        api.mock(read, value: .make(assignment_id: "7", attempt: 1, submission_type: .online_text_entry, user_id: "3"))
+        read.fetch(environment: environment, force: true)
         drainMainQueue()
 
         // THEN
         XCTAssertEqual(testee.hasSubmissions, true)
         XCTAssertEqual(testee.selectedAttemptNumber, 1)
-        XCTAssertEqual(testee.selectedAttempt === submission, true)
+        XCTAssertEqual(testee.selectedAttempt.type, .online_text_entry)
+        XCTAssertEqual(testee.selectedAttempt === testee.submission, true)
+        XCTAssertEqual((databaseClient.fetch(NSPredicate(format: "userID == %@", "3")) as [Submission]).count, 1)
+    }
+
+    /// The page of the student loads all hand-ins of the student again.
+    func test_page_afterThePageOfTheStudent_shouldChangeTheFileAndSendPointsAndTheMatrix() throws {
+        let task = APIAssignment.make(
+            course_id: "1",
+            id: "7",
+            rubric: [.make(id: "c1", ratings: [.make(id: "r0", points: 0), .make(id: "r1", points: 1)])]
+        )
+        let handIn = APISubmission.make(
+            assignment: task,
+            assignment_id: "7",
+            attachments: [
+                .make(id: "1", contentType: "audio/mp4", mime_class: "audio"),
+                .make(id: "2", contentType: "image/jpeg", mime_class: "image")
+            ],
+            attempt: 1,
+            submission_type: .online_upload,
+            user: .make(id: "3", name: "name 1", short_name: "name 1"),
+            user_id: "3"
+        )
+        assignment = .make(from: task, in: databaseClient)
+        submission = .make(from: handIn, in: databaseClient)
+        testee = SpeedGraderAssembly.makePageViewModel(
+            context: .course("1"),
+            assignment: assignment,
+            submission: submission,
+            gradingScheme: nil,
+            contextColor: Publishers.typedEmpty(),
+            gradeStatusInteractor: gradeStatusInteractorMock,
+            submissionWordCountInteractor: submissionWordCountInteractor,
+            customGradebookColumnsInteractor: customGradebookColumnsInteractor,
+            shownUserID: shownUserID.eraseToAnyPublisher(),
+            env: environment
+        )
+        drainMainQueue()
+        XCTAssertEqual(testee.recording?.id, "1")
+
+        // WHEN the page of the student opens and closes
+        let answer = api.mock(GetSubmissionsForStudent(context: .course("1"), studentID: "3"), value: [handIn])
+        answer.suspend()
+        let studentPage = ContextCardViewModel(courseID: "1", userID: "3", currentUserID: "42", env: environment)
+        studentPage.viewAppeared()
+        XCTAssertEqual(answer.queue.count, 1)
+        answer.resume()
+        drainMainQueue()
+        testee.didSelectFile(fileId: "2")
+        // THEN
+        XCTAssertEqual(testee.selectedFile?.id, "2")
+        XCTAssertEqual(testee.selectedFileNumber, 2)
+        XCTAssertEqual(testee.studentName, "name 1")
+
+        // WHEN
+        var bodies: [PutSubmissionGradeRequest.Body?] = []
+        api.mock(PutSubmissionGradeRequest(courseID: "1", assignmentID: "7", userID: "3")) { request in
+            bodies.append(request.httpBody.flatMap { try? APIJSONDecoder().decode(PutSubmissionGradeRequest.Body.self, from: $0) })
+            return (nil, nil, nil)
+        }
+        testee.gradeViewModel.setPointsGrade(2)
+        testee.rubricsViewModel.criterionViewModels.first?.ratingViewModels.last?.isSelected = true
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(bodies.compactMap { $0?.submission?.posted_grade }, ["2.0"])
+        XCTAssertEqual(bodies.compactMap { $0?.rubric_assessment }, [["c1": .init(points: 1, rating_id: "r1")]])
     }
 
     // MARK: - Swipe to another student
