@@ -472,7 +472,8 @@ extension StudentAppDelegate {
             .sink(
                 receiveCompletion: { _ in },
                 receiveValue: { [weak self] role in
-                    guard let self, hasNoView, role.hasView else { return }
+                    // The answer can be late, and another person can have the page and its question open since.
+                    guard let self, hasNoView, role.hasView, environment.sessionOnScreen == session else { return }
                     // The question before a logout can be open here. It must not stay over the new page.
                     window?.rootViewController?.dismiss(animated: false)
                     showView(for: role, experience: .academic, of: session)

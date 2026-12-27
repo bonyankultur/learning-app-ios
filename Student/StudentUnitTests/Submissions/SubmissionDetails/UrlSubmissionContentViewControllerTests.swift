@@ -40,6 +40,30 @@ final class UrlSubmissionContentViewControllerTests: StudentTestCase {
         XCTAssertEqual(testee.previewButton.isEnabled, false)
     }
 
+    func test_description_whenTheTextIsVeryLarge_shouldGrowAndLetThePageScroll() throws {
+        let testee = makeController(attachments: [.make(id: "7")])
+        let page = try XCTUnwrap(testee.view.subviews.first as? UIScrollView)
+        // The smallest iPhone
+        testee.view.frame = CGRect(x: 0, y: 0, width: 375, height: 667)
+
+        // WHEN the text has the usual size
+        testee.view.layoutIfNeeded()
+        // THEN
+        XCTAssertEqual(testee.descriptionLabel.frame.height, 80, accuracy: 1)
+        XCTAssertEqual(page.contentSize.height, page.bounds.height, accuracy: 1)
+
+        // WHEN
+        testee.descriptionLabel.font = .systemFont(ofSize: 60)
+        testee.view.layoutIfNeeded()
+        // THEN
+        let width = testee.descriptionLabel.frame.width
+        let needed = testee.descriptionLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        XCTAssertGreaterThan(needed, 80)
+        XCTAssertGreaterThanOrEqual(testee.descriptionLabel.frame.height, needed - 1)
+        XCTAssertGreaterThan(page.contentSize.height, page.bounds.height)
+        XCTAssertGreaterThanOrEqual(testee.previewButton.frame.height, 199)
+    }
+
     // MARK: - Private helpers
 
     private func makeController(attachments: [APIFile]) -> UrlSubmissionContentViewController {

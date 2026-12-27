@@ -124,6 +124,31 @@ final class StudentAppDelegateTests: StudentTestCase {
         window.isHidden = true
     }
 
+    func test_askAgainForAClass_whenAnotherPersonIsThereSince_shouldLeaveTheirQuestionOpen() throws {
+        useSchool(["pupils": false])
+        let window = UIWindow.inTestScene()
+        testee.window = window
+        window.makeKeyAndVisible()
+        testee.showView(for: .student, experience: .academic, of: currentSession)
+        let page = try XCTUnwrap(window.rootViewController)
+        let answer = api.mock(GetOwnEnrollmentTypesRequest(), value: [.init(type: "TeacherEnrollment")])
+        answer.suspend()
+        testee.askAgainForAClass()
+        waitUntil(5, shouldFail: true) { answer.queue.count == 1 }
+
+        // WHEN
+        env.currentSession = .make(userID: "some other id")
+        page.present(UIAlertController(title: "some question", message: nil, preferredStyle: .alert), animated: false)
+        waitUntil(5, shouldFail: true) { page.presentedViewController != nil }
+        answer.resume()
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(testee.hasNoView, true)
+        XCTAssertNotNil(page.presentedViewController)
+        window.isHidden = true
+    }
+
     func test_showView_whenAPersonHasNoView_shouldSendNothingOfTheirs() throws {
         useSchool(["pupils": false])
         let file: File = databaseClient.insert()
