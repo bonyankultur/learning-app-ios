@@ -41,6 +41,8 @@ protocol RubricGradingInteractor: AnyObject {
     func sendAgainIfNotSaved()
     /// For a page that goes away. One that opens now must not show choices of which we say that they are not saved.
     func takeBackUnsaved()
+    /// The teacher knows now that the choices are not saved. The page then shows what the server has, or the next note would send them too.
+    func didReadError()
 }
 
 class RubricGradingInteractorLive: RubricGradingInteractor {
@@ -196,6 +198,12 @@ class RubricGradingInteractorLive: RubricGradingInteractor {
 
     func takeBackUnsaved() {
         assessmentsSubject.send(knownAssessments)
+    }
+
+    func didReadError() {
+        // A newer choice waits or is on its way. It sends the whole matrix, and it says itself how that ends.
+        guard !assessmentsChangedDuringUpload, !isSaving.value || isReading else { return }
+        takeBackUnsaved()
     }
 
     // MARK: - Private Methods
@@ -587,6 +595,7 @@ class RubricGradingInteractorPreview: RubricGradingInteractor {
     func readInBackground() {}
     func sendAgainIfNotSaved() {}
     func takeBackUnsaved() {}
+    func didReadError() {}
 
     func with(_ block: (Self) -> Void) -> Self {
         block(self)

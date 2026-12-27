@@ -147,7 +147,13 @@ class RubricsViewModel: ObservableObject {
         }
         SchoolTelemetry.seen(.alert, error: error)
         let alert = UIAlertController(title: notSavedLine, message: error.textForPerson, preferredStyle: .alert)
-        alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default))
+        alert.addAction(AlertAction(String(localized: "OK", bundle: .teacher), style: .default) { [weak self] _ in self?.didReadError() })
         router.show(alert, from: controller, options: .modal())
+    }
+
+    private func didReadError() {
+        let notes = criterionViewModels.map(\.userComment)
+        interactor.didReadError()
+        for (criterion, note) in zip(criterionViewModels, notes) { criterion.keepRefusedNote(note) }
     }
 }

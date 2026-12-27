@@ -620,6 +620,68 @@ class RubricGradingInteractorTests: TeacherTestCase {
         XCTAssertEqual(opened.totalRubricScore.value, 4)
     }
 
+    func test_didReadError_shouldShowWhatTheServerHasAndNotSendTheChoiceWithTheNextNote() {
+        interactor.page = self
+        mockServer(["criterion_2": .init(points: 4)])
+        mockUploads(error: NSError.internalError()).resume()
+        choose(1)
+        drainMainQueue()
+        XCTAssertEqual(interactor.totalRubricScore.value, 5)
+
+        // WHEN
+        interactor.didReadError()
+        // THEN
+        XCTAssertEqual(interactor.totalRubricScore.value, 4)
+
+        // WHEN
+        let uploads = mockUploads()
+        uploads.resume()
+        interactor.updateComment(criterionId: "criterion_2", comment: "new note")
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(uploads.bodies.count, 1)
+        XCTAssertEqual(uploads.bodies.last?["criterion_1"]?.points, nil)
+        XCTAssertEqual(uploads.bodies.last?["criterion_2"]?.points, 4)
+        XCTAssertEqual(uploads.bodies.last?["criterion_2"]?.comments, "new note")
+    }
+
+    func test_didReadError_beforeTheServerIsReadAgain_shouldEndWithItsMatrix() {
+        interactor.page = self
+        let server = mockServer(["criterion_2": .init(points: 4)])
+        server.suspend()
+        mockUploads(error: NSError.internalError()).resume()
+        choose(1)
+        drainMainQueue()
+
+        // WHEN
+        interactor.didReadError()
+        // THEN it shows the points from before the choice
+        XCTAssertEqual(interactor.totalRubricScore.value, 5)
+
+        // WHEN
+        server.resume()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(interactor.totalRubricScore.value, 4)
+    }
+
+    func test_didReadError_whileANewerChoiceIsOnItsWay_shouldKeepIt() {
+        interactor.page = self
+        mockServer(["criterion_2": .init(points: 4)])
+        mockUploads(error: NSError.internalError()).resume()
+        choose(1)
+        drainMainQueue()
+        let uploads = mockUploads()
+        interactor.selectRating(criterionId: "criterion_2", points: 1, ratingId: "r2")
+
+        interactor.didReadError()
+        uploads.resume()
+        drainMainQueue()
+
+        XCTAssertEqual(uploads.bodies.last?["criterion_2"]?.points, 1)
+        XCTAssertEqual(interactor.totalRubricScore.value, 2)
+    }
+
     func test_sendAgainIfNotSaved_whileAChoiceIsOnItsWay_shouldNotSendItTwice() {
         let uploads = mockUploads()
         choose(1)
