@@ -177,6 +177,37 @@ class SpeedGraderInteractorLiveTests: TeacherTestCase {
         XCTAssertEqual(submissionsIDs, ["2", "4"])
     }
 
+    /// Someone can change on the web if the matrix sets the result. The task on the phone can be two hours old, but the list of the hand-ins is
+    /// always loaded again, and each hand-in brings the task along. So the page needs no request of its own for it.
+    func test_dataState_whenTheTaskHasChangedOnTheWeb_shouldHaveTheNewOne() {
+        testee.load()
+        XCTAssertSingleOutputEquals(testee.state.filter { $0 != .loading }, .data)
+        XCTAssertEqual(testee.data?.assignment.useRubricForGrading, false)
+
+        // WHEN
+        let getAssignment = GetAssignment(
+            courseID: testData.context.id,
+            assignmentID: testData.assignmentId,
+            include: [.overrides]
+        )
+        api.mock(getAssignment, error: NSError.internalError())
+        api.mock(GetSubmissions(context: testData.context, assignmentID: testData.assignmentId), value: [
+            .make(
+                assignment: .make(id: ID(testData.assignmentId), name: testData.assignmentName, use_rubric_for_grading: true),
+                id: "1",
+                submission_history: [],
+                submission_type: .online_upload,
+                user_id: testData.userId
+            )
+        ])
+        testee = makeInteractor()
+        testee.load()
+
+        // THEN
+        XCTAssertSingleOutputEquals(testee.state.filter { $0 != .loading }, .data)
+        XCTAssertEqual(testee.data?.assignment.useRubricForGrading, true)
+    }
+
     // MARK: - Error States
 
     func test_errorState_unexpectedError() {
