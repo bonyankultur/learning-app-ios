@@ -24,6 +24,8 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     @StateObject private var viewModel: AttendanceViewModel
     @State private var isCalendarVisible = false
     @State private var isCallHomeVisible = false
+    @State private var pageWidth: CGFloat?
+    @State private var titleWidth: CGFloat = 0
     @Environment(\.appEnvironment) private var env
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Not used in the body: it draws the texts again when the text size changes.
@@ -36,34 +38,49 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     }
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.backgroundLightest)
-            .navigationTitle(viewModel.className)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) { groupMenu }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    calendarButton
-                    if viewModel.hasCallHomeButton { callHomeButton }
-                }
+        VStack(spacing: 0) {
+            if !isTitleInBar { groupMenu { titleLine(hasMenu: $0) } }
+            content
+                // On an iPad a name and its mark would stand too far from each other.
+                .frame(maxWidth: 640, maxHeight: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onWidthChange { pageWidth = $0 }
+        .background { titleMeasure }
+        .background(Color.backgroundLightest)
+        // Nobody writes here. The keyboard of the page before must not push the button up.
+        .ignoresSafeArea(.keyboard)
+        .navigationTitle(isTitleInBar ? viewModel.className : "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if isTitleInBar {
+                ToolbarItem(placement: .principal) { groupMenu { title(hasMenu: $0) } }
             }
-            .snackBar(viewModel: viewModel.snackBarViewModel)
-            .onAppear {
-                viewModel.viewDidAppear()
-                // On a phone the button for the rest of the students takes the place of the tab bar.
-                if horizontalSizeClass == .compact { env.tabBar(isVisible: false) }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                calendarButton
+                if viewModel.hasCallHomeButton { callHomeButton }
             }
-            .onDisappear {
-                viewModel.viewDidDisappear()
-                env.tabBar(isVisible: true)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
-                viewModel.sendWaitingMarks()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-                viewModel.didBecomeActive()
-            }
+        }
+        .snackBar(viewModel: viewModel.snackBarViewModel)
+        .onAppear {
+            viewModel.viewDidAppear()
+            // On a phone the button for the rest of the students takes the place of the tab bar.
+            if horizontalSizeClass == .compact { env.tabBar(isVisible: false) }
+        }
+        .onChange(of: horizontalSizeClass) {
+            // The window of an iPad can become as narrow as a phone, and wide again.
+            if viewModel.isOnScreen { env.tabBar(isVisible: horizontalSizeClass != .compact) }
+        }
+        .onDisappear {
+            viewModel.viewDidDisappear()
+            env.tabBar(isVisible: true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            viewModel.sendWaitingMarks()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            viewModel.didBecomeActive()
+        }
     }
 
     @ViewBuilder
@@ -171,10 +188,64 @@ struct AttendanceScreen: View, ScreenViewTrackable {
         }
     }
 
+    // MARK: - Title
+
+    /// The bar takes a title without enough space away, and says nothing. The teacher would then mark a day that they do not see. So the page
+    /// decides it itself: the title is always either in the bar or in a line above the list.
+    private var isTitleInBar: Bool {
+        guard let pageWidth else { return true }
+        return Self.isTitleInBar(
+            titleWidth: titleWidth,
+            pageWidth: pageWidth,
+            buttonCount: viewModel.hasCallHomeButton ? 2 : 1,
+            isPad: UIDevice.current.userInterfaceIdiom == .pad
+        )
+    }
+
+    static func isTitleInBar(titleWidth: CGFloat, pageWidth: CGFloat, buttonCount: Int, isPad: Bool) -> Bool {
+        let backButton: CGFloat = 64
+        let buttons = CGFloat(buttonCount) * 52 + 12
+        // The button for the left column, and those that close a window or make it small.
+        let buttonsOfThePad: CGFloat = isPad ? 112 : 0
+        let gaps: CGFloat = 16
+        return titleWidth <= pageWidth - backButton - buttons - buttonsOfThePad - gaps
+    }
+
+    /// The title as wide as it wants to be. Nobody sees or hears it.
+    private var titleMeasure: some View {
+        title(hasMenu: viewModel.groups.count > 1)
+            .fixedSize()
+            .onWidthChange { titleWidth = $0 }
+            .hidden()
+            .accessibilityHidden(true)
+    }
+
+    private func titleLine(hasMenu: Bool) -> some View {
+        HStack(spacing: 4) {
+            Text(viewModel.titleLine)
+                .font(.semibold16)
+                .multilineTextAlignment(.center)
+            if hasMenu {
+                Image.chevronDown
+                    .resizable()
+                    .frame(width: 11, height: 11)
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(Color.textDarkest)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
     // MARK: - Bar
 
+    /// - parameter label: Gets if there is a menu behind it.
     @ViewBuilder
-    private var groupMenu: some View {
+    private func groupMenu<Title: View>(@ViewBuilder label: (_ hasMenu: Bool) -> Title) -> some View {
         if viewModel.groups.count > 1 {
             Menu {
                 ForEach(viewModel.groups) { group in
@@ -189,13 +260,13 @@ struct AttendanceScreen: View, ScreenViewTrackable {
                     }
                 }
             } label: {
-                title(hasMenu: true)
+                label(true)
             }
             .disabled(viewModel.isMarkingRest)
             .accessibilityHint(Text("Change group", bundle: .teacher))
             .identifier("Attendance.groupMenu")
         } else {
-            title(hasMenu: false)
+            label(false)
         }
     }
 
