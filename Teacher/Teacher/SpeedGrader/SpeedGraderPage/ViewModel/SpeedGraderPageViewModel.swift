@@ -131,6 +131,9 @@ class SpeedGraderPageViewModel: ObservableObject {
         recordingPlayer.stop()
     }
 
+    /// As in the line above the page: a group has its own name, and with hidden names it is only "Student".
+    var studentName: String { UserNameModel(submission: submission, assignment: assignment).name }
+
     /// With the number of the newest attempt, if there is a choice.
     var selectedAttemptOfAll: String? {
         guard attempts.count > 1, let newest = attempts.map(\.attempt).max() else { return nil }

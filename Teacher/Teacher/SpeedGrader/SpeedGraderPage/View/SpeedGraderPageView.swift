@@ -62,6 +62,8 @@ struct SpeedGraderPageView: View {
     /// The parts above the tabs, if the student has handed in a recording.
     @State private var recordingHeaderHeight: CGFloat = 0
     @State private var recordingCardHeight: CGFloat = 0
+    /// Without the shorter card for a crowded page. That one would make room, and the two would take turns.
+    @State private var recordingCardFullHeight: CGFloat = 0
     @State private var isKeyboardOpen = false
 
     // MARK: - Misc properties
@@ -168,7 +170,7 @@ struct SpeedGraderPageView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 if let recording = viewModel.recording {
-                    recordingCard(recording)
+                    recordingCard(recording, isCrowded: false)
                     similarityScoreView
                     Spacer(minLength: 0)
                 } else {
@@ -222,10 +224,13 @@ struct SpeedGraderPageView: View {
 
                 if let recording = viewModel.recording {
                     VStack(spacing: 0) {
-                        recordingCard(recording)
+                        recordingCard(recording, isCrowded: isCrowded)
                         similarityScoreView
                     }
-                    .onHeightChange(update: $recordingCardHeight)
+                    .onHeightChange { height in
+                        recordingCardHeight = height
+                        if !isCrowded { recordingCardFullHeight = height }
+                    }
                     Spacer(minLength: 0)
                 } else {
                     if viewModel.hasSubmissions {
@@ -265,7 +270,7 @@ struct SpeedGraderPageView: View {
     private func hasNoRoomForText(visibleHeight: CGFloat) -> Bool {
         let tabsHeight: CGFloat = 60
         let roomForText: CGFloat = 120
-        return isKeyboardOpen && visibleHeight - recordingHeaderHeight - recordingCardHeight - tabsHeight < roomForText
+        return isKeyboardOpen && visibleHeight - recordingHeaderHeight - recordingCardFullHeight - tabsHeight < roomForText
     }
 
     // MARK: - Components
@@ -296,13 +301,35 @@ struct SpeedGraderPageView: View {
 
     // MARK: - Recording
 
-    private func recordingCard(_ recording: RecordingPlayerViewModel.Recording) -> some View {
+    private func recordingCard(_ recording: RecordingPlayerViewModel.Recording, isCrowded: Bool) -> some View {
         RecordingPlayerCard(player: viewModel.recordingPlayer, recording: recording) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { recordingPickers }
-                VStack(alignment: .leading, spacing: 0) { recordingPickers }
+            if isCrowded {
+                studentAndAttempt
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { recordingPickers }
+                    VStack(alignment: .leading, spacing: 0) { recordingPickers }
+                }
             }
         }
+    }
+
+    /// While the line with the student is away. A teacher who writes must see who gets the comment, so the name is the last thing to go.
+    private var studentAndAttempt: some View {
+        HStack(spacing: 0) {
+            Text(viewModel.studentName)
+                .foregroundStyle(Color.textDarkest)
+                .truncationMode(.tail)
+            if viewModel.hasSubmissions, !dynamicTypeSize.isAccessibilitySize {
+                Text(verbatim: " · " + (viewModel.selectedAttemptOfAll ?? viewModel.selectedAttemptTitle))
+                    .foregroundStyle(Color.textDark)
+                    .fixedSize()
+            }
+        }
+        .font(.regular14)
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+        .identifier("SpeedGrader.recording.student")
     }
 
     @ViewBuilder

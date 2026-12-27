@@ -176,6 +176,17 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.selectedAttemptOfAll, nil)
     }
 
+    func test_studentName_shouldBeTheOneOfTheLineAboveThePage() {
+        submission.user = User.save(.make(name: "name 1", short_name: "name 1"), in: databaseClient)
+        testee = makeViewModel()
+        XCTAssertEqual(testee.studentName, "name 1")
+
+        // WHEN the names are hidden
+        assignment.anonymizeStudents = true
+        // THEN
+        XCTAssertEqual(testee.studentName, "Student")
+    }
+
     // MARK: - Swipe to another student
 
     func test_shownUserID_whenItIsAnotherStudent_shouldStopTheDownloadOfTheFile() {
