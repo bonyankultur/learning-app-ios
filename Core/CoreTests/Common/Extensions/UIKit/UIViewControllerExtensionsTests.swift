@@ -41,7 +41,7 @@ class UIViewControllerExtensionsTests: XCTestCase {
         let controller = UIViewController()
         controller.addDoneButton(side: .left)
         XCTAssertEqual(controller.navigationItem.leftBarButtonItems?.first?.action, #selector(controller.dismissDoneButton))
-        XCTAssertEqual(controller.navigationItem.leftBarButtonItems?.first?.tintColor, Brand.shared.linkColor)
+        XCTAssertEqual(controller.navigationItem.leftBarButtonItems?.first?.tintColor?.hexString, Brand.shared.linkColor.hexString)
     }
 
     func testDismissDoneButton() {
