@@ -88,6 +88,13 @@ enum SpeedGraderAssembly {
             env: env
         )
 
+        let sayOnOtherPage = { [personID = env.currentSession?.uniqueID] (line: String, error: Error) in
+            // Another person must not hear of it.
+            guard env.currentSession?.uniqueID == personID else { return }
+            SchoolTelemetry.seen(.snack, error: error)
+            env.topViewController?.snackBarOnScreen().showSnack(line, seconds: 6)
+        }
+
         return SpeedGraderPageViewModel(
             assignment: assignment,
             latestSubmission: submission,
@@ -97,12 +104,7 @@ enum SpeedGraderAssembly {
                 submission: submission,
                 gradingScheme: gradingScheme,
                 gradeInteractor: gradeInteractor,
-                sayOnOtherPage: { [personID = env.currentSession?.uniqueID] line, error in
-                    // Another person must not hear of it.
-                    guard env.currentSession?.uniqueID == personID else { return }
-                    SchoolTelemetry.seen(.snack, error: error)
-                    env.topViewController?.snackBarOnScreen().showSnack(line, seconds: 6)
-                }
+                sayOnOtherPage: sayOnOtherPage
             ),
             gradeStatusViewModel: .init(
                 userId: submission.userID,
@@ -122,6 +124,7 @@ enum SpeedGraderAssembly {
                 submission: submission,
                 interactor: rubricGradingInteractor,
                 router: env.router,
+                sayOnOtherPage: sayOnOtherPage,
                 makeNoteDraft: { CommentDraft(assignmentID: assignment.id, userID: submission.userID, criterionID: $0, env: env) }
             ),
             submissionWordCountViewModel: .init(

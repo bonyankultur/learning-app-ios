@@ -408,6 +408,49 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
         XCTAssertEqual(testee.recordingPlayer.isPlaying, false)
     }
 
+    func test_stop_whenAPointInTheMatrixWasNoNumber_shouldSayThatItIsNotSaved() {
+        useAssignment(.make(id: "7", rubric: [.make(id: "c1")]))
+        submission = .make(from: .make(assignment_id: "7", user_id: "3"), in: databaseClient)
+        var lines: [String] = []
+        testee = makeViewModel { line, _ in lines.append(line) }
+
+        testee.rubricsViewModel.criterionViewModels.first?.setPointsFromTextField("2,,5")
+        XCTAssertEqual(lines, [])
+        testee.stop()
+
+        XCTAssertEqual(lines, ["The rubric for a student was not saved."])
+    }
+
+    // MARK: - Another choice while a number is typed
+
+    func test_statusMenu_whenTheStudentIsExcused_shouldTakeThePlaceOfATypedNumber() {
+        testee = makeViewModel()
+
+        // WHEN the status does not change the result
+        testee.gradeStatusViewModel.didSelectGradeStatus.send(OptionItem(id: "late", title: "some title"))
+        // THEN
+        XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, 0)
+
+        // WHEN
+        testee.gradeStatusViewModel.didSelectGradeStatus.send(OptionItem(id: "excused", title: "some title"))
+        // THEN
+        XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, 1)
+    }
+
+    func test_stepOfTheMatrix_shouldTakeThePlaceOfATypedNumberOnlyIfTheMatrixSetsTheResult() {
+        let criterion = APIRubricCriterion.make(id: "c1", ratings: [.make(id: "r0", points: 0), .make(id: "r1", points: 1)])
+
+        for setsResult in [true, false] {
+            useAssignment(.make(id: "7", rubric: [criterion], use_rubric_for_grading: setsResult))
+            submission = .make(from: .make(assignment_id: "7", user_id: "3"), in: databaseClient)
+            testee = makeViewModel()
+
+            testee.rubricsViewModel.criterionViewModels.first?.ratingViewModels.last?.isSelected = true
+
+            XCTAssertEqual(testee.gradeViewModel.otherChoiceCount, setsResult ? 1 : 0)
+        }
+    }
+
     // MARK: - Name of the student
 
     func test_studentFile_shouldHaveTheNameOnlyIfTheTeacherMayKnowIt() {
@@ -561,7 +604,8 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
     }
 
     private func makeViewModel(
-        contextColor: AnyPublisher<Color, Never> = Publishers.typedEmpty()
+        contextColor: AnyPublisher<Color, Never> = Publishers.typedEmpty(),
+        sayOnOtherPage: @escaping (String, Error) -> Void = { _, _ in }
     ) -> SpeedGraderPageViewModel {
         .init(
             assignment: assignment,
@@ -592,7 +636,8 @@ class SpeedGraderPageViewModelTests: TeacherTestCase {
                 assignment: assignment,
                 submission: submission,
                 interactor: rubricGradingInteractor,
-                router: environment.router
+                router: environment.router,
+                sayOnOtherPage: sayOnOtherPage
             ),
             submissionWordCountViewModel: .init(
                 userId: submission.userID,

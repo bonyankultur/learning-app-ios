@@ -398,8 +398,8 @@ class RubricGradingInteractorTests: TeacherTestCase {
 
     func test_matrixNotSavedLine_shouldNameTheStudentIfTheTeacherMayKnowIt() {
         submission.user = User.save(.make(name: "Firstname Lastname"), in: databaseClient)
-        XCTAssertEqual(submission.matrixNotSavedLine(assignment: assignment), "The rubric for Firstname was not saved.")
-        XCTAssertEqual(submission.gradeNotSavedLine(assignment: assignment), "The grade for Firstname was not saved.")
+        XCTAssertEqual(submission.matrixNotSavedLine(assignment: assignment), "The rubric for Firstname Lastname was not saved.")
+        XCTAssertEqual(submission.gradeNotSavedLine(assignment: assignment), "The grade for Firstname Lastname was not saved.")
 
         assignment.anonymizeStudents = true
         XCTAssertEqual(submission.matrixNotSavedLine(assignment: assignment), "The rubric for a student was not saved.")

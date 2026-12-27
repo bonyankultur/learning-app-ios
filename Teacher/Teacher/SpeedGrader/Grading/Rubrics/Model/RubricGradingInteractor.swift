@@ -423,11 +423,10 @@ extension Submission {
         return String(localized: "The grade for \(name) was not saved.", bundle: .teacher)
     }
 
-    /// Nil if the teacher must not know it.
+    /// The one that stands at the top of the page of the student. Nil if the teacher must not know it.
     private func nameInALine(assignment: Assignment) -> String? {
         guard !assignment.anonymizeStudents else { return nil }
-        let shown = UserNameModel(submission: self, assignment: assignment)
-        return shown.isGroup ? displayGroupName : user?.name.split(separator: " ").first.map(String.init)
+        return UserNameModel(submission: self, assignment: assignment).isGroup ? displayGroupName : user?.displayName
     }
 }
 

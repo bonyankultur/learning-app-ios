@@ -19,6 +19,7 @@
 import Combine
 import Core
 import CoreData
+import Foundation
 
 /// Protocol for managing grade state and grade saving operations in SpeedGrader.
 /// Provides reactive grade state updates based on Core Data changes and rubric interactions,
@@ -47,6 +48,8 @@ class GradeInteractorLive: GradeInteractor {
     private let rubricGradingInteractor: RubricGradingInteractor
     private let gradeStateInteractor: GradeStateInteractor
     private let env: AppEnvironment
+    /// A save that has waited must not go out with the login of the next person.
+    private let personID: String?
 
     // MARK: - Initialization
 
@@ -66,6 +69,7 @@ class GradeInteractorLive: GradeInteractor {
         self.rubricGradingInteractor = rubricGradingInteractor
         self.gradeStateInteractor = gradeStateInteractor
         self.env = env
+        self.personID = env.currentSession?.uniqueID
         self.gradeState = gradeStateSubject
             .dropFirst() // to skip initial empty value
             .eraseToAnyPublisher()
@@ -76,7 +80,10 @@ class GradeInteractorLive: GradeInteractor {
     // MARK: - Public Methods
 
     func saveGrade(excused: Bool? = nil, grade: String? = nil) -> AnyPublisher<Void, Error> {
-        GradeSubmission(
+        guard env.currentSession?.uniqueID == personID else {
+            return Fail(error: NSError.internalError()).eraseToAnyPublisher()
+        }
+        return GradeSubmission(
             courseID: courseID,
             assignmentID: assignmentID,
             userID: userID,
