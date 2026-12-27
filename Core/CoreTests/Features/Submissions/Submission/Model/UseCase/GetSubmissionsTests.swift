@@ -596,6 +596,46 @@ class GetSubmissionsTests: CoreTestCase {
         XCTAssertEqual(matrix("id 3"), [:])
     }
 
+    /// All attempts have the number of the hand-in, and the server gives the matrix only with the hand-in itself.
+    func test_load_whenEarlierAttemptsComeWithoutTheField_shouldKeepTheMatrixOfTheHandIn() {
+        let handIn = APISubmission.make(
+            assignment_id: "2",
+            attempt: 2,
+            id: "id 1",
+            rubric_assessment: ["criterion": .init(comments: "some note", points: 42)],
+            submission_history: [
+                .make(assignment_id: "2", attempt: 1, id: "id 1", user_id: "user 1"),
+                .make(assignment_id: "2", attempt: 2, id: "id 1", user_id: "user 1")
+            ],
+            user_id: "user 1"
+        )
+        let course = Context.course("1")
+        let list = GetSubmissions(context: course, assignmentID: "2")
+        let one = GetSubmission(context: course, assignmentID: "2", userID: "user 1")
+        let ofStudent = GetSubmissionsForStudent(context: course, studentID: "user 1")
+        let comments = GetSubmissionComments(context: course, assignmentID: "2", userID: "user 1")
+        let database = databaseClient
+        let loads: [(name: String, write: () -> Void)] = [
+            ("list", { list.write(response: [handIn], urlResponse: nil, to: database) }),
+            ("one", { one.write(response: handIn, urlResponse: nil, to: database) }),
+            ("of student", { ofStudent.write(response: [handIn], urlResponse: nil, to: database) }),
+            ("comments", { comments.write(response: handIn, urlResponse: nil, to: database) })
+        ]
+
+        for load in loads {
+            databaseClient.delete(databaseClient.fetch() as [Submission])
+            databaseClient.delete(databaseClient.fetch() as [RubricAssessment])
+
+            // WHEN it comes for the first time, and then again
+            for _ in 1...2 {
+                load.write()
+                // THEN
+                XCTAssertEqual(matrix("id 1"), ["criterion": .init(comments: "some note", points: 42)], load.name)
+                XCTAssertEqual((databaseClient.fetch() as [Submission]).count, 2, load.name)
+            }
+        }
+    }
+
     func test_load_whenAMatrixIsSavedAfterTheQuestion_shouldKeepTheSavedOne() {
         makeHandInWithMatrix(id: "id 1", userID: "user 1")
         makeHandInWithMatrix(id: "id 2", userID: "user 2")
