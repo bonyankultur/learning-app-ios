@@ -59,8 +59,7 @@ struct SpeedGraderSubmissionGradesView: View {
             ) { _ in
                 VStack(spacing: 0) {
                     gradingSection()
-                    // A comment is for the pupil.
-                    if SchoolLogin.servesPupils { commentsSection(scrollViewProxy: scrollViewProxy) }
+                    if gradeViewModel.shouldShowComments { commentsSection(scrollViewProxy: scrollViewProxy) }
                     if assignment.rubric?.isEmpty == false {
                         rubricsSection()
                     }

@@ -150,6 +150,9 @@ class SubmissionListViewModel: ObservableObject {
 
     // MARK: Exposed To View
 
+    /// A message to the pupils, and the page that says who of them can see the results.
+    var hasButtonsForPupils: Bool { SchoolLogin.servesPupils }
+
     var isFilterActive: Bool {
         if !hasStatusesFilterDefaultSelection { return true }
         if !hasSectionsFilterDefaultSelection { return true }

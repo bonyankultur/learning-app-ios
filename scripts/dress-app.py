@@ -13,6 +13,7 @@ A missing picture is not a fault: the app then shows the name, or a spinner. Sig
 import json
 import os
 import plistlib
+import re
 import shutil
 import sys
 
@@ -24,6 +25,29 @@ ICONS = {"icon-120.png": "SchoolIcon60x60@2x.png", "icon-180.png": "SchoolIcon60
 WORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../texts/sv.json")
 PARTS = {"Student": "", "Core": "Frameworks/Core.framework/", "Teacher": "Frameworks/TeacherKit.framework/",
          "Parent": "Frameworks/ParentKit.framework/"}
+
+
+# All that SchoolLogin.swift reads. The app takes another word, or another kind of value, as if the word were missing. It would then show what
+# the school wants to switch off. So a slip of the pen must stop the signing.
+YES_OR_NO = {"push", "pushTest", "pupils", "callHome"}
+LOGIN = {"host", "clientID", "clientSecret", "color", "privacy", "support"} | YES_OR_NO
+
+
+def check_login(school):
+    """Prints what the app will show, and no value."""
+    login = school.get("login", {})
+    wrong = [f"'{word}' in 'login' is not known" for word in sorted(set(login) - LOGIN)]
+    wrong += [f"'{word}' must stand in 'login'" for word in sorted(set(school) & LOGIN)]
+    wrong += [f"'{word}' must be true or false" for word in sorted(set(login) & YES_OR_NO) if not isinstance(login[word], bool)]
+    support = login.get("support")
+    if support is not None and not (isinstance(support, str) and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s.]+", support)):
+        wrong.append("'support' must be a mail address")
+    if wrong:
+        sys.exit("school.json: " + "; ".join(wrong))
+    if login:
+        pupils = login.get("pupils", True)
+        words = {True: "yes", False: "no"}
+        print(f"pupils: {words[pupils]}, call home: {words[login.get('callHome', pupils)]}, support: {'set' if support else 'none'}")
 
 
 def use_our_words(app):
@@ -49,9 +73,10 @@ def use_our_words(app):
 
 
 def dress(app, folder):
-    use_our_words(app)
     with open(f"{folder}/school.json") as f:
         school = json.load(f)
+    check_login(school)
+    use_our_words(app)
     path = f"{app}/Info.plist"
     with open(path, "rb") as f:
         info = plistlib.load(f)
@@ -59,9 +84,6 @@ def dress(app, folder):
     info.update(CFBundleDisplayName=school["name"], CFBundleSpokenName=school["name"],
                 CFBundleVersion=str(school["build"]), CFBundleShortVersionString=school["version"])
     if "login" in school:
-        # The app reads another kind of value as if the word were missing, and would then show what the school has switched off.
-        for word in ("pupils", "callHome", "push", "pushTest"):
-            assert isinstance(school["login"].get(word, True), bool), f"{word} must be true or false"
         info["SchoolLogin"] = school["login"]
     if "crash_reports" in school:
         info.update(SentryDSN=school["crash_reports"], SentryEnvironment=school["environment"])

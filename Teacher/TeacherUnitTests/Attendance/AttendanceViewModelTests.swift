@@ -74,6 +74,20 @@ final class AttendanceViewModelTests: TeacherTestCase {
 
     // MARK: - Call home
 
+    func test_hasCallHomeButton_shouldFollowTheSettingsOfTheSchool() {
+        XCTAssertEqual(testee.hasCallHomeButton, true)
+
+        // WHEN only the teachers have a login
+        useSchool(["pupils": false])
+        // THEN
+        XCTAssertEqual(testee.hasCallHomeButton, false)
+
+        // WHEN
+        useSchool(["pupils": false, "callHome": true])
+        // THEN
+        XCTAssertEqual(testee.hasCallHomeButton, true)
+    }
+
     func test_callHome_shouldNameTheClassAndTheGroupButNotTheDay() {
         appear()
         XCTAssertEqual(testee.classAndGroup, "some class · group 2")

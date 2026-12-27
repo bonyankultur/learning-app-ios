@@ -29,6 +29,25 @@ struct FaultMail {
         self.address = address
     }
 
+    /// - parameters:
+    ///   - open: Opens an address outside the app, and says if the phone could do it.
+    func write(from page: UIViewController, env: AppEnvironment, open: (URL, @escaping (Bool) -> Void) -> Void) {
+        guard let url = url() else { return }
+        open(url) { isOpen in
+            if !isOpen { showAddress(on: page, env: env) }
+        }
+    }
+
+    /// The phone has no app for mails, so the person can write from another place.
+    private func showAddress(on page: UIViewController, env: AppEnvironment) {
+        let alert = UIAlertController(title: String(localized: "Report a Fault", bundle: .core), message: address, preferredStyle: .alert)
+        alert.addAction(AlertAction(String(localized: "Copy the Address", bundle: .core), style: .default) { _ in
+            UIPasteboard.general.string = address
+        })
+        alert.addAction(AlertAction(String(localized: "Close", bundle: .core), style: .cancel))
+        env.router.show(alert, from: page, options: .modal())
+    }
+
     func url(
         appName: String = Bundle.main.displayName,
         version: String = Self.version,

@@ -30,6 +30,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     @IBOutlet weak var lockedView: UIView!
     @IBOutlet weak var lockExplanation: CoreWebView!
     @IBOutlet weak var lockedTitleLabel: UILabel!
+    @IBOutlet weak var lockedStateLabel: UILabel!
     @IBOutlet weak var spinnerView: CircleProgressView!
 
     private var env: AppEnvironment = .defaultValue
@@ -108,6 +109,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         errorView.isHidden = true
         errorView.retry = { [weak self] in self?.retryButtonPressed() }
         lockedView.isHidden = true
+        lockedStateLabel.text = String(localized: "Locked", bundle: .core)
         lockExplanation.backgroundColor = .clear
         spinnerView.isHidden = false
         spinnerView.tellsWhenSlow = true

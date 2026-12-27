@@ -84,6 +84,21 @@ final class AppRoleTests: CoreTestCase {
         XCTAssertSingleOutputEquals(AppRole.ofCurrentUser(env: environment), .teacher)
     }
 
+    func test_ofCurrentUser_whenRequestFailsAndTheSavedRoleHasNoView_shouldFail() {
+        useSchool(["pupils": false])
+        api.mock(GetOwnEnrollmentTypesRequest(), error: NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet))
+
+        // WHEN the teacher had no class at the last start
+        environment.userDefaults?.appRole = .student
+        // THEN
+        XCTAssertFailure(AppRole.ofCurrentUser(env: environment))
+
+        // WHEN
+        environment.userDefaults?.appRole = .teacher
+        // THEN
+        XCTAssertSingleOutputEquals(AppRole.ofCurrentUser(env: environment), .teacher)
+    }
+
     func test_ofCurrentUser_whenRequestFailsAndNoRoleIsSaved_shouldFail() {
         environment.userDefaults?.appRole = nil
         api.mock(GetOwnEnrollmentTypesRequest(), error: NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet))

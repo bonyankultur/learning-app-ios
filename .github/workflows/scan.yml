@@ -71,6 +71,9 @@ jobs:
       - name: Our Swedish words
         run: python3 scripts/check-words.py
 
+      - name: The settings that go into the app
+        run: python3 scripts/dress-app-test.py
+
       # An upstream sample that looks like a secret goes into .gitleaksignore.
       - name: No secret in a commit
         run: |

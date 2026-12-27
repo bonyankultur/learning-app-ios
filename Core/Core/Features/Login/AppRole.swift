@@ -42,7 +42,8 @@ public enum AppRole: String, Equatable {
     public var hasView: Bool { self == .teacher || SchoolLogin.servesPupils }
 
     /// Asks the server at each start, because a role can change. If it does not answer, the role of the last start counts, so that
-    /// saved courses open without a network. Without a saved role this fails: a teacher must not get the view of a student.
+    /// saved courses open without a network. Without a saved role this fails: a teacher must not get the view of a student. It also fails if
+    /// the last role has no view, because the school can have added the teacher to a class since, and only the server knows it.
     public static func ofCurrentUser(env: AppEnvironment) -> AnyPublisher<AppRole, Error> {
         // The answer belongs to this person, also if another one logs in before it comes.
         var defaults = env.userDefaults
@@ -53,7 +54,7 @@ public enum AppRole: String, Equatable {
             .map { response, _ in AppRole(enrollmentTypes: response.map(\.type)) }
             .handleEvents(receiveOutput: { defaults?.appRole = $0 })
             .tryCatch { error -> Just<AppRole> in
-                guard let savedRole, !error.isRefusal else { throw error }
+                guard let savedRole, savedRole.hasView, !error.isRefusal else { throw error }
                 return Just(savedRole)
             }
             .eraseToAnyPublisher()

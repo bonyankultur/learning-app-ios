@@ -182,18 +182,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
                     }
                 },
                 receiveValue: { experience, role in
-                    SchoolTelemetry.appStarted(role: role)
-                    StoppedWorkSender(env: unownedSelf.environment).send()
-                    MessageDraftWatcher.shared.start(env: unownedSelf.environment)
-                    unownedSelf.refreshNotificationTab()
-                    Analytics.shared.logSession(session)
-                    guard role.hasView else { return unownedSelf.showNoClassYet() }
-                    switch role {
-                    case .student:
-                        unownedSelf.setTabBarControllerFor(experience: experience, isStartup: true, session: session)
-                    case .teacher, .parent:
-                        unownedSelf.setRootViewController(for: role)
-                    }
+                    unownedSelf.showView(for: role, experience: experience, of: session)
                 }
             )
             .store(in: &subscriptions)
@@ -241,6 +230,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         stopNightlyDownload()
         prepareSavedData()
         LocalNotificationsInteractor.isAppInFront = true
+        askAgainForAClass()
         BackgroundVideoPlayer.shared.reconnect()
         PushNotificationsInteractor.shared.applicationDidComeToFront {
             UIApplication.shared.registerForPushNotifications()
@@ -456,6 +446,39 @@ extension StudentAppDelegate {
             .store(in: &subscriptions)
     }
 
+    /// The last step of the start, when the server has said who the person is.
+    func showView(for role: AppRole, experience: Experience, of session: LoginSession) {
+        // The answer can be late. Another account can be open since, for example after a tap on its notice, or nobody at all.
+        guard environment.sessionOnScreen == session, !LoginSession.startsWithStartPage else { return }
+        SchoolTelemetry.appStarted(role: role)
+        // Before the next line, so that nothing goes out for a person without a view.
+        guard role.hasView else { return showNoClassYet() }
+        StoppedWorkSender(env: environment).send()
+        MessageDraftWatcher.shared.start(env: environment)
+        refreshNotificationTab()
+        Analytics.shared.logSession(session)
+        switch role {
+        case .student:
+            setTabBarControllerFor(experience: experience, isStartup: true, session: session)
+        case .teacher, .parent:
+            setRootViewController(for: role)
+        }
+    }
+
+    /// The school can have added the teacher to a class while the app was in the background. Without an answer the page stays.
+    func askAgainForAClass() {
+        guard hasNoView, let session = environment.sessionOnScreen else { return }
+        AppRole.ofCurrentUser(env: environment)
+            .sink(
+                receiveCompletion: { _ in },
+                receiveValue: { [weak self] role in
+                    guard let self, hasNoView, role.hasView else { return }
+                    showView(for: role, experience: .academic, of: session)
+                }
+            )
+            .store(in: &subscriptions)
+    }
+
     /// No link and no notice opens here, because its page would be one of a pupil.
     private func showNoClassYet() {
         openAfterLogin = nil
@@ -464,7 +487,7 @@ extension StudentAppDelegate {
         environment.startupDidEndWithoutView()
     }
 
-    private var hasNoView: Bool { window?.rootViewController is WrongAppViewController }
+    var hasNoView: Bool { window?.rootViewController is WrongAppViewController }
 
     private func setRootViewController(for role: AppRole) {
         guard let window, let controller = roleView.makeRootViewController(for: role) else { return }

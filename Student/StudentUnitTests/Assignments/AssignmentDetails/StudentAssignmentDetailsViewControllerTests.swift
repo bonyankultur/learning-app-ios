@@ -62,6 +62,8 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
         XCTAssertEqual(viewController.scrollView?.verticalScrollIndicatorInsets, .zero)
         XCTAssertEqual(viewController.submissionTypesSection?.header.text, "Submission Types")
         XCTAssertEqual(viewController.fileTypesSection?.header.text, "File Types")
+        // The storyboard has no word for it, so this one comes from the texts that are translated.
+        XCTAssertEqual(viewController.lockedSectionHeader.text, "Locked")
         XCTAssertEqual(viewController.attemptsHeadingLabel.text, "Attempts")
         XCTAssertEqual(viewController.gradeHeadingLabel?.text, "Grade")
         XCTAssertEqual(viewController.descriptionHeadingLabel?.text, "Description")

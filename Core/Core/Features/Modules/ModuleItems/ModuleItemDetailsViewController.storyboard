@@ -68,7 +68,7 @@
                                                             <userDefinedRuntimeAttribute type="boolean" keyPath="autoresizesHeight" value="YES"/>
                                                         </userDefinedRuntimeAttributes>
                                                     </wkWebView>
-                                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Locked" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Sxa-Kx-chO" customClass="DynamicLabel" customModule="Core" customModuleProvider="target">
+                                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Sxa-Kx-chO" customClass="DynamicLabel" customModule="Core" customModuleProvider="target">
                                                         <rect key="frame" x="16" y="184" width="303" height="20.333333333333343"/>
                                                         <fontDescription key="fontDescription" type="system" pointSize="17"/>
                                                         <nil key="textColor"/>
@@ -144,6 +144,7 @@
                         <outlet property="container" destination="Mly-3M-vhC" id="C5S-v4-MLh"/>
                         <outlet property="errorView" destination="XQT-Kt-Wb4" id="CjY-ah-4RM"/>
                         <outlet property="lockExplanation" destination="FEh-9B-dMY" id="iKs-l9-h8p"/>
+                        <outlet property="lockedStateLabel" destination="Sxa-Kx-chO" id="Lk7-Qs-w3T"/>
                         <outlet property="lockedTitleLabel" destination="m6M-ji-lwg" id="SXz-CF-lwY"/>
                         <outlet property="lockedView" destination="MxQ-fQ-fML" id="HNA-zB-NYy"/>
                         <outlet property="spinnerView" destination="7lp-Bf-m9b" id="8Pj-Iu-WG9"/>

@@ -73,4 +73,25 @@ final class FaultMailTests: CoreTestCase {
         XCTAssertEqual(url.contains("some-id-42"), false)
         XCTAssertEqual(url.contains("person"), false)
     }
+    func test_write_whenThePhoneHasNoMailApp_shouldShowTheAddress() throws {
+        useSchool(["support": testData.address])
+        let testee = try XCTUnwrap(FaultMail())
+        var opened: [String?] = []
+
+        // WHEN the mail opens
+        testee.write(from: UIViewController(), env: environment) {
+            opened.append($0.scheme)
+            $1(true)
+        }
+        // THEN
+        XCTAssertEqual(opened, ["mailto"])
+        XCTAssertNil(router.presented)
+
+        // WHEN it does not
+        testee.write(from: UIViewController(), env: environment) { $1(false) }
+        // THEN
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.message, testData.address)
+        XCTAssertEqual(alert.actions.map(\.title), ["Copy the Address", "Close"])
+    }
 }

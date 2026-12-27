@@ -70,6 +70,14 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         super.tearDown()
     }
 
+    func test_shouldShowComments_shouldBeTrueOnlyIfPupilsHaveALogin() {
+        XCTAssertEqual(viewModel.shouldShowComments, true)
+
+        useSchool(["pupils": false])
+
+        XCTAssertEqual(viewModel.shouldShowComments, false)
+    }
+
     // MARK: - Grade State Updates
 
     func test_gradeStateChanges_updateStateAndSliderValue() {

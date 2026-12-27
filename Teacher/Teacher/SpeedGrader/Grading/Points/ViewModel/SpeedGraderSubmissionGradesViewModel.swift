@@ -52,6 +52,9 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
 
     let gradeSavingState = CurrentValueSubject<GradeSavingState, Never>(.idle)
 
+    /// A comment is for the pupil.
+    var shouldShowComments: Bool { SchoolLogin.servesPupils }
+
     let shouldShowPointsInput: Bool
     let shouldShowSlider: Bool
     let shouldShowSelector: Bool

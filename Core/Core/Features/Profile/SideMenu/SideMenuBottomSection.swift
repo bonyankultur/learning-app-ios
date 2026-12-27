@@ -157,21 +157,8 @@ struct SideMenuBottomSection: View {
     private func write(_ mail: FaultMail) {
         let dashboard = dashboard
         env.router.dismiss(controller) {
-            guard let url = mail.url() else { return }
-            openURL(url) { isOpen in
-                if !isOpen { showAddress(of: mail, from: dashboard) }
-            }
+            mail.write(from: dashboard, env: env) { openURL($0, completion: $1) }
         }
-    }
-
-    /// The phone has no app for mails, so the person can write from another place.
-    private func showAddress(of mail: FaultMail, from page: UIViewController) {
-        let alert = UIAlertController(title: String(localized: "Report a Fault", bundle: .core), message: mail.address, preferredStyle: .alert)
-        alert.addAction(AlertAction(String(localized: "Copy the Address", bundle: .core), style: .default) { _ in
-            UIPasteboard.general.string = mail.address
-        })
-        alert.addAction(AlertAction(String(localized: "Close", bundle: .core), style: .cancel))
-        env.router.show(alert, from: page, options: .modal())
     }
 
     func handleLogout() {
