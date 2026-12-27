@@ -28,7 +28,6 @@ struct SpeedGraderScreen: View, ScreenViewTrackable {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.viewController) private var controller
     @StateObject private var viewModel: SpeedGraderScreenViewModel
-    @ScaledMetric private var uiScale: CGFloat = 1
 
     private let screenConfig = BaseScreenConfig(
         refreshable: false,
@@ -141,12 +140,22 @@ struct SpeedGraderScreen: View, ScreenViewTrackable {
         Button {
             viewModel.didTapPostPolicyButton.send(controller)
         } label: {
-            Image.eyeLine
-                .size(24 * uiScale.iconScale)
-                .toolbarItemForegroundStyle(.textLightest)
+            BarIcon(image: .eyeLine)
         }
         .identifier("SpeedGrader.postPolicyButton")
         .accessibilityLabel(Text("Post settings", bundle: .teacher))
+    }
+}
+
+/// It asks for the size of the text inside the bar, which has a limit there. The page around the bar has none.
+private struct BarIcon: View {
+    let image: Image
+    @ScaledMetric private var uiScale: CGFloat = 1
+
+    var body: some View {
+        image
+            .size(24 * uiScale.iconScale)
+            .toolbarItemForegroundStyle(.textLightest)
     }
 }
 
