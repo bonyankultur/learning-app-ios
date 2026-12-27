@@ -35,6 +35,8 @@ let router = Router(routes: [
         }
         let controller = PlannerViewController.create(studentID: studentID)
         controller.view.tintColor = SchoolColor.tappable
+        // As a page of its own it needs the way back in this place, and not the menu.
+        controller.navigationItem.leftBarButtonItem = nil
         return controller
     },
 
