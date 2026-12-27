@@ -360,9 +360,50 @@ class FileDetailsViewControllerTests: CoreTestCase {
         XCTAssertEqual((controller.children.first as? AVPlayerViewController)?.allowsVideoFrameAnalysis, false)
     }
 
-    private func makeControllerForStudentFile() {
+    func test_buttons_whenTheFileIsBehindALink_shouldDependOnTheOwner() {
+        let studentFile = StudentFile.userInfoOfLinks[StudentFile.routeKey] as? StudentFile
+
+        // WHEN the server does not say whose it is
+        makeControllerForStudentFile(studentFile)
+        controller.view.layoutIfNeeded()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(controller.toolbar.isHidden, true)
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem, controller.shareButton)
+
+        // WHEN it is of somebody else
+        api.mock(GetFileOwnerRequest(fileID: "1"), value: .init(user: .init(id: "some other id")))
+        makeControllerForStudentFile(studentFile)
+        controller.view.layoutIfNeeded()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(controller.toolbar.isHidden, true)
+
+        // WHEN it is the teacher's own
+        api.mock(GetFileOwnerRequest(fileID: "1"), value: .init(user: .init(id: ID(currentSession.userID))))
+        makeControllerForStudentFile(studentFile)
+        controller.view.layoutIfNeeded()
+        // THEN
+        waitUntil(5, shouldFail: true) { controller.toolbar.isHidden == false }
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem, controller.editButton)
+    }
+
+    func test_link_whenTheFileIsOfAStudent_shouldSayItToTheNextPage() {
+        // WHEN
+        _ = controller.handleLink(.make("https://some.domain.com/files/2"))
+        // THEN
+        XCTAssertNil(router.lastUserInfo)
+
+        // WHEN
+        makeControllerForStudentFile()
+        _ = controller.handleLink(.make("https://some.domain.com/files/2"))
+        // THEN
+        XCTAssertNotNil(router.lastUserInfo?[StudentFile.routeKey])
+    }
+
+    private func makeControllerForStudentFile(_ studentFile: StudentFile? = .init(kind: .file, studentName: nil)) {
         environment.app = .teacher
-        controller = .create(context: context, fileID: "1", studentFile: .init(kind: .file, studentName: nil), environment: environment)
+        controller = .create(context: context, fileID: "1", studentFile: studentFile, environment: environment)
         navigation = UINavigationController(rootViewController: controller)
     }
 

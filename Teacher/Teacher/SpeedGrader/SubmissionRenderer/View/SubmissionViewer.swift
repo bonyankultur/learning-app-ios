@@ -57,6 +57,7 @@ struct SubmissionViewer: View {
                         features: [.invertColorsInDarkMode, .disableShareMenu])
                 .featuresContext(context)
                 .onLink(handleLink)
+                .userInfoOfLinks(StudentFile.userInfoOfLinks)
                 .onNavigationFinished(handleRefresh)
             }
         case .online_quiz:
@@ -81,6 +82,7 @@ struct SubmissionViewer: View {
                             ])
                     .featuresContext(context)
                     .onLink(handleLink)
+                    .userInfoOfLinks(StudentFile.userInfoOfLinks)
                     .onNavigationFinished(handleRefresh)
                 }
             }
@@ -95,6 +97,7 @@ struct SubmissionViewer: View {
             )
             .featuresContext(context)
             .onLink(handleLink)
+            .userInfoOfLinks(StudentFile.userInfoOfLinks)
         case .online_upload:
             let file = submission.attachments?.first { fileID == $0.id } ??
                 submission.attachmentsSorted.first
@@ -131,9 +134,7 @@ struct SubmissionViewer: View {
     }
 
     func handleLink(url: URL) -> Bool {
-        // A link in the work of a student can lead to a file of the student.
-        let userInfo = [StudentFile.routeKey: submission.studentFile(.file, assignment: assignment)]
-        env.router.route(to: url, userInfo: userInfo, from: controller, options: .modal(embedInNav: true, addDoneButton: true))
+        env.router.route(to: url, userInfo: StudentFile.userInfoOfLinks, from: controller, options: .modal(embedInNav: true, addDoneButton: true))
         return true
     }
 
@@ -150,7 +151,8 @@ struct SubmissionViewer: View {
 extension Submission {
 
     func studentFile(_ kind: StudentFile.Kind, assignment: Assignment) -> StudentFile {
-        StudentFile(kind: kind, studentName: assignment.anonymizeStudents || groupID != nil ? nil : user?.name)
+        let hasOneOwner = groupID == nil && fetchedGroup == nil
+        return StudentFile(kind: kind, studentName: hasOneOwner && !assignment.anonymizeStudents ? user?.name : nil)
     }
 }
 

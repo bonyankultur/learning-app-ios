@@ -22,6 +22,7 @@ import WebKit
 
 public struct WebView: UIViewRepresentable {
     private var handleLink: ((URL) -> Bool)?
+    private var userInfoOfLinks: [String: Any]?
     private var handleSize: ((CGFloat) -> Void)?
     private var handleNavigationFinished: (() -> Void)?
     private var handleProvisionalNavigationStarted: ((CoreWebView, WKNavigation?) -> Void)?
@@ -84,6 +85,13 @@ public struct WebView: UIViewRepresentable {
     public func onLink(_ handleLink: @escaping (URL) -> Bool) -> Self {
         var modified = self
         modified.handleLink = handleLink
+        return modified
+    }
+
+    /// What the next page has to know about this one, see `StudentFile`.
+    public func userInfoOfLinks(_ userInfo: [String: Any]?) -> Self {
+        var modified = self
+        modified.userInfoOfLinks = userInfo
         return modified
     }
 
@@ -257,12 +265,13 @@ extension WebView {
         // MARK: CoreWebViewLinkDelegate
 
         public var routeLinksFrom: UIViewController { view.controller.value }
+        public var userInfoOfLinks: [String: Any]? { view.userInfoOfLinks }
 
         public func handleLink(_ url: URL) -> Bool {
             if let handleLink = view.handleLink {
                 return handleLink(url)
             }
-            view.env.router.route(to: url, from: routeLinksFrom)
+            view.env.router.route(to: url, userInfo: userInfoOfLinks, from: routeLinksFrom)
             return true
         }
 

@@ -37,6 +37,26 @@ final class SharedFileTests: CoreTestCase {
         try super.tearDownWithError()
     }
 
+    // MARK: - Another person
+
+    func test_removeAll_whenAPersonHasLeft_shouldTakeOnlyTheirFiles() throws {
+        let other = LoginSession.make(userID: "some other id")
+        let urls = [currentSession, other].compactMap { $0 }.map {
+            URL.Directories.temporary.appendingPathComponent("\($0.uniqueID)/7/some_name.pdf")
+        }
+        for url in urls {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("some text".utf8).write(to: url)
+        }
+        let copy = try SharedFile(copying: saved, name: "some name")
+
+        SharedFile.removeAll(openedBy: [currentSession])
+
+        XCTAssertEqual(FileManager.default.fileExists(atPath: copy.url.path), false)
+        XCTAssertEqual(urls.map { FileManager.default.fileExists(atPath: $0.path) }, [false, true])
+        SharedFile.removeAll(openedBy: [other])
+    }
+
     // MARK: - Name
 
     func test_fileName() {

@@ -52,7 +52,9 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
     var localURL: URL?
     var originURL: URLComponents?
     var canEdit: Bool = true
+    private var mayEditOwnFile = false
     private var studentFile: StudentFile?
+    public var userInfoOfLinks: [String: Any]? { studentFile == nil ? nil : StudentFile.userInfoOfLinks }
 
     private var fileRoute: String {
         "\(context?.pathComponent ?? "")/files/\(fileID)"
@@ -97,7 +99,8 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
         controller.offlineFileInteractor = offlineFileInteractor
         controller.studentAccessInteractor = studentAccessInteractor
         // The bar at the bottom comes with the right to edit, and it has the link and a share button without a question.
-        controller.canEdit = canEdit && controller.env.app == .teacher && studentFile == nil
+        controller.mayEditOwnFile = canEdit && controller.env.app == .teacher
+        controller.canEdit = controller.mayEditOwnFile && studentFile == nil
         controller.studentFile = studentFile
         controller.scheduler = scheduler
 
@@ -158,7 +161,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
            navigationController?.viewControllers.count == 1 {
             addDoneButton(side: .left)
         }
-        navigationItem.rightBarButtonItem = canEdit ? editButton : shareButton
+        updateButtons()
         editButton.accessibilityIdentifier = "FileDetails.editButton"
         shareButton.accessibilityIdentifier = "FileDetails.shareButton"
         shareButton.isEnabled = false
@@ -166,9 +169,6 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
         progressView.progress = 0
         progressView.progressTintColor = Brand.shared.primary
 
-        // For files that the teacher can edit, where "Edit" stands at the top. The file of a message has its share button there, and it
-        // belongs to the person who sent it, so there is no bar for the link alone.
-        toolbar.isHidden = !canEdit
         toolbar.tintColor = Brand.shared.linkColor
         toolbarLinkButton.accessibilityIdentifier = "FileDetails.copyButton"
         toolbarLinkButton.accessibilityLabel = String(localized: "Copy Link", bundle: .core)
@@ -181,6 +181,7 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
 
         view.layoutIfNeeded()
         files.refresh()
+        askForOwnerIfUnknown()
 
         accessReportInteractor?
             .reportFileAccess()
@@ -194,6 +195,29 @@ public class FileDetailsViewController: ScreenViewTrackableViewController, CoreW
                 self?.shareButton.isHidden = isRestricted
             }
             .store(in: &subscriptions)
+    }
+
+    /// For files that the teacher can edit, "Edit" stands at the top, and the bar has the share button. The file of a message has its share
+    /// button at the top, and it belongs to the person who sent it, so there is no bar for the link alone.
+    private func updateButtons() {
+        navigationItem.rightBarButtonItem = canEdit ? editButton : shareButton
+        toolbar.isHidden = !canEdit
+    }
+
+    private func askForOwnerIfUnknown() {
+        guard let studentFile, !studentFile.isOwnerKnown else { return }
+        env.api.makeRequest(GetFileOwnerRequest(fileID: fileID)) { [weak self] answer, _, _ in performUIUpdate {
+            // Without an answer it stays the file of a student.
+            guard let self, let owner = answer?.user?.id?.value, owner == self.env.currentSession?.userID else { return }
+            self.studentFile = nil
+            self.canEdit = self.mayEditOwnFile
+            self.updateButtons()
+        } }
+    }
+
+    public func handleLink(_ url: URL) -> Bool {
+        AppEnvironment.shared.router.route(to: url, userInfo: userInfoOfLinks, from: self)
+        return true
     }
 
     public override func viewDidLayoutSubviews() {
@@ -684,7 +708,7 @@ extension FileDetailsViewController {
     private static let officeExtensions: Set<String> = ["doc", "docx", "ppt", "pptx", "pps", "ppsx", "xls", "xlsx", "key", "pages", "numbers"]
 
     private func embedPDFView(for url: URL) {
-        guard let viewer = PDFViewerViewController(url: url, env: env) else {
+        guard let viewer = PDFViewerViewController(url: url, userInfoOfLinks: userInfoOfLinks, env: env) else {
             // Not a PDF inside. The web view shows what it can.
             return embedWebView(for: url)
         }

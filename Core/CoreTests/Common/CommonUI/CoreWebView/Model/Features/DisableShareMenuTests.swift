@@ -21,6 +21,14 @@ import XCTest
 
 final class DisableShareMenuTests: XCTestCase {
 
+    func test_script_shouldAlsoRunInFrames() {
+        let webView = CoreWebView(features: [.disableShareMenu])
+
+        let script = webView.configuration.userContentController.userScripts.first { $0.source.contains("-webkit-touch-callout") }
+
+        XCTAssertEqual(script?.isForMainFrameOnly, false)
+    }
+
     func test_page_shouldHaveNoMenuForPicturesAndLinks() {
         let linkDelegate = MockCoreWebViewLinkDelegate()
         let webView = CoreWebView(features: [.disableShareMenu])

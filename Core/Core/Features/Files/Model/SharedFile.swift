@@ -57,6 +57,15 @@ public struct SharedFile {
         try? FileManager.default.removeItem(at: allCopies)
     }
 
+    /// Call it when a person has left, after their pages have closed. The next person on the phone has no use for the files that they opened.
+    public static func removeAll(openedBy sessions: some Sequence<LoginSession>) {
+        removeAll()
+        for session in sessions {
+            // `FileDetailsViewController` saves them there. It gets them again if they are gone.
+            try? FileManager.default.removeItem(at: URL.Directories.temporary.appendingPathComponent(session.uniqueID, isDirectory: true))
+        }
+    }
+
     /// Other apps look at the end of the name to see what kind of file it is, so it gets the end of the saved file if it has another one.
     static func fileName(_ name: String, of saved: URL) -> String {
         let forbidden = CharacterSet(charactersIn: "/:\\").union(.controlCharacters).union(.newlines)

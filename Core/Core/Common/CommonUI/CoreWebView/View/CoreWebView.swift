@@ -646,8 +646,9 @@ extension CoreWebView: WKNavigationDelegate {
            let webViewUrl = webView.url?.absoluteString,
            requestUrl.contains(baseUrl), !webViewUrl.contains(baseUrl),
            let url = action.request.url?.path {
+            let userInfo = linkDelegate?.userInfoOfLinks
             vc.dismiss(animated: true) { [weak env] in
-                (env ?? .shared).router.route(to: url, from: from)
+                (env ?? .shared).router.route(to: url, userInfo: userInfo, from: from)
             }
             return decisionHandler(.cancel)
         }
@@ -841,6 +842,7 @@ extension CoreWebView: WKUIDelegate {
             )
             router.route(
                 to: targetURL,
+                userInfo: linkDelegate?.userInfoOfLinks,
                 from: from,
                 options: routeOptions
             )

@@ -31,7 +31,8 @@ private class DisableShareMenu: CoreWebViewFeature {
 
     override func apply(on webView: CoreWebView) {
         webView.allowsLinkPreview = false
-        webView.addScript(script)
+        // An external tool or a quiz can stand in a frame.
+        webView.addScript(script, forMainFrameOnly: false)
     }
 }
 
