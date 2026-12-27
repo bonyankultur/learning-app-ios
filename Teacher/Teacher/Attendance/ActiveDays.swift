@@ -116,7 +116,7 @@ enum ActiveDays: Equatable {
     // MARK: - Lessons in the calendar of Canvas
 
     /// - parameters:
-    ///   - events: Canvas also sends those of other groups, if the teacher belongs to them.
+    ///   - events: Of the class and of all groups that the teacher may see.
     static func lessons(
         in events: [APICalendarEvent],
         courseID: String,
@@ -125,7 +125,8 @@ enum ActiveDays: Equatable {
     ) -> Set<AttendanceDay> {
         let calendars = ["course_\(courseID)", "course_section_\(groupID)"]
         let days = events.compactMap { event -> AttendanceDay? in
-            // An event of a whole day is a holiday or a note. A hidden one only holds together the events of single groups.
+            // An event of a whole day is a holiday or a note. A hidden one only holds together the events of single groups, and
+            // starts with the earliest of them.
             guard calendars.contains(event.context_code), !event.all_day, event.hidden != true, event.workflow_state != .deleted,
                   let start = event.start_at
             else { return nil }

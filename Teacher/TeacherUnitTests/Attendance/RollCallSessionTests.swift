@@ -577,7 +577,6 @@ final class RollCallSessionTests: TeacherTestCase {
         Clock.mockNow(testData.date)
         api.mock(GetCalendarEventsRequest(
             contexts: [.course(testData.courseID)],
-            otherContextCodes: ["course_section_\(testData.section)"],
             startDate: Clock.now.addYears(-1),
             endDate: Clock.now.addYears(1)
         ), value: events)
