@@ -29,7 +29,7 @@ PARTS = {"Student": "", "Core": "Frameworks/Core.framework/", "Teacher": "Framew
 
 # All that SchoolLogin.swift reads. The app takes another word, or another kind of value, as if the word were missing. It would then show what
 # the school wants to switch off. So a slip of the pen must stop the signing.
-YES_OR_NO = {"push", "pushTest", "pupils", "callHome"}
+YES_OR_NO = {"push", "pushTest", "pupils", "callHome", "aiPictures"}
 LOGIN = {"host", "clientID", "clientSecret", "color", "privacy", "support"} | YES_OR_NO
 # All that this script reads outside "login".
 OUTSIDE = {"name", "version", "build", "login", "crash_reports", "environment"}
