@@ -213,7 +213,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     }
 
     func applicationDidBecomeActive(_: UIApplication) {
-        AppStoreReview.handleLaunch()
         CoreWebView.keepCookieAlive(for: environment)
         updateInterfaceStyle(for: window)
     }

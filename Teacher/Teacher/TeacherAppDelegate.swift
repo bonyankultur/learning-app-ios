@@ -144,9 +144,6 @@ class TeacherAppDelegate: UIResponder, UIApplicationDelegate, UNUserNotification
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         CoreWebView.keepCookieAlive(for: environment)
-        if (!uiTesting) {
-            AppStoreReview.handleLaunch()
-        }
         updateInterfaceStyle(for: window)
     }
 
