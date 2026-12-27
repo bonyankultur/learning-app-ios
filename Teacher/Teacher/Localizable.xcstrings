@@ -795,6 +795,36 @@
         }
       }
     },
+    "%@: some marks were not saved. Open Attendance again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: några markeringar sparades inte. Öppna Närvaro igen."
+          }
+        }
+      }
+    },
+    "%@: the mark for %@ was not saved." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: markeringen för %2$@ sparades inte."
+          }
+        }
+      }
+    },
+    "%@: the rest was not saved. Open Attendance again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: resten sparades inte. Öppna Närvaro igen."
+          }
+        }
+      }
+    },
     "%1$@, submitted on %2$@" : {
       "comment" : "Attempt 30, submitted on 2025. Feb 6. at 18:21",
       "localizations" : {
