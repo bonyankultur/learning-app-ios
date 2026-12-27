@@ -122,11 +122,13 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(gradeInteractorMock.lastGrade, "2.5")
 
         // WHEN
+        gradeInteractorMock.answer()
         viewModel.setGradeFromTextField("0,5", inputType: .points, locale: swedish)
         // THEN
         XCTAssertEqual(gradeInteractorMock.lastGrade, "0.5")
 
         // WHEN
+        gradeInteractorMock.answer()
         viewModel.setGradeFromTextField("83,33", inputType: .percentage, locale: swedish)
         // THEN
         XCTAssertEqual(gradeInteractorMock.lastGrade, "83.33%")
@@ -253,7 +255,59 @@ class SpeedGraderSubmissionGradesViewModelTests: TeacherTestCase {
         XCTAssertEqual(viewModel.isShowingGradeSavingErrorAlert, true)
     }
 
+    // MARK: - One after the other
+
+    func test_save_whileAnotherOneRuns_shouldWaitForItsAnswer() {
+        viewModel.setPointsGrade(5)
+
+        // WHEN
+        viewModel.setPointsGrade(6)
+        viewModel.setPointsGrade(7)
+        // THEN
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "5.0")
+
+        // WHEN
+        gradeInteractorMock.answer()
+        // THEN only the newest one goes out
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "7.0")
+        XCTAssertEqual(viewModel.gradeSavingState.value, .saving)
+
+        // WHEN
+        gradeInteractorMock.answer()
+        // THEN
+        XCTAssertEqual(viewModel.gradeSavingState.value, .saved)
+    }
+
+    func test_save_whenThePageHasClosedWhileItWaits_shouldStillGoOut() {
+        var testee: SpeedGraderSubmissionGradesViewModel? = makeViewModel()
+        testee?.setPointsGrade(5)
+        testee?.setPointsGrade(7)
+        testee?.didLeave()
+        testee = nil
+
+        gradeInteractorMock.answer(.failure(NSError.internalError()))
+
+        XCTAssertEqual(gradeInteractorMock.lastGrade, "7.0")
+    }
+
     // MARK: - After the page has closed
+
+    func test_didLeave_whenTheTextWasNoNumber_shouldSayThatItIsNotSaved() {
+        var lines: [String] = []
+        let testee = makeViewModel { lines.append($0) }
+
+        // WHEN the message comes while the page closes
+        testee.setGradeFromTextField("2,,5", inputType: .points)
+        testee.didLeave()
+        // THEN
+        XCTAssertEqual(lines, ["The grade for a student was not saved."])
+
+        // WHEN the text comes when the page is gone
+        testee.setGradeFromTextField("2,,5", inputType: .points)
+        // THEN
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertEqual(gradeInteractorMock.saveGradeCalled, false)
+    }
 
     func test_save_whenItFailsAfterThePageHasClosed_shouldSayItOnAnotherPage() {
         var lines: [String] = []

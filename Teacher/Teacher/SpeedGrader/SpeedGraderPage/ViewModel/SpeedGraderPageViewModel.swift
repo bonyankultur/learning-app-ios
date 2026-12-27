@@ -114,6 +114,7 @@ class SpeedGraderPageViewModel: ObservableObject {
         observeDetailsTabComponentsEmptyState()
         observeAttemptChangesInDatabase()
         observeShownPage(shownUserID)
+        observeOtherChoices()
         open(attemptNumber: submission.attempt)
     }
 
@@ -145,11 +146,33 @@ class SpeedGraderPageViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
+    /// "Excused" stands also in the menu of the status, and the matrix can set the result.
+    private func observeOtherChoices() {
+        gradeStatusViewModel.didSelectGradeStatus
+            .filter { $0.id == GradeStatus.excused.id }
+            .sink { [weak self] _ in self?.gradeViewModel.didChooseElsewhere() }
+            .store(in: &subscriptions)
+
+        guard assignment.useRubricForGrading else { return }
+        for criterion in rubricsViewModel.criterionViewModels {
+            criterion.$stepTapCount
+                .dropFirst()
+                .sink { [weak self] _ in self?.gradeViewModel.didChooseElsewhere() }
+                .store(in: &subscriptions)
+        }
+    }
+
     /// The teacher leaves the page.
     func stop() {
         fileSharer.cancel()
         recordingPlayer.stop()
         gradeViewModel.didLeave()
+        rubricsViewModel.didLeave()
+    }
+
+    func didAppear() {
+        gradeViewModel.didShow()
+        rubricsViewModel.didAppear()
     }
 
     /// As in the line above the page: a group has its own name, and with hidden names it is only "Student".

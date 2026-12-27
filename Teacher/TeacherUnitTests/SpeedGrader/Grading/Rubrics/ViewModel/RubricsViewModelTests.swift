@@ -97,7 +97,7 @@ class RubricsViewModelTests: TeacherTestCase {
         interactor.showSaveError.send(NSError.internalError())
 
         XCTAssertEqual(router.viewControllerCalls.count, 1)
-        XCTAssertEqual((router.presented as? UIAlertController)?.title, "The rubric for Firstname was not saved.")
+        XCTAssertEqual((router.presented as? UIAlertController)?.title, "The rubric for Firstname Lastname was not saved.")
         withExtendedLifetime(older) {}
     }
 

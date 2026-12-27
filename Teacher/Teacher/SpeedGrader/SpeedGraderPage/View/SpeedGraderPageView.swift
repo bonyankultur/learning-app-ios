@@ -124,7 +124,7 @@ struct SpeedGraderPageView: View {
         .onAppear {
             viewModel.giveUpFocus = { [controller] in controller.view.endEditing(true) }
             // Also when another screen above the page has closed.
-            viewModel.gradeViewModel.didShow()
+            viewModel.didAppear()
         }
         .onDisappear(perform: viewModel.stop)
     }

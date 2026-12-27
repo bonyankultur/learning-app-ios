@@ -85,6 +85,9 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     private let mainScheduler: AnySchedulerOf<DispatchQueue>
     private var autoHideCancellable: AnyCancellable?
     private var retryParams: GradeSavingParameters?
+    /// Two saves at the same time could arrive in the wrong order, and the older one would win. So the next one waits for the answer.
+    private var isSending = false
+    private var waitingParams: GradeSavingParameters?
     /// After a swipe the page stays beside the next one, and nobody sees its mark for a failed save.
     private var isOnScreen = true
     /// From the start, because the hand-in can be gone later.
@@ -138,7 +141,15 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     func didLeave() {
         guard isOnScreen else { return }
         isOnScreen = false
-        if gradeSavingState.value == .failure { sayOnOtherPage(notSavedLine, lastError ?? NSError.internalError()) }
+        // The message about a text that is no number can come while the page is closing.
+        if gradeSavingState.value == .failure || isShowingErrorAlert {
+            sayOnOtherPage(notSavedLine, lastError ?? NSError.internalError())
+        }
+    }
+
+    /// A choice in another part of the page that also sets the result. A number that is typed and not sent is older.
+    func didChooseElsewhere() {
+        otherChoiceCount += 1
     }
 
     // MARK: - User Actions
@@ -156,9 +167,11 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     func setGradeFromTextField(_ text: String, inputType: GradeInputTextFieldCell.InputType, locale: Locale = .current) {
         if let grade = Self.grade(ofText: text, inputType: inputType, locale: locale) {
             saveGrade(grade: grade)
-        } else {
+        } else if isOnScreen {
             errorAlertViewModel = .invalidGrade(text)
             isShowingErrorAlert = true
+        } else {
+            sayOnOtherPage(notSavedLine, NSError.internalError())
         }
     }
 
@@ -258,25 +271,42 @@ class SpeedGraderSubmissionGradesViewModel: ObservableObject {
     private func saveGrade(_ params: GradeSavingParameters) {
         retryParams = params
         reportGradeSavingState(.saving)
+        if isSending {
+            waitingParams = params
+        } else {
+            send(params)
+        }
+    }
 
-        // It keeps itself until the answer comes. The page can be closed by then, and the teacher must hear of an error all the same.
+    private func send(_ params: GradeSavingParameters) {
+        isSending = true
+        // It keeps this model until the answer comes. The page can be closed by then, but the next save must go out and the teacher must hear
+        // of an error all the same.
         var subscription: AnyCancellable?
         subscription = gradeInteractor.saveGrade(excused: params.excused, grade: params.grade)
             .receive(on: mainScheduler)
             .sink(
-                receiveCompletion: { [weak self, notSavedLine, sayOnOtherPage] completion in
-                    if case .failure(let error) = completion {
-                        self?.lastError = error
-                        self?.reportGradeSavingState(.failure)
-                        if self?.isOnScreen != true { sayOnOtherPage(notSavedLine, error) }
-                    } else {
-                        self?.reportGradeSavingState(.saved)
-                    }
+                receiveCompletion: { [self] completion in
                     subscription?.cancel()
                     subscription = nil
+                    didSend(completion)
                 },
                 receiveValue: { _ in }
             )
+    }
+
+    private func didSend(_ completion: Subscribers.Completion<Error>) {
+        isSending = false
+        if let next = waitingParams {
+            waitingParams = nil
+            send(next)
+        } else if case .failure(let error) = completion {
+            lastError = error
+            reportGradeSavingState(.failure)
+            if !isOnScreen { sayOnOtherPage(notSavedLine, error) }
+        } else {
+            reportGradeSavingState(.saved)
+        }
     }
 
     private func reportGradeSavingState(_ state: GradeSavingState) {

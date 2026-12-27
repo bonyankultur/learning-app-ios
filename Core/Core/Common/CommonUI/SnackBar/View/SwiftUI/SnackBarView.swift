@@ -43,6 +43,8 @@ struct SnackBarView: View {
     public var body: some View {
         Text(text)
             .lineLimit(3)
+            // With a very large text, a smaller line is better than one without its end.
+            .minimumScaleFactor(0.5)
             .frame(minWidth: 300, maxWidth: maxWidth, alignment: .leading)
             .font(.regular14, lineHeight: .fit)
             .padding(padding)

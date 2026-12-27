@@ -18,6 +18,7 @@
 
 import Core
 import Combine
+import Foundation
 import SwiftUI
 
 class RubricsViewModel: ObservableObject {
@@ -39,6 +40,8 @@ class RubricsViewModel: ObservableObject {
     private let router: Router
     /// From the start, because the hand-in can be gone later.
     private let notSavedLine: String
+    private let sayOnOtherPage: (_ line: String, _ error: Error) -> Void
+    private var isOnScreen = true
     private var subscriptions = Set<AnyCancellable>()
 
     // MARK: - Public Methods
@@ -48,11 +51,13 @@ class RubricsViewModel: ObservableObject {
         submission: Submission,
         interactor: RubricGradingInteractor,
         router: Router,
+        sayOnOtherPage: @escaping (_ line: String, _ error: Error) -> Void = { _, _ in },
         makeNoteDraft: (_ criterionID: String) -> CommentDraft? = { _ in nil }
     ) {
         self.notSavedLine = submission.matrixNotSavedLine(assignment: assignment)
         self.interactor = interactor
         self.router = router
+        self.sayOnOtherPage = sayOnOtherPage
 
         criterionViewModels = (assignment.rubric ?? []).map { criterion in
             return RubricCriterionViewModel(
@@ -64,6 +69,14 @@ class RubricsViewModel: ObservableObject {
             )
         }
         interactor.page = self
+
+        for criterion in criterionViewModels {
+            criterion.$isShowingErrorAlert
+                .sink { [weak self] isShowing in
+                    if isShowing, let self, !isOnScreen { sayNotSaved() }
+                }
+                .store(in: &subscriptions)
+        }
 
         if !assignment.hideRubricPoints, !criterionViewModels.isEmpty {
             let possible = assignment.rubricPointsPossible ?? criterionViewModels.reduce(0) { $0 + $1.points }
@@ -95,10 +108,27 @@ class RubricsViewModel: ObservableObject {
 
     /// The page of this student is on the screen now.
     func didShow() {
+        isOnScreen = true
         interactor.readInBackground()
     }
 
+    /// Also when another screen above the page has closed.
+    func didAppear() {
+        isOnScreen = true
+    }
+
+    func didLeave() {
+        guard isOnScreen else { return }
+        isOnScreen = false
+        // The message about a text that is no number can come while the page is closing.
+        if criterionViewModels.contains(where: \.isShowingErrorAlert) { sayNotSaved() }
+    }
+
     // MARK: - Private Methods
+
+    private func sayNotSaved() {
+        sayOnOtherPage(notSavedLine, NSError.internalError())
+    }
 
     private func showError(_ error: Error) {
         // Two pages of one student can use the same sender. The newer one says it.

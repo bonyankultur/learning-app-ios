@@ -39,6 +39,13 @@ class GradeInteractorMock: GradeInteractor {
         return saveGradeSubject.eraseToAnyPublisher()
     }
 
+    /// The answer to the save that runs. The next save gets one of its own.
+    func answer(_ completion: Subscribers.Completion<Error> = .finished) {
+        let running = saveGradeSubject
+        saveGradeSubject = .init()
+        running.send(completion: completion)
+    }
+
     func reset() {
         saveGradeCalled = false
         lastExcused = nil
