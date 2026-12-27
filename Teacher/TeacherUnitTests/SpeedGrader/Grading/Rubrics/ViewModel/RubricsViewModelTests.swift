@@ -113,6 +113,35 @@ class RubricsViewModelTests: TeacherTestCase {
         XCTAssertEqual((router.presented as? UIAlertController)?.message, "some reason")
     }
 
+    func test_showSaveError_afterOK_shouldTakeTheChoiceBackAndPutTheNoteIntoItsField() throws {
+        let assignment = Assignment.make(from: .make(rubric: [.make(id: "rubric1", points: 1)]))
+        viewModel = RubricsViewModel(assignment: assignment, submission: .make(), interactor: interactor, router: router)
+        let criterion = try XCTUnwrap(viewModel.criterionViewModels.first)
+        interactor.onReadError = { [unowned self] in interactor.assessmentsSubject.send(["rubric1": .init(comments: "old note")]) }
+        interactor.assessmentsSubject.send(["rubric1": .init(comments: "new note", points: 1)])
+
+        // WHEN
+        interactor.showSaveError.send(NSError.internalError())
+        // THEN the choice stays while the question is open
+        XCTAssertEqual(interactor.readErrorCount, 0)
+        XCTAssertEqual(criterion.userPoints, 1)
+
+        // WHEN
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        (alert.actions.first as? AlertAction)?.handler?(AlertAction())
+        // THEN
+        XCTAssertEqual(interactor.readErrorCount, 1)
+        XCTAssertEqual(criterion.userPoints, nil)
+        XCTAssertEqual(criterion.userComment, "old note")
+        XCTAssertEqual(criterion.typedNote, "new note")
+        XCTAssertEqual(criterion.hasEarlierNote, true)
+
+        // WHEN the server has the note all the same
+        interactor.assessmentsSubject.send(["rubric1": .init(comments: "new note")])
+        // THEN
+        XCTAssertEqual(criterion.typedNote, nil)
+    }
+
     func test_showSaveError_whileThePageCloses_shouldBeALineOnTheNextPage() {
         final class ClosingPage: UIViewController {
             override var isBeingDismissed: Bool { true }

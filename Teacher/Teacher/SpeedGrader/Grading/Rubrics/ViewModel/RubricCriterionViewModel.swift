@@ -31,8 +31,9 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
     @Published var userRatingBubble: RubricRatingBubble?
     /// A note that the teacher has typed and not sent.
     @Published private(set) var typedNote: String?
-    /// True if the note was typed on an earlier visit. The saved one can be newer, so the page shows both.
-    let hasEarlierNote: Bool
+    /// True if the note was typed on an earlier visit, or if the server did not take it. The saved one can be another one, so the page shows
+    /// both.
+    private(set) var hasEarlierNote: Bool
     @Published private(set) var stepTapCount = 0
     /// Points that the teacher has typed or cleared in the field.
     @Published private(set) var typedPointsCount = 0
@@ -83,6 +84,7 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
 
     private let interactor: RubricGradingInteractor
     private let noteDraft: CommentDraft?
+    private var refusedNote: String?
     private var subscriptions = Set<AnyCancellable>()
 
     init(
@@ -171,6 +173,12 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
             .flatMap({ points in ratingViewModels.first { $0.matchPoints(points) } })
 
         userRatingBubble = ratingModel.flatMap({ $0.bubble })
+
+        // Only the answer was lost, and the server has the note all the same.
+        if let refusedNote, typedNote == refusedNote, refusedNote.trimmed() == userComment?.trimmed() {
+            self.refusedNote = nil
+            typedNote = nil
+        }
     }
 
     // MARK: - User Actions
@@ -188,6 +196,15 @@ class RubricCriterionViewModel: ObservableObject, Identifiable {
         noteDraft?.keep(newComment)
         userComment = newComment
         interactor.updateComment(criterionId: criterionID, comment: newComment)
+    }
+
+    /// The page shows the note of the server again. What the teacher has written goes back into the field, and does not go away.
+    func keepRefusedNote(_ note: String?) {
+        guard let note = note?.nilIfEmpty, typedNote == nil, note.trimmed() != userComment?.trimmed() else { return }
+        refusedNote = note
+        hasEarlierNote = true
+        typedNote = note
+        noteDraft?.keep(note)
     }
 
     func updateCustomRating(_ newPoints: Double) {
