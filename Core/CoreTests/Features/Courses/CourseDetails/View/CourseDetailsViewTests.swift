@@ -35,7 +35,9 @@ final class CourseDetailsViewTests: CoreTestCase {
         super.tearDown()
     }
 
-    /// The server mostly answers with the rows that are on the screen already. The page kept the old ones then, and the mark went to the new.
+    /// The server mostly answers with the rows that are on the screen already, and the mark goes to the new ones. If they count as equal to the
+    /// old ones, SwiftUI can leave the old ones on the screen. It does that only in the app as it is published, and not in this build for tests.
+    /// So the picture alone does not show the fault, and the test also compares the rows.
     func test_mark_whenTheServerHasAnsweredWithTheSameRows_shouldBeOnTheScreen() throws {
         let viewModel = makeViewModel()
         let page = CoreHostingController(CourseDetailsView(viewModel: viewModel))
@@ -43,11 +45,14 @@ final class CourseDetailsViewTests: CoreTestCase {
         waitUntil(5, shouldFail: true) { rows(of: viewModel).count == 2 }
         drainMainQueue()
         let oldRow = try XCTUnwrap(rows(of: viewModel).first)
+        let oldState = viewModel.state
 
         // WHEN the same rows come again
         Clock.mockNow(Self.now.addingTimeInterval(90))
         NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
         waitUntil(5, shouldFail: true) { rows(of: viewModel).first !== oldRow }
+        XCTAssertEqual(rows(of: viewModel).first?.tabID, oldRow.tabID)
+        XCTAssertNotEqual(viewModel.state, oldState)
         let unmarked = makePicture(of: page)
         XCTAssertEqual(makePicture(of: page), unmarked)
         // AND the person chooses one
