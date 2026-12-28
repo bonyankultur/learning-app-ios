@@ -374,7 +374,8 @@ public enum SchoolTelemetry {
         let now = Clock.now
         let failure = before.failure.flatMap { now.timeIntervalSince($0.date) < sameMoment ? $0 : nil }
         let code = error.map(code(of:)) ?? failure?.code ?? TelemetryScrubber.noCode
-        guard TelemetryScrubber.isFault(code: code) else { return }
+        let step = details["step"].flatMap(TelemetryScrubber.Step.init)
+        guard TelemetryScrubber.isFault(code: code, step: step) else { return }
 
         // A failed hand-in, upload or login is reported where it happens, with its step. The alert after it is the same moment.
         switch place {
