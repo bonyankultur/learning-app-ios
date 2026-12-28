@@ -88,10 +88,7 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
     }
 
     func test_unsentText_inAFieldWithOneLine_shouldBeTrueOnlyAfterAChange() {
-        testee = CoreWebView(features: [.rememberFields])
-        window.rootViewController?.view.addSubview(testee)
-        testee.loadHTMLString("<body></body>", baseURL: nil)
-        waitUntil(30, shouldFail: true) { !testee.isLoading }
+        loadForm()
         let open = """
             document.body.innerHTML = '<input id="title" value="old title">'
             const title = document.getElementById('title')
@@ -101,6 +98,21 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
         XCTAssertEqual(answer(after: open), false)
         XCTAssertEqual(answer(after: open + "; title.value = 'new title'"), true)
         XCTAssertEqual(answer(after: open + "; title.value = 'new title'; title.value = 'old title'"), false)
+    }
+
+    func test_unsentText_inAForm_whenAFileComesOrGoes_shouldBeTrue() {
+        let file = "<i data-testid=\"removable-item\">some file</i>"
+        let touch = "document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))"
+
+        // WHEN there is an old file, and the person only looks
+        loadForm()
+        XCTAssertEqual(answer(after: "document.body.innerHTML = '\(file)'; \(touch)"), false)
+        // WHEN the person takes it away
+        XCTAssertEqual(answer(after: "document.body.innerHTML = ''"), true)
+
+        // WHEN the person attaches the first one
+        loadForm()
+        XCTAssertEqual(answer(after: "\(touch); document.body.innerHTML = '\(file)'"), true)
     }
 
     func test_unsentText_whenThePageDoesNotAnswer_shouldGiveNilOnce() {
@@ -113,6 +125,14 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private func loadForm() {
+        testee.removeFromSuperview()
+        testee = CoreWebView(features: [.rememberFields])
+        window.rootViewController?.view.addSubview(testee)
+        testee.loadHTMLString("<body></body>", baseURL: nil)
+        waitUntil(30, shouldFail: true) { !testee.isLoading }
+    }
 
     /// The form of an answer, with the marks of Canvas (DiscussionEdit.tsx, RemovableItem.tsx).
     private func form(attachment: String, isSendOff: Bool = false, isHidden: Bool = false) -> String {

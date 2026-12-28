@@ -120,6 +120,35 @@ class DiscussionReplyViewControllerTests: CoreTestCase {
         XCTAssertEqual(router.dismissed, nil)
     }
 
+    func test_cancel_whileAPictureIsOnItsWay_shouldAsk() {
+        controller.view.layoutIfNeeded()
+        controller.rce(controller.editor, canSubmit: false)
+        controller.rce(controller.editor, isUploading: true)
+
+        controller.cancel()
+
+        XCTAssertEqual((router.presented as? UIAlertController)?.title, "Close without saving?")
+    }
+
+    func test_cancel_whileTheAnswerIsOnItsWay_shouldWait() {
+        controller.view.layoutIfNeeded()
+        let cancel = controller.navigationItem.leftBarButtonItem
+
+        // WHEN it is on its way
+        controller.sendButton.customView = UIView()
+        controller.cancel()
+        // THEN
+        XCTAssertEqual(router.dismissed, nil)
+        XCTAssertEqual(router.presented, nil)
+
+        // WHEN it does not arrive
+        cancel?.isEnabled = false
+        controller.saveReplyComplete(error: NSError.internalError())
+        // THEN
+        XCTAssertEqual(cancel?.isEnabled, true)
+        XCTAssertEqual(router.dismissed, nil)
+    }
+
     func testLayout() {
         let nav = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()

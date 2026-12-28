@@ -54,6 +54,9 @@ public struct DiscussionEditWebViewModel: EmbeddedWebPageViewModel {
     /// A link opens the page on top of another one, and the menu of a discussion opens it over everything.
     private func close(_ host: UIViewController) {
         let pages = host.navigationController?.viewControllers ?? []
-        if pages.count > 1, pages.first !== host { router.pop(from: host) } else { router.dismiss(host) }
+        guard pages.count > 1, pages.first !== host else { return router.dismiss(host) }
+        // The question would stay over the page below.
+        if let question = host.presentedViewController as? UIAlertController { question.dismiss(animated: false) }
+        router.pop(from: host)
     }
 }

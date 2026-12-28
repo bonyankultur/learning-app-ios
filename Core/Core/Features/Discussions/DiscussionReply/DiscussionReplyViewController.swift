@@ -73,6 +73,8 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
     )
 
     var attachmentURL: URL?
+    /// A picture in the text is on its way.
+    private var isUploading = false
     let collapsedHeight: CGFloat = 120
     var context = Context.currentUser
     var editEntryID: String?
@@ -293,6 +295,10 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
         updateButtons()
     }
 
+    public func rce(_ editor: RichContentEditorViewController, isUploading: Bool) {
+        self.isUploading = isUploading
+    }
+
     public func rce(_ editor: RichContentEditorViewController, didError error: Error) {
         showError(error)
     }
@@ -306,9 +312,9 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
             guard let self else { return }
             CloseQuestion.ask(on: self, router: env.router, close: close)
         }
-        // The answer is on its way already.
-        guard sendButton.customView == nil else { return close() }
-        guard attachmentURL == nil else { return ask() }
+        // The answer is on its way. If it does not arrive, its text must still be here.
+        guard sendButton.customView == nil else { return }
+        guard attachmentURL == nil, !isUploading else { return ask() }
         guard editEntryID != nil else { return rceCanSubmit ? ask() : close() }
         // The old text has not come yet, so the person cannot have changed it.
         guard let editHTML else { return close() }
@@ -321,6 +327,7 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
         let spinner = CircleProgressView(frame: CGRect(x: 0, y: 0, width: 40, height: 24))
         spinner.color = nil
         sendButton.customView = spinner
+        navigationItem.leftBarButtonItem?.isEnabled = false
         updateButtons()
         editor.getHTML { (html: String) in
             self.saveReply(html)
@@ -354,6 +361,7 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
     func saveReplyComplete(error: Error?) {
         if let error = error {
             sendButton.customView = nil
+            navigationItem.leftBarButtonItem?.isEnabled = true
             updateButtons()
             showError(error)
             return

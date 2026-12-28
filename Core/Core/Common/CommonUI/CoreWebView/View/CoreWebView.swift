@@ -527,7 +527,7 @@ open class CoreWebView: WKWebView {
             const form = '[data-testid="DiscussionEdit-container"]'
             return [...framed, ...all('[contenteditable="true"]')].some(element => hasContent(element) && !isAsOpened(element))
                 || all('textarea').some(field => isVisible(field) && field.value.trim() !== '')
-                || window.hasChangedField?.() === true
+                || window.hasChangedForm?.() === true
                 || all(`${form} [data-testid="removable-item"], ${form} [data-testid="DiscussionEdit-submit"]:disabled`).some(isVisible)
         })()
         """#
