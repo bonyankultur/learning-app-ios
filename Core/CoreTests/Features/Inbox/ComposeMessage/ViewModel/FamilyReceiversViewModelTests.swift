@@ -332,6 +332,24 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
     }
 
+    func test_addedGuardians_whenTheGroupIsTakenOutWithoutANetwork_shouldBeForgotten() {
+        let group = makeGroup(["1"])
+        var receivers = makeReceivers([makeFamily(guardians: [testData.guardian4], hasLogin: true)])
+        receivers.pupilIDsByGroup = ["7": ["1"]]
+        interactor.result = .success(receivers)
+        recipients.send([group])
+        testee.openedFamily = testee.receivers?.families.first
+        testee.add(testData.guardian4)
+
+        interactor.result = .failure(URLError(.notConnectedToInternet))
+        testee.retry()
+        recipients.send([])
+        interactor.result = .success(receivers)
+        recipients.send([group])
+
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
+    }
+
     func test_addedGuardians_whenAnotherReceiverChanges_shouldStay() {
         open(makeFamily(guardians: [testData.guardian4], hasLogin: true))
         testee.add(testData.guardian4)

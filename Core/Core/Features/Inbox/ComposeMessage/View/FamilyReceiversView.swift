@@ -58,6 +58,10 @@ struct FamilyStatusView: View {
                         Text(text)
                             .foregroundStyle(Color.textDanger)
                     }
+                    if let text = model.grownGroupText {
+                        Text(text)
+                            .foregroundStyle(Color.textDanger)
+                    }
                     if let text = model.unreachableText {
                         if model.hasManyUnreached {
                             Button(action: showUnreached) {
