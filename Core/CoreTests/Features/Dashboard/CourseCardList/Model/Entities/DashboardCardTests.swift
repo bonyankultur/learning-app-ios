@@ -101,6 +101,12 @@ class DashboardCardTests: CoreTestCase {
         XCTAssertEqual(card.timeText, nil)
     }
 
+    func test_timeText_shouldKeepTheAgesTogether() {
+        let card = saveCard(id: "7", courseDescription: "Söndagar 10:00 · 12–18 år", term: nil)
+
+        XCTAssertEqual(card.timeText, "Söndagar 10:00\u{00A0}· 12\u{2060}–\u{2060}18\u{00A0}år")
+    }
+
     private func saveCard(id: ID, courseDescription: String?, term: String?) -> DashboardCard {
         Course.make(from: .make(id: id, course_code: "some code", public_description: courseDescription))
         return DashboardCard.save(.make(courseCode: "some code", id: id, term: term), position: 0, in: databaseClient)

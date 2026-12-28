@@ -46,7 +46,15 @@ public final class DashboardCard: NSManagedObject {
     /// The line below the name. The school writes the day and the time in the course's own description.
     /// The code of a course is a grouping key, not a text for people, so it is never there.
     var timeText: String? {
-        course?.publicDescription?.nilIfEmpty ?? term?.nilIfEmpty
+        (course?.publicDescription?.nilIfEmpty ?? term?.nilIfEmpty).map(Self.keepingTogether)
+    }
+
+    /// "Sundays 10:00 · 12–18 years" can break only after the dot, and not inside "12–18 years".
+    private static func keepingTogether(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: " ·", with: "\u{00A0}·")
+            .replacingOccurrences(of: #"(\d)–(\d)"#, with: "$1\u{2060}–\u{2060}$2", options: .regularExpression)
+            .replacingOccurrences(of: #"(\d) (år)\b"#, with: "$1\u{00A0}$2", options: .regularExpression)
     }
 
     public var isTeacherEnrollment: Bool {
