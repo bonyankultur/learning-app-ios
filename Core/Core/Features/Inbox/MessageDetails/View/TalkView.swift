@@ -67,6 +67,7 @@ struct TalkView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if details.state == .data, details.isReplyButtonVisible, let compose = field.compose {
                 TalkFieldView(field: field, compose: compose, receivers: receivers, canReplyAll: !details.isStudentAccessRestricted)
+                    .onChange(of: compose.isSaveFailing) { UnsentPages.watchTheWayBack(of: controller.value, env: env) }
             }
         }
         .notUpdatedLine(isShown: details.isNotUpdated)
@@ -95,6 +96,8 @@ struct TalkView: View {
             model.isOnScreen = false
         }
     }
+
+    var isSaveFailing: Bool { field.compose?.isSaveFailing == true }
 
     /// The field stands where the tabs are on a phone. On an iPad they are at the top.
     private func showTabs(_ isShown: Bool) {
@@ -261,5 +264,13 @@ struct TalkView: View {
         }
         .accessibilityLabel(Text("More options", bundle: .core))
         .accessibilityIdentifier("Talk.more")
+    }
+}
+
+extension TalkView: KeepsUnsentWorkView {
+    var keepsUnsentWork: Bool { field.compose?.isSavedAsDraft != false }
+
+    func willCloseForAnotherUser() {
+        field.close()
     }
 }

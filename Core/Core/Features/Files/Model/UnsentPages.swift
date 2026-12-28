@@ -162,6 +162,13 @@ public enum UnsentPages {
     /// - parameters:
     ///   - leave: Called at once if there is no discussion, soon after if nothing is written, and else only if the person says so.
     static func askBeforeLeaving(_ page: UIViewController, env: AppEnvironment = .shared, leave: @escaping () -> Void) {
+        // Perhaps there is room on the phone now.
+        if unsavedTalks(in: page).contains(where: { !$0.keepsUnsentWork }) {
+            // A second tap can come before the answer.
+            guard page.presentedViewController == nil else { return }
+            let message = String(localized: "The message cannot be saved, because the storage is full.", bundle: .core)
+            return CloseQuestion.ask(on: page, router: env.router, message: message, close: leave)
+        }
         let webViews = discussions(in: page)
         guard !webViews.isEmpty else { return leave() }
         ask(webViews) { [weak page] replies in
@@ -194,10 +201,23 @@ public enum UnsentPages {
         return pagesInside(page).flatMap(hiddenColumns)
     }
 
-    static func hasDiscussion(in page: UIViewController?) -> Bool { !discussions(in: page).isEmpty }
+    /// Also for a conversation with a text that the phone can not save. All others save it by themselves, and nobody asks.
+    static func hasDiscussion(in page: UIViewController?) -> Bool { !discussions(in: page).isEmpty || !unsavedTalks(in: page).isEmpty }
 
     /// True from the start, also while the web page of the discussion is not there yet.
-    static func canHoldAnAnswer(_ page: UIViewController) -> Bool { isDiscussion(page) || pagesInside(page).contains(where: canHoldAnAnswer) }
+    static func canHoldAnAnswer(_ page: UIViewController) -> Bool {
+        isDiscussion(page) || isUnsavedTalk(page) || pagesInside(page).contains(where: canHoldAnAnswer)
+    }
+
+    private static func isUnsavedTalk(_ page: UIViewController) -> Bool {
+        (page as? CoreHostingController<TalkView>)?.rootView.content.isSaveFailing == true
+    }
+
+    private static func unsavedTalks(in page: UIViewController?) -> [CoreHostingController<TalkView>] {
+        guard let page else { return [] }
+        if isUnsavedTalk(page), let talk = page as? CoreHostingController<TalkView> { return [talk] }
+        return pagesInside(page).flatMap { unsavedTalks(in: $0) }
+    }
 
     /// The page of a discussion calls it when it appears. The back button then asks first. A swipe asks too, see `CoreNavigationController`.
     static func watchTheWayBack(of page: UIViewController, env: AppEnvironment) {

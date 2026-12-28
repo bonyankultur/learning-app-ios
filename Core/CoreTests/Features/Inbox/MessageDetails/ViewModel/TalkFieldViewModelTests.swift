@@ -208,6 +208,50 @@ final class TalkFieldViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.compose?.recipients.flatMap(\.ids), ["20", "30", "31"])
     }
 
+    // MARK: - The way back
+
+    func test_leave_whenThePhoneIsFull_shouldAskFirst() throws {
+        try fillThePhone()
+        openPage()
+        let talk = makePage()
+        let navigation = CoreNavigationController(rootViewController: UIViewController())
+        navigation.pushViewController(talk, animated: false)
+        var leaveCount = 0
+
+        // WHEN nothing is written
+        UnsentPages.askBeforeLeaving(navigation, env: environment) { leaveCount += 1 }
+        // THEN
+        XCTAssertEqual(leaveCount, 1)
+        XCTAssertEqual(UnsentPages.canHoldAnAnswer(talk), false)
+
+        // WHEN the text cannot be saved
+        write()
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        XCTAssertEqual(testee.compose?.isSaveFailing, true)
+        UnsentPages.watchTheWayBack(of: talk, env: environment)
+        UnsentPages.askBeforeLeaving(navigation, env: environment) { leaveCount += 1 }
+        // THEN
+        XCTAssertEqual(leaveCount, 1)
+        XCTAssertNotNil(talk.navigationItem.backAction)
+        let alert = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(alert.message, "The message cannot be saved, because the storage is full.")
+        let close = try XCTUnwrap(alert.actions.last as? AlertAction)
+        close.handler?(close)
+        XCTAssertEqual(leaveCount, 2)
+    }
+
+    func test_leave_whenTheTextIsSaved_shouldNotAsk() {
+        write()
+        let talk = makePage()
+        var leaveCount = 0
+
+        UnsentPages.askBeforeLeaving(talk, env: environment) { leaveCount += 1 }
+
+        XCTAssertEqual(leaveCount, 1)
+        XCTAssertEqual(talk.keepsUnsentWork, true)
+        XCTAssertEqual(testee.compose?.isSaveFailing, false)
+    }
+
     // MARK: - Drafts
 
     func test_close_shouldKeepTheTextAndTheNextPageShouldOpenWithIt() {
@@ -295,6 +339,18 @@ final class TalkFieldViewModelTests: CoreTestCase {
             didSend: { [unowned self] in didSendCount += 1 }
         )
         update(conversation)
+    }
+
+    private func makePage() -> CoreHostingController<TalkView> {
+        let details = MessageDetailsViewModel(
+            interactor: MessageDetailsInteractorLive(env: environment, conversationID: "1"),
+            studentAccessInteractor: StudentAccessInteractorMock(),
+            myID: testData.me,
+            allowArchive: true,
+            env: environment
+        )
+        let model = TalkViewModel(details: details, receivers: receivers, field: testee, myID: testData.me, reader: .teacher, draftWatcher: watcher)
+        return CoreHostingController(TalkView(model: model), env: environment)
     }
 
     private func update(_ conversation: Conversation) {

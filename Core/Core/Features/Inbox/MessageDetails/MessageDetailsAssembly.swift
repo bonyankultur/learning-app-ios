@@ -28,7 +28,7 @@ public enum MessageDetailsAssembly {
     }
 
     /// The only place that chooses between them.
-    private static let page = Page.letters
+    private static let page = Page.talk
 
     public static func makeViewController(
         conversationID: String,
