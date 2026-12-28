@@ -121,29 +121,28 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
     }
 
     func test_unsentText_inAForm_whenCanvasGivesTheEditorAnOldText_shouldBeTrueOnlyAfterAChange() {
-        let open = """
-            const body = addFrame('<p>old text</p>', true)
-            window.editor = {
-                initialized: true, changed: false, startContent: '<p></p>',
-                getBody: () => body, getContent: () => body.innerHTML, isDirty() { return this.changed }
-            }
-            window.tinymce = { get: () => [window.editor] }
-        """
-
         // WHEN nobody has touched it
         loadForm()
-        XCTAssertEqual(answer(after: open), false)
-        waitForTheScript()
+        XCTAssertEqual(answer(after: openEditor), false)
         // WHEN the person only comes and goes: the editor calls that a change
-        XCTAssertEqual(answer(after: "window.editor.changed = true", isSamePage: true), false)
+        XCTAssertEqual(answer(after: "\(touchEditor); window.editor.isChanged = true", isSamePage: true), false)
         // WHEN the person makes a word bold
         XCTAssertEqual(answer(after: "window.editor.getBody().innerHTML = '<p><b>old</b> text</p>'", isSamePage: true), true)
-
-        // WHEN the editor has not seen the writing
-        loadForm()
-        XCTAssertEqual(answer(after: open), false)
+        // WHEN the editor calls itself not changed again, for example after a save of its own
+        XCTAssertEqual(answer(after: "window.editor.isChanged = false", isSamePage: true), true)
         waitForTheScript()
+        XCTAssertEqual(answer(after: touchEditor, isSamePage: true), true)
+        // WHEN the editor is away, or Canvas has built it again with the new text
+        XCTAssertEqual(answer(after: "delete window.tinymce", isSamePage: true), true)
+        XCTAssertEqual(answer(after: "\(openEditor); body.innerHTML = '<p><b>old</b> text</p>'; \(touchEditor)"), true)
+    }
+
+    func test_unsentText_inAForm_whenTheEditorDoesNotSeeTheWriting_shouldBeTrue() {
+        loadForm()
+        XCTAssertEqual(answer(after: openEditor), false)
         XCTAssertEqual(answer(after: "window.editor.getBody().dispatchEvent(new InputEvent('input'))", isSamePage: true), true)
+        // WHEN Canvas has built the editor again
+        XCTAssertEqual(answer(after: openEditor), true)
     }
 
     func test_unsentText_inAForm_whenTheTextIsShownAsHTML_shouldBeTrueOnlyAfterAChange() {
@@ -188,6 +187,17 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
         testee.loadHTMLString("<body></body>", baseURL: URL(string: address))
         waitUntil(30, shouldFail: true) { !testee.isLoading }
     }
+
+    private let touchEditor = "window.editor.getBody().dispatchEvent(new FocusEvent('focusin', { bubbles: true }))"
+
+    private let openEditor = """
+        const body = addFrame('<p>old text</p>', true)
+        window.editor = {
+            id: 'some id', initialized: true, isChanged: false, startContent: '<p></p>',
+            getBody: () => body, getContent: () => body.innerHTML, isDirty() { return this.isChanged }
+        }
+        window.tinymce = { get: () => [window.editor] }
+    """
 
     /// The script looks at the editor three times in a second.
     private func waitForTheScript() {
