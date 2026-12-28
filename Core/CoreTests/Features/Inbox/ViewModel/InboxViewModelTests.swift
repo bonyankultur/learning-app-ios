@@ -176,6 +176,7 @@ class InboxViewModelTests: CoreTestCase {
 
     func test_draftDidTap_shouldOpenIt() throws {
         _ = try makeStoreWithDraft()
+        addTeardownBlock { [unowned self] in closeWithoutDraft(router.presented) }
 
         testee.draftDidTap.send((id: "some id", controller: WeakViewController()))
 

@@ -80,6 +80,7 @@ class CoreTestCase: XCTestCase {
         AppEnvironment.shared = environment
         AppEnvironment.shared.uploadManager = uploadManager
         LoginSession.add(environment.currentSession!)
+        removeUnsentTexts()
         envResolver.offlineDirectoryOverride = workingDirectory
         pushNotificationsInteractor = PushNotificationsInteractor(
             notificationCenter: notificationCenter,
@@ -121,6 +122,19 @@ class CoreTestCase: XCTestCase {
         }
 
         try super.tearDownWithError()
+    }
+
+    /// For a test that opens a page with a draft. The router keeps the page, so it would save the draft into the real folder a moment later, and
+    /// a logout in another test would ask about it.
+    func closeWithoutDraft(_ page: UIViewController?) {
+        (page as? KeepsUnsentWork)?.willCloseForAnotherUser()
+        removeUnsentTexts()
+    }
+
+    /// The real folder stays between two tests, and on a simulator also between two runs.
+    private func removeUnsentTexts() {
+        let keepers: [UnsentWorkKeeper] = [MessageDraftStore(), TextDraftStore()]
+        keepers.filter { $0.hasUnsentWork(of: currentSession) }.forEach { $0.removeUnsentWork(of: currentSession) }
     }
 
     func waitForMainAsync() {
