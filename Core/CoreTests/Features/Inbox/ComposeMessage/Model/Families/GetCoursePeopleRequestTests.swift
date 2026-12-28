@@ -42,7 +42,9 @@ final class GetCoursePeopleRequestTests: XCTestCase {
             """.utf8))
 
         XCTAssertEqual(pupils.map(\.login_id), ["some login", nil, "some login", nil])
-        XCTAssertEqual(pupils.map(\.isMarkedWithoutLogin), [false, false, true, false])
+        XCTAssertEqual(pupils.map { $0.hasLogin(rights: .init(view_user_logins: true, read_sis: true)) }, [true, false, false, false])
+        // Without both rights only the mark of the school counts
+        XCTAssertEqual(pupils.map { $0.hasLogin(rights: .init(view_user_logins: true, read_sis: false)) }, [nil, nil, false, nil])
     }
 
     func test_loginRights_shouldNeedBoth() throws {

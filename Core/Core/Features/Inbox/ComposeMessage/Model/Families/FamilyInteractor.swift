@@ -27,6 +27,10 @@ protocol FamilyInteractor {
 
     /// - returns: The guardians by the ID of the pupil.
     func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error>
+
+    /// Asks nothing about guardians.
+    /// - returns: By the ID of the pupil, whether they have a login. Without those of whom nobody knows it.
+    func logins(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Bool], Error>
 }
 
 struct FamilyInteractorLive: FamilyInteractor {
@@ -59,6 +63,19 @@ struct FamilyInteractorLive: FamilyInteractor {
             .map { guardians, _ in
                 pupilIDs.reduce(into: [:]) { found, pupilID in
                     found[pupilID] = Set(guardians.filter { $0.pupilIDs.contains(pupilID) }.map(\.id.value))
+                }
+            }
+            .receive(on: DispatchQueue.main)
+            .eraseToAnyPublisher()
+    }
+
+    func logins(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Bool], Error> {
+        env.api
+            .exhaust(GetCoursePeopleRequest(course: course, role: .pupils))
+            .zip(env.api.makeRequest(GetLoginRightsRequest(course: course)))
+            .map { pupils, rights -> [String: Bool] in
+                pupils.body.reduce(into: [:]) { logins, pupil in
+                    if pupilIDs.contains(pupil.id.value) { logins[pupil.id.value] = pupil.hasLogin(rights: rights.body) }
                 }
             }
             .receive(on: DispatchQueue.main)
@@ -196,7 +213,7 @@ struct FamilyInteractorLive: FamilyInteractor {
                 guardians: guardians
                     .filter { $0.pupilIDs.contains(pupil.id.value) }
                     .map { Recipient(id: $0.id.value, name: $0.name, avatarURL: nil) },
-                hasLogin: pupil.isMarkedWithoutLogin ? false : areLoginsKnown ? pupil.login_id != nil : nil
+                hasLogin: pupil.hasLogin(rights: .init(view_user_logins: areLoginsKnown, read_sis: areLoginsKnown))
             )
         }
         // A guardian who is chosen beside the own child gets the message of the family, and not one more.

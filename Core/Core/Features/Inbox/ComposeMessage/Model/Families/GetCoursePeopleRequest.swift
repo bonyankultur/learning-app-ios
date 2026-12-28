@@ -57,7 +57,12 @@ struct APICoursePerson: Codable, Equatable {
     let login_id: String?
     let integration_id: String?
 
-    var isMarkedWithoutLogin: Bool { integration_id?.hasPrefix(Self.noLoginMark) == true }
+    private var isMarkedWithoutLogin: Bool { integration_id?.hasPrefix(Self.noLoginMark) == true }
+
+    /// - returns: Nil if this teacher may not see it.
+    func hasLogin(rights: APILoginRights) -> Bool? {
+        isMarkedWithoutLogin ? false : rights.areComplete ? login_id != nil : nil
+    }
 }
 
 /// Without both rights, this teacher does not see who has no login. An assistant can have only the first one, and then the school's mark is

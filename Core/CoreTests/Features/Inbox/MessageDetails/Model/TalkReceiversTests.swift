@@ -65,10 +65,10 @@ final class TalkReceiversTests: CoreTestCase {
         interactor.guardians = ["20": ["30", "31"]]
         show(family, [(by: "20", to: ["7", "30", "31"]), (by: "7", to: ["20", "30", "31"])])
 
-        XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
         XCTAssertEqual(testee.families, .one)
         XCTAssertEqual(testee.isStrong, false)
-        XCTAssertEqual(testee.canSend, true)
+        XCTAssertEqual(canSend, true)
     }
 
     func test_case7_and12_ownNewestMessageToOnePerson_shouldKeepThisPerson() {
@@ -78,13 +78,13 @@ final class TalkReceiversTests: CoreTestCase {
         // WHEN "only to the guardian 30"
         show(family, [(by: "7", to: ["30"])] + earlier)
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
         XCTAssertEqual(testee.isStrong, false)
 
         // WHEN somebody else writes
         show(family, [(by: "31", to: ["7", "20", "30"]), (by: "7", to: ["30"])] + earlier)
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
     }
 
     func test_case8_ownNewestMessageToSeveralFamilies_shouldCountOnce() {
@@ -93,7 +93,7 @@ final class TalkReceiversTests: CoreTestCase {
         // WHEN the guardian 30 has written before
         show(twoFamilies, [(by: "7", to: ["10", "20", "21", "30", "31"]), (by: "30", to: ["7", "10", "20", "21", "31"])])
         // THEN the next answer goes to the writer, and the line stands out
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
         XCTAssertEqual(testee.isStrong, true)
         testee.didWrite(hasContent: true)
         XCTAssertEqual(testee.isStrong, false)
@@ -102,7 +102,7 @@ final class TalkReceiversTests: CoreTestCase {
         testee = makeReceivers()
         show(twoFamilies, [(by: "7", to: ["20", "21", "30", "31"])])
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["20", "21", "30", "31"])
+        XCTAssertEqual(receiverIDs, ["20", "21", "30", "31"])
         XCTAssertEqual(testee.families, .several(2))
     }
 
@@ -111,7 +111,7 @@ final class TalkReceiversTests: CoreTestCase {
 
         show(family, [(by: "7", to: ["30"]), (by: "20", to: ["7", "30", "31"])], noteBy: "31")
 
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
     }
 
     func test_case19_theListAfterAnOwnMessage_shouldBeTheSameWhenThePageOpensAgain() {
@@ -121,19 +121,20 @@ final class TalkReceiversTests: CoreTestCase {
         testee.update(conversation)
         Clock.mockNow(testData.now.addingTimeInterval(600))
         testee.didWrite(hasContent: true)
-        testee.didSend()
-        let receiverIDs = testee.receiverIDs
+        let pressed = press()
+        let sentTo = receiverIDs
+        XCTAssertEqual(pressed, .goesOut(receiverIDs: sentTo))
         XCTAssertEqual(receiverIDs, ["20", "30", "31"])
 
         // WHEN the server does not have it yet, has it, and the page opens again
         testee.update(conversation)
-        XCTAssertEqual(testee.receiverIDs, receiverIDs)
-        show(family, [(by: "7", to: receiverIDs)] + earlier)
-        XCTAssertEqual(testee.receiverIDs, receiverIDs)
+        XCTAssertEqual(receiverIDs, sentTo)
+        show(family, [(by: "7", to: sentTo)] + earlier)
+        XCTAssertEqual(receiverIDs, sentTo)
         testee = makeReceivers()
-        show(family, [(by: "7", to: receiverIDs)] + earlier)
+        show(family, [(by: "7", to: sentTo)] + earlier)
         // THEN
-        XCTAssertEqual(testee.receiverIDs, receiverIDs)
+        XCTAssertEqual(receiverIDs, sentTo)
     }
 
     func test_case18_shouldBeThePeopleOfReplyOnThePageOfToday() {
@@ -149,7 +150,7 @@ final class TalkReceiversTests: CoreTestCase {
                     let confirmed = options.familyAnswer?.guardiansToCheck.map(\.id).filter { interactor.guardians?["20"]?.contains($0) == true } ?? []
 
                     let expected = options.fieldContents.selectedRecipients.flatMap(\.ids) + confirmed
-                    XCTAssertEqual(testee.receiverIDs, Set(expected).sorted(), "\(writer) to \(to)")
+                    XCTAssertEqual(receiverIDs, Set(expected).sorted(), "\(writer) to \(to)")
                 }
             }
         }
@@ -162,35 +163,37 @@ final class TalkReceiversTests: CoreTestCase {
 
         show(["20": "StudentEnrollment", "30": "ObserverEnrollment"], [(by: "31", to: ["7", "20", "30"])])
 
-        XCTAssertEqual(testee.receiverIDs, [])
-        XCTAssertEqual(testee.canSend, false)
+        XCTAssertEqual(receiverIDs, [])
+        XCTAssertEqual(canSend, false)
         // The person chooses
         testee.chooseReplyAll()
-        XCTAssertEqual(testee.receiverIDs, ["20", "30"])
-        XCTAssertEqual(testee.canSend, true)
+        XCTAssertEqual(receiverIDs, ["20", "30"])
+        XCTAssertEqual(canSend, true)
     }
 
     func test_case4_aPersonWithoutARecord_shouldGetNothing() {
         interactor.guardians = ["20": ["30"]]
 
         show(["20": "StudentEnrollment", "30": "ObserverEnrollment"], [(by: "7", to: ["30", "99"])], withoutRecord: ["99"])
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
 
         testee.chooseReplyAll()
-        XCTAssertEqual(testee.receiverIDs, ["20", "30"])
+        XCTAssertEqual(receiverIDs, ["20", "30"])
     }
 
     func test_case2_beforeTheConversationIsThere_shouldBeNobody() {
-        XCTAssertEqual(testee.receiverIDs, [])
-        XCTAssertEqual(testee.canSend, false)
+        XCTAssertEqual(receiverIDs, [])
+        XCTAssertEqual(canSend, false)
 
         // WHEN the person has written before the messages come
         testee.didWrite(hasContent: true)
         interactor.guardians = ["20": ["30", "31"]]
         show(family, [(by: "20", to: ["7", "30", "31"])])
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
-        XCTAssertEqual(testee.canSend, true)
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+        // The line does not show them yet
+        XCTAssertEqual(testee.canSend, false)
+        XCTAssertEqual(canSend, true)
     }
 
     // MARK: - Guardians are found
@@ -200,16 +203,16 @@ final class TalkReceiversTests: CoreTestCase {
 
     func test_case5_beforeTheFirstLetter_shouldChangeTheListWithoutASign() {
         show(family, withoutTheOtherGuardian)
-        XCTAssertEqual(testee.receiverIDs, ["20", "30"])
+        XCTAssertEqual(receiverIDs, ["20", "30"])
         XCTAssertEqual(testee.question, .asking)
-        XCTAssertEqual(testee.canSend, false)
+        XCTAssertEqual(canSend, false)
 
         interactor.answer(["20": ["30", "31"]])
 
-        XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
         XCTAssertEqual(testee.newIDs, [])
         XCTAssertEqual(testee.leftOut, [])
-        XCTAssertEqual(testee.canSend, true)
+        XCTAssertEqual(canSend, true)
     }
 
     func test_case5_afterTheFirstLetter_shouldWaitUntilTheLineShowsThem() {
@@ -219,9 +222,10 @@ final class TalkReceiversTests: CoreTestCase {
         // WHEN
         interactor.answer(["20": ["30", "31"]])
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
         XCTAssertEqual(testee.newIDs, ["31"])
         XCTAssertEqual(testee.canSend, false)
+        XCTAssertEqual(testee.press(shown: ["20", "30"], draftID: nil), .stopped)
 
         // WHEN the line stands there
         testee.didShow(["20", "30", "31"])
@@ -238,16 +242,16 @@ final class TalkReceiversTests: CoreTestCase {
             interactor.answer(error)
             // THEN
             XCTAssertEqual(testee.question, .failed)
-            XCTAssertEqual(testee.receiverIDs, ["20", "30"])
-            XCTAssertEqual(testee.canSend, false)
+            XCTAssertEqual(receiverIDs, ["20", "30"])
+            XCTAssertEqual(canSend, false)
 
             // WHEN
             testee.askAgain()
             XCTAssertEqual(testee.question, .asking)
             interactor.answer(["20": ["30", "31"]])
             // THEN
-            XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
-            XCTAssertEqual(testee.canSend, true)
+            XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+            XCTAssertEqual(canSend, true)
         }
     }
 
@@ -257,9 +261,9 @@ final class TalkReceiversTests: CoreTestCase {
         interactor.answer(NSError.instructureError("some message", code: HttpError.forbidden))
 
         XCTAssertEqual(testee.question, .refused)
-        XCTAssertEqual(testee.receiverIDs, ["20", "30"])
+        XCTAssertEqual(receiverIDs, ["20", "30"])
         XCTAssertEqual(testee.leftOut.map(\.id), ["31"])
-        XCTAssertEqual(testee.canSend, true)
+        XCTAssertEqual(canSend, true)
     }
 
     func test_case5_whenThereIsNothingToAsk_shouldNotWait() {
@@ -267,7 +271,7 @@ final class TalkReceiversTests: CoreTestCase {
 
         XCTAssertEqual(testee.question, .none)
         XCTAssertEqual(interactor.askCount, 0)
-        XCTAssertEqual(testee.canSend, true)
+        XCTAssertEqual(canSend, true)
     }
 
     func test_case16_aGuardianOfAnotherFamily_shouldStayOutAndTheLineSaysIt() {
@@ -275,7 +279,7 @@ final class TalkReceiversTests: CoreTestCase {
 
         show(family, withoutTheOtherGuardian)
 
-        XCTAssertEqual(testee.receiverIDs, ["20", "30"])
+        XCTAssertEqual(receiverIDs, ["20", "30"])
         XCTAssertEqual(testee.leftOut.map(\.id), ["31"])
     }
 
@@ -284,7 +288,7 @@ final class TalkReceiversTests: CoreTestCase {
 
         show(["10": "TeacherEnrollment", "20": "StudentEnrollment", "31": nil], [(by: "10", to: ["7", "20", "31"])])
 
-        XCTAssertEqual(testee.receiverIDs, ["10", "20"])
+        XCTAssertEqual(receiverIDs, ["10", "20"])
         XCTAssertEqual(testee.leftOut.map(\.id), ["31"])
         XCTAssertEqual(testee.families, .one)
         XCTAssertEqual(interactor.askCount, 0)
@@ -297,24 +301,24 @@ final class TalkReceiversTests: CoreTestCase {
         let first: [Written] = [(by: "30", to: ["7", "10", "20", "21", "31"])]
         let second: [Written] = [(by: "31", to: ["7", "10", "20", "21", "30"])] + first
         show(twoFamilies, first)
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
 
         // WHEN
         show(twoFamilies, second)
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["31"])
+        XCTAssertEqual(receiverIDs, ["31"])
 
         // WHEN the teacher writes to 31, and 30 writes again
         testee.didWrite(hasContent: true)
         show(twoFamilies, first + second)
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["31"])
+        XCTAssertEqual(receiverIDs, ["31"])
         XCTAssertEqual(testee.newIDs, [])
 
         // WHEN all of the text is taken away
         testee.didWrite(hasContent: false)
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
     }
 
     // MARK: - "Reply" and "Reply All"
@@ -327,21 +331,21 @@ final class TalkReceiversTests: CoreTestCase {
         // WHEN
         testee.chooseReplyAll()
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["10", "20", "21", "30", "31"])
+        XCTAssertEqual(receiverIDs, ["10", "20", "21", "30", "31"])
         XCTAssertEqual(testee.families, .several(2))
 
         // WHEN
         testee.chooseReply()
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
         XCTAssertEqual(testee.families, .one)
 
         // WHEN one goes to all
         testee.chooseReplyAll()
-        Clock.mockNow(testData.now.addingTimeInterval(600))
-        testee.didSend()
+        testee.didOpenNames(Set(receiverIDs))
+        XCTAssertEqual(press(), .goesOut(receiverIDs: ["10", "20", "21", "30", "31"]))
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
         XCTAssertEqual(testee.isStrong, true)
     }
 
@@ -354,23 +358,26 @@ final class TalkReceiversTests: CoreTestCase {
         testee.openDraft(receiverIDs: ["30"])
         show(family, [(by: "20", to: ["7", "30", "31"])])
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
         XCTAssertEqual(testee.isStrong, false)
-        XCTAssertEqual(testee.canSend, true)
+        XCTAssertEqual(canSend, true)
 
         // WHEN 99 has left
         testee.openDraft(receiverIDs: ["30", "99"])
         // THEN nobody comes in their place
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
         XCTAssertEqual(testee.isStrong, true)
+        // The line stays so until the send
         testee.didWrite(hasContent: true)
+        XCTAssertEqual(testee.isStrong, true)
+        XCTAssertEqual(press(), .goesOut(receiverIDs: ["30"]))
         XCTAssertEqual(testee.isStrong, false)
 
         // WHEN nobody is left
         testee.openDraft(receiverIDs: ["99"])
         // THEN
-        XCTAssertEqual(testee.receiverIDs, [])
-        XCTAssertEqual(testee.canSend, false)
+        XCTAssertEqual(receiverIDs, [])
+        XCTAssertEqual(canSend, false)
     }
 
     func test_case11_anAnswerOnItsWay_shouldCountAsTheNewestMessage() {
@@ -380,13 +387,13 @@ final class TalkReceiversTests: CoreTestCase {
         // WHEN it can still arrive
         show(family, written, answerTo: ["30"], isSent: true)
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
 
         // WHEN it did not go out
         testee = makeReceivers()
         show(family, written, answerTo: ["30"], isSent: false)
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
     }
 
     // MARK: - Kinds of conversation
@@ -394,12 +401,12 @@ final class TalkReceiversTests: CoreTestCase {
     func test_case14_brothersAndSisters_shouldBeOneFamilyOnlyWhenCanvasSaysIt() {
         let people = ["20": "StudentEnrollment", "21": "StudentEnrollment", "30": "ObserverEnrollment"]
         show(people, [(by: "7", to: ["20", "21", "30"]), (by: "30", to: ["7", "20", "21"])])
-        XCTAssertEqual(testee.canSend, false)
+        XCTAssertEqual(canSend, false)
 
         // WHEN
         interactor.answer(["20": ["30"], "21": ["30"]])
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["20", "21", "30"])
+        XCTAssertEqual(receiverIDs, ["20", "21", "30"])
         XCTAssertEqual(testee.families, .one)
 
         // WHEN they have different guardians
@@ -407,7 +414,7 @@ final class TalkReceiversTests: CoreTestCase {
         show(people, [(by: "7", to: ["20", "21", "30"]), (by: "30", to: ["7", "20", "21"])])
         interactor.answer(["20": ["30"], "21": []])
         // THEN
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
     }
 
     func test_case14_aTeacherWhoIsAGuardianToo_shouldNotCountAsOnlyATeacher() {
@@ -428,9 +435,9 @@ final class TalkReceiversTests: CoreTestCase {
     func test_case14_whenTheConversationHasNoClass_shouldAskNothing() {
         show(["20": "StudentEnrollment", "30": "ObserverEnrollment"], [(by: "30", to: ["7", "20"])], context: nil)
 
-        XCTAssertEqual(testee.receiverIDs, ["30"])
+        XCTAssertEqual(receiverIDs, ["30"])
         XCTAssertEqual(interactor.askCount, 0)
-        XCTAssertEqual(testee.canSend, true)
+        XCTAssertEqual(canSend, true)
     }
 
     func test_families_ofAPupilOrAGuardian_shouldHaveNoNumber() {
@@ -441,7 +448,7 @@ final class TalkReceiversTests: CoreTestCase {
             testee.chooseReplyAll()
 
             XCTAssertEqual(testee.families, .notKnown)
-            XCTAssertEqual(testee.canSend, true)
+            XCTAssertEqual(canSend, true)
         }
     }
 
@@ -453,7 +460,7 @@ final class TalkReceiversTests: CoreTestCase {
         show(["20": "StudentEnrollment"], [(by: "20", to: ["7"])])
         testee.chooseReplyAll()
 
-        XCTAssertEqual(testee.receiverIDs, ["20"])
+        XCTAssertEqual(receiverIDs, ["20"])
         XCTAssertEqual(testee.leftOut, [])
         XCTAssertEqual(interactor.askCount, 0)
     }
@@ -463,7 +470,7 @@ final class TalkReceiversTests: CoreTestCase {
 
         show(family, [(by: "7", to: ["20", "30", "31"])])
 
-        XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
     }
 
     func test_case22_twoConversationsOfTheSamePupil_shouldNotMix() {
@@ -473,14 +480,260 @@ final class TalkReceiversTests: CoreTestCase {
 
         alone.update(makeConversation(["20": "StudentEnrollment"], [(by: "20", to: ["7"])], id: "2"))
 
-        XCTAssertEqual(alone.receiverIDs, ["20"])
-        XCTAssertEqual(testee.receiverIDs, ["20", "30", "31"])
+        XCTAssertEqual(alone.people.map(\.id), ["20"])
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+    }
+
+    // MARK: - The press
+
+    func test_case1_thePress_shouldGiveThePeopleOfThisMessageAndNotOfTheNext() {
+        interactor.guardians = ["20": ["30"], "21": ["31"]]
+        show(twoFamilies, [(by: "30", to: ["7", "10", "20", "21", "31"])])
+        testee.didWrite(hasContent: true)
+        testee.chooseReplyAll()
+
+        // WHEN the line shows only numbers
+        XCTAssertEqual(press(), .readNamesFirst)
+        // THEN the button works, and nothing has gone out
+        XCTAssertEqual(canSend, true)
+        XCTAssertEqual(receiverIDs, ["10", "20", "21", "30", "31"])
+
+        // WHEN the person has closed the names again
+        testee.didOpenNames(Set(receiverIDs))
+        testee.didCloseNames()
+        // THEN
+        XCTAssertEqual(press(), .readNamesFirst)
+
+        // WHEN the names are open
+        testee.didOpenNames(Set(receiverIDs))
+        // THEN
+        XCTAssertEqual(press(), .goesOut(receiverIDs: ["10", "20", "21", "30", "31"]))
+        XCTAssertEqual(receiverIDs, ["30"])
+        // A second press finds an empty field
+        XCTAssertEqual(press(), .stopped)
+    }
+
+    func test_case1_thePress_whenSomebodyHasLeftSinceTheNamesWereOpen_shouldStop() {
+        interactor.guardians = ["20": ["30", "31"]]
+        show(family, [(by: "20", to: ["7", "30", "31"])])
+        testee.didWrite(hasContent: true)
+        testee.didShow(["20", "30", "31"])
+
+        show(["20": "StudentEnrollment", "30": "ObserverEnrollment"], [(by: "20", to: ["7", "30"])])
+
+        XCTAssertEqual(testee.press(shown: ["20", "30", "31"], draftID: nil), .stopped)
+        XCTAssertEqual(testee.isStrong, true)
+        XCTAssertEqual(press(), .goesOut(receiverIDs: ["20", "30"]))
+    }
+
+    func test_reply_afterReplyAllInOneFamily_shouldLeadBackToThePupilAlone() {
+        interactor.guardians = ["20": ["30", "31"]]
+        // The pupil has written to the teacher alone, and the teacher has answered all
+        let written: [Written] = [(by: "7", to: ["20", "30", "31"]), (by: "20", to: ["7"])]
+        show(family, written)
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+
+        // WHEN
+        testee.chooseReply()
+        // THEN
+        XCTAssertEqual(receiverIDs, ["20"])
+        // It stays after the next answer of the server too
+        show(family, written)
+        XCTAssertEqual(receiverIDs, ["20"])
+        testee.didWrite(hasContent: true)
+        XCTAssertEqual(press(), .goesOut(receiverIDs: ["20"]))
+        XCTAssertEqual(receiverIDs, ["20"])
+    }
+
+    func test_case11_aMessageThatDidNotGoOut_shouldNotDecideTheNextOne() {
+        interactor.guardians = ["20": ["30", "31"]]
+        // The same messages each time: a new one would end the last message too
+        let conversation = makeConversation(family, [(by: "20", to: ["7"])])
+        let answer = makeAnswer(to: ["20", "30", "31"], isSent: false, conversationID: "1")
+        testee.update(conversation)
+
+        for isInTheDraft in [true, false] {
+            testee.chooseReplyAll()
+            testee.didWrite(hasContent: true)
+            XCTAssertEqual(press(draftID: answer.id), .goesOut(receiverIDs: ["20", "30", "31"]))
+            testee.update(conversation)
+            XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+
+            // WHEN
+            if isInTheDraft { testee.update(conversation, answers: [answer]) } else { testee.didNotGoOut() }
+            // THEN
+            XCTAssertEqual(receiverIDs, ["20"])
+        }
+    }
+
+    func test_replyAll_whenTheFieldIsEmptied_shouldBeForgotten() {
+        interactor.guardians = ["20": ["30", "31"]]
+        show(family, [(by: "20", to: ["7"])])
+        testee.chooseReplyAll()
+        testee.didWrite(hasContent: true)
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+
+        testee.didWrite(hasContent: false)
+        testee.didWrite(hasContent: true)
+
+        XCTAssertEqual(receiverIDs, ["20"])
+    }
+
+    func test_lastMessage_whenTheClockOfThePhoneIsWrong_shouldStillEndWithTheNextOneOfTheServer() {
+        interactor.guardians = ["20": ["30"], "21": ["31"]]
+        let first: [Written] = [(by: "30", to: ["7", "10", "20", "21", "31"])]
+        show(twoFamilies, first)
+        testee.didWrite(hasContent: true)
+        // The phone is an hour ahead
+        Clock.mockNow(testData.now.addingTimeInterval(3600))
+        XCTAssertEqual(press(), .goesOut(receiverIDs: ["30"]))
+        Clock.mockNow(testData.now.addingTimeInterval(60))
+
+        show(twoFamilies, [(by: "31", to: ["7", "10", "20", "21", "30"]), (by: "7", to: ["30"])] + first)
+
+        XCTAssertEqual(receiverIDs, ["31"])
+    }
+
+    // MARK: - One page, one person, one conversation
+
+    func test_update_withAnotherConversation_shouldBeRefused() {
+        interactor.guardians = ["20": ["30", "31"]]
+        show(family, [(by: "20", to: ["7", "30", "31"])], id: "1")
+
+        show(["21": "StudentEnrollment"], [(by: "21", to: ["7"])], id: "2")
+
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+    }
+
+    func test_case13_whenThePageHasEnded_shouldSendNothing() {
+        interactor.guardians = ["20": ["30", "31"]]
+        let written: [Written] = [(by: "20", to: ["7", "30", "31"])]
+        show(family, written)
+        testee.didWrite(hasContent: true)
+
+        testee.end()
+        show(family, written)
+        testee.didWrite(hasContent: false)
+        testee.chooseReplyAll()
+
+        XCTAssertEqual(receiverIDs, [])
+        XCTAssertEqual(press(), .stopped)
+    }
+
+    func test_case13_whileAnotherAccountWorks_shouldNotAskAndNotTakeItsNo() {
+        isBusy = true
+        show(family, withoutTheOtherGuardian)
+        XCTAssertEqual(interactor.askCount, 0)
+        XCTAssertEqual(testee.question, .failed)
+
+        // WHEN the no comes while the other account works
+        isBusy = false
+        testee.askAgain()
+        isBusy = true
+        interactor.answer(NSError.instructureError("some message", code: HttpError.forbidden))
+        // THEN
+        XCTAssertEqual(testee.question, .failed)
+
+        // WHEN the server answers again
+        isBusy = false
+        interactor.guardians = ["20": ["30", "31"]]
+        show(family, withoutTheOtherGuardian)
+        // THEN
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+    }
+
+    // MARK: - Who can read it
+
+    func test_unreached_whenOnlyAChildWithoutALoginIsInTheList_shouldSendNothing() {
+        interactor.logins = ["20": false]
+
+        // WHEN Canvas knows a guardian, or none
+        for guardians in [["30"], []] as [Set<String>] {
+            testee = makeReceivers()
+            interactor.guardians = ["20": guardians]
+            show(["20": "StudentEnrollment"], [(by: "7", to: ["20"])])
+            // THEN
+            XCTAssertEqual(testee.unreached.map(\.id), ["20"])
+            XCTAssertEqual(testee.canWriteToGuardians, !guardians.isEmpty)
+            XCTAssertEqual(receiverIDs, ["20"])
+            XCTAssertEqual(canSend, false)
+            testee.didWrite(hasContent: true)
+            XCTAssertEqual(press(), .stopped)
+        }
+    }
+
+    func test_unreached_whenSomebodyElseCanReadIt_shouldBeEmpty() {
+        interactor.guardians = ["20": ["30"], "21": ["31"]]
+        interactor.logins = ["20": false, "21": true]
+        let unreached = { (people: [String: String?]) in
+            self.testee = self.makeReceivers()
+            self.show(people, [(by: self.testData.me, to: Array(people.keys))])
+            self.testee.chooseReplyAll()
+            return self.testee.unreached.map(\.id)
+        }
+
+        XCTAssertEqual(unreached(["20": "StudentEnrollment", "30": "ObserverEnrollment"]), [])
+        XCTAssertEqual(unreached(["20": "StudentEnrollment", "10": "TeacherEnrollment"]), [])
+        XCTAssertEqual(unreached(["20": "StudentEnrollment", "21": "StudentEnrollment"]), [])
+        // The guardian of another child does not count
+        XCTAssertEqual(unreached(["20": "StudentEnrollment", "31": "ObserverEnrollment"]), ["20"])
+
+        // WHEN both are small
+        interactor.logins = ["20": false, "21": false]
+        // THEN
+        XCTAssertEqual(unreached(["20": "StudentEnrollment", "21": "StudentEnrollment"]), ["20", "21"])
+        XCTAssertEqual(testee.canWriteToGuardians, false)
+    }
+
+    func test_maybeUnread_shouldStopTheFirstPressOnly() {
+        for logins in [[:], nil] as [[String: Bool]?] {
+            testee = makeReceivers()
+            interactor.logins = logins
+            show(["20": "StudentEnrollment"], [(by: "7", to: ["20"])])
+            testee.didWrite(hasContent: true)
+            XCTAssertEqual(testee.maybeUnread.map(\.id), ["20"])
+            XCTAssertEqual(testee.hasStoppedForUnknown, false)
+            XCTAssertEqual(canSend, true)
+
+            // WHEN
+            XCTAssertEqual(press(), .stopped)
+            // THEN
+            XCTAssertEqual(testee.hasStoppedForUnknown, true)
+            XCTAssertEqual(press(), .goesOut(receiverIDs: ["20"]))
+            XCTAssertEqual(testee.hasStoppedForUnknown, false)
+        }
+    }
+
+    func test_logins_whenThePupilHasWrittenHere_shouldNotBeAsked() {
+        show(["20": "StudentEnrollment"], [(by: "7", to: ["20"]), (by: "20", to: ["7"])])
+        XCTAssertEqual(testee.maybeUnread, [])
+
+        testee = makeReceivers(reader: .student)
+        show(["20": "StudentEnrollment"], [(by: "7", to: ["20"])])
+        XCTAssertEqual(testee.maybeUnread, [])
+
+        XCTAssertEqual(interactor.loginAskCount, 0)
     }
 
     // MARK: - Private helpers
 
+    private var isBusy = false
+
     private func makeReceivers(reader: AppEnvironment.App = .teacher) -> TalkReceivers {
-        .init(myID: testData.me, reader: reader, interactor: interactor, scheduler: .immediate)
+        .init(myID: testData.me, reader: reader, interactor: interactor, isBusy: { [unowned self] in isBusy }, scheduler: .immediate)
+    }
+
+    private var receiverIDs: [String] { testee.people.map(\.id) }
+
+    /// As the page does it: the line stands there first.
+    private var canSend: Bool {
+        testee.didShow(Set(receiverIDs))
+        return testee.canSend
+    }
+
+    private func press(draftID: String? = nil) -> TalkReceivers.Press {
+        testee.didShow(Set(receiverIDs))
+        return testee.press(shown: Set(receiverIDs), draftID: draftID)
     }
 
     /// - parameters:
@@ -558,6 +811,9 @@ private final class GuardiansMock: FamilyInteractor {
     /// Nil if the server has not answered yet.
     var guardians: [String: Set<String>]?
     private(set) var askCount = 0
+    /// Without a pupil nobody knows it. Nil if the question fails.
+    var logins: [String: Bool]? = ["20": true, "21": true]
+    private(set) var loginAskCount = 0
     private var answers = PassthroughSubject<[String: Set<String>], Error>()
 
     func answer(_ guardians: [String: Set<String>]) { answers.send(guardians) }
@@ -565,6 +821,12 @@ private final class GuardiansMock: FamilyInteractor {
 
     func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error> {
         Empty().eraseToAnyPublisher()
+    }
+
+    func logins(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Bool], Error> {
+        loginAskCount += 1
+        guard let logins else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
+        return Just(logins).setFailureType(to: Error.self).eraseToAnyPublisher()
     }
 
     func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error> {

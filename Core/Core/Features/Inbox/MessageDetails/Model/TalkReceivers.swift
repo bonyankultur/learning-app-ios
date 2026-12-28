@@ -22,8 +22,8 @@ import Foundation
 
 /// Who gets the next answer in a conversation. The worst fault here is a message that reaches a person whom the writer does not see.
 ///
-/// So there is one stored list, `people`. The line above the field shows it, and the message goes to it. Nobody counts it again at the press of
-/// the button. Nobody comes into it who is not in the conversation already.
+/// So there is one stored list, `people`. The line above the field shows it, and `press(shown:draftID:)` gives it to the message. Nobody comes into
+/// it who is not in the conversation already. It belongs to one page, one person and one conversation.
 final class TalkReceivers: ObservableObject {
 
     struct Person: Equatable, Identifiable {
@@ -54,25 +54,43 @@ final class TalkReceivers: ObservableObject {
         case notKnown
     }
 
+    /// What the press of the button does.
+    enum Press: Equatable {
+        /// To exactly these. The list can be another one already, because the next message begins.
+        case goesOut(receiverIDs: [String])
+        /// The line has only numbers. The page opens the list of all names, and the button there presses once more.
+        case readNamesFirst
+        /// The line says why.
+        case stopped
+    }
+
     // MARK: - Outputs
 
     @Published private(set) var people: [Person] = []
     @Published private(set) var question: Question = .none
-    /// Those who came after the first letter. The line marks them, and the message waits until the line stands there.
+    /// Those who came after the first letter. The line marks them.
     @Published private(set) var newIDs = Set<String>()
-    /// The people are not those whom the person expects. The line stands in strong text until they write.
+    /// The people are not those whom the person expects. The line stands in strong text.
     @Published private(set) var isStrong = false
     /// In a talk about one pupil: those of the family who do not get it. The line says so.
     @Published private(set) var leftOut: [Person] = []
+    /// The app finds out if a pupil can read the message.
+    @Published private(set) var isAskingForLogins = false
+    /// Small children without a login, and nobody else in the list can read the message for them. It does not go out.
+    @Published private(set) var unreached: [Person] = []
+    /// The one child of `unreached` has a guardian in the class. A new message can go to them.
+    @Published private(set) var canWriteToGuardians = false
+    /// Nobody knows if these pupils can read the message alone.
+    @Published private(set) var maybeUnread: [Person] = []
+    /// The line about `maybeUnread` has stopped a press, so it is red now.
+    @Published private(set) var hasStoppedForUnknown = false
 
-    var receiverIDs: [String] { people.map(\.id) }
-
-    /// False while something is missing that the person must see or decide first.
+    /// Whether the button works. False while something is missing that the person must see or decide first.
     var canSend: Bool {
-        !people.isEmpty && newIDs.isSubset(of: shownIDs) && question != .asking && question != .failed
+        !isEnded && !people.isEmpty && lineIDs == ids && question != .asking && question != .failed && !isAskingForLogins && unreached.isEmpty
     }
 
-    var families: Families { families(of: receiverIDs) }
+    var families: Families { familiesBehind(ids) }
 
     /// All others in the conversation, for the full list.
     var everybody: [Person] { audience }
@@ -94,6 +112,7 @@ final class TalkReceivers: ObservableObject {
         let receiverIDs: [String]
         /// Nil for an answer that the server does not have yet.
         let message: ConversationMessage?
+        var id: String? { message?.id }
     }
 
     private let myID: String
@@ -101,33 +120,61 @@ final class TalkReceivers: ObservableObject {
     private let interactor: FamilyInteractor
     private let scheduler: AnySchedulerOf<DispatchQueue>
     private var conversation: Conversation?
+    private var conversationID: String?
     private var answers: [AnswerOnItsWay] = []
     private var audience: [Person] = []
     private var reach: AnswerReach?
     private var asking: AnyCancellable?
     private var choice = Choice()
-    /// The person has chosen "Reply All".
-    private var isToAll = false
+
+    private enum Mode {
+        case rule
+        /// "Reply": to the newest message of another person, also after an own message to all.
+        case reply
+        case all
+    }
+
+    /// What the person has chosen for this one message.
+    private var mode = Mode.rule
     /// There is a text or a file in the field. Then the list is fixed.
     private var hasContent = false
     /// False until the conversation has its messages. The person can write before that.
     private var hasChoice = false
     /// The people of an opened draft, until it is known who of them is still there.
     private var draftIDs: Set<String>?
-    /// The last message of this page, until the conversation has it.
-    private var lastSent: Event?
-    /// Those of `newIDs` whom the line shows.
-    private var shownIDs = Set<String>()
+    /// The last message of this page, until the conversation has it or it did not go out. It is newer than all that was there at its press, so
+    /// the clock of the phone has no say.
+    private var lastSent: (receiverIDs: Set<String>, draftID: String?, earlierIDs: Set<String>)?
+    /// Whom the line shows, by name or by number.
+    private var lineIDs = Set<String>()
+    /// Whose names the open list shows.
+    private var openedIDs: Set<String>?
+    private var ids: Set<String> { Set(people.map(\.id)) }
 
+    /// By the ID of the pupil. Nil if nobody has answered yet.
+    private var logins: [String: Bool]?
+    private var askingForLogins: AnyCancellable?
+    /// The question has failed. It comes again with the next answer of the server.
+    private var isLoginAnswerMissing = false
+    private var askingForText: AnyCancellable?
+    private var askedChildID: String?
+    private var heardOfIDs = Set<String>()
+    private let isBusy: () -> Bool
+    private var isEnded = false
+
+    /// - parameters:
+    ///   - isBusy: Whether the app works for another account in the background. A question would go out as that one then.
     init(
         myID: String,
         reader: AppEnvironment.App?,
         interactor: FamilyInteractor,
+        isBusy: @escaping () -> Bool = { AppEnvironment.shared.isBusyForAnotherAccount },
         scheduler: AnySchedulerOf<DispatchQueue> = .main
     ) {
         self.myID = myID
         self.reader = reader
         self.interactor = interactor
+        self.isBusy = isBusy
         self.scheduler = scheduler
     }
 
@@ -135,20 +182,31 @@ final class TalkReceivers: ObservableObject {
 
     /// For each answer of the server, and when an answer of the person comes or goes.
     func update(_ conversation: Conversation, answers: [AnswerOnItsWay] = []) {
+        guard !isEnded, conversationID == nil || conversationID == conversation.id else { return }
+        conversationID = conversation.id
         self.conversation = conversation
         self.answers = answers
         let course = AnswerReach(of: conversation).course
         audience = conversation.audience.filter { $0.id != myID }.map { Person($0, in: course) }
-        // The clock of the phone can be some seconds before the one of the server.
-        if let sent = lastSent, messages.contains(where: { $0.date > sent.date.addingTimeInterval($0.authorID == myID ? -60 : 0) }) { lastSent = nil }
+        if let sent = lastSent {
+            let isThere = messages.contains { !sent.earlierIDs.contains($0.id ?? "") }
+            let didNotGoOut = answers.contains { $0.id == sent.draftID && $0.state == .notSent }
+            if isThere || didNotGoOut { lastSent = nil }
+        }
         askForGuardians(in: conversation)
+        if isLoginAnswerMissing { logins = nil }
+        follow()
+    }
+
+    /// The last message did not go out, and there is no draft that says it, for example on a full phone.
+    func didNotGoOut() {
+        lastSent = nil
         follow()
     }
 
     /// After the network has come back, or after a new login.
     func askAgain() {
-        guard question == .failed, let conversation else { return }
-        reach = nil
+        guard !isEnded, question == .failed, let conversation else { return }
         askForGuardians(in: conversation)
         follow()
     }
@@ -156,13 +214,16 @@ final class TalkReceivers: ObservableObject {
     /// - parameters:
     ///   - hasContent: Whether a text or a file is in the field now.
     func didWrite(hasContent: Bool) {
-        let wasEmpty = !self.hasContent
+        guard hasContent != self.hasContent else { return }
         self.hasContent = hasContent
-        isStrong = false
         if hasContent {
-            // The first letter fixes the list as the line shows it.
-            if wasEmpty { newIDs = [] }
-        } else if !wasEmpty {
+            // The first letter fixes the list as the line shows it. From here a strong line stays until the send.
+            newIDs = []
+            isStrong = false
+        } else {
+            // The next text is another message, so the choice for this one does not count for it.
+            mode = .rule
+            draftIDs = nil
             follow()
         }
     }
@@ -170,7 +231,7 @@ final class TalkReceivers: ObservableObject {
     /// The draft that the field opens with. It keeps its own people, as far as they are still in the conversation.
     func openDraft(receiverIDs: [String]) {
         hasContent = true
-        isToAll = false
+        mode = .rule
         choice = Choice(ids: receiverIDs)
         hasChoice = true
         draftIDs = Set(receiverIDs).subtracting([myID])
@@ -178,51 +239,92 @@ final class TalkReceivers: ObservableObject {
         follow()
     }
 
+    /// For the writer of the newest message of another person, and the family as on the page of today.
     func chooseReply() {
-        isToAll = false
-        choice = choiceOfRule()
-        newIDs = []
-        show()
+        choose(.reply)
     }
 
     /// Only those who are there now. Who comes into the conversation later does not get it without a word.
     func chooseReplyAll() {
-        isToAll = true
-        choice = Choice(ids: audience.map(\.id))
-        newIDs = []
-        show()
+        choose(.all)
     }
 
-    /// The line has drawn these people.
+    /// The line stands there for these people, by name or by number.
     func didShow(_ ids: Set<String>) {
-        guard ids != shownIDs else { return }
+        guard ids != lineIDs else { return }
         objectWillChange.send()
-        shownIDs = ids
+        lineIDs = ids
     }
 
-    /// The message has left the field with `receiverIDs`. The next one starts with the rule again.
-    func didSend() {
-        lastSent = Event(date: Clock.now, authorID: myID, receiverIDs: receiverIDs, message: nil)
+    /// The list of all names is open for these people.
+    func didOpenNames(_ ids: Set<String>) { openedIDs = ids }
+    func didCloseNames() { openedIDs = nil }
+
+    /// The only way to the receivers for the page. After `goesOut` the next message begins, so the list can be another one.
+    /// - parameters:
+    ///   - shown: Those whom the line or the open list shows at the press.
+    ///   - draftID: The draft that says later if the message has gone out.
+    func press(shown: Set<String>, draftID: String?) -> Press {
+        guard canSend, hasContent, shown == ids else { return .stopped }
+        if families != .one, openedIDs != shown { return .readNamesFirst }
+        let unknownIDs = Set(maybeUnread.map(\.id))
+        if !unknownIDs.isSubset(of: heardOfIDs) {
+            heardOfIDs.formUnion(unknownIDs)
+            hasStoppedForUnknown = true
+            return .stopped
+        }
+
+        let receiverIDs = people.map(\.id)
+        lastSent = (shown, draftID, Set(messages.compactMap(\.id)))
         hasContent = false
-        isToAll = false
+        mode = .rule
         draftIDs = nil
+        openedIDs = nil
+        hasStoppedForUnknown = false
         follow()
+        return .goesOut(receiverIDs: receiverIDs)
+    }
+
+    /// The page has closed, or another person uses the app. Nothing goes out any more, and nobody asks.
+    func end() {
+        isEnded = true
+        asking = nil
+        askingForLogins = nil
+        askingForText = nil
+        people = []
     }
 
     // MARK: - The rule
 
-    /// The list follows the rule as long as nothing is written. After that only the people of the old choice can still come or go.
+    private func choose(_ mode: Mode) {
+        self.mode = mode
+        choice = makeChoice(mode)
+        hasChoice = true
+        draftIDs = nil
+        newIDs = []
+        isStrong = false
+        show()
+    }
+
+    private func makeChoice(_ mode: Mode) -> Choice {
+        switch mode {
+        case .rule: choiceOfRule()
+        // Without a message of another person, "Reply" goes to the people of the own one, as today.
+        case .reply: events.first { $0.authorID != myID }.map(choiceOfReply) ?? choiceOfRule()
+        case .all: Choice(ids: audience.map(\.id))
+        }
+    }
+
+    /// The list follows the messages as long as nothing is written. After that only the people of the old choice can still come or go.
     private func follow() {
-        if !isToAll, !hasContent || !hasChoice {
-            choice = choiceOfRule()
+        if mode != .all, !hasContent || !hasChoice {
+            choice = makeChoice(mode)
             hasChoice = !events.isEmpty
         }
-        let oldIDs = Set(receiverIDs)
-        let hadPeople = !people.isEmpty
+        let oldIDs = ids
         show()
-        let ids = Set(receiverIDs)
         if hasContent {
-            newIDs.formUnion(hadPeople ? ids.subtracting(oldIDs) : [])
+            newIDs.formUnion(oldIDs.isEmpty ? [] : ids.subtracting(oldIDs))
             newIDs.formIntersection(ids)
             if !oldIDs.isSubset(of: ids) { isStrong = true }
             if let draftIDs, !audience.isEmpty {
@@ -231,12 +333,13 @@ final class TalkReceivers: ObservableObject {
             }
         } else {
             newIDs = []
-            isStrong = events.first.map { $0.authorID == myID && isKnown($0.receiverIDs) && Set($0.receiverIDs) != ids } ?? false
+            isStrong = mode == .rule && events.first.map { $0.authorID == myID && isKnown($0.receiverIDs) && Set($0.receiverIDs) != ids } == true
         }
     }
 
     /// Puts the choice and the answer of Canvas together. This is the only place that writes the list.
     private func show() {
+        guard !isEnded else { return }
         let confirmedIDs = choice.guardiansToCheck.filter { id in
             guard case .known(let guardians) = reach?.guardians else { return false }
             return guardians.values.contains { $0.contains(id) }
@@ -244,6 +347,7 @@ final class TalkReceivers: ObservableObject {
         let ids = Set(choice.ids + confirmedIDs)
         people = audience.filter { ids.contains($0.id) }
         leftOut = choice.isFamily ? audience.filter { !ids.contains($0.id) && !$0.isOnlyTeacher } : []
+        findWhoCanRead()
     }
 
     /// The same when the page opens, when it opens again, and after each message.
@@ -252,7 +356,7 @@ final class TalkReceivers: ObservableObject {
         guard newest.authorID == myID else { return choiceOfReply(to: newest) }
         // An own message to one person or one family: its people stay.
         let reply = events.first { $0.authorID != myID }.map(choiceOfReply)
-        if isKnown(newest.receiverIDs), families(of: newest.receiverIDs) == .one {
+        if isKnown(newest.receiverIDs), familiesBehind(Set(newest.receiverIDs)) == .one {
             let isFamily = reply.map { $0.isFamily && Set($0.ids).isSubset(of: newest.receiverIDs) } ?? false
             return Choice(ids: newest.receiverIDs, isFamily: isFamily)
         }
@@ -275,7 +379,7 @@ final class TalkReceivers: ObservableObject {
     private func isKnown(_ receiverIDs: [String]) -> Bool { !receiverIDs.isEmpty }
 
     /// The teachers belong to each family.
-    private func families(of receiverIDs: [String]) -> Families {
+    private func familiesBehind(_ receiverIDs: Set<String>) -> Families {
         let people = audience.filter { receiverIDs.contains($0.id) && !$0.isOnlyTeacher }
         guard people.count > 1 else { return .one }
         switch reader {
@@ -296,12 +400,16 @@ final class TalkReceivers: ObservableObject {
     }
 
     /// The newest one first.
+    ///
+    /// An answer of an earlier page is there with the clock of the phone. If that one is wrong by minutes, the order can be wrong too. The line
+    /// still names those who get the next message.
     private var events: [Event] {
         let onTheirWay = answers.compactMap { answer -> Event? in
-            guard answer.state == .waiting || answer.state == .maybeSent, let date = answer.sentAt else { return nil }
+            guard answer.state == .waiting || answer.state == .maybeSent, let date = answer.sentAt, answer.id != lastSent?.draftID else { return nil }
             return Event(date: date, authorID: myID, receiverIDs: answer.recipients.flatMap(\.ids), message: nil)
         }
-        return (messages + onTheirWay + [lastSent].compactMap { $0 }).sorted { $0.date > $1.date }
+        let sent = lastSent.map { Event(date: .distantFuture, authorID: myID, receiverIDs: Array($0.receiverIDs), message: nil) }
+        return [sent].compactMap { $0 } + (messages + onTheirWay).sorted { $0.date > $1.date }
     }
 
     /// Without the notes that Canvas writes by itself.
@@ -325,9 +433,15 @@ final class TalkReceivers: ObservableObject {
         let new = AnswerReach(of: conversation)
         // The same people need no second question after each message. If the last one failed, the server answers again now.
         if let reach, question != .failed, reach.isSameQuestion(as: new) { return }
+        if reach?.isSameQuestion(as: new) != true {
+            logins = nil
+            askingForLogins = nil
+            isAskingForLogins = false
+        }
         reach = new
         asking = nil
         guard reader == .teacher, case .loading = new.guardians, let course = new.course else { return question = .none }
+        guard !isBusy() else { return question = .failed }
         question = .asking
         asking = interactor
             .guardianIDs(ofPupils: new.pupilIDs, in: course)
@@ -345,9 +459,87 @@ final class TalkReceivers: ObservableObject {
             question = .answered
         case .failure(let error):
             reach?.guardians = .notKnown
-            question = error.isRefusalOfTheServer ? .refused : .failed
+            // A no can belong to the other account that the app works for in the background.
+            question = error.isRefusalOfTheServer && !isBusy() ? .refused : .failed
         }
         follow()
+    }
+
+    // MARK: - Who can read it
+
+    /// Only for a teacher. A small child without a login reads a message only with a guardian.
+    private func findWhoCanRead() {
+        let pupils = reader == .teacher ? people.filter { $0.part == .pupil && !canBeReadFor($0) } : []
+        unreached = pupils.filter { logins?[$0.id] == false }
+        let unknown = pupils.filter { logins?[$0.id] == nil }
+        maybeUnread = logins == nil ? [] : unknown
+        if !unknown.isEmpty, logins == nil { askForLogins() }
+        findGuardiansForTheText()
+    }
+
+    /// Somebody else in the list can read it: a guardian of this pupil, a colleague, or a pupil with a login. A guardian of another child does
+    /// not count. Who has written here can read here too.
+    private func canBeReadFor(_ pupil: Person) -> Bool {
+        let writerIDs = Set(messages.map(\.authorID))
+        let guardianIDs: Set<String> = switch reach?.guardians {
+        case .known(let guardians): guardians[pupil.id] ?? []
+        // Nobody can say that it is not the own one.
+        case .loading, .notKnown, nil: Set(people.filter { $0.part == .guardian }.map(\.id))
+        }
+        return people.contains { person in
+            guardianIDs.contains(person.id) || person.part == .teacher
+                || person.part == .pupil && (writerIDs.contains(person.id) || logins?[person.id] == true)
+        }
+    }
+
+    private func askForLogins() {
+        guard askingForLogins == nil else { return }
+        // Without a class nobody can say it.
+        guard let reach, let course = reach.course else { return didAnswerLogins([:], isMissing: false) }
+        guard !isBusy() else { return didAnswerLogins([:], isMissing: true) }
+        isAskingForLogins = true
+        var hasAnswer = false
+        askingForLogins = interactor
+            .logins(ofPupils: reach.pupilIDs, in: course)
+            .first()
+            .map(Optional.some)
+            // The message can go out without this answer. The line then says that nobody knows it.
+            .replaceError(with: nil)
+            .receive(on: scheduler)
+            .sink { [weak self] logins in
+                hasAnswer = true
+                self?.didAnswerLogins(logins ?? [:], isMissing: logins == nil)
+            }
+        // The answer can come at once, before the line above has stored the question.
+        if hasAnswer { askingForLogins = nil }
+    }
+
+    private func didAnswerLogins(_ logins: [String: Bool], isMissing: Bool) {
+        isLoginAnswerMissing = isMissing
+        askingForLogins = nil
+        isAskingForLogins = false
+        self.logins = logins
+        findWhoCanRead()
+    }
+
+    /// Nobody comes into the list by this answer. It only decides if the line proposes a new message to the guardians.
+    private func findGuardiansForTheText() {
+        guard unreached.count == 1, let childID = unreached.first?.id, let course = reach?.course else {
+            canWriteToGuardians = false
+            askedChildID = nil
+            askingForText = nil
+            return
+        }
+        if case .known(let guardians) = reach?.guardians { return canWriteToGuardians = guardians[childID]?.isEmpty == false }
+        guard askedChildID != childID, !isBusy() else { return }
+        askedChildID = childID
+        canWriteToGuardians = false
+        askingForText = interactor
+            .guardianIDs(ofPupils: [childID], in: course)
+            .first()
+            .replaceError(with: [:])
+            .receive(on: scheduler)
+            .sink { [weak self] guardians in self?.canWriteToGuardians = guardians[childID]?.isEmpty == false }
     }
 }
 
