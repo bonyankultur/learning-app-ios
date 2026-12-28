@@ -77,14 +77,23 @@ public enum UnsentPages {
         completion: @escaping (Loss) -> Void
     ) {
         let webViews = loss == .unknown ? [] : (pages ?? [env.window?.rootViewController].compactMap { $0 }).flatMap { discussions(in: $0) }
-        guard !webViews.isEmpty else { return completion(loss) }
-        var answers: [Bool?] = []
+        ask(webViews, timeout: timeout) { replies in
+            let answers = replies.map { $0.hasText }
+            if answers.allSatisfy({ $0 == false }) { return completion(loss) }
+            completion(loss == .nothing && !answers.contains(nil) ? .discussion : .unknown)
+        }
+    }
+
+    /// Nil if the page did not answer in time.
+    private typealias Reply = (webView: CoreWebView, hasText: Bool?)
+
+    private static func ask(_ webViews: [CoreWebView], timeout: TimeInterval = 2, completion: @escaping ([Reply]) -> Void) {
+        guard !webViews.isEmpty else { return completion([]) }
+        var replies: [Reply] = []
         for webView in webViews {
-            webView.askForUnsentText(timeout: timeout) { answer in
-                answers.append(answer)
-                guard answers.count == webViews.count else { return }
-                if answers.allSatisfy({ $0 == false }) { return completion(loss) }
-                completion(loss == .nothing && !answers.contains(nil) ? .discussion : .unknown)
+            webView.askForUnsentText(timeout: timeout) { hasText in
+                replies.append((webView, hasText))
+                if replies.count == webViews.count { completion(replies) }
             }
         }
     }
@@ -152,27 +161,36 @@ public enum UnsentPages {
     /// - parameters:
     ///   - leave: Called at once if there is no discussion, soon after if nothing is written, and else only if the person says so.
     static func askBeforeLeaving(_ page: UIViewController, env: AppEnvironment = .shared, leave: @escaping () -> Void) {
-        guard hasDiscussion(in: page) else { return leave() }
-        addDiscussions(to: .nothing, in: [page], env: env) { [weak page] loss in
+        let webViews = discussions(in: page)
+        guard !webViews.isEmpty else { return leave() }
+        ask(webViews) { [weak page] replies in
             // A second tap can come before the answer.
             guard let page, page.presentedViewController == nil else { return }
-            if loss == .nothing { return leave() }
-            CloseQuestion.ask(on: page, router: env.router, message: hintAboutHiddenAnswer(in: page, loss: loss), close: leave)
+            let mustAsk = replies.filter { $0.hasText != false }
+            if mustAsk.isEmpty { return leave() }
+            CloseQuestion.ask(on: page, router: env.router, message: hintAboutHiddenText(mustAsk, in: page), close: leave)
         }
     }
 
-    /// The question can come while the answer is not on the screen. Then the person must hear what it is about.
-    private static func hintAboutHiddenAnswer(in page: UIViewController, loss: Loss) -> String? {
-        guard discussions(in: page).allSatisfy({ $0.window == nil }) else { return nil }
-        guard loss == .discussion else { return String(localized: "Anything that you have not sent or saved is lost.", bundle: .core) }
-        let hint = String(localized: "You have an answer in a discussion that is not sent.", bundle: .core)
-        return hasAnswerInHiddenColumn(page) ? hint + " " + String(localized: "Make the window wider to see it.", bundle: .core) : hint
+    /// The question can come while the text is not on the screen. Then the person must hear what it is about.
+    private static func hintAboutHiddenText(_ replies: [Reply], in page: UIViewController) -> String? {
+        guard replies.allSatisfy({ $0.webView.window == nil }) else { return nil }
+        let written = replies.filter { $0.hasText == true }.map { $0.webView }
+        guard !written.isEmpty else { return String(localized: "Anything that you have not sent or saved is lost.", bundle: .core) }
+        // It can be an answer, and also a form of Canvas.
+        let hint = String(localized: "You have written something that is not sent.", bundle: .core)
+        let inHiddenColumn = hiddenColumns(in: page).flatMap { discussions(in: $0) }
+        guard written.allSatisfy({ inHiddenColumn.contains($0) }) else { return hint }
+        // Only a large phone has two columns, and only on its side.
+        return hint + " " + (UIDevice.current.userInterfaceIdiom == .phone
+            ? String(localized: "Turn the phone to see it.", bundle: .core)
+            : String(localized: "Make the window wider to see it.", bundle: .core))
     }
 
-    private static func hasAnswerInHiddenColumn(_ page: UIViewController) -> Bool {
+    private static func hiddenColumns(in page: UIViewController) -> [UIViewController] {
         if let split = page as? UISplitViewController, split.style != .unspecified, split.isCollapsed,
-           hasDiscussion(in: split.viewController(for: .secondary)) { return true }
-        return pagesInside(page).contains(where: hasAnswerInHiddenColumn)
+           let right = split.viewController(for: .secondary) { return [right] }
+        return pagesInside(page).flatMap(hiddenColumns)
     }
 
     static func hasDiscussion(in page: UIViewController?) -> Bool { !discussions(in: page).isEmpty }

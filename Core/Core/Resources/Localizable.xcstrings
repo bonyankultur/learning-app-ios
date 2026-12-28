@@ -396532,6 +396532,16 @@
         }
       }
     },
+    "Turn the phone to see it." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vänd telefonen för att se det."
+          }
+        }
+      }
+    },
     "Twitter Notifications" : {
       "comment" : "Description for Twitter communication channel",
       "localizations" : {
@@ -432518,16 +432528,6 @@
         }
       }
     },
-    "You have an answer in a discussion that is not sent." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du har ett svar i en diskussion som inte är skickat."
-          }
-        }
-      }
-    },
     "You have been invited" : {
       "localizations" : {
         "ar" : {
@@ -433331,6 +433331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您的訊息中有未儲存的變更。如果您現在離開，您目前的訊息將會遺失。"
+          }
+        }
+      }
+    },
+    "You have written something that is not sent." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har skrivit något som inte är skickat."
           }
         }
       }

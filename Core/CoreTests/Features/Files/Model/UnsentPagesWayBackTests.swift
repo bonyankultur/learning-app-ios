@@ -85,6 +85,30 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         view.removeFromSuperview()
     }
 
+    func test_leave_whenOnlyThePageBelowHasAText_shouldTellThatItIsNotOnTheScreen() throws {
+        let open = DiscussionPageStub.make(env: environment)
+        let view = try XCTUnwrap(open.page.viewIfLoaded)
+        window.rootViewController?.view.addSubview(view)
+        navigation.pushViewController(open.page, animated: false)
+        webView.answer = true
+
+        UnsentPages.askBeforeLeaving(navigation) {}
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "You have written something that is not sent.")
+
+        // WHEN nobody knows if there is a text
+        router.viewControllerCalls = []
+        webView.answer = nil
+        UnsentPages.askBeforeLeaving(navigation) {}
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "Anything that you have not sent or saved is lost.")
+
+        // WHEN the open page has a text too
+        router.viewControllerCalls = []
+        open.webView.answer = true
+        UnsentPages.askBeforeLeaving(navigation) {}
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, nil)
+        view.removeFromSuperview()
+    }
+
     func test_leave_whenThereIsNoDiscussion_shouldLeaveAtOnce() {
         var leaveCount = 0
 
@@ -303,10 +327,8 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         XCTAssertEqual(classes.goesBackWithAQuestion(), true)
         XCTAssertEqual(classes.viewControllers.count, 2)
         // The person does not see the answer.
-        XCTAssertEqual(
-            (router.presented as? UIAlertController)?.message,
-            "You have an answer in a discussion that is not sent. Make the window wider to see it."
-        )
+        let place = UIDevice.current.userInterfaceIdiom == .phone ? "Turn the phone to see it." : "Make the window wider to see it."
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, "You have written something that is not sent. " + place)
 
         try closeWithoutSaving()
         waitUntil(5, shouldFail: true) { classes.viewControllers == [first] }

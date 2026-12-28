@@ -396,7 +396,8 @@ class SubmissionButtonPresenterTests: StudentTestCase {
 
         XCTAssertEqual(filePicker.files.count, 1)
         XCTAssertEqual(file.context, nil)
-        XCTAssertEqual(UnsentWork.exists(of: currentSession, env: env), false)
+        // Only the files. A draft that another test has left on the disk says nothing about this one.
+        XCTAssertEqual(uploadManager.hasUnsentWork(of: currentSession), false)
     }
 
     func test_retry_whenAllFilesAreOnTheServer_shouldAskBeforeItSendsAgain() throws {

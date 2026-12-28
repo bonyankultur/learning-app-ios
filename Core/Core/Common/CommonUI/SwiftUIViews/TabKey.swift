@@ -28,6 +28,8 @@ extension View {
         // Some keyboards have a character of its own for Shift-Tab.
         let backTab = KeyEquivalent("\u{19}")
         return onKeyPress(keys: [.tab, backTab]) { press in
+            // With another key it belongs to the system. Control-Tab is the way out of a field for a person who has only a keyboard.
+            guard press.modifiers.subtracting([.shift, .capsLock]).isEmpty else { return .ignored }
             move(press.key != backTab && !press.modifiers.contains(.shift))
             return .handled
         }
