@@ -49,7 +49,7 @@ final class TalkFieldViewModelTests: CoreTestCase {
     override func setUp() {
         super.setUp()
         store = .init(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
-        watcher = .init(store: store) { _, _, _ in Empty().eraseToAnyPublisher() }
+        watcher = .init(store: store, processManager: MockProcessManager()) { _, _, _ in Empty().eraseToAnyPublisher() }
         families = .init()
         conversation = makeConversation(gotIt: ["20", "30", "31"])
         openPage()
