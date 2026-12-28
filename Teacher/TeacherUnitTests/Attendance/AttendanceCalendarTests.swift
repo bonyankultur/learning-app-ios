@@ -70,6 +70,24 @@ final class AttendanceCalendarTests: TeacherTestCase {
         XCTAssertEqual(chosen, [testData.lesson])
     }
 
+    // MARK: - Weeks
+
+    func test_calendar_inEachRegion_shouldBeginOnMondayAndGiveTheSameDay() {
+        for region in ["en_US", "sv_SE", "ar_SA"] {
+            let calendar = AttendanceCalendar.calendar(locale: Locale(identifier: region))
+            XCTAssertEqual(calendar.firstWeekday, 2, region)
+            XCTAssertEqual(calendar.identifier, .gregorian, region)
+
+            // WHEN the calendar of the system says which day was tapped
+            for day in [testData.lesson, AttendanceDay(year: 2026, month: 12, day: 31), AttendanceDay(year: 2027, month: 1, day: 1)] {
+                chosen = []
+                testee.dateSelection(selection, didSelectDate: calendar.dateComponents([.calendar, .era, .year, .month, .day], from: day.date))
+                // THEN the server gets that day
+                XCTAssertEqual(chosen, [day], region)
+            }
+        }
+    }
+
     // MARK: - Private helpers
 
     private func makeCalendar(chosenDay: AttendanceDay?) -> AttendanceCalendar {
