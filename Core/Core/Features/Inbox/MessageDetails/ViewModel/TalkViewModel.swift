@@ -117,7 +117,10 @@ final class TalkViewModel: ObservableObject {
 
     /// Below a message that some people of the conversation did not get.
     func onlyToText(_ bubble: TalkTimeline.Bubble) -> String? {
-        guard let names = bubble.onlyTo?.map(name(ofID:)).filter({ !$0.isEmpty }), !names.isEmpty else { return nil }
+        guard let receiverIDs = bubble.onlyTo else { return nil }
+        let me = receiverIDs.contains(myID) ? [String(localized: "you", bundle: .core, comment: "The reader in a list: Only to you and Anna")] : []
+        let names = me + receiverIDs.filter { $0 != myID }.map(name(ofID:)).filter { !$0.isEmpty }
+        guard !names.isEmpty else { return nil }
         return String(localized: "Only to \(ListFormatter.localizedString(from: names))", bundle: .core)
     }
 

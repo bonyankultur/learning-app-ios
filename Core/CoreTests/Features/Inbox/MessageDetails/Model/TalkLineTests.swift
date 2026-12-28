@@ -79,6 +79,20 @@ final class TalkLineTests: CoreTestCase {
         XCTAssertEqual(TalkLine(of: receivers).text, ListFormatter.localizedString(from: [testData.pupil, "pupil1 Name5"]))
     }
 
+    func test_names_withATitle_shouldKeepItWithTheNextWord() {
+        let names = [
+            "Ustadha Name1 Family1", "ustadh Name2 Family2", "Dr. Name3 Family3", "Imam", "Name5 Family5", "Ustadha Name6 Family6", "Ustadha Name6 Family7"
+        ]
+        let people = names.enumerated().map { TalkReceivers.Person(id: "\($0)", name: $1, part: .guardian, isOnlyTeacher: false) }
+
+        let testee = TalkNames(people)
+
+        XCTAssertEqual(
+            people.map(testee.name(of:)),
+            ["Ustadha Name1", "ustadh Name2", "Dr. Name3", "Imam", "Name5", "Ustadha Name6 Family6", "Ustadha Name6 Family7"]
+        )
+    }
+
     func test_text_ofSomebodyWithoutARole_shouldBeTheWholeName() {
         show([("30", testData.guardian, nil)], by: "30")
 
@@ -134,7 +148,8 @@ final class TalkLineTests: CoreTestCase {
         testee = TalkLine(of: receivers)
         XCTAssertEqual(testee.waiting, nil)
         XCTAssertEqual(testee.isStrong, true)
-        XCTAssertEqual(testee.text, ListFormatter.localizedString(from: ["Pupil1", "Guardian1", "+\u{00A0}Guardian2"]))
+        XCTAssertEqual(testee.text, ListFormatter.localizedString(from: ["Pupil1", "Guardian1", "Guardian2 (new)"]))
+        XCTAssertEqual(testee.spokenText, "To " + ListFormatter.localizedString(from: ["Pupil1", "Guardian1", "Guardian2, new"]))
     }
 
     func test_whenTheGuardiansAreNotFound_shouldOfferToTryAgain() {

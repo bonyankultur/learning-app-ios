@@ -76,22 +76,28 @@ struct TalkFieldView: View {
                     switch line.kind {
                     case .names:
                         Text("To", bundle: .core)
-                            .font(.regular14)
-                            .foregroundStyle(Color.textDark)
+                            .font(line.isStrong ? .bold14 : .regular14)
+                            .foregroundStyle(line.isStrong ? Color.textDarkest : .textDark)
                     case .several, .nobody:
                         Image(systemName: "exclamationmark.triangle")
                             .font(.semibold14)
                             .foregroundStyle(Color.textDanger)
                     }
                     Text(line.text)
-                        .font(line.isStrong ? .bold16 : .semibold14)
+                        .font(line.isStrong ? .bold14 : .semibold14)
                         .foregroundStyle(line.kind == .names ? Color.textDarkest : .textDanger)
                         .multilineTextAlignment(.leading)
                     Image(systemName: "chevron.down")
                         .font(.semibold12)
                         .foregroundStyle(Color.textDark)
                 }
+                .padding(.horizontal, 8)
                 .frame(minHeight: 32)
+                // Its place is always there, so the field does not move when it comes or goes.
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(line.isStrong ? Color.backgroundLight : .clear)
+                )
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -100,8 +106,12 @@ struct TalkFieldView: View {
             .accessibilityIdentifier("Talk.receivers")
 
             // The line above says them too.
-            ForEach(line.notes, id: \.self) { note($0.text, isRed: $0.isRed).accessibilityHidden(true) }
-            if isWaitingLong, let waiting = line.waiting { note(waiting.text, isRed: false).accessibilityHidden(true) }
+            SwiftUI.Group {
+                ForEach(line.notes, id: \.self) { note($0.text, isRed: $0.isRed) }
+                if isWaitingLong, let waiting = line.waiting { note(waiting.text, isRed: false) }
+            }
+            .padding(.horizontal, 8)
+            .accessibilityHidden(true)
             if line.canRetry {
                 Button {
                     receivers.askAgain()
@@ -109,11 +119,11 @@ struct TalkFieldView: View {
                     Text("Retry", bundle: .core)
                         .font(.semibold14)
                         .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 8)
                         .frame(minHeight: 44)
                 }
             }
         }
-        .padding(.horizontal, 4)
     }
 
     private func note(_ text: String, isRed: Bool) -> some View {

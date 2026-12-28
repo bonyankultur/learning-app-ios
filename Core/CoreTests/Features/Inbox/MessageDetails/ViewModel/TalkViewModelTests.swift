@@ -85,6 +85,20 @@ final class TalkViewModelTests: CoreTestCase {
         XCTAssertEqual(try testee.onlyToText(XCTUnwrap(testee.days.first?.bubbles.first)), nil)
     }
 
+    func test_onlyToText_ofAMessageToTheReader_shouldSayYou() throws {
+        interactor.guardians = ["20": ["30"]]
+        show([pupil, guardian, teacher], messages: [
+            .make(id: "1", created_at: testData.now, author_id: "20", participating_user_ids: ["7", "20"])
+        ])
+        XCTAssertEqual(try testee.onlyToText(XCTUnwrap(testee.days.first?.bubbles.first)), "Only to you")
+
+        show([pupil, guardian, teacher], messages: [
+            .make(id: "2", created_at: testData.now, author_id: "20", participating_user_ids: ["30", "7", "20"])
+        ])
+        let names = ListFormatter.localizedString(from: ["you", "Guardian1"])
+        XCTAssertEqual(try testee.onlyToText(XCTUnwrap(testee.days.first?.bubbles.first)), "Only to \(names)")
+    }
+
     func test_name_ofSomebodyWhoHasLeft_shouldStillBeThere() {
         show([pupil, guardian], audience: ["20"])
 

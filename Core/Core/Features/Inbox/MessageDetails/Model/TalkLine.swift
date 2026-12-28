@@ -52,6 +52,8 @@ struct TalkLine: Equatable {
     let receiverIDs: Set<String>
     let kind: Kind
     let text: String
+    /// The same for VoiceOver, which reads no brackets.
+    private let textToSpeak: String
     let isStrong: Bool
     /// Why the button does not work yet. The page shows it only if it lasts.
     let waiting: Waiting?
@@ -73,15 +75,19 @@ struct TalkLine: Equatable {
         case _ where people.isEmpty:
             kind = .nobody
             text = String(localized: "Choose who gets the answer", bundle: .core)
+            textToSpeak = text
         case .one:
             kind = .names
             text = names.text(of: people, newIDs: receivers.newIDs)
+            textToSpeak = names.text(of: people, newIDs: receivers.newIDs, isSpoken: true)
         case .several(let count):
             kind = .several
             text = String(localized: "The answer goes to \(count) families, \(people.count) people.", bundle: .core)
+            textToSpeak = text
         case .notKnown:
             kind = .several
             text = AnswerReach.text(people.count)
+            textToSpeak = text
         }
 
         var notes: [Note] = []
@@ -106,7 +112,7 @@ struct TalkLine: Equatable {
 
     /// All of it in one sentence after the other, for VoiceOver. It says at once why the button waits.
     var spokenText: String {
-        let first = kind == .names ? String(localized: "To \(text)", bundle: .core, comment: "Names of those who get the message") : text
+        let first = kind == .names ? String(localized: "To \(textToSpeak)", bundle: .core, comment: "Names of those who get the message") : textToSpeak
         return ([first] + notes.map(\.text) + [waiting?.text].compactMap { $0 }).joined(separator: ". ").replacingOccurrences(of: "..", with: ".")
     }
 
@@ -142,6 +148,10 @@ struct TalkLine: Equatable {
 /// The names in a conversation, as short as they can be without a doubt about who it is.
 struct TalkNames {
     private let namesByID: [String: String]
+    /// They stand before the name, as in "Ustadha Maryam". Alone, they name nobody.
+    private static let titles: Set<String> = [
+        "ustadh", "ustadha", "ustad", "ustada", "ustaz", "ustaza", "imam", "shejk", "sheikh", "sheikha", "shaykh", "shaykha", "hafiz", "dr", "dr."
+    ]
 
     /// - parameters:
     ///   - everybody: All others in the conversation, also those who do not get the message.
@@ -161,15 +171,25 @@ struct TalkNames {
 
     /// Only people who are teachers and nothing else can be a number. Everybody else has a right to a name.
     /// - parameters:
-    ///   - newIDs: They have a sign.
-    func text(of people: [TalkReceivers.Person], newIDs: Set<String> = []) -> String {
+    ///   - newIDs: They are marked as new.
+    func text(of people: [TalkReceivers.Person], newIDs: Set<String> = [], isSpoken: Bool = false) -> String {
         let teachers = people.filter { $0.isOnlyTeacher && !newIDs.contains($0.id) }
         let isCounted = teachers.count > 1 && (teachers.count < people.count || teachers.count > 3)
         let named = isCounted ? people.filter { person in !teachers.contains { $0.id == person.id } } : people
-        var names = named.map { newIDs.contains($0.id) ? "+\u{00A0}" + name(of: $0) : name(of: $0) }
+        var names = named.map { person in
+            let name = name(of: person)
+            guard newIDs.contains(person.id) else { return name }
+            return isSpoken
+                ? String(localized: "\(name), new", bundle: .core, comment: "Somebody who gets the message since a moment ago")
+                : String(localized: "\(name) (new)", bundle: .core, comment: "Somebody who gets the message since a moment ago")
+        }
         if isCounted { names.append(String(localized: "\(teachers.count) teachers", bundle: .core)) }
         return ListFormatter.localizedString(from: names)
     }
 
-    private static func first(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
+    private static func first(_ name: String) -> String {
+        let words = name.split(separator: " ")
+        guard let first = words.first else { return name }
+        return words.prefix(titles.contains(first.lowercased()) ? 2 : 1).joined(separator: " ")
+    }
 }
