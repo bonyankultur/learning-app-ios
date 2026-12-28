@@ -128,12 +128,11 @@ public final class MessageDraftWatcher {
             self?.whenOver(answer) { _ in hasResult.send(true) }
             return answer
         }
-        guard let before, !before.value else { return start() }
+        guard let before, !before.value else { return withBackgroundTime(start) }
 
         let askedAt = Clock.now
         // It never leaves the phone then, and the draft says "Not Sent".
         let notSent: Error = URLError(.cannotConnectToHost)
-        // Without it, the system can stop the app before the request has left the phone.
         let endBackgroundTime = askForBackgroundTime()
         return Future { [self] promise in
             before.filter { $0 }.map { _ in }.receive(on: scheduler)
@@ -158,6 +157,14 @@ public final class MessageDraftWatcher {
                 }
                 .store(in: &followed)
         }
+    }
+
+    /// Without this time, the system can stop the app before the request has left the phone, or before the reply is there.
+    func withBackgroundTime(_ send: () -> Future<URLResponse?, Error>) -> Future<URLResponse?, Error> {
+        let endBackgroundTime = askForBackgroundTime()
+        let answer = send()
+        whenOver(answer) { _ in endBackgroundTime() }
+        return answer
     }
 
     /// The system gives the time on a thread of its own, and that one waits here. The result can come before the thread starts, and a semaphore

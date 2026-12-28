@@ -292,8 +292,8 @@ final class MessageDraftWatcherTests: CoreTestCase {
 
     func test_sendInTurn_whenThePersonLeavesTheApp_shouldSendAtOnce() throws {
         let sends = try sendTwo()
-        // It asks for time before the person leaves
-        XCTAssertEqual(processManager.backgroundActivityRequestCount, 1)
+        // Each of them asks for time before the person leaves
+        XCTAssertEqual(processManager.backgroundActivityRequestCount, 2)
 
         // WHEN
         NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
@@ -305,6 +305,20 @@ final class MessageDraftWatcherTests: CoreTestCase {
         scheduler.advance(by: 10)
         // THEN
         XCTAssertEqual(sends.started, ["1", "2"])
+    }
+
+    func test_sendInTurn_whenNoAnswerIsBeforeIt_shouldHaveBackgroundTimeUntilTheResult() throws {
+        let draft = makeAnswer(id: "1", secondsAgo: 0)
+        try store.save(draft, of: currentSession)
+        var promise: ((Result<URLResponse?, Error>) -> Void)?
+        _ = testee.sendInTurn(draft, in: "42", owner: currentSession) { Future { promise = $0 } }
+        XCTAssertEqual(processManager.backgroundActivityRequestCount, 1)
+        let hasReturned = expectation(description: "The thread is free")
+        processManager.startActivity { hasReturned.fulfill() }
+
+        promise?(.success(nil))
+
+        wait(for: [hasReturned], timeout: 5)
     }
 
     func test_sendInTurn_whenTheBackgroundTimeComesAfterTheResult_shouldGiveItBackAtOnce() throws {

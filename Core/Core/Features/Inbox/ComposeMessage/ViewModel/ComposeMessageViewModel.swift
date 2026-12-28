@@ -1522,7 +1522,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
         if isAnswer { tellWatcherWhenItArrives() }
         let request = isAnswer
-            ? answerInTurn(parameters, attempt) ?? interactor.addConversationMessage(parameters: parameters)
+            ? answerInTurn(parameters, attempt) ?? draftWatcher.withBackgroundTime { interactor.addConversationMessage(parameters: parameters) }
             : interactor.createConversation(parameters: parameters)
 
         runningSend = (request, earlier)
