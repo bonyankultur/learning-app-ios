@@ -23,25 +23,29 @@ import WebKit
 ///
 /// Only the way from the page for reading to its form is stopped. "Save" and "Cancel" of the form lead to other addresses.
 final class AskBeforeForm: CoreWebViewFeature {
-    /// The person has said yes, or nothing was written.
+    /// The person has said yes, or nothing was written. It counts for one load only.
     private var mayPass = false
 
     /// - returns: True if the web view must not go there now. It goes by itself as soon as it may.
     func stops(_ request: URLRequest, isMainFrame: Bool, in webView: CoreWebView) -> Bool {
-        guard isMainFrame, request.url?.isDiscussionForm == true, webView.url?.isDiscussionForm == false,
-              let page = webView.viewController
-        else { return false }
-
+        guard isMainFrame, request.url?.isDiscussionForm == true else { return false }
+        // First of all, so that it is used up: while the load begins, the web view can have the address of the form already.
         if mayPass {
             mayPass = false
             return false
         }
+        guard webView.url?.isDiscussionForm == false, let page = webView.viewController else { return false }
+
         CloseQuestion.askIfWritten(in: page, router: webView.env.router) { [weak self, weak webView] in
             self?.mayPass = true
             webView?.load(request)
         }
         return true
     }
+
+    // After two quick taps, one of the two loads never comes to the question above.
+    override func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { mayPass = false }
+    override func webView(_ webView: WKWebView, didFail navigation: WKNavigation!) { mayPass = false }
 }
 
 extension CoreWebViewFeature {

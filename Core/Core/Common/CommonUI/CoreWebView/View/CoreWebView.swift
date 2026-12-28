@@ -766,6 +766,7 @@ extension CoreWebView: WKNavigationDelegate {
         withError error: any Error
     ) {
         checkFileLoadNavigationAndExecuteCallback(navigation: navigation, error: error)
+        features.forEach { $0.webView(webView, didFail: navigation) }
     }
 
     public func webView(
@@ -774,6 +775,7 @@ extension CoreWebView: WKNavigationDelegate {
         withError error: any Error
     ) {
         checkFileLoadNavigationAndExecuteCallback(navigation: navigation, error: error)
+        features.forEach { $0.webView(webView, didFail: navigation) }
     }
 
     public func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
