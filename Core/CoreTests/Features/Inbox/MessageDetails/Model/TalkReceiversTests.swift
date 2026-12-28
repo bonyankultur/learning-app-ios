@@ -348,7 +348,7 @@ final class TalkReceiversTests: CoreTestCase {
 
         // WHEN one goes to all
         testee.chooseReplyAll()
-        testee.didOpenNames(line)
+        testee.didOpenNames(line, in: "1")
         XCTAssertEqual(press(), .goesOut(receiverIDs: ["10", "20", "21", "30", "31"]))
         // THEN
         XCTAssertEqual(receiverIDs, ["30"])
@@ -505,13 +505,14 @@ final class TalkReceiversTests: CoreTestCase {
         XCTAssertEqual(receiverIDs, ["10", "20", "21", "30", "31"])
 
         // WHEN the person has closed the names again
-        testee.didOpenNames(line)
-        testee.didCloseNames()
+        testee.didOpenNames(line, in: "1")
+        testee.didCloseNames(in: "1")
         // THEN
         XCTAssertEqual(press(), .readNamesFirst)
 
-        // WHEN the names are open
-        testee.didOpenNames(line)
+        // WHEN they are open again, and the first list says only now that it has closed
+        testee.didOpenNames(line, in: "2")
+        testee.didCloseNames(in: "1")
         // THEN
         XCTAssertEqual(press(), .goesOut(receiverIDs: ["10", "20", "21", "30", "31"]))
         XCTAssertEqual(receiverIDs, ["30"])
@@ -741,7 +742,7 @@ final class TalkReceiversTests: CoreTestCase {
 
         // WHEN
         XCTAssertEqual(press(), .readNamesFirst)
-        testee.didOpenNames(line)
+        testee.didOpenNames(line, in: "1")
         // THEN
         XCTAssertEqual(press(), .goesOut(receiverIDs: ["20", "21", "31"]))
     }

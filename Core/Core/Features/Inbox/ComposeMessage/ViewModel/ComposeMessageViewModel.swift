@@ -197,6 +197,16 @@ final class ComposeMessageViewModel: ObservableObject {
         didLeaveTalk?(false)
     }
 
+    /// While a question is open, somebody can leave the conversation. The line above the field does not have them any more.
+    private func isStillInTalk(_ parameters: MessageParameters) -> Bool {
+        !isInTalk || Set(parameters.recipientIDs).isSubset(of: recipients.flatMap(\.ids))
+    }
+
+    /// The person sees the new line, and the next press goes to those. The question is still closing, so the alert waits for it.
+    private func stopInTalk() {
+        scheduler.schedule { [weak self] in self?.didFailSendingMessage() }
+    }
+
     private func didSendInTalk() {
         draftRecorder?.remove()
         draftRecorder?.end()
@@ -1407,6 +1417,7 @@ final class ComposeMessageViewModel: ObservableObject {
             return sendToFamilies(messageParameters(), isAnyway: true)
         }
         guard let waitingMessage else { return }
+        guard isStillInTalk(waitingMessage.parameters) else { return stopInTalk() }
         startSending()
         countFilesOfAnswer()
         send(waitingMessage.parameters, isRest: waitingMessage.isRest)
@@ -1433,11 +1444,13 @@ final class ComposeMessageViewModel: ObservableObject {
         sendAgainAnswer = sendAgainAlert
             .userConfirmation()
             .sink { [weak self] in
-                self?.startSending()
+                guard let self else { return }
+                guard isStillInTalk(parameters) else { return stopInTalk() }
+                startSending()
                 if isToFamilies {
-                    self?.sendToFamilies(parameters)
+                    sendToFamilies(parameters)
                 } else {
-                    self?.send(parameters, isRest: isRest)
+                    send(parameters, isRest: isRest)
                 }
             }
         sendAgainAlert.message = isRest

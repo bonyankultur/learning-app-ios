@@ -33,7 +33,7 @@ struct TalkFieldView: View {
 
     var body: some View {
         // The button below gives back this same line. So a press sends only to those who stood here when it was drawn.
-        let line = TalkLine(of: receivers)
+        let line = field.pressedLine ?? TalkLine(of: receivers)
         VStack(alignment: .leading, spacing: 8) {
             lineView(line)
             if !compose.attachments.isEmpty { files }
@@ -70,7 +70,7 @@ struct TalkFieldView: View {
     private func lineView(_ line: TalkLine) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Button {
-                field.openedNames = .toRead
+                field.openNames()
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     switch line.kind {
@@ -172,7 +172,7 @@ struct TalkFieldView: View {
 
     private var recordButton: some View {
         iconButton(Image(systemName: "mic"), label: Text("Record audio", bundle: .core)) {
-            compose.recordButtonDidTap(viewController: controller)
+            field.record(from: controller)
         }
         .disabled(compose.isReadOnly)
         .accessibilityIdentifier("Talk.record")

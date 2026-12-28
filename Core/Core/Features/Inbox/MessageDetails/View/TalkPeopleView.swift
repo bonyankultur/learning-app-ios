@@ -28,6 +28,7 @@ struct TalkPeopleView: View {
 
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var listID = UUID.string
 
     var body: some View {
         // The names below and the button belong to the same line.
@@ -60,9 +61,9 @@ struct TalkPeopleView: View {
         .presentationDetents([.medium, .large])
         .onChange(of: line, initial: true) { _, line in
             receivers.didShow(line)
-            receivers.didOpenNames(line)
+            receivers.didOpenNames(line, in: listID)
         }
-        .onDisappear { receivers.didCloseNames() }
+        .onDisappear { receivers.didCloseNames(in: listID) }
     }
 
     @ViewBuilder

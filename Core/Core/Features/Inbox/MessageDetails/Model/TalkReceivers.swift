@@ -162,6 +162,7 @@ final class TalkReceivers: ObservableObject {
     private var lineIDs = Set<String>()
     /// Whose names the open list shows.
     private var openedIDs: Set<String>?
+    private var openedListID: String?
     private var ids: Set<String> { Set(people.map(\.id)) }
 
     /// By the ID of the pupil. Nil if nobody has answered yet.
@@ -280,8 +281,16 @@ final class TalkReceivers: ObservableObject {
     }
 
     /// The list of all names is open for the people of this line.
-    func didOpenNames(_ line: TalkLine) { openedIDs = line.receiverIDs }
-    func didCloseNames() { openedIDs = nil }
+    /// - parameters:
+    ///   - listID: An old list can say that it has closed after the next one has opened.
+    func didOpenNames(_ line: TalkLine, in listID: String) {
+        openedIDs = line.receiverIDs
+        openedListID = listID
+    }
+
+    func didCloseNames(in listID: String) {
+        if listID == openedListID { openedIDs = nil }
+    }
 
     /// The only way to the receivers for the page. After `goesOut` the next message begins, so the list can be another one.
     /// - parameters:

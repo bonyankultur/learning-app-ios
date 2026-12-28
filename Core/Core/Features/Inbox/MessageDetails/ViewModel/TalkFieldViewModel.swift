@@ -38,6 +38,9 @@ final class TalkFieldViewModel: ObservableObject {
     /// Nil until the conversation is there.
     @Published private(set) var compose: ComposeMessageViewModel?
     @Published private(set) var hasContent = false
+    /// Set while the message still stands in the field and goes out, for example because the server looks for its file first. The list is the
+    /// one of the next message already, but the page must show who gets this one.
+    @Published private(set) var pressedLine: TalkLine?
     /// The list of all people of the conversation.
     @Published var openedNames: OpenedNames?
     let receivers: TalkReceivers
@@ -51,6 +54,8 @@ final class TalkFieldViewModel: ObservableObject {
     /// The message is on its way out of the field.
     private var pressed: [TalkReceivers.Person]?
     private var isClosed = false
+    private var lastLeftAt: Date?
+    private static let waitBeforeRecording: TimeInterval = 0.5
     private var composeSubscriptions = Set<AnyCancellable>()
     private var subscriptions = Set<AnyCancellable>()
 
@@ -71,6 +76,15 @@ final class TalkFieldViewModel: ObservableObject {
         NotificationCenter.default
             .publisher(for: UnsentPages.willCloseForAnotherUser)
             .sink { [weak self] _ in self?.close() }
+            .store(in: &subscriptions)
+        // On a full phone the way back must ask from the first letter on. The next save would come a second later.
+        $hasContent
+            .filter { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, !isClosed else { return }
+                _ = compose?.isSavedAsDraft
+            }
             .store(in: &subscriptions)
     }
 
@@ -100,10 +114,25 @@ final class TalkFieldViewModel: ObservableObject {
             openedNames = nil
             let receiving = people.filter { receiverIDs.contains($0.id) }
             pressed = receiving
+            pressedLine = line
             compose.send(to: receiving.map(Recipient.init(person:)), from: viewController)
             // It can stop before it has begun, for example while the app works for another account.
             if self.compose === compose, !compose.isSending { didStop() }
         }
+    }
+
+    func openNames() {
+        // It would show those of the next message.
+        if pressedLine == nil { openedNames = .toRead }
+    }
+
+    /// The microphone comes to the place of the button to send, so the second tap of two would open the recorder.
+    var canRecord: Bool {
+        lastLeftAt.map { Clock.now.timeIntervalSince($0) >= Self.waitBeforeRecording } ?? true
+    }
+
+    func record(from viewController: WeakViewController) {
+        if canRecord { compose?.recordButtonDidTap(viewController: viewController) }
     }
 
     /// The page has gone, or another person uses the app. The text stays as a draft.
@@ -144,6 +173,7 @@ final class TalkFieldViewModel: ObservableObject {
     private func didStop() {
         guard let people = pressed, let compose else { return }
         pressed = nil
+        pressedLine = nil
         receivers.didNotGoOut()
         receivers.openDraft(receiverIDs: people.map(\.id))
         compose.setReceivers(receivers.people.map(Recipient.init(person:)))
@@ -151,6 +181,8 @@ final class TalkFieldViewModel: ObservableObject {
 
     private func didLeave(isSent: Bool) {
         pressed = nil
+        pressedLine = nil
+        lastLeftAt = Clock.now
         guard let conversation, !isClosed else { return }
         start(ComposeMessageOptions(inTalk: conversation))
         if isSent { didSend() }
