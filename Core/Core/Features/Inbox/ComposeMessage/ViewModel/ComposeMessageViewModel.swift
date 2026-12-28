@@ -321,6 +321,8 @@ final class ComposeMessageViewModel: ObservableObject {
     private var isSendFailed = false
     /// The server has said no to an earlier send, while this page had the message open.
     private var wasRefused = false
+    /// The person still has to hear it.
+    private var isRefusalUntold = false
     /// How many files of an opened draft are not in the list yet.
     private var missingFileCount = 0
     private var lastDraftSaveAt = Clock.now
@@ -1325,6 +1327,8 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func startSending() {
         state = .loading
+        // The person goes on by themselves, and this send has a result of its own.
+        isRefusalUntold = false
         openedList = nil
         sending = []
         isSendSlow = false
@@ -1626,6 +1630,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private func didFailSendingMessage() {
         state = .data
         _ = takeRefusal()
+        isRefusalUntold = false
         Logger.shared.error("ComposeMessageView message failure")
         errorAlert.message = isSenderOnScreen && !isSenderLoggedIn
             ? UnsentComment.notPossibleNow.localizedDescription
@@ -1743,13 +1748,32 @@ final class ComposeMessageViewModel: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.lookForRefusal() }
             .store(in: &subscriptions)
+        // iOS needs a moment between two questions.
+        objectWillChange
+            .debounce(for: .milliseconds(600), scheduler: DispatchQueue.main)
+            .sink { [weak self] in self?.tellRefusal() }
+            .store(in: &subscriptions)
     }
 
     private func lookForRefusal() {
         guard !isSending, takeRefusal() else { return }
-        // Another question on the page has its own way to go on, and iOS shows only one.
-        let hasQuestion = isShowingNoAnswerAlert || isShowingSendAgainDialog || isShowingCancelDialog
-        if hasPage, !hasQuestion { didFailSendingMessage() }
+        isRefusalUntold = true
+        tellRefusal()
+    }
+
+    /// iOS shows only one question or list at a time. So the person hears it after the other one is closed.
+    private func tellRefusal() {
+        guard isRefusalUntold, hasPage, !isSending, !hasOpenQuestionOrList else { return }
+        didFailSendingMessage()
+    }
+
+    private var hasOpenQuestionOrList: Bool {
+        let questions = [
+            isShowingErrorDialog, isShowingNoAnswerAlert, isShowingSendAgainDialog, isShowingCancelDialog, isShowingDeleteDialog,
+            isShowingNotAllAlert, isShowingNotReachedAlert, isShowingFileNotSavedAlert, isShowingFileNotAddedAlert, isShowingNotSavedAlert,
+            isShowingSaveErrorAlert
+        ]
+        return questions.contains(true) || openedList != nil || families.openedFamily != nil
     }
 
     /// Not while the page sends: the receivers of the press belong to the message that waits.
