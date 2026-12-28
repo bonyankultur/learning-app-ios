@@ -19,7 +19,7 @@ spec.loader.exec_module(script)
 # Runs what the real one would run, from the list in ALL_CLASSES. A class in RED is red as long as it does not run alone.
 XCODEBUILD = f"""#!{sys.executable}
 import os, sys
-named = lambda word: {{a.split(":", 1)[1].split("/")[-1] for a in sys.argv if a.startswith(word)}}
+named = lambda word: {{(a.split(":", 1)[1] + "/" + a.split(":", 1)[1]).split("/")[1] for a in sys.argv if a.startswith(word)}}
 only, skipped = named("-only-testing:"), named("-skip-testing:")
 every, red = os.environ["ALL_CLASSES"].split(), os.environ.get("RED", "").split()
 ran = [name for name in every if ("CoreTests" in only or name in only) and name not in skipped]
@@ -148,6 +148,14 @@ class LongTextTests: CoreTestCase {
             self.assertEqual(self.main(["OneTests"], ONLY=only), 0)
             self.assertEqual(self.main(["OneTests"], ONLY=only, BROKEN="1"), 1)
             self.assertIn("did not come to its end", self.output)
+
+    def test_a_chosen_class_that_does_not_run_is_red(self):
+        self.write(["OneTests", "TwoTests"])
+        for only in ("OneTests TwoTest", "TwoTest"):
+            self.assertEqual(self.main(["OneTests", "TwoTests"], ONLY=only), 1)
+            self.assertIn("Not run: TwoTest", self.output)
+        # One test of a class
+        self.assertEqual(self.main(["OneTests", "TwoTests"], ONLY="TwoTests/test_one"), 0)
 
     def test_one_part_works_as_before(self):
         self.write(["OneTests", "TwoTests"])
