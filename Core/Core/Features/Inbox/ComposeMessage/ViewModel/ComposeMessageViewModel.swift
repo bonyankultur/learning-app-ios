@@ -972,9 +972,11 @@ final class ComposeMessageViewModel: ObservableObject {
             return
         }
         // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
-        guard hasFixedReceivers || families.isReadyToSend || families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
+        // After a question that has failed, "Retry" in the message about it comes here too, and asks once more.
+        let mustAskAgain = families.state == .failed
+        guard hasFixedReceivers || families.isReadyToSend || families.hasOnlyEmptyGroups || mustAskAgain else { return didFailSendingMessage() }
         let shown = families.shown
-        guard !hasFixedReceivers, families.hasGroups else {
+        guard !hasFixedReceivers, families.hasGroups || mustAskAgain else {
             if !hasFixedReceivers, let text = families.textBeforeSend(after: shown) { return UIAccessibility.announce(text) }
             startSending()
             return sendWithKnownFiles()

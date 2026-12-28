@@ -78,11 +78,11 @@ struct FamilyStatusView: View {
                     }
                     if let text = model.maybeUnreadText {
                         Text(text)
-                            .foregroundStyle(Color.textDark)
+                            .foregroundStyle(model.hasStoppedForUnknown ? Color.textDanger : .textDark)
                     }
                     if let text = model.unknownLoginText {
                         Text(text)
-                            .foregroundStyle(Color.textDark)
+                            .foregroundStyle(model.hasStoppedForUnknown ? Color.textDanger : .textDark)
                         if canAdd { AddGuardiansButton(action: model.addGuardiansOfUnknown) }
                     }
                 }

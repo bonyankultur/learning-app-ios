@@ -350,6 +350,25 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
     }
 
+    func test_addedGuardians_whenThePupilHasLeftTheGroup_shouldBeForgotten() {
+        let group = makeGroup(["1"])
+        var receivers = makeReceivers([makeFamily(guardians: [testData.guardian4], hasLogin: true)])
+        receivers.pupilIDsByGroup = ["7": ["1"]]
+        interactor.result = .success(receivers)
+        recipients.send([group])
+        testee.openedFamily = testee.receivers?.families.first
+        testee.add(testData.guardian4)
+
+        // WHEN the pupil leaves the group, the teacher takes it out, and chooses the pupil alone
+        interactor.result = .success(FamilyReceivers(families: [], teachers: [], others: [], pupilIDsByGroup: ["7": []]))
+        testee.readAgain()
+        recipients.send([])
+        interactor.result = .success(receivers)
+        recipients.send([testData.pupil1])
+        // THEN
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
+    }
+
     func test_addedGuardians_whenAnotherReceiverChanges_shouldStay() {
         open(makeFamily(guardians: [testData.guardian4], hasLogin: true))
         testee.add(testData.guardian4)

@@ -810,11 +810,41 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.families.hasStatus, true)
         XCTAssertEqual(testee.pillDetail(for: testee.recipients[0]), "2 students + 1 guardian")
 
-        // WHEN the teacher has seen it
+        // WHEN one more has come before the next press
+        familyInteractor.receivers?.families.append(PupilFamily(pupil: .init(id: "3", name: "name 3", avatarURL: nil), guardians: [], hasLogin: true))
+        familyInteractor.receivers?.pupilIDsByGroup = ["7": ["1", "2", "3"]]
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertNotNil(testee.families.grownGroupText)
+        XCTAssertEqual(testee.families.stopCount, 2)
+
+        // WHEN the teacher has seen all of them
         testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertNil(testee.families.grownGroupText)
-        XCTAssertEqual(testee.deliveries?.map(\.target.receiverIDs), [["2"], ["1", "4"]])
+        XCTAssertEqual(testee.deliveries?.map(\.target.receiverIDs), [["2"], ["1", "4"], ["3"]])
+    }
+
+    func test_send_whenTheGuardiansCouldNotBeFound_shouldAskAgainWithRetryInTheMessage() {
+        openPageOfTeacherWithAGroup(of: ["2"])
+        let receivers = familyInteractor.receivers
+        familyInteractor.receivers = nil
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(testee.families.state, .failed)
+
+        // WHEN there is still no network
+        testee.errorAlert.notifyCompletion(isConfirmed: true)
+        // THEN
+        XCTAssertEqual(testee.isSending, false)
+        XCTAssertEqual(interactor.sendCount, 0)
+
+        // WHEN the network is back
+        familyInteractor.receivers = receivers
+        testee.errorAlert.notifyCompletion(isConfirmed: true)
+        // THEN
+        XCTAssertNil(testee.families.grownGroupText)
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
     }
 
     func test_send_whenNobodyKnowsIfThePupilCanReadIt_shouldStopAtTheFirstPress() {
@@ -834,6 +864,8 @@ final class ComposeMessageDraftTests: CoreTestCase {
             // THEN
             XCTAssertEqual(interactor.sendCount, 0)
             XCTAssertEqual(testee.isSending, false)
+            XCTAssertEqual(testee.families.stopCount, 1)
+            XCTAssertEqual(testee.families.hasStoppedForUnknown, true)
 
             // WHEN
             testee.didTapSend.accept(WeakViewController())
