@@ -43,6 +43,9 @@ extension UnsentComment {
 
 /// The comments that did not arrive, or not with all their files. A message uses it for its files too. Only the sender sees them, on this phone.
 public struct UnsentCommentsView: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private let comments: [UnsentComment]
     private let buttonColor: Color
     private let send: (UnsentComment) -> Void

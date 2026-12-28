@@ -64,6 +64,9 @@ struct TestMenuScreen: View {
 
 struct TestMenuRow: View {
 
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let title: String
     let action: () -> Void
 

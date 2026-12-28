@@ -19,6 +19,9 @@
 import SwiftUI
 
 struct NotificationCard: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     @ObservedObject var notification: AccountNotification
 
     @Environment(\.appEnvironment) var env

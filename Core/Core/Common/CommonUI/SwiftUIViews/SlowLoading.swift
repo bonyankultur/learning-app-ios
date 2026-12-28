@@ -32,6 +32,9 @@ extension View {
 }
 
 private struct SlowLoadingModifier: ViewModifier {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     @State private var isSlow = false
 
     func body(content: Content) -> some View {

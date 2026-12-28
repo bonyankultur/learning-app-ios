@@ -30,6 +30,7 @@ struct AttendanceScreen: View, ScreenViewTrackable {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let screenViewTrackingParameters: ScreenViewTrackingParameters
 
     init(context: Context, toolID: String) {
@@ -351,6 +352,9 @@ struct AttendanceScreen: View, ScreenViewTrackable {
 }
 
 struct MainButtonStyle: ButtonStyle {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     enum Kind {
         case main
         /// For the second way on a page.
