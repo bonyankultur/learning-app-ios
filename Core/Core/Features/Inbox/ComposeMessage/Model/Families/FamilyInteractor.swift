@@ -30,6 +30,8 @@ protocol FamilyInteractor {
 }
 
 struct FamilyInteractorLive: FamilyInteractor {
+    private static let teachingRoles = Set([Role.teacher, .ta, .designer].map(\.rawValue))
+
     let env: AppEnvironment
 
     func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error> {
@@ -96,14 +98,17 @@ struct FamilyInteractorLive: FamilyInteractor {
         // One of the receivers can be all pupils, or all people of the course.
         let chosenIDs = Set(recipients.flatMap(\.ids))
         let hasGroups = recipients.contains { $0.groupID != nil }
+        let addressBook = addressBook(of: chosenIDs, in: course)
         if !hasGroups, areKnownAsNoPupils(chosenIDs, in: course) {
-            var receivers = FamilyReceivers(families: [], teachers: [], others: recipients)
-            // For the words after the send. A teacher can also be the guardian of a pupil, and nobody knows which of the two is meant.
-            receivers.otherGuardianIDs = Set(roles(of: chosenIDs, in: course).filter { $0.value == [Role.observer.rawValue] }.keys)
+            let teacherIDs = Set(roles(of: chosenIDs, in: course).filter { !$0.value.isDisjoint(with: Self.teachingRoles) }.keys)
+            var receivers = Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false, senderID: userID)
+            receivers.names = addressBook.names
+            receivers.otherGuardianIDs = addressBook.guardianIDs
+            // Without a guardian among them, nothing changes for such a message.
+            receivers.course = receivers.needsTargets ? course : nil
             return Just(receivers).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
 
-        let addressBook = addressBook(of: chosenIDs, in: course)
         return api.exhaust(GetCoursePeopleRequest(course: course, role: .pupils))
             .zip(
                 api.exhaust(GetCoursePeopleRequest(course: course, role: .teachers)),
@@ -115,9 +120,9 @@ struct FamilyInteractorLive: FamilyInteractor {
                 let pupils = pupils.body.filter { chosenIDs.contains($0.id.value) }
                 guard !pupils.isEmpty else {
                     var receivers = Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false, senderID: userID)
-                    if hasGroups { receivers.course = course }
                     receivers.names = names
                     receivers.otherGuardianIDs = addressBook.guardianIDs
+                    if hasGroups || receivers.needsTargets { receivers.course = course }
                     return Just(receivers)
                         .setFailureType(to: Error.self)
                         .eraseToAnyPublisher()
@@ -160,7 +165,7 @@ struct FamilyInteractorLive: FamilyInteractor {
     /// Who has a role that the app does not know can be a pupil. One question too many is right, and a guardian forgotten is not.
     private func areKnownAsNoPupils(_ ids: Set<String>, in course: Context) -> Bool {
         let roles = roles(of: ids, in: course)
-        let otherRoles = Set([Role.teacher, .ta, .designer, .observer].map(\.rawValue))
+        let otherRoles = Self.teachingRoles.union([Role.observer.rawValue])
         return ids.allSatisfy { id in
             roles[id].map { !$0.isEmpty && $0.isSubset(of: otherRoles) } ?? false
         }

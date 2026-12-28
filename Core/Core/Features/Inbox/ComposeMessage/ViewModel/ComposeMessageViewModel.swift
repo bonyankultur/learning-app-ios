@@ -1465,7 +1465,7 @@ final class ComposeMessageViewModel: ObservableObject {
         text: String? = nil
     ) {
         let attempt = SendAttempt(parameters: messageParameters(), isAnswer: isAnswer, startedAt: Clock.now)
-        let targets = families.targetsToName.filter { Set($0.receiverIDs) == Set(attempt.parameters.recipientIDs) }
+        let targets = families.targets.filter { Set($0.receiverIDs) == Set(attempt.parameters.recipientIDs) }
         let text = text ?? FamilySender.textOfSuccess(targets, conversationCount: attempt.conversationCount)
         isClosingAfterFamilies = deliveries != nil
         state = .data

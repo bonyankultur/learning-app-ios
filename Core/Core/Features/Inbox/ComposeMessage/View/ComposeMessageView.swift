@@ -524,7 +524,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             }
             subjectView
                 .disabled(model.isReadOnly)
-            if !model.families.hasPupils && !model.isIndividualDisabled && !model.isBulkMessagingEnforcedBasedOnStudentAccessRestriction {
+            if !model.families.hasTargets && !model.isIndividualDisabled && !model.isBulkMessagingEnforcedBasedOnStudentAccessRestriction {
                 separator
                 individualView
                     .disabled(model.isReadOnly)
