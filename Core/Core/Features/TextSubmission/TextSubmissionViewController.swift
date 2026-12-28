@@ -203,7 +203,7 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
                         self.showError(error)
                     } else {
                         self.deleteDraft()
-                        self.dismiss(animated: true, completion: nil)
+                        self.closeAfterHandIn()
                     }
                 }
             })

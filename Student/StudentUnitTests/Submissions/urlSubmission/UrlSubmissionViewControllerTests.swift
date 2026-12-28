@@ -51,4 +51,22 @@ final class UrlSubmissionViewControllerTests: StudentTestCase {
         XCTAssertEqual(testee.navigationItem.leftBarButtonItem?.title, "Cancel")
         XCTAssertEqual(testee.navigationItem.leftBarButtonItem?.style, .plain)
     }
+
+    func test_dismiss_shouldCloseAndSayOnThePageBelowThatItIsHandedIn() {
+        let testee = UrlSubmissionViewController.create(env: env, courseID: "1", assignmentID: "2", userID: "3")
+        let pageBelow = UIViewController()
+        let window = UIWindow.inTestScene()
+        window.rootViewController = pageBelow
+        window.isHidden = false
+        pageBelow.present(UINavigationController(rootViewController: testee), animated: false)
+        waitUntil(5, shouldFail: true) { testee.view.window != nil }
+        XCTAssertEqual(pageBelow.snackBarOnScreen().visibleSnack, nil)
+
+        testee.dismiss()
+
+        waitUntil(5, shouldFail: true) { pageBelow.snackBarOnScreen().visibleSnack != nil }
+        XCTAssertEqual(pageBelow.snackBarOnScreen().visibleSnack, "Your assignment is handed in.")
+        XCTAssertEqual(pageBelow.presentedViewController, nil)
+        window.isHidden = true
+    }
 }

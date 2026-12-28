@@ -165,6 +165,8 @@ class UploadManagerTests: CoreTestCase {
     }
 
     func testSessionTaskDidCompleteSubmissionUpload() throws {
+        let page = UIViewController()
+        window.rootViewController = page
         let fileManager = FileManager.default
         let oneURL = URL.Directories.temporary.appendingPathComponent("oneURL.txt")
         try "one".write(to: oneURL, atomically: false, encoding: .utf8)
@@ -204,6 +206,9 @@ class UploadManagerTests: CoreTestCase {
         XCTAssertEqual(notification?.content.title, "Handed in")
         XCTAssertEqual(notification?.content.body, "some assignmentName")
         XCTAssertEqual(notification?.routeURL?.absoluteString, "/courses/1/assignments/2")
+        // The page of the upload says it already.
+        drainMainQueue()
+        XCTAssertEqual(page.snackBarOnScreen().visibleSnack, nil)
         XCTAssertTrue(fileManager.fileExists(atPath: oneURL.path))
         XCTAssertTrue(fileManager.fileExists(atPath: twoURL.path))
     }
