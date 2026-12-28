@@ -20,6 +20,9 @@ import SwiftUI
 
 /// What the teacher must know about the guardians before the message goes out.
 struct FamilyStatusView: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     @ObservedObject var model: FamilyReceiversViewModel
     var showUnreached: () -> Void = {}
 
@@ -83,6 +86,9 @@ struct FamilyStatusView: View {
 
 /// The guardians of one pupil.
 struct FamilyNamesView: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     @ObservedObject var model: FamilyReceiversViewModel
     let family: PupilFamily
 

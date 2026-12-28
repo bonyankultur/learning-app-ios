@@ -169,6 +169,9 @@ extension View {
 /// The line itself, for a page where it stands between two parts.
 public struct NotUpdatedText: View {
 
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     public init() {}
 
     public var body: some View {

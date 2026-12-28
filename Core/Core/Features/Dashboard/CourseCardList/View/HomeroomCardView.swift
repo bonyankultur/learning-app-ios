@@ -125,6 +125,9 @@ struct HomeroomCardView: View {
 }
 
 private struct CourseRow: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     @ObservedObject var card: DashboardCard
 
     var body: some View {
@@ -203,6 +206,9 @@ struct CourseNameFit: Equatable {
 
 /// The student's result on a picture. Without a result there is no mark, because an empty one looks like a button.
 private struct ResultMark: View {
+
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @ObservedObject var card: DashboardCard
 

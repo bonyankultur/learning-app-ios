@@ -62,6 +62,9 @@ extension WrongAppViewController {
 }
 
 private struct WrongAppView: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let logInAgain: () -> Void
 
     var body: some View {

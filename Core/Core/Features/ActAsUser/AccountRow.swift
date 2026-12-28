@@ -24,6 +24,9 @@ import SwiftUI
 /// so for all others this line is the only sign.
 public struct AccountRow<Trailing: View>: View {
 
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let session: LoginSession
     let trailing: () -> Trailing
 

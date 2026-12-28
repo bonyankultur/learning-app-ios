@@ -20,6 +20,9 @@ import SwiftUI
 
 /// Who gets the message, and first who does not. Only for reading.
 struct ReceiverListView: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     @ObservedObject var model: ComposeMessageViewModel
     let opened: ComposeMessageViewModel.OpenedList
 

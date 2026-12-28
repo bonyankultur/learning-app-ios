@@ -159,6 +159,9 @@ public struct InboxMessageView: View {
 
 /// How far a message is that waits on this phone. The list and the conversation show it in the same way.
 struct DraftStateLabel: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let state: InboxMessageListItemViewModel.DraftState
 
     var body: some View {

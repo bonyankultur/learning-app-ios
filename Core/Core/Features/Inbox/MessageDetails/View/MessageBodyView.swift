@@ -21,6 +21,8 @@ import SwiftUI
 /// The text and the files of a message, and under them the messages that it forwards.
 struct MessageBodyView: View {
     @Environment(\.viewController) private var controller
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let model: MessageViewModel
 
