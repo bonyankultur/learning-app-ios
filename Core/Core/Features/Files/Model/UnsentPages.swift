@@ -156,8 +156,23 @@ public enum UnsentPages {
         addDiscussions(to: .nothing, in: [page], env: env) { [weak page] loss in
             // A second tap can come before the answer.
             guard let page, page.presentedViewController == nil else { return }
-            if loss == .nothing { leave() } else { CloseQuestion.ask(on: page, router: env.router, close: leave) }
+            if loss == .nothing { return leave() }
+            CloseQuestion.ask(on: page, router: env.router, message: hintAboutHiddenAnswer(in: page, loss: loss), close: leave)
         }
+    }
+
+    /// The question can come while the answer is not on the screen. Then the person must hear what it is about.
+    private static func hintAboutHiddenAnswer(in page: UIViewController, loss: Loss) -> String? {
+        guard discussions(in: page).allSatisfy({ $0.window == nil }) else { return nil }
+        guard loss == .discussion else { return String(localized: "Anything that you have not sent or saved is lost.", bundle: .core) }
+        let hint = String(localized: "You have an answer in a discussion that is not sent.", bundle: .core)
+        return hasAnswerInHiddenColumn(page) ? hint + " " + String(localized: "Make the window wider to see it.", bundle: .core) : hint
+    }
+
+    private static func hasAnswerInHiddenColumn(_ page: UIViewController) -> Bool {
+        if let split = page as? UISplitViewController, split.style != .unspecified, split.isCollapsed,
+           hasDiscussion(in: split.viewController(for: .secondary)) { return true }
+        return pagesInside(page).contains(where: hasAnswerInHiddenColumn)
     }
 
     static func hasDiscussion(in page: UIViewController?) -> Bool { !discussions(in: page).isEmpty }
