@@ -643,6 +643,26 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(store.drafts(of: currentSession).count, 1)
     }
 
+    func test_openedDraft_ofAnEarlierVersion_shouldGetANewDateOnlyWhenThePersonChangesIt() throws {
+        let date = Date.make(year: 2025, month: 9, day: 15)
+        let draft = MessageDraft.make(session: currentSession, changedAt: date, content: .init(recipients: [testData.recipient], text: testData.text))
+        XCTAssertEqual(draft.addedGuardianIDs, nil)
+        try store.save(draft, of: currentSession)
+        openWaitingDraft()
+
+        // WHEN the person only looks at it
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.map(\.changedAt), [date])
+
+        // WHEN
+        testee.bodyText = "other text"
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.map(\.content.text), ["other text"])
+        XCTAssertEqual(waitingDrafts.map { $0.changedAt > date }, [true])
+    }
+
     // MARK: - Guardians
 
     func test_guardians_shouldGetTheMessageOfTheTeacherInTheSameConversation() {
