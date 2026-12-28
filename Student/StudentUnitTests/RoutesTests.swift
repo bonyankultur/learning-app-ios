@@ -57,7 +57,7 @@ class RoutesTests: XCTestCase {
         XCTAssert(router.match("/calendar?event_id=7") is CoreHostingController<CalendarEventDetailsScreen>)
         XCTAssert(router.match("/calendar_events/7") is CoreHostingController<CalendarEventDetailsScreen>)
 
-        XCTAssert(router.match("/conversations/1") is CoreHostingController<MessageDetailsView>)
+        XCTAssert(router.match("/conversations/1") is CoreHostingController<TalkView>)
         XCTAssert(router.match("/conversations/compose") is CoreHostingController<ComposeMessageView>)
 
         XCTAssert(router.match("/courses") is CoreHostingController<AllCoursesView>)

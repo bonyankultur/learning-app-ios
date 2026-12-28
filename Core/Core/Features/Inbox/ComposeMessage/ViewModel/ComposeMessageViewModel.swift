@@ -166,6 +166,8 @@ final class ComposeMessageViewModel: ObservableObject {
     // MARK: - In a talk
 
     var draftID: String? { draftRecorder?.id }
+    /// The text is only here, for example on a full phone. The way back must ask then.
+    @Published private(set) var isSaveFailing = false
 
     /// With the values that come next: the page reads them before they are here.
     func hasContent(text: String, files: [File]) -> Bool {
@@ -1675,6 +1677,17 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func saveDraft() throws {
+        do {
+            try saveDraftNow()
+            if isSaveFailing { isSaveFailing = false }
+        } catch {
+            // Each change of this page is a reason to save again, so only a real one may come from here.
+            if isInTalk, !isSaveFailing { isSaveFailing = true }
+            throw error
+        }
+    }
+
+    private func saveDraftNow() throws {
         // After a logout the drafts of this person are gone, and they must not come back. It is an error, or the page would close as if
         // the message was saved.
         lastDraftSaveAt = Clock.now
