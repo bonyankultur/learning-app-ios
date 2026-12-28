@@ -98,7 +98,7 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(attendanceRows(rows), ["some attendance"])
     }
 
-    func test_markAttendance_shouldMarkItsRowOnlyWhileItIsOpen() {
+    func test_markRow_shouldMarkTheAttendanceOnlyWhileItIsOpen() {
         let tab: Tab = databaseClient.insert()
         tab.save(.make(), in: databaseClient, context: .course("1"))
         let course = Course.save(.make(id: "1"), in: databaseClient)
@@ -110,12 +110,32 @@ class CourseDetailsViewModelTests: CoreTestCase {
         let detail = UINavigationController(rootViewController: page)
         let before = testee.selectionViewModel.selectedIndex
 
-        testee.markAttendance(ifOpenIn: detail)
+        testee.markRow(openIn: detail)
         XCTAssertEqual(testee.selectionViewModel.selectedIndex, before)
 
         page.openedAddress = URL(string: "/courses/1/attendance/2")
-        testee.markAttendance(ifOpenIn: detail)
+        testee.markRow(openIn: detail)
         XCTAssertEqual(testee.selectionViewModel.selectedIndex, testee.showHome ? 2 : 1)
+    }
+
+    func test_markRow_whenTheSyllabusIsOpen_shouldMarkItUnlessThereIsAHomeRow() {
+        let page = UIViewController()
+        page.openedAddress = URL(string: "/courses/1/syllabus")
+        let detail = UINavigationController(rootViewController: page)
+
+        // WHEN there is no home row, as in a class
+        var testee = makeLoadedViewModel(app: .teacher, defaultView: .syllabus, isClass: true, hasSyllabusTab: true)
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, nil)
+        testee.markRow(openIn: detail)
+        // THEN
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, 2)
+
+        // WHEN the first row opens the syllabus too
+        testee = makeLoadedViewModel(app: .student, defaultView: .syllabus, hasSyllabusTab: true)
+        let before = testee.selectionViewModel.selectedIndex
+        testee.markRow(openIn: detail)
+        // THEN
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, before)
     }
 
     private func attendanceRows(_ cells: [CourseDetailsCellViewModel]?) -> [String]? {
@@ -425,7 +445,8 @@ class CourseDetailsViewModelTests: CoreTestCase {
         app: AppEnvironment.App,
         defaultView: CourseDefaultView,
         hasModulesTab: Bool = true,
-        isClass: Bool = false
+        isClass: Bool = false,
+        hasSyllabusTab: Bool = false
     ) -> CourseDetailsViewModel {
         AppEnvironment.shared.app = app
         var tabs: [APITab] = [
@@ -434,6 +455,9 @@ class CourseDetailsViewModelTests: CoreTestCase {
         ]
         if hasModulesTab {
             tabs.append(.make(id: "modules", html_url: URL(string: "/modules")!, label: "some modules", position: 3))
+        }
+        if hasSyllabusTab {
+            tabs.append(.make(id: "syllabus", html_url: URL(string: "/syllabus")!, label: "some syllabus", position: 4))
         }
         api.mock(GetCourse(courseID: "1"), value: .make(default_view: defaultView))
         api.mock(GetContextTabs(context: .course("1")), value: tabs)

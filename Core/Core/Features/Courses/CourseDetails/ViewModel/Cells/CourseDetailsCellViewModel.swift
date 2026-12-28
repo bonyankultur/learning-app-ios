@@ -71,6 +71,9 @@ public class CourseDetailsCellViewModel: Equatable, Identifiable, ObservableObje
     open func selected(environment: AppEnvironment, viewController: WeakViewController) {
         selectedCallback?()
     }
+
+    /// True if the page of this row stands beside the menu on an iPad.
+    func isOpen(in detail: UINavigationController?) -> Bool { false }
 }
 
 extension CourseDetailsCellViewModel {

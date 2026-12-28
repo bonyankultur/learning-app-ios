@@ -130,7 +130,7 @@ public class CourseDetailsViewModel: ObservableObject {
 
     public func viewDidAppear() {
         selectionViewModel.viewDidAppear()
-        markOpenAttendance()
+        markOpenRow()
         headerViewModel.viewDidAppear()
         legacyHeaderViewModel.viewDidAppear()
         isOnScreen = true
@@ -191,21 +191,24 @@ public class CourseDetailsViewModel: ObservableObject {
         splitModeObserver.isCollapsed
             .sink { [weak self] isCollapsed in
                 self?.selectionViewModel.isSplitViewCollapsed.send(isCollapsed)
-                self?.markOpenAttendance()
+                self?.markOpenRow()
             }
             .store(in: &subscriptions)
     }
 
-    private func markOpenAttendance() {
+    private func markOpenRow() {
         guard let split = splitModeObserver.splitViewController, !split.isCollapsed else { return }
-        markAttendance(ifOpenIn: split.detailNavigationController)
+        markRow(openIn: split.detailNavigationController)
     }
 
-    /// The choice of a row is forgotten each time that this page appears, for example when the left column opens again. But the attendance is
+    /// The choice of a row is forgotten each time that this page appears, for example when the left column opens again. But the page is
     /// still open beside it then.
-    func markAttendance(ifOpenIn detail: UINavigationController?) {
+    func markRow(openIn detail: UINavigationController?) {
         guard case .data(let cellViewModels) = state else { return }
-        let index = cellViewModels.firstIndex { ($0 as? AttendanceCellViewModel)?.isOpen(in: detail) == true }
+        let index = cellViewModels.firstIndex { cell in
+            // The syllabus can also be the home page of a course, and then the first row has the mark.
+            cell.isOpen(in: detail) && !(showHome && cell is SyllabusCellViewModel)
+        }
         if let index { selectionViewModel.cellTapped(at: index + (showHome ? 1 : 0)) }
     }
 
@@ -349,7 +352,7 @@ public class CourseDetailsViewModel: ObservableObject {
             // The open row can have another place in the new list.
             selectionViewModel.cellTapped(at: index + (showHome ? 1 : 0))
         }
-        markOpenAttendance()
+        markOpenRow()
         if let attendanceTool, cellViewModels.contains(where: { $0 is AttendanceCellViewModel }) {
             Self.attendanceIsNear?(context, attendanceTool)
         }

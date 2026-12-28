@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Foundation
+import UIKit
 
 class SyllabusCellViewModel: CourseDetailsCellViewModel {
     private let route: URL?
@@ -40,5 +40,9 @@ class SyllabusCellViewModel: CourseDetailsCellViewModel {
         if let url = route {
             environment.router.route(to: url, from: viewController, options: .detail)
         }
+    }
+
+    override func isOpen(in detail: UINavigationController?) -> Bool {
+        route != nil && detail?.topViewController?.openedAddress?.path == route?.path
     }
 }
