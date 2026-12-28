@@ -185,6 +185,23 @@ final class SendAttemptTests: XCTestCase {
         XCTAssertEqual(testee.twinsBefore, 1)
     }
 
+    func test_search_whenTheMessageOfTheTakenOneIsFromBefore_shouldNotWaitForIt() {
+        var testee = makeAttempt(isAnswer: true, at: 120)
+        testee.takenEqualOnes = [testData.start: 1]
+        testee.countTwins(among: [])
+
+        XCTAssertEqual(search(testee, in: [("1", 1)]).outcome, .notSent)
+        let found = search(testee, in: [("2", 121), ("1", 1)])
+        XCTAssertEqual(found.outcome, .sent)
+        XCTAssertEqual(found.messageIDs, ["2"])
+
+        // WHEN Canvas has not put the first one into the conversation yet, or the message from before belongs to another answer
+        XCTAssertEqual(search(testee, in: [("2", 121)]).outcome, .unclear)
+        testee.otherMessageIDs = ["1"]
+        // THEN
+        XCTAssertEqual(search(testee, in: [("2", 121), ("1", 1)]).outcome, .unclear)
+    }
+
     func test_countTwins_shouldLeaveOutOthers() {
         var testee = makeAttempt(isAnswer: true)
 

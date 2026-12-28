@@ -169,7 +169,8 @@ struct SendAttempt: Codable, Equatable {
             .filter { $0.fit != .no }
             .sorted { $0.0.created_at < $1.0.created_at }
         let ids = found.map(\.0.id.value)
-        let before = twinsBefore ?? 0
+        let settled = countOfTakenOnes(before: conversation.messages ?? [], userID: userID, serverClock: serverClock)
+        let before = max(0, (twinsBefore ?? 0) - settled)
         let twins = before + (twinsAfter ?? 0)
         guard twins > 0 else {
             let outcome = outcome(of: found.map(\.fit))
@@ -180,6 +181,22 @@ struct SendAttempt: Codable, Equatable {
         let own = sendCount ?? 1
         guard found.allSatisfy({ $0.fit == .yes }), found.count == own + twins else { return (.unclear, []) }
         return (.sent, Array(ids[before..<before + own]))
+    }
+
+    /// The message of an equal answer that went out some time ago is from before the start of this one. The search does not find it, so it must
+    /// not wait for it either.
+    /// - returns: For how many of `takenEqualOnes` there is such a message.
+    private func countOfTakenOnes(before messages: [APIConversationMessage], userID: String, serverClock: TimeInterval) -> Int {
+        var earlier = messages.filter {
+            !isAfterStart($0.created_at, serverClock: serverClock) && otherMessageIDs?.contains($0.id.value) != true
+                && fitOfReceivers($0.participating_user_ids, userID: userID) == .yes
+        }
+        let starts = (takenEqualOnes ?? [:]).sorted { $0.key < $1.key }.flatMap { Array(repeating: $0.key, count: $0.value) }
+        return starts.filter { start in
+            guard let index = earlier.firstIndex(where: { fit(of: $0, userID: userID, serverClock: serverClock, from: start) == .yes }) else { return false }
+            earlier.remove(at: index)
+            return true
+        }.count
     }
 
     func outcome(inAnswered conversation: APIConversation, userID: String, serverClock: TimeInterval) -> Outcome {
@@ -224,9 +241,11 @@ struct SendAttempt: Codable, Equatable {
         return min(fitOfMessage ?? .no, fitOfReceivers(conversation.audience, userID: userID))
     }
 
-    private func fit(of message: APIConversationMessage, userID: String, serverClock: TimeInterval) -> Fit {
+    /// - parameters:
+    ///   - start: Nil for the one of this attempt.
+    private func fit(of message: APIConversationMessage, userID: String, serverClock: TimeInterval, from start: Date? = nil) -> Fit {
         guard message.author_id.value == userID,
-              isAfterStart(message.created_at, serverClock: serverClock),
+              isAfterStart(message.created_at, serverClock: serverClock, start: start),
               Self.plain(message.body) == Self.plain(parameters.body)
         else { return .no }
         let fileIDs = (message.attachments ?? []).map(\.id.value)
@@ -258,10 +277,10 @@ struct SendAttempt: Codable, Equatable {
         return !reached.isEmpty && reached.isSubset(of: receivers) ? .unknown : .no
     }
 
-    private func isAfterStart(_ date: Date?, serverClock: TimeInterval) -> Bool {
+    private func isAfterStart(_ date: Date?, serverClock: TimeInterval, start: Date? = nil) -> Bool {
         guard let date else { return false }
         // The server writes whole seconds, and the difference of the clocks is known to some seconds only.
-        return date >= startedAt.addingTimeInterval(serverClock - 5)
+        return date >= (start ?? startedAt).addingTimeInterval(serverClock - 5)
     }
 
     /// In the list Canvas gives only the first 100 signs of a text, the last ones as dots.
