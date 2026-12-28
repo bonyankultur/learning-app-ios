@@ -163,7 +163,7 @@ public enum UnsentPages {
     static func hasDiscussion(in page: UIViewController?) -> Bool { !discussions(in: page).isEmpty }
 
     /// True from the start, also while the web page of the discussion is not there yet.
-    static func canHoldAnAnswer(_ page: UIViewController) -> Bool { isDiscussion(page) || page.children.contains(where: canHoldAnAnswer) }
+    static func canHoldAnAnswer(_ page: UIViewController) -> Bool { isDiscussion(page) || pagesInside(page).contains(where: canHoldAnAnswer) }
 
     /// The page of a discussion calls it when it appears. The back button then asks first. A swipe asks too, see `CoreNavigationController`.
     static func watchTheWayBack(of page: UIViewController, env: AppEnvironment) {
@@ -214,7 +214,13 @@ public enum UnsentPages {
         if isDiscussion(page) {
             return Array(page.viewIfLoaded?.findAllSubviews(ofType: CoreWebView.self) ?? [])
         }
-        return page.children.flatMap { discussions(in: $0) }
+        return pagesInside(page).flatMap { discussions(in: $0) }
+    }
+
+    /// In a module, the page before this one stays loaded beside it. The person has given up its text already, so nobody asks for it again.
+    private static func pagesInside(_ page: UIViewController) -> [UIViewController] {
+        if let pages = page as? PagesViewController { return [pages.currentPage] }
+        return page.children
     }
 
     /// The app shows only discussions and announcements with this screen.

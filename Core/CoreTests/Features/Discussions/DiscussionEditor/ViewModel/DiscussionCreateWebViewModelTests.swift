@@ -98,6 +98,17 @@ class DiscussionCreateWebViewModelTests: CoreTestCase {
         XCTAssertEqual(router.dismissed, host)
     }
 
+    func test_isDiscussionForm() throws {
+        for (path, isForm) in [
+            ("/courses/1/discussion_topics/new", true),
+            ("/groups/1/discussion_topics/7/edit", true),
+            ("/courses/1/discussion_topics/7", false),
+            ("/courses/1/pages/7/edit", false)
+        ] {
+            XCTAssertEqual(try XCTUnwrap(URL(string: "https://school.test" + path)).isDiscussionForm, isForm, path)
+        }
+    }
+
     private class MockWebView: WKWebView {
         var mockedUrl: URL?
 
