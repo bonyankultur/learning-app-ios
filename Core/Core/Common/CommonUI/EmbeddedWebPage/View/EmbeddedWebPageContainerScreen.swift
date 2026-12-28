@@ -42,7 +42,7 @@ public struct EmbeddedWebPageContainerScreen: View {
             // No pull to refresh: a new load would empty the form.
             features.append(.hideCancelInForm)
         } else {
-            features.append(.askBeforeCancelInForm)
+            features += [.askBeforeForm, .askBeforeCancelInForm]
             if isPullToRefreshEnabled { features.append(.pullToRefresh) }
         }
     }

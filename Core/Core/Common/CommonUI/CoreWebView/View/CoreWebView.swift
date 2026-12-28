@@ -737,6 +737,11 @@ extension CoreWebView: WKNavigationDelegate {
             return
         }
 
+        let question = features.lazy.compactMap { $0 as? AskBeforeForm }.first
+        if question?.stops(action.request, isMainFrame: action.targetFrame?.isMainFrame == true, in: self) == true {
+            return decisionHandler(.cancel)
+        }
+
         decisionHandler(.allow)
     }
 
