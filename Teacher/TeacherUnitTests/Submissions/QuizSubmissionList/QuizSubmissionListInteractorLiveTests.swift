@@ -154,28 +154,23 @@ class QuizSubmissionListInteractorLiveTests: TeacherTestCase {
         XCTAssertNotNil(testee.error)
     }
 
-    func testCreateMessageUserInfo() {
-        let expectedRecipients = [
-            ["id": "1", "name": "First", "avatar_url": nil],
-            ["id": "2", "name": "Second", "avatar_url": nil]
-        ]
+    func test_createMessageOptions_shouldHaveTheStudentsOfTheList() {
+        let contents = testee.createMessageOptions().fieldContents
 
-        let expectation = expectation(description: "Expected state reached")
-        var result: [String: Any] = [:]
-        testee
-            .createMessageUserInfo()
-            .sink {
-                result = $0
-                expectation.fulfill()
-            }
-            .store(in: &subscriptions)
-        wait(for: [expectation], timeout: 1)
+        XCTAssertEqual(contents.selectedRecipients.map(\.ids), [["1"], ["2"]])
+        XCTAssertEqual(contents.selectedRecipients.map(\.displayName), ["First", "Second"])
+        XCTAssertEqual(contents.subjectText, "test quiz")
+        XCTAssertEqual(contents.selectedContext?.name, "test course")
+        XCTAssertEqual(contents.selectedContext?.context, .course("1"))
 
-        XCTAssertFalse(result.isEmpty)
-        XCTAssertEqual(result["recipients"] as? [[String: String?]], expectedRecipients)
-        XCTAssertEqual(result["subject"] as? String, "test quiz")
-        XCTAssertEqual(result["contextName"] as? String, "test course")
-        XCTAssertEqual(result["contextCode"] as? String, "course_1")
+        // WHEN nobody may see who has answered
+        testee.submissions.send(QuizSubmissionListItem.make(
+            users: databaseClient.fetch(),
+            submissions: [],
+            isAnonymous: true
+        ))
+        // THEN
+        XCTAssertEqual(testee.createMessageOptions().fieldContents.selectedRecipients, [])
     }
 
     private func performRefresh() {

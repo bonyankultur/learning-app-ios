@@ -30,7 +30,7 @@ public protocol QuizSubmissionListInteractor {
     var quizTitle: CurrentValueSubject<String, Never> { get }
     var courseID: String { get }
     var quizID: String { get }
-    func createMessageUserInfo() -> Future<[String: Any], Never>
+    func createMessageOptions() -> ComposeMessageOptions
 
     // MARK: - Inputs
     func refresh() -> Future<Void, Never>

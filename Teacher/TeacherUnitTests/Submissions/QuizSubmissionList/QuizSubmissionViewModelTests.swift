@@ -81,9 +81,10 @@ class QuizSubmissionViewModelTests: TeacherTestCase {
 
         testee.messageUsersDidTap.send(WeakViewController(sourceView))
 
-        XCTAssertTrue(mockInteractor.createMessageUserInfoCalled)
         wait(for: [router.routeExpectation], timeout: 5)
-        XCTAssertEqual(router.calls.last?.0, URLComponents(string: "/conversations/compose"))
+        let url = router.calls.last?.0
+        XCTAssertEqual(url?.path, "/conversations/compose")
+        XCTAssertEqual(ComposeMessageOptions(queryItems: url?.queryItems ?? []).fieldContents.selectedRecipients.map(\.ids), [["7"], ["8"]])
         XCTAssertEqual(router.calls.last?.1, sourceView)
         XCTAssertEqual(router.calls.last?.2, .modal(embedInNav: true))
     }
@@ -96,7 +97,6 @@ private class QuizSubmissionListInteractorMock: QuizSubmissionListInteractor {
     var courseID: String = ""
     var quizID: String = ""
 
-    private(set) var createMessageUserInfoCalled = false
     private(set) var refreshCalled = false
     private(set) var receivedFilter: QuizSubmissionListFilter?
 
@@ -114,11 +114,9 @@ private class QuizSubmissionListInteractorMock: QuizSubmissionListInteractor {
         return mockFuture
     }
 
-    func createMessageUserInfo() -> Future<[String: Any], Never> {
-        createMessageUserInfoCalled = true
-        return Future<[String: Any], Never> { promise in
-            promise(.success([:]))
-        }
+    func createMessageOptions() -> ComposeMessageOptions {
+        let recipients = ["7", "8"].map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) }
+        return .init(fieldsContents: .init(selectedRecipients: recipients))
     }
 
     private var mockFuture: Future<Void, Never> {

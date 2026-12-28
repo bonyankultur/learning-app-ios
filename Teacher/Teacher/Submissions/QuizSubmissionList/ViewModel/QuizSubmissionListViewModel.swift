@@ -121,16 +121,11 @@ class QuizSubmissionListViewModel: ObservableObject {
 
     private func subscribeToMessageUsersTapEvents(router: Router) {
         messageUsersDidTap
-            .flatMap { [interactor] viewController in
-                interactor
-                    .createMessageUserInfo()
-                    .map { (viewController, $0) }
-            }
-            .sink { [router] in
-                router.route(to: "/conversations/compose",
-                             userInfo: $0.1,
-                             from: $0.0,
-                             options: .modal(embedInNav: true))
+            .sink { [router, interactor] viewController in
+                var url = URLComponents()
+                url.path = "/conversations/compose"
+                url.queryItems = interactor.createMessageOptions().queryItems
+                router.route(to: url, from: viewController.value, options: .modal(embedInNav: true))
             }
             .store(in: &subscriptions)
     }
