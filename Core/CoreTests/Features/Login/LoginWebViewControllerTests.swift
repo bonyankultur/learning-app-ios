@@ -73,6 +73,16 @@ class LoginWebViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.webView.scrollView.contentInsetAdjustmentBehavior, .never)
     }
 
+    func test_groundBehindThePage_shouldHaveItsColor() {
+        controller.loadViewIfNeeded()
+
+        controller.usePageColor(UIColor(hexString: "#F8DA5B"))
+        XCTAssertEqual(controller.webView.underPageBackgroundColor.hexString, UIColor(hexString: "#F8DA5B")?.hexString)
+
+        controller.usePageColor(nil)
+        XCTAssertEqual(controller.webView.underPageBackgroundColor.hexString, UIColor.backgroundLightest.hexString)
+    }
+
     func test_statusBar_shouldBeReadableOnThePage() {
         let navigation = LoginNavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()
