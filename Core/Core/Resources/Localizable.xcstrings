@@ -189104,6 +189104,16 @@
         }
       }
     },
+    "Hide List" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dölj listan"
+          }
+        }
+      }
+    },
     "Hide content for %@" : {
       "localizations" : {
         "ar" : {
@@ -332899,6 +332909,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示成績"
+          }
+        }
+      }
+    },
+    "Show List" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visa listan"
           }
         }
       }

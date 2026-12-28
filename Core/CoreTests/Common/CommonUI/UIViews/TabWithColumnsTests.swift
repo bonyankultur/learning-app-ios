@@ -24,7 +24,7 @@ import XCTest
 final class TabWithColumnsTests: CoreTestCase {
 
     private var testee: TabWithColumns!
-    private var columns: Columns!
+    private var columns: UISplitViewController!
     private var firstPage: Page!
     private var leftColumn: CoreNavigationController!
 
@@ -38,6 +38,8 @@ final class TabWithColumnsTests: CoreTestCase {
     }
 
     override func tearDown() {
+        window.isHidden = true
+        window.rootViewController = nil
         testee = nil
         columns = nil
         firstPage = nil
@@ -51,60 +53,72 @@ final class TabWithColumnsTests: CoreTestCase {
         XCTAssertNotNil(testee)
         XCTAssertEqual(testee.columnsOfTab, columns)
 
-        let onPhone = Columns()
+        let onPhone = UISplitViewController()
         onPhone.viewControllers = [CoreNavigationController(rootViewController: Page())]
         XCTAssertEqual(TabWithColumns.make(with: onPhone, isPad: false), onPhone)
         XCTAssertEqual(onPhone.columnsOfTab, onPhone)
 
-        let withOwnButtons = Columns()
+        let withOwnButtons = UISplitViewController()
         withOwnButtons.viewControllers = [CoreNavigationController(rootViewController: UIViewController())]
         XCTAssertEqual(TabWithColumns.make(with: withOwnButtons, isPad: true), withOwnButtons)
     }
 
     // MARK: - Row
 
+    /// The columns are the real ones, and they change after the window.
     func test_row_shouldHaveTheButtonsOnlyInAWideWindow() throws {
-        // WHEN the window is wide
-        testee.updateRow()
-        // THEN
         let row = try XCTUnwrap(testee.topViewController?.navigationItem)
+
+        // WHEN the window is wide
+        show(.regular)
+        // THEN
+        waitUntil(5, shouldFail: true) { leftColumn.isNavigationBarHidden }
         XCTAssertEqual(firstPage.item, row)
         XCTAssertEqual(row.leftBarButtonItems?.first, firstPage.menu)
         XCTAssertEqual(row.leftBarButtonItems?.last?.accessibilityIdentifier, "TabWithColumns.columnButton")
         XCTAssertEqual(row.rightBarButtonItems, [firstPage.add])
         XCTAssertEqual(testee.isNavigationBarHidden, false)
-        XCTAssertEqual(leftColumn.isNavigationBarHidden, true)
 
         // WHEN it is narrow
-        columns.isNarrow = true
-        testee.updateRow()
+        show(.compact)
         // THEN
+        waitUntil(5, shouldFail: true) { testee.isNavigationBarHidden }
         XCTAssertEqual(firstPage.item, firstPage.navigationItem)
         XCTAssertEqual(row.leftBarButtonItems ?? [], [])
         XCTAssertEqual(row.rightBarButtonItems ?? [], [])
-        XCTAssertEqual(testee.isNavigationBarHidden, true)
         XCTAssertEqual(leftColumn.isNavigationBarHidden, false)
 
         // WHEN it is wide again
-        columns.isNarrow = false
-        testee.updateRow()
+        show(.regular)
         // THEN
+        waitUntil(5, shouldFail: true) { leftColumn.isNavigationBarHidden }
         XCTAssertEqual(firstPage.item, row)
         XCTAssertEqual(row.leftBarButtonItems?.count, 3)
-        XCTAssertEqual(leftColumn.isNavigationBarHidden, true)
+        XCTAssertEqual(testee.isNavigationBarHidden, false)
+    }
+
+    func test_columnButton_shouldSayWhatItDoes() {
+        show(.regular)
+        XCTAssertEqual(columnButton?.accessibilityLabel, "Hide List")
+
+        columns.preferredDisplayMode = .secondaryOnly
+        testee.updateRow()
+        XCTAssertEqual(columnButton?.accessibilityLabel, "Show List")
+
+        columns.preferredDisplayMode = .oneBesideSecondary
+        testee.updateRow()
+        XCTAssertEqual(columnButton?.accessibilityLabel, "Hide List")
     }
 
     func test_leftColumn_whenAPageOpensInIt_shouldHaveABarForTheWayBack() {
-        testee.updateRow()
+        show(.regular)
+        waitUntil(5, shouldFail: true) { leftColumn.isNavigationBarHidden }
 
-        let page = UIViewController()
-        leftColumn.pushViewController(page, animated: false)
-        testee.navigationController(leftColumn, willShow: page, animated: false)
-        XCTAssertEqual(leftColumn.isNavigationBarHidden, false)
+        leftColumn.pushViewController(UIViewController(), animated: false)
+        waitUntil(5, shouldFail: true) { !leftColumn.isNavigationBarHidden }
 
         leftColumn.popViewController(animated: false)
-        testee.navigationController(leftColumn, willShow: firstPage, animated: false)
-        XCTAssertEqual(leftColumn.isNavigationBarHidden, true)
+        waitUntil(5, shouldFail: true) { leftColumn.isNavigationBarHidden }
     }
 
     // MARK: - Tabs
@@ -125,9 +139,13 @@ final class TabWithColumnsTests: CoreTestCase {
 
     // MARK: - Private helpers
 
-    private final class Columns: UISplitViewController {
-        var isNarrow = false
-        override var isCollapsed: Bool { isNarrow }
+    private var columnButton: UIBarButtonItem? { testee.topViewController?.navigationItem.leftBarButtonItems?.last }
+
+    private func show(_ width: UIUserInterfaceSizeClass) {
+        testee.traitOverrides.horizontalSizeClass = width
+        window.rootViewController = testee
+        window.isHidden = false
+        window.layoutIfNeeded()
     }
 
     private final class Page: UIViewController, PageWithTopRow {
