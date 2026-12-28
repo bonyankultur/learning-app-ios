@@ -71,6 +71,7 @@ public final class TabWithColumns: CoreNavigationController {
             name: UIViewController.showDetailTargetDidChangeNotification,
             object: columns
         )
+        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (self: TabWithColumns, _) in self.updateRow() }
     }
 
     public override func viewDidLayoutSubviews() {
@@ -80,13 +81,17 @@ public final class TabWithColumns: CoreNavigationController {
 
     @objc private func columnsDidChange() { updateRow() }
 
+    /// The columns themselves still tell the old state while the window changes.
+    private var isWide: Bool { traitCollection.horizontalSizeClass != .compact }
+
     func updateRow() {
         updateColumnButton()
-        // Each time: when the window gets wide, an open page leaves the left column a moment later.
         defer { updateLeftBar() }
-        let isWide = !columns.isCollapsed
         guard isRowShown != isWide else { return }
         isRowShown = isWide
+        // The two columns change only after this. Then an open page has left the left column, or has come into it, and the bars must be right for
+        // that. So there is one more layout.
+        DispatchQueue.main.async { [weak self] in self?.view.setNeedsLayout() }
 
         let row = page.navigationItem
         row.leftBarButtonItems = nil
@@ -103,13 +108,14 @@ public final class TabWithColumns: CoreNavigationController {
     /// A page that opens inside the left column needs the bar for its way back.
     private func updateLeftBar() {
         guard let leftColumn else { return }
-        let isHidden = !columns.isCollapsed && leftColumn.viewControllers.count < 2
+        let isHidden = isWide && leftColumn.viewControllers.count < 2
         if leftColumn.isNavigationBarHidden != isHidden { leftColumn.setNavigationBarHidden(isHidden, animated: false) }
     }
 
     // MARK: - Left column
 
-    private var isLeftColumnOpen: Bool { columns.displayMode != .secondaryOnly }
+    /// What the person has asked for. The columns get there only at the end of the movement, and until then they tell the old state.
+    private var isLeftColumnOpen: Bool { columns.preferredDisplayMode != .secondaryOnly }
 
     private func openOrCloseLeftColumn() {
         let change = { [columns, isLeftColumnOpen] in columns.preferredDisplayMode = isLeftColumnOpen ? .secondaryOnly : .oneBesideSecondary }
@@ -118,9 +124,7 @@ public final class TabWithColumns: CoreNavigationController {
     }
 
     private func updateColumnButton() {
-        let label = isLeftColumnOpen
-            ? String(localized: "Expand detail view", bundle: .core)
-            : String(localized: "Collapse detail view", bundle: .core)
+        let label = isLeftColumnOpen ? String(localized: "Hide List", bundle: .core) : String(localized: "Show List", bundle: .core)
         if columnButton.accessibilityLabel != label { columnButton.accessibilityLabel = label }
     }
 }
