@@ -1,6 +1,4 @@
----
-# Does Tab on a keyboard go from field to field in a web page of an iPad app? A tiny app with invented fields shows it with real key presses:
-# without our keys, with them, and in fields of the system.
+# Where do the buttons of a tab with two columns stand on an iPad? A tiny app with invented pages shows it with real taps, in the class of the app.
 name: TabProof
 options:
   bundleIdPrefix: org.example
@@ -14,7 +12,7 @@ targets:
       SWIFT_VERSION: 5.0
       TARGETED_DEVICE_FAMILY: 2
     # The same file as in the app.
-    sources: [App, ../Core/Core/Features/Login/WebFormFocus.swift]
+    sources: [App, ../Core/Core/Common/CommonUI/UIViews/TabWithColumns.swift]
     info:
       path: Info.plist
       properties:

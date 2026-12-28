@@ -1,6 +1,4 @@
-import SwiftUI
 import UIKit
-import WebKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -20,93 +18,48 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
-        let page: UIViewController = switch ProcessInfo.processInfo.environment["PAGE"] {
-        case "native": UIHostingController(rootView: NativePage())
-        case "keys": KeysPage()
-        default: WebPage()
-        }
         window = UIWindow(windowScene: scene)
-        let isRow = ProcessInfo.processInfo.environment["PAGE"] == "row"
-        window?.rootViewController = isRow ? RowPages.make() : UINavigationController(rootViewController: page)
+        window?.rootViewController = RowPages.make()
         window?.makeKeyAndVisible()
-    }
-}
+        let width = UIButton(configuration: .filled(), primaryAction: UIAction(title: "width") { [weak self] _ in
+            RowPages.changeWidth(of: self?.window?.rootViewController)
+        })
+        width.frame = CGRect(x: 300, y: 600, width: 100, height: 44)
+        window?.addSubview(width)
 
-/// The label says where the focus is, how often it has moved, and what stands in the fields.
-class WebPage: UIViewController, WKScriptMessageHandler {
-    let webView = WKWebView()
-    private let label = UILabel()
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        label.accessibilityIdentifier = "state"
-        label.text = "nothing"
-        label.numberOfLines = 0
-        let stack = UIStackView(arrangedSubviews: [label, webView])
-        stack.axis = .vertical
-        stack.frame = view.bounds.insetBy(dx: 0, dy: 100)
-        stack.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(stack)
-        prepare()
-        webView.configuration.userContentController.add(self, name: "state")
-        webView.loadHTMLString("""
-        <!doctype html><meta name="viewport" content="width=device-width">
-        <form>
-            <p><input id="one" aria-label="one"><p><input id="two" aria-label="two" type="password">
-            <p><button id="send">send</button>
-        </form>
-        <script>
-        let moves = 0, keys = 0, sent = 0
-        const tell = () => webkit.messageHandlers.state.postMessage(
-            `focus=${document.activeElement.id || 'none'} moves=${moves} keys=${keys} sent=${sent} ` + JSON.stringify([one.value, two.value]))
-        addEventListener('focusin', () => { moves++; tell() })
-        addEventListener('focusout', () => setTimeout(tell))
-        addEventListener('keydown', event => { if (event.key === 'Tab') { keys++; tell() } })
-        addEventListener('input', tell)
-        addEventListener('submit', event => { event.preventDefault(); sent++; tell() })
-        tell()
-        </script>
-        """, baseURL: nil)
-    }
-
-    func prepare() {}
-
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        label.text = message.body as? String
-    }
-}
-
-/// As the login page of the app does it.
-final class KeysPage: WebPage {
-    override var canBecomeFirstResponder: Bool { true }
-    override var keyCommands: [UIKeyCommand]? { WebFormFocus.keyCommands(next: #selector(goOn), previous: #selector(goBack)) }
-
-    override func prepare() { WebFormFocus.install(in: webView) }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        if !WebFormFocus.hasKeyboard(webView) { becomeFirstResponder() }
-    }
-
-    @objc private func goOn() { WebFormFocus.move(isForward: true, in: webView) }
-    @objc private func goBack() { WebFormFocus.move(isForward: false, in: webView) }
-}
-
-private struct NativePage: View {
-    @FocusState private var focus: String?
-    @State private var line = ""
-    @State private var growing = ""
-    @State private var text = ""
-
-    var body: some View {
-        VStack {
-            Text(verbatim: "focus=\(focus ?? "none") \([line, growing, text])").accessibilityIdentifier("state")
-            TextField(text: $line) { Text(verbatim: "line") }.focused($focus, equals: "line").accessibilityIdentifier("line")
-            TextField(text: $growing, axis: .vertical) { Text(verbatim: "growing") }
-                .focused($focus, equals: "growing").accessibilityIdentifier("growing")
-            TextEditor(text: $text).focused($focus, equals: "text").accessibilityIdentifier("text")
+        // The numbers behind the places, for the lines of the proof.
+        let numbers = UILabel(frame: CGRect(x: 300, y: 660, width: 500, height: 30))
+        window?.addSubview(numbers)
+        Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self, weak numbers] _ in
+            guard let tabs = self?.window?.rootViewController as? UITabBarController,
+                  let tab = tabs.selectedViewController as? TabWithColumns, let page = tab.topViewController else { return }
+            let values: [CGFloat] = [
+                page.view.safeAreaInsets.top, page.additionalSafeAreaInsets.top, tab.navigationBar.frame.maxY,
+                tab.view.safeAreaInsets.top, tab.columns.view.safeAreaInsets.top
+            ]
+            numbers?.text = "page,extra,bar,tab,columns " + values.map { String(Int($0)) }.joined(separator: ",")
         }
-        .padding()
+    }
+}
+
+// MARK: - What the file of the app needs
+
+open class CoreNavigationController: UINavigationController {
+    public override init(nibName: String?, bundle: Bundle?) { super.init(nibName: nibName, bundle: bundle) }
+    public override init(rootViewController: UIViewController) { super.init(rootViewController: rootViewController) }
+    public required init?(coder: NSCoder) { nil }
+}
+
+extension Bundle {
+    static let core = Bundle.main
+}
+
+extension UIViewController {
+    func embed(_ child: UIViewController, in container: UIView) {
+        addChild(child)
+        child.view.frame = container.bounds
+        child.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(child.view)
+        child.didMove(toParent: self)
     }
 }
