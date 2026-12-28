@@ -23,6 +23,7 @@ struct TalkView: View {
     @ObservedObject private var model: TalkViewModel
     @ObservedObject private var details: MessageDetailsViewModel
     @ObservedObject private var receivers: TalkReceivers
+    @ObservedObject private var field: TalkFieldViewModel
     @Environment(\.viewController) private var controller
     @Environment(\.appEnvironment) private var env
     /// Not used in the body: it draws the texts again when the text size changes.
@@ -34,6 +35,7 @@ struct TalkView: View {
         self.model = model
         self.details = model.details
         self.receivers = model.receivers
+        self.field = model.field
     }
 
     var body: some View {
@@ -62,6 +64,11 @@ struct TalkView: View {
             // The own message must be on the screen, also if the person has read further up.
             if new > old { withAnimation { position.scrollTo(edge: .bottom) } }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if details.state == .data, details.isReplyButtonVisible, let compose = field.compose {
+                TalkFieldView(field: field, compose: compose, receivers: receivers, canReplyAll: !details.isStudentAccessRestricted)
+            }
+        }
         .notUpdatedLine(isShown: details.isNotUpdated)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -79,8 +86,14 @@ struct TalkView: View {
             isPresented: $details.isShowingCancelDialog,
             presenting: details.confirmAlert
         )
-        .onAppear { showTabs(false) }
-        .onDisappear { showTabs(true) }
+        .onAppear {
+            showTabs(false)
+            model.isOnScreen = true
+        }
+        .onDisappear {
+            showTabs(true)
+            model.isOnScreen = false
+        }
     }
 
     /// The field stands where the tabs are on a phone. On an iPad they are at the top.

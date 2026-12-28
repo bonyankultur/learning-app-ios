@@ -86,6 +86,8 @@ public class ComposeMessageOptions {
     private(set) var familyAnswer: FamilyAnswer?
     /// Set if the page goes on with a message that waits on the phone.
     private(set) var draft: MessageDraft?
+    /// The message is written in the field of its conversation, and not on a page of its own.
+    private(set) var isInTalk = false
 
     public init(
         disabledFields: DisabledMessageFieldOptions = DisabledMessageFieldOptions(),
@@ -188,6 +190,17 @@ extension ComposeMessageOptions {
             extras: ExtraMessageOptions(alwaysShowRecipients: draft.alwaysShowRecipients, teacherOnly: draft.teacherOnly)
         )
         self.draft = draft
+    }
+
+    /// The next answer in a conversation. `TalkReceivers` says who gets it, so there is nobody in it yet.
+    convenience init(inTalk conversation: Conversation, draft: MessageDraft? = nil) {
+        if let draft {
+            self.init(draft: draft)
+        } else {
+            self.init(fromType: .reply(conversation: conversation))
+            fieldContents.selectedRecipients = []
+        }
+        isInTalk = true
     }
 
     public enum MessageType: Equatable {

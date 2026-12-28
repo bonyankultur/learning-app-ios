@@ -30,18 +30,33 @@ final class TalkViewModel: ObservableObject {
     @Published private(set) var messages: [String: MessageViewModel] = [:]
     let details: MessageDetailsViewModel
     let receivers: TalkReceivers
+    let field: TalkFieldViewModel
 
     // MARK: - Private
 
+    /// While it is, a message that has gone out needs no line of its own.
+    var isOnScreen = false {
+        didSet {
+            let id = conversation?.id
+            if isOnScreen {
+                draftWatcher.conversationOnScreen = id
+            } else if draftWatcher.conversationOnScreen == id {
+                draftWatcher.conversationOnScreen = nil
+            }
+        }
+    }
+    private let draftWatcher: MessageDraftWatcher
     private let myID: String
     private let reader: AppEnvironment.App?
     private var conversation: Conversation?
     private var subscriptions = Set<AnyCancellable>()
 
-    init(details: MessageDetailsViewModel, receivers: TalkReceivers, myID: String, reader: AppEnvironment.App?) {
+    init(details: MessageDetailsViewModel, receivers: TalkReceivers, field: TalkFieldViewModel, myID: String, reader: AppEnvironment.App?, draftWatcher: MessageDraftWatcher = .shared) {
         self.details = details
         self.receivers = receivers
+        self.field = field
         self.myID = myID
+        self.draftWatcher = draftWatcher
         self.reader = reader
 
         Publishers.CombineLatest3(details.$conversations, details.$messages, details.$answersOnTheirWay)
@@ -50,13 +65,15 @@ final class TalkViewModel: ObservableObject {
     }
 
     deinit {
-        receivers.end()
+        field.close()
     }
 
     private func update(_ conversation: Conversation?, messages: [MessageViewModel], answers: [AnswerOnItsWay]) {
         self.conversation = conversation
         guard let conversation else { return }
+        if isOnScreen { draftWatcher.conversationOnScreen = conversation.id }
         receivers.update(conversation, answers: answers)
+        if !details.isReadOnly { field.open(in: conversation) }
         self.messages = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let new = TalkTimeline(
             messages: messages.compactMap(\.conversationMessage).map {
@@ -84,13 +101,7 @@ final class TalkViewModel: ObservableObject {
     var subtitle: String? {
         let others = receivers.everybody
         if familyCount != nil { return names.text(of: others) }
-        let role: String? = switch others.first?.part {
-        case _ where others.count != 1: nil
-        case .pupil: String(localized: "Pupil", bundle: .core, comment: "The role of a person")
-        case .guardian: String(localized: "Guardian", bundle: .core, comment: "The role of a person")
-        case .teacher: String(localized: "Teacher", bundle: .core)
-        case .unknown, nil: nil
-        }
+        let role = others.count == 1 ? others[0].roleText : nil
         return [role, conversation?.contextNameWithClass?.nilIfEmpty].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
     }
 
@@ -127,6 +138,19 @@ final class TalkViewModel: ObservableObject {
         case .waiting: String(localized: "Sending", bundle: .core, comment: "A message that is on its way")
         case .maybeSent: String(localized: "Perhaps sent", bundle: .core, comment: "Nobody knows if a message has arrived")
         default: answer.state.title
+        }
+    }
+}
+
+extension TalkReceivers.Person {
+
+    /// Nil if nobody knows it.
+    var roleText: String? {
+        switch part {
+        case .pupil: String(localized: "Pupil", bundle: .core, comment: "The role of a person")
+        case .guardian: String(localized: "Guardian", bundle: .core, comment: "The role of a person")
+        case .teacher: String(localized: "Teacher", bundle: .core)
+        case .unknown: nil
         }
     }
 }

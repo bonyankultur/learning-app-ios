@@ -1,0 +1,296 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import SwiftUI
+
+/// Who gets the message, and below it the field to write it.
+struct TalkFieldView: View {
+    @ObservedObject var field: TalkFieldViewModel
+    @ObservedObject var compose: ComposeMessageViewModel
+    @ObservedObject var receivers: TalkReceivers
+    /// "Reply All" is not for everybody.
+    let canReplyAll: Bool
+
+    @Environment(\.viewController) private var controller
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var isWaitingLong = false
+
+    var body: some View {
+        // The button below gives back this same line. So a press sends only to those who stood here when it was drawn.
+        let line = TalkLine(of: receivers)
+        VStack(alignment: .leading, spacing: 8) {
+            lineView(line)
+            if !compose.attachments.isEmpty { files }
+            if let text = compose.heldText { note(text, isRed: false) }
+            HStack(alignment: .bottom, spacing: 4) {
+                addButton
+                textField
+                if field.hasContent { sendButton(line) } else { recordButton }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.backgroundLightest)
+        .onChange(of: line, initial: true) { _, line in receivers.didShow(line) }
+        .task(id: line.waiting) {
+            // Mostly the answer comes at once, and a text that comes and goes is only noise.
+            isWaitingLong = false
+            guard line.waiting != nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { isWaitingLong = true }
+        }
+        .modifier(ComposeMessagePickers(model: compose))
+        .modifier(ComposeMessageAlerts(model: compose))
+        .sheet(item: $field.openedNames) { names in
+            TalkPeopleView(field: field, receivers: receivers, purpose: names, canReplyAll: canReplyAll) { line in
+                field.send(line, from: controller)
+            }
+            .losesNothingWhenClosed()
+        }
+    }
+
+    // MARK: - Line
+
+    private func lineView(_ line: TalkLine) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                field.openedNames = .toRead
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    switch line.kind {
+                    case .names:
+                        Text("To", bundle: .core)
+                            .font(.regular14)
+                            .foregroundStyle(Color.textDark)
+                    case .several, .nobody:
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.semibold14)
+                            .foregroundStyle(Color.textDanger)
+                    }
+                    Text(line.text)
+                        .font(line.isStrong ? .bold16 : .semibold14)
+                        .foregroundStyle(line.kind == .names ? Color.textDarkest : .textDanger)
+                        .multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.down")
+                        .font(.semibold12)
+                        .foregroundStyle(Color.textDark)
+                }
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(line.spokenText)
+            .accessibilityHint(Text("Shows who gets the message", bundle: .core))
+            .accessibilityIdentifier("Talk.receivers")
+
+            // The line above says them too.
+            ForEach(line.notes, id: \.self) { note($0.text, isRed: $0.isRed).accessibilityHidden(true) }
+            if isWaitingLong, let waiting = line.waiting { note(waiting.text, isRed: false).accessibilityHidden(true) }
+            if line.canRetry {
+                Button {
+                    receivers.askAgain()
+                } label: {
+                    Text("Retry", bundle: .core)
+                        .font(.semibold14)
+                        .foregroundStyle(Color.accentColor)
+                        .frame(minHeight: 44)
+                }
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private func note(_ text: String, isRed: Bool) -> some View {
+        Text(text)
+            .font(.regular14)
+            .foregroundStyle(isRed ? Color.textDanger : .textDark)
+            .multilineTextAlignment(.leading)
+    }
+
+    // MARK: - Field
+
+    /// The text view keeps its first binding for ever, and each message has a model of its own. So the binding looks for the one of now.
+    private var text: Binding<String> {
+        Binding(
+            get: { [field] in field.compose?.bodyText ?? "" },
+            set: { [field] in field.compose?.bodyText = $0 }
+        )
+    }
+
+    private var textField: some View {
+        AUI.ScrollableTextEditor(
+            text: text,
+            placeholder: String(localized: "Message", bundle: .core),
+            font: .regular16,
+            lineLimit: 5
+        )
+        .frame(minHeight: 24)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.borderMedium, lineWidth: 1)
+        )
+        .disabled(compose.isReadOnly)
+        .accessibilityLabel(Text("Message", bundle: .core))
+        .accessibilityIdentifier("Talk.field")
+    }
+
+    private var addButton: some View {
+        iconButton(.addLine, label: Text("Add attachment", bundle: .core)) {
+            compose.attachmentButtonDidTap(viewController: controller)
+        }
+        .disabled(compose.isReadOnly)
+        .accessibilityIdentifier("Talk.add")
+    }
+
+    private var recordButton: some View {
+        iconButton(Image(systemName: "mic"), label: Text("Record audio", bundle: .core)) {
+            compose.recordButtonDidTap(viewController: controller)
+        }
+        .disabled(compose.isReadOnly)
+        .accessibilityIdentifier("Talk.record")
+    }
+
+    /// In dark the colour of the button is too dark for a thin sign.
+    private func iconButton(_ icon: Image, label: Text, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            icon
+                .foregroundStyle(Color(Brand.shared.linkColor))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+    }
+
+    private func sendButton(_ line: TalkLine) -> some View {
+        let isActive = compose.sendButtonActive && receivers.canSend && !compose.isSending
+        return Button {
+            field.send(line, from: controller)
+        } label: {
+            SwiftUI.Group {
+                if compose.isSending {
+                    ProgressView()
+                } else {
+                    Image(systemName: "arrow.up")
+                        .font(.semibold16)
+                        .foregroundStyle(Color(Brand.shared.buttonPrimaryText))
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color(Brand.shared.buttonPrimaryBackground)))
+                        .opacity(isActive ? 1 : 0.4)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isActive)
+        .accessibilityLabel(compose.isSending ? Text("Sending…", bundle: .core) : Text("Send", bundle: .core))
+        .accessibilityValue(receivers.canSend ? "" : line.reasonItIsOff ?? "")
+        .accessibilityIdentifier("Talk.send")
+    }
+
+    // MARK: - Files
+
+    private var files: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(compose.attachments, id: \.self) { file in
+                    TalkFileRow(
+                        file: file,
+                        isGone: compose.isGone(file),
+                        open: { compose.didSelectFile.accept((controller, file.url)) },
+                        retry: { compose.didTapRetryFile.accept(file) },
+                        remove: { compose.didRemoveFile.accept(file) }
+                    )
+                }
+            }
+        }
+        // The keyboard and the messages need the rest.
+        .frame(maxHeight: 150)
+        .fixedSize(horizontal: false, vertical: true)
+        .disabled(compose.isSending)
+    }
+}
+
+/// A file that goes out with the message.
+private struct TalkFileRow: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    @ObservedObject var file: File
+    let isGone: Bool
+    let open: () -> Void
+    let retry: () -> Void
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(file.shownName)
+                        .font(.regular14)
+                        .foregroundStyle(Color.textDarkest)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                    if let problem {
+                        problem
+                            .font(.regular14)
+                            .foregroundStyle(Color.textDanger)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if file.isUploading {
+                ProgressView()
+                    .accessibilityLabel(Text("Uploading", bundle: .core))
+            }
+            if file.uploadError != nil, !isGone {
+                Button(action: retry) {
+                    Text("Retry", bundle: .core)
+                        .font(.semibold14)
+                        .foregroundStyle(Color.accentColor)
+                        .frame(minHeight: 44)
+                }
+            }
+            Button(action: remove) {
+                Image.xLine
+                    .foregroundStyle(Color.textDark)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(Text("Remove attachment", bundle: .core))
+        }
+        .padding(.leading, 14)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.backgroundLight)
+        )
+    }
+
+    /// The other errors come from the server, and they are not written for the person.
+    private var problem: Text? {
+        if isGone { return Text("The file is no longer here. Add it again.", bundle: .core) }
+        guard let error = file.uploadError else { return nil }
+        let notPossibleNow = UnsentComment.notPossibleNow.localizedDescription
+        return error == notPossibleNow ? Text(notPossibleNow) : Text("Failed to upload", bundle: .core)
+    }
+}

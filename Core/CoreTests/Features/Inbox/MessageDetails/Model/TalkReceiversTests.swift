@@ -268,6 +268,7 @@ final class TalkReceiversTests: CoreTestCase {
         XCTAssertEqual(testee.question, .refused)
         XCTAssertEqual(receiverIDs, ["20", "30"])
         XCTAssertEqual(testee.leftOut.map(\.id), ["31"])
+        XCTAssertEqual(testee.everybody.map { testee.refusalText(of: $0) != nil }, [false, false, true])
         XCTAssertEqual(canSend, true)
     }
 

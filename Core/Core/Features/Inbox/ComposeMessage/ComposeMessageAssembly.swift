@@ -31,6 +31,12 @@ public enum ComposeMessageAssembly {
         // An answer that waits already is the one that the person wants to go on with.
         let draft = env.sessionOfNewPage.flatMap { draftStore.draft(for: options, of: $0) }
         let options = draft.map { ComposeMessageOptions(draft: $0) } ?? options
+        let view = ComposeMessageView(model: makeViewModel(options: options, draftStore: draftStore, env: env))
+        return CoreHostingController(view, env: env)
+    }
+
+    /// One for each message, also in a conversation where the next one follows on the same page.
+    static func makeViewModel(options: ComposeMessageOptions, draftStore: MessageDraftStore, env: AppEnvironment) -> ComposeMessageViewModel {
         let batchId = UUID.string
         let interactor = ComposeMessageInteractorLive(
             env: env,
@@ -44,7 +50,7 @@ public enum ComposeMessageAssembly {
         let settingsInteractor = InboxSettingsInteractorLive(environment: env)
         let studentAccessInteractor = StudentAccessInteractorLive(env: env)
 
-        let viewModel = ComposeMessageViewModel(
+        return ComposeMessageViewModel(
             options: options,
             interactor: interactor,
             recipientInteractor: recipientInteractor,
@@ -53,9 +59,6 @@ public enum ComposeMessageAssembly {
             env: env,
             draftStore: draftStore
         )
-
-        let view = ComposeMessageView(model: viewModel)
-        return CoreHostingController(view, env: env)
     }
 
     public static func makeComposeMessageViewController(env: AppEnvironment, url: URLComponents) -> UIViewController {
