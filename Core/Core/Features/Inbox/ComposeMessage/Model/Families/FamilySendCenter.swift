@@ -74,18 +74,28 @@ final class FamilySendCenter {
 extension FamilySender {
 
     static func textOfSuccess(_ deliveries: [MessageDelivery]) -> String {
-        let count = deliveries.filter { $0.target.isFamily }.count
-        let text = count < 2
-            ? String(localized: "Message sent", bundle: .core)
-            : String(localized: "The message was sent to \(count) students and their guardians", bundle: .core)
-        return textOfSuccess(text, conversationCount: deliveries.count)
+        textOfSuccess(deliveries.map(\.target), conversationCount: deliveries.count)
     }
 
+    /// Who has got it, in true numbers. A guardian of two pupils counts once.
+    ///
     /// So many messages are not under "All", see `UnansweredMessages`. Without a word, they would seem to be lost.
-    static func textOfSuccess(
-        _ text: String = String(localized: "Message sent", bundle: .core),
-        conversationCount: Int
-    ) -> String {
+    /// - parameters:
+    ///   - targets: Empty if the app does not know who they are, for example after an answer.
+    static func textOfSuccess(_ targets: [MessageTarget], conversationCount: Int) -> String {
+        let pupilCount = Set(targets.filter(\.isFamily).compactMap(\.receiverIDs.first)).count
+        let guardianCount = Set(targets.flatMap { target in
+            // In a draft of an older version, a family has no names, and only the pupil and the guardians are in it.
+            target.guardians?.flatMap(\.ids) ?? (target.isFamily ? Array(target.receiverIDs.dropFirst()) : [])
+        }).count
+        let text = switch (pupilCount, guardianCount) {
+        case (0, 0): String(localized: "Message sent", bundle: .core)
+        case (0, _): String(localized: "The message was sent to \(guardianCount) guardians", bundle: .core)
+        case (1, 0): String(localized: "The message was sent to 1 student", bundle: .core)
+        case (_, 0): String(localized: "The message was sent to \(pupilCount) students", bundle: .core)
+        case (1, _): String(localized: "The message was sent to 1 student and \(guardianCount) guardians", bundle: .core)
+        default: String(localized: "The message was sent to \(pupilCount) students and \(guardianCount) guardians", bundle: .core)
+        }
         guard conversationCount >= UnansweredMessages.countOfMany else { return text }
         let filter = InboxMessageScope.sent.localizedName
         return String(localized: "\(text). You can find it under \(filter).", bundle: .core, comment: "A message was sent, and the name of the list")

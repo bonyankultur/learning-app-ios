@@ -158,17 +158,14 @@ final class FamilyInteractorTests: CoreTestCase {
         // WHEN a guardian can
         testee.guardians = [guardian]
         XCTAssertEqual(testee.canBeReached, true)
-        XCTAssertEqual(testee.removal, .notPossible)
 
         // WHEN the pupil can read it
         testee = PupilFamily(pupil: makeRecipient("1"), guardians: [], hasLogin: true)
         XCTAssertEqual(testee.canBeReached, true)
-        XCTAssertEqual(testee.removal, .free)
 
         // WHEN nobody knows
         testee = PupilFamily(pupil: makeRecipient("1"), guardians: [], hasLogin: nil)
         XCTAssertEqual(testee.canBeReached, true)
-        XCTAssertEqual(testee.removal, .withWarning)
     }
 
     // MARK: - Rule
@@ -264,7 +261,7 @@ final class FamilyInteractorTests: CoreTestCase {
         let recipients = [makeRecipient("4")]
 
         XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: recipients, in: testData.course)) { receivers in
-            XCTAssertEqual(receivers, FamilyReceivers(families: [], teachers: [], others: recipients))
+            XCTAssertEqual(receivers, FamilyReceivers(families: [], teachers: [], others: recipients, otherGuardianIDs: ["4"]))
         }
     }
 

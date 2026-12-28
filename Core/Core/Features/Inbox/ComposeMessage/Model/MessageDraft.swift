@@ -89,11 +89,12 @@ struct MessageDraft: Codable {
     var untouched: Content
     var signature: String
     var isIndividual: Bool
-    /// The guardians that the teacher has taken away, by the ID of the pupil.
+    /// The guardians that the teacher has added, by the ID of the pupil. Nil in a draft from the time when all guardians got each message.
+    var addedGuardianIDs: [String: [String]]?
+    /// Only in a draft of that time: the guardians that the teacher has taken away.
     var removedGuardianIDs: [String: [String]]?
-    /// The pupils of these whom the teacher has taken out, as long as it is not known if a chosen group has them. An older draft has no such
-    /// list.
-    var leftPupilIDs: [String]?
+    /// A draft of that time that was changed before the server has said who the guardians are.
+    var receiversOfBefore: FamilyReceiversViewModel.DraftOfBefore?
     var attachments: [Attachment]
     /// Those without an answer. The last one belongs to `sentContent`, and the others can have an older text.
     var attempts: [SendAttempt]

@@ -24,6 +24,8 @@ struct FamilyStatusView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @ObservedObject var model: FamilyReceiversViewModel
+    /// False if the receivers can not change any more.
+    var canAdd = true
     var showUnreached: () -> Void = {}
 
     var body: some View {
@@ -74,6 +76,11 @@ struct FamilyStatusView: View {
                         Text(text)
                             .foregroundStyle(Color.textDark)
                     }
+                    if let text = model.unknownLoginText {
+                        Text(text)
+                            .foregroundStyle(Color.textDark)
+                        if canAdd { AddGuardiansButton(action: model.addGuardiansOfUnknown) }
+                    }
                 }
             }
         }
@@ -84,7 +91,27 @@ struct FamilyStatusView: View {
     }
 }
 
-/// The guardians of one pupil.
+/// Right below the receivers, where the teacher sees it without opening the name of the pupil.
+struct AddGuardiansButton: View {
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Add guardians", bundle: .core)
+                .font(.semibold14)
+                .foregroundStyle(Color.accentColor)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("ComposeMessage.addGuardians")
+    }
+}
+
+/// The guardians of one pupil, also those who do not get the message.
 struct FamilyNamesView: View {
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -95,19 +122,27 @@ struct FamilyNamesView: View {
     var body: some View {
         NavigationStack {
             List {
+                if family.guardians.isEmpty, family.hasLogin != false {
+                    Text("Only the student gets this message.", bundle: .core)
+                        .font(.regular16)
+                        .foregroundStyle(Color.textDarkest)
+                        .accessibilityIdentifier("FamilyNames.onlyPupil")
+                }
                 Section {
-                    ForEach(family.guardians, id: \.self) { guardian in
+                    ForEach(guardians, id: \.self) { guardian in
                         HStack(spacing: 12) {
                             Avatar(name: guardian.displayName, url: guardian.avatarURL, size: 36, isAccessible: false)
                             Text(guardian.displayName)
                                 .font(.regular16)
                                 .foregroundStyle(Color.textDarkest)
                             Spacer()
-                            if model.removal(of: guardian, in: family) != .notPossible { removeButton(guardian) }
+                            if model.canChange(guardian, of: family) {
+                                if family.guardians.contains(guardian) { removeButton(guardian) } else { addButton(guardian) }
+                            }
                         }
                     }
                 } header: {
-                    if !family.guardians.isEmpty {
+                    if !guardians.isEmpty {
                         Text("Guardians", bundle: .core)
                             .font(.regular14)
                             .foregroundStyle(Color.textDark)
@@ -130,27 +165,28 @@ struct FamilyNamesView: View {
                     }
                 }
             }
-            .alert(
-                Text("Remove the guardian?", bundle: .core),
-                isPresented: Binding { model.guardianToConfirm != nil } set: { if !$0 { model.guardianToConfirm = nil } },
-                presenting: model.guardianToConfirm
-            ) { guardian in
-                Button(role: .cancel) {} label: { Text("Keep", bundle: .core) }
-                Button(role: .destructive) {
-                    model.remove(guardian)
-                } label: {
-                    Text("Remove Anyway", bundle: .core)
-                }
-            } message: { _ in
-                Text("The student may have no login of their own. Then nobody can read the message.", bundle: .core)
-            }
         }
         .presentationDetents([.medium, .large])
     }
 
+    private var guardians: [Recipient] { model.guardians(of: family) }
+
+    private func addButton(_ guardian: Recipient) -> some View {
+        Button {
+            model.add(guardian)
+        } label: {
+            Text("Add", bundle: .core)
+                .font(.regular16)
+                .foregroundStyle(Color.accentColor)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text("Add \(guardian.displayName)", bundle: .core))
+    }
+
     private func removeButton(_ guardian: Recipient) -> some View {
         Button {
-            model.removeButtonDidTap(guardian)
+            model.remove(guardian)
         } label: {
             Image.xLine
                 .foregroundStyle(Color.textDark)
@@ -162,10 +198,10 @@ struct FamilyNamesView: View {
 
     @ViewBuilder
     private var footer: some View {
-        if family.guardians.isEmpty {
-            Text("No guardian gets this message.", bundle: .core)
-        } else if family.removal == .notPossible {
-            Text("The student has no login of their own, so the guardians always get the message.", bundle: .core)
+        if family.hasLogin == false {
+            family.guardians.isEmpty
+                ? Text("No guardian gets this message.", bundle: .core)
+                : Text("The student has no login of their own, so the guardians always get the message.", bundle: .core)
         }
     }
 }

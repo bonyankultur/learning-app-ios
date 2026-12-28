@@ -78,7 +78,7 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.isReadyToSend, false)
 
         // WHEN it does
-        interactor.result = .success(makeReceivers([makeFamily(guardians: [testData.guardian4])]))
+        interactor.result = .success(makeReceivers([makeFamily(guardians: [testData.guardian4], hasLogin: false)]))
         testee.retry()
         // THEN
         XCTAssertEqual(testee.state, .ready)
@@ -177,7 +177,7 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         var targets: [[String]]?
 
         // WHEN another pupil is in the group now
-        interactor.result = .success(makeReceivers([makeFamily(testData.pupil2, guardians: [testData.guardian5])]))
+        interactor.result = .success(makeReceivers([makeFamily(testData.pupil2, guardians: [testData.guardian5], hasLogin: false)]))
         let reading = testee.readAgain { [testee] in targets = testee?.targets.map(\.receiverIDs) }
         // THEN
         XCTAssertEqual(targets, [["2", "5"]])
@@ -187,7 +187,7 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
     func test_pillText_withAGroup() {
         let group = makeGroup(["1"])
         interactor.result = .success(FamilyReceivers(
-            families: [makeFamily(testData.pupil2, guardians: [testData.guardian5])],
+            families: [makeFamily(testData.pupil2, guardians: [testData.guardian5], hasLogin: false)],
             teachers: [],
             others: [],
             pupilIDsByGroup: ["7": ["2"]]
@@ -202,99 +202,292 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.hasGroups, true)
     }
 
-    // MARK: - Guardians
+    // MARK: - Who gets it
 
-    func test_remove_whenThePupilHasALogin() {
-        let family = makeFamily(guardians: [testData.guardian4, testData.guardian5], hasLogin: true)
-        open(family)
+    func test_targets_ofOnePupil_shouldHaveTheGuardiansOnlyOfAChildWithoutALogin() {
+        for (hasLogin, receiverIDs) in [(true, ["1"]), (false, ["1", "4", "5"]), (nil, ["1"])] as [(Bool?, [String])] {
+            open(makeFamily(guardians: [testData.guardian4, testData.guardian5], hasLogin: hasLogin))
+            testee.retry()
 
-        testee.removeButtonDidTap(testData.guardian4)
-
-        XCTAssertNil(testee.guardianToConfirm)
-        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "5"]])
-        XCTAssertEqual(testee.openedFamily?.guardians, [testData.guardian5])
-        XCTAssertEqual(testee.removedGuardianIDs, ["1": ["4"]])
+            XCTAssertEqual(testee.targets.map(\.receiverIDs), [receiverIDs], "\(String(describing: hasLogin))")
+            XCTAssertEqual(testee.isReadyToSend, true)
+            XCTAssertEqual(testee.addedGuardianIDs, [:])
+        }
     }
 
-    func test_remove_whenTheLoginIsNotKnown_shouldAskFirst() {
-        open(makeFamily(guardians: [testData.guardian4], hasLogin: nil))
+    func test_targets_ofAllPupilsOrAGroup_shouldFollowTheRuleForEachOfThem() {
+        let pupils = ["1", "2", "3"].map { Recipient(id: $0, name: "pupil \($0)", avatarURL: nil) }
+        let guardian6 = Recipient(id: "6", name: "guardian 6", avatarURL: nil)
+        var receivers = makeReceivers([
+            makeFamily(pupils[0], guardians: [testData.guardian4], hasLogin: true),
+            makeFamily(pupils[1], guardians: [testData.guardian5], hasLogin: false),
+            makeFamily(pupils[2], guardians: [guardian6], hasLogin: nil)
+        ])
+        receivers.pupilIDsByGroup = ["7": ["1", "2", "3"]]
+        interactor.result = .success(receivers)
+
+        for recipient in [Recipient(ids: ["1", "2", "3"], name: "All Students", avatarURL: nil), makeGroup(["1", "2", "3"])] {
+            recipients.send([recipient])
+
+            XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"], ["2", "5"], ["3"]])
+            XCTAssertEqual(testee.list(of: recipient)?.countText, "3 students + 1 guardian")
+        }
+    }
+
+    func test_targets_ofEverybody_shouldHaveEachFamilyTogether() {
+        interactor.result = .success(makeReceivers([
+            makeFamily(testData.pupil1, guardians: [testData.guardian4], hasLogin: true),
+            makeFamily(testData.pupil2, guardians: [testData.guardian5], hasLogin: nil)
+        ]))
+
+        recipients.send([Recipient(ids: ["1", "2", "4", "5"], name: "All in some course", avatarURL: nil)])
+
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"], ["2", "5"]])
+        XCTAssertNil(testee.unknownLoginText)
+    }
+
+    func test_targets_whenTheTeacherChoosesTheOwnGuardianToo_shouldBeOneConversation() {
+        for hasLogin in [true, false, nil] {
+            let guardians = [testData.guardian4, testData.guardian5]
+            interactor.result = .success(makeReceivers([makeFamily(guardians: guardians, hasLogin: hasLogin)]))
+            recipients.send([testData.pupil1, testData.guardian4])
+            testee.retry()
+            testee.openedFamily = testee.receivers?.families.first
+
+            let receiverIDs = hasLogin == false ? ["1", "4", "5"] : ["1", "4"]
+            XCTAssertEqual(testee.targets.map(\.receiverIDs), [receiverIDs])
+            // The pill under "To" is the way to change that
+            testee.remove(testData.guardian4)
+            XCTAssertEqual(testee.targets.map(\.receiverIDs), [receiverIDs])
+        }
+    }
+
+    // MARK: - Guardians that the teacher adds
+
+    func test_add_andRemove_whenThePupilHasALogin() {
+        open(makeFamily(guardians: [testData.guardian4, testData.guardian5], hasLogin: true))
+        XCTAssertEqual(testee.openedFamily?.guardians, [])
+        XCTAssertEqual(testee.openedFamily.map { testee.guardians(of: $0) }, [testData.guardian4, testData.guardian5])
+        XCTAssertEqual(testee.isAsOpened, true)
 
         // WHEN
-        testee.removeButtonDidTap(testData.guardian4)
+        testee.add(testData.guardian4)
+        testee.add(testData.guardian4)
         // THEN
-        XCTAssertEqual(testee.guardianToConfirm, testData.guardian4)
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"]])
+        XCTAssertEqual(testee.openedFamily?.guardians, [testData.guardian4])
+        XCTAssertEqual(testee.addedGuardianIDs, ["1": ["4"]])
+        XCTAssertEqual(testee.isAsOpened, false)
+        XCTAssertEqual(testee.list(of: nil)?.pupils.first?.guardians, [testData.guardian4])
 
-        // WHEN the teacher confirms it
+        // WHEN
         testee.remove(testData.guardian4)
         // THEN
-        XCTAssertNil(testee.guardianToConfirm)
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
-    }
-
-    func test_remove_whenTheLoginIsNotKnownButAnotherGuardianIsLeft_shouldNotAsk() {
-        open(makeFamily(guardians: [testData.guardian4, testData.guardian5], hasLogin: nil))
-
-        // WHEN
-        testee.removeButtonDidTap(testData.guardian4)
-        // THEN
-        XCTAssertNil(testee.guardianToConfirm)
-        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "5"]])
-
-        // WHEN it is the last one
-        testee.removeButtonDidTap(testData.guardian5)
-        // THEN
-        XCTAssertEqual(testee.guardianToConfirm, testData.guardian5)
-        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "5"]])
+        XCTAssertEqual(testee.addedGuardianIDs, [:])
+        XCTAssertEqual(testee.isAsOpened, true)
     }
 
     func test_remove_whenThePupilHasNoLogin_shouldNotBePossible() {
-        // Also not by an older draft
-        testee = makeViewModel(removedGuardianIDs: ["1": ["4"]])
-        open(makeFamily(guardians: [testData.guardian4], hasLogin: false))
+        let family = makeFamily(guardians: [testData.guardian4], hasLogin: false)
+        open(family)
 
-        testee.removeButtonDidTap(testData.guardian4)
+        testee.remove(testData.guardian4)
 
-        XCTAssertNil(testee.guardianToConfirm)
+        XCTAssertEqual(testee.canChange(testData.guardian4, of: family), false)
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"]])
     }
 
-    func test_remove_whenTheGuardianIsChosenToo_shouldNotBePossible() {
-        // Also not by an older draft
-        testee = makeViewModel(removedGuardianIDs: ["1": ["4"]])
-        interactor.result = .success(makeReceivers([makeFamily(guardians: [testData.guardian4, testData.guardian5])]))
-        recipients.send([testData.pupil1, testData.guardian4])
-        testee.openedFamily = testee.receivers?.families.first
+    func test_addedGuardians_whenThePupilIsTakenOutAndComesBack_shouldBeForgotten() {
+        let group = makeGroup(["1"])
+        var receivers = makeReceivers([makeFamily(guardians: [testData.guardian4], hasLogin: true)])
+        receivers.pupilIDsByGroup = ["7": ["1"]]
+        interactor.result = .success(receivers)
+        let addGuardian = {
+            self.testee.openedFamily = self.testee.receivers?.families.first
+            self.testee.add(self.testData.guardian4)
+            XCTAssertEqual(self.testee.targets.map(\.receiverIDs), [["1", "4"]])
+        }
 
-        testee.removeButtonDidTap(testData.guardian4)
-        testee.removeButtonDidTap(testData.guardian5)
+        // WHEN the pupil was chosen alone
+        recipients.send([testData.pupil1])
+        addGuardian()
+        recipients.send([])
+        recipients.send([testData.pupil1])
+        // THEN
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
+
+        // WHEN the pupil is still in a chosen group, but not on the page any more
+        recipients.send([testData.pupil1, group])
+        addGuardian()
+        recipients.send([group])
+        // THEN
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
+
+        // WHEN the group goes and comes back
+        addGuardian()
+        recipients.send([testData.pupil2])
+        recipients.send([group])
+        // THEN
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1"]])
+    }
+
+    func test_addedGuardians_whenAnotherReceiverChanges_shouldStay() {
+        open(makeFamily(guardians: [testData.guardian4], hasLogin: true))
+        testee.add(testData.guardian4)
+
+        recipients.send([testData.pupil1, testData.pupil2])
+        recipients.send([testData.pupil1])
+        testee.readAgain()
 
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"]])
+    }
+
+    func test_familyWithoutGuardians_shouldBeThereOnlyIfAButtonMakesSense() {
+        let hasButton = { self.testee.familyWithoutGuardians(of: self.recipients.value) != nil }
+
+        open(makeFamily(guardians: [testData.guardian4], hasLogin: true))
+        XCTAssertEqual(hasButton(), true)
+        testee.add(testData.guardian4)
+        XCTAssertEqual(hasButton(), false)
+        testee.remove(testData.guardian4)
+        XCTAssertEqual(hasButton(), true)
+
+        for family in [
+            makeFamily(guardians: [], hasLogin: true),
+            makeFamily(guardians: [testData.guardian4], hasLogin: false),
+            // The line about the login has a button of its own
+            makeFamily(guardians: [testData.guardian4], hasLogin: nil)
+        ] {
+            open(family)
+            testee.retry()
+            XCTAssertEqual(hasButton(), false)
+        }
+    }
+
+    // MARK: - Login not known
+
+    func test_unknownLoginText_shouldAskForEachPupilAndAddOnlyTheirGuardians() {
+        let pupils = ["1", "2", "3", "6", "8"].map { Recipient(id: $0, name: "pupil \($0)", avatarURL: nil) }
+        let show = { (families: [PupilFamily]) in
+            self.interactor.result = .success(self.makeReceivers(families))
+            self.recipients.send(families.map(\.pupil))
+        }
+        let unknown = { (count: Int) in pupils.prefix(count).map { self.makeFamily($0, guardians: [self.testData.guardian4], hasLogin: nil) } }
+
+        show(unknown(1))
+        XCTAssertEqual(testee.unknownLoginText, "pupil 1 may not be able to read this message alone.")
+        XCTAssertEqual(testee.hasStatus, true)
+        XCTAssertEqual(testee.isReadyToSend, true)
+        show(unknown(3))
+        XCTAssertEqual(testee.unknownLoginText, "These students may not be able to read this message alone: \(PeopleNames.text(["pupil 1", "pupil 2", "pupil 3"])).")
+        show(unknown(4))
+        XCTAssertEqual(testee.unknownLoginText, "4 students may not be able to read this message alone.")
+
+        // WHEN one of them has a login
+        show(unknown(2) + [makeFamily(pupils[4], guardians: [testData.guardian5], hasLogin: true)])
+        testee.addGuardiansOfUnknown()
+        // THEN
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"], ["2", "4"], ["8"]])
+        XCTAssertNil(testee.unknownLoginText)
+        XCTAssertEqual(testee.hasStatus, false)
+    }
+
+    // MARK: - Draft of before
+
+    func test_draftOfBefore_shouldKeepTheGuardiansThatTheTeacherSaw() {
+        for hasLogin in [true, false, nil] {
+            let guardians = [testData.guardian4, testData.guardian5]
+            interactor.result = .success(makeReceivers([makeFamily(guardians: guardians, hasLogin: hasLogin)]))
+            recipients.send([])
+            testee = makeViewModel(draftOfBefore: .init(recipients: [testData.pupil1], removedGuardianIDs: ["1": ["4"]]))
+            recipients.send([testData.pupil1])
+
+            XCTAssertEqual(testee.targets.map(\.receiverIDs), [hasLogin == false ? ["1", "4", "5"] : ["1", "5"]])
+            XCTAssertEqual(testee.isAsOpened, true)
+            XCTAssertNil(testee.draftOfBefore)
+        }
+    }
+
+    func test_draftOfBefore_whenAnotherPupilIsChosenBeforeTheAnswer_shouldNotAddTheirGuardians() {
+        testee = makeViewModel(draftOfBefore: .init(recipients: [testData.pupil1], removedGuardianIDs: [:]))
+        interactor.result = .failure(URLError(.timedOut))
+        recipients.send([testData.pupil1, testData.pupil2])
+        XCTAssertNotNil(testee.draftOfBefore)
+
+        interactor.result = .success(makeReceivers([
+            makeFamily(testData.pupil1, guardians: [testData.guardian4]),
+            makeFamily(testData.pupil2, guardians: [testData.guardian5])
+        ]))
+        testee.retry()
+
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"], ["2"]])
+    }
+
+    func test_draftOfBefore_whenAChosenGuardianIsTakenOut_shouldLoseThem() {
+        let chosen = [testData.pupil1, testData.guardian4]
+        testee = makeViewModel(draftOfBefore: .init(recipients: chosen, removedGuardianIDs: [:]))
+        interactor.result = .success(makeReceivers([makeFamily(guardians: [testData.guardian4, testData.guardian5])]))
+        recipients.send(chosen)
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4", "5"]])
+
+        recipients.send([testData.pupil1])
+
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "5"]])
+    }
+
+    func test_draftOfBefore_withAGroup_shouldKeepTheGuardiansOfItsPupils() {
+        testee = makeViewModel(draftOfBefore: .init(recipients: [makeGroup(["1"])], removedGuardianIDs: [:]))
+        var receivers = makeReceivers([makeFamily(guardians: [testData.guardian4])])
+        receivers.pupilIDsByGroup = ["7": ["1"]]
+        interactor.result = .success(receivers)
+
+        recipients.send([makeGroup(["1"])])
+
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"]])
+    }
+
+    // MARK: - After the send
+
+    func test_targetsToName_whenOnlyGuardiansAreChosen_shouldHaveThem() {
+        interactor.result = .success(FamilyReceivers(
+            families: [], teachers: [], others: [testData.guardian4, testData.guardian5], otherGuardianIDs: ["4", "5"]
+        ))
+        recipients.send([testData.guardian4, testData.guardian5])
+        XCTAssertEqual(testee.targets, [])
+        XCTAssertEqual(testee.targetsToName.map(\.receiverIDs), [["4", "5"]])
+
+        // WHEN one of them is a teacher
+        interactor.result = .success(FamilyReceivers(
+            families: [], teachers: [], others: [testData.guardian4, testData.guardian5], otherGuardianIDs: ["4"]
+        ))
+        testee.retry()
+        // THEN
+        XCTAssertEqual(testee.targetsToName, [])
     }
 
     // MARK: - Texts
 
     func test_maybeUnreadText_shouldBeOnlyForGuardiansThatWereNotFound() {
-        // WHEN the teacher takes the guardian away: the question came already
+        // WHEN Canvas knows one
         open(makeFamily(guardians: [testData.guardian4], hasLogin: nil))
-        testee.remove(testData.guardian4)
         // THEN
         XCTAssertNil(testee.maybeUnreadText)
-        XCTAssertEqual(testee.hasStatus, false)
 
-        // WHEN Canvas knows none
+        // WHEN it knows none
         open(makeFamily(guardians: [], hasLogin: nil))
         testee.retry()
         // THEN
         XCTAssertEqual(testee.maybeUnreadText, "There is no guardian for pupil 1. The student may have no login of their own.")
+        XCTAssertNil(testee.unknownLoginText)
         XCTAssertEqual(testee.isReadyToSend, true)
         XCTAssertEqual(testee.hasStatus, true)
     }
 
     func test_pillText() {
         interactor.result = .success(makeReceivers([
-            makeFamily(testData.pupil1, guardians: [testData.guardian4, testData.guardian5]),
-            makeFamily(testData.pupil2, guardians: [])
+            makeFamily(testData.pupil1, guardians: [testData.guardian4, testData.guardian5], hasLogin: false),
+            makeFamily(testData.pupil2, guardians: [testData.guardian5])
         ]))
         recipients.send([testData.pupil1, testData.pupil2])
 
@@ -314,14 +507,6 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.unreachableText, "3 students do not get the message.")
         XCTAssertEqual(testee.hasManyUnreached, true)
         XCTAssertEqual(testee.list(of: nil)?.unreached.map(\.name), ["pupil 1", "pupil 2", "pupil 3"])
-    }
-
-    func test_list_whenAGuardianIsTakenAway_shouldBeWithoutThem() {
-        open(makeFamily(guardians: [testData.guardian4, testData.guardian5], hasLogin: true))
-
-        testee.remove(testData.guardian4)
-
-        XCTAssertEqual(testee.list(of: nil)?.pupils.first?.guardians, [testData.guardian5])
     }
 
     func test_list_whenTheReceiverIsNotReadYet_shouldBeNil() {
@@ -381,13 +566,13 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         testee.openedFamily = testee.receivers?.families.first
     }
 
-    private func makeViewModel(isNeeded: Bool = true, removedGuardianIDs: [String: [String]] = [:]) -> FamilyReceiversViewModel {
+    private func makeViewModel(isNeeded: Bool = true, draftOfBefore: FamilyReceiversViewModel.DraftOfBefore? = nil) -> FamilyReceiversViewModel {
         .init(
             interactor: interactor,
             recipients: recipients.eraseToAnyPublisher(),
             context: Just(.course("42")).eraseToAnyPublisher(),
             isNeeded: { _ in isNeeded },
-            removedGuardianIDs: removedGuardianIDs,
+            draftOfBefore: draftOfBefore,
             scheduler: .immediate
         )
     }

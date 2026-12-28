@@ -150,7 +150,10 @@ public final class MessageDraftWatcher {
         NotificationCenter.default.post(name: GetUnansweredSentMessages.didSend, object: nil)
         guard let env, env.sessionOnScreen == session else { return }
         env.topViewController?.snackBarOnScreen().showSent(
-            FamilySender.textOfSuccess(conversationCount: draft.attempts.last?.conversationCount ?? 1),
+            FamilySender.textOfSuccess(
+                [draft.attempts.last?.target].compactMap { $0 },
+                conversationCount: draft.attempts.last?.conversationCount ?? 1
+            ),
             leftOutCount: store.leftOutCount(ofDraft: draft.id, of: session)
         )
     }

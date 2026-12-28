@@ -97,7 +97,10 @@ struct FamilyInteractorLive: FamilyInteractor {
         let chosenIDs = Set(recipients.flatMap(\.ids))
         let hasGroups = recipients.contains { $0.groupID != nil }
         if !hasGroups, areKnownAsNoPupils(chosenIDs, in: course) {
-            return Just(FamilyReceivers(families: [], teachers: [], others: recipients)).setFailureType(to: Error.self).eraseToAnyPublisher()
+            var receivers = FamilyReceivers(families: [], teachers: [], others: recipients)
+            // For the words after the send. A teacher can also be the guardian of a pupil, and nobody knows which of the two is meant.
+            receivers.otherGuardianIDs = Set(roles(of: chosenIDs, in: course).filter { $0.value == [Role.observer.rawValue] }.keys)
+            return Just(receivers).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
 
         let addressBook = addressBook(of: chosenIDs, in: course)
@@ -156,15 +159,18 @@ struct FamilyInteractorLive: FamilyInteractor {
     ///
     /// Who has a role that the app does not know can be a pupil. One question too many is right, and a guardian forgotten is not.
     private func areKnownAsNoPupils(_ ids: Set<String>, in course: Context) -> Bool {
-        let predicate = NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids)
-        let people: [SearchRecipient] = env.database.viewContext.fetch(predicate)
-        var roles = [String: Set<String>]()
-        for person in people {
-            roles[person.id, default: []].formUnion(person.commonCourses.filter { $0.courseID == course.id }.map(\.role))
-        }
+        let roles = roles(of: ids, in: course)
         let otherRoles = Set([Role.teacher, .ta, .designer, .observer].map(\.rawValue))
         return ids.allSatisfy { id in
             roles[id].map { !$0.isEmpty && $0.isSubset(of: otherRoles) } ?? false
+        }
+    }
+
+    private func roles(of ids: Set<String>, in course: Context) -> [String: Set<String>] {
+        let predicate = NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids)
+        let people: [SearchRecipient] = env.database.viewContext.fetch(predicate)
+        return people.reduce(into: [:]) { roles, person in
+            roles[person.id, default: []].formUnion(person.commonCourses.filter { $0.courseID == course.id }.map(\.role))
         }
     }
 

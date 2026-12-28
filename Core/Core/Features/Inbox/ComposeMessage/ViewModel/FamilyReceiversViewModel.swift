@@ -35,23 +35,30 @@ final class FamilyReceiversViewModel: ObservableObject {
     @Published private(set) var state: State = .notNeeded
     /// Also while the page keeps what it shows, see `readAgain`.
     @Published private(set) var isReading = false
-    /// With only those guardians that the teacher has left in.
+    /// With only those guardians who get the message, see `GuardianRule`.
     @Published private(set) var receivers: FamilyReceivers?
     /// The names behind one pill.
     @Published var openedFamily: PupilFamily?
-    /// The teacher wants to take the last one away, and the child can be without a login.
-    @Published var guardianToConfirm: Recipient?
 
     /// The teacher has pressed "Send", and nobody was in the group.
     @Published private var didFindNobody = false
     /// An earlier try got no answer, so "not sent" could be wrong.
     private var canHaveArrived = false
 
-    /// By the ID of the pupil. The draft keeps it.
-    private(set) var removedGuardianIDs: [String: [String]]
-    /// Pupils whose own pill the teacher has taken out, until it is known if a chosen group still has them.
-    /// The draft keeps it.
-    private(set) var leftPupilIDs: Set<String>
+    /// Those whom the teacher has added, by the ID of the pupil. The draft keeps it.
+    private(set) var addedGuardianIDs: [String: [String]]
+    /// As the page has opened.
+    private var openedGuardianIDs: [String: [String]]
+
+    /// A draft from the time when all guardians got each message. The teacher saw them in it, so they stay.
+    struct DraftOfBefore: Codable, Equatable {
+        let recipients: [Recipient]
+        /// By the ID of the pupil.
+        let removedGuardianIDs: [String: [String]]
+    }
+
+    /// Nil as soon as the server has said who the guardians are.
+    private(set) var draftOfBefore: DraftOfBefore?
 
     private var found: FamilyReceivers?
     /// Who has a pill of the own.
@@ -71,20 +78,20 @@ final class FamilyReceiversViewModel: ObservableObject {
         recipients: AnyPublisher<[Recipient], Never>,
         context: AnyPublisher<Context?, Never>,
         isNeeded: @escaping (Context?) -> Bool,
-        removedGuardianIDs: [String: [String]] = [:],
-        leftPupilIDs: Set<String> = [],
+        addedGuardianIDs: [String: [String]] = [:],
+        draftOfBefore: DraftOfBefore? = nil,
         scheduler: AnySchedulerOf<DispatchQueue> = .main
     ) {
-        self.removedGuardianIDs = removedGuardianIDs
-        self.leftPupilIDs = leftPupilIDs
+        self.addedGuardianIDs = addedGuardianIDs
+        openedGuardianIDs = addedGuardianIDs
+        self.draftOfBefore = draftOfBefore
 
         recipients.removeDuplicates()
             .combineLatest(context.removeDuplicates(), didTapRetry.prepend(()))
             .map { [weak self] recipients, context, _ -> AnyPublisher<Result<FamilyReceivers, Error>?, Never> in
+                self?.receiversWillChange(to: recipients)
                 guard let context, !recipients.isEmpty, isNeeded(context) else { return Just(nil).eraseToAnyPublisher() }
                 self?.willRead()
-                self?.chosenIDs = Set(recipients.flatMap(\.ids))
-                self?.askedRecipients = recipients
                 return interactor
                     .receivers(for: recipients, in: context)
                     .map { Result.success($0) }
@@ -96,6 +103,25 @@ final class FamilyReceiversViewModel: ObservableObject {
             .switchToLatest()
             .sink { [weak self] result in self?.didFind(result) }
             .store(in: &subscriptions)
+    }
+
+    /// A pupil whom the teacher takes out and chooses again later comes back without the guardians, as at the first time.
+    private func receiversWillChange(to recipients: [Recipient]) {
+        let members = { (groupIDs: [String]) -> Set<String> in Set(groupIDs.flatMap { self.found?.pupilIDsByGroup[$0] ?? [] }) }
+        let groupIDs = recipients.compactMap(\.groupID)
+        let people = Self.idsOfPeople(in: recipients)
+        let leftGroupIDs = askedRecipients.compactMap(\.groupID).filter { !groupIDs.contains($0) }
+        let leftIDs = Self.idsOfPeople(in: askedRecipients).subtracting(people)
+            .union(members(leftGroupIDs).subtracting(members(groupIDs)).subtracting(people))
+        addedGuardianIDs = addedGuardianIDs.filter { !leftIDs.contains($0.key) }
+
+        chosenIDs = Set(recipients.flatMap(\.ids))
+        askedRecipients = recipients
+    }
+
+    /// Without the groups.
+    private static func idsOfPeople(in recipients: [Recipient]) -> Set<String> {
+        Set(recipients.filter { $0.groupID == nil }.flatMap(\.ids))
     }
 
     private func willRead() {
@@ -111,7 +137,7 @@ final class FamilyReceiversViewModel: ObservableObject {
         case .success(let found):
             self.found = found
             foundRecipients = askedRecipients
-            forgetRemovalsOfThoseWhoLeft(recipients: askedRecipients)
+            keepGuardiansOfDraftOfBefore(in: found)
             update()
         case .failure:
             found = nil
@@ -125,13 +151,33 @@ final class FamilyReceiversViewModel: ObservableObject {
         didRead.send()
     }
 
+    private func keepGuardiansOfDraftOfBefore(in found: FamilyReceivers) {
+        guard let draft = draftOfBefore else { return }
+        draftOfBefore = nil
+        let pupilIDs = Self.idsOfPeople(in: draft.recipients)
+        let groupIDs = Set(draft.recipients.compactMap(\.groupID))
+        for family in found.families where !canNotChange(family) {
+            guard let pupilID = family.pupil.ids.first else { continue }
+            guard pupilIDs.contains(pupilID) || !groupIDs.isDisjoint(with: found.groupIDs(of: family)) else { continue }
+            // A chosen one has a pill of the own, and goes with it.
+            let otherIDs = chosenIDs.union(draft.removedGuardianIDs[pupilID] ?? [])
+            addedGuardianIDs[pupilID] = family.guardians.flatMap(\.ids).filter { !otherIDs.contains($0) }.nilIfEmpty
+        }
+        openedGuardianIDs = addedGuardianIDs
+    }
+
     private func update() {
         guard var receivers = found else { return }
         receivers.families = receivers.families.map { family in
             var family = family
-            let removed = removedGuardianIDs[family.pupil.ids.first ?? ""] ?? []
-            let left = family.guardians.filter { !removed.contains($0.ids.first ?? "") || removal(of: $0, in: family) == .notPossible }
-            family.guardians = left
+            let addedIDs = addedGuardianIDs[family.pupil.ids.first ?? ""] ?? []
+            family.guardians = family.guardians.filter { guardian in
+                GuardianRule.getsMessage(
+                    pupilHasLogin: family.hasLogin,
+                    isChosen: isChosen(guardian),
+                    isAdded: !Set(addedIDs).isDisjoint(with: guardian.ids)
+                )
+            }
             return family
         }
         self.receivers = receivers
@@ -157,12 +203,21 @@ final class FamilyReceiversViewModel: ObservableObject {
         state == .ready ? receivers?.targets ?? [] : []
     }
 
+    /// For the line after the send. It has numbers also if the message goes out as it always has, because only guardians are chosen.
+    var targetsToName: [MessageTarget] {
+        guard state == .notNeeded, let receivers, receivers.families.isEmpty, receivers.teachers.isEmpty else { return targets }
+        let ids = receivers.others.flatMap(\.ids)
+        guard !ids.isEmpty, receivers.otherGuardianIDs.isSuperset(of: ids) else { return [] }
+        let guardians = ids.map { Recipient(id: $0, name: "", avatarURL: nil) }
+        return [MessageTarget(name: "", receiverIDs: ids, isFamily: false, guardians: guardians)]
+    }
+
     /// Whether there is a line for the teacher.
     var hasStatus: Bool {
         switch state {
         case .notNeeded: isOutsideCourse
         case .loading, .failed: true
-        case .ready: unreachableText != nil || maybeUnreadText != nil || emptyGroupText != nil
+        case .ready: unreachableText != nil || maybeUnreadText != nil || unknownLoginText != nil || emptyGroupText != nil
         }
     }
 
@@ -211,11 +266,53 @@ final class FamilyReceiversViewModel: ObservableObject {
             : String(localized: "There are no guardians for \(list). They may have no login of their own.", bundle: .core)
     }
 
-    /// Whether the teacher can take this guardian away from the message of the family.
-    func removal(of guardian: Recipient, in family: PupilFamily) -> PupilFamily.Removal {
-        // The teacher has chosen this one too. The pill under "To" is the way to change that.
-        chosenIDs.isDisjoint(with: guardian.ids) ? family.removal : .notPossible
+    /// Nobody knows if they are small children, and their guardians do not get the message.
+    var unknownFamilies: [PupilFamily] {
+        (receivers?.families ?? []).filter { $0.hasLogin == nil && $0.guardians.isEmpty && !guardians(of: $0).isEmpty }
     }
+
+    /// The teacher decides, and must hear it before the message goes out.
+    var unknownLoginText: String? {
+        let names = unknownFamilies.map(\.pupil.displayName)
+        return switch names.count {
+        case 0: nil
+        case 1: String(localized: "\(names[0]) may not be able to read this message alone.", bundle: .core)
+        // So many have all their names in the line.
+        case 2...3:
+            String(localized: "These students may not be able to read this message alone: \(PeopleNames.text(names).withoutFullStop).", bundle: .core)
+        default: String(localized: "\(names.count) students may not be able to read this message alone.", bundle: .core)
+        }
+    }
+
+    /// Those whom the lines before the send are about.
+    var pupilsInWarnings: Set<String> {
+        Set((unreached.map { $0.family } + unknownFamilies).flatMap(\.pupil.ids))
+    }
+
+    /// The pupil on a page with a fixed receiver, whose guardians can come along and do not yet. There, a button says so.
+    func familyWithoutGuardians(of recipients: [Recipient]) -> PupilFamily? {
+        guard recipients.count == 1, let family = family(of: recipients[0]), family.hasLogin == true, family.guardians.isEmpty else { return nil }
+        return guardians(of: family).isEmpty ? nil : family
+    }
+
+    /// Also those who do not get the message.
+    func guardians(of family: PupilFamily) -> [Recipient] {
+        found?.families.first { $0.pupil == family.pupil }?.guardians ?? []
+    }
+
+    /// Whether the teacher can add this guardian to the message of the family, or take them away.
+    func canChange(_ guardian: Recipient, of family: PupilFamily) -> Bool {
+        // For a chosen one, the pill under "To" is the way to change that.
+        !canNotChange(family) && !isChosen(guardian)
+    }
+
+    /// Without the guardians, nobody would read the message to a child without a login.
+    private func canNotChange(_ family: PupilFamily) -> Bool { family.hasLogin == false }
+
+    private func isChosen(_ guardian: Recipient) -> Bool { !chosenIDs.isDisjoint(with: guardian.ids) }
+
+    /// The teacher has added nobody and taken nobody away since the page has opened.
+    var isAsOpened: Bool { addedGuardianIDs == openedGuardianIDs }
 
     func family(of recipient: Recipient) -> PupilFamily? {
         guard recipient.groupID == nil, recipient.ids.count == 1 else { return nil }
@@ -271,51 +368,26 @@ final class FamilyReceiversViewModel: ObservableObject {
         return reading
     }
 
-    func removeButtonDidTap(_ guardian: Recipient) {
-        switch openedFamily.map({ removal(of: guardian, in: $0) }) {
-        case .free: remove(guardian)
-        // Another guardian can still read the message.
-        case .withWarning where (openedFamily?.guardians.count ?? 0) > 1: remove(guardian)
-        case .withWarning: guardianToConfirm = guardian
-        case .notPossible, nil: break
-        }
-    }
-
-    func remove(_ guardian: Recipient) {
-        guard let pupilID = openedFamily?.pupil.ids.first else { return }
-        removedGuardianIDs[pupilID, default: []] += guardian.ids
-        // A new choice for a pupil who has come back.
-        leftPupilIDs.remove(pupilID)
-        guardianToConfirm = nil
+    func add(_ guardian: Recipient) {
+        guard let openedFamily, canChange(guardian, of: openedFamily) else { return }
+        add([guardian], to: openedFamily)
         update()
     }
 
-    /// The teacher has taken a receiver out. A pupil who comes back later gets all guardians again, because nothing on the page would say
-    /// that one is missing.
-    ///
-    /// A pupil who is still in a chosen group has not left, and only the server knows who is in it now. Until it has answered, nothing is
-    /// forgotten: without that, a guardian could get a message that the teacher does not want them to get.
-    /// - parameters:
-    ///   - recipients: Those that are left.
-    func receiverDidLeave(leaving recipients: [Recipient]) {
-        leftPupilIDs.formUnion(Set(removedGuardianIDs.keys).subtracting(Self.idsOfPeople(in: recipients)))
-        let isAnswerNew = found != nil && !isReading && foundRecipients == recipients
-        if isAnswerNew || !recipients.contains(where: { $0.groupID != nil }) {
-            forgetRemovalsOfThoseWhoLeft(recipients: recipients)
-        }
+    func remove(_ guardian: Recipient) {
+        guard let openedFamily, canChange(guardian, of: openedFamily), let pupilID = openedFamily.pupil.ids.first else { return }
+        addedGuardianIDs[pupilID] = addedGuardianIDs[pupilID]?.filter { !guardian.ids.contains($0) }.nilIfEmpty
+        update()
     }
 
-    /// Also for a pupil who has left a group since the draft was saved.
-    private func forgetRemovalsOfThoseWhoLeft(recipients: [Recipient]) {
-        let groups = recipients.compactMap(\.groupID).map { found?.pupilIDsByGroup[$0] }
-        guard !groups.contains(nil) else { return }
-        let pupilIDs = Self.idsOfPeople(in: recipients).subtracting(leftPupilIDs).union(groups.compactMap { $0 }.joined())
-        removedGuardianIDs = removedGuardianIDs.filter { pupilIDs.contains($0.key) }
-        leftPupilIDs = []
+    func addGuardiansOfUnknown() {
+        unknownFamilies.forEach { add(guardians(of: $0), to: $0) }
+        update()
     }
 
-    /// Without the groups.
-    private static func idsOfPeople(in recipients: [Recipient]) -> Set<String> {
-        Set(recipients.filter { $0.groupID == nil }.flatMap(\.ids))
+    private func add(_ guardians: [Recipient], to family: PupilFamily) {
+        guard let pupilID = family.pupil.ids.first else { return }
+        let addedIDs = addedGuardianIDs[pupilID] ?? []
+        addedGuardianIDs[pupilID] = addedIDs + guardians.flatMap(\.ids).filter { !addedIDs.contains($0) }
     }
 }

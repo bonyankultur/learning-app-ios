@@ -18,7 +18,7 @@
 
 import Foundation
 
-/// A pupil and the own guardians. A message from a teacher goes to all of them, in a conversation of their own.
+/// A pupil and the own guardians. A message from a teacher goes to those of them who get it, in a conversation of their own.
 struct PupilFamily: Codable, Equatable, Identifiable {
     var id: [String] { pupil.ids }
     let pupil: Recipient
@@ -29,18 +29,6 @@ struct PupilFamily: Codable, Equatable, Identifiable {
     var receiverIDs: [String] { pupil.ids + guardians.flatMap(\.ids) }
     /// A child without a login reads a message only with a guardian.
     var canBeReached: Bool { !guardians.isEmpty || hasLogin != false }
-    /// Whether the teacher can take the guardians away. Without them, nobody would read the message to a child without a login.
-    var removal: Removal {
-        switch hasLogin {
-        case true: .free
-        case nil: .withWarning
-        default: .notPossible
-        }
-    }
-
-    enum Removal {
-        case free, withWarning, notPossible
-    }
 }
 
 /// Who gets a message.
@@ -144,9 +132,21 @@ struct MessageTarget: Codable, Equatable {
     var other: Recipient?
 }
 
-/// The owner's decision, in this one place: a message from a teacher to a pupil goes to the guardians too, whatever the age of the pupil.
+/// The owner's decision of 28 December 2026, in this one place: a message from a teacher to a pupil of 13 or older goes to the pupil alone. The
+/// guardians get it only if the teacher chooses them. A younger child gets it together with the guardians, always.
+///
+/// The school holds no age. A child under 13 has no login of the own, and that is the sign.
 enum GuardianRule {
 
+    /// - parameters:
+    ///   - hasLogin: Nil if this teacher may not see it. Then the page says so, and nobody is added in silence.
+    ///   - isChosen: The guardian is one of the receivers, alone or as one of "all in the course".
+    ///   - isAdded: The teacher has added this guardian behind the name of the pupil.
+    static func getsMessage(pupilHasLogin hasLogin: Bool?, isChosen: Bool, isAdded: Bool) -> Bool {
+        hasLogin == false || isChosen || isAdded
+    }
+
+    /// Whether the page asks for the guardians at all.
     static func includesGuardians(sender: AppEnvironment.App?, context: Context?) -> Bool {
         sender == .teacher && (context?.contextType == .course || context?.contextType == .group)
     }

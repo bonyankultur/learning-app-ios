@@ -384,13 +384,17 @@ final class ComposeMessageViewModel: ObservableObject {
         // An answer stays in its conversation. A forwarded message is a new one.
         let isAnswer = isAnswer
         let app = env.app
+        let draft = draftRecorder?.opened
         return FamilyReceiversViewModel(
             interactor: familyInteractor,
             recipients: selectedRecipients.eraseToAnyPublisher(),
             context: $selectedContext.map { $0?.context }.eraseToAnyPublisher(),
             isNeeded: { context in !isAnswer && GuardianRule.includesGuardians(sender: app, context: context) },
-            removedGuardianIDs: draftRecorder?.opened?.removedGuardianIDs ?? [:],
-            leftPupilIDs: Set(draftRecorder?.opened?.leftPupilIDs ?? []),
+            addedGuardianIDs: draft?.addedGuardianIDs ?? [:],
+            draftOfBefore: draft.flatMap { draft in
+                guard draft.addedGuardianIDs == nil else { return draft.receiversOfBefore }
+                return .init(recipients: draft.content.recipients, removedGuardianIDs: draft.removedGuardianIDs ?? [:])
+            },
             scheduler: scheduler
         )
     }
@@ -578,7 +582,6 @@ final class ComposeMessageViewModel: ObservableObject {
     func courseDidSelect(selectedContext: RecipientContext?, viewController: WeakViewController) {
         self.selectedContext = selectedContext
         selectedRecipients.value.removeAll()
-        families.receiverDidLeave(leaving: [])
 
         if let context = selectedContext?.context, autoTeacherSelect {
             selectedRecipients.send([.init(id: "\(context.canvasContextID)_teachers", name: String(localized: "Teachers", bundle: .core), avatarURL: nil)])
@@ -723,7 +726,6 @@ final class ComposeMessageViewModel: ObservableObject {
                 // The groups have a list of their own.
                 if recipient.groupID == nil { allRecipients.value.append(recipient) }
                 selectedRecipients.value.removeAll { $0 == recipient }
-                families.receiverDidLeave(leaving: selectedRecipients.value)
                 UIAccessibility.announce(String(localized: "Removed successfully", bundle: .core))
             }
             .store(in: &subscriptions)
@@ -973,15 +975,17 @@ final class ComposeMessageViewModel: ObservableObject {
         guard hasFixedReceivers || families.isReadyToSend || families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
         startSending()
         guard !hasFixedReceivers, families.hasGroups else { return sendWithKnownFiles() }
-        let unreachedIDs = Set(families.unreached.map(\.family.id))
+        let namedPupils = families.pupilsInWarnings
         families.readAgain { [weak self] in
             guard let self, isSending else { return }
             // The text stays, and the line under the receivers says why.
             if families.isReadyToSend {
-                // A pupil whom nobody can reach has come into the group. The teacher sees it, and the next press sends.
-                guard let text = families.unreachableText, Set(families.unreached.map(\.family.id)) != unreachedIDs else { return sendWithKnownFiles() }
+                // A pupil whom nobody can reach, or who can perhaps not read it, has come into the group. The teacher sees it, and the next
+                // press sends.
+                let texts = [families.unreachableText, families.unknownLoginText].compactMap { $0 }
+                guard !texts.isEmpty, families.pupilsInWarnings != namedPupils else { return sendWithKnownFiles() }
                 state = .data
-                return UIAccessibility.announce(text)
+                return UIAccessibility.announce(texts.joined(separator: " "))
             }
             guard families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
             state = .data
@@ -1461,7 +1465,8 @@ final class ComposeMessageViewModel: ObservableObject {
         text: String? = nil
     ) {
         let attempt = SendAttempt(parameters: messageParameters(), isAnswer: isAnswer, startedAt: Clock.now)
-        let text = text ?? FamilySender.textOfSuccess(conversationCount: attempt.conversationCount)
+        let targets = families.targetsToName.filter { Set($0.receiverIDs) == Set(attempt.parameters.recipientIDs) }
+        let text = text ?? FamilySender.textOfSuccess(targets, conversationCount: attempt.conversationCount)
         isClosingAfterFamilies = deliveries != nil
         state = .data
         draftRecorder?.remove()
@@ -1503,13 +1508,13 @@ final class ComposeMessageViewModel: ObservableObject {
     private var isNotSentYet: Bool { isSendFailed || isSending }
 
     private func didApplyChanges() -> Bool {
-        content != untouched || hasRemovedGuardian || !attachments.isEmpty || missingFileCount > 0 || isNotSentYet
+        content != untouched || hasAddedGuardian || !attachments.isEmpty || missingFileCount > 0 || isNotSentYet
     }
 
-    /// The app never takes a guardian away by itself, so this is always a choice of the teacher. It also counts if the opened draft has it
-    /// already: a draft without any change would be deleted. Without receivers it has no meaning.
-    private var hasRemovedGuardian: Bool {
-        !families.removedGuardianIDs.isEmpty && !selectedRecipients.value.isEmpty
+    /// The app never adds a guardian by itself, so this is always a choice of the teacher. It also counts if the opened draft has it already:
+    /// a draft without any change would be deleted. Without receivers it has no meaning.
+    private var hasAddedGuardian: Bool {
+        !families.addedGuardianIDs.isEmpty && !selectedRecipients.value.isEmpty
     }
 
     /// The person has only looked at a draft. It stays as it is, so there is nothing to ask.
@@ -1517,7 +1522,7 @@ final class ComposeMessageViewModel: ObservableObject {
         guard let opened = draftRecorder?.opened else { return false }
         return content == opened.content
             && sendIndividual == opened.isIndividual
-            && families.removedGuardianIDs == opened.removedGuardianIDs ?? [:]
+            && families.isAsOpened
             && (missingFileCount > 0 || attachments.map(\.shownName).sorted() == opened.attachments.map(\.name).sorted())
     }
 
@@ -1616,8 +1621,8 @@ final class ComposeMessageViewModel: ObservableObject {
             untouched: untouched,
             signature: insertedSignature,
             isIndividual: sendIndividual,
-            removedGuardianIDs: families.removedGuardianIDs,
-            leftPupilIDs: families.leftPupilIDs.sorted(),
+            addedGuardianIDs: families.addedGuardianIDs,
+            receiversOfBefore: families.draftOfBefore,
             attachments: files.attachments,
             attempts: openAttempts,
             deliveries: deliveries,
