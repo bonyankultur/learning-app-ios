@@ -463,6 +463,38 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.attempts.map(\.sendCount), [nil])
     }
 
+    func test_openedDraft_whenTheOtherQuestionOrListIsClosed_shouldThenSayThatItWasRefused() {
+        let cases: [(open: () -> Void, close: () -> Void)] = [
+            ({ self.testee.didTapSend.accept(WeakViewController()) }, { self.testee.isShowingSendAgainDialog = false }),
+            ({ self.testee.isShowingDeleteDialog = true }, { self.testee.isShowingDeleteDialog = false }),
+            ({ self.testee.openedList = .init(recipient: nil) }, { self.testee.openedList = nil }),
+            (
+                { self.testee.families.openedFamily = PupilFamily(pupil: self.testData.recipient, guardians: [], hasLogin: true) },
+                { self.testee.families.openedFamily = nil }
+            )
+        ]
+        for (index, step) in cases.enumerated() {
+            sendAndCloseThePage()
+            let firstInteractor = interactor
+            openWaitingDraft()
+            testee.pageDidAppear(WeakViewController())
+            // Something is there, and it is not clear if it is this message
+            interactor.outcomes = [.unclear]
+            step.open()
+            firstInteractor?.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+            waitUntil(5) { !testee.isWaitingForAnswer }
+            XCTAssertEqual(testee.isShowingErrorDialog, false, "\(index)")
+
+            // WHEN
+            step.close()
+            waitUntil(5) { testee.isShowingErrorDialog }
+            // THEN
+            XCTAssertEqual(testee.isShowingErrorDialog, true, "\(index)")
+            XCTAssertEqual(interactor.sendCount, 0, "\(index)")
+            store.removeUnsentWork(of: currentSession)
+        }
+    }
+
     /// The server has not answered yet.
     private func sendAndCloseThePage() {
         open(.init(fromType: .new), timeUntilSlow: 0)
