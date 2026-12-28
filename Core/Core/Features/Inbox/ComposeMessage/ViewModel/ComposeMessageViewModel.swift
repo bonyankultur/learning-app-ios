@@ -29,7 +29,12 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published public var isTakePhotoVisible: Bool = false
     @Published public var isAudioRecordVisible: Bool = false
     @Published public private(set) var state: ScreenState = .data {
-        didSet { if oldValue == .loading, state == .data { didStopInTalk?() } }
+        didSet {
+            guard oldValue == .loading, state == .data else { return }
+            didStopInTalk?()
+            // A refusal of an earlier send can have come in the meantime.
+            if isWaitingForAnswer { DispatchQueue.main.async { [weak self] in self?.lookForRefusal() } }
+        }
     }
 
     @Published public private(set) var isContextDisabled: Bool = false
@@ -314,6 +319,8 @@ final class ComposeMessageViewModel: ObservableObject {
     var didLeaveTalk: ((_ isSent: Bool) -> Void)?
     private let draftRecorder: MessageDraftRecorder?
     private var isSendFailed = false
+    /// The server has said no to an earlier send, while this page had the message open.
+    private var wasRefused = false
     /// How many files of an opened draft are not in the list yet.
     private var missingFileCount = 0
     private var lastDraftSaveAt = Clock.now
@@ -1424,6 +1431,8 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func askToWait(_ parameters: MessageParameters, isRest: Bool = false) {
         state = .data
+        // There is nothing to wait for any more.
+        if takeRefusal() { return didFailSendingMessage() }
         waitingMessage = (parameters, isRest)
         isShowingNoAnswerAlert = false
         scheduler.schedule { [weak self] in self?.isShowingNoAnswerAlert = true }
@@ -1464,6 +1473,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private func askToSendAgain(_ parameters: MessageParameters, isRest: Bool = false, isToFamilies: Bool = false) {
         if isSendAgainConfirmed { return isToFamilies ? sendToFamilies(parameters) : send(parameters, isRest: isRest) }
         state = .data
+        if takeRefusal() { return didFailSendingMessage() }
         // The old question ends here, or one press would send once for each question.
         sendAgainAnswer = sendAgainAlert
             .userConfirmation()
@@ -1502,6 +1512,8 @@ final class ComposeMessageViewModel: ObservableObject {
             if let id = parameters.conversationID { draftWatcher.forgetTaken(in: id, whoseMessagesAre: own, owner: sender) }
             attempt = draftWatcher.knowingOthers(attempt, owner: sender)
         }
+        // If the server says no to this one too, the page goes back to what is true now.
+        takeAttemptsOfRefusedDraft()
         let earlier = (attempts: openAttempts, sentContent: sentContent, lastSentAt: lastSentAt, isKnownMissing: isKnownMissing)
         lastSentAt = attempt.startedAt
         isKnownMissing = nil
@@ -1613,6 +1625,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func didFailSendingMessage() {
         state = .data
+        _ = takeRefusal()
         Logger.shared.error("ComposeMessageView message failure")
         errorAlert.message = isSenderOnScreen && !isSenderLoggedIn
             ? UnsentComment.notPossibleNow.localizedDescription
@@ -1733,20 +1746,33 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func lookForRefusal() {
-        // The draft must be another one than this page has saved, and the page must not have sent it again: on a full phone, that send is only
-        // here.
-        guard isWaitingForAnswer, !isSending, let draftRecorder, let saved = draftRecorder.saved, lastSentAt == saved.lastSentAt,
-              let draft = draftStore?.allDrafts(of: draftRecorder.session).first(where: { $0.id == saved.id }),
-              draft.lastSentAt != saved.lastSentAt
-        else { return }
-        // Without this, the next save of the page would bring the refused send back.
-        (openAttempts, sentContent, lastSentAt, isKnownMissing) = (draft.attempts, draft.sentContent, draft.lastSentAt, draft.isKnownMissing)
-        // An older send of the same message can still arrive.
-        guard draft.state == .notSent else { return }
-        isWaitingForAnswer = false
+        guard !isSending, takeRefusal() else { return }
         // Another question on the page has its own way to go on, and iOS shows only one.
         let hasQuestion = isShowingNoAnswerAlert || isShowingSendAgainDialog || isShowingCancelDialog
         if hasPage, !hasQuestion { didFailSendingMessage() }
+    }
+
+    /// Not while the page sends: the receivers of the press belong to the message that waits.
+    /// - returns: True if the page has said until now that the message waits.
+    private func takeRefusal() -> Bool {
+        guard isWaitingForAnswer else { return false }
+        takeAttemptsOfRefusedDraft()
+        // An older send of the same message, or a new one, can still arrive.
+        guard wasRefused, lastSentAt == nil || sentContent != content else { return false }
+        isWaitingForAnswer = false
+        return true
+    }
+
+    /// Without this, the next save of the page would bring the refused send back.
+    private func takeAttemptsOfRefusedDraft() {
+        // The draft must be another one than this page has saved, and the page must not have sent it again: on a full phone, that send is only
+        // here.
+        guard isWaitingForAnswer, let draftRecorder, let saved = draftRecorder.saved, lastSentAt == saved.lastSentAt,
+              let draft = draftStore?.allDrafts(of: draftRecorder.session).first(where: { $0.id == saved.id }),
+              draft.lastSentAt != saved.lastSentAt
+        else { return }
+        (openAttempts, sentContent, lastSentAt, isKnownMissing) = (draft.attempts, draft.sentContent, draft.lastSentAt, draft.isKnownMissing)
+        wasRefused = true
     }
 
     private func saveDraft() throws {

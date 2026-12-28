@@ -397,6 +397,53 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.parameters?.body, "other text")
     }
 
+    func test_openedDraft_whenTheServerRefusesItDuringANewPress_shouldNotSayThatItWaits() {
+        sendAndCloseThePage()
+        let firstInteractor = interactor
+        openWaitingDraft()
+        testee.pageDidAppear(WeakViewController())
+        let outcomeAnswer = PassthroughSubject<[SendAttempt.Outcome], Error>()
+        interactor.outcomeAnswer = outcomeAnswer
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(testee.isSending, true)
+
+        // WHEN
+        firstInteractor?.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        waitUntil(5) { store.allDrafts(of: currentSession).map(\.state) == [.notSent] }
+        drainMainQueue()
+        outcomeAnswer.send([.notSent])
+        // THEN
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, false)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.isWaitingForAnswer, false)
+        XCTAssertEqual(testee.isReadOnly, false)
+        leaveTheApp()
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+        XCTAssertEqual(waitingDrafts.first?.attempts.count, 0)
+    }
+
+    func test_openedDraft_whenBothSendsAreRefused_shouldNotGoBackToTheFirst() throws {
+        sendAndCloseThePage()
+        openWaitingDraft()
+        testee.pageDidAppear(WeakViewController())
+        interactor.outcomes = [.notSent]
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, true)
+
+        // WHEN the watcher has written the first refusal, and the page has not heard it yet
+        var refused = try XCTUnwrap(waitingDrafts.first)
+        (refused.attempts, refused.sentContent, refused.lastSentAt) = ([], nil, nil)
+        try store.updateAttempts(of: refused, of: currentSession)
+        testee.sendAnywayButtonDidTap()
+        XCTAssertEqual(interactor.sendCount, 1)
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        // THEN
+        XCTAssertEqual(testee.isWaitingForAnswer, false)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+        XCTAssertEqual(waitingDrafts.first?.attempts.count, 0)
+    }
+
     func test_openedDraft_whenTheServerRefusesItDuringAQuestion_shouldShowNoSecondOne() {
         sendAndCloseThePage()
         let firstInteractor = interactor
@@ -2583,8 +2630,12 @@ private final class DraftInteractorMock: ComposeMessageInteractor {
         return createConversation(parameters: parameters)
     }
 
+    /// Set if the server needs a long time for its answer.
+    var outcomeAnswer: PassthroughSubject<[SendAttempt.Outcome], Error>?
+
     func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {
         lookCount += 1
+        if let outcomeAnswer { return outcomeAnswer.eraseToAnyPublisher() }
         return Just(outcomes).setFailureType(to: Error.self).eraseToAnyPublisher()
     }
 
