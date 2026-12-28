@@ -94,6 +94,23 @@ final class CoreWebViewCookieKeepAliveServiceTests: CoreTestCase {
         wait(for: [requestExpectation], timeout: 5)
     }
 
+    @MainActor
+    func test_start_whenAnotherPersonHasTheScreen_shouldRenewCookiesInTheirStore() {
+        let requestExpectation = expectation(description: "Session request made")
+        requestExpectation.expectedFulfillmentCount = 2
+        requestExpectation.assertForOverFulfill = true
+        api.mock(GetWebSessionRequest(to: nil), dataHandler: { _ in
+            requestExpectation.fulfill()
+            return (nil, nil, nil)
+        })
+
+        testee.start(env: environment)
+        WebStore.close()
+        testee.start(env: environment)
+
+        wait(for: [requestExpectation], timeout: 5)
+    }
+
     // MARK: - stop
 
     @MainActor

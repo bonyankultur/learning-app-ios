@@ -250,6 +250,7 @@ public struct LoginSession: Codable, Hashable {
         guard !removed.isEmpty else { return }
         removed.forEach { remove($0) }
         CourseSyncCleanupInteractor.deleteFolders(of: removed)
+        removed.forEach { WebStore.remove(of: $0) }
     }
 
     public static func clearAll(in keychain: Keychain = .app) {

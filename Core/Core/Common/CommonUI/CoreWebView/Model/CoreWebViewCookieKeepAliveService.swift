@@ -22,7 +22,7 @@ import WebKit
 
 final class CoreWebViewCookieKeepAliveService {
 
-    private let webView = CoreWebView()
+    private var webView = CoreWebView()
     private var subscriptions = Set<AnyCancellable>()
     private let manualRefreshSubject = PassthroughSubject<Void, Never>()
     private let networkService: NetworkAvailabilityService
@@ -34,7 +34,9 @@ final class CoreWebViewCookieKeepAliveService {
 
     @MainActor
     func start(env: AppEnvironment) {
-        guard env.api.loginSession?.accessToken != nil, subscriptions.isEmpty else { return }
+        guard env.api.loginSession?.accessToken != nil, subscriptions.isEmpty || !isInCurrentStore else { return }
+        subscriptions.removeAll()
+        useCurrentStore()
 
         crossCookieInjectionPublisher()
             .sink()
@@ -42,7 +44,12 @@ final class CoreWebViewCookieKeepAliveService {
 
         Publishers.MergeMany([timerPublisher(), networkOnlinePublisher(), manualRefreshSubject.eraseToAnyPublisher()])
             .prepend(()) // Renew immediately on start without waiting for the first timer tick or network change
-            .flatMap { [webView] in Self.renewCookies(api: env.api, webView: webView) }
+            .flatMap { [weak self] _ -> AnyPublisher<Void, Never> in
+                // The login of the nightly download of another account does not belong into the store of this person.
+                guard let self, !env.isBusyForAnotherAccount else { return Publishers.typedJust() }
+                useCurrentStore()
+                return Self.renewCookies(api: env.api, webView: webView)
+            }
             .sink()
             .store(in: &subscriptions)
     }
@@ -58,10 +65,18 @@ final class CoreWebViewCookieKeepAliveService {
 
     @MainActor
     func deleteAllCookies() -> AnyPublisher<Void, Never> {
-        webView.configuration.websiteDataStore.httpCookieStore.deleteAllCookies()
+        useCurrentStore()
+        return webView.configuration.websiteDataStore.httpCookieStore.deleteAllCookies()
     }
 
     // MARK: - Private
+
+    /// Each person has a store of their own, and a web view cannot change to another one.
+    private var isInCurrentStore: Bool { webView.configuration.websiteDataStore === WebStore.current }
+
+    private func useCurrentStore() {
+        if !isInCurrentStore { webView = CoreWebView() }
+    }
 
     private func crossCookieInjectionPublisher() -> AnyPublisher<Void, Never> {
         CoreWebViewCrossCookieInjection()

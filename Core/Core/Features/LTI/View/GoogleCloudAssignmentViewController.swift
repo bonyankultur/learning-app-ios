@@ -27,6 +27,7 @@ class GoogleCloudAssignmentViewController: UIViewController {
     init(url: URL) {
         self.url = url
         let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = WebStore.current
         webView = WKWebView(frame: .zero, configuration: configuration)
         // Pretend to be desktop Safari so that we always get the full document editor
         webView.customUserAgent = UserAgent.desktopSafari.description

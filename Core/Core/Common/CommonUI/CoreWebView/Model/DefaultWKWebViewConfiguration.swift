@@ -22,6 +22,7 @@ public extension WKWebViewConfiguration {
 
     static var defaultConfiguration: WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = WebStore.current
         configuration.applyDefaultSettings()
         return configuration
     }
