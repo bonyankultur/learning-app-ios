@@ -40,6 +40,11 @@ class CheckLogin(unittest.TestCase):
         for value in ("", "some text", "http://example.com/source", 1):
             self.stops("'source' must be an https address", {"source": value})
 
+    def test_takes_an_address_of_the_source_with_a_place_for_the_version(self):
+        self.assertNotIn("WARNING", self.check({"source": "https://example.com/source/tree/v{version}"}))
+        for word in ("{Version}", "{verson}", "{version"):
+            self.stops("'source' can hold only {version}", {"source": f"https://example.com/source/tree/v{word}"})
+
     def test_stops_at_a_wrong_word(self):
         self.stops("'pupil' in 'login' is not known", {"pupil": False})
         self.stops("'callhome' in 'login' is not known", {"callhome": False})

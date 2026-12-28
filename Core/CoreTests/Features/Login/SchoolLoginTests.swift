@@ -65,6 +65,21 @@ final class SchoolLoginTests: CoreTestCase {
         XCTAssertEqual(SchoolLogin.current?.sourceURL, nil)
     }
 
+    func test_sourceURL_withAPlaceForTheVersion_shouldLeadToThisVersion() throws {
+        let address = "https://example.com/source/tree/v{version}"
+        XCTAssertEqual(SchoolLogin.sourceURL(address, version: "4.2"), URL(string: "https://example.com/source/tree/v4.2"))
+        XCTAssertEqual(SchoolLogin.sourceURL("https://example.com/source", version: "4.2"), URL(string: "https://example.com/source"))
+        // Nobody knows which code it is then
+        XCTAssertEqual(SchoolLogin.sourceURL(address, version: nil), nil)
+        XCTAssertEqual(SchoolLogin.sourceURL("https://example.com/source", version: nil), URL(string: "https://example.com/source"))
+
+        // WHEN the school has such an address
+        useSchool(["source": address])
+        // THEN
+        let version = try XCTUnwrap(SchoolLogin.appVersion)
+        XCTAssertEqual(SchoolLogin.current?.sourceURL, URL(string: "https://example.com/source/tree/v\(version)"))
+    }
+
     func test_offers_whenOnlyTeachersHaveALogin_shouldHaveCallHomeOnlyIfTheSettingsSayIt() {
         // WHEN
         useSchool(["pupils": false])
