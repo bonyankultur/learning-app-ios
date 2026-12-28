@@ -40,8 +40,12 @@ struct MessageDraftStore {
 
     /// The newest one first.
     func drafts(of session: LoginSession) -> [MessageDraft] {
+        allDrafts(of: session).filter { !Self.openIDs.contains($0.id) }
+    }
+
+    /// Also those that a page has open, as they were at their last save.
+    func allDrafts(of session: LoginSession) -> [MessageDraft] {
         folders(in: folder(of: session))
-            .filter { !Self.openIDs.contains($0.lastPathComponent) }
             .compactMap { read(MessageDraft.self, in: $0) }
             .filter { $0.owner.belongs(to: session) }
             .sorted { $0.changedAt > $1.changedAt }
@@ -98,6 +102,15 @@ struct MessageDraftStore {
         for copy in folders(in: folder) where !used.contains(copy.lastPathComponent) {
             try? FileManager.default.removeItem(at: copy)
         }
+        changed()
+    }
+
+    /// Only for what the app has learned about the attempts. The page that has the draft open can have files that are not in its text yet, so
+    /// this takes no copy away.
+    func updateAttempts(of draft: MessageDraft, of session: LoginSession) throws {
+        let folder = folder(of: draft.id, of: session)
+        guard hasText(folder) else { return }
+        try JSONEncoder().encode(draft).write(to: folder.appendingPathComponent(Self.textName), options: .atomic)
         changed()
     }
 

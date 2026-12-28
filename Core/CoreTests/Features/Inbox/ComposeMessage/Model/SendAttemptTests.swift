@@ -158,13 +158,22 @@ final class SendAttemptTests: XCTestCase {
         XCTAssertEqual(testees.map { search($0, in: all).messageIDs }, [["1"], ["2"], ["3"]])
     }
 
+    func test_search_whenOnlyAMuchLaterOneHasArrived_shouldNotTakeItForTheFirst() {
+        var first = makeAttempt(isAnswer: true)
+        var second = makeAttempt(isAnswer: true, at: 720)
+        (first, second) = (counted(first, second), counted(second, first))
+
+        XCTAssertEqual(search(first, in: [("2", 721)]).outcome, .unclear)
+        XCTAssertEqual(search(second, in: [("2", 721)]).outcome, .unclear)
+        XCTAssertEqual(search(first, in: [("1", 1), ("2", 721)]).messageIDs, ["1"])
+    }
+
     func test_countTwins_shouldLeaveOutOthers() {
         var testee = makeAttempt(isAnswer: true)
 
         testee.countTwins(among: [
             makeAttempt(body: "other text", isAnswer: true),
             makeAttempt(recipientIDs: ["2"], isAnswer: true),
-            makeAttempt(isAnswer: true, at: 601),
             makeAttempt()
         ])
 
@@ -329,6 +338,12 @@ final class SendAttemptTests: XCTestCase {
             isAnswer: isAnswer,
             startedAt: testData.start.addingTimeInterval(seconds)
         )
+    }
+
+    private func counted(_ attempt: SendAttempt, _ other: SendAttempt) -> SendAttempt {
+        var attempt = attempt
+        attempt.countTwins(among: [other])
+        return attempt
     }
 
     /// - parameters:

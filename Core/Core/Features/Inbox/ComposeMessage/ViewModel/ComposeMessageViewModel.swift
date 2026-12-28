@@ -1754,7 +1754,8 @@ final class ComposeMessageViewModel: ObservableObject {
             addedGuardianIDs: families.addedGuardianIDs,
             receiversOfBefore: families.draftOfBefore,
             attachments: files.attachments,
-            attempts: openAttempts,
+            // The app can have learned of other messages while the page was open.
+            attempts: sender.map { owner in openAttempts.map { draftWatcher.knowingOthers($0, owner: owner) } } ?? openAttempts,
             deliveries: deliveries,
             lastSentAt: lastSentAt,
             sentContent: sentContent,

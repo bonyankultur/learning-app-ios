@@ -102,10 +102,10 @@ public final class MessageDraftWatcher {
     func didArrive(_ messageIDs: [String], of attempt: SendAttempt, owner: LoginSession) {
         guard attempt.isAnswer, let conversationID = attempt.parameters.conversationID else { return }
         messageIDs.forEach { arrived[key(conversationID, owner), default: [:]][$0] = attempt.startedAt }
-        for draft in store.drafts(of: owner) where draft.conversationID == conversationID {
+        for draft in store.allDrafts(of: owner) where draft.conversationID == conversationID {
             var new = draft
             new.attempts = draft.attempts.map { knowingOthers($0, owner: owner) }
-            if new.attempts != draft.attempts { try? store.save(new, of: owner) }
+            if new.attempts != draft.attempts { try? store.updateAttempts(of: new, of: owner) }
         }
     }
 
@@ -119,12 +119,11 @@ public final class MessageDraftWatcher {
     }
 
     /// - parameters:
-    ///   - draftID: The draft of these attempts. All others that wait can have an equal one.
+    ///   - draftID: The draft of these attempts. All others can have an equal one, also if a page has them open, or if the server did not have
+    ///     them at the last question.
     func question(about attempts: [SendAttempt], of draftID: String?, owner: LoginSession) -> [SendAttempt] {
         guard attempts.contains(where: \.isAnswer) else { return attempts }
-        let others = store.drafts(of: owner)
-            .filter { $0.id != draftID && $0.isAsSent && $0.isKnownMissing != true }
-            .compactMap(\.attempts.last)
+        let others = store.allDrafts(of: owner).filter { $0.id != draftID }.flatMap(\.attempts)
         return attempts.map { attempt in
             var attempt = knowingOthers(attempt, owner: owner)
             attempt.countTwins(among: others)

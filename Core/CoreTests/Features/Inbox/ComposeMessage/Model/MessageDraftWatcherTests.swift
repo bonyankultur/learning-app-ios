@@ -267,7 +267,7 @@ final class MessageDraftWatcherTests: CoreTestCase {
     func test_question_shouldCountTheEqualAnswersThatWait() throws {
         try store.save(makeAnswer(id: "1", secondsAgo: 20), of: currentSession)
         try store.save(makeAnswer(id: "3", secondsAgo: 5), of: currentSession)
-        // The server has said that this one is not there
+        // The server did not have this one at the last question, and it can still come
         var missing = makeAnswer(id: "4", secondsAgo: 15)
         missing.isKnownMissing = true
         try store.save(missing, of: currentSession)
@@ -276,8 +276,33 @@ final class MessageDraftWatcherTests: CoreTestCase {
 
         let question = testee.question(about: draft.attempts, of: "2", owner: currentSession)
 
-        XCTAssertEqual(question.map(\.twinsBefore), [1])
+        XCTAssertEqual(question.map(\.twinsBefore), [2])
         XCTAssertEqual(question.map(\.twinsAfter), [1])
+    }
+
+    func test_question_whenAnEqualAnswerIsOpenOnAPage_shouldCountItToo() throws {
+        try store.save(makeAnswer(id: "1", secondsAgo: 20), of: currentSession)
+        let draft = makeAnswer(id: "2", secondsAgo: 10)
+        try store.save(draft, of: currentSession)
+        store.setOpen(true, "1")
+        defer { store.setOpen(false, "1") }
+
+        XCTAssertEqual(testee.question(about: draft.attempts, of: "2", owner: currentSession).map(\.twinsBefore), [1])
+    }
+
+    func test_didArrive_whenADraftIsOpenOnAPage_shouldTellItAndKeepItsFiles() throws {
+        try store.save(makeAnswer(id: "1", secondsAgo: 20), of: currentSession)
+        store.setOpen(true, "1")
+        defer { store.setOpen(false, "1") }
+        // The page has added it, and its next save comes later
+        let file = root.appendingPathComponent("some name.txt")
+        try Data("some data".utf8).write(to: file)
+        let copy = try store.addCopy(of: file, to: "1", of: currentSession)
+
+        testee.didArrive(["8"], of: makeAnswer(id: "2", secondsAgo: 10).attempts[0], owner: currentSession)
+
+        XCTAssertEqual(store.allDrafts(of: currentSession).first?.attempts.first?.otherMessageIDs, ["8"])
+        XCTAssertEqual(FileManager.default.fileExists(atPath: store.url(ofCopy: copy, in: "1", of: currentSession).path), true)
     }
 
     // MARK: - Private helpers

@@ -31,7 +31,7 @@ struct SendAttempt: Codable, Equatable {
     /// Own messages in the conversation that are another one for sure. A short answer like "Yes" can stand there more than once. Nil in a draft
     /// of an earlier version.
     var otherMessageIDs: Set<String>?
-    /// Only in a question, and never saved: how many equal answers went out shortly before and after this one, also without a clear answer.
+    /// Only in a question, and never saved: how many equal answers of the other drafts went out before and after this one.
     private(set) var twinsBefore: Int?
     private(set) var twinsAfter: Int?
 
@@ -55,13 +55,10 @@ struct SendAttempt: Codable, Equatable {
     }
 
     /// - parameters:
-    ///   - others: The last attempts of the other messages that wait.
+    ///   - others: The attempts of all other drafts, of any age: a much later message fits an old attempt too. One too many only makes the app
+    ///     less sure.
     mutating func countTwins(among others: [SendAttempt]) {
-        let twins = others.filter { other in
-            isAnswer && isSame(as: other.parameters, isAnswer: other.isAnswer)
-                // After that time neither of them can be taken for the other.
-                && abs(other.startedAt.timeIntervalSince(startedAt)) < MessageDraft.waitingTime
-        }
+        let twins = others.filter { isAnswer && isSame(as: $0.parameters, isAnswer: $0.isAnswer) }
         let count = { (twins: [SendAttempt]) in twins.map { $0.sendCount ?? 1 }.reduce(0, +) }
         twinsBefore = count(twins.filter { $0.startedAt <= startedAt })
         twinsAfter = count(twins.filter { $0.startedAt > startedAt })
