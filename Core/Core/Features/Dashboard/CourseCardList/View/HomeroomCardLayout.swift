@@ -16,7 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import CoreGraphics
+import SwiftUI
 
 /// The sizes in the card of a class.
 struct HomeroomCardLayout: Equatable {
@@ -25,8 +25,9 @@ struct HomeroomCardLayout: Equatable {
     /// The window has room for cards beside each other. Then the pictures are larger, and all cards of a row are equally high.
     let isWide: Bool
 
-    /// The names of the courses in the largest letters have no room under small pictures. So the courses are rows, one under the other.
-    func hasCourseRows(isTextVeryLarge: Bool) -> Bool { isWide && isTextVeryLarge }
+    /// The names of the courses in the letters for accessibility have no room under small pictures, on a phone and on an iPad. So the courses
+    /// are rows then, one under the other.
+    static func hasCourseRows(at textSize: DynamicTypeSize) -> Bool { textSize.isAccessibilitySize }
     static let pictureInRow = CGSize(width: 56, height: 29)
 
     /// Wide: as high as the drawn pictures of the classes (1200 x 514) need it, so that nothing of them is cut off.
