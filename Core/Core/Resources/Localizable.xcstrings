@@ -3179,6 +3179,16 @@
         }
       }
     },
+    "%@ (new)" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (ny)"
+          }
+        }
+      }
+    },
     "%@ + %lld guardians" : {
       "localizations" : {
         "sv" : {
@@ -7713,6 +7723,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@，已標記為未完成"
+          }
+        }
+      }
+    },
+    "%@, new" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, ny"
           }
         }
       }
@@ -431695,6 +431715,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yo 通知"
+          }
+        }
+      }
+    },
+    "you" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dig"
           }
         }
       }
