@@ -30,7 +30,7 @@ PARTS = {"Student": "", "Core": "Frameworks/Core.framework/", "Teacher": "Framew
 # All that SchoolLogin.swift reads. The app takes another word, or another kind of value, as if the word were missing. It would then show what
 # the school wants to switch off. So a slip of the pen must stop the signing.
 YES_OR_NO = {"push", "pushTest", "pupils", "callHome"}
-LOGIN = {"host", "clientID", "clientSecret", "color", "privacy", "support"} | YES_OR_NO
+LOGIN = {"host", "clientID", "clientSecret", "color", "privacy", "support", "source"} | YES_OR_NO
 # All that this script reads outside "login".
 OUTSIDE = {"name", "version", "build", "login", "crash_reports", "environment"}
 
@@ -45,12 +45,18 @@ def check_login(school):
     support = login.get("support")
     if support is not None and not (isinstance(support, str) and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s.]+", support)):
         wrong.append("'support' must be a mail address")
+    source = login.get("source")
+    if source is not None and not (isinstance(source, str) and re.fullmatch(r"https://[^\s/]+\.[^\s]+", source)):
+        wrong.append("'source' must be an https address")
     if wrong:
         sys.exit("school.json: " + "; ".join(wrong))
     if login:
         pupils = login.get("pupils", True)
         words = {True: "yes", False: "no"}
         print(f"pupils: {words[pupils]}, call home: {words[login.get('callHome', pupils)]}, support: {'set' if support else 'none'}")
+        if not source:
+            # The licence asks for it as soon as somebody else gets the app.
+            print("WARNING: no 'source'. Do not give this version to other people: the app does not say where its source code is")
 
 
 def use_our_words(app):

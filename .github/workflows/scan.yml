@@ -71,6 +71,9 @@ jobs:
       - name: Our Swedish words
         run: python3 scripts/check-words.py
 
+      - name: Each part of the app with its licence
+        run: python3 scripts/licences.py
+
       - name: No web view with the store that all people share
         run: python3 scripts/check-web-stores.py
 

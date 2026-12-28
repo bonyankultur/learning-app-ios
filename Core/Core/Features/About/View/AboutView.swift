@@ -21,6 +21,8 @@ import SwiftUI
 public struct AboutView: View {
     @StateObject private var viewModel = AboutViewModel()
     @Environment(\.displayScale) private var scale: CGFloat
+    @Environment(\.viewController) private var controller
+    @Environment(\.appEnvironment) private var env
 
     public var body: some View {
         ScrollView {
@@ -44,6 +46,7 @@ public struct AboutView: View {
                     .accessibilityLabel(entry.a11yLabel)
                     Color.borderMedium.frame(height: 1 / scale)
                 }
+                licencesRow
                 Image("instructure", bundle: .core)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -55,6 +58,28 @@ public struct AboutView: View {
         .accessibilityIdentifier("AboutView")
         .background(Color.backgroundLightest)
         .navigationTitle(viewModel.title, style: .modal)
+    }
+
+    private var licencesRow: some View {
+        VStack(spacing: 0) {
+            Button {
+                env.router.show(CoreHostingController(LicencesScreen()), from: controller)
+            } label: {
+                HStack {
+                    Text("Licences", bundle: .core)
+                        .foregroundColor(.textDarkest)
+                        .font(.semibold16, lineHeight: .fit)
+                    Spacer()
+                    AUI.DisclosureIndicator()
+                }
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 68)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .identifier("AboutView.licences")
+            Color.borderMedium.frame(height: 1 / scale)
+        }
     }
 }
 

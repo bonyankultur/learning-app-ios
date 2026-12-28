@@ -12,7 +12,7 @@ spec = importlib.util.spec_from_file_location("dress_app", f"{HERE}/dress-app.py
 dress_app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dress_app)
 
-LOGIN = {"host": "school.example.com", "clientID": "some id", "clientSecret": "some value"}
+LOGIN = {"host": "school.example.com", "clientID": "some id", "clientSecret": "some value", "source": "https://example.com/source"}
 
 
 class CheckLogin(unittest.TestCase):
@@ -34,6 +34,11 @@ class CheckLogin(unittest.TestCase):
         self.assertEqual(self.check({"pupils": False}), "pupils: no, call home: no, support: none")
         self.assertEqual(self.check({"pupils": False, "callHome": True, "support": "support@example.com"}),
                          "pupils: no, call home: yes, support: set")
+
+    def test_warns_without_the_address_of_the_source(self):
+        self.assertIn("WARNING: no 'source'", self.check({"source": None}))
+        for value in ("", "some text", "http://example.com/source", 1):
+            self.stops("'source' must be an https address", {"source": value})
 
     def test_stops_at_a_wrong_word(self):
         self.stops("'pupil' in 'login' is not known", {"pupil": False})

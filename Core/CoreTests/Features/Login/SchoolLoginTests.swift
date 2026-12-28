@@ -57,6 +57,14 @@ final class SchoolLoginTests: CoreTestCase {
         XCTAssertEqual(SchoolLogin.current?.supportAddress, nil)
     }
 
+    func test_sourceURL() {
+        useSchool(["source": "https://example.com/source"])
+        XCTAssertEqual(SchoolLogin.current?.sourceURL, URL(string: "https://example.com/source"))
+
+        useSchool([:])
+        XCTAssertEqual(SchoolLogin.current?.sourceURL, nil)
+    }
+
     func test_offers_whenOnlyTeachersHaveALogin_shouldHaveCallHomeOnlyIfTheSettingsSayIt() {
         // WHEN
         useSchool(["pupils": false])
