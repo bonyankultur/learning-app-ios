@@ -189,7 +189,7 @@ class TodoListViewModel: ObservableObject {
         guard let calendar = tabController?.selectedViewController else { return }
         // An answer in a discussion can stand there. The question comes over it, so that the person sees what it is about.
         UnsentPages.askBeforeLeaving(calendar) { [weak calendar] in
-            let splitController = calendar as? UISplitViewController
+            let splitController = calendar?.columnsOfTab
             splitController?.resetToRoot()
             let plannerController = splitController?.masterTopViewController as? PlannerViewController
             plannerController?.onAppearOnce {

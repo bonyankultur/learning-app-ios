@@ -26,7 +26,7 @@ extension UIViewController {
     /// If a view controller hosts a SwiftUI view then the name of the view will be returned.
     public var loggableName: String {
         let splitViewContent: UIViewController = {
-            if let split = self as? UISplitViewController {
+            if let split = columnsOfTab {
                 return split.viewControllers.first ?? split
             } else {
                 return self

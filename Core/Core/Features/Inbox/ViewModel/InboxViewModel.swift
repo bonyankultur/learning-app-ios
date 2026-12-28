@@ -43,6 +43,8 @@ public class InboxViewModel: ObservableObject {
     @available(iOS, deprecated: 26)
     @Published public var isShowingCourseSelector = false
     @Published public var isShowMenuButton: Bool = true
+    /// On an iPad, the buttons of the page can stand beside the tabs. The page has no bar then.
+    @Published var hasButtonsInTopRow = false
     @Published public var selectedMessageId: String?
     public let snackBarViewModel = SnackBarViewModel()
     public let scopes = InboxMessageScope.allCases

@@ -136,6 +136,9 @@ extension UIViewController {
             return presented.topMostViewController()
         } else if let tabBarSelected = (self as? UITabBarController)?.selectedViewController {
             return tabBarSelected.topMostViewController()
+        } else if let columns = (self as? TabWithColumns)?.columns {
+            // A new page belongs into a column, and not over both.
+            return columns.topMostViewController()
         } else if let navVisible = (self as? UINavigationController)?.visibleViewController {
             return navVisible.topMostViewController()
         } else {

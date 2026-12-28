@@ -82,8 +82,7 @@ public class PlannerViewController: VisibilityObservedViewController {
         todayButton.accessibilityLabel = String(localized: "Go to today", bundle: .core)
         updateTodayButton()
 
-        navigationItem.leftBarButtonItem = profileButton
-        navigationItem.rightBarButtonItems = [addButton, todayButton]
+        putButtons(in: nil)
 
         addChild(calendar)
         view.addSubview(calendar.view)
@@ -306,6 +305,17 @@ public class PlannerViewController: VisibilityObservedViewController {
 
         // update Today button if needed alongside list update
         updateTodayButton()
+    }
+}
+
+extension PlannerViewController: PageWithTopRow {
+
+    public func putButtons(in topRow: UINavigationItem?) {
+        navigationItem.leftBarButtonItem = nil
+        navigationItem.rightBarButtonItems = nil
+        let item = topRow ?? navigationItem
+        item.leftBarButtonItem = profileButton
+        item.rightBarButtonItems = [addButton, todayButton]
     }
 }
 

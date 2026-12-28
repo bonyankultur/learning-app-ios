@@ -24,11 +24,8 @@ extension UITabBarController {
     public func resetViewControllerIfSelected(_ viewController: UIViewController) {
         guard selectedViewController == viewController else { return }
         viewController.dismiss(animated: false, completion: nil)
-        if let navigationController = viewController as? UINavigationController {
-            navigationController.dismiss(animated: false, completion: nil)
-            navigationController.popToRootViewController(animated: true)
-        } else if let splitViewController = viewController as? UISplitViewController,
-                  let masterNav = splitViewController.masterNavigationController {
+        if let splitViewController = viewController.columnsOfTab,
+           let masterNav = splitViewController.masterNavigationController {
             masterNav.dismiss(animated: false, completion: nil)
             if (splitViewController.displayMode == .oneBesideSecondary) {
                 masterNav.popToRootViewController(animated: true)
@@ -38,6 +35,9 @@ extension UITabBarController {
                 masterNav.popToRootViewController(animated: false)
                 splitViewController.preferredDisplayMode = .oneBesideSecondary
             }
+        } else if let navigationController = viewController as? UINavigationController {
+            navigationController.dismiss(animated: false, completion: nil)
+            navigationController.popToRootViewController(animated: true)
         }
     }
 

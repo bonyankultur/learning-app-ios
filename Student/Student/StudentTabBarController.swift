@@ -169,13 +169,14 @@ class StudentTabBarController: CoreTabBarController, SnackBarProvider {
             CoreNavigationController(rootViewController: EmptyViewController())
         ]
         split.view.tintColor = Brand.shared.primary
-        split.tabBarItem.title = String(localized: "Calendar", bundle: .student, comment: "Tab title, max character count is 14")
-        split.tabBarItem.image = .calendarTab
-        split.tabBarItem.selectedImage = .calendarTabActive
-        split.tabBarItem.accessibilityIdentifier = "TabBar.calendarTab"
-        split.tabBarItem.makeUnavailableInOfflineMode()
-        split.embedOfflineBanner()
-        return split
+        let tab = TabWithColumns.make(with: split)
+        tab.tabBarItem.title = String(localized: "Calendar", bundle: .student, comment: "Tab title, max character count is 14")
+        tab.tabBarItem.image = .calendarTab
+        tab.tabBarItem.selectedImage = .calendarTabActive
+        tab.tabBarItem.accessibilityIdentifier = "TabBar.calendarTab"
+        tab.tabBarItem.makeUnavailableInOfflineMode()
+        tab.embedOfflineBanner()
+        return tab
     }
 
     func todoTab() -> UIViewController {
@@ -224,15 +225,16 @@ class StudentTabBarController: CoreTabBarController, SnackBarProvider {
         empty.navigationBar.useGlobalNavStyle()
 
         inboxSplit.viewControllers = [inboxController, empty]
+        let tab = TabWithColumns.make(with: inboxSplit)
         let title = String(localized: "Inbox", bundle: .student, comment: "Tab title, max character count is 14")
-        inboxSplit.tabBarItem = UITabBarItem(title: title, image: .inboxTab, selectedImage: .inboxTabActive)
-        inboxSplit.tabBarItem.accessibilityIdentifier = "TabBar.inboxTab"
-        inboxSplit.tabBarItem.makeUnavailableInOfflineMode()
+        tab.tabBarItem = UITabBarItem(title: title, image: .inboxTab, selectedImage: .inboxTabActive)
+        tab.tabBarItem.accessibilityIdentifier = "TabBar.inboxTab"
+        tab.tabBarItem.makeUnavailableInOfflineMode()
         inboxSplit.extendedLayoutIncludesOpaqueBars = true
-        inboxSplit.embedOfflineBanner()
-        TabBarBadgeCounts.messageItem = inboxSplit.tabBarItem
+        tab.embedOfflineBanner()
+        TabBarBadgeCounts.messageItem = tab.tabBarItem
 
-        return inboxSplit
+        return tab
     }
 
     private func reportScreenView(for tabIndex: Int, viewController: UIViewController) {

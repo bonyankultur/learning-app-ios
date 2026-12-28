@@ -34,7 +34,7 @@ public enum InboxAssembly {
             env: env
         )
 
-        let inboxVC = CoreHostingController(InboxView(model: viewModel))
+        let inboxVC = InboxViewController(model: viewModel)
         // TODO: Remove the condition once horizon-specific logic is no longer needed.
         if AppEnvironment.shared.app != .horizon {
             inboxVC.navigationItem.titleView = Core.Brand.shared.headerImageView()
