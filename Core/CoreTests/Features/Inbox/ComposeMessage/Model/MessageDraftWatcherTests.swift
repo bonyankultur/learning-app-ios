@@ -255,7 +255,7 @@ final class MessageDraftWatcherTests: CoreTestCase {
 
         testee.didArrive(["8"], of: first.attempts[0], owner: currentSession)
 
-        let others = store.drafts(of: currentSession).reduce(into: [:]) { $0[$1.id] = $1.attempts.first?.otherMessageIDs }
+        let others: [String: Set<String>] = store.drafts(of: currentSession).reduce(into: [:]) { $0[$1.id] = $1.attempts.first?.otherMessageIDs }
         XCTAssertEqual(others, ["2": ["8"]])
         // Also an attempt that is not on the phone yet
         let next = makeAnswer(id: "4", secondsAgo: 0).attempts[0]

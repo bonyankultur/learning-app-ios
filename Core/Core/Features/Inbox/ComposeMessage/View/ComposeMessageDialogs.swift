@@ -46,13 +46,13 @@ struct ComposeMessagePickers: ViewModifier {
             }
     }
 
-    private var photoLibrary: some View {
+    var photoLibrary: some View {
         AttachmentPickerAssembly.makeImagePicker(onSelect: model.addFile)
             .losesNothingWhenClosed()
     }
 
     /// Without the mark of the other sheets: a picture that the person has not used yet is lost.
-    private var camera: some View {
+    var camera: some View {
         AttachmentPickerAssembly.makeImageRecorder(onSelect: model.addFile)
             .ignoresSafeArea()
     }
