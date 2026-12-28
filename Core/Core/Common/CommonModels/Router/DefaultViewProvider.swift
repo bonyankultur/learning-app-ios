@@ -60,7 +60,7 @@ extension UIViewController {
             return
         }
 
-        let show = { (page: UIViewController) in
+        showBesideUnlessWritten { page in
             AppEnvironment.shared.router.route(
                 to: defaultRoute.url,
                 userInfo: defaultRoute.userInfo,
@@ -68,17 +68,29 @@ extension UIViewController {
                 options: .detail
             )
         }
-        guard let detail = splitViewController.detailNavigationController, UnsentPages.hasDiscussion(in: detail) else { return show(self) }
+    }
 
-        // A person who goes back in the left column has not asked for another page beside it. So an answer that is written there stays, and there
-        // is no question. That one comes when they open another page, or leave the class.
-        UnsentPages.addDiscussions(to: .nothing, in: [detail]) { [weak self, weak detail] loss in
-            // The person can be on another page by now.
-            guard loss == .nothing, let self, navigationController?.topViewController === self,
-                  let split = self.splitViewController, !split.isCollapsed, split.detailNavigationController === detail
+    /// For a page that the app opens beside this one by itself, for example the first entry of a list. The person has not asked for it. So an
+    /// answer that is written there stays, and there is no question. That one comes when they open another page, or leave the class.
+    /// - parameters:
+    ///   - show: Called at once if there is no discussion, and soon after if nothing is written in it.
+    func showBesideUnlessWritten(_ show: @escaping (UIViewController) -> Void) {
+        guard let detail = splitViewController?.detailNavigationController, UnsentPages.hasDiscussion(in: detail) else { return show(self) }
+
+        let old = detail.topViewController
+        UnsentPages.addDiscussions(to: .nothing, in: [detail]) { [weak self, weak detail, weak old] loss in
+            // The person can have opened another page by now, on either side, or have made the window narrow.
+            guard loss == .nothing, let self, isOnTop, let split = splitViewController, !split.isCollapsed,
+                  let detail, split.detailNavigationController === detail, let old, detail.topViewController === old
             else { return }
             show(self)
         }
+    }
+
+    private var isOnTop: Bool {
+        var page: UIViewController = self
+        while let parent = page.parent, !(parent is UINavigationController) { page = parent }
+        return page.navigationController?.topViewController === page
     }
 
     private func isAddedToSplitViewController() -> Bool {

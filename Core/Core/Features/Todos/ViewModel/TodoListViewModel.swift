@@ -186,11 +186,15 @@ class TodoListViewModel: ObservableObject {
     func didTapDayHeader(_ group: TodoGroupViewModel, viewController: WeakViewController) {
         let tabController = viewController.value.tabBarController
         tabController?.selectedIndex = 1 // Switch to Calendar tab
-        let splitController = tabController?.selectedViewController as? UISplitViewController
-        splitController?.resetToRoot()
-        let plannerController = splitController?.masterTopViewController as? PlannerViewController
-        plannerController?.onAppearOnce {
-            plannerController?.selectDate(group.date)
+        guard let calendar = tabController?.selectedViewController else { return }
+        // An answer in a discussion can stand there. The question comes over it, so that the person sees what it is about.
+        UnsentPages.askBeforeLeaving(calendar) { [weak calendar] in
+            let splitController = calendar as? UISplitViewController
+            splitController?.resetToRoot()
+            let plannerController = splitController?.masterTopViewController as? PlannerViewController
+            plannerController?.onAppearOnce {
+                plannerController?.selectDate(group.date)
+            }
         }
     }
 

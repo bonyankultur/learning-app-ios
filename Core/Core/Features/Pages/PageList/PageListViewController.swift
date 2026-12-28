@@ -136,11 +136,7 @@ public class PageListViewController: ScreenViewTrackableViewController, ColoredN
         if !selectedFirstPage, !isLoading, let url = frontPage.first?.htmlURL ?? pages.first?.htmlURL {
             selectedFirstPage = true
             if splitViewController?.isCollapsed == false, !isInSplitViewDetail {
-                env.router.route(
-                    to: url,
-                    from: self,
-                    options: .detail
-                )
+                showBesideUnlessWritten { [env] in env.router.route(to: url, from: $0, options: .detail) }
             }
         }
     }

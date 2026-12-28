@@ -64,6 +64,34 @@ class TodoListViewModelTests: CoreTestCase {
         XCTAssertFalse(interactor.lastIgnoreCoursesCache)
     }
 
+    // MARK: - Day in the calendar
+
+    func test_didTapDayHeader_whenAnAnswerIsWrittenInTheCalendar_shouldAskFirst() throws {
+        let discussion = DiscussionPageStub.make(env: environment)
+        discussion.webView.answer = true
+        let calendar = WideColumns()
+        let detail = UINavigationController(rootViewController: discussion.page)
+        calendar.viewControllers = [UINavigationController(rootViewController: UIViewController()), detail]
+        let todos = UIViewController()
+        let tabs = UITabBarController()
+        tabs.viewControllers = [todos, calendar]
+
+        testee.didTapDayHeader(TodoGroupViewModel(date: Date.make(year: 2027, month: 1, day: 15), items: []), viewController: WeakViewController(todos))
+
+        // The person sees what the question is about.
+        XCTAssertEqual(tabs.selectedViewController, calendar)
+        XCTAssertEqual(detail.viewControllers, [discussion.page])
+
+        let question = try XCTUnwrap(router.presented as? UIAlertController)
+        let close = try XCTUnwrap(question.actions.last as? AlertAction)
+        close.handler?(close)
+        XCTAssertEqual(detail.viewControllers.first is EmptyViewController, true)
+    }
+
+    private final class WideColumns: UISplitViewController {
+        override var isCollapsed: Bool { false }
+    }
+
     // MARK: - Items Update
 
     func test_items_updateFromInteractor() {

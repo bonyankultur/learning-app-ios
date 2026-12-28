@@ -117,7 +117,7 @@ public class QuizListViewController: ScreenViewTrackableViewController, ColoredN
         if !selectedFirstQuiz, quizzes.state != .loading, let url = quizzes.first?.htmlURL {
             selectedFirstQuiz = true
             if splitViewController?.isCollapsed == false, !isInSplitViewDetail {
-                env.router.route(to: url, from: self, options: .detail)
+                showBesideUnlessWritten { [env] in env.router.route(to: url, from: $0, options: .detail) }
             }
         }
     }
