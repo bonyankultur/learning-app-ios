@@ -16,7 +16,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Core
+import Combine
+@testable import Core
 import SwiftUI
 import XCTest
 
@@ -57,5 +58,30 @@ class ConfirmationAlertTests: XCTestCase {
                                                 cancelButtonTitle: "",
                                                 confirmButtonTitle: "")
         XCTAssertNil(testee.confirmButtonRole)
+    }
+
+    func test_notifyCompletion_whenTheActionAsksAgainAtOnce_shouldKeepTheNewQuestion() {
+        let testee = ConfirmationAlertViewModel(
+            title: "",
+            message: "",
+            cancelButtonTitle: "",
+            confirmButtonTitle: ""
+        )
+        var answers: [String] = []
+        var subscriptions = Set<AnyCancellable>()
+        testee.userConfirmation()
+            .sink {
+                answers.append("first")
+                testee.userConfirmation()
+                    .sink { answers.append("second") }
+                    .store(in: &subscriptions)
+            }
+            .store(in: &subscriptions)
+
+        testee.notifyCompletion(isConfirmed: true)
+        XCTAssertEqual(answers, ["first"])
+
+        testee.notifyCompletion(isConfirmed: true)
+        XCTAssertEqual(answers, ["first", "second"])
     }
 }
