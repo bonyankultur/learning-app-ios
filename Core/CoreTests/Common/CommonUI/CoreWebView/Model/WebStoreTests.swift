@@ -72,7 +72,7 @@ final class WebStoreTests: CoreTestCase {
         let env = AppEnvironment()
 
         env.userDidLogin(session: testData.person1)
-        env.widgetUserDidLogout()
+        WebStore.close()
         XCTAssertEqual(WebStore.current.isPersistent, false)
 
         env.userDidLogin(session: testData.person1)
@@ -84,6 +84,61 @@ final class WebStoreTests: CoreTestCase {
         WebStore.open(for: .make(baseURL: testData.school, masquerader: testData.school.appendingPathComponent("users/7"), userID: "some id 1"))
 
         XCTAssertEqual(WebStore.current.isPersistent, false)
+    }
+
+    func test_store_whenAWidgetFindsNoLogin_shouldStay() {
+        let env = AppEnvironment()
+        env.userDidLogin(session: testData.person1)
+        let store = WebStore.current
+
+        env.widgetUserDidLogout()
+
+        XCTAssertEqual(WebStore.current, store)
+    }
+
+    func test_identifier_shouldBeTheSameOnlyForTheSameLogin() {
+        let identifier = WebStore.identifier(of: testData.person1)
+
+        XCTAssertEqual(WebStore.identifier(of: .make(accessToken: "new token", baseURL: testData.school, userID: "some id 1")), identifier)
+        XCTAssertNotEqual(WebStore.identifier(of: testData.person2), identifier)
+        XCTAssertNotEqual(WebStore.identifier(of: .make(baseURL: URL(string: "https://school.test:8443")!, userID: "some id 1")), identifier)
+    }
+
+    func test_webViews_shouldHaveTheStoreOfThePersonHoweverTheyAreMade() {
+        WebStore.open(for: testData.person1)
+
+        for webView in [CoreWebView(), CoreWebView(frame: .zero), CoreWebView(features: []), RichContentEditorViewController.create(
+            env: environment, context: .course("7"), uploadTo: .myFiles
+        ).webView] {
+            XCTAssertEqual(webView.configuration.websiteDataStore, WebStore.current)
+        }
+
+        // WHEN somebody has chosen another store
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        // THEN
+        let webView = CoreWebView(frame: .zero, configuration: configuration)
+        XCTAssertEqual(webView.configuration.websiteDataStore, configuration.websiteDataStore)
+    }
+
+    // MARK: - Unused stores
+
+    func test_unused_whenNobodyCanReadTheLogins_shouldBeNone() {
+        XCTAssertEqual(WebStore.unused([UUID()], savedSessions: nil), [])
+    }
+
+    func test_unused_shouldNotHaveASavedLoginOrTheOpenStore() {
+        let old = UUID()
+        let saved = WebStore.identifier(of: testData.person1)
+        let open = WebStore.identifier(of: testData.person2)
+        WebStore.open(for: testData.person2)
+
+        XCTAssertEqual(WebStore.unused([old, saved, open], savedSessions: [testData.person1]), [old])
+
+        // WHEN nobody is logged in any more
+        WebStore.close()
+        // THEN
+        XCTAssertEqual(WebStore.unused([old, saved, open], savedSessions: []), [old, saved, open])
     }
 
     // MARK: - Logout

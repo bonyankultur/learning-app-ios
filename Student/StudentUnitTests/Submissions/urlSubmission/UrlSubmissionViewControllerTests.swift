@@ -32,6 +32,15 @@ final class UrlSubmissionViewControllerTests: StudentTestCase {
         XCTAssertEqual(testee.previewLabel.text, "Preview")
     }
 
+    func test_preview_shouldHaveTheStoreOfThePerson() {
+        let testee = UrlSubmissionViewController.create(env: env, courseID: "1", assignmentID: "2", userID: "3")
+
+        testee.loadViewIfNeeded()
+
+        XCTAssertEqual(testee.webView.superview, testee.webViewPlace)
+        XCTAssertEqual(testee.webView.configuration.websiteDataStore, WebStore.current)
+    }
+
     func test_buttons_shouldMakeOnlyTheOneThatHandsInStrong() {
         let testee = UrlSubmissionViewController.create(env: env, courseID: "1", assignmentID: "2", userID: "3")
 

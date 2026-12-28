@@ -22,12 +22,13 @@ public extension WKWebViewConfiguration {
 
     static var defaultConfiguration: WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = WebStore.current
         configuration.applyDefaultSettings()
         return configuration
     }
 
     func applyDefaultSettings() {
+        // Settings that nobody has given a store have the one that all people on the device share.
+        if websiteDataStore == .default() { websiteDataStore = WebStore.current }
         preferences.isElementFullscreenEnabled = true
         allowsInlineMediaPlayback = true
         allowsPictureInPictureMediaPlayback = true

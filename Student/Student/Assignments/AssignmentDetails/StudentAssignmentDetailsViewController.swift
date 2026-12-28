@@ -124,7 +124,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
     @IBOutlet weak var lockedIconContainerView: UIView!
     @IBOutlet weak var lockedIconImageView: UIImageView!
     @IBOutlet weak var lockedIconHeight: NSLayoutConstraint!
-    @IBOutlet weak var lockedSubheaderWebView: CoreWebView!
+    @IBOutlet weak var lockedSubheaderPlace: UIView!
     @IBOutlet weak var lockedSectionHeader: DynamicLabel!
 
     @IBOutlet weak var attemptsHeadingLabel: UILabel!
@@ -154,6 +154,7 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
 
     private var env: AppEnvironment = .defaultValue
     private let webView = CoreWebView(features: [])
+    let lockedSubheaderWebView = CoreWebView()
     private let isLeftToRightLayout: Bool = UIApplication.shared.userInterfaceLayoutDirection == .leftToRight
     private weak var gradeBorderLayer: CAShapeLayer?
     private var offlineModeInteractor: OfflineModeInteractor?
@@ -240,6 +241,8 @@ class StudentAssignmentDetailsViewController: ScreenViewTrackableViewController,
         //  locked
         lockedSectionHeader.text = String(localized: "Locked", bundle: .core)
         lockedIconImageView.image = UIImage(named: Panda.Locked.name, in: .core, compatibleWith: nil)
+
+        lockedSubheaderWebView.embed(in: lockedSubheaderPlace, growsWithText: true)
 
         // Routing from description
         webView.setupStudioFeatures(context: .course(courseID), env: env)

@@ -56,6 +56,8 @@ class StudentAssignmentDetailsViewControllerTests: StudentTestCase {
     func testViewDidLoad() {
         load()
 
+        XCTAssertEqual(viewController.lockedSubheaderWebView.superview, viewController.lockedSubheaderPlace)
+        XCTAssertEqual(viewController.lockedSubheaderWebView.configuration.websiteDataStore, WebStore.current)
         XCTAssertEqual(viewController.titleSubtitleView.title, "Assignment Details")
         XCTAssertEqual(viewController.submitAssignmentButton.alpha, 1.0)
         XCTAssertEqual(viewController.scrollView?.contentInset, .zero)

@@ -40,9 +40,14 @@ public class StudioAPIAuthInteractorLive: StudioAPIAuthInteractor {
     private let webViewFactory: () -> WKWebView
 
     /// - parameters:
-    ///   - webViewFactory: Injection point for a WKWebView for testing purposes.
+    ///   - webViewFactory: Injection point for a WKWebView for testing purposes. The nightly download calls it for an account that is not on the
+    ///     screen, so the store ends with the web view.
     public init(
-        webViewFactory: @escaping () -> WKWebView = { WKWebView(frame: .zero, configuration: .defaultConfiguration) }
+        webViewFactory: @escaping () -> WKWebView = {
+            let configuration = WKWebViewConfiguration()
+            configuration.websiteDataStore = .nonPersistent()
+            return WKWebView(frame: .zero, configuration: configuration)
+        }
     ) {
         self.webViewFactory = webViewFactory
     }

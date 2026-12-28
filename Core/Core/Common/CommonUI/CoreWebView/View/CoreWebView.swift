@@ -81,9 +81,18 @@ open class CoreWebView: WKWebView {
     private var subscriptions = Set<AnyCancellable>()
     private(set) var studioFeaturesInteractor: CoreWebViewStudioFeaturesInteractor?
 
-    public required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        setup()
+    /// Not for a storyboard: a web view gets its store there before the app can choose it, and all people on the device would share it. Put a plain
+    /// view into the storyboard, and call `embed(in:)`.
+    public required init?(coder: NSCoder) { nil }
+
+    /// - parameters:
+    ///   - growsWithText: The web view then also gives the height of the place.
+    public func embed(in place: UIView, growsWithText: Bool = false) {
+        place.addSubview(self)
+        pin(inside: place)
+        guard growsWithText else { return }
+        autoresizesHeight = true
+        heightAnchor.constraint(equalToConstant: 30).isActive = true
     }
 
     public init() {

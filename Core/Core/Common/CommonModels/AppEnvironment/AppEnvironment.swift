@@ -184,6 +184,7 @@ open class AppEnvironment {
         self.experience.accept(experience)
     }
 
+    /// A widget calls it too, and not on the main thread. So there must be nothing of WebKit in it.
     public func widgetUserDidLogout() {
         OfflineModeAssembly.reset()
         database = globalDatabase
@@ -191,8 +192,6 @@ open class AppEnvironment {
         k5.userDidLogout()
         currentSession = nil
         sessionOpenedByPerson = nil
-        WebStore.close()
-        URLCache.shared.removeAllCachedResponses()
         userDefaults = nil
     }
 
