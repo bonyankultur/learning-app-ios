@@ -176,6 +176,7 @@ class MessageDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(message.author, "own name to name 2")
 
         // WHEN
+        addTeardownBlock { [unowned self] in closeWithoutDraft(router.presented) }
         testee.open(answer, from: WeakViewController())
         // THEN
         XCTAssertTrue(router.presented is CoreHostingController<ComposeMessageView>)
