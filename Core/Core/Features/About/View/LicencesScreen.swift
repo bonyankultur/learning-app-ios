@@ -21,6 +21,8 @@ import SwiftUI
 struct LicencesScreen: View {
     @Environment(\.viewController) private var controller
     @Environment(\.appEnvironment) private var env
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let licences = Licences.load()
     /// The school says where the source is. Without an address, the page has no row for it.
@@ -109,6 +111,9 @@ struct LicencesScreen: View {
 
 struct LicenceTextScreen: View {
     let part: Licences.Part
+
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {

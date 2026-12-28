@@ -23,6 +23,8 @@ public struct AboutView: View {
     @Environment(\.displayScale) private var scale: CGFloat
     @Environment(\.viewController) private var controller
     @Environment(\.appEnvironment) private var env
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public var body: some View {
         ScrollView {
