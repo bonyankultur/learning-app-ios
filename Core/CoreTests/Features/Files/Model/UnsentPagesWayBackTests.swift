@@ -100,6 +100,56 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         XCTAssertNotNil(outer.navigationItem.backAction)
     }
 
+    func test_backButton_onTheFirstPageOfTheRightColumn_shouldBeAskedOnlyInANarrowWindow() {
+        let column = ColumnNavigation(rootViewController: page)
+
+        // WHEN the window is narrow
+        column.outer = navigation
+        UnsentPages.updateBackButton(of: page, in: column)
+        // THEN
+        XCTAssertNotNil(page.navigationItem.backAction)
+
+        // WHEN it is wide again, and the page has no back button
+        column.outer = nil
+        UnsentPages.updateBackButton(of: page, in: column)
+        // THEN
+        XCTAssertNil(page.navigationItem.backAction)
+    }
+
+    func test_goBack_whenPressedTwiceBeforeThePageAnswers_shouldGoBackOnce() {
+        let middle = UIViewController()
+        navigation.setViewControllers([first, middle, page], animated: false)
+        webView.answer = false
+        webView.isSlow = true
+
+        UnsentPages.goBack(from: page)
+        UnsentPages.goBack(from: page)
+        XCTAssertEqual(navigation.viewControllers, [first, middle, page])
+
+        webView.giveAnswer()
+        XCTAssertEqual(navigation.viewControllers, [first, middle])
+    }
+
+    func test_goBack_whenAnAnswerIsWritten_shouldAskFirst() throws {
+        webView.answer = true
+
+        UnsentPages.goBack(from: page)
+        XCTAssertEqual(navigation.viewControllers, [first, page])
+
+        try closeWithoutSaving()
+        XCTAssertEqual(navigation.viewControllers, [first])
+    }
+
+    func test_voiceOverBack_whenAnAnswerIsWritten_shouldAskFirst() throws {
+        webView.answer = true
+
+        XCTAssertEqual(navigation.accessibilityPerformEscape(), true)
+        XCTAssertEqual(navigation.viewControllers, [first, page])
+
+        try closeWithoutSaving()
+        XCTAssertEqual(navigation.viewControllers, [first])
+    }
+
     func test_swipeBack_whenThePersonOnlyReads_shouldGoBackByItself() {
         webView.answer = false
 
@@ -123,6 +173,75 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         navigation.setViewControllers([first, UIViewController()], animated: false)
 
         XCTAssertEqual(beginsToSwipe, true)
+    }
+
+    // MARK: - Sheets
+
+    func test_doneButton_whenAnAnswerIsWritten_shouldAskFirst() throws {
+        let sheet = SheetNavigation(rootViewController: page)
+        page.addDoneButton(side: .left)
+        webView.answer = true
+
+        page.dismissDoneButton()
+        XCTAssertEqual(sheet.dismissCount, 0)
+
+        try closeWithoutSaving()
+        XCTAssertEqual(sheet.dismissCount, 1)
+    }
+
+    func test_doneButton_whenPressedTwiceBeforeThePageAnswers_shouldCloseOnce() {
+        let sheet = SheetNavigation(rootViewController: page)
+        webView.answer = false
+        webView.isSlow = true
+
+        page.dismissDoneButton()
+        page.dismissDoneButton()
+        XCTAssertEqual(sheet.dismissCount, 0)
+
+        webView.giveAnswer()
+        XCTAssertEqual(sheet.dismissCount, 1)
+        XCTAssertEqual(router.presented, nil)
+    }
+
+    func test_swipeDown_onADiscussion_shouldBeLockedAndAsk() throws {
+        let sheet = SheetNavigation(rootViewController: page)
+        webView.answer = true
+
+        sheet.updateSwipes()
+        XCTAssertEqual(sheet.isModalInPresentation, true)
+        let presentation = try XCTUnwrap(sheet.presentationController)
+        XCTAssertEqual(presentation.delegate === sheet, true)
+
+        sheet.presentationControllerDidAttemptToDismiss(presentation)
+        XCTAssertEqual(sheet.dismissCount, 0)
+
+        try closeWithoutSaving()
+        XCTAssertEqual(sheet.dismissCount, 1)
+    }
+
+    func test_swipeDown_whenTheDiscussionIsGoneFromTheSheet_shouldBeFreeAgain() {
+        let sheet = SheetNavigation(rootViewController: UIViewController())
+        sheet.updateSwipes()
+        XCTAssertEqual(sheet.isModalInPresentation, false)
+
+        sheet.setViewControllers([first, page], animated: false)
+        sheet.updateSwipes()
+        XCTAssertEqual(sheet.isModalInPresentation, true)
+
+        sheet.setViewControllers([first], animated: false)
+        sheet.updateSwipes()
+        XCTAssertEqual(sheet.isModalInPresentation, false)
+    }
+
+    func test_swipeDown_onASheetThatIsLockedAlready_shouldNotAsk() throws {
+        let sheet = SheetNavigation(rootViewController: page)
+        sheet.isModalInPresentation = true
+
+        sheet.updateSwipes()
+        sheet.presentationControllerDidAttemptToDismiss(try XCTUnwrap(sheet.presentationController))
+
+        XCTAssertEqual(sheet.isModalInPresentation, true)
+        XCTAssertEqual(sheet.dismissCount, 0)
     }
 
     // MARK: - Columns and tabs
@@ -166,6 +285,24 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         XCTAssertEqual(question.title, "Close without saving?")
         let close = try XCTUnwrap(question.actions.last as? AlertAction)
         close.handler?(close)
+    }
+
+    /// Only the system can put a navigation into another one.
+    private final class ColumnNavigation: CoreNavigationController {
+        weak var outer: UINavigationController?
+        override var parent: UIViewController? { outer }
+    }
+
+    /// It is not on the screen, so it only says that it lies over another page.
+    private final class SheetNavigation: CoreNavigationController {
+        private let below = UIViewController()
+        private(set) var dismissCount = 0
+        override var presentingViewController: UIViewController? { below }
+        override var isBeingDismissed: Bool { dismissCount > 0 }
+
+        override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+            dismissCount += 1
+        }
     }
 
     private final class WideSplit: CoreSplitViewController {

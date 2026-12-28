@@ -127,7 +127,8 @@ extension UIViewController {
     }
 
     @objc func dismissDoneButton() {
-        dismiss(animated: true, completion: nil)
+        // An answer in a discussion would go away with the page.
+        UnsentPages.closeSheet(of: self)
     }
 
     public func topMostViewController() -> UIViewController? {
