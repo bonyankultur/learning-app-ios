@@ -374,7 +374,7 @@ final class SubmissionListViewModelTests: TeacherTestCase {
         viewModel.messageUsers(from: WeakViewController())
 
         // Then
-        let options = ComposeMessageOptions(queryItems: try XCTUnwrap(router.calls.last?.0.queryItems))
+        let options = ComposeMessageOptions(queryItems: try XCTUnwrap(router.calls.last?.0?.queryItems))
         XCTAssertEqual(options.fieldContents.selectedRecipients, [])
         XCTAssertEqual(options.fieldContents.subjectText.isEmpty, false)
     }
