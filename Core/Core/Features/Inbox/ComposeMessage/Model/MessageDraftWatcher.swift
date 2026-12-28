@@ -39,6 +39,8 @@ public final class MessageDraftWatcher {
     private var nextLookAt: Date?
     private var asked: [String: AnyCancellable] = [:]
     private var followed = Set<AnyCancellable>()
+    /// The own messages of a conversation that belong to a known attempt, with the start of that attempt.
+    private var arrived: [String: [String: Date]] = [:]
     private var subscriptions = Set<AnyCancellable>()
 
     init(
@@ -78,7 +80,7 @@ public final class MessageDraftWatcher {
 
         for draft in store.drafts(of: session) where draft.isAsSent && asked[draft.id] == nil {
             // Only the last send has the text of the draft. If an older text has arrived, the new one must stay.
-            asked[draft.id] = ask(env, session, draft.attempts.suffix(1))
+            asked[draft.id] = ask(env, session, question(about: draft.attempts.suffix(1), of: draft.id, owner: session))
                 .receive(on: DispatchQueue.main)
                 .sink(
                     receiveCompletion: { [weak self] _ in self?.asked[draft.id] = nil },
@@ -92,6 +94,47 @@ public final class MessageDraftWatcher {
                 )
         }
     }
+
+    // MARK: - Two equal answers
+
+    /// One message of the server stands for one attempt only. All other drafts of the conversation remember that it is not theirs, or "Yes"
+    /// and "Yes" again would both be taken for the first one.
+    func didArrive(_ messageIDs: [String], of attempt: SendAttempt, owner: LoginSession) {
+        guard attempt.isAnswer, let conversationID = attempt.parameters.conversationID else { return }
+        messageIDs.forEach { arrived[key(conversationID, owner), default: [:]][$0] = attempt.startedAt }
+        for draft in store.drafts(of: owner) where draft.conversationID == conversationID {
+            var new = draft
+            new.attempts = draft.attempts.map { knowingOthers($0, owner: owner) }
+            if new.attempts != draft.attempts { try? store.save(new, of: owner) }
+        }
+    }
+
+    func knowingOthers(_ attempt: SendAttempt, owner: LoginSession) -> SendAttempt {
+        guard attempt.isAnswer, let conversationID = attempt.parameters.conversationID else { return attempt }
+        let others = arrived[key(conversationID, owner)]?.filter { $0.value != attempt.startedAt }.map(\.key) ?? []
+        guard !others.isEmpty else { return attempt }
+        var attempt = attempt
+        attempt.otherMessageIDs = (attempt.otherMessageIDs ?? []).union(others)
+        return attempt
+    }
+
+    /// - parameters:
+    ///   - draftID: The draft of these attempts. All others that wait can have an equal one.
+    func question(about attempts: [SendAttempt], of draftID: String?, owner: LoginSession) -> [SendAttempt] {
+        guard attempts.contains(where: \.isAnswer) else { return attempts }
+        let others = store.drafts(of: owner)
+            .filter { $0.id != draftID && $0.isAsSent && $0.isKnownMissing != true }
+            .compactMap(\.attempts.last)
+        return attempts.map { attempt in
+            var attempt = knowingOthers(attempt, owner: owner)
+            attempt.countTwins(among: others)
+            return attempt
+        }
+    }
+
+    private func key(_ conversationID: String, _ owner: LoginSession) -> String { owner.uniqueID + "/" + conversationID }
+
+    // MARK: -
 
     /// What the draft knew before a send. It is right again if the server refuses that one.
     typealias Earlier = (attempts: [SendAttempt], sentContent: MessageDraft.Content?, lastSentAt: Date?, isKnownMissing: Bool?)
@@ -125,7 +168,7 @@ public final class MessageDraftWatcher {
 
     private func askOnce(for draft: MessageDraft, earlier: Earlier, of session: LoginSession) {
         guard let env else { return }
-        ask(env, session, draft.attempts.suffix(1))
+        ask(env, session, question(about: draft.attempts.suffix(1), of: draft.id, owner: session))
             .receive(on: DispatchQueue.main)
             .sink(
                 receiveCompletion: { _ in },
@@ -167,9 +210,10 @@ public final class MessageDraftWatcher {
         // If only some receivers lack it, it was sent.
         let isMissing = outcome == .notSent
         guard isMissing != (draft.isKnownMissing ?? false), isAsItWas(draft, of: session) else { return }
-        var draft = draft
-        draft.isKnownMissing = isMissing
-        try? store.save(draft, of: session)
+        // It can have learned of other messages since the question.
+        guard var current = store.drafts(of: session).first(where: { $0.id == draft.id }) else { return }
+        current.isKnownMissing = isMissing
+        try? store.save(current, of: session)
     }
 
     /// In the meantime the person can have opened it, changed it, sent it again or logged out.

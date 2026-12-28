@@ -123,7 +123,8 @@ struct TalkView: View {
                     if let message = model.messages[bubble.id] { row(bubble, message) }
                 }
             }
-            ForEach(details.answersOnTheirWay) { row($0) }
+            // They come with the newest first, as the drafts in the list of messages.
+            ForEach(details.answersOnTheirWay.reversed()) { row($0) }
         }
         .frame(maxWidth: .infinity)
         .padding(16)

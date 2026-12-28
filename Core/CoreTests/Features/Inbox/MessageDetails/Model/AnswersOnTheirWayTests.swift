@@ -147,6 +147,39 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         XCTAssertEqual(refreshes.count, 0)
     }
 
+    // MARK: - Two equal answers
+
+    func test_rows_withEqualAnswers_shouldHideOneForEachMessage() throws {
+        try save("1", secondsAgo: 90)
+        try save("2", secondsAgo: 85)
+        try save("3", secondsAgo: 80)
+        open()
+        XCTAssertEqual(Set(testee.rows.value.map(\.id)), ["1", "2", "3"])
+
+        messages.send([makeMessage(secondsAgo: 79)])
+        XCTAssertEqual(Set(testee.rows.value.map(\.id)), ["2", "3"])
+
+        messages.send([makeMessage(secondsAgo: 79), makeMessage(secondsAgo: 78)])
+        XCTAssertEqual(testee.rows.value.map(\.id), ["3"])
+
+        messages.send([makeMessage(secondsAgo: 79), makeMessage(secondsAgo: 78), makeMessage(secondsAgo: 77)])
+        XCTAssertEqual(testee.rows.value, [])
+    }
+
+    func test_rows_whenTheFirstHasArrivedAndTheSecondIsNotSent_shouldKeepTheSecond() throws {
+        let first = makeMessage(secondsAgo: 88)
+        messages.send([first])
+
+        // WHEN the second still waits, or the server has said that it is not there
+        for isKnownMissing in [false, true] {
+            try save("2", secondsAgo: isKnownMissing ? 700 : 85, otherMessageIDs: [first.id], isKnownMissing: isKnownMissing)
+            open()
+            // THEN
+            XCTAssertEqual(testee.rows.value.map(\.id), ["2"])
+            XCTAssertEqual(testee.rows.value.first?.state, isKnownMissing ? .notSent : .waiting)
+        }
+    }
+
     // MARK: - Private helpers
 
     private func open() {
@@ -170,17 +203,21 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         secondsAgo: TimeInterval = 90,
         isSent: Bool = true,
         isRefused: Bool = false,
+        otherMessageIDs: Set<String>? = nil,
+        isKnownMissing: Bool? = nil,
         hasOnlyLeftOutFiles: Bool? = nil
     ) throws {
         let content = MessageDraft.Content(recipients: [testData.recipient], text: testData.text)
         let sentAt = Date().addingTimeInterval(-secondsAgo)
-        let attempt = SendAttempt(
+        var attempt = SendAttempt(
             parameters: .init(subject: "", body: testData.text, recipientIDs: ["2"], bulkMessage: false),
             isAnswer: true,
             startedAt: sentAt
         )
+        attempt.otherMessageIDs = otherMessageIDs
         var draft = MessageDraft.make(id: id, session: currentSession, kind: kind, conversationID: conversationID, content: content)
         draft.isSendFailed = isSent
+        draft.isKnownMissing = isKnownMissing
         draft.hasOnlyLeftOutFiles = hasOnlyLeftOutFiles
         if isSent, !isRefused {
             draft.attempts = [attempt]

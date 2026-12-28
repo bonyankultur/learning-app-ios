@@ -26,6 +26,7 @@ struct AnswerOnItsWay: Identifiable, Equatable {
     let text: String
     let recipients: [Recipient]
     let sentAt: Date?
+    private let otherMessageIDs: Set<String>
 
     /// The page of the draft has the way to go on. While the message can still arrive, there is nothing to do.
     var canOpen: Bool { state != .waiting }
@@ -50,14 +51,28 @@ struct AnswerOnItsWay: Identifiable, Equatable {
         // The text as it went out also says that there was only a file.
         text = attempt?.parameters.body ?? draft.ownText.nilIfEmpty ?? String(localized: "[Attached file]", bundle: .core)
         sentAt = attempt?.startedAt
+        otherMessageIDs = attempt?.otherMessageIDs ?? []
     }
 
     /// The conversation can have the message before the app has asked for it. Then both would stand there.
-    func hasArrived(in messages: [ConversationMessage], myID: String) -> Bool {
-        guard let sentAt else { return false }
-        return messages.contains { message in
-            // The clock of the phone can be some seconds before the one of the server.
-            message.authorID == myID && message.body.trimmed() == text.trimmed() && message.createdAt.map { $0 > sentAt.addingTimeInterval(-60) } == true
+    ///
+    /// Each message stands for one answer only: with "Yes" and "Yes" again, one that has arrived must not hide the other one.
+    /// - returns: The IDs of the answers that the conversation has.
+    static func arrived(_ answers: [AnswerOnItsWay], in messages: [ConversationMessage], myID: String) -> Set<String> {
+        var messages = messages
+            .filter { $0.authorID == myID }
+            .sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
+        let answers = answers.sorted { ($0.sentAt ?? .distantPast) < ($1.sentAt ?? .distantPast) }
+        return answers.reduce(into: []) { arrived, answer in
+            guard let index = messages.firstIndex(where: answer.canBe) else { return }
+            messages.remove(at: index)
+            arrived.insert(answer.id)
         }
+    }
+
+    private func canBe(_ message: ConversationMessage) -> Bool {
+        guard let sentAt, let createdAt = message.createdAt, !otherMessageIDs.contains(message.id) else { return false }
+        // The clock of the phone can be some seconds before the one of the server.
+        return message.body.trimmed() == text.trimmed() && createdAt > sentAt.addingTimeInterval(-60)
     }
 }

@@ -65,9 +65,9 @@ final class AnswersOnTheirWay {
 
     private var current: [AnswerOnItsWay] {
         guard let conversationID else { return [] }
-        return store.drafts(of: session)
-            .compactMap { AnswerOnItsWay(draft: $0, conversationID: conversationID) }
-            .filter { !$0.hasArrived(in: messages, myID: session.userID) }
+        let answers = store.drafts(of: session).compactMap { AnswerOnItsWay(draft: $0, conversationID: conversationID) }
+        let arrivedIDs = AnswerOnItsWay.arrived(answers, in: messages, myID: session.userID)
+        return answers.filter { !arrivedIDs.contains($0.id) }
     }
 
     private func update() {
@@ -76,8 +76,9 @@ final class AnswersOnTheirWay {
 
         // The draft has gone, for example because the server has the message. The row waits for the real one, or the answer would be nowhere
         // for a moment.
+        let arrivedIDs = AnswerOnItsWay.arrived(rows.value, in: messages, myID: session.userID)
         let isRealOneMissing = rows.value.contains { row in
-            !new.contains { $0.id == row.id } && !row.hasArrived(in: messages, myID: session.userID)
+            !new.contains { $0.id == row.id } && !arrivedIDs.contains(row.id)
         }
         guard isRealOneMissing else { return rows.send(new) }
         refreshing = refresh()

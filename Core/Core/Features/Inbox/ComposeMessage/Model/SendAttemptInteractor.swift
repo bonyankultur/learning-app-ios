@@ -24,6 +24,7 @@ struct SendAttemptInteractor {
     let env: AppEnvironment
     /// Whose messages these are. The question goes out with this login only.
     let owner: LoginSession?
+    var didFind: (_ messageIDs: [String], SendAttempt, LoginSession) -> Void = { MessageDraftWatcher.shared.didArrive($0, of: $1, owner: $2) }
 
     /// - returns: One outcome for each attempt, in the same order. An error if there is no answer.
     func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {
@@ -39,7 +40,11 @@ struct SendAttemptInteractor {
 
         if attempt.isAnswer, let conversationID = attempt.parameters.conversationID {
             return answer(to: GetConversationRequest(id: conversationID, include: []))
-                .map { attempt.outcome(inAnswered: $0, userID: userID, serverClock: $1) }
+                .map { conversation, serverClock in
+                    let found = attempt.search(inAnswered: conversation, userID: userID, serverClock: serverClock)
+                    if let owner, !found.messageIDs.isEmpty { performUIUpdate { didFind(found.messageIDs, attempt, owner) } }
+                    return found.outcome
+                }
                 .eraseToAnyPublisher()
         }
         let limit = 100

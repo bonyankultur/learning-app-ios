@@ -108,6 +108,23 @@ final class TalkFieldViewModelTests: CoreTestCase {
         XCTAssertEqual(store.drafts(of: currentSession).count, 2)
     }
 
+    func test_send_theSameTextAgain_shouldKnowWhichOneHasArrived() throws {
+        write()
+        send()
+        write()
+        send()
+
+        // WHEN the server has the first one
+        interactors[0].didAnswer?(makeAnswer(id: "8"), interactors[0].sent[0])
+        interactors[0].answer(nil)
+        // THEN the second one still waits, and it does not take that message for itself
+        waitUntil(5) { store.drafts(of: currentSession).count == 1 }
+        let second = try XCTUnwrap(store.drafts(of: currentSession).first?.attempts.first)
+        XCTAssertEqual(second.otherMessageIDs?.contains("8"), true)
+        XCTAssertEqual(second.search(inAnswered: makeAnswer(id: "8"), userID: currentSession.userID, serverClock: 0).outcome, .notSent)
+        XCTAssertEqual(second.search(inAnswered: makeAnswer(id: "9"), userID: currentSession.userID, serverClock: 0).outcome, .sent)
+    }
+
     func test_send_withALineOfBefore_shouldSendNothing() {
         write()
         let earlierLine = TalkLine(of: receivers)
@@ -470,6 +487,13 @@ final class TalkFieldViewModelTests: CoreTestCase {
         )
         let model = TalkViewModel(details: details, receivers: receivers, field: testee, myID: testData.me, reader: .teacher, draftWatcher: watcher)
         return CoreHostingController(TalkView(model: model), env: environment)
+    }
+
+    private func makeAnswer(id: String) -> APIConversation {
+        let people = [ID(currentSession.userID), "20", "30", "31"]
+        return .make(id: "1", messages: [
+            .make(id: id, body: testData.text, author_id: currentSession.userID, attachments: [], participating_user_ids: people)
+        ])
     }
 
     private func update(_ conversation: Conversation) {
