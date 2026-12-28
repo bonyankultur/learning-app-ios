@@ -143,6 +143,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         if !testing {
             setupFileSubmissionAssemblyForBackgroundUploads(completion: nil)
             environment.uploadManager.findStoppedUploads()
+            WebStore.removeUnused()
         }
 
         unowned let unownedSelf = self

@@ -24,11 +24,11 @@ class K5SubjectViewMasqueradedSessionTests: CoreTestCase {
 
     func testMasqueradedUserUsesNonSharedCookieStorage() {
         let testee = K5SubjectViewMasqueradedSession(env: environment)
-        XCTAssertEqual(testee.config.websiteDataStore.httpCookieStore, WKWebsiteDataStore.default().httpCookieStore)
+        XCTAssertEqual(testee.config.websiteDataStore, WebStore.current)
 
         setupMasqueradedSession()
         XCTAssertNotNil(testee.config)
-        XCTAssertNotEqual(testee.config.websiteDataStore.httpCookieStore, WKWebsiteDataStore.default().httpCookieStore)
+        XCTAssertNotEqual(testee.config.websiteDataStore, WebStore.current)
     }
 
     func testHandlesTabChangeEvents() {

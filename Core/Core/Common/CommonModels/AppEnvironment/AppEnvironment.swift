@@ -133,6 +133,7 @@ open class AppEnvironment {
             return
         }
         sessionOpenedByPerson = session
+        WebStore.open(for: session)
 
         refreshWidgets()
         saveAccount(for: session)
@@ -153,6 +154,9 @@ open class AppEnvironment {
         // ends, its work waits for the next time.
         if !session.isChildView { UnsentWork.remove(of: session, env: self) }
         if session == sessionOpenedByPerson { sessionOpenedByPerson = nil }
+        WebStore.remove(of: session)
+        // Small pictures of files go through it.
+        URLCache.shared.removeAllCachedResponses()
 
         guard session == currentSession else {
             // An account that is removed on the start page. Its files must go too.
@@ -187,6 +191,8 @@ open class AppEnvironment {
         k5.userDidLogout()
         currentSession = nil
         sessionOpenedByPerson = nil
+        WebStore.close()
+        URLCache.shared.removeAllCachedResponses()
         userDefaults = nil
     }
 

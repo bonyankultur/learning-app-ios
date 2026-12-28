@@ -42,7 +42,7 @@ public class StudioAPIAuthInteractorLive: StudioAPIAuthInteractor {
     /// - parameters:
     ///   - webViewFactory: Injection point for a WKWebView for testing purposes.
     public init(
-        webViewFactory: @escaping () -> WKWebView = { WKWebView(frame: .zero) }
+        webViewFactory: @escaping () -> WKWebView = { WKWebView(frame: .zero, configuration: .defaultConfiguration) }
     ) {
         self.webViewFactory = webViewFactory
     }
