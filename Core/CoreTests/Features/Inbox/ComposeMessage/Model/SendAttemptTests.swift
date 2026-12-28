@@ -168,6 +168,23 @@ final class SendAttemptTests: XCTestCase {
         XCTAssertEqual(search(first, in: [("1", 1), ("2", 721)]).messageIDs, ["1"])
     }
 
+    func test_search_whenAnEqualOneWasTakenWithoutItsID_shouldNotTakeItsMessage() {
+        var testee = makeAttempt(isAnswer: true, at: 10)
+        let first = makeAttempt(isAnswer: true)
+        testee.takenEqualOnes = [first.startedAt: 1]
+        testee.countTwins(among: [])
+
+        XCTAssertEqual(search(testee, in: [("1", 11)]).outcome, .unclear)
+        let found = search(testee, in: [("2", 12), ("1", 11)])
+        XCTAssertEqual(found.outcome, .sent)
+        XCTAssertEqual(found.messageIDs, ["2"])
+
+        // WHEN its draft is still there for a moment
+        testee.countTwins(among: [first])
+        // THEN
+        XCTAssertEqual(testee.twinsBefore, 1)
+    }
+
     func test_countTwins_shouldLeaveOutOthers() {
         var testee = makeAttempt(isAnswer: true)
 

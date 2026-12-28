@@ -31,6 +31,11 @@ struct SendAttempt: Codable, Equatable {
     /// Own messages in the conversation that are another one for sure. A short answer like "Yes" can stand there more than once. Nil in a draft
     /// of an earlier version.
     var otherMessageIDs: Set<String>?
+    /// Equal answers that Canvas has taken without saying which message they are: when they went out, and how many times. Their messages have no
+    /// draft here any more, and they must not be taken for this one.
+    var takenEqualOnes: [Date: Int]?
+    /// From 100 people on, Canvas puts a message into the conversation a moment later. Its reply has this ID in place of the real one.
+    static let placeholderID = "0"
     /// Only in a question, and never saved: how many equal answers of the other drafts went out before and after this one.
     private(set) var twinsBefore: Int?
     private(set) var twinsAfter: Int?
@@ -59,9 +64,10 @@ struct SendAttempt: Codable, Equatable {
     ///     less sure.
     mutating func countTwins(among others: [SendAttempt]) {
         let twins = others.filter { isAnswer && isSame(as: $0.parameters, isAnswer: $0.isAnswer) }
-        let count = { (twins: [SendAttempt]) in twins.map { $0.sendCount ?? 1 }.reduce(0, +) }
-        twinsBefore = count(twins.filter { $0.startedAt <= startedAt })
-        twinsAfter = count(twins.filter { $0.startedAt > startedAt })
+        // One of them can still have its draft for a moment. By its start, it counts once.
+        let counts = twins.reduce(into: takenEqualOnes ?? [:]) { $0[$1.startedAt] = $1.sendCount ?? 1 }
+        twinsBefore = counts.filter { $0.key <= startedAt }.values.reduce(0, +)
+        twinsAfter = counts.filter { $0.key > startedAt }.values.reduce(0, +)
     }
 
     /// Whether the person sends the same again. The receivers have no order.

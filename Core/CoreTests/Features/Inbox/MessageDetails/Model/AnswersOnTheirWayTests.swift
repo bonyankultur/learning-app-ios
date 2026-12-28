@@ -166,6 +166,16 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         XCTAssertEqual(testee.rows.value, [])
     }
 
+    func test_rows_whenAnEqualOneWasTakenWithoutItsID_shouldNotHideThisOneBehindIt() throws {
+        try save("2", secondsAgo: 85, takenEqualOnes: [Date().addingTimeInterval(-90): 1])
+        messages.send([makeMessage(secondsAgo: 84)])
+        open()
+        XCTAssertEqual(testee.rows.value.map(\.id), ["2"])
+
+        messages.send([makeMessage(secondsAgo: 84), makeMessage(secondsAgo: 83)])
+        XCTAssertEqual(testee.rows.value, [])
+    }
+
     func test_rows_whenTheFirstHasArrivedAndTheSecondIsNotSent_shouldKeepTheSecond() throws {
         let first = makeMessage(secondsAgo: 88)
         messages.send([first])
@@ -204,6 +214,7 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         isSent: Bool = true,
         isRefused: Bool = false,
         otherMessageIDs: Set<String>? = nil,
+        takenEqualOnes: [Date: Int]? = nil,
         isKnownMissing: Bool? = nil,
         hasOnlyLeftOutFiles: Bool? = nil
     ) throws {
@@ -215,6 +226,7 @@ final class AnswersOnTheirWayTests: CoreTestCase {
             startedAt: sentAt
         )
         attempt.otherMessageIDs = otherMessageIDs
+        attempt.takenEqualOnes = takenEqualOnes
         var draft = MessageDraft.make(id: id, session: currentSession, kind: kind, conversationID: conversationID, content: content)
         draft.isSendFailed = isSent
         draft.isKnownMissing = isKnownMissing

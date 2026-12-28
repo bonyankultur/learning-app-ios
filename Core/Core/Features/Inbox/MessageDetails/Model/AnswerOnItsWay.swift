@@ -27,6 +27,8 @@ struct AnswerOnItsWay: Identifiable, Equatable {
     let recipients: [Recipient]
     let sentAt: Date?
     private let otherMessageIDs: Set<String>
+    /// So many equal messages belong to answers that have no row here any more.
+    private let takenCount: Int
 
     /// The page of the draft has the way to go on. While the message can still arrive, there is nothing to do.
     var canOpen: Bool { state != .waiting }
@@ -52,6 +54,7 @@ struct AnswerOnItsWay: Identifiable, Equatable {
         text = attempt?.parameters.body ?? draft.ownText.nilIfEmpty ?? String(localized: "[Attached file]", bundle: .core)
         sentAt = attempt?.startedAt
         otherMessageIDs = attempt?.otherMessageIDs ?? []
+        takenCount = attempt?.takenEqualOnes?.values.reduce(0, +) ?? 0
     }
 
     /// The conversation can have the message before the app has asked for it. Then both would stand there.
@@ -64,7 +67,8 @@ struct AnswerOnItsWay: Identifiable, Equatable {
             .sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
         let answers = answers.sorted { ($0.sentAt ?? .distantPast) < ($1.sentAt ?? .distantPast) }
         return answers.reduce(into: []) { arrived, answer in
-            guard let index = messages.firstIndex(where: answer.canBe) else { return }
+            let fitting = messages.indices.filter { answer.canBe(messages[$0]) }
+            guard let index = fitting.first, fitting.count > answer.takenCount else { return }
             messages.remove(at: index)
             arrived.insert(answer.id)
         }
