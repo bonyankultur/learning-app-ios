@@ -77,7 +77,10 @@ public enum UnsentPages {
         timeout: TimeInterval = 2,
         completion: @escaping (Loss) -> Void
     ) {
-        let webViews = loss == .unknown ? [] : (pages ?? [env.window?.rootViewController].compactMap { $0 }).flatMap { discussions(in: $0) }
+        let pages = pages ?? [env.window?.rootViewController].compactMap { $0 }
+        // A conversation in a tab has a text that the phone can not save.
+        if pages.flatMap({ unsavedTalks(in: $0) }).contains(where: { !$0.keepsUnsentWork }) { return completion(.unknown) }
+        let webViews = loss == .unknown ? [] : pages.flatMap { discussions(in: $0) }
         ask(webViews, timeout: timeout) { replies in
             let answers = replies.map { $0.hasText }
             if answers.allSatisfy({ $0 == false }) { return completion(loss) }

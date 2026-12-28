@@ -29,7 +29,8 @@ final class TalkFieldViewModelTests: CoreTestCase {
         pupil: "20",
         guardian: "30",
         guardian2: "31",
-        signature: "some signature"
+        signature: "some signature",
+        now: Date.make(year: 2025, month: 9, day: 15, hour: 12)
     )
     private lazy var testData = Self.testData
 
@@ -61,6 +62,7 @@ final class TalkFieldViewModelTests: CoreTestCase {
         interactors = []
         store = nil
         watcher = nil
+        Clock.reset()
         conversation = nil
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
@@ -149,11 +151,60 @@ final class TalkFieldViewModelTests: CoreTestCase {
         XCTAssertEqual(interactors.flatMap(\.sent).count, 0)
 
         // WHEN the list stands there
-        receivers.didOpenNames(TalkLine(of: receivers))
+        receivers.didOpenNames(TalkLine(of: receivers), in: "1")
         send()
         // THEN
         XCTAssertEqual(testee.openedNames, nil)
         XCTAssertEqual(interactors.flatMap(\.sent).map { $0.recipientIDs.sorted() }, [["20", "21", "30", "31"]])
+    }
+
+    // MARK: - A file that the server looks for first
+
+    func test_case17_whileTheFileIsLookedFor_shouldShowThePeopleOfThisMessage() throws {
+        try pressWithAFileToLookFor()
+        // The list is the one of the next message already
+        XCTAssertEqual(receivers.people.map(\.id), ["20"])
+        XCTAssertEqual(testee.compose?.isSending, true)
+        XCTAssertEqual(testee.pressedLine?.receiverIDs, ["20", "21", "30", "31"])
+        testee.openNames()
+        XCTAssertEqual(testee.openedNames, nil)
+
+        // WHEN the file is there
+        let interactor = try XCTUnwrap(interactors.last)
+        interactor.deleted.send((files: [], isComplete: true))
+        // THEN
+        XCTAssertEqual(interactor.sent.map { $0.recipientIDs.sorted() }, [["20", "21", "30", "31"]])
+        XCTAssertEqual(interactor.sent.first?.attachmentIDs, ["8"])
+        XCTAssertEqual(testee.pressedLine, nil)
+        XCTAssertEqual(testee.compose?.bodyText, "")
+        XCTAssertEqual(testee.compose?.attachments, [])
+    }
+
+    func test_case17_whenTheFileIsGone_shouldKeepTheMessageAndItsPeople() throws {
+        try pressWithAFileToLookFor()
+        let interactor = try XCTUnwrap(interactors.last)
+
+        interactor.deleted.send((files: interactor.attachments.value, isComplete: true))
+
+        XCTAssertEqual(interactor.sent.count, 0)
+        XCTAssertEqual(testee.pressedLine, nil)
+        XCTAssertEqual(testee.compose?.isSending, false)
+        XCTAssertEqual(testee.compose?.bodyText, testData.text)
+        XCTAssertEqual(receivers.people.map(\.id), ["20", "21", "30", "31"])
+    }
+
+    // MARK: - Record
+
+    func test_canRecord_rightAfterASend_shouldBeFalse() {
+        Clock.mockNow(testData.now)
+        XCTAssertEqual(testee.canRecord, true)
+
+        write()
+        send()
+        XCTAssertEqual(testee.canRecord, false)
+
+        Clock.mockNow(testData.now.addingTimeInterval(0.5))
+        XCTAssertEqual(testee.canRecord, true)
     }
 
     // MARK: - When it does not go well
@@ -208,6 +259,31 @@ final class TalkFieldViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.compose?.recipients.flatMap(\.ids), ["20", "30", "31"])
     }
 
+    func test_sendAnyway_onAFullPhone_shouldGoOnlyToThoseWhoAreStillThere() throws {
+        try fillThePhone()
+        for (outcome, hasLeft) in [(.notSent, false), (.notSent, true), (.unclear, false), (.unclear, true)] as [(SendAttempt.Outcome, Bool)] {
+            conversation = makeConversation(gotIt: ["20", "30", "31"])
+            openPage()
+            write()
+            send()
+            let compose = try XCTUnwrap(testee.compose)
+            let interactor = try XCTUnwrap(interactors.last)
+            interactor.outcomes = [outcome]
+            // Nobody knows if the server has it, so the page asks the person
+            interactor.answer(URLError(.timedOut))
+            XCTAssertEqual(outcome == .notSent ? compose.isShowingNoAnswerAlert : compose.isShowingSendAgainDialog, true)
+
+            // WHEN
+            if hasLeft { update(makeConversation(people: ["20", "30"], gotIt: ["20", "30"])) }
+            if outcome == .notSent { compose.sendAnywayButtonDidTap() } else { compose.sendAgainAlert.notifyCompletion(isConfirmed: true) }
+            // THEN
+            XCTAssertEqual(interactor.sent.count, hasLeft ? 1 : 2, "\(outcome)")
+            XCTAssertEqual(compose.isShowingNotSentAlert, hasLeft, "\(outcome)")
+            XCTAssertEqual(compose.bodyText, testData.text)
+            XCTAssertEqual(receivers.people.map(\.id), hasLeft ? ["20", "30"] : ["20", "30", "31"])
+        }
+    }
+
     // MARK: - The way back
 
     func test_leave_whenThePhoneIsFull_shouldAskFirst() throws {
@@ -238,6 +314,32 @@ final class TalkFieldViewModelTests: CoreTestCase {
         let close = try XCTUnwrap(alert.actions.last as? AlertAction)
         close.handler?(close)
         XCTAssertEqual(leaveCount, 2)
+    }
+
+    func test_leave_onAFullPhone_shouldAskFromTheFirstLetterOn() throws {
+        try fillThePhone()
+        openPage()
+        XCTAssertEqual(testee.compose?.isSaveFailing, false)
+
+        write("t")
+        drainMainQueue()
+
+        XCTAssertEqual(testee.compose?.isSaveFailing, true)
+    }
+
+    func test_changeOfUser_whenATabHasATextThatIsNotSaved_shouldSayThatItIsLost() throws {
+        try fillThePhone()
+        openPage()
+        let navigation = CoreNavigationController(rootViewController: makePage())
+        var losses: [UnsentPages.Loss] = []
+
+        UnsentPages.addDiscussions(to: .nothing, in: [navigation], env: environment) { losses.append($0) }
+        XCTAssertEqual(losses, [.nothing])
+
+        write()
+        drainMainQueue()
+        UnsentPages.addDiscussions(to: .nothing, in: [navigation], env: environment) { losses.append($0) }
+        XCTAssertEqual(losses, [.nothing, .unknown])
     }
 
     func test_leave_whenTheTextIsSaved_shouldNotAsk() {
@@ -341,6 +443,23 @@ final class TalkFieldViewModelTests: CoreTestCase {
         update(conversation)
     }
 
+    /// To two families, with a file that the server was asked about too long ago.
+    private func pressWithAFileToLookFor() throws {
+        families.guardians = ["20": ["30"], "21": ["31"]]
+        conversation = makeConversation(people: ["20", "21", "30", "31"], gotIt: ["20", "21", "30", "31"])
+        Clock.mockNow(testData.now)
+        openPage()
+        write()
+        let file: File = databaseClient.insert()
+        file.id = "8"
+        file.filename = "some name.pdf"
+        interactors.last?.attachments.send([file])
+        receivers.chooseReplyAll()
+        receivers.didOpenNames(TalkLine(of: receivers), in: "1")
+        Clock.mockNow(testData.now.addingTimeInterval(3600))
+        send()
+    }
+
     private func makePage() -> CoreHostingController<TalkView> {
         let details = MessageDetailsViewModel(
             interactor: MessageDetailsInteractorLive(env: environment, conversationID: "1"),
@@ -426,9 +545,15 @@ private final class MessageInteractorStub: ComposeMessageInteractor {
         return Future { self.promise = $0 }
     }
 
-    func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> { Empty().eraseToAnyPublisher() }
+    var outcomes: [SendAttempt.Outcome] = []
+    func outcomes(of attempts: [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> {
+        Just(outcomes).setFailureType(to: Error.self).eraseToAnyPublisher()
+    }
+
+    /// The answer about the files at the press.
+    let deleted = PassthroughSubject<(files: [File], isComplete: Bool), Never>()
     func restore(_ attachment: MessageDraft.Attachment, copy: URL?) -> File? { nil }
-    func deletedFiles(among files: [File]) -> AnyPublisher<(files: [File], isComplete: Bool), Never> { Empty().eraseToAnyPublisher() }
+    func deletedFiles(among files: [File]) -> AnyPublisher<(files: [File], isComplete: Bool), Never> { deleted.eraseToAnyPublisher() }
     func replaceDeleted(file: File, copy: URL?) -> File? { nil }
     func isFromCanvas(_ file: File) -> Bool { false }
     func release() { isReleased = true }
