@@ -365,6 +365,57 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.isReleased, false)
     }
 
+    func test_openedDraft_whenTheServerRefusesItMeanwhile_shouldSayItAndLetThePersonGoOn() {
+        sendAndCloseThePage()
+        let firstInteractor = interactor
+        openWaitingDraft()
+        testee.pageDidAppear(WeakViewController())
+        XCTAssertEqual(testee.isWaitingForAnswer, true)
+        XCTAssertEqual(testee.isReadOnly, true)
+
+        // WHEN
+        firstInteractor?.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        waitUntil(5) { !testee.isWaitingForAnswer }
+        // THEN
+        XCTAssertEqual(testee.isWaitingForAnswer, false)
+        XCTAssertEqual(testee.isReadOnly, false)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.bodyText, testData.text)
+
+        // WHEN the page saves it
+        testee.bodyText = "other text"
+        leaveTheApp()
+        // THEN the refused send does not come back
+        XCTAssertEqual(waitingDrafts.map(\.state), [.notSent])
+        XCTAssertEqual(waitingDrafts.first?.attempts.count, 0)
+
+        // WHEN
+        testee.errorAlert.notifyCompletion(isConfirmed: true)
+        // THEN it goes out at once, because there is nothing to ask the server about
+        XCTAssertEqual(interactor.lookCount, 0)
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(interactor.parameters?.body, "other text")
+    }
+
+    func test_openedDraft_whenTheServerRefusesItDuringAQuestion_shouldShowNoSecondOne() {
+        sendAndCloseThePage()
+        let firstInteractor = interactor
+        openWaitingDraft()
+        testee.pageDidAppear(WeakViewController())
+        interactor.outcomes = [.notSent]
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, true)
+
+        // WHEN
+        firstInteractor?.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        waitUntil(5) { !testee.isWaitingForAnswer }
+        // THEN
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+        testee.sendAnywayButtonDidTap()
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(waitingDrafts.first?.attempts.map(\.sendCount), [nil])
+    }
+
     /// The server has not answered yet.
     private func sendAndCloseThePage() {
         open(.init(fromType: .new), timeUntilSlow: 0)
