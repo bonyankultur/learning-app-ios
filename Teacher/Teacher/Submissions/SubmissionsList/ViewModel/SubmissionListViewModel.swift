@@ -199,7 +199,9 @@ class SubmissionListViewModel: ObservableObject {
     func messageUsers(from controller: WeakViewController) {
         guard let subject = assignment?.name else { return }
 
-        let recipients = sections
+        // In an anonymous task the list hides the names, and the page of the message would show who has handed in.
+        let isAnonymous = assignment?.anonymizeStudents == true
+        let recipients = isAnonymous ? [] : sections
             .flatMap { section in
                 section.items.compactMap { $0.userAsRecipient }
             }

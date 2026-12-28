@@ -367,6 +367,16 @@ final class SubmissionListViewModelTests: TeacherTestCase {
 
         XCTAssertEqual(routedURL.path, "/conversations/compose")
         XCTAssertEqual(recipientNames, ["John Doe", "Jane Smith"].compactMap { $0.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) })
+
+        // When nobody may see who has handed in
+        assignment.anonymizeStudents = true
+        interactor.assignmentSubject.send(assignment)
+        viewModel.messageUsers(from: WeakViewController())
+
+        // Then
+        let options = ComposeMessageOptions(queryItems: try XCTUnwrap(router.calls.last?.0.queryItems))
+        XCTAssertEqual(options.fieldContents.selectedRecipients, [])
+        XCTAssertEqual(options.fieldContents.subjectText.isEmpty, false)
     }
 
     func testOpenPostPolicy() throws {
