@@ -96,6 +96,7 @@ struct EditCalendarEventScreen: View, ScreenViewTrackable {
                             text: $viewModel.location
                         )
                         .focused($focusedInput, equals: .location)
+                        .onTabKey { focusedInput = $0 ? .address : .title }
                         AUI.Divider()
 
                         AUI.TextEditorCell(
@@ -103,6 +104,8 @@ struct EditCalendarEventScreen: View, ScreenViewTrackable {
                             text: $viewModel.address
                         )
                         .focused($focusedInput, equals: .address)
+                        // The field for the details is a web page, and it does not take the keys from here. Then nothing happens.
+                        .onTabKey { if !$0 { focusedInput = .location } }
                         AUI.Divider()
 
                         AUI.RichContentEditorCell(
