@@ -368525,12 +368525,12 @@
         }
       }
     },
-    "The app is free software. You may use, change and share it under the GNU Affero General Public License, version 3. Some parts have licences of their own. They are in the list." : {
+    "The app is free software. You may use, change and share it under the GNU Affero General Public License, version 3 or later. Some parts have licences of their own. They are in the list below." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appen är fri programvara. Du får använda, ändra och dela den enligt GNU Affero General Public License, version 3. Delar av den har egna licenser. De står i listan."
+            "value" : "Appen är fri programvara. Du får använda, ändra och dela den enligt GNU Affero General Public License, version 3 eller senare. Delar av den har egna licenser. De står i listan nedanför."
           }
         }
       }

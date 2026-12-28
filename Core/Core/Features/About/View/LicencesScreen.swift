@@ -35,8 +35,8 @@ struct LicencesScreen: View {
                     The app has been changed since 24 December 2026. Instructure does not stand behind this version.
                     """, bundle: .core)
                     Text("""
-                    The app is free software. You may use, change and share it under the GNU Affero General Public License, version 3. \
-                    Some parts have licences of their own. They are in the list.
+                    The app is free software. You may use, change and share it under the GNU Affero General Public License, version 3 or later. \
+                    Some parts have licences of their own. They are in the list below.
                     """, bundle: .core)
                     Text("The app comes without any warranty, as far as the law allows.", bundle: .core)
                 }
