@@ -30,6 +30,7 @@ final class MessageDraftWatcherTests: CoreTestCase {
     private var askedOwners: [String] = []
     private var askedTexts: [[String]] = []
     private var scheduler: TestSchedulerOf<DispatchQueue>!
+    private var processManager: MockProcessManager!
     private var conversationCount = 100
     private var root: URL { workingDirectory.appendingPathComponent("MessageDraftWatcherTests", isDirectory: true) }
 
@@ -40,7 +41,8 @@ final class MessageDraftWatcherTests: CoreTestCase {
         askedTexts = []
         store = .init(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
         scheduler = DispatchQueue.test
-        testee = .init(store: store, scheduler: scheduler.eraseToAnyScheduler()) { [weak self] _, owner, attempts in
+        processManager = .init()
+        testee = .init(store: store, scheduler: scheduler.eraseToAnyScheduler(), processManager: processManager) { [weak self] _, owner, attempts in
             self?.askedOwners.append(owner.userID)
             self?.askedTexts.append(attempts.map(\.parameters.body))
             return Just(self?.outcomes ?? []).setFailureType(to: Error.self).eraseToAnyPublisher()
@@ -51,6 +53,7 @@ final class MessageDraftWatcherTests: CoreTestCase {
         testee = nil
         store = nil
         scheduler = nil
+        processManager = nil
         Clock.reset()
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
@@ -285,6 +288,35 @@ final class MessageDraftWatcherTests: CoreTestCase {
         // The first one goes on
         sends.promises["1"]?(.success(nil))
         XCTAssertNil(sends.errors["1"])
+    }
+
+    func test_sendInTurn_whenThePersonLeavesTheApp_shouldSendAtOnce() throws {
+        let sends = try sendTwo()
+        // It asks for time before the person leaves
+        XCTAssertEqual(processManager.backgroundActivityRequestCount, 1)
+
+        // WHEN
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(sends.started, ["1", "2"])
+
+        // WHEN
+        sends.promises["1"]?(.success(nil))
+        scheduler.advance(by: 10)
+        // THEN
+        XCTAssertEqual(sends.started, ["1", "2"])
+    }
+
+    func test_follow_whenAPageHasTheDraftOpen_shouldStillSayNotSent() throws {
+        let draft = makeAnswer(id: "1", secondsAgo: 2)
+        try store.save(draft, of: currentSession)
+        store.setOpen(true, "1")
+
+        testee.follow(Future { $0(.failure(URLError(.cannotConnectToHost))) }, of: draft, earlier: ([], nil, nil, nil), owner: currentSession)
+
+        waitUntil(5) { store.allDrafts(of: currentSession).map(\.state) == [.notSent] }
+        store.setOpen(false, "1")
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.notSent])
     }
 
     func test_sendInTurn_whenItsTimeHasPassed_shouldNotSend() throws {

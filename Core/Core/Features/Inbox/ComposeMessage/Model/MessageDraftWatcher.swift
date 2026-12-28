@@ -37,6 +37,7 @@ public final class MessageDraftWatcher {
     private static let longestTurn: TimeInterval = 10
 
     private let scheduler: AnySchedulerOf<DispatchQueue>
+    private let processManager: ProcessManager
     private let store: MessageDraftStore
     private let ask: (AppEnvironment, LoginSession, [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>
     private var env: AppEnvironment?
@@ -53,12 +54,14 @@ public final class MessageDraftWatcher {
     init(
         store: MessageDraftStore = MessageDraftStore(),
         scheduler: AnySchedulerOf<DispatchQueue> = .main,
+        processManager: ProcessManager = ProcessInfo.processInfo,
         ask: @escaping (AppEnvironment, LoginSession, [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> = { env, owner, attempts in
             SendAttemptInteractor(env: env, owner: owner).outcomes(of: attempts)
         }
     ) {
         self.store = store
         self.scheduler = scheduler
+        self.processManager = processManager
         self.ask = ask
     }
 
@@ -106,7 +109,8 @@ public final class MessageDraftWatcher {
 
     // MARK: - One after the other
 
-    /// On a bad network, the second of two answers could arrive first. So it waits for the result of the first one, but only for a moment.
+    /// On a bad network, the second of two answers could arrive first. So it waits for the result of the first one, but only for a moment, and
+    /// not when the person leaves the app: the wrong order is better than no message.
     /// - parameters:
     ///   - draft: As it is on the phone, with this attempt.
     func sendInTurn(
@@ -127,21 +131,28 @@ public final class MessageDraftWatcher {
         let askedAt = Clock.now
         // It never leaves the phone then, and the draft says "Not Sent".
         let notSent: Error = URLError(.cannotConnectToHost)
+        // Without it, the system can stop the app before the request has left the phone.
+        let background = BackgroundActivity(processManager: processManager, activityName: "Send an answer")
+        _ = background.start {}
         return Future { [self] promise in
-            before.filter { $0 }.map { _ in }
-                .merge(with: Just(()).delay(for: .seconds(Self.longestTurn), scheduler: scheduler))
+            before.filter { $0 }.map { _ in }.receive(on: scheduler)
+                .merge(
+                    with: Just(()).delay(for: .seconds(Self.longestTurn), scheduler: scheduler),
+                    NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification).map { _ in }
+                )
                 .first()
-                .receive(on: scheduler)
                 .sink { [weak self] in
                     // The app can have slept in the meantime, and the person can have opened the message. It must not go out behind their back.
                     guard let self, isAsItWas(draft, of: owner), Clock.now.timeIntervalSince(askedAt) < 3 * Self.longestTurn else {
                         hasResult.send(true)
+                        background.stopAndWait()
                         return promise(.failure(notSent))
                     }
                     let startedAt = Clock.now
                     whenOver(start()) { result in
                         // The time before the start says nothing about the network.
                         promise(result.mapError { SendAttempt.neverLeft($0, seconds: Clock.now.timeIntervalSince(startedAt)) ? notSent : $0 })
+                        background.stopAndWait()
                     }
                 }
                 .store(in: &followed)
@@ -221,10 +232,12 @@ public final class MessageDraftWatcher {
 
     /// The server has said no, so there is nothing to wait for.
     private func wasRefused(_ draft: MessageDraft, earlier: Earlier, of session: LoginSession) {
-        guard isAsItWas(draft, of: session) else { return }
+        // Also while a page has it open. That page saves only what the person changes, so without this the message would look for minutes as if
+        // it was on its way.
+        guard isAsItWas(draft, in: store.allDrafts(of: session)) else { return }
         var refused = draft
         (refused.attempts, refused.sentContent, refused.lastSentAt, refused.isKnownMissing) = earlier
-        try? store.save(refused, of: session)
+        try? store.updateAttempts(of: refused, of: session)
     }
 
     private func askOnce(for draft: MessageDraft, earlier: Earlier, of session: LoginSession) {
@@ -279,7 +292,11 @@ public final class MessageDraftWatcher {
 
     /// In the meantime the person can have opened it, changed it, sent it again or logged out.
     private func isAsItWas(_ draft: MessageDraft, of session: LoginSession) -> Bool {
-        store.drafts(of: session).contains {
+        isAsItWas(draft, in: store.drafts(of: session))
+    }
+
+    private func isAsItWas(_ draft: MessageDraft, in drafts: [MessageDraft]) -> Bool {
+        drafts.contains {
             $0.id == draft.id
                 && $0.lastSentAt == draft.lastSentAt
                 && $0.content == draft.content
