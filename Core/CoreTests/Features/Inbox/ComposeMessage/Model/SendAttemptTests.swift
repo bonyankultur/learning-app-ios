@@ -125,6 +125,64 @@ final class SendAttemptTests: XCTestCase {
         )
     }
 
+    // MARK: - Two equal answers
+
+    func test_search_whenAnEqualMessageWasThereBefore_shouldNotTakeItForThisOne() {
+        var testee = makeAttempt(isAnswer: true)
+        testee.otherMessageIDs = ["1"]
+
+        // WHEN only the other one is there, also if it is known to be not sent
+        XCTAssertEqual(search(testee, in: [("1", 1)]).outcome, .notSent)
+
+        // WHEN this one has arrived too
+        let found = search(testee, in: [("2", 3), ("1", 1)])
+        // THEN
+        XCTAssertEqual(found.outcome, .sent)
+        XCTAssertEqual(found.messageIDs, ["2"])
+    }
+
+    func test_search_whenSeveralEqualOnesWait_shouldBeSentOnlyIfAllAreThere() {
+        let attempts = [0, 10, 20].map { makeAttempt(isAnswer: true, at: $0) }
+        let testees = attempts.indices.map { index in
+            var testee = attempts[index]
+            testee.countTwins(among: attempts.enumerated().filter { $0.offset != index }.map(\.element))
+            return testee
+        }
+
+        XCTAssertEqual(testees.map { search($0, in: []).outcome }, [.notSent, .notSent, .notSent])
+        // Nobody knows which of them it is
+        XCTAssertEqual(testees.map { search($0, in: [("1", 21), ("2", 22)]).outcome }, [.unclear, .unclear, .unclear])
+        // Each has one of its own
+        let all = [("3", 23), ("2", 22), ("1", 21)] as [(id: String, seconds: TimeInterval)]
+        XCTAssertEqual(testees.map { search($0, in: all).outcome }, [.sent, .sent, .sent])
+        XCTAssertEqual(testees.map { search($0, in: all).messageIDs }, [["1"], ["2"], ["3"]])
+    }
+
+    func test_countTwins_shouldLeaveOutOthers() {
+        var testee = makeAttempt(isAnswer: true)
+
+        testee.countTwins(among: [
+            makeAttempt(body: "other text", isAnswer: true),
+            makeAttempt(recipientIDs: ["2"], isAnswer: true),
+            makeAttempt(isAnswer: true, at: 601),
+            makeAttempt()
+        ])
+
+        XCTAssertEqual(testee.twinsBefore, 0)
+        XCTAssertEqual(testee.twinsAfter, 0)
+    }
+
+    func test_decode_ofADraftWithoutThisMemory() throws {
+        let attempt = makeAttempt(isAnswer: true)
+        let data = try JSONEncoder().encode(attempt)
+        XCTAssertEqual(String(data: data, encoding: .utf8)?.contains("otherMessageIDs"), false)
+
+        let testee = try JSONDecoder().decode(SendAttempt.self, from: data)
+
+        XCTAssertEqual(testee, attempt)
+        XCTAssertEqual(search(testee, in: [("1", 1)]).outcome, .sent)
+    }
+
     func test_outcome_whenThePersonHasSentItTwoTimes_shouldKnowBoth() {
         var testee = makeAttempt()
         testee.countOneMore()
@@ -263,13 +321,30 @@ final class SendAttemptTests: XCTestCase {
         recipientIDs: [String] = ["1"],
         fileIDs: [String] = [],
         isAnswer: Bool = false,
-        isBulk: Bool = false
+        isBulk: Bool = false,
+        at seconds: TimeInterval = 0
     ) -> SendAttempt {
         .init(
             parameters: makeParameters(body: body, recipientIDs: recipientIDs, fileIDs: fileIDs, isBulk: isBulk),
             isAnswer: isAnswer,
-            startedAt: testData.start
+            startedAt: testData.start.addingTimeInterval(seconds)
         )
+    }
+
+    /// - parameters:
+    ///   - messages: Equal ones, each with its ID and the seconds after the start.
+    private func search(_ testee: SendAttempt, in messages: [(id: String, seconds: TimeInterval)]) -> (outcome: SendAttempt.Outcome, messageIDs: [String]) {
+        let messages = messages.map { message in
+            APIConversationMessage.make(
+                id: message.id,
+                created_at: testData.start.addingTimeInterval(message.seconds),
+                body: testData.body,
+                author_id: testData.userID,
+                attachments: [],
+                participating_user_ids: [ID(testData.userID), "1"]
+            )
+        }
+        return testee.search(inAnswered: .make(messages: messages), userID: testData.userID, serverClock: 0)
     }
 
     private func makeMessage(

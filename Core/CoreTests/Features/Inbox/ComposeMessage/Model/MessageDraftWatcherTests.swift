@@ -244,7 +244,57 @@ final class MessageDraftWatcherTests: CoreTestCase {
         }
     }
 
+    // MARK: - Two equal answers
+
+    func test_didArrive_shouldTellAllOthersOfTheConversation() throws {
+        let first = makeAnswer(id: "1", secondsAgo: 20)
+        let second = makeAnswer(id: "2", secondsAgo: 10)
+        try store.save(first, of: currentSession)
+        try store.save(second, of: currentSession)
+        try store.save(makeAnswer(id: "3", conversationID: "43", secondsAgo: 5), of: currentSession)
+
+        testee.didArrive(["8"], of: first.attempts[0], owner: currentSession)
+
+        let others = store.drafts(of: currentSession).reduce(into: [:]) { $0[$1.id] = $1.attempts.first?.otherMessageIDs }
+        XCTAssertEqual(others, ["2": ["8"]])
+        // Also an attempt that is not on the phone yet
+        let next = makeAnswer(id: "4", secondsAgo: 0).attempts[0]
+        XCTAssertEqual(testee.knowingOthers(next, owner: currentSession).otherMessageIDs, ["8"])
+        XCTAssertEqual(testee.knowingOthers(first.attempts[0], owner: currentSession).otherMessageIDs, nil)
+        XCTAssertEqual(testee.knowingOthers(next, owner: .make(userID: "some other id")).otherMessageIDs, nil)
+    }
+
+    func test_question_shouldCountTheEqualAnswersThatWait() throws {
+        try store.save(makeAnswer(id: "1", secondsAgo: 20), of: currentSession)
+        try store.save(makeAnswer(id: "3", secondsAgo: 5), of: currentSession)
+        // The server has said that this one is not there
+        var missing = makeAnswer(id: "4", secondsAgo: 15)
+        missing.isKnownMissing = true
+        try store.save(missing, of: currentSession)
+        let draft = makeAnswer(id: "2", secondsAgo: 10)
+        try store.save(draft, of: currentSession)
+
+        let question = testee.question(about: draft.attempts, of: "2", owner: currentSession)
+
+        XCTAssertEqual(question.map(\.twinsBefore), [1])
+        XCTAssertEqual(question.map(\.twinsAfter), [1])
+    }
+
     // MARK: - Private helpers
+
+    private func makeAnswer(id: String, conversationID: String = "42", secondsAgo: TimeInterval) -> MessageDraft {
+        let sentAt = Date().addingTimeInterval(-secondsAgo)
+        var draft = MessageDraft.make(id: id, session: currentSession, kind: .reply, conversationID: conversationID)
+        draft.isSendFailed = true
+        draft.lastSentAt = sentAt
+        draft.sentContent = draft.content
+        draft.attempts = [SendAttempt(
+            parameters: .init(subject: "", body: draft.content.text, recipientIDs: ["1"], conversationID: conversationID, bulkMessage: false),
+            isAnswer: true,
+            startedAt: sentAt
+        )]
+        return draft
+    }
 
     private func followAnswer(_ status: Int, outcomes: [SendAttempt.Outcome]) throws {
         testee.start(env: environment)

@@ -1180,6 +1180,17 @@ final class ComposeMessageViewModel: ObservableObject {
         }
     }
 
+    /// The answer of the server has only the new message, so its ID belongs to this attempt for sure.
+    private func tellWatcherWhenItArrives() {
+        guard let attempt = openAttempts.last, let sender else { return }
+        let next = interactor.didAnswer
+        interactor.didAnswer = { [draftWatcher] conversation, parameters in
+            next?(conversation, parameters)
+            guard let message = conversation.messages?.first(where: { $0.author_id.value == sender.userID }) else { return }
+            draftWatcher.didArrive([message.id.value], of: attempt, owner: sender)
+        }
+    }
+
     // MARK: Several families
 
     /// The page has a title only while it sends.
@@ -1333,7 +1344,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
         let attempts = openAttempts
         interactor
-            .outcomes(of: attempts)
+            .outcomes(of: sender.map { draftWatcher.question(about: attempts, of: draftID, owner: $0) } ?? attempts)
             .map { Result<[SendAttempt.Outcome], Error>.success($0) }
             .catch { Just(.failure($0)) }
             .receive(on: scheduler)
@@ -1471,6 +1482,11 @@ final class ComposeMessageViewModel: ObservableObject {
         if families.targets.count == 1, let target = families.targets.first, Set(target.receiverIDs) == Set(parameters.recipientIDs) {
             attempt.target = target
         }
+        if isAnswer, let sender {
+            // What stands there before this press is another message, also with the same text.
+            attempt.otherMessageIDs = Set(conversation?.messages.filter { $0.authorID == sender.userID }.map(\.id) ?? [])
+            attempt = draftWatcher.knowingOthers(attempt, owner: sender)
+        }
         let earlier = (attempts: openAttempts, sentContent: sentContent, lastSentAt: lastSentAt, isKnownMissing: isKnownMissing)
         lastSentAt = attempt.startedAt
         isKnownMissing = nil
@@ -1492,6 +1508,7 @@ final class ComposeMessageViewModel: ObservableObject {
         // On a full phone this fails, and the message must go out all the same.
         try? saveDraft()
 
+        if isAnswer { tellWatcherWhenItArrives() }
         let request = isAnswer
             ? interactor.addConversationMessage(parameters: parameters)
             : interactor.createConversation(parameters: parameters)

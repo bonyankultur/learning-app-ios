@@ -28,6 +28,12 @@ struct SendAttempt: Codable, Equatable {
     private(set) var sendCount: Int?
     /// The family that it went to, if it went to one. Its names are for the person who looks at it later.
     var target: MessageTarget?
+    /// Own messages in the conversation that are another one for sure. A short answer like "Yes" can stand there more than once. Nil in a draft
+    /// of an earlier version.
+    var otherMessageIDs: Set<String>?
+    /// Only in a question, and never saved: how many equal answers went out shortly before and after this one, also without a clear answer.
+    private(set) var twinsBefore: Int?
+    private(set) var twinsAfter: Int?
 
     /// What the server says about an attempt.
     enum Outcome: Equatable {
@@ -46,6 +52,19 @@ struct SendAttempt: Codable, Equatable {
 
     mutating func countOneMore() {
         sendCount = (sendCount ?? 1) + 1
+    }
+
+    /// - parameters:
+    ///   - others: The last attempts of the other messages that wait.
+    mutating func countTwins(among others: [SendAttempt]) {
+        let twins = others.filter { other in
+            isAnswer && isSame(as: other.parameters, isAnswer: other.isAnswer)
+                // After that time neither of them can be taken for the other.
+                && abs(other.startedAt.timeIntervalSince(startedAt)) < MessageDraft.waitingTime
+        }
+        let count = { (twins: [SendAttempt]) in twins.map { $0.sendCount ?? 1 }.reduce(0, +) }
+        twinsBefore = count(twins.filter { $0.startedAt <= startedAt })
+        twinsAfter = count(twins.filter { $0.startedAt > startedAt })
     }
 
     /// Whether the person sends the same again. The receivers have no order.
@@ -131,13 +150,37 @@ struct SendAttempt: Codable, Equatable {
 
     /// - parameters:
     ///   - conversation: In full, the one that this message answers.
-    func outcome(inAnswered conversation: APIConversation, userID: String, serverClock: TimeInterval) -> Outcome {
-        let fits = (conversation.messages ?? []).map { message in
-            // Canvas can add people to an answer, so other receivers do not make it another message.
-            let isForReceivers = fitOfReceivers(message.participating_user_ids, userID: userID) == .yes
-            return min(fit(of: message, userID: userID, serverClock: serverClock), isForReceivers ? .yes : .unknown)
+    /// - returns: The IDs of the messages only if the outcome is `sent`. None of them can stand for another answer then.
+    func search(
+        inAnswered conversation: APIConversation,
+        userID: String,
+        serverClock: TimeInterval
+    ) -> (outcome: Outcome, messageIDs: [String]) {
+        let found = (conversation.messages ?? [])
+            .filter { otherMessageIDs?.contains($0.id.value) != true }
+            .map { message in
+                // Canvas can add people to an answer, so other receivers do not make it another message.
+                let isForReceivers = fitOfReceivers(message.participating_user_ids, userID: userID) == .yes
+                return (message, fit: min(fit(of: message, userID: userID, serverClock: serverClock), isForReceivers ? .yes : .unknown))
+            }
+            .filter { $0.fit != .no }
+            .sorted { $0.0.created_at < $1.0.created_at }
+        let ids = found.map(\.0.id.value)
+        let before = twinsBefore ?? 0
+        let twins = before + (twinsAfter ?? 0)
+        guard twins > 0 else {
+            let outcome = outcome(of: found.map(\.fit))
+            return (outcome, outcome == .sent ? ids : [])
         }
-        return outcome(of: fits.filter { $0 != .no })
+        if found.isEmpty { return (.notSent, []) }
+        // With fewer than went out, nobody knows which one is missing.
+        let own = sendCount ?? 1
+        guard found.allSatisfy({ $0.fit == .yes }), found.count == own + twins else { return (.unclear, []) }
+        return (.sent, Array(ids[before..<before + own]))
+    }
+
+    func outcome(inAnswered conversation: APIConversation, userID: String, serverClock: TimeInterval) -> Outcome {
+        search(inAnswered: conversation, userID: userID, serverClock: serverClock).outcome
     }
 
     /// - parameters:
