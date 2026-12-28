@@ -37,6 +37,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
     private var settings: DraftSettingsInteractorMock!
     private var store: MessageDraftStore!
     private var watcher: MessageDraftWatcher!
+    private let processManager = MockProcessManager()
     private let familyInteractor = FamilyInteractorStub()
     private let groupInteractor = GroupReceiversInteractorMock()
     private let sendCenter = FamilySendCenter()
@@ -45,7 +46,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
     override func setUp() {
         super.setUp()
         store = .init(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
-        watcher = .init(store: store) { _, _, _ in Empty().eraseToAnyPublisher() }
+        watcher = .init(store: store, processManager: processManager) { _, _, _ in Empty().eraseToAnyPublisher() }
         settings = .init()
         open(.init(fromType: .new))
     }
@@ -375,6 +376,20 @@ final class ComposeMessageDraftTests: CoreTestCase {
         testee.didTapCancel.accept(WeakViewController())
 
         XCTAssertEqual(interactor.isReleased, true)
+    }
+
+    func test_answer_onItsOwnPage_shouldHaveBackgroundTimeUntilTheResult() {
+        open(.init(fromType: .reply(conversation: .make(from: .make(messages: [.make()])))))
+        testee.bodyText = testData.text
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertNotNil(interactor.answeredParameters)
+        XCTAssertEqual(processManager.backgroundActivityRequestCount, 1)
+        let hasReturned = expectation(description: "The thread is free")
+        processManager.startActivity { hasReturned.fulfill() }
+        interactor.answer(nil)
+        wait(for: [hasReturned], timeout: 5)
     }
 
     // MARK: - Change of user
@@ -1267,7 +1282,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
     }
 
     private func assertDraftStaysWhenTheOlderOneHasArrived() {
-        let watcher = MessageDraftWatcher(store: store) { _, _, attempts in
+        let watcher = MessageDraftWatcher(store: store, processManager: processManager) { _, _, attempts in
             Just(attempts.map { _ in .sent }).setFailureType(to: Error.self).eraseToAnyPublisher()
         }
         watcher.start(env: environment)
