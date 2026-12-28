@@ -41,7 +41,7 @@ class AttendanceCellViewModel: CourseDetailsCellViewModel {
     }
 
     /// The page stands beside this row on an iPad. A new one would forget the day and the group that the teacher has chosen.
-    func isOpen(in detail: UINavigationController?) -> Bool {
+    override func isOpen(in detail: UINavigationController?) -> Bool {
         detail?.topViewController?.openedAddress?.path == route
     }
 }
