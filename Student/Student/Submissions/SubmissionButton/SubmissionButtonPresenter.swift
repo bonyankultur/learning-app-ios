@@ -20,7 +20,6 @@ import SafariServices
 import UIKit
 import Core
 import WebKit
-import Lottie
 
 protocol SubmissionButtonViewProtocol: ErrorViewController {
 }
@@ -77,7 +76,6 @@ class SubmissionButtonPresenter: NSObject {
     var arcID: ArcID = .pending
     weak var view: SubmissionButtonViewProtocol?
     var selectedSubmissionTypes: [SubmissionType] = []
-    lazy var flags = env.subscribe(GetEnabledFeatureFlags(context: .currentUser)) {}
 
     private let mediaSubmissionState = SubmissionRetrialState()
     /// The answer decides what goes out. Until it comes, another press does nothing.
@@ -88,9 +86,6 @@ class SubmissionButtonPresenter: NSObject {
         self.view = view
         self.assignmentID = assignmentID
         super.init()
-
-        flags.refresh()
-        NotificationCenter.default.addObserver(self, selector: #selector(handleCelebrate(_:)), name: .celebrateSubmission, object: nil)
     }
 
     func show(_ controller: UIViewController, completion: (() -> Void)? = nil) {
@@ -430,30 +425,6 @@ extension SubmissionButtonPresenter {
         }
         let upload = { mediaUploader.fetch(createSubmission) }
         show(uploading, completion: upload)
-    }
-}
-
-extension SubmissionButtonPresenter {
-    @objc func handleCelebrate(_ notification: Notification) {
-        if flags.first(where: { $0.name == "disable_celebrations" })?.enabled != true,
-            notification.userInfo?["assignmentID"] as? String == assignmentID {
-            performUIUpdate { self.showConfetti() }
-        }
-    }
-
-    func showConfetti() {
-        let viewController = (view as? UIViewController)
-        let hostViewWindow = viewController?.view.window
-        let modallyPresentedViewWindow = viewController?.presentedViewController?.view.window
-
-        guard let view = hostViewWindow ?? modallyPresentedViewWindow else { return }
-        let animation = LottieAnimationView(name: "confetti", bundle: .core)
-        view.addSubview(animation)
-        animation.pin(inside: view)
-        animation.contentMode = .scaleAspectFill
-        animation.play { _ in
-            animation.removeFromSuperview()
-        }
     }
 }
 

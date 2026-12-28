@@ -48,9 +48,7 @@ PARTS = [
 # Files of Canvas itself.
 CANVAS = {"Core/Core/Common/CommonUI/CoreWebView/Model/Features/CanvasLTIPostMessageHandler.js",
           "Core/Core/Common/CommonUI/RichContentEditor/RichContentEditor.css",
-          "Core/Core/Common/CommonUI/RichContentEditor/RichContentEditor.js",
-          # In Canvas since 19 August 2022. Neither the file nor the history of Canvas names a source.
-          "Core/Core/Resources/Animations/confetti.json"}
+          "Core/Core/Common/CommonUI/RichContentEditor/RichContentEditor.js"}
 IN_THE_APP = re.compile(r"^(Core/Core|Student/Student|Teacher/Teacher|Parent/Parent|packages/InstUI)/"
                         r"(.*\.(ttf|otf|woff2?|js|css|lottie)|.*/Animations/.*\.json)$")
 
