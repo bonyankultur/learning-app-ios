@@ -255,6 +255,22 @@ final class FamilyInteractorTests: CoreTestCase {
         }
     }
 
+    func test_live_logins_shouldHaveOnlyThoseThatAreKnownAndAskNothingAboutGuardians() {
+        mockCourse(guardians: [], ofPupils: [])
+        api.mock(
+            GetGuardiansRequest(userID: currentSession.userID, course: testData.course, pupilIDs: ["1", "2", "8"]),
+            error: URLError(.timedOut)
+        )
+        let logins = { FamilyInteractorLive(env: self.environment).logins(ofPupils: ["1", "2", "8"], in: self.testData.course) }
+
+        XCTAssertFirstValue(logins()) { XCTAssertEqual($0, ["1": true, "2": false]) }
+
+        // WHEN this teacher may not see it
+        api.mock(GetLoginRightsRequest(course: testData.course), value: .init(view_user_logins: true, read_sis: false))
+        // THEN
+        XCTAssertFirstValue(logins()) { XCTAssertEqual($0, [:]) }
+    }
+
     func test_live_whenNobodyIsAPupil_shouldNotAskTheServer() {
         SearchRecipient.save(.make(id: "4", common_courses: ["42": ["ObserverEnrollment"]]), filter: "", in: databaseClient)
         api.mock(GetCoursePeopleRequest(course: testData.course, role: .pupils), error: URLError(.timedOut))

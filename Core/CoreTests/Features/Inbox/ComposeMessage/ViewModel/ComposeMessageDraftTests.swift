@@ -2505,6 +2505,10 @@ private final class FamilyInteractorStub: FamilyInteractor {
     /// Nil if the server does not answer.
     var guardianIDs: [String: Set<String>]?
 
+    func logins(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Bool], Error> {
+        Empty().eraseToAnyPublisher()
+    }
+
     func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error> {
         guard let guardianIDs else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
         return Just(guardianIDs).setFailureType(to: Error.self).eraseToAnyPublisher()
