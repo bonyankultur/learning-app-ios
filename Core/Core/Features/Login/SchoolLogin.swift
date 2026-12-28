@@ -37,7 +37,8 @@ public struct SchoolLogin {
 
     /// A page of the school. Without an address, the app shows no button for it.
     public let privacyURL: URL?
-    /// "source": where everybody can get the source code of this app. Without an address, the page with the licences shows no row for it.
+    /// "source": where everybody can get the source code of this app. "{version}" in it stands for the version, because the address must lead to
+    /// the code of exactly this one. Without an address, the page with the licences says nothing about it.
     let sourceURL: URL?
 
     /// "pupils": false is for a school where only the teachers have a login. The app then leaves out what only a pupil or a parent would
@@ -71,7 +72,7 @@ public struct SchoolLogin {
         self.host = host
         self.color = UIColor(hexString: values?["color"] as? String) ?? .textDarkest
         self.privacyURL = (values?["privacy"] as? String).flatMap { URL(string: $0) }
-        self.sourceURL = (values?["source"] as? String).flatMap { URL(string: $0) }
+        self.sourceURL = (values?["source"] as? String).flatMap { Self.sourceURL($0, version: Self.appVersion) }
         self.hasPush = values?["push"] as? Bool ?? false
         self.isPushTest = values?["pushTest"] as? Bool ?? false
         self.hasPupils = values?["pupils"] as? Bool ?? true
@@ -79,6 +80,16 @@ public struct SchoolLogin {
         self.supportAddress = (values?["support"] as? String).flatMap { $0.contains("@") ? $0 : nil }
         self.name = Bundle.main.displayName
         self.client = APIVerifyClient(authorized: true, base_url: URL(string: "https://\(host)"), client_id: id, client_secret: secret)
+    }
+
+    static var appVersion: String? { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String }
+
+    /// - returns: Nil if the address needs a version and there is none. A wrong address is worse than none.
+    static func sourceURL(_ address: String, version: String?) -> URL? {
+        let place = "{version}"
+        guard address.contains(place) else { return URL(string: address) }
+        guard let version, !version.isEmpty else { return nil }
+        return URL(string: address.replacingOccurrences(of: place, with: version))
     }
 
     /// Also true in a build without a school.

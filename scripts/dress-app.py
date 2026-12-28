@@ -48,6 +48,9 @@ def check_login(school):
     source = login.get("source")
     if source is not None and not (isinstance(source, str) and re.fullmatch(r"https://[^\s/]+\.[^\s]+", source)):
         wrong.append("'source' must be an https address")
+    elif source and re.search(r"[{}]", source.replace("{version}", "")):
+        # The app fills in only this word. With a slip of the pen the address would lead nowhere.
+        wrong.append("'source' can hold only {version}")
     if wrong:
         sys.exit("school.json: " + "; ".join(wrong))
     if login:

@@ -25,7 +25,7 @@ struct LicencesScreen: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let licences = Licences.load()
-    /// The school says where the source is. Without an address, the page has no row for it.
+    /// The school says where the source is. Without an address, the page has no sentence and no row for it.
     private let sourceURL = SchoolLogin.current?.sourceURL
 
     var body: some View {
@@ -48,7 +48,16 @@ struct LicencesScreen: View {
                 AUI.Divider()
 
                 if let app = licences?.app { row(app) }
-                if let sourceURL { sourceRow(sourceURL) }
+                if let sourceURL {
+                    Text("The source code of this version (\(SchoolLogin.appVersion ?? "")) is open to everybody. You can read it and get it here:", bundle: .core)
+                        .font(.regular16)
+                        .foregroundStyle(Color.textDarkest)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 24)
+                        .padding(.bottom, 4)
+                        .accessibilityIdentifier("Licences.sourceText")
+                    sourceRow(sourceURL)
+                }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Parts of the app", bundle: .core)

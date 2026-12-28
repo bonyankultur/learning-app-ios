@@ -371186,6 +371186,16 @@
         }
       }
     },
+    "The source code of this version (%@) is open to everybody. You can read it and get it here:" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Källkoden till den här versionen (%@) är öppen för alla. Du kan läsa och hämta den här:"
+          }
+        }
+      }
+    },
     "The storage may be full. Your message is still here." : {
       "localizations" : {
         "sv" : {
