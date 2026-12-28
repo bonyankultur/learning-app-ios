@@ -54,9 +54,7 @@ public enum WebStore {
     /// Call it at the start of the app, before the first page. For logins that have ended in another way, and for a page that has written
     /// something while it closed.
     public static func removeUnused() {
-        // The question below must not be the first thing that the app asks of WebKit. The app ended at each start after the first one, because
-        // only the first one touched a store before it.
-        _ = WKWebsiteDataStore.default()
+        wakeWebKit()
         emptySharedStoreOnce()
         WKWebsiteDataStore.fetchAllDataStoreIdentifiers { identifiers in
             // Somebody can have logged in by now, so the list is read here.
@@ -82,7 +80,14 @@ public enum WebStore {
 
     // MARK: - Private
 
+    /// A question about the stores, or the removal of one, must not be the first thing that the app asks of WebKit. The app ended at each start
+    /// after the first one, because only the first one touched a store before that.
+    private static func wakeWebKit() {
+        _ = WKWebsiteDataStore.default()
+    }
+
     private static func delete(_ identifier: Foundation.UUID) {
+        wakeWebKit()
         WKWebsiteDataStore.remove(forIdentifier: identifier) { error in
             // The same person can be back by now.
             guard error != nil, identifier != owner else { return }
