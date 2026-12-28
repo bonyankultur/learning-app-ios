@@ -1729,6 +1729,8 @@ final class ComposeMessageViewModel: ObservableObject {
         let files: (attachments: [MessageDraft.Attachment], isComplete: Bool) = missingFileCount > 0
             ? (opened?.attachments ?? [], true)
             : draftRecorder.attachments(for: attachments, isFromCanvas: interactor.isFromCanvas)
+        // The app can add something to a draft of an earlier version. A look at it must not bring it to the top of the list.
+        let isOnlyRead = isDraftAsOpened && isNotSentYet == opened?.isSendFailed && lastSentAt == opened?.lastSentAt
         try draftRecorder.save(MessageDraft(
             id: draftRecorder.id,
             owner: .init(session: draftRecorder.session),
@@ -1745,7 +1747,7 @@ final class ComposeMessageViewModel: ObservableObject {
             ),
             alwaysShowRecipients: alwaysShowRecipients,
             teacherOnly: teacherOnly,
-            changedAt: Clock.now,
+            changedAt: isOnlyRead ? opened?.changedAt ?? Clock.now : Clock.now,
             isSendFailed: isNotSentYet,
             content: content,
             untouched: untouched,
