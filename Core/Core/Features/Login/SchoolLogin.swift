@@ -37,6 +37,8 @@ public struct SchoolLogin {
 
     /// A page of the school. Without an address, the app shows no button for it.
     public let privacyURL: URL?
+    /// "source": where everybody can get the source code of this app. Without an address, the page with the licences shows no row for it.
+    let sourceURL: URL?
 
     /// "pupils": false is for a school where only the teachers have a login. The app then leaves out what only a pupil or a parent would
     /// read or do, because it would lead nowhere or say something untrue. Without the word, the app is for all.
@@ -69,6 +71,7 @@ public struct SchoolLogin {
         self.host = host
         self.color = UIColor(hexString: values?["color"] as? String) ?? .textDarkest
         self.privacyURL = (values?["privacy"] as? String).flatMap { URL(string: $0) }
+        self.sourceURL = (values?["source"] as? String).flatMap { URL(string: $0) }
         self.hasPush = values?["push"] as? Bool ?? false
         self.isPushTest = values?["pushTest"] as? Bool ?? false
         self.hasPupils = values?["pupils"] as? Bool ?? true

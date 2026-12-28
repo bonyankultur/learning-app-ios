@@ -214270,6 +214270,16 @@
         }
       }
     },
+    "Licences" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licenser"
+          }
+        }
+      }
+    },
     "Light Blue" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -277168,6 +277178,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已選取部分"
+          }
+        }
+      }
+    },
+    "Parts of the app" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appens delar"
           }
         }
       }
@@ -342372,6 +342392,16 @@
         }
       }
     },
+    "Source code" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Källkod"
+          }
+        }
+      }
+    },
     "Specify the recurrence of the content synchronization. The system will download the selected content based on the frequency specified here." : {
       "localizations" : {
         "ar" : {
@@ -363211,6 +363241,16 @@
         }
       }
     },
+    "Tap a part to read its licence. The licences are in English." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tryck på en del för att läsa hela licensen. Licenserna är på engelska."
+          }
+        }
+      }
+    },
     "Tap here for details" : {
       "localizations" : {
         "ar" : {
@@ -368471,6 +368511,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Svaret går till %lld personer."
+          }
+        }
+      }
+    },
+    "The app comes without any warranty, as far as the law allows." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen lämnas utan någon garanti, så långt lagen tillåter."
+          }
+        }
+      }
+    },
+    "The app is free software. You may use, change and share it under the GNU Affero General Public License, version 3. Some parts have licences of their own. They are in the list." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen är fri programvara. Du får använda, ändra och dela den enligt GNU Affero General Public License, version 3. Delar av den har egna licenser. De står i listan."
           }
         }
       }
@@ -380201,6 +380261,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第三個 %@"
+          }
+        }
+      }
+    },
+    "This app is built on the source code of Canvas for iOS, which Instructure, Inc. holds the copyright to and shares openly. The app has been changed since 24 December 2026. Instructure does not stand behind this version." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den här appen bygger på källkoden till Canvas för iOS, som Instructure, Inc. har upphovsrätten till och delar öppet. Appen har ändrats sedan den 24 december 2026. Instructure står inte bakom den här versionen."
           }
         }
       }
