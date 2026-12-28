@@ -350,6 +350,24 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
         XCTAssertFalse(controller.nextButton.isHidden)
     }
 
+    func test_setCurrentPage_shouldTakeTheMenuOfTheBackButtonAwayForEachDiscussion() {
+        let list = UIViewController()
+        let navigation = CoreNavigationController(rootViewController: list)
+        navigation.pushViewController(controller, animated: false)
+        controller.loadViewIfNeeded()
+
+        for _ in 0..<2 {
+            controller.setCurrentPage(UIViewController(), direction: .forward)
+            XCTAssertEqual(list.navigationItem.backBarButtonItem is BackButtonWithoutMenu, false)
+
+            controller.setCurrentPage(DiscussionPageStub.make(env: environment).page, direction: .forward)
+            XCTAssertEqual(list.navigationItem.backBarButtonItem is BackButtonWithoutMenu, true)
+        }
+
+        controller.setCurrentPage(UIViewController(), direction: .forward)
+        XCTAssertEqual(list.navigationItem.backBarButtonItem is BackButtonWithoutMenu, false)
+    }
+
     func test_setCurrentPage_stopWebViewPlayback() {
         let viewController = ModuleItemSequenceViewController()
         let playerViewController = MockViewController()

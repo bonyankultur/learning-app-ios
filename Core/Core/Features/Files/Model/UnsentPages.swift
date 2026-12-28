@@ -203,7 +203,7 @@ public enum UnsentPages {
         var top = page
         while let parent = top.parent, !(parent is UINavigationController) { top = parent }
         guard let navigation = top.navigationController else { return }
-        (navigation as? CoreNavigationController)?.updateSwipes()
+        (navigation as? CoreNavigationController)?.updateWaysBack()
         updateBackButton(of: top, in: navigation, env: env)
     }
 
