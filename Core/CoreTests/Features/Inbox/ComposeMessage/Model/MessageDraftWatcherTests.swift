@@ -382,6 +382,29 @@ final class MessageDraftWatcherTests: CoreTestCase {
         XCTAssertEqual(testee.knowingOthers(next, owner: .make(userID: "some other id")).otherMessageIDs, nil)
     }
 
+    func test_didArrive_whenTheServerGivesNoID_shouldCountTheAnswerForAllEqualOnes() throws {
+        let first = makeAnswer(id: "1", secondsAgo: 20)
+        let second = makeAnswer(id: "2", secondsAgo: 10)
+        try store.save(second, of: currentSession)
+
+        testee.didArrive([SendAttempt.placeholderID], of: first.attempts[0], owner: currentSession)
+
+        // Also after a new start of the app
+        let nextTestee = MessageDraftWatcher(store: store) { _, _, _ in Empty().eraseToAnyPublisher() }
+        let attempts = try XCTUnwrap(store.drafts(of: currentSession).first?.attempts)
+        let question = nextTestee.question(about: attempts, of: "2", owner: currentSession)
+        XCTAssertEqual(question.map(\.twinsBefore), [1])
+        // Also an attempt that is not on the phone yet, but none with another text
+        let next = makeAnswer(id: "3", secondsAgo: 0).attempts[0]
+        XCTAssertEqual(testee.knowingOthers(next, owner: currentSession).takenEqualOnes, [first.attempts[0].startedAt: 1])
+        let other = SendAttempt(
+            parameters: .init(subject: "", body: "other text", recipientIDs: ["1"], conversationID: "42", bulkMessage: false),
+            isAnswer: true,
+            startedAt: Date()
+        )
+        XCTAssertEqual(testee.knowingOthers(other, owner: currentSession).takenEqualOnes, nil)
+    }
+
     func test_question_shouldCountTheEqualAnswersThatWait() throws {
         try store.save(makeAnswer(id: "1", secondsAgo: 20), of: currentSession)
         try store.save(makeAnswer(id: "3", secondsAgo: 5), of: currentSession)

@@ -47,6 +47,8 @@ public final class MessageDraftWatcher {
     private var followed = Set<AnyCancellable>()
     /// The own messages of a conversation that belong to a known attempt, with the start of that attempt.
     private var arrived: [String: [String: Date]] = [:]
+    /// The attempts that the server has taken without the ID of their message, by the conversation.
+    private var taken: [String: [SendAttempt]] = [:]
     /// For each conversation, whether its last answer has a result.
     private var lastTurns: [String: CurrentValueSubject<Bool, Never>] = [:]
     private var subscriptions = Set<AnyCancellable>()
@@ -186,6 +188,7 @@ public final class MessageDraftWatcher {
     func didArrive(_ messageIDs: [String], of attempt: SendAttempt, owner: LoginSession) {
         guard attempt.isAnswer, let conversationID = attempt.parameters.conversationID else { return }
         messageIDs.forEach { arrived[key(conversationID, owner), default: [:]][$0] = attempt.startedAt }
+        if messageIDs.contains(SendAttempt.placeholderID) { taken[key(conversationID, owner), default: []].append(attempt) }
         for draft in store.allDrafts(of: owner) where draft.conversationID == conversationID {
             var new = draft
             new.attempts = draft.attempts.map { knowingOthers($0, owner: owner) }
@@ -196,9 +199,14 @@ public final class MessageDraftWatcher {
     func knowingOthers(_ attempt: SendAttempt, owner: LoginSession) -> SendAttempt {
         guard attempt.isAnswer, let conversationID = attempt.parameters.conversationID else { return attempt }
         let others = arrived[key(conversationID, owner)]?.filter { $0.value != attempt.startedAt }.map(\.key) ?? []
-        guard !others.isEmpty else { return attempt }
+        let equalOnes = (taken[key(conversationID, owner)] ?? []).filter {
+            $0.startedAt != attempt.startedAt && attempt.isSame(as: $0.parameters, isAnswer: $0.isAnswer)
+        }
         var attempt = attempt
-        attempt.otherMessageIDs = (attempt.otherMessageIDs ?? []).union(others)
+        if !others.isEmpty { attempt.otherMessageIDs = (attempt.otherMessageIDs ?? []).union(others) }
+        if !equalOnes.isEmpty {
+            attempt.takenEqualOnes = equalOnes.reduce(into: attempt.takenEqualOnes ?? [:]) { $0[$1.startedAt] = $1.sendCount ?? 1 }
+        }
         return attempt
     }
 
