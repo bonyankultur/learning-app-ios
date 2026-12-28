@@ -146,6 +146,36 @@ public enum UnsentPages {
         }
     }
 
+    // MARK: - The way back
+
+    /// For each step that takes away a page inside the tabs. The announcement or discussion can stand deep in it, for example in a module.
+    /// - parameters:
+    ///   - leave: Called at once if there is no discussion, soon after if nothing is written, and else only if the person says so.
+    static func askBeforeLeaving(_ page: UIViewController, env: AppEnvironment = .shared, leave: @escaping () -> Void) {
+        guard hasDiscussion(in: page) else { return leave() }
+        addDiscussions(to: .nothing, in: [page], env: env) { [weak page] loss in
+            // A second tap can come before the answer.
+            guard let page, page.presentedViewController == nil else { return }
+            if loss == .nothing { leave() } else { CloseQuestion.ask(on: page, router: env.router, close: leave) }
+        }
+    }
+
+    static func hasDiscussion(in page: UIViewController?) -> Bool { !discussions(in: page).isEmpty }
+
+    /// The page of a discussion calls it when it appears. The back button then asks first. A swipe asks too, see `CoreNavigationController`.
+    static func watchTheWayBack(of page: UIViewController, env: AppEnvironment) {
+        var top = page
+        while let parent = top.parent, !(parent is UINavigationController) { top = parent }
+        guard let navigation = top.navigationController else { return }
+        (navigation as? CoreNavigationController)?.updateSwipeOverThePage()
+        guard navigation.viewControllers.first !== top else { return }
+        top.navigationItem.backAction = UIAction { [weak top] _ in
+            guard let top else { return }
+            // The page can stand in another column by now.
+            askBeforeLeaving(top, env: env) { top.navigationController?.popViewController(animated: true) }
+        }
+    }
+
     private static func discussions(in page: UIViewController?) -> [CoreWebView] {
         guard let page else { return [] }
         if isDiscussion(page) {

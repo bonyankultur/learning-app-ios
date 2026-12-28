@@ -84,8 +84,16 @@ public class CoreSplitViewController: UISplitViewController {
     }
 
     public override func showDetailViewController(_ vc: UIViewController, sender: Any?) {
-        super.showDetailViewController(vc, sender: sender)
-        self.masterNavigationController?.syncStyles()
+        // Another row in the left column takes the place of the page beside it.
+        guard !isCollapsed, let old = detailNavigationController, UnsentPages.hasDiscussion(in: old) else {
+            return replaceDetail(with: vc, sender: sender)
+        }
+        UnsentPages.askBeforeLeaving(old) { [weak self] in self?.replaceDetail(with: vc, sender: sender) }
+    }
+
+    private func replaceDetail(with page: UIViewController, sender: Any?) {
+        super.showDetailViewController(page, sender: sender)
+        masterNavigationController?.syncStyles()
     }
 
     public override func show(_ vc: UIViewController, sender: Any?) {

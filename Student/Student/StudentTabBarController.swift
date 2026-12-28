@@ -260,6 +260,7 @@ class StudentTabBarController: CoreTabBarController, SnackBarProvider {
 extension StudentTabBarController: UITabBarControllerDelegate {
 
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
+        if tabBarController.asksBeforeSecondTap(on: viewController) { return false }
         tabBarController.resetViewControllerIfSelected(viewController)
 
         if let index = viewControllers?.firstIndex(of: viewController), selectedViewController != viewController {

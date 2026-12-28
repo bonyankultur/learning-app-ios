@@ -62,6 +62,7 @@ public struct EmbeddedWebPageContainerScreen: View {
             }
             .onAppear {
                 viewModel.viewController = viewController.value
+                UnsentPages.watchTheWayBack(of: viewController.value, env: env)
             }
         }
         .navBarItems(leading: viewModel.leadingNavigationButton)

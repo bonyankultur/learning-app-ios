@@ -156,6 +156,8 @@ class TeacherTabBarController: CoreTabBarController, SnackBarProvider {
 extension TeacherTabBarController: UITabBarControllerDelegate {
 
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
+        if tabBarController.asksBeforeSecondTap(on: viewController) { return false }
+
         if let index = viewControllers?.firstIndex(of: viewController), selectedViewController != viewController {
             reportScreenView(for: index, viewController: viewController)
         }
