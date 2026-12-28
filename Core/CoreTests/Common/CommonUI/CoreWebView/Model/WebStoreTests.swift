@@ -124,11 +124,11 @@ final class WebStoreTests: CoreTestCase {
     // MARK: - Unused stores
 
     func test_unused_whenNobodyCanReadTheLogins_shouldBeNone() {
-        XCTAssertEqual(WebStore.unused([UUID()], savedSessions: nil), [])
+        XCTAssertEqual(WebStore.unused([Foundation.UUID()], savedSessions: nil), [])
     }
 
     func test_unused_shouldNotHaveASavedLoginOrTheOpenStore() {
-        let old = UUID()
+        let old = Foundation.UUID()
         let saved = WebStore.identifier(of: testData.person1)
         let open = WebStore.identifier(of: testData.person2)
         WebStore.open(for: testData.person2)
