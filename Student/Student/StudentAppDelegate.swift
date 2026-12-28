@@ -497,11 +497,7 @@ extension StudentAppDelegate {
     private func setRootViewController(for role: AppRole) {
         guard let window, let controller = roleView.makeRootViewController(for: role) else { return }
         controller.view.layoutIfNeeded()
-        UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
-            window.rootViewController = controller
-        }, completion: { [weak self] _ in
-            self?.startupDidFinish()
-        })
+        window.showFirstPage(controller) { [weak self] in self?.startupDidFinish() }
     }
 
     private func setTabBarControllerFor(experience: Experience, isStartup: Bool, session: LoginSession?) {
@@ -517,13 +513,9 @@ extension StudentAppDelegate {
 
         let controller = StudentTabBarController(isLearnerDashboardEnabledOnInstance: isLearnerDashboardEnabledOnInstance)
         controller.view.layoutIfNeeded()
-        UIView.transition(with: window, duration: 0.5, options: .transitionFlipFromRight, animations: {
-            window.rootViewController = controller
-        }, completion: { [weak self] _ in
-            if isStartup {
-                self?.startupDidFinish()
-            }
-        })
+        window.showFirstPage(controller) { [weak self] in
+            if isStartup { self?.startupDidFinish() }
+        }
     }
 
     private func startupDidFinish() {
