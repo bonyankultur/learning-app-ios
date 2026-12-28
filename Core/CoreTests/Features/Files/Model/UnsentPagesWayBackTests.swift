@@ -73,6 +73,18 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         }
     }
 
+    func test_leave_whenTheAnswerIsOnTheScreen_shouldAskWithoutAHint() throws {
+        webView.answer = true
+        let view = try XCTUnwrap(page.viewIfLoaded)
+        window.rootViewController?.view.addSubview(view)
+
+        UnsentPages.askBeforeLeaving(page) {}
+
+        XCTAssertEqual((router.presented as? UIAlertController)?.title, "Close without saving?")
+        XCTAssertEqual((router.presented as? UIAlertController)?.message, nil)
+        view.removeFromSuperview()
+    }
+
     func test_leave_whenThereIsNoDiscussion_shouldLeaveAtOnce() {
         var leaveCount = 0
 
@@ -290,6 +302,11 @@ final class UnsentPagesWayBackTests: CoreTestCase {
 
         XCTAssertEqual(classes.goesBackWithAQuestion(), true)
         XCTAssertEqual(classes.viewControllers.count, 2)
+        // The person does not see the answer.
+        XCTAssertEqual(
+            (router.presented as? UIAlertController)?.message,
+            "You have an answer in a discussion that is not sent. Make the window wider to see it."
+        )
 
         try closeWithoutSaving()
         waitUntil(5, shouldFail: true) { classes.viewControllers == [first] }

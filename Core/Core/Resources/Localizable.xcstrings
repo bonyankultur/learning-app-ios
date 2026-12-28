@@ -224610,6 +224610,16 @@
         }
       }
     },
+    "Make the window wider to see it." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gör fönstret bredare för att se det."
+          }
+        }
+      }
+    },
     "Manage Offline Content" : {
       "localizations" : {
         "ar" : {
@@ -432504,6 +432514,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du har fått ett nytt meddelande."
+          }
+        }
+      }
+    },
+    "You have an answer in a discussion that is not sent." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har ett svar i en diskussion som inte är skickat."
           }
         }
       }

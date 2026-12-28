@@ -21,8 +21,9 @@ import UIKit
 /// The one question of all pages before something that a person has written goes away. A page with a draft has a question of its own.
 enum CloseQuestion {
 
-    static func ask(on page: UIViewController, router: Router, close: @escaping () -> Void) {
-        let alert = UIAlertController(title: String(localized: "Close without saving?", bundle: .core), message: nil, preferredStyle: .alert)
+    /// - parameter message: Only if the person cannot see what the question is about.
+    static func ask(on page: UIViewController, router: Router, message: String? = nil, close: @escaping () -> Void) {
+        let alert = UIAlertController(title: String(localized: "Close without saving?", bundle: .core), message: message, preferredStyle: .alert)
         alert.addAction(AlertAction(String(localized: "Continue Writing", bundle: .core), style: .cancel))
         alert.addAction(AlertAction(String(localized: "Close Without Saving", bundle: .core), style: .destructive) { _ in close() })
         router.show(alert, from: page, options: .modal())
