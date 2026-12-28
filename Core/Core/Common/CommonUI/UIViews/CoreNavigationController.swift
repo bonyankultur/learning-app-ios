@@ -67,6 +67,7 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
         // Also for pages that do not tell it themselves.
         ActAsUserWindow.fixedBottomBarDidChange()
         updateSwipes()
+        updateBackMenus()
         // The window can be narrow or wide by now.
         if let page = topViewController, !(page is UINavigationController), UnsentPages.canHoldAnAnswer(page) {
             UnsentPages.updateBackButton(of: page, in: self)
@@ -113,6 +114,21 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
         asksBeforeSheetCloses = mustAsk
     }
 
+    /// The menu lies in the button of the page below. It also leads past a discussion that is itself not on top, for example under a link.
+    /// - parameter next: A page that is about to come on top.
+    func updateBackMenus(adding next: UIViewController? = nil) {
+        let pages = viewControllers + [next].compactMap { $0 }
+        // Nobody can go back past the first page, but in a narrow window the pages of the left column lie below it.
+        let isInsideAnother = parent is UINavigationController
+        let discussion = pages.indices.first { ($0 > 0 || isInsideAnother) && UnsentPages.canHoldAnAnswer(pages[$0]) } ?? pages.count
+        for (index, page) in pages.enumerated() {
+            let hasPageOnTop = index + 1 < pages.count
+            let hasNoMenu = hasPageOnTop && index + 1 >= discussion
+            let isOurs = page.navigationItem.backBarButtonItem is BackButtonWithoutMenu
+            if hasNoMenu != isOurs { page.navigationItem.backBarButtonItem = hasNoMenu ? BackButtonWithoutMenu.make() : nil }
+        }
+    }
+
     /// VoiceOver's gesture for "back".
     open override func accessibilityPerformEscape() -> Bool {
         if viewControllers.count > 1 {
@@ -152,6 +168,7 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
             return
         }
 
+        updateBackMenus(adding: viewController)
         super.pushViewController(viewController, animated: animated)
     }
 }

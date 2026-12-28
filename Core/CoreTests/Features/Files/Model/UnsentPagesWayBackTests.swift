@@ -152,6 +152,38 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         XCTAssertNil(page.navigationItem.backAction)
     }
 
+    func test_menuOfTheBackButton_shouldBeAwayOnlyWhereItLeadsPastADiscussion() {
+        let list = UIViewController()
+        let link = UIViewController()
+        let hasNoMenu = { (page: UIViewController) in page.navigationItem.backBarButtonItem is BackButtonWithoutMenu }
+        navigation.setViewControllers([first, list], animated: false)
+
+        // WHEN the discussion comes on top
+        navigation.pushViewController(page, animated: false)
+        // THEN its own button, which lies in the page below, has no menu
+        XCTAssertEqual([first, list, page].map(hasNoMenu), [false, true, false])
+
+        // WHEN a link is open on top of it
+        navigation.pushViewController(link, animated: false)
+        // THEN
+        XCTAssertEqual([first, list, page, link].map(hasNoMenu), [false, true, true, false])
+
+        // WHEN the discussion is gone
+        navigation.setViewControllers([first, list, link], animated: false)
+        navigation.updateBackMenus()
+        // THEN
+        XCTAssertEqual([first, list, link].map(hasNoMenu), [false, false, false])
+    }
+
+    func test_backButtonWithoutMenu_shouldNotTakeTheMenuOfTheSystem() {
+        let testee = BackButtonWithoutMenu.make()
+
+        testee.menu = UIMenu(children: [UIAction(title: "some page") { _ in }])
+
+        XCTAssertNil(testee.menu)
+        XCTAssertEqual(testee.accessibilityLabel, "Back")
+    }
+
     func test_goBack_whenPressedTwiceBeforeThePageAnswers_shouldGoBackOnce() {
         let middle = UIViewController()
         navigation.setViewControllers([first, middle, page], animated: false)
