@@ -261,8 +261,40 @@ final class FamilyInteractorTests: CoreTestCase {
         let recipients = [makeRecipient("4")]
 
         XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: recipients, in: testData.course)) { receivers in
-            XCTAssertEqual(receivers, FamilyReceivers(families: [], teachers: [], others: recipients, otherGuardianIDs: ["4"]))
+            XCTAssertEqual(receivers.others, recipients)
+            XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["4"]])
+            XCTAssertEqual(receivers.targets.map(\.course), [self.testData.course])
         }
+    }
+
+    func test_live_whenGuardiansAndTeachersAreChosen_shouldNeverMixTwoFamilies() {
+        let save = { (id: String, roles: [String]) in
+            SearchRecipient.save(.make(id: ID(id), common_courses: ["42": roles]), filter: "", in: self.databaseClient)
+        }
+        save("4", ["ObserverEnrollment"])
+        save("5", ["ObserverEnrollment"])
+        save("9", ["TeacherEnrollment"])
+        save("10", ["TaEnrollment"])
+        save("11", ["TeacherEnrollment", "ObserverEnrollment"])
+
+        // One guardian and the colleagues talk together
+        XCTAssertEqual(liveTargets(of: ["4", "9", "10"]), [["4", "9", "10"]])
+        XCTAssertEqual(liveTargets(of: ["4", "5"]), [["4"], ["5"]])
+        XCTAssertEqual(liveTargets(of: ["4", "5", "9"]), [["9"], ["4"], ["5"]])
+        // The teacher 11 is a guardian too, perhaps of another pupil
+        XCTAssertEqual(liveTargets(of: ["4", "11"]), [["11"], ["4"]])
+        // Only colleagues: the message goes out as it always has
+        XCTAssertEqual(liveTargets(of: ["9", "10"]), nil)
+        XCTAssertEqual(liveTargets(of: ["9", "11"]), nil)
+    }
+
+    /// Nil if the message goes out as it always has.
+    private func liveTargets(of ids: [String]) -> [[String]]? {
+        var targets: [[String]]?
+        XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: ids.map(makeRecipient), in: testData.course)) { receivers in
+            targets = receivers.needsTargets ? receivers.targets.map(\.receiverIDs) : nil
+        }
+        return targets
     }
 
     func test_live_whenARoleIsNotKnown_shouldAskTheServer() {

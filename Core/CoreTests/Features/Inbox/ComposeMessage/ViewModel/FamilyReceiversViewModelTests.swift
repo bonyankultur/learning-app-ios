@@ -447,23 +447,35 @@ final class FamilyReceiversViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.targets.map(\.receiverIDs), [["1", "4"]])
     }
 
-    // MARK: - After the send
+    // MARK: - Guardians without a child
 
-    func test_targetsToName_whenOnlyGuardiansAreChosen_shouldHaveThem() {
-        interactor.result = .success(FamilyReceivers(
-            families: [], teachers: [], others: [testData.guardian4, testData.guardian5], otherGuardianIDs: ["4", "5"]
-        ))
-        recipients.send([testData.guardian4, testData.guardian5])
-        XCTAssertEqual(testee.targets, [])
-        XCTAssertEqual(testee.targetsToName.map(\.receiverIDs), [["4", "5"]])
+    func test_targets_ofGuardiansWithoutAPupil_shouldBeOneConversationForEach() {
+        let guardians = [testData.guardian4, testData.guardian5]
+        interactor.result = .success(FamilyReceivers(families: [], teachers: [], others: guardians, otherGuardianIDs: ["4", "5"]))
 
-        // WHEN one of them is a teacher
-        interactor.result = .success(FamilyReceivers(
-            families: [], teachers: [], others: [testData.guardian4, testData.guardian5], otherGuardianIDs: ["4"]
-        ))
-        testee.retry()
+        // WHEN the teacher chooses two
+        recipients.send(guardians)
         // THEN
-        XCTAssertEqual(testee.targetsToName, [])
+        XCTAssertEqual(testee.state, .ready)
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["4"], ["5"]])
+        XCTAssertEqual(testee.list(of: nil)?.countText, "2 guardians")
+
+        // WHEN it is "all guardians"
+        let all = Recipient(ids: ["4", "5"], name: "All Observers", avatarURL: nil)
+        interactor.result = .success(FamilyReceivers(
+            families: [], teachers: [], others: [all], names: ["4": "guardian 4", "5": "guardian 5"], otherGuardianIDs: ["4", "5"]
+        ))
+        recipients.send([all])
+        // THEN
+        XCTAssertEqual(testee.targets.map(\.receiverIDs), [["4"], ["5"]])
+        XCTAssertEqual(testee.list(of: all)?.countText, "2 guardians")
+
+        // WHEN one of them is only a teacher
+        interactor.result = .success(FamilyReceivers(families: [], teachers: guardians, others: []))
+        recipients.send(guardians)
+        // THEN the message goes out as it always has
+        XCTAssertEqual(testee.state, .notNeeded)
+        XCTAssertEqual(testee.targets, [])
     }
 
     // MARK: - Texts

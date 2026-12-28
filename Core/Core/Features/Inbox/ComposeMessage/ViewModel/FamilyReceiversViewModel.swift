@@ -25,7 +25,7 @@ import UIKit
 final class FamilyReceiversViewModel: ObservableObject {
 
     enum State: Equatable {
-        /// Nobody of the receivers is a pupil, or the person is no teacher.
+        /// Nobody of the receivers is a pupil or a guardian, or the person is no teacher.
         case notNeeded
         case loading
         case failed
@@ -183,7 +183,7 @@ final class FamilyReceiversViewModel: ObservableObject {
         self.receivers = receivers
         if let openedFamily { self.openedFamily = receivers.families.first { $0.pupil == openedFamily.pupil } }
         // A group can have lost all its pupils. Then nobody gets the message, and not those who were in it before.
-        state = receivers.families.isEmpty && receivers.pupilIDsByGroup.isEmpty ? .notNeeded : .ready
+        state = receivers.needsTargets ? .ready : .notNeeded
         if !hasOnlyEmptyGroups { didFindNobody = false }
     }
 
@@ -203,15 +203,6 @@ final class FamilyReceiversViewModel: ObservableObject {
         state == .ready ? receivers?.targets ?? [] : []
     }
 
-    /// For the line after the send. It has numbers also if the message goes out as it always has, because only guardians are chosen.
-    var targetsToName: [MessageTarget] {
-        guard state == .notNeeded, let receivers, receivers.families.isEmpty, receivers.teachers.isEmpty else { return targets }
-        let ids = receivers.others.flatMap(\.ids)
-        guard !ids.isEmpty, receivers.otherGuardianIDs.isSuperset(of: ids) else { return [] }
-        let guardians = ids.map { Recipient(id: $0, name: "", avatarURL: nil) }
-        return [MessageTarget(name: "", receiverIDs: ids, isFamily: false, guardians: guardians)]
-    }
-
     /// Whether there is a line for the teacher.
     var hasStatus: Bool {
         switch state {
@@ -224,7 +215,8 @@ final class FamilyReceiversViewModel: ObservableObject {
     /// The teacher must hear that nobody but the pupils gets it.
     var isOutsideCourse: Bool { receivers?.isOutsideCourse == true }
 
-    var hasPupils: Bool { state == .ready }
+    /// Each family gets a conversation of its own. So the switch for separate messages has no meaning.
+    var hasTargets: Bool { state == .ready }
 
     /// The pupils who get nothing, with the chosen groups that they are in.
     var unreached: [(family: PupilFamily, groupIDs: [String])] {
@@ -239,7 +231,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     ///   - recipient: Nil for all of them.
     /// - returns: Nil if the message goes out as it always has, or if nobody has asked for this receiver yet.
     func list(of recipient: Recipient?) -> ReceiverList? {
-        guard let receivers, !receivers.families.isEmpty || !receivers.pupilIDsByGroup.isEmpty,
+        guard let receivers, receivers.needsTargets,
               recipient.map(foundRecipients.contains) ?? true
         else { return nil }
         return ReceiverList(of: recipient, in: receivers.targets, unreached: unreached)

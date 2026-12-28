@@ -48,6 +48,12 @@ struct FamilyReceivers: Codable, Equatable {
     /// Those of `others` who are guardians in the course.
     var otherGuardianIDs = Set<String>()
 
+    /// False if the message can go out as it always has, for example to teachers. One guardian without the child is enough for true: two of them
+    /// can be of different families, and in one conversation they would see each other's names and answers.
+    var needsTargets: Bool {
+        !families.isEmpty || !pupilIDsByGroup.isEmpty || !otherGuardianIDs.isDisjoint(with: others.flatMap(\.ids))
+    }
+
     /// One conversation for each of these. Two families are never in the same one.
     var targets: [MessageTarget] {
         let families = families.filter(\.canBeReached)
@@ -68,21 +74,7 @@ struct FamilyReceivers: Codable, Equatable {
         var seenIDs = Set<String>()
         let teacherIDs = teachers.flatMap(\.ids).filter { seenIDs.insert($0).inserted }
         let namedTeachers = people(teacherIDs, in: teachers)
-        if targets.count == 1, others.isEmpty {
-            // The colleague belongs to a talk about one pupil. With many pupils the same message would come many times.
-            targets[0].receiverIDs += teacherIDs
-            targets[0].teachers = namedTeachers
-        } else if !teacherIDs.isEmpty {
-            let name = String(localized: "Teachers", bundle: .core)
-            targets.append(MessageTarget(
-                name: teacherIDs.count == 1 ? namedTeachers?.first?.displayName ?? teachers[0].displayName : name,
-                receiverIDs: teacherIDs,
-                isFamily: false,
-                course: course,
-                teachers: namedTeachers
-            ))
-        }
-        return targets + others.flatMap { other in
+        var otherTargets = others.flatMap { other in
             other.ids
                 .filter { seenIDs.insert($0).inserted }
                 .map { id in
@@ -97,6 +89,27 @@ struct FamilyReceivers: Codable, Equatable {
                     )
                 }
         }
+        if targets.isEmpty, otherTargets.count == 1, !teacherIDs.isEmpty, otherGuardianIDs.isDisjoint(with: teacherIDs) {
+            // One guardian and the colleagues talk together. A colleague who is a guardian too can be of another family.
+            otherTargets[0].receiverIDs += teacherIDs
+            otherTargets[0].teachers = namedTeachers
+            return otherTargets
+        }
+        if targets.count == 1, others.isEmpty {
+            // The colleague belongs to a talk about one pupil. With many pupils the same message would come many times.
+            targets[0].receiverIDs += teacherIDs
+            targets[0].teachers = namedTeachers
+        } else if !teacherIDs.isEmpty {
+            let name = String(localized: "Teachers", bundle: .core)
+            targets.append(MessageTarget(
+                name: teacherIDs.count == 1 ? namedTeachers?.first?.displayName ?? teachers[0].displayName : name,
+                receiverIDs: teacherIDs,
+                isFamily: false,
+                course: course,
+                teachers: namedTeachers
+            ))
+        }
+        return targets + otherTargets
     }
 
     func groupIDs(of family: PupilFamily) -> [String] {
