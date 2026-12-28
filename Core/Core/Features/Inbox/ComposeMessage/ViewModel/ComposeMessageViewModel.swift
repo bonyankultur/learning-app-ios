@@ -928,7 +928,11 @@ final class ComposeMessageViewModel: ObservableObject {
 
         didTapRetry
             .handleEvents(receiveOutput: { [weak self] _ in
-                self?.isShowingErrorDialog = true
+                guard let self else { return }
+                guard isShowingErrorDialog else { return isShowingErrorDialog = true }
+                // "Retry" has failed at once, and the message is still closing. It would close again without a word.
+                isShowingErrorDialog = false
+                scheduler.schedule { [weak self] in self?.isShowingErrorDialog = true }
             })
             .map { [errorAlert] value in
                 errorAlert.userConfirmation().map { value }
