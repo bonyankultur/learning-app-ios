@@ -463,6 +463,29 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.attempts.map(\.sendCount), [nil])
     }
 
+    func test_openedDraft_whenAFileIsOpen_shouldSayThatItWasRefusedAfterTheFileIsClosed() {
+        sendAndCloseThePage()
+        let firstInteractor = interactor
+        openWaitingDraft()
+        let page = UIViewController()
+        window.rootViewController = page
+        testee.pageDidAppear(WeakViewController(page))
+        page.present(UIViewController(), animated: false)
+        waitUntil(5, shouldFail: true) { page.presentedViewController != nil }
+
+        // WHEN
+        firstInteractor?.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        waitUntil(5) { !testee.isWaitingForAnswer }
+        // THEN
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+
+        // WHEN
+        page.dismiss(animated: false)
+        waitUntil(5) { testee.isShowingErrorDialog }
+        // THEN
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+    }
+
     func test_openedDraft_whenOnlyAnOlderSendIsLeft_shouldSayNotSentIfTheServerDidNotHaveThatOne() throws {
         for isKnownMissing in [true, nil] as [Bool?] {
             sendAndCloseThePage()
