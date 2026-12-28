@@ -246,6 +246,20 @@ final class UnsentPagesWayBackTests: CoreTestCase {
 
     // MARK: - Columns and tabs
 
+    func test_hasDiscussion_inColumnsThatAreNotLoaded_shouldFindItOnce() {
+        let split = WideSplit()
+        split.viewControllers = [UINavigationController(rootViewController: UIViewController()), UINavigationController(rootViewController: page)]
+        var answerCount = 0
+        webView.answer = true
+
+        XCTAssertEqual(UnsentPages.hasDiscussion(in: split), true)
+        UnsentPages.addDiscussions(to: .nothing, in: [split], env: environment) { loss in
+            answerCount += 1
+            XCTAssertEqual(loss, .discussion)
+        }
+        XCTAssertEqual(answerCount, 1)
+    }
+
     func test_anotherRowInTheLeftColumn_whenAnAnswerIsWritten_shouldAskFirst() throws {
         let split = WideSplit()
         let detail = CoreNavigationController(rootViewController: page)
