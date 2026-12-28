@@ -76,7 +76,7 @@ public struct InboxView: View, ScreenViewTrackable {
         .background(Color.backgroundLightest)
         .onAppear { model.pageDidAppear() }
         .toolbar {
-            if model.isShowMenuButton {
+            if model.isShowMenuButton, !model.hasButtonsInTopRow {
                 ToolbarItem(placement: .topBarLeading) {
                     if #available(iOS 26, *) {
                         menuButton
@@ -86,7 +86,7 @@ public struct InboxView: View, ScreenViewTrackable {
                 }
             }
 
-            if !model.isReadOnly {
+            if !model.isReadOnly, !model.hasButtonsInTopRow {
                 ToolbarItem(placement: .topBarTrailing) {
                     if #available(iOS 26, *) {
                         newMessageButton
@@ -97,6 +97,8 @@ public struct InboxView: View, ScreenViewTrackable {
             }
         }
         .navigationBarStyle(.global)
+        // SwiftUI would show the bar again.
+        .toolbar(model.hasButtonsInTopRow ? .hidden : .automatic, for: .navigationBar)
         .confirmationAlert(
             isPresented: $model.isShowingDeleteDraftDialog,
             presenting: model.deleteDraftAlert

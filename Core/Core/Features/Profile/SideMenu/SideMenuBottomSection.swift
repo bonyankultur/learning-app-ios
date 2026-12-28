@@ -35,7 +35,7 @@ struct SideMenuBottomSection: View {
         if let tabs = dashboard as? UITabBarController {
             dashboard = tabs.selectedViewController ?? tabs
         }
-        if let split = dashboard as? UISplitViewController {
+        if let split = dashboard.columnsOfTab {
             dashboard = split.masterNavigationController ?? split
         }
         return dashboard

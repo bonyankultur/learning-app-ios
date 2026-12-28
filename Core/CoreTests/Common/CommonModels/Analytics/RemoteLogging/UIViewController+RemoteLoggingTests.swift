@@ -32,5 +32,9 @@ class UIViewControllerLoggingTests: CoreTestCase {
         let splitView = UISplitViewController()
         splitView.viewControllers = [UINavigationController(rootViewController: courseListView)]
         XCTAssertEqual(splitView.loggableName, "SearchNoMatchView")
+
+        let calendar = UISplitViewController()
+        calendar.viewControllers = [UINavigationController(rootViewController: PlannerViewController.create())]
+        XCTAssertEqual(TabWithColumns.make(with: calendar, isPad: true).loggableName, "PlannerViewController")
     }
 }

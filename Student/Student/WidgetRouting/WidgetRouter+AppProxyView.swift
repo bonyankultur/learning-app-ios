@@ -27,7 +27,7 @@ extension WidgetRouter.AppViewProxy {
     var selectedTabController: UIViewController? { tabController?.selectedViewController }
 
     var selectedTabSplitController: UISplitViewController? {
-        selectedTabController as? UISplitViewController
+        selectedTabController?.columnsOfTab
     }
 
     var selectedTabMasterController: UINavigationController? {

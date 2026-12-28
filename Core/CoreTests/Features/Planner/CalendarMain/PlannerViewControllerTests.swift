@@ -34,6 +34,26 @@ class PlannerViewControllerTests: CoreTestCase {
         studentAccessInteractor = StudentAccessInteractorMock()
     }
 
+    func test_buttons_shouldStandInOnlyOneRow() {
+        let topRow = UINavigationItem()
+        controller.loadViewIfNeeded()
+        XCTAssertEqual(controller.navigationItem.leftBarButtonItem, controller.profileButton)
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItems, [controller.addButton, controller.todayButton])
+
+        // WHEN the window is wide
+        controller.putButtons(in: topRow)
+        // THEN
+        XCTAssertEqual(topRow.leftBarButtonItem, controller.profileButton)
+        XCTAssertEqual(topRow.rightBarButtonItems, [controller.addButton, controller.todayButton])
+        XCTAssertEqual(controller.navigationItem.leftBarButtonItems ?? [], [])
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItems ?? [], [])
+
+        // WHEN it is narrow
+        controller.putButtons(in: nil)
+        // THEN
+        XCTAssertEqual(controller.navigationItem.leftBarButtonItem, controller.profileButton)
+    }
+
     func test_addEventButtonVisible_whenNotRestricted() {
         studentAccessInteractor.setRestricted(false)
         controller = PlannerViewController.create(

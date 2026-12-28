@@ -44,6 +44,19 @@ class InboxViewModelTests: CoreTestCase {
         )
     }
 
+    func test_buttonsInTheRowOfTheTabs() {
+        let page = InboxViewController(model: testee)
+        let topRow = UINavigationItem()
+
+        page.putButtons(in: topRow)
+        XCTAssertEqual(testee.hasButtonsInTopRow, true)
+        XCTAssertEqual(topRow.leftBarButtonItem?.accessibilityIdentifier, "Inbox.profileButton")
+        XCTAssertEqual(topRow.rightBarButtonItem?.accessibilityIdentifier, "Inbox.newMessageButton")
+
+        page.putButtons(in: nil)
+        XCTAssertEqual(testee.hasButtonsInTopRow, false)
+    }
+
     func testInteractorStateMappedToViewModel() {
         XCTAssertEqual(testee.state, mockInteractor.state.value)
         XCTAssertEqual(testee.messages.count, 1)
