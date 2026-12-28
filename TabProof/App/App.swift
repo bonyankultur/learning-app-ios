@@ -26,7 +26,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         default: WebPage()
         }
         window = UIWindow(windowScene: scene)
-        window?.rootViewController = UINavigationController(rootViewController: page)
+        let isRow = ProcessInfo.processInfo.environment["PAGE"] == "row"
+        window?.rootViewController = isRow ? RowPages.make() : UINavigationController(rootViewController: page)
         window?.makeKeyAndVisible()
     }
 }

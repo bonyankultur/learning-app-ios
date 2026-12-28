@@ -50,6 +50,17 @@ final class TabTests: XCTestCase {
         expect(#"["ab",""]"#)
     }
 
+    /// As a fast hand types: no letter of the second field may stand in the first one.
+    func test_5_withOurKeys_whenTypedWithoutAPause_shouldPutEachLetterInItsField() {
+        open("keys")
+        app.typeKey(.tab, modifierFlags: [])
+        for letter in "abcd" { app.typeKey(String(letter), modifierFlags: []) }
+        app.typeKey(.tab, modifierFlags: [])
+        for letter in "efgh" { app.typeKey(String(letter), modifierFlags: []) }
+        expect(#"["abcd","efgh"]"#)
+        print("PROOF without a pause: \(state)")
+    }
+
     /// Only tells what the system does with fields of its own.
     func test_4_fieldsOfTheSystem() {
         open("native")

@@ -385,8 +385,10 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -derivedDataPath "$RUNNER_TEMP/data" 2>&1 | xcbeautify --quiet
 
-      - name: Press the keys
+      - name: Press the keys and look at the row of the tabs
         run: |
+          mkdir -p "$RUNNER_TEMP/output/pictures"
+          export TEST_RUNNER_PICTURES="$RUNNER_TEMP/output/pictures"
           xcrun simctl bootstatus "$SIMULATOR_ID"
           result=0
           xcodebuild test-without-building -project TabProof/TabProof.xcodeproj -scheme TabProof \
