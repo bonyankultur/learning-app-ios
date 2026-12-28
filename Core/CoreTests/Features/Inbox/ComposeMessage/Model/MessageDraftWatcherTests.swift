@@ -17,6 +17,7 @@
 //
 
 import Combine
+import CombineSchedulers
 @testable import Core
 import TestsFoundation
 import XCTest
@@ -28,6 +29,8 @@ final class MessageDraftWatcherTests: CoreTestCase {
     private var outcomes: [SendAttempt.Outcome] = []
     private var askedOwners: [String] = []
     private var askedTexts: [[String]] = []
+    private var scheduler: TestSchedulerOf<DispatchQueue>!
+    private var conversationCount = 100
     private var root: URL { workingDirectory.appendingPathComponent("MessageDraftWatcherTests", isDirectory: true) }
 
     override func setUp() {
@@ -36,7 +39,8 @@ final class MessageDraftWatcherTests: CoreTestCase {
         askedOwners = []
         askedTexts = []
         store = .init(place: .init(root: root, oldDatabaseFolder: root, oldUploads: root))
-        testee = .init(store: store) { [weak self] _, owner, attempts in
+        scheduler = DispatchQueue.test
+        testee = .init(store: store, scheduler: scheduler.eraseToAnyScheduler()) { [weak self] _, owner, attempts in
             self?.askedOwners.append(owner.userID)
             self?.askedTexts.append(attempts.map(\.parameters.body))
             return Just(self?.outcomes ?? []).setFailureType(to: Error.self).eraseToAnyPublisher()
@@ -46,6 +50,8 @@ final class MessageDraftWatcherTests: CoreTestCase {
     override func tearDown() {
         testee = nil
         store = nil
+        scheduler = nil
+        Clock.reset()
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
     }
@@ -244,6 +250,62 @@ final class MessageDraftWatcherTests: CoreTestCase {
         }
     }
 
+    // MARK: - One after the other
+
+    func test_sendInTurn_shouldWaitForTheResultOfTheOneBefore() throws {
+        for error in [nil, URLError(.timedOut)] as [Error?] {
+            let sends = try sendTwo()
+            XCTAssertEqual(sends.started, ["1"])
+
+            // WHEN the first one has arrived, or has failed
+            sends.promises["1"]?(error.map { .failure($0) } ?? .success(nil))
+            scheduler.advance()
+            // THEN
+            XCTAssertEqual(sends.started, ["1", "2"])
+
+            // WHEN the time of the wait comes to its end
+            scheduler.advance(by: 10)
+            // THEN nothing goes out two times
+            XCTAssertEqual(sends.started, ["1", "2"])
+        }
+    }
+
+    func test_sendInTurn_whenTheOneBeforeHasNoResult_shouldGoAfterTenSeconds() throws {
+        let sends = try sendTwo()
+
+        scheduler.advance(by: 9)
+        XCTAssertEqual(sends.started, ["1"])
+        scheduler.advance(by: 1)
+        XCTAssertEqual(sends.started, ["1", "2"])
+
+        // WHEN there is no network at the start
+        sends.promises["2"]?(.failure(URLError(.notConnectedToInternet)))
+        // THEN it has never left the phone
+        XCTAssertEqual((sends.errors["2"] as? URLError)?.code, .cannotConnectToHost)
+        // The first one goes on
+        sends.promises["1"]?(.success(nil))
+        XCTAssertNil(sends.errors["1"])
+    }
+
+    func test_sendInTurn_whenItsTimeHasPassed_shouldNotSend() throws {
+        // WHEN the person has opened the message in the meantime
+        var sends = try sendTwo()
+        store.setOpen(true, "2")
+        scheduler.advance(by: 10)
+        // THEN
+        XCTAssertEqual(sends.started, ["1"])
+        XCTAssertEqual((sends.errors["2"] as? URLError)?.code, .cannotConnectToHost)
+        store.setOpen(false, "2")
+
+        // WHEN the app has slept
+        sends = try sendTwo()
+        Clock.mockNow(Date().addingTimeInterval(3600))
+        scheduler.advance(by: 10)
+        // THEN
+        XCTAssertEqual(sends.started, ["1"])
+        XCTAssertEqual((sends.errors["2"] as? URLError)?.code, .cannotConnectToHost)
+    }
+
     // MARK: - Two equal answers
 
     func test_didArrive_shouldTellAllOthersOfTheConversation() throws {
@@ -306,6 +368,32 @@ final class MessageDraftWatcherTests: CoreTestCase {
     }
 
     // MARK: - Private helpers
+
+    private final class Sends {
+        var started: [String] = []
+        var promises: [String: (Result<URLResponse?, Error>) -> Void] = [:]
+        var errors: [String: Error] = [:]
+        var subscriptions = Set<AnyCancellable>()
+    }
+
+    /// In a conversation of its own each time.
+    private func sendTwo() throws -> Sends {
+        Clock.reset()
+        let sends = Sends()
+        conversationCount += 1
+        let conversationID = "\(conversationCount)"
+        for id in ["1", "2"] {
+            let draft = makeAnswer(id: id, conversationID: conversationID, secondsAgo: 0)
+            try store.save(draft, of: currentSession)
+            testee.sendInTurn(draft, in: conversationID, owner: currentSession) {
+                sends.started.append(id)
+                return Future { sends.promises[id] = $0 }
+            }
+            .sink(receiveCompletion: { if case .failure(let error) = $0 { sends.errors[id] = error } }, receiveValue: { _ in })
+            .store(in: &sends.subscriptions)
+        }
+        return sends
+    }
 
     private func makeAnswer(id: String, conversationID: String = "42", secondsAgo: TimeInterval) -> MessageDraft {
         let sentAt = Date().addingTimeInterval(-secondsAgo)

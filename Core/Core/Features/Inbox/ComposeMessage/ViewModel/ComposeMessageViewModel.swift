@@ -1191,6 +1191,18 @@ final class ComposeMessageViewModel: ObservableObject {
         }
     }
 
+    /// - returns: Nil if the draft is not on the phone. Then the field waits for the answer, and there is no second message.
+    private func answerInTurn(_ parameters: MessageParameters, _ attempt: SendAttempt) -> Future<URLResponse?, Error>? {
+        guard isInTalk, let sender, let conversationID = parameters.conversationID,
+              let draft = draftRecorder?.saved, draft.lastSentAt == attempt.startedAt
+        else { return nil }
+        return draftWatcher.sendInTurn(draft, in: conversationID, owner: sender) { [interactor, env] in
+            // The app can work for another account by now.
+            guard sender == env.currentSession else { return Future { $0(.failure(URLError(.cannotConnectToHost))) } }
+            return interactor.addConversationMessage(parameters: parameters)
+        }
+    }
+
     // MARK: Several families
 
     /// The page has a title only while it sends.
@@ -1510,7 +1522,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
         if isAnswer { tellWatcherWhenItArrives() }
         let request = isAnswer
-            ? interactor.addConversationMessage(parameters: parameters)
+            ? answerInTurn(parameters, attempt) ?? interactor.addConversationMessage(parameters: parameters)
             : interactor.createConversation(parameters: parameters)
 
         runningSend = (request, earlier)

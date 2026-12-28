@@ -17,6 +17,7 @@
 //
 
 import Combine
+import CombineSchedulers
 import UIKit
 
 /// Finds out whether a message has arrived that the app sent without an answer. It only asks, and it never sends.
@@ -32,6 +33,10 @@ public final class MessageDraftWatcher {
     /// The conversation that the person sees as a talk. Its bubble says already that the message has gone out.
     var conversationOnScreen: String?
 
+    /// How long an answer waits for the one before it.
+    private static let longestTurn: TimeInterval = 10
+
+    private let scheduler: AnySchedulerOf<DispatchQueue>
     private let store: MessageDraftStore
     private let ask: (AppEnvironment, LoginSession, [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>
     private var env: AppEnvironment?
@@ -41,15 +46,19 @@ public final class MessageDraftWatcher {
     private var followed = Set<AnyCancellable>()
     /// The own messages of a conversation that belong to a known attempt, with the start of that attempt.
     private var arrived: [String: [String: Date]] = [:]
+    /// For each conversation, whether its last answer has a result.
+    private var lastTurns: [String: CurrentValueSubject<Bool, Never>] = [:]
     private var subscriptions = Set<AnyCancellable>()
 
     init(
         store: MessageDraftStore = MessageDraftStore(),
+        scheduler: AnySchedulerOf<DispatchQueue> = .main,
         ask: @escaping (AppEnvironment, LoginSession, [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error> = { env, owner, attempts in
             SendAttemptInteractor(env: env, owner: owner).outcomes(of: attempts)
         }
     ) {
         self.store = store
+        self.scheduler = scheduler
         self.ask = ask
     }
 
@@ -93,6 +102,59 @@ public final class MessageDraftWatcher {
                     }
                 )
         }
+    }
+
+    // MARK: - One after the other
+
+    /// On a bad network, the second of two answers could arrive first. So it waits for the result of the first one, but only for a moment.
+    /// - parameters:
+    ///   - draft: As it is on the phone, with this attempt.
+    func sendInTurn(
+        _ draft: MessageDraft,
+        in conversationID: String,
+        owner: LoginSession,
+        send: @escaping () -> Future<URLResponse?, Error>
+    ) -> Future<URLResponse?, Error> {
+        let hasResult = CurrentValueSubject<Bool, Never>(false)
+        let before = lastTurns.updateValue(hasResult, forKey: key(conversationID, owner))
+        let start = { [weak self] () -> Future<URLResponse?, Error> in
+            let answer = send()
+            self?.whenOver(answer) { _ in hasResult.send(true) }
+            return answer
+        }
+        guard let before, !before.value else { return start() }
+
+        let askedAt = Clock.now
+        // It never leaves the phone then, and the draft says "Not Sent".
+        let notSent: Error = URLError(.cannotConnectToHost)
+        return Future { [self] promise in
+            before.filter { $0 }.map { _ in }
+                .merge(with: Just(()).delay(for: .seconds(Self.longestTurn), scheduler: scheduler))
+                .first()
+                .receive(on: scheduler)
+                .sink { [weak self] in
+                    // The app can have slept in the meantime, and the person can have opened the message. It must not go out behind their back.
+                    guard let self, isAsItWas(draft, of: owner), Clock.now.timeIntervalSince(askedAt) < 3 * Self.longestTurn else {
+                        hasResult.send(true)
+                        return promise(.failure(notSent))
+                    }
+                    let startedAt = Clock.now
+                    whenOver(start()) { result in
+                        // The time before the start says nothing about the network.
+                        promise(result.mapError { SendAttempt.neverLeft($0, seconds: Clock.now.timeIntervalSince(startedAt)) ? notSent : $0 })
+                    }
+                }
+                .store(in: &followed)
+        }
+    }
+
+    private func whenOver(_ answer: Future<URLResponse?, Error>, then next: @escaping (Result<URLResponse?, Error>) -> Void) {
+        answer
+            .sink(
+                receiveCompletion: { if case .failure(let error) = $0 { next(.failure(error)) } },
+                receiveValue: { next(.success($0)) }
+            )
+            .store(in: &followed)
     }
 
     // MARK: - Two equal answers
