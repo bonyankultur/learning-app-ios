@@ -63,6 +63,18 @@ final class SchoolTelemetryTests: XCTestCase {
         XCTAssertEqual(receiver.errors.count, 0)
     }
 
+    func test_seen_whenABrokenLineHasLostAMark_shouldSendTheStepAndTheCode() {
+        let lineIsBroken = NSError(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost)
+
+        SchoolTelemetry.seen(.screen, step: .attendanceList, error: lineIsBroken)
+        XCTAssertEqual(receiver.errors.count, 0)
+
+        SchoolTelemetry.seen(.screen, step: .attendanceMark, error: lineIsBroken)
+        XCTAssertEqual(receiver.errors.count, 1)
+        XCTAssertEqual(receiver.errors.first?.fields["step"], "attendance mark")
+        XCTAssertEqual(receiver.errors.first?.fields["code"], "NSURLErrorDomain -1005")
+    }
+
     func test_seen_withoutAnError_shouldUseTheLastFailedRequest() {
         answer(status: 500)
         SchoolTelemetry.seen(.screen)

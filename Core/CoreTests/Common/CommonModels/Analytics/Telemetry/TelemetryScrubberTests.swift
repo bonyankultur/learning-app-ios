@@ -95,6 +95,17 @@ final class TelemetryScrubberTests: XCTestCase {
         XCTAssertEqual(TelemetryScrubber.isFault(code: "HTTP 500"), true)
     }
 
+    func test_isFault_whenTheLineBreaks_shouldBeOnlyForTheMarksOfTheAttendance() {
+        let lineIsBroken = "NSURLErrorDomain -1005"
+        XCTAssertEqual(TelemetryScrubber.isFault(code: lineIsBroken, step: .attendanceMark), true)
+        XCTAssertEqual(TelemetryScrubber.isFault(code: lineIsBroken, step: .attendanceRest), true)
+        XCTAssertEqual(TelemetryScrubber.isFault(code: lineIsBroken, step: .attendanceList), false)
+        XCTAssertEqual(TelemetryScrubber.isFault(code: lineIsBroken), false)
+
+        // WHEN the phone is offline
+        XCTAssertEqual(TelemetryScrubber.isFault(code: "NSURLErrorDomain -1009", step: .attendanceMark), false)
+    }
+
     // MARK: - Names
 
     func test_titleAndFingerprint() {

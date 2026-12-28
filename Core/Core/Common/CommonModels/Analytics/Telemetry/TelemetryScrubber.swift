@@ -415,8 +415,12 @@ extension TelemetryScrubber {
 
     /// No fault of the app or the server: the phone is offline or full, or the person stopped it.
     /// A server that does not answer in time is a fault, because we want to know when our server is slow.
-    public static func isFault(code: String) -> Bool {
-        !offlineCodes.contains(code) && !cancelledCodes.contains(code) && code != "NSCocoaErrorDomain 13"
+    ///
+    /// A line that breaks is no fault either, with one exception: the mark of a student in the attendance is lost then, and nothing sends it
+    /// again by itself.
+    public static func isFault(code: String, step: Step? = nil) -> Bool {
+        if code == "NSURLErrorDomain -1005", step == .attendanceMark || step == .attendanceRest { return true }
+        return !offlineCodes.contains(code) && !cancelledCodes.contains(code) && code != "NSCocoaErrorDomain 13"
     }
 
     private static let offlineCodes: Set<String> = [
