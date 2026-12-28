@@ -108,10 +108,14 @@ extension UIViewController {
         addDismissBarButton(.done, side: side)
     }
 
+    /// - parameter barButtonSystemItem: `.cancel` for a page whose work goes away with this button. With "Done", a person would believe that it is
+    ///   sent. Each other value is "Done".
     public func addDismissBarButton(_ barButtonSystemItem: UIBarButtonItem.SystemItem, side: NavigationItemSide) {
+        let isCancel = barButtonSystemItem == .cancel
+        let title = isCancel ? String(localized: "Cancel", bundle: .core) : String(localized: "Done", bundle: .core)
         let button = {
             if #available(iOS 26, *) {
-                UIBarButtonItem(title: .init(localized: "Done", bundle: .core), style: .prominent, target: self, action: #selector(dismissDoneButton))
+                UIBarButtonItem(title: title, style: isCancel ? .plain : .prominent, target: self, action: #selector(dismissDoneButton))
             } else {
                 UIBarButtonItem(barButtonSystemItem: barButtonSystemItem, target: self, action: #selector(dismissDoneButton))
             }

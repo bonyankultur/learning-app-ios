@@ -37,6 +37,26 @@ class UIViewControllerExtensionsTests: XCTestCase {
         XCTAssertEqual(controller.navigationItem.rightBarButtonItems?.first?.action, #selector(controller.dismissDoneButton))
     }
 
+    /// The first one throws the work away. A person must not take it for the button that sends.
+    func test_dismissButtons_shouldSayWhatTheyDo() throws {
+        let controller = UIViewController()
+
+        controller.addCancelButton(side: .left)
+        let cancel = try XCTUnwrap(controller.navigationItem.leftBarButtonItems?.first)
+        XCTAssertEqual(cancel.title, "Cancel")
+        XCTAssertEqual(cancel.style, .plain)
+
+        controller.addDoneButton(side: .right)
+        let done = try XCTUnwrap(controller.navigationItem.rightBarButtonItems?.first)
+        XCTAssertEqual(done.title, "Done")
+        XCTAssertEqual(done.style, .prominent)
+
+        for button in [cancel, done] {
+            XCTAssertEqual(button.accessibilityIdentifier, "screen.dismiss")
+            XCTAssertEqual(button.tintColor?.hexString, Brand.shared.linkColor.hexString)
+        }
+    }
+
     func testAddDoneButton() {
         let controller = UIViewController()
         controller.addDoneButton(side: .left)
