@@ -67,7 +67,6 @@ struct TalkView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if details.state == .data, details.isReplyButtonVisible, let compose = field.compose {
                 TalkFieldView(field: field, compose: compose, receivers: receivers, canReplyAll: !details.isStudentAccessRestricted)
-                    .onChange(of: compose.isSaveFailing) { UnsentPages.watchTheWayBack(of: controller.value, env: env) }
             }
         }
         .notUpdatedLine(isShown: details.isNotUpdated)

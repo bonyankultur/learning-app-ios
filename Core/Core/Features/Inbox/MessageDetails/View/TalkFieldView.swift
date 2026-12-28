@@ -27,6 +27,7 @@ struct TalkFieldView: View {
     let canReplyAll: Bool
 
     @Environment(\.viewController) private var controller
+    @Environment(\.appEnvironment) private var env
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isWaitingLong = false
@@ -48,6 +49,8 @@ struct TalkFieldView: View {
         .padding(.vertical, 8)
         .background(Color.backgroundLightest)
         .onChange(of: line, initial: true) { _, line in receivers.didShow(line) }
+        // Here and not on the page around it: only this view is drawn again when the message changes.
+        .onChange(of: compose.isSaveFailing) { UnsentPages.watchTheWayBack(of: controller.value, env: env) }
         .task(id: line.waiting) {
             // Mostly the answer comes at once, and a text that comes and goes is only noise.
             isWaitingLong = false
