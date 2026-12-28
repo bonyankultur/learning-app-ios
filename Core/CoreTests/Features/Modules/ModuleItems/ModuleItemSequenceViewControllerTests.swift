@@ -368,6 +368,38 @@ class ModuleItemSequenceViewControllerTests: CoreTestCase {
         XCTAssertEqual(list.navigationItem.backBarButtonItem is BackButtonWithoutMenu, false)
     }
 
+    /// As a class on an iPad: a navigation, two columns in its page, and the module in the navigation of the right column.
+    func test_setCurrentPage_inTheRightColumnOfAClass_shouldTurnTheSwipeOfTheClassOffForEachDiscussion() {
+        let rightColumn = CoreNavigationController(rootViewController: UIViewController())
+        rightColumn.pushViewController(controller, animated: false)
+        let columns = UISplitViewController()
+        columns.viewControllers = [CoreNavigationController(rootViewController: UIViewController()), rightColumn]
+        // The system does it only when the columns are on the screen.
+        if rightColumn.parent == nil { columns.addChild(rightColumn) }
+        let classPage = UIViewController()
+        classPage.addChild(columns)
+        let classes = CoreNavigationController(rootViewController: UIViewController())
+        classes.pushViewController(classPage, animated: false)
+        controller.loadViewIfNeeded()
+        let isSwipeOn = { classes.interactiveContentPopGestureRecognizer?.isEnabled }
+
+        controller.setCurrentPage(UIViewController(), direction: .forward)
+        XCTAssertEqual(isSwipeOn(), true)
+
+        // WHEN a discussion comes with "Next"
+        controller.setCurrentPage(DiscussionPageStub.make(env: environment).page, direction: .forward)
+        // THEN
+        XCTAssertEqual(isSwipeOn(), false)
+
+        controller.setCurrentPage(UIViewController(), direction: .forward)
+        XCTAssertEqual(isSwipeOn(), true)
+
+        // WHEN one comes with "Previous"
+        controller.setCurrentPage(DiscussionPageStub.make(env: environment).page, direction: .reverse)
+        // THEN
+        XCTAssertEqual(isSwipeOn(), false)
+    }
+
     func test_setCurrentPage_stopWebViewPlayback() {
         let viewController = ModuleItemSequenceViewController()
         let playerViewController = MockViewController()
