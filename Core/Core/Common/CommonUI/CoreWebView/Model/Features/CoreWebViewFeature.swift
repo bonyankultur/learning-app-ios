@@ -28,4 +28,6 @@ open class CoreWebViewFeature {
     open func apply(on webView: CoreWebView) {}
     open func remove(from: CoreWebView) {}
     open func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {}
+    /// Also for a load that has failed before the page changed.
+    open func webView(_ webView: WKWebView, didFail navigation: WKNavigation!) {}
 }

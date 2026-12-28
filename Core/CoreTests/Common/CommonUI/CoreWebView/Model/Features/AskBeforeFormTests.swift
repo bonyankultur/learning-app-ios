@@ -77,6 +77,45 @@ final class AskBeforeFormTests: CoreTestCase {
         }
     }
 
+    /// Edit, Cancel, begin an answer, Edit. While a load begins, the web view has the new address already.
+    func test_form_whenItOpensASecondTime_shouldAskAgain() {
+        webView.goesAtOnce = true
+        webView.answer = false
+        XCTAssertEqual(stops(testData.form), true)
+        XCTAssertEqual(webView.url, testData.form.url)
+        XCTAssertEqual(stops(testData.form), false)
+
+        // WHEN the person comes back from the form, and begins an answer
+        webView.address = testData.reading
+        webView.answer = true
+        webView.requests = []
+
+        // THEN
+        XCTAssertEqual(stops(testData.form), true)
+        XCTAssertEqual(webView.requests, [])
+        XCTAssertEqual((router.presented as? UIAlertController)?.title, "Close without saving?")
+    }
+
+    func test_form_whenALoadNeverCame_shouldAskAgainAfterTheNextOne() {
+        let ends: [() -> Void] = [
+            { self.testee.webView(self.webView, didFinish: nil) },
+            { self.testee.webView(self.webView, didFail: nil) }
+        ]
+        for end in ends {
+            router.viewControllerCalls = []
+            // Two quick taps, and only one load.
+            webView.answer = false
+            XCTAssertEqual(stops(testData.form), true)
+            XCTAssertEqual(stops(testData.form), false)
+            XCTAssertEqual(stops(testData.form), true)
+            end()
+
+            webView.answer = true
+            XCTAssertEqual(stops(testData.form), true)
+            XCTAssertNotNil(router.presented)
+        }
+    }
+
     func test_otherWays_shouldPass() {
         webView.answer = true
 
@@ -99,12 +138,14 @@ final class AskBeforeFormTests: CoreTestCase {
         var answer: Bool?
         var address: URL?
         var requests: [URLRequest] = []
+        var goesAtOnce = false
         override var url: URL? { address }
 
         override func askForUnsentText(timeout: TimeInterval, completion: @escaping (Bool?) -> Void) { completion(answer) }
 
         override func load(_ request: URLRequest) -> WKNavigation? {
             requests.append(request)
+            if goesAtOnce { address = request.url }
             return nil
         }
     }
