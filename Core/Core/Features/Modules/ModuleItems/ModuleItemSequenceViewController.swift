@@ -215,12 +215,12 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
 
     @IBAction private func goPrevious() {
         guard let prev = sequence?.prev else { return }
-        show(item: prev, direction: .reverse)
+        UnsentPages.askBeforeLeaving(self, env: env) { [weak self] in self?.show(item: prev, direction: .reverse) }
     }
 
     @IBAction private func goNext() {
         guard let next = sequence?.next else { return }
-        show(item: next, direction: .forward)
+        UnsentPages.askBeforeLeaving(self, env: env) { [weak self] in self?.show(item: next, direction: .forward) }
     }
 }
 

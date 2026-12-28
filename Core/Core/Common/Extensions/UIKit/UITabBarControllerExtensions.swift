@@ -41,6 +41,14 @@ extension UITabBarController {
         }
     }
 
+    /// A second tap on a tab closes the pages in it.
+    /// - returns: True if a discussion stands there. It is asked first, and the tab must not do anything by itself.
+    public func asksBeforeSecondTap(on viewController: UIViewController) -> Bool {
+        guard selectedViewController === viewController, UnsentPages.hasDiscussion(in: viewController) else { return false }
+        UnsentPages.askBeforeLeaving(viewController) { [weak self] in self?.resetViewControllerIfSelected(viewController) }
+        return true
+    }
+
     public func resetSelectedViewController() {
         guard let selected = selectedViewController else { return }
         resetViewControllerIfSelected(selected)

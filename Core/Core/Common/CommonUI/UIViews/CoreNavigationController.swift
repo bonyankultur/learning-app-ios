@@ -66,6 +66,7 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
         super.viewDidLayoutSubviews()
         // Also for pages that do not tell it themselves.
         ActAsUserWindow.fixedBottomBarDidChange()
+        updateSwipeOverThePage()
     }
 
     open override func viewDidAppear(_ animated: Bool) {
@@ -76,6 +77,26 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
     open override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         visibilityObservation.viewDidDisappear()
+    }
+
+    // MARK: - Unsent text
+
+    /// The system also goes back with a swipe in the middle of a page, and that one can not be asked. It is off where a text can stand. The swipe
+    /// from the edge stays, and asks.
+    func updateSwipeOverThePage() {
+        guard #available(iOS 26, *) else { return }
+        interactiveContentPopGestureRecognizer?.isEnabled = !UnsentPages.hasDiscussion(in: topViewController)
+    }
+
+    /// The web page can answer only a moment later, so the page does not follow the finger here. It goes back by itself if nothing is written.
+    /// - returns: False if there is no discussion on the page, and the swipe can begin.
+    func goesBackWithAQuestion() -> Bool {
+        guard let page = topViewController, UnsentPages.hasDiscussion(in: page) else { return false }
+        UnsentPages.askBeforeLeaving(page) { [weak self, weak page] in
+            guard let self, topViewController === page else { return }
+            popViewController(animated: true)
+        }
+        return true
     }
 
     // MARK: - Navigation Methods
@@ -106,7 +127,8 @@ extension CoreNavigationController: UIGestureRecognizerDelegate {
      Enabling it on the root view when it also have a swipe gesture setup causes a weird screen freeze issue.
      */
     public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        viewControllers.count != 1
+        guard viewControllers.count != 1 else { return false }
+        return gestureRecognizer !== interactivePopGestureRecognizer || !goesBackWithAQuestion()
     }
 
     public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {

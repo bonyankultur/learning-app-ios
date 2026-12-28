@@ -43,7 +43,10 @@ public class DashboardContainerViewController: CoreNavigationController {
 
     override public func show(_ vc: UIViewController, sender: Any?) {
         vc.addNavigationButton(
-            .back { [weak self] in self?.popViewController(animated: true) },
+            .back { [weak self] in
+                guard let self, !goesBackWithAQuestion() else { return }
+                popViewController(animated: true)
+            },
             side: .left
         )
 
@@ -103,7 +106,7 @@ public class DashboardContainerViewController: CoreNavigationController {
             return false
         }
 
-        return masterNav.viewControllers.count == 1
+        return masterNav.viewControllers.count == 1 && !goesBackWithAQuestion()
     }
 
     // MARK: - Private Methods
