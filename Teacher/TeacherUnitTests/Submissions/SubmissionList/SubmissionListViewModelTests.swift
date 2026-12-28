@@ -377,6 +377,7 @@ final class SubmissionListViewModelTests: TeacherTestCase {
         let options = ComposeMessageOptions(queryItems: try XCTUnwrap(router.calls.last?.0?.queryItems))
         XCTAssertEqual(options.fieldContents.selectedRecipients, [])
         XCTAssertEqual(options.fieldContents.subjectText.isEmpty, false)
+        XCTAssertEqual(options.extras.isAnonymousTask, true)
     }
 
     func testOpenPostPolicy() throws {

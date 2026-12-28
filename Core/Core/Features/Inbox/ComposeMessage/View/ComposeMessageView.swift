@@ -511,6 +511,15 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         // VoiceOver reads it with "To".
                         .accessibilityHidden(true)
                 }
+                if let text = model.anonymousTaskText {
+                    Text(text)
+                        .font(.regular14)
+                        .foregroundStyle(Color.textDark)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, defaultHorizontalPaddingValue)
+                        .padding(.bottom, defaultVerticalPaddingValue)
+                }
                 if let text = model.nobodyText {
                     Text(text)
                         .font(.regular14)

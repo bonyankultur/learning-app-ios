@@ -99,6 +99,13 @@ final class ComposeMessageViewModel: ObservableObject {
             : nil
     }
 
+    /// The list of an anonymous task gives no names. Without a word, the empty line looks like a fault.
+    var anonymousTaskText: String? {
+        isAnonymousTask && recipients.isEmpty
+            ? String(localized: "The assignment is anonymous. So no recipients are selected.", bundle: .core)
+            : nil
+    }
+
     struct OpenedList: Identifiable, Equatable {
         /// Nil for all receivers of the message.
         let recipient: Recipient?
@@ -263,6 +270,7 @@ final class ComposeMessageViewModel: ObservableObject {
     private var teachersOfStudentID: String?
     private var autoSelectAllRecipients: Bool = false
     private var teacherOnly: Bool = false
+    private var isAnonymousTask = false
     private var sendIndividualToggleLastValue: Bool = false
     private let maxRecipientCount = 100
     private var insertedSignature = ""
@@ -798,6 +806,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.teachersOfStudentID = extras.teachersOfStudentID
         self.alwaysShowRecipients = extras.alwaysShowRecipients
         self.teacherOnly = extras.teacherOnly
+        self.isAnonymousTask = extras.isAnonymousTask
         self.autoSelectAllRecipients = extras.selectAllRecipientsInitially
         // Set initial Message Values so can check if there are any changes or not
         untouched = options.draft?.untouched ?? content

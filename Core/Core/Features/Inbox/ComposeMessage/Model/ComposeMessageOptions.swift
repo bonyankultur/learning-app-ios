@@ -57,19 +57,23 @@ public struct ExtraMessageOptions {
     var alwaysShowRecipients: Bool
     var teacherOnly: Bool
     var selectAllRecipientsInitially: Bool = false
+    /// The page then says why it opens without receivers.
+    var isAnonymousTask: Bool = false
 
     public init(
         autoTeacherSelect: Bool = false,
         teachersOfStudentID: String? = nil,
         alwaysShowRecipients: Bool = false,
         teacherOnly: Bool = false,
-        selectAllRecipientsInitially: Bool = false
+        selectAllRecipientsInitially: Bool = false,
+        isAnonymousTask: Bool = false
     ) {
         self.autoTeacherSelect = autoTeacherSelect
         self.teachersOfStudentID = teachersOfStudentID
         self.alwaysShowRecipients = alwaysShowRecipients
         self.teacherOnly = teacherOnly
         self.selectAllRecipientsInitially = selectAllRecipientsInitially
+        self.isAnonymousTask = isAnonymousTask
     }
 }
 
@@ -142,6 +146,8 @@ public class ComposeMessageOptions {
                 extras.alwaysShowRecipients = queryItem.value?.boolValue ?? false
             case .teacherOnly:
                 extras.teacherOnly = queryItem.value?.boolValue ?? false
+            case .isAnonymousTask:
+                extras.isAnonymousTask = queryItem.value?.boolValue ?? false
             }
         }
 
@@ -357,6 +363,7 @@ extension ComposeMessageOptions {
         case autoTeacherSelect
         case alwaysShowRecipients
         case teacherOnly
+        case isAnonymousTask
     }
 
     public var queryItems: [URLQueryItem] {
@@ -392,6 +399,7 @@ extension ComposeMessageOptions {
         queryItems.append(.init(key: .autoTeacherSelect, value: String(extras.autoTeacherSelect)))
         queryItems.append(.init(key: .alwaysShowRecipients, value: String(extras.alwaysShowRecipients)))
         queryItems.append(.init(key: .teacherOnly, value: String(extras.teacherOnly)))
+        queryItems.append(.init(key: .isAnonymousTask, value: String(extras.isAnonymousTask)))
 
         return queryItems
     }
