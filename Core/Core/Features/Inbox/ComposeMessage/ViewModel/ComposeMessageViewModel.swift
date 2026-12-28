@@ -46,7 +46,7 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published private(set) var isSendSlow = false
     var isSending: Bool { state == .loading }
     /// The message can still arrive, so the person can read it and send it again, but not change it.
-    let isWaitingForAnswer: Bool
+    @Published private(set) var isWaitingForAnswer: Bool
     /// Nobody knows whether the message is there. The person can only send it again or delete it.
     let isMaybeSent: Bool
     /// The page of such a message has its own button, beside the reason.
@@ -426,6 +426,7 @@ final class ComposeMessageViewModel: ObservableObject {
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &subscriptions)
         bindDraft()
+        bindRefusal()
         if options.draft == nil {
             if let familyAnswer = options.familyAnswer { addOwnGuardians(of: familyAnswer) }
             if let conversation { findReach(in: conversation) }
@@ -1716,6 +1717,34 @@ final class ComposeMessageViewModel: ObservableObject {
             .publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in try? self?.saveDraft() }
             .store(in: &subscriptions)
+    }
+
+    /// The page has the draft of a send that an earlier page has begun. If the server refuses that send now, only the watcher hears it, and it
+    /// writes it into the draft.
+    private func bindRefusal() {
+        guard isWaitingForAnswer, deliveries == nil else { return }
+        NotificationCenter.default
+            .publisher(for: MessageDraftStore.didChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.lookForRefusal() }
+            .store(in: &subscriptions)
+    }
+
+    private func lookForRefusal() {
+        // The draft must be another one than this page has saved, and the page must not have sent it again: on a full phone, that send is only
+        // here.
+        guard isWaitingForAnswer, !isSending, let draftRecorder, let saved = draftRecorder.saved, lastSentAt == saved.lastSentAt,
+              let draft = draftStore?.allDrafts(of: draftRecorder.session).first(where: { $0.id == saved.id }),
+              draft.lastSentAt != saved.lastSentAt
+        else { return }
+        // Without this, the next save of the page would bring the refused send back.
+        (openAttempts, sentContent, lastSentAt, isKnownMissing) = (draft.attempts, draft.sentContent, draft.lastSentAt, draft.isKnownMissing)
+        // An older send of the same message can still arrive.
+        guard draft.state == .notSent else { return }
+        isWaitingForAnswer = false
+        // Another question on the page has its own way to go on, and iOS shows only one.
+        let hasQuestion = isShowingNoAnswerAlert || isShowingSendAgainDialog || isShowingCancelDialog
+        if hasPage, !hasQuestion { didFailSendingMessage() }
     }
 
     private func saveDraft() throws {
