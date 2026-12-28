@@ -55,9 +55,7 @@ public struct AssignmentEditorView: View, ScreenViewTrackable {
         form
             .navigationBarTitleDisplayMode(.inline)
             .navBarItems(leading: {
-                Button(action: {
-                    env.router.dismiss(controller)
-                }, label: {
+                Button(action: cancel, label: {
                     Text("Cancel", bundle: .core).fontWeight(.regular)
                 })
                 .identifier("screen.dismiss")
@@ -222,19 +220,28 @@ public struct AssignmentEditorView: View, ScreenViewTrackable {
             }
     }
 
+    private var isChanged: Bool {
+        guard let assignment else { return false }
+        return assignment.details != description
+            || assignment.gradingType != gradingType
+            || assignment.pointsPossible != pointsPossible
+            || assignment.published != published
+            || assignment.name != name
+            || AssignmentOverridesEditor.overrides(from: assignment) != overrides
+    }
+
+    private func cancel() {
+        // A field can send its text only when the person leaves it.
+        controller.view.endEditing(true)
+        guard isLoaded, !isSaving, isChanged else { return env.router.dismiss(controller) }
+        CloseQuestion.ask(on: controller.value, router: env.router) { env.router.dismiss(controller) }
+    }
+
     func save() {
         controller.view.endEditing(true) // dismiss keyboard
         isSaving = true
         let originalOverrides = assignment.map { AssignmentOverridesEditor.overrides(from: $0) }
-        guard
-            let assignment = assignment,
-            assignment.details != description ||
-            assignment.gradingType != gradingType ||
-            assignment.pointsPossible != pointsPossible ||
-            assignment.published != published ||
-            assignment.name != name ||
-            originalOverrides != overrides
-        else {
+        guard let assignment, isChanged else {
             isSaving = false
             return env.router.dismiss(controller)
         }

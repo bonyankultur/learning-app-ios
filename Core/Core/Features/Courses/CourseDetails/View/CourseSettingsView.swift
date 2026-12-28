@@ -117,7 +117,7 @@ public struct CourseSettingsView: View, ScreenViewTrackable {
 
     func cancelTapped() {
         controller.view.endEditing(true) // dismiss keyboard
-        env.router.dismiss(controller)
+        viewModel.cancelTapped(router: env.router, viewController: controller)
     }
 }
 
