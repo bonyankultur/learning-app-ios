@@ -806,7 +806,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         // THEN
         XCTAssertEqual(interactor.sendCount, 0)
         XCTAssertEqual(testee.isSending, false)
-        XCTAssertEqual(testee.families.grownGroupText, "The group has changed. See who gets the message, and tap Send again.")
+        XCTAssertEqual(testee.families.grownGroupText, "The group has changed, so the message is not sent yet. See who gets it, and then send it.")
         XCTAssertEqual(testee.families.hasStatus, true)
         XCTAssertEqual(testee.pillDetail(for: testee.recipients[0]), "2 students + 1 guardian")
 

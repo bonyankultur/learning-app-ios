@@ -298,7 +298,7 @@ final class FamilyReceiversViewModel: ObservableObject {
     }
 
     var grownGroupText: String? {
-        hasGroupGrown ? String(localized: "The group has changed. See who gets the message, and tap Send again.", bundle: .core) : nil
+        hasGroupGrown ? String(localized: "The group has changed, so the message is not sent yet. See who gets it, and then send it.", bundle: .core) : nil
     }
 
     /// Asked at each press of the button. The message waits for one more press if the teacher has not seen who gets it, or has not heard who
