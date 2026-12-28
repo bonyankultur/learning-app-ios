@@ -37,10 +37,12 @@ public struct EmbeddedWebPageContainerScreen: View {
     ) {
         self.viewModel = viewModel
 
-        if isPullToRefreshEnabled {
+        if !viewModel.isForReading {
+            // A new load would empty the form.
+            features.append(.rememberFields)
+        } else if isPullToRefreshEnabled {
             features.append(.pullToRefresh)
         }
-        if !viewModel.isForReading { features.append(.rememberFields) }
     }
 
     public var body: some View {

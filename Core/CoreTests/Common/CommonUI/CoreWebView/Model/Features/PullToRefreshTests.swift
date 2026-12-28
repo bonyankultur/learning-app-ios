@@ -16,7 +16,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Core
+@testable import Core
+import TestsFoundation
 import WebKit
 import XCTest
 
@@ -39,8 +40,20 @@ class PullToRefreshTests: XCTestCase {
             return XCTFail("No refresh control found")
         }
 
+        mockWebView.answer = false
         refreshControl.sendActions(for: .valueChanged)
         XCTAssertTrue(mockWebView.reloadCalled)
+    }
+
+    func test_refresh_whenThePersonHasWrittenOrThePageDoesNotAnswer_shouldNotLoadAgain() throws {
+        for answer in [true, nil] as [Bool?] {
+            let webView = MockCoreWebView(features: [.pullToRefresh])
+            webView.answer = answer
+
+            try XCTUnwrap(refreshControl(for: webView)).sendActions(for: .valueChanged)
+
+            XCTAssertEqual(webView.reloadCalled, false)
+        }
     }
 
     func refreshControl(for webView: CoreWebView) -> UIRefreshControl? {
@@ -54,6 +67,9 @@ class PullToRefreshTests: XCTestCase {
 
 class MockCoreWebView: CoreWebView {
     private(set) var reloadCalled = false
+    var answer: Bool?
+
+    override func askForUnsentText(timeout: TimeInterval, completion: @escaping (Bool?) -> Void) { completion(answer) }
 
     public override func reload() -> WKNavigation? {
         reloadCalled = true

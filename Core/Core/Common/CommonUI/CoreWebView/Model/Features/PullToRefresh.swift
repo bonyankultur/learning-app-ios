@@ -53,8 +53,13 @@ private class PullToRefresh: CoreWebViewFeature {
     }
 
     @objc private func refreshWebView(_ sender: UIRefreshControl) {
-        guard pullToRefreshNavigation == nil else { return }
-        pullToRefreshNavigation = webView?.reload()
+        guard pullToRefreshNavigation == nil, let webView else { return }
+        // An answer can stand in the page of a discussion, and a new load would throw it away. No answer in time can mean that too.
+        webView.askForUnsentText(timeout: 2) { [weak self, weak webView] hasText in
+            guard let self, pullToRefreshNavigation == nil else { return }
+            if hasText == false { pullToRefreshNavigation = webView?.reload() }
+            if pullToRefreshNavigation == nil { refreshControl.endRefreshing() }
+        }
     }
 }
 

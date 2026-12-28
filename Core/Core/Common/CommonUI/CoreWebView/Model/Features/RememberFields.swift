@@ -19,7 +19,8 @@
 import WebKit
 
 /// Lets `CoreWebView.askForUnsentText` count a field with one line, such as the title of a discussion, but only if the person has changed it. A
-/// field remembers what stood in it when the person first came to it. Nothing of that leaves the page.
+/// field remembers what stood in it when the person first came to it. A file counts too, if there are more or fewer of them than before the first
+/// touch. Nothing of that leaves the page.
 private final class RememberFields: CoreWebViewFeature {
     private let script = """
     (() => {
@@ -29,8 +30,14 @@ private final class RememberFields: CoreWebViewFeature {
             const field = event.target
             if (isText(field) && !opened.has(field)) { opened.set(field, field.value) }
         }, true)
-        window.hasChangedField = () => [...document.querySelectorAll('input')]
-            .some(field => opened.has(field) && field.value !== opened.get(field))
+        // The mark that Canvas gives a file beside the text (RemovableItem.tsx).
+        const countFiles = () => document.querySelectorAll('[data-testid="removable-item"]').length
+        let oldFiles
+        for (const kind of ['pointerdown', 'keydown']) {
+            document.addEventListener(kind, () => { oldFiles ??= countFiles() }, true)
+        }
+        window.hasChangedForm = () => (oldFiles !== undefined && countFiles() !== oldFiles)
+            || [...document.querySelectorAll('input')].some(field => opened.has(field) && field.value !== opened.get(field))
     })()
     """
 

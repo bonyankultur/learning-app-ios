@@ -359,8 +359,11 @@ open class Router {
     }
 
     open func dismiss(_ view: UIViewController, completion: (() -> Void)? = nil) {
-        if view.presentingViewController != nil {
-            view.dismiss(animated: true, completion: completion)
+        if let presenting = view.presentingViewController {
+            // A question can stand over the page, for example when a save arrives while it is open. The page alone would then close only the
+            // question, and stay.
+            let isUnderAQuestion = view.presentedViewController is UIAlertController
+            (isUnderAQuestion ? presenting : view).dismiss(animated: true, completion: completion)
         } else {
             pop(from: view)
             completion?()

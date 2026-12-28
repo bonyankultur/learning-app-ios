@@ -18,6 +18,7 @@
 
 import XCTest
 @testable import Core
+import TestsFoundation
 
 class RouterTests: CoreTestCase {
     class MockNavigationController: UINavigationController {
@@ -46,6 +47,24 @@ class RouterTests: CoreTestCase {
         override var isCollapsed: Bool {
             return mockCollapsed ?? super.isCollapsed
         }
+    }
+
+    // MARK: - Dismiss
+
+    func test_dismiss_whenAQuestionStandsOverThePage_shouldCloseBoth() {
+        let below = UIViewController()
+        window.rootViewController = below
+        window.isHidden = false
+        let page = UIViewController()
+        below.present(UINavigationController(rootViewController: page), animated: false)
+        page.present(UIAlertController(title: "some question", message: nil, preferredStyle: .alert), animated: false)
+        waitUntil(5, shouldFail: true) { page.presentedViewController?.viewIfLoaded?.window != nil }
+
+        Router(routes: []).dismiss(page)
+
+        waitUntil(5, shouldFail: true) { below.presentedViewController == nil }
+        window.isHidden = true
+        window.rootViewController = nil
     }
 
     func test_message_whenItIsChildView_shouldOpenButNotANewOne() {
