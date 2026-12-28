@@ -77,8 +77,9 @@ final class ComposeMessageViewTests: CoreTestCase {
     /// A simulator cannot open the camera, so this looks at the type of the view.
     func test_camera_shouldNotSayThatNothingIsLost() {
         let mark = "LosesNothingMark"
-        XCTAssertEqual(String(reflecting: type(of: page.rootView.content.photoLibrary)).contains(mark), true)
-        XCTAssertEqual(String(reflecting: type(of: page.rootView.content.camera)).contains(mark), false)
+        let pickers = ComposeMessagePickers(model: model)
+        XCTAssertEqual(String(reflecting: type(of: pickers.photoLibrary)).contains(mark), true)
+        XCTAssertEqual(String(reflecting: type(of: pickers.camera)).contains(mark), false)
     }
 
     // MARK: - Private helpers
