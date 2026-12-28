@@ -118,24 +118,29 @@ class CourseDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.selectionViewModel.selectedIndex, testee.showHome ? 2 : 1)
     }
 
-    func test_markRow_whenTheSyllabusIsOpen_shouldMarkItUnlessThereIsAHomeRow() {
+    func test_markRow_whenTheSyllabusOfAClassIsOpen_shouldMarkIt() {
+        let testee = makeLoadedViewModel(app: .teacher, defaultView: .syllabus, isClass: true, hasSyllabusTab: true)
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, nil)
+
+        testee.markRow(openIn: makeDetailWithSyllabus())
+
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, 2)
+    }
+
+    func test_markRow_whenTheHomeRowOpensTheSyllabusToo_shouldLeaveTheMarkThere() {
+        let testee = makeLoadedViewModel(app: .student, defaultView: .syllabus, hasSyllabusTab: true)
+        XCTAssertEqual(testee.showHome, true)
+        testee.selectionViewModel.cellTapped(at: 0)
+
+        testee.markRow(openIn: makeDetailWithSyllabus())
+
+        XCTAssertEqual(testee.selectionViewModel.selectedIndex, 0)
+    }
+
+    private func makeDetailWithSyllabus() -> UINavigationController {
         let page = UIViewController()
         page.openedAddress = URL(string: "/courses/1/syllabus")
-        let detail = UINavigationController(rootViewController: page)
-
-        // WHEN there is no home row, as in a class
-        var testee = makeLoadedViewModel(app: .teacher, defaultView: .syllabus, isClass: true, hasSyllabusTab: true)
-        XCTAssertEqual(testee.selectionViewModel.selectedIndex, nil)
-        testee.markRow(openIn: detail)
-        // THEN
-        XCTAssertEqual(testee.selectionViewModel.selectedIndex, 2)
-
-        // WHEN the first row opens the syllabus too
-        testee = makeLoadedViewModel(app: .student, defaultView: .syllabus, hasSyllabusTab: true)
-        let before = testee.selectionViewModel.selectedIndex
-        testee.markRow(openIn: detail)
-        // THEN
-        XCTAssertEqual(testee.selectionViewModel.selectedIndex, before)
+        return UINavigationController(rootViewController: page)
     }
 
     private func attendanceRows(_ cells: [CourseDetailsCellViewModel]?) -> [String]? {
