@@ -154,6 +154,8 @@ final class TalkReceivers: ObservableObject {
     /// By the ID of the pupil. Nil if nobody has answered yet.
     private var logins: [String: Bool]?
     private var askingForLogins: AnyCancellable?
+    private var loginWait: AnyCancellable?
+    private static let longestLoginWait: DispatchQueue.SchedulerTimeType.Stride = 10
     /// The question has failed. It comes again with the next answer of the server.
     private var isLoginAnswerMissing = false
     private var askingForText: AnyCancellable?
@@ -290,6 +292,7 @@ final class TalkReceivers: ObservableObject {
         isEnded = true
         asking = nil
         askingForLogins = nil
+        loginWait = nil
         askingForText = nil
         people = []
     }
@@ -436,6 +439,7 @@ final class TalkReceivers: ObservableObject {
         if reach?.isSameQuestion(as: new) != true {
             logins = nil
             askingForLogins = nil
+            loginWait = nil
             isAskingForLogins = false
         }
         reach = new
@@ -511,12 +515,21 @@ final class TalkReceivers: ObservableObject {
                 self?.didAnswerLogins(logins ?? [:], isMissing: logins == nil)
             }
         // The answer can come at once, before the line above has stored the question.
-        if hasAnswer { askingForLogins = nil }
+        guard !hasAnswer else { return askingForLogins = nil }
+        // Nobody waits longer for a question that only adds a word. The question goes on, and a late answer still counts.
+        loginWait = Just(())
+            .delay(for: Self.longestLoginWait, scheduler: scheduler)
+            .sink { [weak self] in
+                self?.isAskingForLogins = false
+                self?.logins = [:]
+                self?.findWhoCanRead()
+            }
     }
 
     private func didAnswerLogins(_ logins: [String: Bool], isMissing: Bool) {
         isLoginAnswerMissing = isMissing
         askingForLogins = nil
+        loginWait = nil
         isAskingForLogins = false
         self.logins = logins
         findWhoCanRead()

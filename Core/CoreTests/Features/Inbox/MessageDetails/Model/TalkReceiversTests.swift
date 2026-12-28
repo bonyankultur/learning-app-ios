@@ -17,6 +17,7 @@
 //
 
 import Combine
+import CombineSchedulers
 @testable import Core
 import TestsFoundation
 import XCTest
@@ -704,6 +705,36 @@ final class TalkReceiversTests: CoreTestCase {
         }
     }
 
+    func test_logins_whenNoAnswerComes_shouldHoldTheMessageForTenSecondsOnly() {
+        let clock = DispatchQueue.test
+        testee = makeReceivers(scheduler: clock.eraseToAnyScheduler())
+        interactor.isLoginAnswerLate = true
+        show(["20": "StudentEnrollment"], [(by: "7", to: ["20"])])
+        testee.didWrite(hasContent: true)
+
+        clock.advance(by: 9)
+        XCTAssertEqual(testee.isAskingForLogins, true)
+        XCTAssertEqual(testee.maybeUnread, [])
+        XCTAssertEqual(press(), .stopped)
+
+        // WHEN
+        clock.advance(by: 1)
+        // THEN the press from before sends nothing, and the button works
+        XCTAssertEqual(testee.isAskingForLogins, false)
+        XCTAssertEqual(testee.maybeUnread.map(\.id), ["20"])
+        XCTAssertEqual(receiverIDs, ["20"])
+        XCTAssertEqual(canSend, true)
+
+        // WHEN the answer comes after all
+        interactor.answerLogins(["20": false])
+        clock.advance()
+        // THEN
+        XCTAssertEqual(testee.unreached.map(\.id), ["20"])
+        XCTAssertEqual(testee.maybeUnread, [])
+        XCTAssertEqual(canSend, false)
+        XCTAssertEqual(interactor.loginAskCount, 1)
+    }
+
     func test_logins_whenThePupilHasWrittenHere_shouldNotBeAsked() {
         show(["20": "StudentEnrollment"], [(by: "7", to: ["20"]), (by: "20", to: ["7"])])
         XCTAssertEqual(testee.maybeUnread, [])
@@ -719,8 +750,8 @@ final class TalkReceiversTests: CoreTestCase {
 
     private var isBusy = false
 
-    private func makeReceivers(reader: AppEnvironment.App = .teacher) -> TalkReceivers {
-        .init(myID: testData.me, reader: reader, interactor: interactor, isBusy: { [unowned self] in isBusy }, scheduler: .immediate)
+    private func makeReceivers(reader: AppEnvironment.App = .teacher, scheduler: AnySchedulerOf<DispatchQueue> = .immediate) -> TalkReceivers {
+        .init(myID: testData.me, reader: reader, interactor: interactor, isBusy: { [unowned self] in isBusy }, scheduler: scheduler)
     }
 
     private var receiverIDs: [String] { testee.people.map(\.id) }
@@ -814,9 +845,12 @@ private final class GuardiansMock: FamilyInteractor {
     /// Without a pupil nobody knows it. Nil if the question fails.
     var logins: [String: Bool]? = ["20": true, "21": true]
     private(set) var loginAskCount = 0
+    var isLoginAnswerLate = false
+    private let lateLogins = PassthroughSubject<[String: Bool], Error>()
     private var answers = PassthroughSubject<[String: Set<String>], Error>()
 
     func answer(_ guardians: [String: Set<String>]) { answers.send(guardians) }
+    func answerLogins(_ logins: [String: Bool]) { lateLogins.send(logins) }
     func answer(_ error: Error) { answers.send(completion: .failure(error)) }
 
     func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error> {
@@ -825,6 +859,7 @@ private final class GuardiansMock: FamilyInteractor {
 
     func logins(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Bool], Error> {
         loginAskCount += 1
+        if isLoginAnswerLate { return lateLogins.eraseToAnyPublisher() }
         guard let logins else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
         return Just(logins).setFailureType(to: Error.self).eraseToAnyPublisher()
     }
