@@ -260,6 +260,29 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         XCTAssertEqual(split.viewControllers.last, next)
     }
 
+    /// The columns are the real ones. The page stands in the hidden one from the start, because the real web page would load on the screen.
+    func test_backFromAClass_whenAnAnswerIsWrittenInTheHiddenColumnOfANarrowWindow_shouldAskFirst() throws {
+        let classes = DashboardContainerViewController(rootViewController: first) { CoreSplitViewController(style: .doubleColumn) }
+        classes.traitOverrides.horizontalSizeClass = .compact
+        window.rootViewController = classes
+        window.isHidden = false
+        window.layoutIfNeeded()
+        classes.show(UIViewController(), sender: nil)
+        waitUntil(5, shouldFail: true) { classes.viewControllers.count == 2 && classes.transitionCoordinator == nil }
+        let split = try XCTUnwrap(classes.topViewController?.children.first as? UISplitViewController)
+        waitUntil(5, shouldFail: true) { split.isCollapsed }
+        split.setViewController(CoreNavigationController(rootViewController: page), for: .secondary)
+        webView.answer = true
+
+        XCTAssertEqual(classes.goesBackWithAQuestion(), true)
+        XCTAssertEqual(classes.viewControllers.count, 2)
+
+        try closeWithoutSaving()
+        waitUntil(5, shouldFail: true) { classes.viewControllers == [first] }
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
     func test_secondTapOnTheTab_whenAnAnswerIsWritten_shouldAskFirst() throws {
         let tabs = UITabBarController()
         tabs.viewControllers = [navigation, UIViewController()]
