@@ -22,7 +22,7 @@ import Foundation
 
 /// Who gets the next answer in a conversation. The worst fault here is a message that reaches a person whom the writer does not see.
 ///
-/// So there is one stored list, `people`. The line above the field shows it, and `press(shown:draftID:)` gives it to the message. Nobody comes into
+/// So there is one stored list, `people`. The line above the field shows it, and `press(_:draftID:)` gives it to the message. Nobody comes into
 /// it who is not in the conversation already. It belongs to one page, one person and one conversation.
 final class TalkReceivers: ObservableObject {
 
@@ -76,14 +76,16 @@ final class TalkReceivers: ObservableObject {
     @Published private(set) var leftOut: [Person] = []
     /// The app finds out if a pupil can read the message.
     @Published private(set) var isAskingForLogins = false
-    /// Small children without a login, and nobody else in the list can read the message for them. It does not go out.
+    /// Small children without a login, and nobody at all in the list can read the message. It does not go out.
     @Published private(set) var unreached: [Person] = []
+    /// Small children without a login, and only people outside their family can read the message.
+    @Published private(set) var withoutLogin: [Person] = []
     /// The one child of `unreached` has a guardian in the class. A new message can go to them.
     @Published private(set) var canWriteToGuardians = false
     /// Nobody knows if these pupils can read the message alone.
     @Published private(set) var maybeUnread: [Person] = []
-    /// The line about `maybeUnread` has stopped a press, so it is red now.
-    @Published private(set) var hasStoppedForUnknown = false
+    /// The line about `withoutLogin` or `maybeUnread` has stopped a press, so it is red now.
+    @Published private(set) var hasStoppedForReading = false
 
     /// Whether the button works. False while something is missing that the person must see or decide first.
     var canSend: Bool {
@@ -145,6 +147,8 @@ final class TalkReceivers: ObservableObject {
     /// The last message of this page, until the conversation has it or it did not go out. It is newer than all that was there at its press, so
     /// the clock of the phone has no say.
     private var lastSent: (receiverIDs: Set<String>, draftID: String?, earlierIDs: Set<String>)?
+    /// It can still come back when `lastSent` has gone already.
+    private var lastDraftID: String?
     /// Whom the line shows, by name or by number.
     private var lineIDs = Set<String>()
     /// Whose names the open list shows.
@@ -160,7 +164,15 @@ final class TalkReceivers: ObservableObject {
     private var isLoginAnswerMissing = false
     private var askingForText: AnyCancellable?
     private var askedChildID: String?
-    private var heardOfIDs = Set<String>()
+
+    private enum Warning: Hashable {
+        case withoutLogin(String), maybeUnread(String)
+    }
+    private var warnings: Set<Warning> {
+        Set(withoutLogin.map { Warning.withoutLogin($0.id) } + maybeUnread.map { Warning.maybeUnread($0.id) })
+    }
+    /// Each of them stops one press, and not each message.
+    private var heardWarnings = Set<Warning>()
     private let isBusy: () -> Bool
     private var isEnded = false
 
@@ -190,20 +202,20 @@ final class TalkReceivers: ObservableObject {
         self.answers = answers
         let course = AnswerReach(of: conversation).course
         audience = conversation.audience.filter { $0.id != myID }.map { Person($0, in: course) }
-        if let sent = lastSent {
-            let isThere = messages.contains { !sent.earlierIDs.contains($0.id ?? "") }
-            let didNotGoOut = answers.contains { $0.id == sent.draftID && $0.state == .notSent }
-            if isThere || didNotGoOut { lastSent = nil }
-        }
+        if let sent = lastSent, messages.contains(where: { !sent.earlierIDs.contains($0.id ?? "") }) { lastSent = nil }
         askForGuardians(in: conversation)
         if isLoginAnswerMissing { logins = nil }
+        if lastDraftID != nil, answers.contains(where: { $0.id == lastDraftID && $0.state == .notSent }) { return didNotGoOut() }
         follow()
     }
 
     /// The last message did not go out, and there is no draft that says it, for example on a full phone.
     func didNotGoOut() {
         lastSent = nil
+        lastDraftID = nil
         follow()
+        // The text in the field was perhaps meant as the next one after it.
+        if hasContent { isStrong = true }
     }
 
     /// After the network has come back, or after a new login.
@@ -251,38 +263,40 @@ final class TalkReceivers: ObservableObject {
         choose(.all)
     }
 
-    /// The line stands there for these people, by name or by number.
-    func didShow(_ ids: Set<String>) {
-        guard ids != lineIDs else { return }
+    /// This line stands on the page now, by name or by number.
+    func didShow(_ line: TalkLine) {
+        guard line.receiverIDs != lineIDs else { return }
         objectWillChange.send()
-        lineIDs = ids
+        lineIDs = line.receiverIDs
     }
 
-    /// The list of all names is open for these people.
-    func didOpenNames(_ ids: Set<String>) { openedIDs = ids }
+    /// The list of all names is open for the people of this line.
+    func didOpenNames(_ line: TalkLine) { openedIDs = line.receiverIDs }
     func didCloseNames() { openedIDs = nil }
 
     /// The only way to the receivers for the page. After `goesOut` the next message begins, so the list can be another one.
     /// - parameters:
-    ///   - shown: Those whom the line or the open list shows at the press.
+    ///   - line: The one with which the button was drawn, and never a new one: a new one would compare the list with itself.
     ///   - draftID: The draft that says later if the message has gone out.
-    func press(shown: Set<String>, draftID: String?) -> Press {
+    func press(_ line: TalkLine, draftID: String?) -> Press {
+        let shown = line.receiverIDs
         guard canSend, hasContent, shown == ids else { return .stopped }
-        if families != .one, openedIDs != shown { return .readNamesFirst }
-        let unknownIDs = Set(maybeUnread.map(\.id))
-        if !unknownIDs.isSubset(of: heardOfIDs) {
-            heardOfIDs.formUnion(unknownIDs)
-            hasStoppedForUnknown = true
+        // Before the names: the list with them would cover this line.
+        if !warnings.isSubset(of: heardWarnings) {
+            heardWarnings.formUnion(warnings)
+            hasStoppedForReading = true
             return .stopped
         }
+        if families != .one, openedIDs != shown { return .readNamesFirst }
 
         let receiverIDs = people.map(\.id)
         lastSent = (shown, draftID, Set(messages.compactMap(\.id)))
+        lastDraftID = draftID
         hasContent = false
         mode = .rule
         draftIDs = nil
         openedIDs = nil
-        hasStoppedForUnknown = false
+        hasStoppedForReading = false
         follow()
         return .goesOut(receiverIDs: receiverIDs)
     }
@@ -474,26 +488,33 @@ final class TalkReceivers: ObservableObject {
     /// Only for a teacher. A small child without a login reads a message only with a guardian.
     private func findWhoCanRead() {
         let pupils = reader == .teacher ? people.filter { $0.part == .pupil && !canBeReadFor($0) } : []
-        unreached = pupils.filter { logins?[$0.id] == false }
+        let withoutLogin = pupils.filter { logins?[$0.id] == false }
+        // Somebody outside the family can read it too, but not for this child.
+        let isReadByNobody = !withoutLogin.isEmpty && withoutLogin.count == people.count
+        unreached = isReadByNobody ? withoutLogin : []
+        self.withoutLogin = isReadByNobody ? [] : withoutLogin
         let unknown = pupils.filter { logins?[$0.id] == nil }
         maybeUnread = logins == nil ? [] : unknown
         if !unknown.isEmpty, logins == nil { askForLogins() }
         findGuardiansForTheText()
     }
 
-    /// Somebody else in the list can read it: a guardian of this pupil, a colleague, or a pupil with a login. A guardian of another child does
-    /// not count. Who has written here can read here too.
+    /// Only the own guardian counts, and a brother or sister with the same guardian. Who has written here can read here too.
     private func canBeReadFor(_ pupil: Person) -> Bool {
-        let writerIDs = Set(messages.map(\.authorID))
-        let guardianIDs: Set<String> = switch reach?.guardians {
-        case .known(let guardians): guardians[pupil.id] ?? []
-        // Nobody can say that it is not the own one.
-        case .loading, .notKnown, nil: Set(people.filter { $0.part == .guardian }.map(\.id))
-        }
+        let guardians: [String: Set<String>]? = if case .known(let guardians) = reach?.guardians { guardians } else { nil }
+        let ownIDs = guardians?[pupil.id] ?? []
         return people.contains { person in
-            guardianIDs.contains(person.id) || person.part == .teacher
-                || person.part == .pupil && (writerIDs.contains(person.id) || logins?[person.id] == true)
+            switch person.part {
+            // Without the answer of Canvas, nobody can say that it is not the own one.
+            case .guardian: guardians == nil || ownIDs.contains(person.id)
+            case .pupil: (person.id == pupil.id || !ownIDs.isDisjoint(with: guardians?[person.id] ?? [])) && canRead(person)
+            case .teacher, .unknown: ownIDs.contains(person.id)
+            }
         }
+    }
+
+    private func canRead(_ pupil: Person) -> Bool {
+        logins?[pupil.id] == true || messages.contains { $0.authorID == pupil.id }
     }
 
     private func askForLogins() {
