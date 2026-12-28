@@ -203739,6 +203739,16 @@
         }
       }
     },
+    "It cannot be confirmed that %@ is a guardian of %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det går inte att bekräfta att %1$@ är vårdnadshavare till %2$@."
+          }
+        }
+      }
+    },
     "It counts as a new attempt." : {
       "localizations" : {
         "sv" : {

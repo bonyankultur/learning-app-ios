@@ -33,6 +33,7 @@ extension KeepsUnsentWork {
 
 /// The pages that lie over the first one. Most of them can hold a text or a recording that is only there.
 public enum UnsentPages {
+    static let willCloseForAnotherUser = Notification.Name("UnsentPages.willCloseForAnotherUser")
 
     /// What goes away if these pages close now.
     public enum Loss {
@@ -275,6 +276,8 @@ public enum UnsentPages {
 
     /// Call it before the pages close for another user, while the account of this one is still open.
     public static func willCloseForAnotherUser(env: AppEnvironment = .shared) {
+        // A page in a tab can have a text too, for example the field of a conversation.
+        NotificationCenter.default.post(name: willCloseForAnotherUser, object: nil)
         UnsentRecording.all.forEach { $0.discard() }
         pages(env: env).forEach { ($0 as? KeepsUnsentWork)?.willCloseForAnotherUser() }
     }

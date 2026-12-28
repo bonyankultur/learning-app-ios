@@ -107,129 +107,8 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             if let text { UIAccessibility.announce(text) }
         }
         .onAppear { model.pageDidAppear(controller) }
-        .fileImporter(
-            isPresented: $model.isFilePickerVisible,
-            allowedContentTypes: [.item],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                model.addFiles(urls: urls)
-            case .failure:
-                break
-            }
-        }
-        .sheet(isPresented: $model.isImagePickerVisible) { photoLibrary }
-        .fullScreenCover(isPresented: $model.isTakePhotoVisible) { camera }
-        .sheet(isPresented: $model.isAudioRecordVisible) {
-            AttachmentPickerAssembly.makeAudioRecorder(env: model.env, onSelect: model.addFile)
-                .interactiveDismissDisabled()
-                // A recording has a warning of its own, see `UnsentRecording`.
-                .losesNothingWhenClosed()
-        }
-        .alert(
-            Text("Save this message as a draft?", bundle: .core),
-            isPresented: $model.isShowingCancelDialog
-        ) {
-            Button {
-                model.saveDraftButtonDidTap(controller)
-            } label: {
-                Text("Save Draft", bundle: .core)
-            }
-            Button(role: .destructive) {
-                model.deleteDraftButtonDidTap(controller)
-            } label: {
-                Text("Delete", bundle: .core)
-            }
-            Button(role: .cancel) {} label: {
-                Text("Continue Writing", bundle: .core)
-            }
-        }
-        .alert(
-            Text("The file could not be saved", bundle: .core),
-            isPresented: $model.isShowingFileNotSavedAlert
-        ) {
-            Button(role: .cancel) {} label: {
-                Text("Continue Writing", bundle: .core)
-            }
-            Button {
-                model.closeWithoutFileButtonDidTap(controller)
-            } label: {
-                Text("Close Without the File", bundle: .core)
-            }
-        } message: {
-            Text("The text is saved as a draft, but the file is not included. The storage may be full.", bundle: .core)
-        }
-        .alert(
-            Text("The message cannot be saved, because the storage is full.", bundle: .core),
-            isPresented: $model.isShowingNotSavedAlert
-        ) {
-            Button(role: .cancel) {} label: {
-                Text("Continue Writing", bundle: .core)
-            }
-            Button(role: .destructive) {
-                model.closeWithoutSavingButtonDidTap(controller)
-            } label: {
-                Text("Close Without Saving", bundle: .core)
-            }
-        }
-        .errorAlert(
-            isPresented: $model.isShowingFileNotAddedAlert,
-            presenting: model.fileNotAddedAlert
-        )
-        .errorAlert(
-            isPresented: $model.isShowingSaveErrorAlert,
-            presenting: model.saveErrorAlert
-        )
-        .confirmationAlert(
-            isPresented: $model.isShowingErrorDialog,
-            presenting: model.errorAlert
-        )
-        .confirmationAlert(
-            isPresented: $model.isShowingSendAgainDialog,
-            presenting: model.sendAgainAlert
-        )
-        .alert(
-            Text("The server did not answer", bundle: .core),
-            isPresented: $model.isShowingNoAnswerAlert
-        ) {
-            Button {
-                model.waitButtonDidTap(controller)
-            } label: {
-                Text("Wait", bundle: .core)
-            }
-            .keyboardShortcut(.defaultAction)
-            Button {
-                model.sendAnywayButtonDidTap()
-            } label: {
-                Text("Send Anyway", bundle: .core)
-            }
-        } message: {
-            Text("The message can still arrive. If you send it again, it can come two times.", bundle: .core)
-        }
-        .alert(
-            Text("The message was not sent to everybody", bundle: .core),
-            isPresented: $model.isShowingNotAllAlert
-        ) {
-            Button {
-                model.didTapSend.accept(controller)
-            } label: {
-                Text("Retry", bundle: .core)
-            }
-            .keyboardShortcut(.defaultAction)
-            Button {
-                model.saveDraftButtonDidTap(controller)
-            } label: {
-                Text("Save Draft", bundle: .core)
-            }
-        } message: {
-            Text(model.notAllText)
-        }
-        .errorAlert(
-            isPresented: $model.isShowingNotReachedAlert,
-            presenting: model.notReachedAlert,
-            buttonAction: model.didReadNotReachedAlert
-        )
+        .modifier(ComposeMessagePickers(model: model))
+        .modifier(ComposeMessageAlerts(model: model))
     }
 
     @ViewBuilder
@@ -454,17 +333,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             .resizable()
             .frame(width: 40 * uiScale.iconScale, height: 40 * uiScale.iconScale)
             .foregroundStyle(model.sendButtonActive ? .accentColor : Color.backgroundMedium)
-    }
-
-    var photoLibrary: some View {
-        AttachmentPickerAssembly.makeImagePicker(onSelect: model.addFile)
-            .losesNothingWhenClosed()
-    }
-
-    /// Without the mark of the other sheets: a picture that the person has not used yet is lost.
-    var camera: some View {
-        AttachmentPickerAssembly.makeImageRecorder(onSelect: model.addFile)
-            .ignoresSafeArea()
     }
 
     private var addRecipientButton: some View {

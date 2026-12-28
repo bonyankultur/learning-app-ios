@@ -110,6 +110,11 @@ struct TalkLine: Equatable {
         return ([first] + notes.map(\.text) + [waiting?.text].compactMap { $0 }).joined(separator: ". ").replacingOccurrences(of: "..", with: ".")
     }
 
+    /// For the button while it is off. VoiceOver says it from the first moment.
+    var reasonItIsOff: String? {
+        waiting?.text ?? notes.first(where: \.isRed)?.text ?? (kind == .nobody ? text : nil)
+    }
+
     static func leftOutText(_ names: [String]) -> String {
         String(localized: "\(ListFormatter.localizedString(from: names)) will not get the answer.", bundle: .core)
     }

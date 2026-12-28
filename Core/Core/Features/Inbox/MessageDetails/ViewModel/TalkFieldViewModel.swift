@@ -1,0 +1,165 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+import Combine
+import CombineSchedulers
+import UIKit
+
+/// The field at the bottom of a conversation.
+///
+/// Each message has a `ComposeMessageViewModel` of its own, as on a page. So its draft, its files and the rules against sending two times stay
+/// as they are, and an answer that is still on its way does not hold up the next one.
+final class TalkFieldViewModel: ObservableObject {
+
+    enum OpenedNames: String, Identifiable {
+        case toRead
+        /// The line has only numbers, so the names come before the message goes out.
+        case toSend
+        var id: String { rawValue }
+    }
+
+    // MARK: - Outputs
+
+    /// Nil until the conversation is there.
+    @Published private(set) var compose: ComposeMessageViewModel?
+    @Published private(set) var hasContent = false
+    /// The list of all people of the conversation.
+    @Published var openedNames: OpenedNames?
+    let receivers: TalkReceivers
+
+    // MARK: - Private
+
+    private let lastDraft: (_ conversationID: String) -> MessageDraft?
+    private let makeCompose: (ComposeMessageOptions) -> ComposeMessageViewModel
+    private let didSend: () -> Void
+    private var conversation: Conversation?
+    /// The message is on its way out of the field.
+    private var pressed: [TalkReceivers.Person]?
+    private var isClosed = false
+    private var composeSubscriptions = Set<AnyCancellable>()
+    private var subscriptions = Set<AnyCancellable>()
+
+    /// - parameters:
+    ///   - lastDraft: The text that the person has left in this conversation.
+    ///   - didSend: The server has the message, and no row waits for it.
+    init(
+        receivers: TalkReceivers,
+        lastDraft: @escaping (_ conversationID: String) -> MessageDraft?,
+        makeCompose: @escaping (ComposeMessageOptions) -> ComposeMessageViewModel,
+        didSend: @escaping () -> Void
+    ) {
+        self.receivers = receivers
+        self.lastDraft = lastDraft
+        self.makeCompose = makeCompose
+        self.didSend = didSend
+
+        NotificationCenter.default
+            .publisher(for: UnsentPages.willCloseForAnotherUser)
+            .sink { [weak self] _ in self?.close() }
+            .store(in: &subscriptions)
+    }
+
+    // MARK: - Inputs
+
+    /// For each answer of the server. Only the first one opens the field.
+    func open(in conversation: Conversation) {
+        self.conversation = conversation
+        guard compose == nil, !isClosed else { return }
+        let draft = lastDraft(conversation.id)
+        if let draft { receivers.openDraft(receiverIDs: draft.content.recipients.flatMap(\.ids)) }
+        start(ComposeMessageOptions(inTalk: conversation, draft: draft))
+    }
+
+    /// - parameters:
+    ///   - line: The one that stood on the screen with the button.
+    func send(_ line: TalkLine, from viewController: WeakViewController) {
+        guard let compose, compose.sendButtonActive, !compose.isSending else { return }
+        let people = receivers.people
+        switch receivers.press(line, draftID: compose.draftID) {
+        case .stopped:
+            openedNames = nil
+            UIAccessibility.announce(TalkLine(of: receivers).spokenText)
+        case .readNamesFirst:
+            openedNames = .toSend
+        case .goesOut(let receiverIDs):
+            openedNames = nil
+            let receiving = people.filter { receiverIDs.contains($0.id) }
+            pressed = receiving
+            compose.send(to: receiving.map(Recipient.init(person:)), from: viewController)
+            // It can stop before it has begun, for example while the app works for another account.
+            if self.compose === compose, !compose.isSending { didStop() }
+        }
+    }
+
+    /// The page has gone, or another person uses the app. The text stays as a draft.
+    func close() {
+        guard !isClosed else { return }
+        isClosed = true
+        openedNames = nil
+        composeSubscriptions = []
+        compose?.willCloseForAnotherUser()
+        receivers.end()
+    }
+
+    // MARK: - Private helpers
+
+    private func start(_ options: ComposeMessageOptions) {
+        composeSubscriptions = []
+        let compose = makeCompose(options)
+        compose.didStopInTalk = { [weak self] in self?.didStop() }
+        compose.didLeaveTalk = { [weak self] isSent in self?.didLeave(isSent: isSent) }
+        self.compose = compose
+
+        // The values come before they are in the model.
+        compose.$bodyText.combineLatest(compose.$attachments)
+            .map { [weak compose] text, files in compose?.hasContent(text: text, files: files) ?? false }
+            .removeDuplicates()
+            .sink { [weak self] hasContent in
+                self?.hasContent = hasContent
+                self?.receivers.didWrite(hasContent: hasContent)
+            }
+            .store(in: &composeSubscriptions)
+        // The draft of the message must have the people of the line.
+        receivers.$people
+            .sink { [weak compose] people in compose?.setReceivers(people.map(Recipient.init(person:))) }
+            .store(in: &composeSubscriptions)
+    }
+
+    /// The text is still in the field, so the list must again be the one of this message, and not of the next.
+    private func didStop() {
+        guard let people = pressed, let compose else { return }
+        pressed = nil
+        receivers.didNotGoOut()
+        receivers.openDraft(receiverIDs: people.map(\.id))
+        compose.setReceivers(receivers.people.map(Recipient.init(person:)))
+    }
+
+    private func didLeave(isSent: Bool) {
+        pressed = nil
+        guard let conversation, !isClosed else { return }
+        start(ComposeMessageOptions(inTalk: conversation))
+        if isSent { didSend() }
+    }
+}
+
+private extension Recipient {
+
+    init(person: TalkReceivers.Person) {
+        self.init(id: person.id, name: person.name, avatarURL: nil)
+    }
+}

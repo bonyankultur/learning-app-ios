@@ -58,9 +58,19 @@ public enum MessageDetailsAssembly {
 
     static func makeTalk(details: MessageDetailsViewModel, env: AppEnvironment) -> TalkViewModel {
         let myID = env.currentSession?.userID ?? ""
+        let receivers = TalkReceivers(myID: myID, reader: env.app, interactor: FamilyInteractorLive(env: env))
+        let store = MessageDraftStore()
+        let session = env.sessionOfNewPage
+        let field = TalkFieldViewModel(
+            receivers: receivers,
+            lastDraft: { id in session.flatMap { store.lastDraft(inConversation: id, of: $0) } },
+            makeCompose: { ComposeMessageAssembly.makeViewModel(options: $0, draftStore: store, env: env) },
+            didSend: { [weak details] in details?.refreshDidTrigger.send {} }
+        )
         return TalkViewModel(
             details: details,
-            receivers: TalkReceivers(myID: myID, reader: env.app, interactor: FamilyInteractorLive(env: env)),
+            receivers: receivers,
+            field: field,
             myID: myID,
             reader: env.app
         )

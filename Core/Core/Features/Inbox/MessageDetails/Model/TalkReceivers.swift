@@ -99,6 +99,13 @@ final class TalkReceivers: ObservableObject {
     /// All others in the conversation, for the full list.
     var everybody: [Person] { audience }
 
+    /// Why this person stays out, if Canvas does not say whose guardian it is.
+    func refusalText(of person: Person) -> String? {
+        let pupils = audience.filter { $0.part == .pupil }
+        guard question == .refused, person.part == .guardian, pupils.count == 1, leftOut.contains(person) else { return nil }
+        return String(localized: "It cannot be confirmed that \(person.name) is a guardian of \(pupils[0].name).", bundle: .core)
+    }
+
     // MARK: - Private
 
     /// What decides the list, without the answer of Canvas about the guardians.

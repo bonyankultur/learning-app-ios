@@ -29,6 +29,9 @@ public final class MessageDraftWatcher {
     /// The state of the draft has changed for sure then.
     private static let delay: TimeInterval = 0.1
 
+    /// The conversation that the person sees as a talk. Its bubble says already that the message has gone out.
+    var conversationOnScreen: String?
+
     private let store: MessageDraftStore
     private let ask: (AppEnvironment, LoginSession, [SendAttempt]) -> AnyPublisher<[SendAttempt.Outcome], Error>
     private var env: AppEnvironment?
@@ -149,13 +152,13 @@ public final class MessageDraftWatcher {
         }
         NotificationCenter.default.post(name: GetUnansweredSentMessages.didSend, object: nil)
         guard let env, env.sessionOnScreen == session else { return }
-        env.topViewController?.snackBarOnScreen().showSent(
-            FamilySender.textOfSuccess(
-                [draft.attempts.last?.target].compactMap { $0 },
-                conversationCount: draft.attempts.last?.conversationCount ?? 1
-            ),
-            leftOutCount: store.leftOutCount(ofDraft: draft.id, of: session)
+        let text = FamilySender.textOfSuccess(
+            [draft.attempts.last?.target].compactMap { $0 },
+            conversationCount: draft.attempts.last?.conversationCount ?? 1
         )
+        let leftOutCount = store.leftOutCount(ofDraft: draft.id, of: session)
+        if leftOutCount == 0, draft.conversationID != nil, draft.conversationID == conversationOnScreen { return UIAccessibility.announce(text) }
+        env.topViewController?.snackBarOnScreen().showSent(text, leftOutCount: leftOutCount)
     }
 
     /// "Not Sent" must be true. So the app says it only if the server has a clear answer, and not before the waiting is over.

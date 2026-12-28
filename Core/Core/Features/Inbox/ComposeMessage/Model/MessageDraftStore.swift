@@ -65,6 +65,13 @@ struct MessageDraftStore {
         }
     }
 
+    /// The text that the field of a conversation opens with. An older one stays in the list of messages.
+    func lastDraft(inConversation id: String, of session: LoginSession) -> MessageDraft? {
+        drafts(of: session).first {
+            $0.conversationID == id && [.reply, .replyAll].contains($0.kind) && $0.state == .draft && $0.hasOnlyLeftOutFiles != true
+        }
+    }
+
     /// It makes no folder, so it also works on a full phone.
     func url(ofCopy copy: String, in id: String, of session: LoginSession) -> URL {
         folder(of: id, of: session).appendingPathComponent(copy, isDirectory: false)

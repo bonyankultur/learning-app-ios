@@ -28,7 +28,9 @@ final class ComposeMessageViewModel: ObservableObject {
     @Published public var isImagePickerVisible: Bool = false
     @Published public var isTakePhotoVisible: Bool = false
     @Published public var isAudioRecordVisible: Bool = false
-    @Published public private(set) var state: ScreenState = .data
+    @Published public private(set) var state: ScreenState = .data {
+        didSet { if oldValue == .loading, state == .data { didStopInTalk?() } }
+    }
 
     @Published public private(set) var isContextDisabled: Bool = false
     @Published public private(set) var isRecipientsDisabled: Bool = false
@@ -155,10 +157,55 @@ final class ComposeMessageViewModel: ObservableObject {
         kind == .forward
     }
     /// The app puts the signature into the text by itself. So a text with only the signature is not written yet.
-    private var hasText: Bool {
-        let text = bodyText.trimmed()
+    private var hasText: Bool { isWritten(bodyText) }
+    private func isWritten(_ text: String) -> Bool {
+        let text = text.trimmed()
         return !text.isEmpty && text != insertedSignature
     }
+
+    // MARK: - In a talk
+
+    var draftID: String? { draftRecorder?.id }
+
+    /// With the values that come next: the page reads them before they are here.
+    func hasContent(text: String, files: [File]) -> Bool {
+        isWritten(text) || !files.isEmpty || missingFileCount > 0
+    }
+
+    /// The app has found them, so they are no unsaved change.
+    func setReceivers(_ receivers: [Recipient]) {
+        guard isInTalk, !isReadOnly, receivers != selectedRecipients.value else { return }
+        untouched.recipients = receivers
+        selectedRecipients.send(receivers)
+    }
+
+    /// - parameters:
+    ///   - receivers: The answer of `TalkReceivers` to this press.
+    func send(to receivers: [Recipient], from viewController: WeakViewController) {
+        guard isInTalk, !isReadOnly, !receivers.isEmpty else { return }
+        setReceivers(receivers)
+        didTapSend.accept(viewController)
+    }
+
+    /// The draft is on the phone and waits for the answer. On a full phone it is not, and then the text stays in the field until the answer.
+    private func leaveTalkIfSaved(_ attempt: SendAttempt) {
+        guard isInTalk, draftRecorder?.saved?.lastSentAt == attempt.startedAt else { return }
+        leaveTheSendToTheWatcher()
+        interactor.release()
+        didLeaveTalk?(false)
+    }
+
+    private func didSendInTalk() {
+        draftRecorder?.remove()
+        draftRecorder?.end()
+        NotificationCenter.default.post(name: GetUnansweredSentMessages.didSend, object: nil)
+        let leftOutCount = draftRecorder.flatMap { draftStore?.leftOutCount(ofDraft: $0.id, of: $0.session) } ?? 0
+        if leftOutCount > 0 { viewController.value.snackBarOnScreen().showSent("", leftOutCount: leftOutCount) }
+        interactor.release()
+        didLeaveTalk?(true)
+    }
+
+    // MARK: -
 
     private(set) var alwaysShowRecipients: Bool = false
     /// The guardians who get a teacher's message too.
@@ -219,6 +266,9 @@ final class ComposeMessageViewModel: ObservableObject {
         cancelButtonTitle: String(localized: "Cancel", bundle: .core),
         confirmButtonTitle: String(localized: "Send Again", bundle: .core)
     )
+    /// In a talk. "Retry" would send to the people of the last press, and the line above the field can have others now.
+    @Published var isShowingNotSentAlert = false
+    private(set) var notSentAlert = ErrorAlertViewModel()
     @Published var isShowingNotReachedAlert = false
     private(set) var notReachedAlert = ErrorAlertViewModel()
     let env: AppEnvironment
@@ -244,6 +294,12 @@ final class ComposeMessageViewModel: ObservableObject {
     private let kind: MessageDraft.Kind
     /// The message that this one answers or forwards.
     private let messageID: String?
+    private let isInTalk: Bool
+    /// The send has stopped, and the message is still in the field.
+    var didStopInTalk: (() -> Void)?
+    /// The field is free for the next message.
+    /// - parameter isSent: False if the message is on its way. Then its draft waits for the answer.
+    var didLeaveTalk: ((_ isSent: Bool) -> Void)?
     private let draftRecorder: MessageDraftRecorder?
     private var isSendFailed = false
     /// How many files of an opened draft are not in the list yet.
@@ -322,6 +378,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.hasOnlyLeftOutFiles = options.draft?.hasOnlyLeftOutFiles == true
         let kind = options.draft?.kind ?? MessageDraft.Kind(options.messageType)
         self.kind = kind
+        self.isInTalk = options.isInTalk
         // "Reply" to an own message goes to all of them too.
         self.isAnswerToAll = kind == .replyAll || kind == .reply && options.draft == nil && options.familyAnswer == nil
         self.messageID = switch options.messageType {
@@ -429,7 +486,7 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func findReach(in conversation: Conversation) {
-        guard isAnswer, env.app == .teacher else { return }
+        guard isAnswer, !isInTalk, env.app == .teacher else { return }
         let reach = AnswerReach(of: conversation)
         self.reach = reach
         guard case .loading = reach.guardians, let course = reach.course else { return }
@@ -466,6 +523,8 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     private func getRecipients() {
+        // Nobody can be chosen there who is not in the conversation.
+        guard !isInTalk else { return }
         groupsSubscription = nil
         groups.send([])
         recipientInteractor
@@ -615,6 +674,12 @@ final class ComposeMessageViewModel: ObservableObject {
         showAttachmentTypePicker(viewController: viewController)
     }
 
+    func recordButtonDidTap(viewController: WeakViewController) {
+        avPermissionViewModel.performAfterMicrophonePermission(from: viewController) { [weak self] in
+            self?.isAudioRecordVisible = true
+        }
+    }
+
     func addFiles(urls: [URL]) {
         urls.forEach { url in
             if url.startAccessingSecurityScopedResource() {
@@ -693,9 +758,7 @@ final class ComposeMessageViewModel: ObservableObject {
             title: String(localized: "Record audio", bundle: .core),
             accessibilityIdentifier: nil
         ) { [weak self] in
-            self?.avPermissionViewModel.performAfterMicrophonePermission(from: viewController) {
-                self?.isAudioRecordVisible = true
-            }
+            self?.recordButtonDidTap(viewController: viewController)
         }
         sheet.addAction(
             image: .folderLine,
@@ -767,8 +830,8 @@ final class ComposeMessageViewModel: ObservableObject {
             }
             .store(in: &subscriptions)
 
-        // A draft has the signature already.
-        guard draftRecorder?.opened == nil else { return }
+        // A draft has the signature already, and a talk needs none.
+        guard draftRecorder?.opened == nil, !isInTalk else { return }
 
         settingsInteractor.signature
             // If the signature is not returned within 3 seconds, we won't insert it, as per product decision.
@@ -1419,6 +1482,8 @@ final class ComposeMessageViewModel: ObservableObject {
             : interactor.createConversation(parameters: parameters)
 
         runningSend = (request, earlier)
+        // From here the bubble of the message says how far it is.
+        defer { leaveTalkIfSaved(attempt) }
         request
             .receive(on: scheduler)
             .sink(
@@ -1481,6 +1546,7 @@ final class ComposeMessageViewModel: ObservableObject {
         viewController: WeakViewController,
         text: String? = nil
     ) {
+        if isInTalk { return didSendInTalk() }
         let attempt = SendAttempt(parameters: messageParameters(), isAnswer: isAnswer, startedAt: Clock.now)
         let targets = families.targets.filter { Set($0.receiverIDs) == Set(attempt.parameters.recipientIDs) }
         let text = text ?? FamilySender.textOfSuccess(targets, conversationCount: attempt.conversationCount)
@@ -1505,6 +1571,10 @@ final class ComposeMessageViewModel: ObservableObject {
             ? UnsentComment.notPossibleNow.localizedDescription
             : Self.textIsKept
         SchoolTelemetry.seen(.alert)
+        if isInTalk {
+            notSentAlert = ErrorAlertViewModel(title: errorAlert.title, message: errorAlert.message)
+            return isShowingNotSentAlert = true
+        }
         didTapRetry.accept(viewController)
     }
 
@@ -1725,6 +1795,12 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The uploads stop, and the draft on the phone goes on with them when it is opened again.
     private func close(_ viewController: WeakViewController) {
         draftRecorder?.end()
+        if isInTalk {
+            // The conversation stays open.
+            interactor.release()
+            didLeaveTalk?(false)
+            return
+        }
         env.router.dismiss(viewController) { [interactor] in interactor.release() }
     }
 

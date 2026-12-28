@@ -37,6 +37,7 @@ final class TalkViewModelTests: CoreTestCase {
     private var testee: TalkViewModel!
     private var details: MessageDetailsInteractorStub!
     private var interactor: FamilyInteractorStub!
+    private let watcher = MessageDraftWatcher { _, _, _ in Empty().eraseToAnyPublisher() }
 
     override func setUp() {
         super.setUp()
@@ -154,6 +155,23 @@ final class TalkViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.stateText(of: try makeAnswer(to: ["20"], sentAt: testData.now.addingTimeInterval(-3600))), "Perhaps sent")
     }
 
+    // MARK: - On the screen
+
+    func test_isOnScreen_shouldTellTheWatcherWhichConversationItIs() {
+        testee.isOnScreen = true
+        XCTAssertEqual(watcher.conversationOnScreen, nil)
+
+        // WHEN it loads after the page has appeared
+        show([pupil])
+        // THEN
+        XCTAssertEqual(watcher.conversationOnScreen, "1")
+
+        // WHEN
+        testee.isOnScreen = false
+        // THEN
+        XCTAssertEqual(watcher.conversationOnScreen, nil)
+    }
+
     // MARK: - Private helpers
 
     private typealias Person = (id: String, name: String, role: String)
@@ -165,6 +183,7 @@ final class TalkViewModelTests: CoreTestCase {
 
     private func makeViewModel(reader: AppEnvironment.App) -> TalkViewModel {
         details = .init()
+        let receivers = TalkReceivers(myID: testData.me, reader: reader, interactor: interactor, isBusy: { false }, scheduler: .immediate)
         return TalkViewModel(
             details: MessageDetailsViewModel(
                 interactor: details,
@@ -173,9 +192,16 @@ final class TalkViewModelTests: CoreTestCase {
                 allowArchive: true,
                 env: environment
             ),
-            receivers: TalkReceivers(myID: testData.me, reader: reader, interactor: interactor, isBusy: { false }, scheduler: .immediate),
+            receivers: receivers,
+            field: TalkFieldViewModel(
+                receivers: receivers,
+                lastDraft: { _ in nil },
+                makeCompose: { [unowned self] in ComposeMessageAssembly.makeViewModel(options: $0, draftStore: MessageDraftStore(), env: environment) },
+                didSend: {}
+            ),
             myID: testData.me,
-            reader: reader
+            reader: reader,
+            draftWatcher: watcher
         )
     }
 

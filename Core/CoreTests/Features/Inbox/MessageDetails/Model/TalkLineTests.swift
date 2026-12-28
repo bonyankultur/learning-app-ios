@@ -100,6 +100,7 @@ final class TalkLineTests: CoreTestCase {
         let testee = TalkLine(of: receivers)
 
         XCTAssertEqual(testee.kind, .several)
+        XCTAssertEqual(testee.reasonItIsOff, nil)
         XCTAssertEqual(testee.text, "The answer goes to 2 families, 3 people.")
     }
 
@@ -110,6 +111,7 @@ final class TalkLineTests: CoreTestCase {
 
         XCTAssertEqual(testee.kind, .nobody)
         XCTAssertEqual(testee.text, "Choose who gets the answer")
+        XCTAssertEqual(testee.reasonItIsOff, "Choose who gets the answer")
         XCTAssertEqual(testee.receiverIDs, [])
     }
 
@@ -123,6 +125,7 @@ final class TalkLineTests: CoreTestCase {
         XCTAssertEqual(testee.waiting, .guardians)
         XCTAssertEqual(testee.notes, [])
         XCTAssertEqual(testee.spokenText.contains("Finding the guardians…"), true)
+        XCTAssertEqual(testee.reasonItIsOff, "Finding the guardians…")
 
         // WHEN the person writes, and then the other guardian comes
         receivers.didWrite(hasContent: true)
