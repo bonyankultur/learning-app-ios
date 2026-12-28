@@ -370270,12 +370270,12 @@
         }
       }
     },
-    "The group has changed. See who gets the message, and tap Send again." : {
+    "The group has changed, so the message is not sent yet. See who gets it, and then send it." : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gruppen har ändrats. Se vem som får meddelandet och tryck på Skicka igen."
+            "value" : "Gruppen har ändrats, så meddelandet är inte skickat än. Se vem som får det och skicka sedan."
           }
         }
       }
