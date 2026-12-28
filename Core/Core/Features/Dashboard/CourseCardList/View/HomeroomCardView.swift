@@ -70,6 +70,8 @@ struct HomeroomCardView: View {
                     }
                 }
                 .multilineTextAlignment(.leading)
+                // The card shares its height out, and a tiny bit too little takes a whole line away.
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(16)
             }
             // Without courses, the white part below opens the class too.
