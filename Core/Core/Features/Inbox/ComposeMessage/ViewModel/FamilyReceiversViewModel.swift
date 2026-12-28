@@ -285,15 +285,7 @@ final class FamilyReceiversViewModel: ObservableObject {
 
     /// The teacher decides, and must hear it before the message goes out.
     var unknownLoginText: String? {
-        let names = unknownFamilies.map(\.pupil.displayName)
-        return switch names.count {
-        case 0: nil
-        case 1: String(localized: "\(names[0]) may not be able to read this message alone.", bundle: .core)
-        // So many have all their names in the line.
-        case 2...3:
-            String(localized: "These students may not be able to read this message alone: \(PeopleNames.text(names).withoutFullStop).", bundle: .core)
-        default: String(localized: "\(names.count) students may not be able to read this message alone.", bundle: .core)
-        }
+        PeopleNames.maybeUnreadText(unknownFamilies.map(\.pupil.displayName))
     }
 
     /// What the page shows of the receivers.

@@ -27,4 +27,15 @@ enum PeopleNames {
         let shown = names.prefix(3).joined(separator: ", ")
         return String(localized: "\(shown) and \(rest) more", bundle: .core, comment: "Names of people, and how many others")
     }
+
+    /// For pupils of whom nobody knows if they have a login. Nil if there are none.
+    static func maybeUnreadText(_ names: [String]) -> String? {
+        switch names.count {
+        case 0: nil
+        case 1: String(localized: "\(names[0]) may not be able to read this message alone.", bundle: .core)
+        // So many have all their names in the line.
+        case 2...3: String(localized: "These students may not be able to read this message alone: \(text(names).withoutFullStop).", bundle: .core)
+        default: String(localized: "\(names.count) students may not be able to read this message alone.", bundle: .core)
+        }
+    }
 }

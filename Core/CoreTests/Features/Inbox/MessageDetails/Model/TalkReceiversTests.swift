@@ -219,6 +219,8 @@ final class TalkReceiversTests: CoreTestCase {
     func test_case5_afterTheFirstLetter_shouldWaitUntilTheLineShowsThem() {
         show(family, withoutTheOtherGuardian)
         testee.didWrite(hasContent: true)
+        let earlierLine = line
+        testee.didShow(earlierLine)
 
         // WHEN
         interactor.answer(["20": ["30", "31"]])
@@ -226,12 +228,14 @@ final class TalkReceiversTests: CoreTestCase {
         XCTAssertEqual(receiverIDs, ["20", "30", "31"])
         XCTAssertEqual(testee.newIDs, ["31"])
         XCTAssertEqual(testee.canSend, false)
-        XCTAssertEqual(testee.press(shown: ["20", "30"], draftID: nil), .stopped)
+        XCTAssertEqual(testee.press(earlierLine, draftID: nil), .stopped)
 
         // WHEN the line stands there
-        testee.didShow(["20", "30", "31"])
+        testee.didShow(line)
         // THEN
         XCTAssertEqual(testee.canSend, true)
+        // The button of the earlier line still sends nothing
+        XCTAssertEqual(testee.press(earlierLine, draftID: nil), .stopped)
     }
 
     func test_case5_whenThereIsNoNetwork_shouldWaitAndAskAgain() {
@@ -343,7 +347,7 @@ final class TalkReceiversTests: CoreTestCase {
 
         // WHEN one goes to all
         testee.chooseReplyAll()
-        testee.didOpenNames(Set(receiverIDs))
+        testee.didOpenNames(line)
         XCTAssertEqual(press(), .goesOut(receiverIDs: ["10", "20", "21", "30", "31"]))
         // THEN
         XCTAssertEqual(receiverIDs, ["30"])
@@ -500,13 +504,13 @@ final class TalkReceiversTests: CoreTestCase {
         XCTAssertEqual(receiverIDs, ["10", "20", "21", "30", "31"])
 
         // WHEN the person has closed the names again
-        testee.didOpenNames(Set(receiverIDs))
+        testee.didOpenNames(line)
         testee.didCloseNames()
         // THEN
         XCTAssertEqual(press(), .readNamesFirst)
 
         // WHEN the names are open
-        testee.didOpenNames(Set(receiverIDs))
+        testee.didOpenNames(line)
         // THEN
         XCTAssertEqual(press(), .goesOut(receiverIDs: ["10", "20", "21", "30", "31"]))
         XCTAssertEqual(receiverIDs, ["30"])
@@ -518,11 +522,12 @@ final class TalkReceiversTests: CoreTestCase {
         interactor.guardians = ["20": ["30", "31"]]
         show(family, [(by: "20", to: ["7", "30", "31"])])
         testee.didWrite(hasContent: true)
-        testee.didShow(["20", "30", "31"])
+        let earlierLine = line
+        testee.didShow(earlierLine)
 
         show(["20": "StudentEnrollment", "30": "ObserverEnrollment"], [(by: "20", to: ["7", "30"])])
 
-        XCTAssertEqual(testee.press(shown: ["20", "30", "31"], draftID: nil), .stopped)
+        XCTAssertEqual(testee.press(earlierLine, draftID: nil), .stopped)
         XCTAssertEqual(testee.isStrong, true)
         XCTAssertEqual(press(), .goesOut(receiverIDs: ["20", "30"]))
     }
@@ -565,6 +570,30 @@ final class TalkReceiversTests: CoreTestCase {
             // THEN
             XCTAssertEqual(receiverIDs, ["20"])
         }
+    }
+
+    func test_case11_aMessageThatDidNotGoOut_whileTheNextOneIsWritten_shouldMakeTheLineStrong() {
+        interactor.guardians = ["20": ["30", "31"]]
+        let written: [Written] = [(by: "20", to: ["7", "30", "31"])]
+        let answer = makeAnswer(to: ["20", "30", "31"], isSent: false, conversationID: "1")
+        show(family, written)
+        testee.didWrite(hasContent: true)
+        XCTAssertEqual(press(draftID: answer.id), .goesOut(receiverIDs: ["20", "30", "31"]))
+
+        // WHEN somebody else has written since
+        testee.didWrite(hasContent: true)
+        let conversation = show(family, [(by: "30", to: ["7", "20", "31"])] + written)
+        XCTAssertEqual(testee.isStrong, false)
+        testee.update(conversation, answers: [answer])
+        // THEN
+        XCTAssertEqual(testee.isStrong, true)
+        XCTAssertEqual(receiverIDs, ["20", "30", "31"])
+
+        // It says it once, and not for each message after it
+        XCTAssertEqual(press(), .goesOut(receiverIDs: ["20", "30", "31"]))
+        testee.didWrite(hasContent: true)
+        testee.update(conversation, answers: [answer])
+        XCTAssertEqual(testee.isStrong, false)
     }
 
     func test_replyAll_whenTheFieldIsEmptied_shouldBeForgotten() {
@@ -656,6 +685,7 @@ final class TalkReceiversTests: CoreTestCase {
             // THEN
             XCTAssertEqual(testee.unreached.map(\.id), ["20"])
             XCTAssertEqual(testee.canWriteToGuardians, !guardians.isEmpty)
+            XCTAssertEqual(testee.withoutLogin, [])
             XCTAssertEqual(receiverIDs, ["20"])
             XCTAssertEqual(canSend, false)
             testee.didWrite(hasContent: true)
@@ -663,27 +693,56 @@ final class TalkReceiversTests: CoreTestCase {
         }
     }
 
-    func test_unreached_whenSomebodyElseCanReadIt_shouldBeEmpty() {
+    func test_unreached_whenSomebodyElseIsThere_shouldCountOnlyTheOwnFamily() {
         interactor.guardians = ["20": ["30"], "21": ["31"]]
         interactor.logins = ["20": false, "21": true]
-        let unreached = { (people: [String: String?]) in
+        let answer = { (people: [String: String?]) in
             self.testee = self.makeReceivers()
             self.show(people, [(by: self.testData.me, to: Array(people.keys))])
             self.testee.chooseReplyAll()
-            return self.testee.unreached.map(\.id)
+            return [self.testee.unreached.map(\.id), self.testee.withoutLogin.map(\.id)]
         }
 
-        XCTAssertEqual(unreached(["20": "StudentEnrollment", "30": "ObserverEnrollment"]), [])
-        XCTAssertEqual(unreached(["20": "StudentEnrollment", "10": "TeacherEnrollment"]), [])
-        XCTAssertEqual(unreached(["20": "StudentEnrollment", "21": "StudentEnrollment"]), [])
-        // The guardian of another child does not count
-        XCTAssertEqual(unreached(["20": "StudentEnrollment", "31": "ObserverEnrollment"]), ["20"])
+        // WHEN the own guardian is there
+        XCTAssertEqual(answer(["20": "StudentEnrollment", "30": "ObserverEnrollment"]), [[], []])
+
+        // WHEN somebody can read it, but not for this child
+        XCTAssertEqual(answer(["20": "StudentEnrollment", "10": "TeacherEnrollment"]), [[], ["20"]])
+        XCTAssertEqual(answer(["20": "StudentEnrollment", "21": "StudentEnrollment"]), [[], ["20"]])
+        XCTAssertEqual(answer(["20": "StudentEnrollment", "31": "ObserverEnrollment"]), [[], ["20"]])
+        XCTAssertEqual(answer(["20": "StudentEnrollment", "21": "StudentEnrollment", "31": "ObserverEnrollment"]), [[], ["20"]])
+
+        // WHEN Canvas has said that 21 is the brother or sister
+        interactor.guardians = ["20": ["30"], "21": ["30"]]
+        // THEN
+        XCTAssertEqual(answer(["20": "StudentEnrollment", "21": "StudentEnrollment"]), [[], []])
 
         // WHEN both are small
         interactor.logins = ["20": false, "21": false]
         // THEN
-        XCTAssertEqual(unreached(["20": "StudentEnrollment", "21": "StudentEnrollment"]), ["20", "21"])
+        XCTAssertEqual(answer(["20": "StudentEnrollment", "21": "StudentEnrollment"]), [["20", "21"], []])
         XCTAssertEqual(testee.canWriteToGuardians, false)
+    }
+
+    func test_withoutLogin_besideAnotherFamily_shouldStopBeforeTheNamesAreRead() {
+        interactor.guardians = ["20": ["30"], "21": ["31"]]
+        interactor.logins = ["20": false, "21": true]
+        let people = ["20": "StudentEnrollment", "21": "StudentEnrollment", "31": "ObserverEnrollment"]
+        show(people, [(by: "7", to: ["20", "21", "31"])])
+        testee.didWrite(hasContent: true)
+        XCTAssertEqual(testee.families, .several(2))
+        XCTAssertEqual(canSend, true)
+
+        // WHEN
+        XCTAssertEqual(press(), .stopped)
+        // THEN
+        XCTAssertEqual(testee.hasStoppedForReading, true)
+
+        // WHEN
+        XCTAssertEqual(press(), .readNamesFirst)
+        testee.didOpenNames(line)
+        // THEN
+        XCTAssertEqual(press(), .goesOut(receiverIDs: ["20", "21", "31"]))
     }
 
     func test_maybeUnread_shouldStopTheFirstPressOnly() {
@@ -693,15 +752,15 @@ final class TalkReceiversTests: CoreTestCase {
             show(["20": "StudentEnrollment"], [(by: "7", to: ["20"])])
             testee.didWrite(hasContent: true)
             XCTAssertEqual(testee.maybeUnread.map(\.id), ["20"])
-            XCTAssertEqual(testee.hasStoppedForUnknown, false)
+            XCTAssertEqual(testee.hasStoppedForReading, false)
             XCTAssertEqual(canSend, true)
 
             // WHEN
             XCTAssertEqual(press(), .stopped)
             // THEN
-            XCTAssertEqual(testee.hasStoppedForUnknown, true)
+            XCTAssertEqual(testee.hasStoppedForReading, true)
             XCTAssertEqual(press(), .goesOut(receiverIDs: ["20"]))
-            XCTAssertEqual(testee.hasStoppedForUnknown, false)
+            XCTAssertEqual(testee.hasStoppedForReading, false)
         }
     }
 
@@ -755,16 +814,17 @@ final class TalkReceiversTests: CoreTestCase {
     }
 
     private var receiverIDs: [String] { testee.people.map(\.id) }
+    private var line: TalkLine { TalkLine(of: testee) }
 
     /// As the page does it: the line stands there first.
     private var canSend: Bool {
-        testee.didShow(Set(receiverIDs))
+        testee.didShow(line)
         return testee.canSend
     }
 
     private func press(draftID: String? = nil) -> TalkReceivers.Press {
-        testee.didShow(Set(receiverIDs))
-        return testee.press(shown: Set(receiverIDs), draftID: draftID)
+        testee.didShow(line)
+        return testee.press(line, draftID: draftID)
     }
 
     /// - parameters:

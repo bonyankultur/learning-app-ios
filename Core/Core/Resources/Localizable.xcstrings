@@ -4519,6 +4519,26 @@
         }
       }
     },
+    "%@ has no login of their own and cannot read the answer alone." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ har ingen egen inloggning och kan inte läsa svaret själv."
+          }
+        }
+      }
+    },
+    "%@ has no login of their own, so nobody can read an answer here." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ har ingen egen inloggning, så ingen kan läsa ett svar här."
+          }
+        }
+      }
+    },
     "%@ late" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6893,6 +6913,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@代辦"
+          }
+        }
+      }
+    },
+    "%@ will not get the answer." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ får inte svaret."
           }
         }
       }
@@ -73513,6 +73543,16 @@
         }
       }
     },
+    "Checking who can read the answer…" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollerar vem som kan läsa svaret …"
+          }
+        }
+      }
+    },
     "Choose a course to message" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -75092,6 +75132,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Välj något i listan till vänster."
+          }
+        }
+      }
+    },
+    "Choose who gets the answer" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj vem som får svaret"
           }
         }
       }
@@ -187193,6 +187243,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ kanske inte kan läsa det här meddelandet själv."
+          }
+        }
+      }
+    },
+    "These students have no login of their own and cannot read the answer alone: %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De här eleverna har ingen egen inloggning och kan inte läsa svaret själva: %@."
+          }
+        }
+      }
+    },
+    "These students have no login of their own, so nobody can read an answer here: %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De här eleverna har ingen egen inloggning, så ingen kan läsa ett svar här: %@."
           }
         }
       }
@@ -391140,6 +391210,16 @@
         }
       }
     },
+    "To %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Till %@"
+          }
+        }
+      }
+    },
     "To Be Graded" : {
       "localizations" : {
         "ar" : {
@@ -429387,6 +429467,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vill du veta när din lärare svarar?"
+          }
+        }
+      }
+    },
+    "Write a new message to the guardians instead." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv ett nytt meddelande till vårdnadshavarna i stället."
           }
         }
       }
