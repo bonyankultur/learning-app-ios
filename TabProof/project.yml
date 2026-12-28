@@ -1,4 +1,4 @@
-# Where do the buttons of a tab with two columns stand on an iPad? A tiny app with invented pages shows it with real taps, in the class of the app.
+# The menu of the back button, and the first Tab on a web page: a tiny app with invented pages shows both with real presses.
 name: TabProof
 options:
   bundleIdPrefix: org.example
@@ -12,7 +12,7 @@ targets:
       SWIFT_VERSION: 5.0
       TARGETED_DEVICE_FAMILY: 2
     # The same file as in the app.
-    sources: [App, ../Core/Core/Common/CommonUI/UIViews/TabWithColumns.swift]
+    sources: [App, ../Core/Core/Common/CommonUI/UIViews/BackButtonWithoutMenu.swift, ../Core/Core/Features/Login/WebFirstTab.swift]
     info:
       path: Info.plist
       properties:
