@@ -28,14 +28,17 @@ struct HomeroomCardView: View {
     @Environment(\.appEnvironment) private var env
     @Environment(\.viewController) private var controller
     @Environment(\.displayScale) private var displayScale
-    /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             homeroomButton
             if !courses.isEmpty {
-                courseList
+                if layout.hasCourseRows(isTextVeryLarge: dynamicTypeSize.isAccessibilitySize) {
+                    courseRows
+                } else {
+                    courseList
+                }
             }
         }
         .frame(width: layout.width, alignment: .leading)
@@ -97,8 +100,45 @@ struct HomeroomCardView: View {
         .padding(.bottom, 16)
     }
 
+    private var courseRows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(courses, id: \.id) { course in
+                Button {
+                    open(course)
+                } label: {
+                    CourseRow(card: course)
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .identifier("Dashboard.HomeroomCard.courseButton")
+            }
+        }
+        .padding(.horizontal, CourseTile.margin)
+        .padding(.bottom, 16)
+    }
+
     private func open(_ card: DashboardCard) {
         env.router.route(to: "/courses/\(card.id)?contextColor=\(card.color.hexString.dropFirst())", from: controller)
+    }
+}
+
+private struct CourseRow: View {
+    @ObservedObject var card: DashboardCard
+
+    var body: some View {
+        HStack(spacing: 12) {
+            CardImage(card: card, width: HomeroomCardLayout.pictureInRow.width, height: HomeroomCardLayout.pictureInRow.height)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+            Text(card.shortName)
+                .font(.regular14)
+                .foregroundStyle(Color.textDarkest)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ResultMark(card: card)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 }
 
