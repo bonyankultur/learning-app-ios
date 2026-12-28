@@ -132,8 +132,7 @@ public final class MessageDraftWatcher {
         // It never leaves the phone then, and the draft says "Not Sent".
         let notSent: Error = URLError(.cannotConnectToHost)
         // Without it, the system can stop the app before the request has left the phone.
-        let background = BackgroundActivity(processManager: processManager, activityName: "Send an answer")
-        _ = background.start {}
+        let endBackgroundTime = askForBackgroundTime()
         return Future { [self] promise in
             before.filter { $0 }.map { _ in }.receive(on: scheduler)
                 .merge(
@@ -145,18 +144,30 @@ public final class MessageDraftWatcher {
                     // The app can have slept in the meantime, and the person can have opened the message. It must not go out behind their back.
                     guard let self, isAsItWas(draft, of: owner), Clock.now.timeIntervalSince(askedAt) < 3 * Self.longestTurn else {
                         hasResult.send(true)
-                        background.stopAndWait()
+                        endBackgroundTime()
                         return promise(.failure(notSent))
                     }
                     let startedAt = Clock.now
                     whenOver(start()) { result in
                         // The time before the start says nothing about the network.
                         promise(result.mapError { SendAttempt.neverLeft($0, seconds: Clock.now.timeIntervalSince(startedAt)) ? notSent : $0 })
-                        background.stopAndWait()
+                        endBackgroundTime()
                     }
                 }
                 .store(in: &followed)
         }
+    }
+
+    /// The system gives the time on a thread of its own, and that one waits here. The result can come before the thread starts, and a semaphore
+    /// remembers this.
+    /// - returns: Call it when the work is done.
+    private func askForBackgroundTime() -> () -> Void {
+        let isOver = DispatchSemaphore(value: 0)
+        processManager.performExpiringActivity(reason: "Send an answer") { isExpired in
+            // The system calls it a second time when the time is over.
+            if isExpired { isOver.signal() } else { isOver.wait() }
+        }
+        return { isOver.signal() }
     }
 
     private func whenOver(_ answer: Future<URLResponse?, Error>, then next: @escaping (Result<URLResponse?, Error>) -> Void) {

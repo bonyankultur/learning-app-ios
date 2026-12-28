@@ -210,11 +210,14 @@ class MockProcessManager: ProcessManager {
         activityBlock?(true)
     }
 
-    func startActivity() {
+    /// - parameters:
+    ///   - didReturn: Called when the work gives the thread back.
+    func startActivity(didReturn: @escaping () -> Void = {}) {
         DispatchQueue.global().async { [self] in
             isExecutingBackgroundBlock = true
             activityBlock?(false)
             isExecutingBackgroundBlock = false
+            didReturn()
         }
     }
 }

@@ -307,6 +307,30 @@ final class MessageDraftWatcherTests: CoreTestCase {
         XCTAssertEqual(sends.started, ["1", "2"])
     }
 
+    func test_sendInTurn_whenTheBackgroundTimeComesAfterTheResult_shouldGiveItBackAtOnce() throws {
+        let sends = try sendTwo()
+        sends.promises["1"]?(.success(nil))
+        scheduler.advance()
+        sends.promises["2"]?(.success(nil))
+
+        // WHEN the system gives the time only now
+        let hasReturned = expectation(description: "The thread is free")
+        processManager.startActivity { hasReturned.fulfill() }
+        // THEN
+        wait(for: [hasReturned], timeout: 5)
+    }
+
+    func test_sendInTurn_whenTheBackgroundTimeIsOver_shouldGiveTheThreadBack() throws {
+        _ = try sendTwo()
+        let hasReturned = expectation(description: "The thread is free")
+        processManager.startActivity { hasReturned.fulfill() }
+
+        // WHEN there is still no result
+        processManager.expireActivity()
+        // THEN
+        wait(for: [hasReturned], timeout: 5)
+    }
+
     func test_follow_whenAPageHasTheDraftOpen_shouldStillSayNotSent() throws {
         let draft = makeAnswer(id: "1", secondsAgo: 2)
         try store.save(draft, of: currentSession)
