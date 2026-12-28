@@ -1393,6 +1393,24 @@ class ComposeMessageViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.selectedRecipients.value, [])
     }
 
+    // MARK: - Anonymous task
+
+    func test_anonymousTaskText_shouldGoWhenSomebodyIsChosen() {
+        var testee = makeViewModel(options: .init(), scheduler: .immediate)
+        XCTAssertEqual(testee.anonymousTaskText, nil)
+
+        // WHEN the page comes from the list of an anonymous task
+        let options = ComposeMessageOptions(extras: .init(isAnonymousTask: true))
+        testee = makeViewModel(options: .init(queryItems: options.queryItems), scheduler: .immediate)
+        // THEN
+        XCTAssertEqual(testee.anonymousTaskText, "The assignment is anonymous. So no recipients are selected.")
+
+        // WHEN
+        testee.selectedRecipients.send([Recipient(id: "42", name: "name 42", avatarURL: nil)])
+        // THEN
+        XCTAssertEqual(testee.anonymousTaskText, nil)
+    }
+
     private func makeFile(isUploaded: Bool) -> File {
         File.make(from: .make(id: "42"), removeID: !isUploaded, in: databaseClient)
     }

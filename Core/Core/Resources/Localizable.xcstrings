@@ -368837,6 +368837,16 @@
         }
       }
     },
+    "The assignment is anonymous. So no recipients are selected." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppgiften är anonym. Därför är inga mottagare valda."
+          }
+        }
+      }
+    },
     "The assignment takes %@." : {
       "localizations" : {
         "sv" : {

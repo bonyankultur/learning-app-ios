@@ -221,7 +221,8 @@ class SubmissionListViewModel: ObservableObject {
                 selectedRecipients: recipients,
                 subjectText: subject,
                 individualSend: true
-            )
+            ),
+            extras: .init(isAnonymousTask: isAnonymous)
         )
 
         var composeURL = URLComponents()
