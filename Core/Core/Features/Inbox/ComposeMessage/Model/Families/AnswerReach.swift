@@ -46,8 +46,17 @@ struct AnswerReach {
         guardians = isQuestion ? .loading : .notKnown
     }
 
-    /// Nil if the answer stays in one family.
-    func textForTeacher(receiverIDs: Set<String>) -> String? {
+    /// Whether it is about the same people with the same roles. Then the answer of the server is the same too.
+    func isSameQuestion(as other: AnswerReach) -> Bool { course == other.course && parts == other.parts }
+
+    enum Count: Equatable {
+        case oneFamily
+        case families(Int)
+        /// More than one, or nobody knows. The number would be a guess.
+        case notKnown
+    }
+
+    func count(ofReceivers receiverIDs: Set<String>) -> Count {
         let people = receiverIDs.filter { parts[$0] != .teacher }
         let families = families.filter { !$0.isDisjoint(with: people) }
         let others = people.filter { id in
@@ -56,10 +65,19 @@ struct AnswerReach {
             if case .loading = guardians, parts[id] == .guardian { return false }
             return true
         }
-        guard families.count + others.count > 1 else { return nil }
+        guard families.count + others.count > 1 else { return .oneFamily }
         // The number of families must be right, or it is not there.
-        guard case .known = guardians, others.isEmpty else { return Self.text(receiverIDs.count) }
-        return String(localized: "The answer goes to \(families.count) families, \(receiverIDs.count) people.", bundle: .core)
+        guard case .known = guardians, others.isEmpty else { return .notKnown }
+        return .families(families.count)
+    }
+
+    /// Nil if the answer stays in one family.
+    func textForTeacher(receiverIDs: Set<String>) -> String? {
+        switch count(ofReceivers: receiverIDs) {
+        case .oneFamily: nil
+        case .notKnown: Self.text(receiverIDs.count)
+        case .families(let count): String(localized: "The answer goes to \(count) families, \(receiverIDs.count) people.", bundle: .core)
+        }
     }
 
     static func text(_ receiverCount: Int) -> String {

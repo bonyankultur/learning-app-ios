@@ -25,7 +25,7 @@ struct AnswerOnItsWay: Identifiable, Equatable {
     let state: InboxMessageListItemViewModel.DraftState
     let text: String
     let recipients: [Recipient]
-    private let sentAt: Date?
+    let sentAt: Date?
 
     /// The page of the draft has the way to go on. While the message can still arrive, there is nothing to do.
     var canOpen: Bool { state != .waiting }
