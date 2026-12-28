@@ -1730,7 +1730,14 @@ final class ComposeMessageViewModel: ObservableObject {
             ? (opened?.attachments ?? [], true)
             : draftRecorder.attachments(for: attachments, isFromCanvas: interactor.isFromCanvas)
         // The app can add something to a draft of an earlier version. A look at it must not bring it to the top of the list.
-        let isOnlyRead = isDraftAsOpened && isNotSentYet == opened?.isSendFailed && lastSentAt == opened?.lastSentAt
+        let copies = { (files: [MessageDraft.Attachment]?) in (files ?? []).compactMap(\.copy).sorted() }
+        let isOnlyRead = isDraftAsOpened
+            && isNotSentYet == opened?.isSendFailed
+            && lastSentAt == opened?.lastSentAt
+            // Two photos can have the same name.
+            && copies(files.attachments) == copies(opened?.attachments)
+            // Without an attempt, the page has none of them any more.
+            && (deliveries == nil || deliveries == opened?.deliveries)
         try draftRecorder.save(MessageDraft(
             id: draftRecorder.id,
             owner: .init(session: draftRecorder.session),
