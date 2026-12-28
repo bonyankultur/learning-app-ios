@@ -272,6 +272,13 @@ class MessageDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(links[1].absoluteString, "https://instructure.design")
     }
 
+    func test_attributedStringWithLinks_afterAnEmoji_shouldPutTheLinkOnItsOwnLetters() {
+        let testee = "👩‍👩‍👧 some text 🎉 https://example.org/some".toAttributedStringWithLinks()
+
+        let linked = testee.runs.filter { $0.link != nil }.map { String(testee[$0.range].characters) }
+        XCTAssertEqual(linked, ["https://example.org/some"])
+    }
+
     func test_messageMoreTapped_reply_presentComposeMessageView() {
         // Given
         let sourceView = UIViewController()
