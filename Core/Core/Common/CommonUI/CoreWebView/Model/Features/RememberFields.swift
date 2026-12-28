@@ -22,9 +22,9 @@ import WebKit
 /// nobody has touched does not count. The form can also stand in a page that was opened for reading, after "Edit" in the menu of that page.
 ///
 /// - A field with one line, such as the title, remembers what stood in it when the person first came to it.
-/// - The editor knows itself if it was changed. Canvas gives it the old text only after it has opened, so what it was opened with says nothing,
-///   and after only a tap it can call that old text a change. So its text is compared with the last one before the change. It does not see each
-///   kind of writing, for example a text that is spoken, so its page is heard too.
+/// - The text in the editor is compared with the one before the first touch. Canvas gives the editor an old text only after it has opened, so what
+///   it was opened with says nothing. The editor's own mark for a change says too little: a tap alone can set it, and a save can take it away.
+///   Each writing is heard too, for a text that is typed before the first look.
 /// - Canvas can also show the text as HTML. The editor hears nothing of a change there.
 /// - A file is there, or gone, if the marks beside the text are others than before the first touch.
 ///
@@ -46,35 +46,50 @@ private final class RememberFields: CoreWebViewFeature {
         const count = mark => document.querySelectorAll(`[data-testid="${mark}"]`).length
         const files = () => `${count('removable-item')} ${count('attach-btn')}`
         let oldFiles
-        for (const kind of ['pointerdown', 'keydown', 'dragenter']) {
-            document.addEventListener(kind, () => { if (files() !== '0 0') { oldFiles ??= files() } }, true)
-        }
+        // For the whole form: after the text was shown as HTML, Canvas can build the editor again.
+        let hasTyped = false
+        const editors = () => [window.tinymce?.get?.() ?? []].flat().filter(editor => editor.initialized)
+        const text = editor => editor.getContent({ format: 'raw' })
+        const oldTexts = new Map()
+        const changes = new Map()
 
-        let hasTypedHTML = false
+        const touches = ['pointerdown', 'keydown', 'focusin', 'dragenter', 'beforeinput', 'paste', 'drop']
+        const willTouch = () => {
+            if (files() !== '0 0') { oldFiles ??= files() }
+            editors().forEach(editor => { if (!oldTexts.has(editor.id)) { oldTexts.set(editor.id, text(editor)) } })
+        }
+        touches.forEach(kind => document.addEventListener(kind, willTouch, true))
+
+        // The editor comes a moment after the page, and its frame tells this page nothing.
+        const heard = new WeakSet()
+        const watchEditors = () => editors().forEach(editor => {
+            const body = editor.getBody()
+            if (!heard.has(body)) {
+                heard.add(body)
+                touches.forEach(kind => body.addEventListener(kind, willTouch, true))
+                body.addEventListener('input', () => { hasTyped = true })
+                // The person was faster.
+                if (!oldTexts.has(editor.id) && editor.isDirty()) { hasTyped = true }
+            }
+            // Kept for the time in which the editor is away.
+            if (oldTexts.has(editor.id)) { changes.set(editor.id, text(editor) !== oldTexts.get(editor.id)) }
+        })
+        if (isForm()) { setInterval(watchEditors, 300) }
+
         for (const kind of ['beforeinput', 'input', 'paste', 'cut', 'drop', 'keydown']) {
             document.addEventListener(kind, event => {
                 if (kind === 'keydown' && !['Backspace', 'Delete', 'Enter'].includes(event.key)) { return }
-                if (event.target.closest?.('.cm-content, textarea')) { hasTypedHTML = true }
+                if (event.target.closest?.('.cm-content, textarea')) { hasTyped = true }
             }, true)
         }
 
-        const editors = () => [window.tinymce?.get?.() ?? []].flat()
-        const oldTexts = new WeakMap()
-        const typed = new WeakSet()
-        const text = editor => editor.getContent({ format: 'raw' })
-        const watchEditors = () => editors().filter(editor => editor.initialized && !editor.isDirty()).forEach(editor => {
-            const body = editor.getBody()
-            if (!oldTexts.has(body)) { body.addEventListener('input', () => typed.add(body)) }
-            if (!typed.has(body)) { oldTexts.set(body, text(editor)) }
-        })
-        // The editor comes a moment after the page, and its frame tells this page nothing.
-        if (isForm()) { setInterval(watchEditors, 300) }
-        const isChanged = editor => typed.has(editor.getBody?.())
-            || (editor.isDirty?.() !== false && text(editor) !== oldTexts.get(editor.getBody()))
+        const hasChangedText = () => {
+            watchEditors()
+            return hasTyped || [...changes.values()].includes(true)
+        }
 
         // Undefined on each other page.
-        window.hasChangedForm = () => !isForm() ? undefined : hasTypedHTML
-            || editors().some(isChanged)
+        window.hasChangedForm = () => !isForm() ? undefined : hasChangedText()
             || (oldFiles !== undefined && files() !== oldFiles)
             || [...document.querySelectorAll('input')].some(field => opened.has(field) && field.value !== opened.get(field))
     })()
