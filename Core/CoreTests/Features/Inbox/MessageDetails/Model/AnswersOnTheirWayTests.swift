@@ -174,6 +174,15 @@ final class AnswersOnTheirWayTests: CoreTestCase {
 
         messages.send([makeMessage(secondsAgo: 84), makeMessage(secondsAgo: 83)])
         XCTAssertEqual(testee.rows.value, [])
+
+        // WHEN the message of the first one is from long before this answer
+        try save("2", secondsAgo: 85, takenEqualOnes: [Date().addingTimeInterval(-300): 1])
+        messages.send([makeMessage(secondsAgo: 299)])
+        open()
+        // THEN
+        XCTAssertEqual(testee.rows.value.map(\.id), ["2"])
+        messages.send([makeMessage(secondsAgo: 299), makeMessage(secondsAgo: 84)])
+        XCTAssertEqual(testee.rows.value, [])
     }
 
     func test_rows_whenTheFirstHasArrivedAndTheSecondIsNotSent_shouldKeepTheSecond() throws {

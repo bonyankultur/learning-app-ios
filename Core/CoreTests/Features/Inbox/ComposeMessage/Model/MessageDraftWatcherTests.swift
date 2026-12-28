@@ -419,6 +419,30 @@ final class MessageDraftWatcherTests: CoreTestCase {
         XCTAssertEqual(testee.knowingOthers(other, owner: currentSession).takenEqualOnes, nil)
     }
 
+    func test_forgetTaken_whenTheMessageIsThereAtThePress_shouldNotCountItForTheNextAnswer() throws {
+        let first = makeAnswer(id: "1", secondsAgo: 120)
+        let next = makeAnswer(id: "2", secondsAgo: 0).attempts[0]
+        let taken = { self.testee.knowingOthers(next, owner: self.currentSession).takenEqualOnes }
+        let forget = { (id: String, body: String, secondsAgo: TimeInterval) in
+            let message = ConversationMessage.make(from: .make(id: id, created_at: Date().addingTimeInterval(-secondsAgo), body: body))
+            self.testee.forgetTaken(in: "42", whoseMessagesAre: [message], owner: self.currentSession)
+        }
+        testee.didArrive([SendAttempt.placeholderID], of: first.attempts[0], owner: currentSession)
+        XCTAssertEqual(taken(), [first.attempts[0].startedAt: 1])
+
+        // WHEN there are only the placeholder, another text, and a message from long before
+        forget(SendAttempt.placeholderID, "some text", 119)
+        forget("6", "other text", 119)
+        forget("7", "some text", 900)
+        // THEN
+        XCTAssertEqual(taken(), [first.attempts[0].startedAt: 1])
+
+        // WHEN
+        forget("8", "some text", 119)
+        // THEN
+        XCTAssertEqual(taken(), nil)
+    }
+
     func test_question_shouldCountTheEqualAnswersThatWait() throws {
         try store.save(makeAnswer(id: "1", secondsAgo: 20), of: currentSession)
         try store.save(makeAnswer(id: "3", secondsAgo: 5), of: currentSession)

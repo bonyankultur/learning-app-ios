@@ -27,8 +27,8 @@ struct AnswerOnItsWay: Identifiable, Equatable {
     let recipients: [Recipient]
     let sentAt: Date?
     private let otherMessageIDs: Set<String>
-    /// So many equal messages belong to answers that have no row here any more.
-    private let takenCount: Int
+    /// When equal answers went out that have no row here any more. Each of them has a message of its own.
+    private let takenStarts: [Date]
 
     /// The page of the draft has the way to go on. While the message can still arrive, there is nothing to do.
     var canOpen: Bool { state != .waiting }
@@ -54,7 +54,7 @@ struct AnswerOnItsWay: Identifiable, Equatable {
         text = attempt?.parameters.body ?? draft.ownText.nilIfEmpty ?? String(localized: "[Attached file]", bundle: .core)
         sentAt = attempt?.startedAt
         otherMessageIDs = attempt?.otherMessageIDs ?? []
-        takenCount = attempt?.takenEqualOnes?.values.reduce(0, +) ?? 0
+        takenStarts = attempt?.takenEqualOnes?.flatMap { Array(repeating: $0.key, count: $0.value) } ?? []
     }
 
     /// The conversation can have the message before the app has asked for it. Then both would stand there.
@@ -67,16 +67,18 @@ struct AnswerOnItsWay: Identifiable, Equatable {
             .sorted { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }
         let answers = answers.sorted { ($0.sentAt ?? .distantPast) < ($1.sentAt ?? .distantPast) }
         return answers.reduce(into: []) { arrived, answer in
-            let fitting = messages.indices.filter { answer.canBe(messages[$0]) }
-            guard let index = fitting.first, fitting.count > answer.takenCount else { return }
+            // The earlier answers take the first ones, also those from before this answer.
+            let start = (answer.takenStarts + [answer.sentAt].compactMap { $0 }).min()
+            let equal = messages.indices.filter { answer.canBe(messages[$0], from: start) }.dropFirst(answer.takenStarts.count)
+            guard let index = equal.first(where: { answer.canBe(messages[$0], from: answer.sentAt) }) else { return }
             messages.remove(at: index)
             arrived.insert(answer.id)
         }
     }
 
-    private func canBe(_ message: ConversationMessage) -> Bool {
-        guard let sentAt, let createdAt = message.createdAt, !otherMessageIDs.contains(message.id) else { return false }
+    private func canBe(_ message: ConversationMessage, from start: Date?) -> Bool {
+        guard let start, let createdAt = message.createdAt, !otherMessageIDs.contains(message.id) else { return false }
         // The clock of the phone can be some seconds before the one of the server.
-        return message.body.trimmed() == text.trimmed() && createdAt > sentAt.addingTimeInterval(-60)
+        return message.body.trimmed() == text.trimmed() && createdAt > start.addingTimeInterval(-60)
     }
 }

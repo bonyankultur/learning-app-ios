@@ -203,6 +203,26 @@ public final class MessageDraftWatcher {
         }
     }
 
+    /// For the next press: it knows these messages as those of others. So a taken answer whose message is among them must not be counted beside
+    /// it. The drafts from before keep their count, because they do not know the message.
+    /// - parameters:
+    ///   - messages: The own ones that the conversation has at the press.
+    func forgetTaken(in conversationID: String, whoseMessagesAre messages: [ConversationMessage], owner: LoginSession) {
+        let key = key(conversationID, owner)
+        var messages = messages.filter { $0.id != SendAttempt.placeholderID && arrived[key]?[$0.id] == nil }
+        taken[key]?.removeAll { attempt in
+            let own = messages.filter { message in
+                // The clock of the phone can be some seconds before the one of the server.
+                message.body.trimmed() == attempt.parameters.body.trimmed()
+                    && message.createdAt.map { $0 > attempt.startedAt.addingTimeInterval(-60) } == true
+                    && attempt.otherMessageIDs?.contains(message.id) != true
+            }.prefix(attempt.sendCount ?? 1)
+            guard own.count == attempt.sendCount ?? 1 else { return false }
+            messages.removeAll { message in own.contains { $0.id == message.id } }
+            return true
+        }
+    }
+
     func knowingOthers(_ attempt: SendAttempt, owner: LoginSession) -> SendAttempt {
         guard attempt.isAnswer, let conversationID = attempt.parameters.conversationID else { return attempt }
         let others = arrived[key(conversationID, owner)]?.filter { $0.value != attempt.startedAt }.map(\.key) ?? []

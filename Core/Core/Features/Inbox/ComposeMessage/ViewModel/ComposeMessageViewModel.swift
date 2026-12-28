@@ -1497,7 +1497,9 @@ final class ComposeMessageViewModel: ObservableObject {
         }
         if isAnswer, let sender {
             // What stands there before this press is another message, also with the same text.
-            attempt.otherMessageIDs = Set(conversation?.messages.filter { $0.authorID == sender.userID }.map(\.id) ?? [])
+            let own = conversation?.messages.filter { $0.authorID == sender.userID } ?? []
+            attempt.otherMessageIDs = Set(own.map(\.id))
+            if let id = parameters.conversationID { draftWatcher.forgetTaken(in: id, whoseMessagesAre: own, owner: sender) }
             attempt = draftWatcher.knowingOthers(attempt, owner: sender)
         }
         let earlier = (attempts: openAttempts, sentContent: sentContent, lastSentAt: lastSentAt, isKnownMissing: isKnownMissing)
