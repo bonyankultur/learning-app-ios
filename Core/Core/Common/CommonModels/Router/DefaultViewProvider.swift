@@ -60,12 +60,25 @@ extension UIViewController {
             return
         }
 
-        AppEnvironment.shared.router.route(
-            to: defaultRoute.url,
-            userInfo: defaultRoute.userInfo,
-            from: self,
-            options: .detail
-        )
+        let show = { (page: UIViewController) in
+            AppEnvironment.shared.router.route(
+                to: defaultRoute.url,
+                userInfo: defaultRoute.userInfo,
+                from: page,
+                options: .detail
+            )
+        }
+        guard let detail = splitViewController.detailNavigationController, UnsentPages.hasDiscussion(in: detail) else { return show(self) }
+
+        // A person who goes back in the left column has not asked for another page beside it. So an answer that is written there stays, and there
+        // is no question. That one comes when they open another page, or leave the class.
+        UnsentPages.addDiscussions(to: .nothing, in: [detail]) { [weak self, weak detail] loss in
+            // The person can be on another page by now.
+            guard loss == .nothing, let self, navigationController?.topViewController === self,
+                  let split = self.splitViewController, !split.isCollapsed, split.detailNavigationController === detail
+            else { return }
+            show(self)
+        }
     }
 
     private func isAddedToSplitViewController() -> Bool {
