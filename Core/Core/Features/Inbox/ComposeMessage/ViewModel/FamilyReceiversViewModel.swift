@@ -44,6 +44,10 @@ final class FamilyReceiversViewModel: ObservableObject {
     @Published private var didFindNobody = false
     /// The teacher has pressed "Send", and somebody was in the group whom the page had not shown.
     @Published private var hasGroupGrown = false
+    /// The page brings the lines about the receivers into view each time that they have stopped a message.
+    @Published private(set) var stopCount = 0
+    /// One of the stops was for a pupil of whom nobody knows if they can read it.
+    @Published private(set) var hasStoppedForUnknown = false
     /// Pupils of whom nobody knows if they can read a message. The teacher has heard of these.
     private var heardOfIDs = Set<String>()
     /// An earlier try got no answer, so "not sent" could be wrong.
@@ -122,7 +126,11 @@ final class FamilyReceiversViewModel: ObservableObject {
         addedGuardianIDs = addedGuardianIDs.filter { !leftIDs.contains($0.key) }
 
         chosenIDs = Set(recipients.flatMap(\.ids))
-        if askedRecipients != recipients { hasGroupGrown = false }
+        if askedRecipients != recipients {
+            hasGroupGrown = false
+            hasStoppedForUnknown = false
+            lastShown = nil
+        }
         askedRecipients = recipients
     }
 
@@ -145,6 +153,9 @@ final class FamilyReceiversViewModel: ObservableObject {
             self.found = found
             foundRecipients = askedRecipients
             membersByGroup.merge(found.pupilIDsByGroup) { $1 }
+            // Who has left the group comes back without the guardians too.
+            let foundIDs = Set(found.families.flatMap(\.pupil.ids))
+            addedGuardianIDs = addedGuardianIDs.filter { foundIDs.contains($0.key) }
             keepGuardiansOfDraftOfBefore(in: found)
             update()
         case .failure:
@@ -193,6 +204,7 @@ final class FamilyReceiversViewModel: ObservableObject {
         // A group can have lost all its pupils. Then nobody gets the message, and not those who were in it before.
         state = receivers.needsTargets ? .ready : .notNeeded
         if !hasOnlyEmptyGroups { didFindNobody = false }
+        lastShown = shown
     }
 
     // MARK: - Outputs
@@ -290,8 +302,12 @@ final class FamilyReceiversViewModel: ObservableObject {
         let unreachedIDs: Set<String>
     }
 
+    /// After a question without an answer, the teacher still has seen the last ones.
+    private var lastShown: Shown?
+
     var shown: Shown {
-        Shown(
+        if state == .failed, let lastShown { return lastShown }
+        return Shown(
             receiverIDs: Set(targets.flatMap(\.receiverIDs)),
             unreachedIDs: Set(unreached.flatMap(\.family.pupil.ids))
         )
@@ -308,17 +324,20 @@ final class FamilyReceiversViewModel: ObservableObject {
     /// - returns: Nil if the message can go out.
     func textBeforeSend(after shown: Shown) -> String? {
         let now = self.shown
-        hasGroupGrown = !now.receiverIDs.isSubset(of: shown.receiverIDs)
+        hasGroupGrown = hasGroups && !now.receiverIDs.isSubset(of: shown.receiverIDs)
         let unknownIDs = Set((receivers?.families ?? []).filter { $0.hasLogin == nil && $0.guardians.isEmpty }.flatMap(\.pupil.ids))
         let isNew = !unknownIDs.isSubset(of: heardOfIDs)
         heardOfIDs.formUnion(unknownIDs)
+        if isNew { hasStoppedForUnknown = true }
         let texts = [
             grownGroupText,
             now.unreachedIDs != shown.unreachedIDs ? unreachableText : nil,
             isNew ? maybeUnreadText : nil,
             isNew ? unknownLoginText : nil
         ]
-        return texts.compactMap { $0 }.joined(separator: " ").nilIfEmpty
+        let text = texts.compactMap { $0 }.joined(separator: " ").nilIfEmpty
+        if text != nil { stopCount += 1 }
+        return text
     }
 
     /// The pupil on a page with a fixed receiver, whose guardians can come along and do not yet. There, a button says so.

@@ -48,6 +48,18 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
     }
 
     public var body: some View {
+        ScrollViewReader { page in
+            screen
+                .onChange(of: families.stopCount) {
+                    // The line can be far above the text that the teacher has just written.
+                    withAnimation { page.scrollTo(Self.familyStatusID, anchor: .top) }
+                }
+        }
+    }
+
+    private static let familyStatusID = "familyStatus"
+
+    private var screen: some View {
         // Also while the message is sent: the person can read it then.
         BaseScreen(state: .data, config: .notRefreshable) { geometry in
             baseScreenView(geometry)
@@ -511,6 +523,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 // Its button must work on a page that is only for reading too.
                 if families.hasStatus, !model.isForFirstPress {
                     FamilyStatusView(model: families, canAdd: canAddGuardians, showUnreached: model.unreachedDidTap)
+                        .id(Self.familyStatusID)
                         .padding(.horizontal, defaultHorizontalPaddingValue)
                         .padding(.bottom, defaultVerticalPaddingValue)
                 }

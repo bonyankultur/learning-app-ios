@@ -309,6 +309,17 @@ final class FamilyInteractorTests: CoreTestCase {
         }
     }
 
+    func test_live_whenTheServerNamesNoPupilAndNoTeacher_shouldTakeThemAsGuardians() {
+        // The address book is empty, as after a new database
+        mockCourse(guardians: [], ofPupils: [])
+
+        XCTAssertFirstValue(FamilyInteractorLive(env: environment).receivers(for: [makeRecipient("4"), makeRecipient("5")], in: testData.course)) { receivers in
+            XCTAssertEqual(receivers.needsTargets, true)
+            XCTAssertEqual(receivers.targets.map(\.receiverIDs), [["4"], ["5"]])
+            XCTAssertEqual(receivers.targets.map(\.course), [self.testData.course, self.testData.course])
+        }
+    }
+
     func test_live_whenAPupilHasLeftTheGroup_shouldBeWithoutThem() {
         mockCourse(guardians: [makeGuardian("4", of: ["2"])], ofPupils: ["2"])
         api.mock(GetGroupUsersRequest(groupID: "7", isActiveOnly: true), value: [.make(id: "2")])

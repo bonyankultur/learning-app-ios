@@ -121,7 +121,9 @@ struct FamilyInteractorLive: FamilyInteractor {
                 guard !pupils.isEmpty else {
                     var receivers = Self.receivers(for: recipients, pupils: [], guardians: [], teacherIDs: teacherIDs, areLoginsKnown: false, senderID: userID)
                     receivers.names = names
-                    receivers.otherGuardianIDs = addressBook.guardianIDs
+                    // The server has named all pupils and all teachers now, so everybody else is a guardian. The address book can be empty, for
+                    // example with an old draft after an update of the app.
+                    receivers.otherGuardianIDs = addressBook.guardianIDs.union(receivers.others.flatMap(\.ids))
                     if hasGroups || receivers.needsTargets { receivers.course = course }
                     return Just(receivers)
                         .setFailureType(to: Error.self)
