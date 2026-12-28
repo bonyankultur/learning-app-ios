@@ -29,7 +29,7 @@ public enum WebStore {
 
     /// For each web view of the app, except the login page. It ends with the app if nobody is logged in, or if it is the view of another person.
     public private(set) static var current: WKWebsiteDataStore = .nonPersistent()
-    private static var owner: UUID?
+    private static var owner: Foundation.UUID?
 
     /// Call it before the first page of this person.
     static func open(for session: LoginSession) {
@@ -63,7 +63,7 @@ public enum WebStore {
 
     /// - parameters:
     ///   - savedSessions: Nil if nobody can read the list. It is not empty then, so nothing is unused.
-    static func unused(_ identifiers: [UUID], savedSessions: Set<LoginSession>?) -> [UUID] {
+    static func unused(_ identifiers: [Foundation.UUID], savedSessions: Set<LoginSession>?) -> [Foundation.UUID] {
         guard let savedSessions else { return [] }
         let used = Set(savedSessions.map(identifier))
         return identifiers.filter { !used.contains($0) && $0 != owner }
@@ -72,14 +72,14 @@ public enum WebStore {
     /// The system wants a number of this kind as the name of a store. It must be the same after each start.
     ///
     /// The unique name of a login has no port, so two logins could share it, and a logout of one would delete the store of the other.
-    static func identifier(of session: LoginSession) -> UUID {
+    static func identifier(of session: LoginSession) -> Foundation.UUID {
         let name = "\(session.uniqueID):\(session.baseURL.port ?? 0)"
-        return NSUUID(uuidBytes: Array(SHA256.hash(data: Data(name.utf8)).prefix(16))) as UUID
+        return NSUUID(uuidBytes: Array(SHA256.hash(data: Data(name.utf8)).prefix(16))) as Foundation.UUID
     }
 
     // MARK: - Private
 
-    private static func delete(_ identifier: UUID) {
+    private static func delete(_ identifier: Foundation.UUID) {
         WKWebsiteDataStore.remove(forIdentifier: identifier) { error in
             // The same person can be back by now.
             guard error != nil, identifier != owner else { return }
