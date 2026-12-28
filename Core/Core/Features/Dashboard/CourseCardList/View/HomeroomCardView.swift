@@ -34,7 +34,7 @@ struct HomeroomCardView: View {
         VStack(alignment: .leading, spacing: 0) {
             homeroomButton
             if !courses.isEmpty {
-                if layout.hasCourseRows(isTextVeryLarge: dynamicTypeSize.isAccessibilitySize) {
+                if HomeroomCardLayout.hasCourseRows(at: dynamicTypeSize) {
                     courseRows
                 } else {
                     courseList
@@ -152,6 +152,7 @@ struct CourseTile: View {
     @ObservedObject var card: DashboardCard
     let picture: CGSize
 
+    /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Three courses fit into the card of a small phone. Else the last picture is cut so little that it looks like a fault, and not like a
@@ -174,7 +175,7 @@ struct CourseTile: View {
                 .font(Font(font.withSize(font.pointSize * fit.scale)))
                 .foregroundStyle(Color.textDarkest)
                 .multilineTextAlignment(.leading)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(width: fit.width, alignment: .leading)

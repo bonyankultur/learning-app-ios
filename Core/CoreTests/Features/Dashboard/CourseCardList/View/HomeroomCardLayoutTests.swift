@@ -17,6 +17,7 @@
 //
 
 @testable import Core
+import SwiftUI
 import XCTest
 
 final class HomeroomCardLayoutTests: XCTestCase {
@@ -55,10 +56,13 @@ final class HomeroomCardLayoutTests: XCTestCase {
         XCTAssertEqual(testee.coursePicture(courseCount: 4), CGSize(width: 108, height: 56))
     }
 
-    func test_hasCourseRows_shouldBeTrueOnlyForTheLargestTextInAWideWindow() {
-        for (isWide, isTextVeryLarge) in [(true, true), (true, false), (false, true), (false, false)] {
-            let testee = HomeroomCardLayout(width: 386, isWide: isWide)
-            XCTAssertEqual(testee.hasCourseRows(isTextVeryLarge: isTextVeryLarge), isWide && isTextVeryLarge)
-        }
+    // MARK: - Text size
+
+    func test_hasCourseRows_shouldBeginWithTheFirstSizeForAccessibility() {
+        XCTAssertEqual(HomeroomCardLayout.hasCourseRows(at: .large), false)
+        XCTAssertEqual(HomeroomCardLayout.hasCourseRows(at: .xxxLarge), false)
+
+        XCTAssertEqual(HomeroomCardLayout.hasCourseRows(at: .accessibility1), true)
+        XCTAssertEqual(HomeroomCardLayout.hasCourseRows(at: .accessibility5), true)
     }
 }
