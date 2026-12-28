@@ -33,6 +33,31 @@ class DefaultViewProviderTests: CoreTestCase {
         XCTAssertTrue(router.lastRoutedTo("/empty"))
     }
 
+    func test_defaultView_whenADiscussionIsOpenBesideIt_shouldComeOnlyIfNothingIsWritten() {
+        for (answer, isShown) in [(false, true), (true, false), (nil, false)] as [(Bool?, Bool)] {
+            router.calls = []
+            let columns = makeColumns()
+            columns.webView.answer = answer
+
+            columns.testee.showDefaultDetailViewIfNeeded()
+
+            XCTAssertEqual(router.lastRoutedTo("/empty"), isShown)
+            XCTAssertEqual(router.presented, nil)
+        }
+    }
+
+    func test_defaultView_whenThePersonHasGoneOnBeforeThePageAnswers_shouldNotCome() {
+        router.calls = []
+        let columns = makeColumns()
+        columns.webView.isSlow = true
+        columns.testee.showDefaultDetailViewIfNeeded()
+
+        columns.testee.navigationController?.pushViewController(UIViewController(), animated: false)
+        columns.webView.giveAnswer()
+
+        XCTAssertEqual(router.calls.isEmpty, true)
+    }
+
     func testPresentationFromDetailViewDoesNothing() {
         let testee = MockDefaultViewProviderViewController()
         let splitView = UISplitViewController()
@@ -47,6 +72,22 @@ class DefaultViewProviderTests: CoreTestCase {
 
         testee.showDefaultDetailViewIfNeeded()
         XCTAssertTrue(router.calls.isEmpty)
+    }
+
+    // MARK: - Private helpers
+
+    private final class WideColumns: UISplitViewController {
+        override var isCollapsed: Bool { false }
+    }
+
+    private func makeColumns() -> (split: UISplitViewController, testee: UIViewController, webView: DiscussionPageStub.WebView) {
+        let discussion = DiscussionPageStub.make(env: environment)
+        let testee = MockDefaultViewProviderViewController()
+        let left = UINavigationController(rootViewController: testee)
+        let split = WideColumns()
+        split.viewControllers = [left, UINavigationController(rootViewController: discussion.page)]
+        split.addChild(left)
+        return (split, testee, discussion.webView)
     }
 }
 
