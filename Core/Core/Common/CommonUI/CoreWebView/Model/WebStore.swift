@@ -29,50 +29,60 @@ public enum WebStore {
 
     /// For each web view of the app, except the login page. It ends with the app if nobody is logged in, or if it is the view of another person.
     public private(set) static var current: WKWebsiteDataStore = .nonPersistent()
-    private static var ownerID: String?
+    private static var owner: UUID?
 
     /// Call it before the first page of this person.
     static func open(for session: LoginSession) {
-        guard ownerID != session.uniqueID else { return }
-        ownerID = session.uniqueID
-        current = session.actAsUserID == nil ? WKWebsiteDataStore(forIdentifier: identifier(of: session)) : .nonPersistent()
+        let person = identifier(of: session)
+        guard owner != person else { return }
+        owner = person
+        current = session.actAsUserID == nil ? WKWebsiteDataStore(forIdentifier: person) : .nonPersistent()
     }
 
     /// Nobody is on the screen any more, but the login can still be saved on the device.
-    static func close() {
-        ownerID = nil
+    public static func close() {
+        owner = nil
         current = .nonPersistent()
     }
 
     static func remove(of session: LoginSession) {
-        if ownerID == session.uniqueID { close() }
+        if owner == identifier(of: session) { close() }
         guard session.actAsUserID == nil else { return }
         delete(identifier(of: session))
     }
 
-    /// For logins that have ended in another way, and for a page that has written something while it closed.
+    /// Call it at the start of the app, before the first page. For logins that have ended in another way, and for a page that has written
+    /// something while it closed.
     public static func removeUnused() {
         emptySharedStoreOnce()
-        // Nil if nobody can read the list now. It is not empty then.
-        guard let sessions = LoginSession.savedSessions() else { return }
-        var used = Set(sessions.map(identifier))
         WKWebsiteDataStore.fetchAllDataStoreIdentifiers { identifiers in
-            // Somebody can have logged in by now.
-            used.formUnion(LoginSession.sessions.map(identifier))
-            identifiers.filter { !used.contains($0) }.forEach(delete)
+            // Somebody can have logged in by now, so the list is read here.
+            unused(identifiers, savedSessions: LoginSession.savedSessions()).forEach(delete)
         }
+    }
+
+    /// - parameters:
+    ///   - savedSessions: Nil if nobody can read the list. It is not empty then, so nothing is unused.
+    static func unused(_ identifiers: [UUID], savedSessions: Set<LoginSession>?) -> [UUID] {
+        guard let savedSessions else { return [] }
+        let used = Set(savedSessions.map(identifier))
+        return identifiers.filter { !used.contains($0) && $0 != owner }
+    }
+
+    /// The system wants a number of this kind as the name of a store. It must be the same after each start.
+    ///
+    /// The unique name of a login has no port, so two logins could share it, and a logout of one would delete the store of the other.
+    static func identifier(of session: LoginSession) -> UUID {
+        let name = "\(session.uniqueID):\(session.baseURL.port ?? 0)"
+        return NSUUID(uuidBytes: Array(SHA256.hash(data: Data(name.utf8)).prefix(16))) as UUID
     }
 
     // MARK: - Private
 
-    /// The system wants a number of this kind as the name of a store. It must be the same after each start.
-    static func identifier(of session: LoginSession) -> UUID {
-        NSUUID(uuidBytes: Array(SHA256.hash(data: Data(session.uniqueID.utf8)).prefix(16))) as UUID
-    }
-
     private static func delete(_ identifier: UUID) {
         WKWebsiteDataStore.remove(forIdentifier: identifier) { error in
-            guard error != nil else { return }
+            // The same person can be back by now.
+            guard error != nil, identifier != owner else { return }
             // A page that still closes holds the store. Then it becomes empty now, and goes at the next start.
             WKWebsiteDataStore(forIdentifier: identifier).removeAll()
         }

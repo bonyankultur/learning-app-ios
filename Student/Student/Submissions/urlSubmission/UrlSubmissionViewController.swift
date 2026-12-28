@@ -22,9 +22,10 @@ import Core
 class UrlSubmissionViewController: UIViewController {
 
     @IBOutlet weak var textField: UITextField!
-    @IBOutlet weak var webView: CoreWebView!
+    @IBOutlet weak var webViewPlace: UIView!
     @IBOutlet weak var loadingView: UIView!
     @IBOutlet weak var previewLabel: UILabel!
+    let webView = CoreWebView()
     var presenter: UrlSubmissionPresenter!
     var assignmentID: String!
     var courseID: String!
@@ -41,6 +42,7 @@ class UrlSubmissionViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .backgroundLightest
         loadingView?.backgroundColor = .backgroundLightest
+        webView.embed(in: webViewPlace)
         title = String(localized: "Website Address", bundle: .student)
         textField.accessibilityLabel = title
         previewLabel.text = String(localized: "Preview", bundle: .student)

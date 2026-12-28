@@ -191,9 +191,11 @@ final class StudentAppDelegateTests: StudentTestCase {
 
         // WHEN another person comes, and the login stays
         LoginSession.add(session)
+        WebStore.open(for: session)
         var file = try saveOpenedFile(of: session)
         testee.changeUser()
         // THEN
+        XCTAssertEqual(WebStore.current.isPersistent, false)
         XCTAssertEqual(FileManager.default.fileExists(atPath: file.path), false)
 
         // WHEN the person logs out

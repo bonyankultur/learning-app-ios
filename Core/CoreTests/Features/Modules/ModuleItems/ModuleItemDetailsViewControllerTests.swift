@@ -53,6 +53,8 @@ class ModuleItemDetailsViewControllerTests: CoreTestCase {
         XCTAssertNotNil(controller.children.first as? FileDetailsViewController)
         // The storyboard has no word for it, so this one comes from the texts that are translated.
         XCTAssertEqual(controller.lockedStateLabel.text, "Locked")
+        XCTAssertEqual(controller.lockExplanation.superview, controller.lockExplanationPlace)
+        XCTAssertEqual(controller.lockExplanation.configuration.websiteDataStore, WebStore.current)
 
         if #available(iOS 26, *) {
             XCTAssertEqual(controller.navigationItem.title, "File Details")

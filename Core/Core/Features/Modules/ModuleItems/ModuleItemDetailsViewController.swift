@@ -28,11 +28,12 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
     @IBOutlet weak var container: UIView!
     @IBOutlet weak var errorView: ListErrorView!
     @IBOutlet weak var lockedView: UIView!
-    @IBOutlet weak var lockExplanation: CoreWebView!
+    @IBOutlet weak var lockExplanationPlace: UIView!
     @IBOutlet weak var lockedTitleLabel: UILabel!
     @IBOutlet weak var lockedStateLabel: UILabel!
     @IBOutlet weak var spinnerView: CircleProgressView!
 
+    let lockExplanation = CoreWebView()
     private var env: AppEnvironment = .defaultValue
     /// The login of the person who has opened the page. The page can live until the answer comes, and the account can change before that.
     private var api: API!
@@ -110,6 +111,7 @@ public final class ModuleItemDetailsViewController: UIViewController, ColoredNav
         errorView.retry = { [weak self] in self?.retryButtonPressed() }
         lockedView.isHidden = true
         lockedStateLabel.text = String(localized: "Locked", bundle: .core)
+        lockExplanation.embed(in: lockExplanationPlace, growsWithText: true)
         lockExplanation.backgroundColor = .clear
         spinnerView.isHidden = false
         spinnerView.tellsWhenSlow = true

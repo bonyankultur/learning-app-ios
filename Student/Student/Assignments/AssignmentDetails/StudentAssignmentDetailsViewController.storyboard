@@ -111,19 +111,9 @@
                                                                     <userDefinedRuntimeAttribute type="string" keyPath="textStyle" value="regular14"/>
                                                                 </userDefinedRuntimeAttributes>
                                                             </label>
-                                                            <wkWebView contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="Cmp-yn-QWl" customClass="CoreWebView" customModule="Student" customModuleProvider="target">
+                                                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="Cmp-yn-QWl">
                                                                 <rect key="frame" x="0.0" y="43.5" width="375" height="62"/>
-                                                                <constraints>
-                                                                    <constraint firstAttribute="height" constant="62" id="diV-xi-HG8"/>
-                                                                </constraints>
-                                                                <wkWebViewConfiguration key="configuration">
-                                                                    <audiovisualMediaTypes key="mediaTypesRequiringUserActionForPlayback" none="YES"/>
-                                                                    <wkPreferences key="preferences"/>
-                                                                </wkWebViewConfiguration>
-                                                                <userDefinedRuntimeAttributes>
-                                                                    <userDefinedRuntimeAttribute type="boolean" keyPath="autoresizesHeight" value="YES"/>
-                                                                </userDefinedRuntimeAttributes>
-                                                            </wkWebView>
+                                                            </view>
                                                         </subviews>
                                                         <accessibility key="accessibilityConfiguration" identifier="AssignmentDetails.lockSection"/>
                                                         <constraints>
@@ -739,7 +729,7 @@
                         <outlet property="lockedIconImageView" destination="Yw2-71-XHM" id="50C-jC-V3L"/>
                         <outlet property="lockedSection" destination="eid-3a-E5r" id="t0f-qJ-VmM"/>
                         <outlet property="lockedSectionHeader" destination="6g8-M8-EYR" id="ByR-FC-gdf"/>
-                        <outlet property="lockedSubheaderWebView" destination="Cmp-yn-QWl" id="mse-3B-NMM"/>
+                        <outlet property="lockedSubheaderPlace" destination="Cmp-yn-QWl" id="mse-3B-NMM"/>
                         <outlet property="nameLabel" destination="kpV-J8-jIO" id="gzO-0P-vHc"/>
                         <outlet property="pointsLabel" destination="ei9-yY-MdM" id="Pt3-FI-meS"/>
                         <outlet property="quizAttemptsLabel" destination="eqO-N7-cRy" id="iEf-2C-G0d"/>

@@ -115,6 +115,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         LostOfflineFolders().deleteOnce()
         AccountBackup.keepSavedAccountsOut()
         LostSharedCopies().delete()
+        if !testing { WebStore.removeUnused() }
     }
 
     /// Fills the window when the system gives it a place on the screen, see StudentSceneDelegate.
@@ -143,7 +144,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         if !testing {
             setupFileSubmissionAssemblyForBackgroundUploads(completion: nil)
             environment.uploadManager.findStoppedUploads()
-            WebStore.removeUnused()
         }
 
         unowned let unownedSelf = self
@@ -800,6 +800,8 @@ extension StudentAppDelegate: LoginDelegate {
         } else if environment.currentSession != nil {
             CoreWebView.stopCookieKeepAlive()
             environment.widgetUserDidLogout()
+            WebStore.close()
+            URLCache.shared.removeAllCachedResponses()
         }
         prepareForNextPerson()
         guard let window, window.isShowingLoginStartViewController == false else { return }

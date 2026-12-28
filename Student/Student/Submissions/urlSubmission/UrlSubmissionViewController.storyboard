@@ -32,14 +32,9 @@
                                     <outlet property="delegate" destination="2TC-za-wZ0" id="ttm-81-0IB"/>
                                 </connections>
                             </textField>
-                            <wkWebView userInteractionEnabled="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="doz-0C-rzv" customClass="CoreWebView" customModule="Student" customModuleProvider="target">
+                            <view userInteractionEnabled="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="doz-0C-rzv">
                                 <rect key="frame" x="16" y="99.5" width="343" height="551.5"/>
-                                <color key="backgroundColor" red="0.36078431370000003" green="0.38823529410000002" blue="0.4039215686" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-                                <wkWebViewConfiguration key="configuration">
-                                    <audiovisualMediaTypes key="mediaTypesRequiringUserActionForPlayback" none="YES"/>
-                                    <wkPreferences key="preferences"/>
-                                </wkWebViewConfiguration>
-                            </wkWebView>
+                            </view>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="HUl-LN-a0G" customClass="DynamicLabel" customModule="Student" customModuleProvider="target">
                                 <rect key="frame" x="16" y="71" width="343" height="20.5"/>
                                 <accessibility key="accessibilityConfiguration" identifier="URLSubmission.preview">
@@ -107,7 +102,7 @@
                         <outlet property="loadingView" destination="Vba-b2-M5N" id="FwI-eU-hQ2"/>
                         <outlet property="previewLabel" destination="HUl-LN-a0G" id="Pv3-Lb-k9T"/>
                         <outlet property="textField" destination="Ezm-Hd-igs" id="ZOx-0A-FBX"/>
-                        <outlet property="webView" destination="doz-0C-rzv" id="yvK-No-lrb"/>
+                        <outlet property="webViewPlace" destination="doz-0C-rzv" id="yvK-No-lrb"/>
                     </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="djT-5z-NUI" userLabel="First Responder" sceneMemberID="firstResponder"/>
