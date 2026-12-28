@@ -42,6 +42,10 @@ final class FamilyReceiversViewModel: ObservableObject {
 
     /// The teacher has pressed "Send", and nobody was in the group.
     @Published private var didFindNobody = false
+    /// The teacher has pressed "Send", and somebody was in the group whom the page had not shown.
+    @Published private var hasGroupGrown = false
+    /// Pupils of whom nobody knows if they can read a message. The teacher has heard of these.
+    private var heardOfIDs = Set<String>()
     /// An earlier try got no answer, so "not sent" could be wrong.
     private var canHaveArrived = false
 
@@ -61,6 +65,8 @@ final class FamilyReceiversViewModel: ObservableObject {
     private(set) var draftOfBefore: DraftOfBefore?
 
     private var found: FamilyReceivers?
+    /// The last ones that the server has named, also after a question without an answer.
+    private var membersByGroup: [String: [String]] = [:]
     /// Who has a pill of the own.
     private var chosenIDs = Set<String>()
     private var askedRecipients: [Recipient] = []
@@ -107,7 +113,7 @@ final class FamilyReceiversViewModel: ObservableObject {
 
     /// A pupil whom the teacher takes out and chooses again later comes back without the guardians, as at the first time.
     private func receiversWillChange(to recipients: [Recipient]) {
-        let members = { (groupIDs: [String]) -> Set<String> in Set(groupIDs.flatMap { self.found?.pupilIDsByGroup[$0] ?? [] }) }
+        let members = { (groupIDs: [String]) -> Set<String> in Set(groupIDs.flatMap { self.membersByGroup[$0] ?? [] }) }
         let groupIDs = recipients.compactMap(\.groupID)
         let people = Self.idsOfPeople(in: recipients)
         let leftGroupIDs = askedRecipients.compactMap(\.groupID).filter { !groupIDs.contains($0) }
@@ -116,6 +122,7 @@ final class FamilyReceiversViewModel: ObservableObject {
         addedGuardianIDs = addedGuardianIDs.filter { !leftIDs.contains($0.key) }
 
         chosenIDs = Set(recipients.flatMap(\.ids))
+        if askedRecipients != recipients { hasGroupGrown = false }
         askedRecipients = recipients
     }
 
@@ -137,6 +144,7 @@ final class FamilyReceiversViewModel: ObservableObject {
         case .success(let found):
             self.found = found
             foundRecipients = askedRecipients
+            membersByGroup.merge(found.pupilIDsByGroup) { $1 }
             keepGuardiansOfDraftOfBefore(in: found)
             update()
         case .failure:
@@ -208,7 +216,7 @@ final class FamilyReceiversViewModel: ObservableObject {
         switch state {
         case .notNeeded: isOutsideCourse
         case .loading, .failed: true
-        case .ready: unreachableText != nil || maybeUnreadText != nil || unknownLoginText != nil || emptyGroupText != nil
+        case .ready: unreachableText != nil || maybeUnreadText != nil || unknownLoginText != nil || emptyGroupText != nil || grownGroupText != nil
         }
     }
 
@@ -276,9 +284,41 @@ final class FamilyReceiversViewModel: ObservableObject {
         }
     }
 
-    /// Those whom the lines before the send are about.
-    var pupilsInWarnings: Set<String> {
-        Set((unreached.map { $0.family } + unknownFamilies).flatMap(\.pupil.ids))
+    /// What the page shows of the receivers.
+    struct Shown {
+        let receiverIDs: Set<String>
+        let unreachedIDs: Set<String>
+    }
+
+    var shown: Shown {
+        Shown(
+            receiverIDs: Set(targets.flatMap(\.receiverIDs)),
+            unreachedIDs: Set(unreached.flatMap(\.family.pupil.ids))
+        )
+    }
+
+    var grownGroupText: String? {
+        hasGroupGrown ? String(localized: "The group has changed. See who gets the message, and tap Send again.", bundle: .core) : nil
+    }
+
+    /// Asked at each press of the button. The message waits for one more press if the teacher has not seen who gets it, or has not heard who
+    /// perhaps can not read it.
+    /// - parameters:
+    ///   - shown: What was there when the teacher pressed.
+    /// - returns: Nil if the message can go out.
+    func textBeforeSend(after shown: Shown) -> String? {
+        let now = self.shown
+        hasGroupGrown = !now.receiverIDs.isSubset(of: shown.receiverIDs)
+        let unknownIDs = Set((receivers?.families ?? []).filter { $0.hasLogin == nil && $0.guardians.isEmpty }.flatMap(\.pupil.ids))
+        let isNew = !unknownIDs.isSubset(of: heardOfIDs)
+        heardOfIDs.formUnion(unknownIDs)
+        let texts = [
+            grownGroupText,
+            now.unreachedIDs != shown.unreachedIDs ? unreachableText : nil,
+            isNew ? maybeUnreadText : nil,
+            isNew ? unknownLoginText : nil
+        ]
+        return texts.compactMap { $0 }.joined(separator: " ").nilIfEmpty
     }
 
     /// The pupil on a page with a fixed receiver, whose guardians can come along and do not yet. There, a button says so.

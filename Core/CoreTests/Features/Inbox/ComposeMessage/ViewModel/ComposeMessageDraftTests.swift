@@ -795,6 +795,68 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.deliveries?.map(\.target.receiverIDs), [["2"], ["1"]])
     }
 
+    func test_group_whenSomebodyHasJoinedWhomThePageHasNotShown_shouldStopOnce() {
+        openPageOfTeacherWithAGroup(of: ["2"])
+        familyInteractor.receivers = makeReceivers(ofGroupWith: ["2"])
+        familyInteractor.receivers?.families.append(PupilFamily(pupil: testData.recipient, guardians: [testData.guardian], hasLogin: false))
+        familyInteractor.receivers?.pupilIDsByGroup = ["7": ["1", "2"]]
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isSending, false)
+        XCTAssertEqual(testee.families.grownGroupText, "The group has changed. See who gets the message, and tap Send again.")
+        XCTAssertEqual(testee.families.hasStatus, true)
+        XCTAssertEqual(testee.pillDetail(for: testee.recipients[0]), "2 students + 1 guardian")
+
+        // WHEN the teacher has seen it
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertNil(testee.families.grownGroupText)
+        XCTAssertEqual(testee.deliveries?.map(\.target.receiverIDs), [["2"], ["1", "4"]])
+    }
+
+    func test_send_whenNobodyKnowsIfThePupilCanReadIt_shouldStopAtTheFirstPress() {
+        // With a guardian who does not get it, and without any guardian
+        for guardians in [[testData.guardian], []] {
+            environment.app = .teacher
+            familyInteractor.receivers = FamilyReceivers(
+                families: [PupilFamily(pupil: testData.recipient, guardians: guardians, hasLogin: nil)],
+                teachers: [],
+                others: []
+            )
+            open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
+            write()
+
+            // WHEN
+            testee.didTapSend.accept(WeakViewController())
+            // THEN
+            XCTAssertEqual(interactor.sendCount, 0)
+            XCTAssertEqual(testee.isSending, false)
+
+            // WHEN
+            testee.didTapSend.accept(WeakViewController())
+            // THEN
+            XCTAssertEqual(interactor.parameters?.recipientIDs, ["1"])
+        }
+    }
+
+    func test_send_toGuardiansOfTwoFamilies_shouldMakeTwoConversations() {
+        environment.app = .teacher
+        let guardians = [testData.guardian, Recipient(id: "5", name: "guardian 5", avatarURL: nil)]
+        familyInteractor.receivers = FamilyReceivers(families: [], teachers: [], others: guardians, otherGuardianIDs: ["4", "5"])
+        open(.init(fieldsContents: .init(selectedContext: .init(name: "some name", context: .course("42")))))
+        write()
+        testee.selectedRecipients.send(guardians)
+        testee.sendIndividual = false
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(testee.deliveries?.map(\.target.receiverIDs), [["4"], ["5"]])
+        XCTAssertEqual(interactor.parameters?.recipientIDs, ["4"])
+    }
+
     private func addGuardian(_ guardian: Recipient) {
         testee.families.openedFamily = testee.families.receivers?.families.first
         testee.families.add(guardian)
@@ -1072,6 +1134,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
 
         // WHEN the group is the same receiver, but has one more family
         familyInteractor.receivers = makeReceivers(ofGroupWith: ["2", "3"])
+        testee.families.retry()
         sendAgainWithoutANetwork()
 
         // THEN
@@ -1370,6 +1433,8 @@ final class ComposeMessageDraftTests: CoreTestCase {
         // WHEN a pupil is in it again
         familyInteractor.receivers = makeReceivers(ofGroupWith: ["2"])
         testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.sendCount, 0)
+        testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertNil(testee.families.emptyGroupText)
         XCTAssertEqual(interactor.parameters?.recipientIDs, ["2"])
@@ -1419,6 +1484,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
             others: [],
             pupilIDsByGroup: ["7": []]
         )
+        testee.families.retry()
         testee.didTapSend.accept(WeakViewController())
 
         XCTAssertEqual(interactor.parameters?.recipientIDs, ["4"])

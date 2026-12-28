@@ -370270,6 +370270,16 @@
         }
       }
     },
+    "The group has changed. See who gets the message, and tap Send again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppen har ändrats. Se vem som får meddelandet och tryck på Skicka igen."
+          }
+        }
+      }
+    },
     "The guardians could not be found. The message waits until they are." : {
       "localizations" : {
         "sv" : {

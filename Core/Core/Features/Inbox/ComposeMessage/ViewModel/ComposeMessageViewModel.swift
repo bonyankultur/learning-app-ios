@@ -973,19 +973,21 @@ final class ComposeMessageViewModel: ObservableObject {
         }
         // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
         guard hasFixedReceivers || families.isReadyToSend || families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
+        let shown = families.shown
+        guard !hasFixedReceivers, families.hasGroups else {
+            if !hasFixedReceivers, let text = families.textBeforeSend(after: shown) { return UIAccessibility.announce(text) }
+            startSending()
+            return sendWithKnownFiles()
+        }
         startSending()
-        guard !hasFixedReceivers, families.hasGroups else { return sendWithKnownFiles() }
-        let namedPupils = families.pupilsInWarnings
         families.readAgain { [weak self] in
             guard let self, isSending else { return }
             // The text stays, and the line under the receivers says why.
             if families.isReadyToSend {
-                // A pupil whom nobody can reach, or who can perhaps not read it, has come into the group. The teacher sees it, and the next
-                // press sends.
-                let texts = [families.unreachableText, families.unknownLoginText].compactMap { $0 }
-                guard !texts.isEmpty, families.pupilsInWarnings != namedPupils else { return sendWithKnownFiles() }
+                // For example, a pupil has come into the group. The teacher sees it, and the next press sends.
+                guard let text = families.textBeforeSend(after: shown) else { return sendWithKnownFiles() }
                 state = .data
-                return UIAccessibility.announce(texts.joined(separator: " "))
+                return UIAccessibility.announce(text)
             }
             guard families.hasOnlyEmptyGroups else { return didFailSendingMessage() }
             state = .data
