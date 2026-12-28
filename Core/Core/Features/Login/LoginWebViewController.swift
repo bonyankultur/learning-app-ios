@@ -181,6 +181,12 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
                 if answer { self?.useThemeColor() } else { self?.usePageColor(nil) }
             }
         }
+        webView.handle("loginFormIsThere") { [weak self] _ in performUIUpdate { self?.hideIndeterminateLoadingIndicator() } }
+        // The person can write now. The pictures can take longer, and the spinner over the form would say that they must wait. A page without a
+        // field, for example one that only leads to the next, keeps it until the end of the load.
+        webView.addScript("""
+        if (document.querySelector('input:not([type="hidden"])')) { window.webkit.messageHandlers.loginFormIsThere.postMessage('') }
+        """)
         // This runs before the pictures of the page are there. The end of the load would be too late, and the page would jump under the finger.
         webView.addScript("""
         window.webkit.messageHandlers.pageGoesToTheEdges.postMessage(
