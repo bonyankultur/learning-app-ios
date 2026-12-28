@@ -125,6 +125,8 @@ public struct Status: Codable {
         let d = DateFormatter()
         d.dateFormat = "yyyy-MM-dd"
         d.locale = Locale(identifier: "en-US")
+        // Each mark goes to this day, so the year must never come from the calendar of the phone.
+        d.calendar = Calendar(identifier: .gregorian)
         return d
     }()
 

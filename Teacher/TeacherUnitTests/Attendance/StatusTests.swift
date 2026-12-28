@@ -141,6 +141,16 @@ class StatusTests: TeacherTestCase {
         XCTAssertEqual(AttendanceMark(attendance: .absent).swipeOptions.map(\.attendance), [nil, .late, .present])
     }
 
+    func test_dateFormatter_whenThePhoneHasAnotherCalendar_shouldKeepTheYearOfTheServer() {
+        Cal.mockCalendar(Calendar(identifier: .buddhist))
+        let day = AttendanceDay(year: 2027, month: 1, day: 24)
+
+        XCTAssertEqual(Status.dateFormatter.calendar.identifier, .gregorian)
+        XCTAssertEqual(Status.dateFormatter.string(from: day.date), "2027-01-24")
+        XCTAssertEqual(Status.dateFormatter.date(from: "2027-01-24").map { AttendanceDay($0, in: .current) }, day)
+        Cal.reset()
+    }
+
     func testStatusDateFormatter() {
         let date = DateComponents(calendar: Calendar.current, timeZone: .current, year: 2019, month: 10, day: 31).date!
         XCTAssertEqual(Status.dateFormatter.string(from: date), "2019-10-31")

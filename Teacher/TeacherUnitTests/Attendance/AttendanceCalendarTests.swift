@@ -70,6 +70,20 @@ final class AttendanceCalendarTests: TeacherTestCase {
         XCTAssertEqual(chosen, [testData.lesson])
     }
 
+    func test_didSelectDate_whenTheTimeZoneHasChanged_shouldStillGiveTheDayOnThePage() {
+        // One of them is always on another day than the phone at midnight.
+        for zone in ["Pacific/Kiritimati", "Pacific/Pago_Pago"] {
+            chosen = []
+            var tapped = testData.lesson.components
+            tapped.calendar?.timeZone = TimeZone(identifier: zone)!
+            tapped.timeZone = TimeZone(identifier: zone)
+
+            XCTAssertEqual(testee.dateSelection(selection, canSelectDate: tapped), true, zone)
+            testee.dateSelection(selection, didSelectDate: tapped)
+            XCTAssertEqual(chosen, [testData.lesson], zone)
+        }
+    }
+
     // MARK: - Weeks
 
     func test_calendar_inEachRegion_shouldBeginOnMondayAndGiveTheSameDay() {
