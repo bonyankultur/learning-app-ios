@@ -88,11 +88,18 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
     private var asksBeforeSheetCloses = false
 
     /// Call it also when a page changes what is inside it. Nothing comes on top then, for example at "Next" in a module.
+    ///
+    /// Each navigation around this one closes this page too. On an iPad, a class lies in one navigation and its right column is another. In a
+    /// narrow window, the pages of the left column lie below those of the right one.
     func updateWaysBack() {
-        updateSwipes()
-        updateBackMenus()
-        // In a narrow window, the pages of the left column lie below those of the right one.
-        (parent as? CoreNavigationController)?.updateBackMenus()
+        var page: UIViewController? = self
+        while let current = page {
+            if let navigation = current as? CoreNavigationController {
+                navigation.updateSwipes()
+                navigation.updateBackMenus()
+            }
+            page = current.parent
+        }
     }
 
     func updateSwipes() {
