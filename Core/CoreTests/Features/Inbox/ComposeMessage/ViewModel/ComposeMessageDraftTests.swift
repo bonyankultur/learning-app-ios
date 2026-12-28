@@ -858,6 +858,33 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.recipients.flatMap(\.ids), ["1", "4"])
     }
 
+    func test_answer_shouldGoOnlyToThoseWhoAreInTheConversation() {
+        environment.app = .teacher
+        // The conversation of before has the guardian in it, and the new one has the pupil alone
+        for ids in [["1", "4"], ["1"]] {
+            for hasLogin in [true, false, nil] {
+                familyInteractor.receivers = FamilyReceivers(
+                    families: [PupilFamily(pupil: testData.recipient, guardians: [testData.guardian], hasLogin: hasLogin)],
+                    teachers: [],
+                    others: []
+                )
+                let conversation = Conversation.make(from: .make(
+                    id: "42",
+                    participants: ids.map { .make(id: $0, common_courses: ["42": [$0 == "1" ? "StudentEnrollment" : "ObserverEnrollment"]]) },
+                    audience: ids,
+                    context_code: "course_42",
+                    messages: [.make(author_id: "1", participating_user_ids: ids.map { ID($0) } + ["7"])]
+                ))
+
+                open(ComposeMessageOptions(fromType: .reply(conversation: conversation), reader: .teacher))
+
+                XCTAssertEqual(testee.recipients.flatMap(\.ids).sorted(), ids)
+                XCTAssertEqual(testee.families.state, .notNeeded)
+                XCTAssertEqual(testee.families.targets, [])
+            }
+        }
+    }
+
     // MARK: - How far an answer goes
 
     func test_reachText_whenATeacherAnswersTwoFamilies_shouldFollowTheReceivers() {
