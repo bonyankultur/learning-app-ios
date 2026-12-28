@@ -58,6 +58,39 @@ class DefaultViewProviderTests: CoreTestCase {
         XCTAssertEqual(router.calls.isEmpty, true)
     }
 
+    func test_defaultView_whenALinkIsOpenOnTopOfTheDiscussionBeforeThePageAnswers_shouldNotCome() {
+        router.calls = []
+        let columns = makeColumns()
+        columns.webView.isSlow = true
+        columns.testee.showDefaultDetailViewIfNeeded()
+
+        columns.split.detailNavigationController?.pushViewController(UIViewController(), animated: false)
+        columns.webView.giveAnswer()
+
+        XCTAssertEqual(router.calls.isEmpty, true)
+    }
+
+    func test_defaultView_whenTheWindowIsNarrowBeforeThePageAnswers_shouldNotCome() {
+        router.calls = []
+        let columns = makeColumns()
+        columns.webView.isSlow = true
+        columns.testee.showDefaultDetailViewIfNeeded()
+
+        columns.split.isNarrow = true
+        columns.webView.giveAnswer()
+
+        XCTAssertEqual(router.calls.isEmpty, true)
+    }
+
+    func test_showBesideUnlessWritten_whenThereIsNoDiscussion_shouldShowAtOnce() {
+        let testee = UIViewController()
+        var pages: [UIViewController] = []
+
+        testee.showBesideUnlessWritten { pages.append($0) }
+
+        XCTAssertEqual(pages, [testee])
+    }
+
     func testPresentationFromDetailViewDoesNothing() {
         let testee = MockDefaultViewProviderViewController()
         let splitView = UISplitViewController()
@@ -76,15 +109,16 @@ class DefaultViewProviderTests: CoreTestCase {
 
     // MARK: - Private helpers
 
-    private final class WideColumns: UISplitViewController {
-        override var isCollapsed: Bool { false }
+    private final class Columns: UISplitViewController {
+        var isNarrow = false
+        override var isCollapsed: Bool { isNarrow }
     }
 
-    private func makeColumns() -> (split: UISplitViewController, testee: UIViewController, webView: DiscussionPageStub.WebView) {
+    private func makeColumns() -> (split: Columns, testee: UIViewController, webView: DiscussionPageStub.WebView) {
         let discussion = DiscussionPageStub.make(env: environment)
         let testee = MockDefaultViewProviderViewController()
         let left = UINavigationController(rootViewController: testee)
-        let split = WideColumns()
+        let split = Columns()
         split.viewControllers = [left, UINavigationController(rootViewController: discussion.page)]
         split.addChild(left)
         return (split, testee, discussion.webView)

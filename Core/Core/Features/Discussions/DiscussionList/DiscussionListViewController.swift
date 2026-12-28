@@ -147,12 +147,14 @@ public class DiscussionListViewController: ScreenViewTrackableViewController, Co
 
             selectedFirstTopic = true
             if splitViewController?.isCollapsed == false, !isInSplitViewDetail {
-                if firstTopic.anonymousState != nil {
-                    let emptyViewController = EmptyViewController(nibName: nil, bundle: nil)
-                    env.router.show(emptyViewController, from: self, options: .detail)
-                    return
+                let isAnonymous = firstTopic.anonymousState != nil
+                showBesideUnlessWritten { [env] page in
+                    if isAnonymous {
+                        env.router.show(EmptyViewController(nibName: nil, bundle: nil), from: page, options: .detail)
+                    } else {
+                        env.router.route(to: url, from: page, options: .detail)
+                    }
                 }
-                env.router.route(to: url, from: self, options: .detail)
             }
         }
     }
