@@ -278,6 +278,7 @@ public struct DatePickerRow<Label: View>: View {
                                in: validFrom...validUntil,
                                displayedComponents: [.date, .hourAndMinute],
                                label: {})
+                        .environment(\.calendar, Cal.currentCalendar)
                 } else {
                     HStack(spacing: 4) {
                         Button {

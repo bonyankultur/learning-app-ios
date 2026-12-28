@@ -231,6 +231,7 @@ extension AUI {
                 label: {}
             )
             .labelsHidden() // This is needed to avoid the empty label filling up all the space
+            .environment(\.calendar, Cal.currentCalendar)
             .accessibilityLabel(customAccessibilityLabel ?? label)
             .accessibilityValue(String.format(accessibilityErrorMessage: errorMessage) ?? "") // Actual value is contained already
             .accessibilityRefocusingOnPopoverDismissal()

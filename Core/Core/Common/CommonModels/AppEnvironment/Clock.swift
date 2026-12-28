@@ -32,13 +32,25 @@ public class Cal {
         shared.mockCalendar = mockCal
     }
 
+    /// The calendar of the device, with weeks that begin on Monday whatever its region is.
     public static var currentCalendar: Calendar {
         #if DEBUG
         if let mock = shared.mockCalendar {
             return mock
         }
         #endif
-        return Calendar.current
+        return Calendar.current.startingOnMonday
+    }
+}
+
+extension Calendar {
+
+    /// The weeks of Sweden. The kind of calendar, the language and the time zone stay, so each day is the same day as before.
+    public var startingOnMonday: Calendar {
+        var calendar = self
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
+        return calendar
     }
 }
 

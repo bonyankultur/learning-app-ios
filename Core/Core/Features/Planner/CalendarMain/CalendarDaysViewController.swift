@@ -19,7 +19,7 @@
 import UIKit
 
 class CalendarDaysViewController: UIViewController {
-    static let calendar = Calendar.autoupdatingCurrent
+    static var calendar: Calendar { Cal.currentCalendar }
     static let numberOfDaysInWeek = calendar.maximumRange(of: .weekday)!.count
 
     private struct Spacings {

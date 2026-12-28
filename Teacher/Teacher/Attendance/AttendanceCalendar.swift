@@ -35,15 +35,19 @@ struct AttendanceCalendar: UIViewRepresentable {
         DateInterval(start: .distantPast, end: max(today, chosenDay ?? today).date)
     }
 
+    /// Always the same kind, also if the phone has one with other years, and always with weeks from Monday. That moves the days to other places
+    /// on the page, and the server still gets the day that the teacher has tapped.
+    static func calendar(locale: Locale) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        return calendar.startingOnMonday
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Self.Context) -> UICalendarView {
         let view = UICalendarView()
-        if Calendar.current.identifier != .gregorian {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.locale = .current
-            view.calendar = calendar
-        }
+        view.calendar = Self.calendar(locale: .current)
         view.availableDateRange = range
         let selection = UICalendarSelectionSingleDate(delegate: context.coordinator)
         view.selectionBehavior = selection

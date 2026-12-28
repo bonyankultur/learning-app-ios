@@ -110,6 +110,7 @@ public struct CoreDatePickerActionSheetCard: View {
             .padding(.bottom, 14)
             .datePickerStyle(WheelDatePickerStyle())
             .labelsHidden()
+            .environment(\.calendar, Cal.currentCalendar)
         }
     }
 
