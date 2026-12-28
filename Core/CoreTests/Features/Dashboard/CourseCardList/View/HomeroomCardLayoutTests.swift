@@ -54,4 +54,11 @@ final class HomeroomCardLayoutTests: XCTestCase {
 
         XCTAssertEqual(testee.coursePicture(courseCount: 4), CGSize(width: 108, height: 56))
     }
+
+    func test_hasCourseRows_shouldBeTrueOnlyForTheLargestTextInAWideWindow() {
+        for (isWide, isTextVeryLarge) in [(true, true), (true, false), (false, true), (false, false)] {
+            let testee = HomeroomCardLayout(width: 386, isWide: isWide)
+            XCTAssertEqual(testee.hasCourseRows(isTextVeryLarge: isTextVeryLarge), isWide && isTextVeryLarge)
+        }
+    }
 }
