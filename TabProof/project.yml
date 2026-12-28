@@ -1,4 +1,4 @@
-# Why do Tab and Enter do nothing after the app has chosen the first field of a web page? A tiny app with an invented form tries several ways.
+# How often do Tab and Shift-Tab work after the app has chosen the first field of a web page? A tiny app with an invented form counts it.
 name: TabProof
 options:
   bundleIdPrefix: org.example
