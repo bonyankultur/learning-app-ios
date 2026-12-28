@@ -663,6 +663,60 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.map { $0.changedAt > date }, [true])
     }
 
+    func test_openedDraft_whenAFileIsReplacedByOneWithTheSameName_shouldGetANewDate() throws {
+        let dates = mockTheTimeOfADraft()
+        write()
+        let file = try makeFile()
+        interactor.attachments.send([file])
+        leaveTheApp()
+
+        // WHEN the person only looks at it
+        Clock.mockNow(dates.opened)
+        openWaitingDraft(restoredFile: file)
+        interactor.attachments.send([file])
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.map(\.changedAt), [dates.written])
+
+        // WHEN
+        interactor.attachments.send([try makeFile()])
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.map(\.changedAt), [dates.opened])
+        XCTAssertEqual(waitingDrafts.first?.attachments.count, 1)
+    }
+
+    func test_openedDraft_whenItGoesToTheRestOfTheFamilies_shouldGetANewDate() {
+        let dates = mockTheTimeOfADraft()
+        openPageOfTeacherWithTwoFamilies(timeUntilSlow: 0)
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isSendSlow }
+        testee.didTapCancel.accept(WeakViewController())
+        interactor.answer(nil)
+        interactor.answer(NSError.instructureError("some error", code: HttpError.badRequest))
+        XCTAssertEqual(waitingDrafts.first?.deliveries?.map(\.state), [.sent, .waiting])
+
+        // WHEN the teacher only looks at it
+        Clock.mockNow(dates.opened)
+        openWaitingDraft()
+        leaveTheApp()
+        // THEN
+        XCTAssertEqual(waitingDrafts.map(\.changedAt), [dates.written])
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(waitingDrafts.map(\.changedAt), [dates.opened])
+    }
+
+    private func mockTheTimeOfADraft() -> (written: Date, opened: Date) {
+        let dates = (written: Date.make(year: 2025, month: 9, day: 15), opened: Date.make(year: 2025, month: 9, day: 20))
+        Clock.mockNow(dates.written)
+        addTeardownBlock { Clock.reset() }
+        return dates
+    }
+
     // MARK: - Guardians
 
     func test_guardians_shouldGetTheMessageOfTheTeacherInTheSameConversation() {
