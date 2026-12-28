@@ -192,7 +192,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                     homeRow(look: .quiet)
                     Divider()
                 }
-                ForEach(tabViewModels, id: \.id) { tabViewModel in
+                ForEach(tabViewModels, id: \.tabID) { tabViewModel in
                     CourseDetailsCellView(viewModel: tabViewModel, look: .quiet)
                     Divider()
                 }
@@ -224,7 +224,7 @@ public struct CourseDetailsView: View, ScreenViewTrackable {
                         homeRow(look: .legacy)
                         Divider()
                     }
-                    ForEach(tabViewModels, id: \.id) { tabViewModel in
+                    ForEach(tabViewModels, id: \.tabID) { tabViewModel in
                         CourseDetailsCellView(viewModel: tabViewModel)
                         Divider()
                     }

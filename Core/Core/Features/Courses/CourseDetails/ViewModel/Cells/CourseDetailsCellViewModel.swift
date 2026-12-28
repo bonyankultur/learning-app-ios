@@ -75,7 +75,9 @@ public class CourseDetailsCellViewModel: Equatable, Identifiable, ObservableObje
 
 extension CourseDetailsCellViewModel {
 
+    /// SwiftUI leaves the rows alone if the new list is equal. Each answer of the server makes new rows, and only those hear of the choice. So
+    /// a new row is never equal to an old one, also not for the same tab.
     public static func == (lhs: CourseDetailsCellViewModel, rhs: CourseDetailsCellViewModel) -> Bool {
-        lhs.tabID == rhs.tabID
+        lhs === rhs
     }
 }
