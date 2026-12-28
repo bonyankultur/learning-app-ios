@@ -190,8 +190,9 @@ class CalendarViewController: ScreenViewTrackableViewController {
         selectedDate = date
         yearLabel.text = yearFormatter.string(from: selectedDate)
 
-        let monthTitle = monthFormatter.string(from: selectedDate)
-        updateMonthButtonAccessibilityLabel(with: monthTitle)
+        let month = monthFormatter.string(from: selectedDate)
+        let monthTitle = Self.title(ofMonth: month)
+        updateMonthButtonAccessibilityLabel(with: month)
         if monthButton.title(for: .normal) != monthTitle {
             animateMonthTitle(monthTitle)
         }
@@ -201,6 +202,12 @@ class CalendarViewController: ScreenViewTrackableViewController {
         } else {
             showDate(date)
         }
+    }
+
+    /// The "j" of our font stands a little to the left of its own place, and the button cuts that part off. A hair space gives it room, and the
+    /// letter still begins where the other months begin.
+    static func title(ofMonth month: String) -> String {
+        month.hasPrefix("j") ? "\u{200A}" + month : month
     }
 
     func showDate(_ date: Date) {

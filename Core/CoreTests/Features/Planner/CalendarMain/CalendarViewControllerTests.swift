@@ -46,6 +46,12 @@ class CalendarViewControllerTests: CoreTestCase, CalendarViewControllerDelegate 
 
     lazy var controller = CalendarViewController.create(delegate: self)
 
+    func test_titleOfMonth_shouldGiveRoomOnlyToTheLetterThatNeedsIt() {
+        XCTAssertEqual(CalendarViewController.title(ofMonth: "januari"), "\u{200A}januari")
+        XCTAssertEqual(CalendarViewController.title(ofMonth: "februari"), "februari")
+        XCTAssertEqual(CalendarViewController.title(ofMonth: "January"), "January")
+    }
+
     func testLayout() {
         Clock.mockNow(DateComponents(calendar: .current, year: 2020, month: 1, day: 14).date!)
         environment.mockStore = true
