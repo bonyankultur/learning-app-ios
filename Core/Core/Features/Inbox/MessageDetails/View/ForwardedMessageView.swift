@@ -20,7 +20,6 @@ import SwiftUI
 
 /// A message of another conversation inside the message that forwards it. It can forward messages itself.
 struct ForwardedMessageView: View {
-    /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let model: MessageViewModel
@@ -30,7 +29,7 @@ struct ForwardedMessageView: View {
             origin
                 .font(.regular14)
                 .foregroundStyle(Color.textDark)
-                .lineLimit(2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .accessibilityLabel(accessibilityOrigin)
                 .accessibilityValue(model.date)
                 .accessibilityIdentifier("MessageDetails.forwardedFrom")
