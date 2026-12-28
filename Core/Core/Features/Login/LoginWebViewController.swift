@@ -204,6 +204,8 @@ public class LoginWebViewController: UIViewController, ErrorViewController {
 
     func usePageColor(_ color: UIColor?) {
         pageColor = color
+        // The system moves the page for the keyboard, and what lies behind it shows for a moment.
+        webView.underPageBackgroundColor = color ?? .backgroundLightest
         NSLayoutConstraint.deactivate(color == nil ? edgeConstraints : safeAreaConstraints)
         NSLayoutConstraint.activate(color == nil ? safeAreaConstraints : edgeConstraints)
         setNeedsStatusBarAppearanceUpdate()
