@@ -21,6 +21,7 @@ import SwiftUI
 @available(iOS, introduced: 26, message: "Legacy version exists")
 public struct MessageView: View {
     @ScaledMetric private var uiScale: CGFloat = 1
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var model: MessageViewModel
     private let isReplyButtonVisible: Bool
@@ -79,7 +80,7 @@ public struct MessageView: View {
                 Text(model.author)
                     .font(.regular16)
                     .foregroundColor(.textDarkest)
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .accessibilityIdentifier("MessageDetails.author")
 
                 if let state = model.failedState {

@@ -87,7 +87,9 @@ public struct MessageDetailsView: View {
             Spacer()
             starButton
         }
-        .frame(height: 81)
+        // The largest letters need more than the two lines that fit into this height.
+        .frame(height: dynamicTypeSize.isAccessibilitySize ? nil : 81)
+        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 16 : 0)
         .padding(.horizontal, 16)
     }
 
