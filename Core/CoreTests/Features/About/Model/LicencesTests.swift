@@ -43,6 +43,10 @@ final class LicencesTests: CoreTestCase {
         XCTAssertEqual(makePart(text: "one\r\ntwo\r\n\r\nthree").paragraphs, ["one two", "three"])
     }
 
+    func test_paragraphs_whenAnEmptyLineHoldsSpaces_shouldStillCountAsEmpty() {
+        XCTAssertEqual(makePart(text: "one\n \ntwo\n \t\n  \nthree\n  four").paragraphs, ["one", "two", "three four"])
+    }
+
     func test_subtitle() {
         XCTAssertEqual(makePart(version: "4.2").subtitle, "4.2 · some licence")
         XCTAssertEqual(makePart(version: nil).subtitle, "some licence")

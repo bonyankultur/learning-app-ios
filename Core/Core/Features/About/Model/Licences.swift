@@ -33,6 +33,8 @@ struct Licences: Decodable, Equatable {
         var paragraphs: [String] {
             text
                 .replacingOccurrences(of: "\r\n", with: "\n")
+                // In some texts, an empty line holds a space.
+                .replacingOccurrences(of: "\n[ \t]+(?=\n)", with: "\n", options: .regularExpression)
                 .components(separatedBy: "\n\n")
                 .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
                 .filter { !$0.isEmpty }
