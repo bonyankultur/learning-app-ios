@@ -202,10 +202,10 @@ struct FamilyNamesView: View {
 
     @ViewBuilder
     private var footer: some View {
-        if family.hasLogin == false {
-            family.guardians.isEmpty
-                ? Text("No guardian gets this message.", bundle: .core)
-                : Text("The student has no login of their own, so the guardians always get the message.", bundle: .core)
+        if family.hasLogin == false, family.guardians.isEmpty {
+            Text("No guardian gets this message.", bundle: .core)
+        } else if family.hasLogin == false {
+            Text("The student has no login of their own, so the guardians always get the message.", bundle: .core)
         }
     }
 }
