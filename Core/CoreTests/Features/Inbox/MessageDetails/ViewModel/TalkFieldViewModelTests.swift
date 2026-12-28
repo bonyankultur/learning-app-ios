@@ -104,8 +104,16 @@ final class TalkFieldViewModelTests: CoreTestCase {
         write("text 2")
         send()
 
+        // It waits for its turn, and the field is free
+        XCTAssertEqual(interactors.flatMap(\.sent).map(\.body), ["text 1"])
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting, .waiting])
+        XCTAssertEqual(testee.compose?.bodyText, "")
+
+        // WHEN
+        interactors[0].answer(nil)
+        // THEN
+        waitUntil(5) { interactors.flatMap(\.sent).count == 2 }
         XCTAssertEqual(interactors.flatMap(\.sent).map(\.body), ["text 1", "text 2"])
-        XCTAssertEqual(store.drafts(of: currentSession).count, 2)
     }
 
     func test_send_theSameTextAgain_shouldKnowWhichOneHasArrived() throws {
