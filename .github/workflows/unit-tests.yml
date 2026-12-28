@@ -13,7 +13,7 @@ on:
         options: [Core, Student, Teacher, Parent]
         default: Core
       only:
-        description: Test classes, separated by spaces. Empty runs all.
+        description: Test classes, separated by spaces. Empty runs all, and for Core on three Macs beside each other.
         required: false
         default: ''
 
@@ -30,7 +30,13 @@ defaults:
 
 jobs:
   tests:
-    name: ${{ inputs.app }}
+    name: ${{ inputs.app }}${{ strategy.job-total > 1 && format(' {0} of {1}', matrix.part, strategy.job-total) || '' }}
+    # Each part builds for itself. A build that one Mac gives to the others needs a second wait for free Macs, and that costs more time.
+    strategy:
+      # The other parts still say what else is red. One red part makes the run red.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.app == 'Core' && inputs.only == '' && '[1, 2, 3]' || '[1]') }}
     # Standard Macs are free for public repositories only.
     if: ${{ !github.event.repository.private }}
     # Keep the plain label. It is a standard Mac, and free for public repositories. The "-large" and "-xlarge" Macs always cost money.
@@ -100,13 +106,15 @@ jobs:
       - name: Run the tests
         env:
           ONLY: ${{ inputs.only }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
         run: python3 scripts/run-unit-tests.py
 
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unit-tests-${{ inputs.app }}
+          name: unit-tests-${{ inputs.app }}${{ strategy.job-total > 1 && format('-{0}', matrix.part) || '' }}
           path: ${{ runner.temp }}/output/*.log
           retention-days: 3
           if-no-files-found: warn
