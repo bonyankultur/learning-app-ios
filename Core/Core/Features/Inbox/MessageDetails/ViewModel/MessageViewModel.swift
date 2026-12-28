@@ -121,16 +121,15 @@ extension String {
             return attributedString
         }
 
-        let matches = detector.matches(in: self, options: [], range: NSRange(location: 0, length: count))
+        // The detector counts an emoji as two or more. With a count of the letters, the link would stand on the wrong ones after it.
+        let matches = detector.matches(in: self, options: [], range: NSRange(startIndex..., in: self))
 
         for match in matches {
-            let range = match.range
-            let startIndex = attributedString.index(attributedString.startIndex, offsetByCharacters: range.lowerBound)
-            let endIndex = attributedString.index(startIndex, offsetByCharacters: range.length)
-            // Set the url for links
-            if match.resultType == .link, let url = match.url {
-                attributedString[startIndex..<endIndex].link = url
-            }
+            guard match.resultType == .link, let url = match.url, let range = Range(match.range, in: self),
+                  let start = AttributedString.Index(range.lowerBound, within: attributedString),
+                  let end = AttributedString.Index(range.upperBound, within: attributedString)
+            else { continue }
+            attributedString[start..<end].link = url
         }
         return attributedString
     }
