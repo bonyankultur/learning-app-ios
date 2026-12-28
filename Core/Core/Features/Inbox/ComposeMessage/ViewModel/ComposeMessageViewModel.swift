@@ -1781,8 +1781,9 @@ final class ComposeMessageViewModel: ObservableObject {
     private func takeRefusal() -> Bool {
         guard isWaitingForAnswer else { return false }
         takeAttemptsOfRefusedDraft()
-        // An older send of the same message, or a new one, can still arrive.
-        guard wasRefused, lastSentAt == nil || sentContent != content else { return false }
+        // An older send of the same message, or a new one, can still arrive. If the server did not have it after the waiting, it is not expected.
+        let isOver = lastSentAt.map { Clock.now.timeIntervalSince($0) >= MessageDraft.waitingTime } ?? true
+        guard wasRefused, lastSentAt == nil || sentContent != content || isKnownMissing == true && isOver else { return false }
         isWaitingForAnswer = false
         return true
     }
