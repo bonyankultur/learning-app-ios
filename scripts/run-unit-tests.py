@@ -27,6 +27,8 @@ CRASH = re.compile(r"Restarting after .*? in (?:-\[)?(?:\w+\.)?(\w+)[. ](\w+)")
 # A class at the start of a line, with a test before the next one. The names in Xcode are the same.
 CLASS = re.compile(r"^(?:@\w+(?:\([^)\n]*\))? +)*(?:(?:final|public|open|private|fileprivate) +)*class +(\w+)", re.M)
 TEST = re.compile(r"^\s*(?:@\w+ +)*(?:override +)?func test\w*\(\)", re.M)
+# A text can hold the signs of a comment, for example an address or "*/*". So a text is found first, and it stays.
+COMMENT = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|(//[^\n]*|/\*[\s\S]*?\*/)')
 END = re.compile(r"Test Suite '(?:All|Selected) tests' (?:passed|failed) at")
 
 
@@ -46,9 +48,10 @@ class Result:
 
 
 def classes_in(folder):
+    """The classes with a test. A class whose tests all stand in comments has none, and Xcode does not run it."""
     names = set()
     for file in pathlib.Path(folder).rglob("*.swift"):
-        text = file.read_text(encoding="utf-8")
+        text = COMMENT.sub(lambda found: " " if found[1] else found[0], file.read_text(encoding="utf-8"))
         starts = list(CLASS.finditer(text))
         ends = [start.start() for start in starts[1:]] + [len(text)]
         names |= {start[1] for start, end in zip(starts, ends) if TEST.search(text, start.end(), end)}

@@ -75,6 +75,38 @@ private final class Mock { func tested() {} }
         # A test that waits (`async`) has the same start.
         self.assertEqual(script.classes_in("Core/CoreTests"), ["OneTests", "TwoTests"])
 
+    def test_leaves_out_a_class_whose_tests_are_comments(self):
+        (self.root / "Core/CoreTests/A.swift").write_text("""
+class BlockTests: CoreTestCase {
+    /*
+    func testLayout() {}
+    */
+}
+class LineTests: CoreTestCase {
+    // func test_one() {}
+}
+/* class OldTests: CoreTestCase {
+    func test_one() {}
+} */
+class TextTests: CoreTestCase {
+    let accept = "*/*", address = "https://example.com/*", quote = "a \\" /* b"
+    func test_one() {} // the only one
+}
+class LongTextTests: CoreTestCase {
+    let text = \"\"\"
+        /* "not a comment"
+        \"\"\"
+    func test_one() {}
+}
+""")
+        self.assertEqual(script.classes_in("Core/CoreTests"), ["LongTextTests", "TextTests"])
+
+    def test_a_class_without_a_test_does_not_make_its_part_red(self):
+        names = [f"A{number}Tests" for number in range(6)]
+        self.write(names)
+        (self.root / "Core/CoreTests/A.swift").write_text("class A00Tests: CoreTestCase {\n    /* func testLayout() {} */\n}\n")
+        self.assertEqual([self.main(names, PART=part, PARTS="3") for part in "123"], [0, 0, 0])
+
     def test_each_class_is_in_one_part(self):
         for count in (1, 2, 3, 4):
             names = [f"A{number}Tests" for number in range(10)]
