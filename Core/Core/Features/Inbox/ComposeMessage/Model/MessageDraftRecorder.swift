@@ -135,8 +135,8 @@ final class MessageDraftRecorder {
         guard let saved else { return false }
         return draft.content == saved.content
             && draft.isIndividual == saved.isIndividual
-            && draft.removedGuardianIDs ?? [:] == saved.removedGuardianIDs ?? [:]
-            && draft.leftPupilIDs ?? [] == saved.leftPupilIDs ?? []
+            && draft.addedGuardianIDs == saved.addedGuardianIDs
+            && draft.receiversOfBefore == saved.receiversOfBefore
             && draft.isSendFailed == saved.isSendFailed
             && draft.attachments == saved.attachments
             && draft.attempts.count == saved.attempts.count

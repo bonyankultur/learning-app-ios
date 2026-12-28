@@ -264,13 +264,35 @@ final class FamilySenderTests: CoreTestCase {
     func test_textOfSuccess_whenItWentToMany_shouldSayWhereItIs() {
         let deliveries = (1...25).map { MessageDelivery(target: MessageTarget(name: "name \($0)", receiverIDs: ["\($0)"], isFamily: true)) }
 
-        XCTAssertEqual(FamilySender.textOfSuccess(Array(deliveries.prefix(1))), "Message sent")
-        XCTAssertEqual(FamilySender.textOfSuccess(Array(deliveries.prefix(3))), "The message was sent to 3 students and their guardians")
+        XCTAssertEqual(FamilySender.textOfSuccess(Array(deliveries.prefix(1))), "The message was sent to 1 student")
+        XCTAssertEqual(FamilySender.textOfSuccess(Array(deliveries.prefix(3))), "The message was sent to 3 students")
+        XCTAssertEqual(FamilySender.textOfSuccess(deliveries), "The message was sent to 25 students. You can find it under Sent.")
+        XCTAssertEqual(FamilySender.textOfSuccess([], conversationCount: 4), "Message sent. You can find it under Sent.")
+    }
+
+    func test_textOfSuccess_shouldNameOnlyThoseWhoGotIt() {
+        let family = { (pupilID: String, guardianIDs: [String]) in
+            let guardians = guardianIDs.map { Recipient(id: $0, name: "guardian \($0)", avatarURL: nil) }
+            return MessageTarget(name: "name \(pupilID)", receiverIDs: [pupilID] + guardianIDs, isFamily: true, guardians: guardians)
+        }
+        let text = { (targets: [MessageTarget]) in FamilySender.textOfSuccess(targets, conversationCount: 1) }
+
+        XCTAssertEqual(text([family("1", [])]), "The message was sent to 1 student")
+        XCTAssertEqual(text([family("1", ["4", "5"])]), "The message was sent to 1 student and 2 guardians")
+        // The guardian 4 has two children
+        XCTAssertEqual(text([family("1", ["4", "5"]), family("2", ["4"]), family("3", [])]), "The message was sent to 3 students and 2 guardians")
+
+        let guardians = ["4", "5"].map { Recipient(id: $0, name: "guardian \($0)", avatarURL: nil) }
         XCTAssertEqual(
-            FamilySender.textOfSuccess(deliveries),
-            "The message was sent to 25 students and their guardians. You can find it under Sent."
+            text([MessageTarget(name: "", receiverIDs: ["4", "5"], isFamily: false, guardians: guardians)]),
+            "The message was sent to 2 guardians"
         )
-        XCTAssertEqual(FamilySender.textOfSuccess(conversationCount: 4), "Message sent. You can find it under Sent.")
+        XCTAssertEqual(text([MessageTarget(name: "Teachers", receiverIDs: ["8", "9"], isFamily: false)]), "Message sent")
+        // A draft of an older version has no names
+        XCTAssertEqual(
+            text([MessageTarget(name: "name 1", receiverIDs: ["1", "4"], isFamily: true)]),
+            "The message was sent to 1 student and 1 guardians"
+        )
     }
 
     // MARK: - Private helpers

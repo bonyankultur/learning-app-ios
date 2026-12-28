@@ -187167,6 +187167,56 @@
         }
       }
     },
+    "Only the student gets this message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bara eleven får det här meddelandet."
+          }
+        }
+      }
+    },
+    "Add guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till vårdnadshavare"
+          }
+        }
+      }
+    },
+    "%@ may not be able to read this message alone." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kanske inte kan läsa det här meddelandet själv."
+          }
+        }
+      }
+    },
+    "These students may not be able to read this message alone: %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De här eleverna kanske inte kan läsa det här meddelandet själva: %@."
+          }
+        }
+      }
+    },
+    "%lld students may not be able to read this message alone." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld elever kanske inte kan läsa det här meddelandet själva."
+          }
+        }
+      }
+    },
     "Guardians" : {
       "localizations" : {
         "sv" : {
@@ -208059,16 +208109,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入"
-          }
-        }
-      }
-    },
-    "Keep" : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Behåll"
           }
         }
       }
@@ -300437,6 +300477,16 @@
         }
       }
     },
+    "Add %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till %@"
+          }
+        }
+      }
+    },
     "Remove %@" : {
       "localizations" : {
         "ar" : {
@@ -300695,16 +300745,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除%@"
-          }
-        }
-      }
-    },
-    "Remove Anyway" : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ta bort ändå"
           }
         }
       }
@@ -303329,16 +303369,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除收件人 "
-          }
-        }
-      }
-    },
-    "Remove the guardian?" : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ta bort vårdnadshavaren?"
           }
         }
       }
@@ -370583,12 +370613,52 @@
         }
       }
     },
-    "The message was sent to %lld students and their guardians" : {
+    "The message was sent to %lld guardians" : {
       "localizations" : {
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meddelandet har skickats till %lld elever och deras vårdnadshavare"
+            "value" : "Meddelandet har skickats till %lld vårdnadshavare"
+          }
+        }
+      }
+    },
+    "The message was sent to 1 student" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet har skickats till 1 elev"
+          }
+        }
+      }
+    },
+    "The message was sent to 1 student and %lld guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet har skickats till 1 elev och %lld vårdnadshavare"
+          }
+        }
+      }
+    },
+    "The message was sent to %lld students" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet har skickats till %lld elever"
+          }
+        }
+      }
+    },
+    "The message was sent to %lld students and %lld guardians" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meddelandet har skickats till %1$lld elever och %2$lld vårdnadshavare"
           }
         }
       }
@@ -370942,16 +371012,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eleven har ingen egen inloggning, så vårdnadshavarna får alltid meddelandet."
-          }
-        }
-      }
-    },
-    "The student may have no login of their own. Then nobody can read the message." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eleven kan sakna egen inloggning. Då kan ingen läsa meddelandet."
           }
         }
       }

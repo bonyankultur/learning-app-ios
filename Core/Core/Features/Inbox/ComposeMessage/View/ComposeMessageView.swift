@@ -510,9 +510,15 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 }
                 // Its button must work on a page that is only for reading too.
                 if families.hasStatus, !model.isForFirstPress {
-                    FamilyStatusView(model: families, showUnreached: model.unreachedDidTap)
+                    FamilyStatusView(model: families, canAdd: canAddGuardians, showUnreached: model.unreachedDidTap)
                         .padding(.horizontal, defaultHorizontalPaddingValue)
                         .padding(.bottom, defaultVerticalPaddingValue)
+                }
+                // The one receiver is fixed here, so nothing else says that the guardians can get the message too.
+                if model.isRecipientsDisabled, canAddGuardians, let family = families.familyWithoutGuardians(of: model.recipients) {
+                    AddGuardiansButton { families.openedFamily = family }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, defaultHorizontalPaddingValue)
                 }
                 separator
             }
@@ -526,7 +532,10 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         }
         .fixedSize(horizontal: false, vertical: true)
         .sheet(item: $model.openedList) { ReceiverListView(model: model, opened: $0).losesNothingWhenClosed() }
+        .sheet(item: $families.openedFamily) { FamilyNamesView(model: families, family: $0).losesNothingWhenClosed() }
     }
+
+    private var canAddGuardians: Bool { !model.isReadOnly && !model.hasFixedReceivers }
 
     private var courseSelectorAccessibilityLabel: Text {
         model.selectedContext == nil ? Text("Select course", bundle: .core) : Text("Selected course: \(model.selectedContext!.name)", bundle: .core)
@@ -584,14 +593,14 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         .readingFrame { frame in
                             searchTextFieldHeight = frame.height - 5
                         }
-                        .disabled(model.isReadOnly)
+                        .disabled(model.isReadOnly || model.isRecipientsDisabled)
                 }
             }
             Spacer()
 
             if model.isCourseVisible {
                 addRecipientButton
-                    .disabled(model.isReadOnly)
+                    .disabled(model.isReadOnly || model.isRecipientsDisabled)
                     .opacity(areReceiverButtonsDimmed ? RecipientPillView.dimmedOpacity : 1)
                     .frame(maxHeight: .infinity, alignment: .top)
             }
@@ -599,7 +608,6 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         .animation(.easeInOut, value: model.recipients.isEmpty)
         .accessibilityElement(children: .contain)
         .padding(.horizontal, defaultHorizontalPaddingValue)
-        .disabled(model.isRecipientsDisabled)
         .opacity(model.isRecipientsDisabled ? 0.6 : 1)
     }
 
@@ -632,14 +640,14 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 detail: model.pillDetail(for: recipient),
                 didTap: didTap(on: recipient),
                 isRemovalDimmed: areReceiverButtonsDimmed,
-                removeDidTap: model.isCourseVisible ? { recipient in
+                // The guardians of a fixed receiver can still change, so only the way to take the receiver out is not there.
+                removeDidTap: model.isCourseVisible && !model.isRecipientsDisabled ? { recipient in
                     model.didRemoveRecipient.accept(recipient)
                 } : nil
             )
             // The names behind a group are for reading, so that button works on a locked page too.
             .disabled(recipient.isList ? model.looksSending : model.isReadOnly)
         }
-        .sheet(item: $families.openedFamily) { FamilyNamesView(model: families, family: $0).losesNothingWhenClosed() }
         .readingFrame { frame in
             recipientViewHeight = frame.height
         }
