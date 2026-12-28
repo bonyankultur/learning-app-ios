@@ -105,6 +105,13 @@ class TextSubmissionViewControllerTests: CoreTestCase {
         XCTAssertNil(router.presented)
     }
 
+    func test_buttons_shouldMakeOnlyTheOneThatHandsInStrong() {
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Submit")
+        XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.style, .done)
+        XCTAssertEqual(controller.navigationItem.leftBarButtonItem?.title, "Cancel")
+        XCTAssertEqual(controller.navigationItem.leftBarButtonItem?.style, .plain)
+    }
+
     // MARK: - Draft
 
     func test_draft_shouldBeSavedWhileThePersonWritesAndBeThereAgain() {

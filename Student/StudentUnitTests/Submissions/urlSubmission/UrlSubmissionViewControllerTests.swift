@@ -31,4 +31,15 @@ final class UrlSubmissionViewControllerTests: StudentTestCase {
 
         XCTAssertEqual(testee.previewLabel.text, "Preview")
     }
+
+    func test_buttons_shouldMakeOnlyTheOneThatHandsInStrong() {
+        let testee = UrlSubmissionViewController.create(env: env, courseID: "1", assignmentID: "2", userID: "3")
+
+        testee.loadViewIfNeeded()
+
+        XCTAssertEqual(testee.navigationItem.rightBarButtonItem?.title, "Submit")
+        XCTAssertEqual(testee.navigationItem.rightBarButtonItem?.style, .done)
+        XCTAssertEqual(testee.navigationItem.leftBarButtonItem?.title, "Cancel")
+        XCTAssertEqual(testee.navigationItem.leftBarButtonItem?.style, .plain)
+    }
 }

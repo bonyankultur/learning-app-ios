@@ -45,7 +45,7 @@ class UrlSubmissionViewController: UIViewController {
         textField.accessibilityLabel = title
         previewLabel.text = String(localized: "Preview", bundle: .student)
 
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Submit", bundle: .student), style: .plain, target: self, action: #selector(submit))
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: String(localized: "Submit", bundle: .student), style: .done, target: self, action: #selector(submit))
         navigationItem.rightBarButtonItem?.accessibilityIdentifier = "URLSubmission.submit"
         addCancelButton(side: .left)
     }

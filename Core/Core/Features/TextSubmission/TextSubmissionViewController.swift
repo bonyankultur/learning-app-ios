@@ -140,7 +140,7 @@ public final class TextSubmissionViewController: UIViewController, ErrorViewCont
         } else {
             let submitButton = UIBarButtonItem(
                 title: String(localized: "Submit", bundle: .core),
-                style: .plain,
+                style: .done,
                 target: self,
                 action: #selector(submit)
             )
