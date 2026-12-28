@@ -13,6 +13,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 # Not in our app, or not in the app at all.
 LEFT_OUT = re.compile(r"^(Horizon|packages/HorizonUI|TabProof)/|Tests/|TestsFoundation/")
 SHARED = {"Core/Core/Common/CommonUI/CoreWebView/Model/WebStore.swift", "Core/Core/Common/CommonModels/AppEnvironment/AppEnvironment.swift"}
+SETTINGS = re.compile(r"WKWebViewConfiguration(\(\)|\.init\(\)| *= *\.init\(\))|[cC]onfiguration: *\.init\(\)")
+# These two are looked at: both begin with the settings of the app.
+OWN_KIND = re.compile(r"\bclass (?!(CoreWebView|ImageWrapperUIKitWebView)\b)\w+[^{]*: *WKWebView\b")
 MAKES_SETTINGS = {"Core/Core/Common/CommonUI/CoreWebView/Model/DefaultWKWebViewConfiguration.swift"}
 
 files = subprocess.run(["git", "-C", ROOT, "ls-files", "-co", "--exclude-standard", "*.swift", "*.storyboard", "*.xib"],
@@ -28,9 +31,11 @@ for name in files:
         near = "\n".join(lines[number - 1:number + 3])
         if "<wkWebView" in line:
             faults.append(f"{name}:{number}: a web view in a storyboard, use CoreWebView.embed(in:)")
-        elif re.search(r"\bWKWebView\(", line) and "configuration:" not in near:
+        elif OWN_KIND.search(line):
+            faults.append(f"{name}:{number}: a new kind of web view, make it from CoreWebView")
+        elif re.search(r"\bWKWebView(\.init)?\(|: *WKWebView *= *\.init\(", line) and "configuration:" not in near:
             faults.append(f"{name}:{number}: a web view without settings")
-        elif "WKWebViewConfiguration()" in line and ".websiteDataStore = " not in near and name not in MAKES_SETTINGS:
+        elif SETTINGS.search(line) and "URLSession" not in line and ".websiteDataStore = " not in near and name not in MAKES_SETTINGS:
             faults.append(f"{name}:{number}: settings without a store")
         elif "WKWebsiteDataStore.default()" in line and name not in SHARED:
             faults.append(f"{name}:{number}: the store that all people share")

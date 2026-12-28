@@ -157,6 +157,16 @@ final class WebStoreTests: CoreTestCase {
         XCTAssertEqual(draft(in: other), "some draft")
     }
 
+    func test_logout_whenThePersonIsBackBeforeTheRemovalFails_shouldNotEmptyTheStore() {
+        let store = WebStore.identifier(of: testData.person1)
+
+        XCTAssertEqual(WebStore.mustEmpty(store, isRemoved: true), false)
+        XCTAssertEqual(WebStore.mustEmpty(store, isRemoved: false), true)
+
+        WebStore.open(for: testData.person1)
+        XCTAssertEqual(WebStore.mustEmpty(store, isRemoved: false), false)
+    }
+
     // MARK: - Private helpers
 
     /// A page of the school in which the editor has kept a draft.

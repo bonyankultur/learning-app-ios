@@ -78,6 +78,9 @@ public enum WebStore {
         return NSUUID(uuidBytes: Array(SHA256.hash(data: Data(name.utf8)).prefix(16))) as Foundation.UUID
     }
 
+    /// The same person can be back before the answer. What the store has then is theirs.
+    static func mustEmpty(_ identifier: Foundation.UUID, isRemoved: Bool) -> Bool { !isRemoved && identifier != owner }
+
     // MARK: - Private
 
     /// A question about the stores, or the removal of one, must not be the first thing that the app asks of WebKit. The app ended at each start
@@ -89,8 +92,7 @@ public enum WebStore {
     private static func delete(_ identifier: Foundation.UUID) {
         wakeWebKit()
         WKWebsiteDataStore.remove(forIdentifier: identifier) { error in
-            // The same person can be back by now.
-            guard error != nil, identifier != owner else { return }
+            guard mustEmpty(identifier, isRemoved: error == nil) else { return }
             // A page that still closes holds the store. Then it becomes empty now, and goes at the next start.
             WKWebsiteDataStore(forIdentifier: identifier).removeAll()
         }
