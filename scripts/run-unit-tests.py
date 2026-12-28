@@ -9,6 +9,10 @@ red under load needs a repair as well.
 
 There is no second run when that would hide something: after a run with chosen classes, with more than 15 red classes, or if the first run
 did not come to its end.
+
+A full run of Core is divided into parts, one for each Mac. In one process it needed about 50 minutes: XCTest keeps each test until the end,
+so the process gets slower and slower. The parts come from the names of the classes in the code, which all Macs read from the same commit.
+The last part runs all that the others leave out, and not a list. So a class that is not found here still runs, one time.
 """
 import os
 import pathlib
@@ -20,6 +24,9 @@ MOST_CLASSES = 15
 SHOWN = re.compile(r"error:|Test Case .* failed|Executed .* tests?|\*\* TEST|Restarting after|encountered an error")
 # The app that hosts the tests has crashed. Xcode names the test and starts the app again for the rest.
 CRASH = re.compile(r"Restarting after .*? in (?:-\[)?(?:\w+\.)?(\w+)[. ](\w+)")
+# A class at the start of a line, with a test before the next one. The names in Xcode are the same.
+CLASS = re.compile(r"^(?:@\w+(?:\([^)\n]*\))? +)*(?:(?:final|public|open|private|fileprivate) +)*class +(\w+)", re.M)
+TEST = re.compile(r"^\s*(?:@\w+ +)*(?:override +)?func test\w*\(\)", re.M)
 END = re.compile(r"Test Suite '(?:All|Selected) tests' (?:passed|failed) at")
 
 
@@ -38,7 +45,24 @@ class Result:
         self.is_complete = all(found) and bool(END.search(text, crashes[-1].end() if crashes else 0))
 
 
-def run(name, tests):
+def classes_in(folder):
+    names = set()
+    for file in pathlib.Path(folder).rglob("*.swift"):
+        text = file.read_text(encoding="utf-8")
+        starts = list(CLASS.finditer(text))
+        ends = [start.start() for start in starts[1:]] + [len(text)]
+        names |= {start[1] for start, end in zip(starts, ends) if TEST.search(text, start.end(), end)}
+    return sorted(names)
+
+
+def divide(names, part, count):
+    """The classes to run and those to leave out, for one part of `count`. An empty first list means all the others."""
+    # Slow classes often stand together, so each part takes every third one.
+    own = names[part - 1::count]
+    return (own, []) if part < count else ([], [name for name in names if name not in own])
+
+
+def run(name, tests, skipped=()):
     folder = pathlib.Path(os.environ["RUNNER_TEMP"])
     app = os.environ["APP"]
     log = folder / "output" / f"{name}.log"
@@ -51,6 +75,7 @@ def run(name, tests):
         "-derivedDataPath", str(folder / "derived-data"),
         "-resultBundlePath", str(folder / "output" / f"{name}.xcresult"),
         *(f"-only-testing:{test}" for test in tests),
+        *(f"-skip-testing:{test}" for test in skipped),
     ]
     with log.open("wb") as file, subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
         for line in process.stdout:
@@ -77,7 +102,26 @@ def fail(reason):
 def main():
     target = os.environ["TARGET"]
     only = os.environ.get("ONLY", "").split()
-    first = run("test", [f"{target}/{name}" for name in only] or [target])
+    part, count = int(os.environ.get("PART") or 1), int(os.environ.get("PARTS") or 1)
+    chosen, skipped = only, []
+    if count > 1:
+        if only or not 1 <= part <= count:
+            return fail("Chosen classes run in one part, and a part has a number from 1 on.")
+        names = classes_in(f"{os.environ['APP']}/{target}")
+        if len(names) < count:
+            return fail(f"Only {len(names)} test classes found in the code, so there is nothing to divide.")
+        chosen, skipped = divide(names, part, count)
+        print(f"PART {part} OF {count}: {len(chosen) or len(names) - len(skipped)} of {len(names)} classes", flush=True)
+    first = run("test", [f"{target}/{name}" for name in chosen] or [target], [f"{target}/{name}" for name in skipped])
+    if count > 1:
+        # Xcode says nothing about a class that it does not know. The app writes into the same log and can break a line, so a class has two
+        # signs: its own line and those of its tests.
+        ran = set(re.findall(r"Test Suite '(\w+)' |Test Case '-\[\w+\.(\w+) ", first.text))
+        ran = {name for names_in_line in ran for name in names_in_line}
+        missing = [name for name in chosen or sorted(set(names) - set(skipped)) if name not in ran]
+        extra = [name for name in skipped if name in ran]
+        if first.is_complete and (missing or extra):
+            return fail(f"The part is not right. Not run: {', '.join(missing) or 'none'}. Should run elsewhere: {', '.join(extra) or 'none'}")
     if first.is_green:
         return 0
     if only:
