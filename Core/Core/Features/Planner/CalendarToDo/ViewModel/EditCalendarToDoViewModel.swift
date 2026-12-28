@@ -202,6 +202,12 @@ final class EditCalendarToDoViewModel: ObservableObject {
             .store(in: &subscriptions)
     }
 
+    /// The person hears it before something that is not saved goes away.
+    func cancelButtonDidTap(_ controller: WeakViewController) {
+        guard isFieldsTouched else { return didTapCancel.send() }
+        CloseQuestion.ask(on: controller.value, router: router) { [didTapCancel] in didTapCancel.send() }
+    }
+
     // MARK: - Private methods
 
     private func subscribeIsFieldsTouched<T: Equatable>(to publisher: Published<T>.Publisher) {

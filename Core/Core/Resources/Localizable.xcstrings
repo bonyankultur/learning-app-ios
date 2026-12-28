@@ -77759,6 +77759,16 @@
         }
       }
     },
+    "Close without saving?" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du stänga utan att spara?"
+          }
+        }
+      }
+    },
     "Closed" : {
       "localizations" : {
         "ar" : {

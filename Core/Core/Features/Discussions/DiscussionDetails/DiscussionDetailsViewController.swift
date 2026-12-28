@@ -760,7 +760,8 @@ extension DiscussionDetailsViewController {
 
     func editTopic() {
         let path = "\(context.pathComponent)/\(isAnnouncement ? "announcements" : "discussion_topics")/\(topicID)/edit"
-        env.router.route(to: path, from: self, options: .modal(isDismissable: false, embedInNav: true, addDoneButton: true))
+        // The page has a button of its own to close it. "Done" would throw the change away, and it looks as if it saves.
+        env.router.route(to: path, from: self, options: .modal(isDismissable: false, embedInNav: true))
     }
 
     func markAllRead(isRead: Bool) {

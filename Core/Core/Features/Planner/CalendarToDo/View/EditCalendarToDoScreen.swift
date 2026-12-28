@@ -88,7 +88,7 @@ struct EditCalendarToDoScreen: View, ScreenViewTrackable {
         }
         .navBarItems(
             leading: .cancel {
-                viewModel.didTapCancel.send()
+                viewModel.cancelButtonDidTap(viewController)
             },
             trailing: .init(
                 isEnabled: viewModel.isSaveButtonEnabled,

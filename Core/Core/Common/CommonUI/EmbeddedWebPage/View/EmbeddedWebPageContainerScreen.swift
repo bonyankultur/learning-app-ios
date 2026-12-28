@@ -40,6 +40,7 @@ public struct EmbeddedWebPageContainerScreen: View {
         if isPullToRefreshEnabled {
             features.append(.pullToRefresh)
         }
+        if !viewModel.isForReading { features.append(.rememberFields) }
     }
 
     public var body: some View {
