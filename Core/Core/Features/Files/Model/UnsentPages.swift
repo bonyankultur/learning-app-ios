@@ -162,17 +162,50 @@ public enum UnsentPages {
 
     static func hasDiscussion(in page: UIViewController?) -> Bool { !discussions(in: page).isEmpty }
 
+    /// True from the start, also while the web page of the discussion is not there yet.
+    static func canHoldAnAnswer(_ page: UIViewController) -> Bool { isDiscussion(page) || page.children.contains(where: canHoldAnAnswer) }
+
     /// The page of a discussion calls it when it appears. The back button then asks first. A swipe asks too, see `CoreNavigationController`.
     static func watchTheWayBack(of page: UIViewController, env: AppEnvironment) {
         var top = page
         while let parent = top.parent, !(parent is UINavigationController) { top = parent }
         guard let navigation = top.navigationController else { return }
-        (navigation as? CoreNavigationController)?.updateSwipeOverThePage()
-        guard navigation.viewControllers.first !== top else { return }
-        top.navigationItem.backAction = UIAction { [weak top] _ in
-            guard let top else { return }
-            // The page can stand in another column by now.
-            askBeforeLeaving(top, env: env) { top.navigationController?.popViewController(animated: true) }
+        (navigation as? CoreNavigationController)?.updateSwipes()
+        updateBackButton(of: top, in: navigation, env: env)
+    }
+
+    /// In a narrow window, the navigation of the right column lies in that of the left one. Its first page then has a back button too. In a wide
+    /// window it has none, and an action would make the system show one.
+    static func updateBackButton(of page: UIViewController, in navigation: UINavigationController, env: AppEnvironment = .shared) {
+        let hasPageBelow = navigation.viewControllers.first !== page || navigation.parent is UINavigationController
+        // Each change starts a new layout, and the layout calls this.
+        guard hasPageBelow != (page.navigationItem.backAction != nil) else { return }
+        guard hasPageBelow else { return page.navigationItem.backAction = nil }
+        page.navigationItem.backAction = UIAction { [weak page] _ in
+            if let page { goBack(from: page, env: env) }
+        }
+    }
+
+    static func goBack(from page: UIViewController, env: AppEnvironment = .shared) {
+        askBeforeLeaving(page, env: env) { [weak page] in
+            // The page can stand in another column by now. After a second tap, it can be gone already.
+            guard let page, let navigation = page.navigationController, navigation.topViewController === page else { return }
+            if navigation.viewControllers.first !== page {
+                navigation.popViewController(animated: true)
+            } else if let outer = navigation.parent as? UINavigationController, outer.viewControllers.last === navigation {
+                outer.popViewController(animated: true)
+            }
+        }
+    }
+
+    /// For "Done" and for a swipe down.
+    /// - parameter page: A page of the sheet, or its navigation.
+    static func closeSheet(of page: UIViewController, env: AppEnvironment = .shared) {
+        askBeforeLeaving(page, env: env) { [weak page] in
+            // After a second tap, the sheet can be on its way out already. The next step would close the page below it.
+            guard let page else { return }
+            let sheet = page.navigationController ?? page
+            if !sheet.isBeingDismissed { sheet.dismiss(animated: true) }
         }
     }
 

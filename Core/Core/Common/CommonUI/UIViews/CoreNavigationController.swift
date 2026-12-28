@@ -66,7 +66,11 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
         super.viewDidLayoutSubviews()
         // Also for pages that do not tell it themselves.
         ActAsUserWindow.fixedBottomBarDidChange()
-        updateSwipeOverThePage()
+        updateSwipes()
+        // The window can be narrow or wide by now.
+        if let page = topViewController, !(page is UINavigationController), UnsentPages.canHoldAnAnswer(page) {
+            UnsentPages.updateBackButton(of: page, in: self)
+        }
     }
 
     open override func viewDidAppear(_ animated: Bool) {
@@ -81,11 +85,43 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
 
     // MARK: - Unsent text
 
+    private var asksBeforeSheetCloses = false
+
+    func updateSwipes() {
+        updateSwipeOverThePage()
+        updateSwipeDown()
+    }
+
     /// The system also goes back with a swipe in the middle of a page, and that one can not be asked. It is off where a text can stand. The swipe
     /// from the edge stays, and asks.
-    func updateSwipeOverThePage() {
+    private func updateSwipeOverThePage() {
         guard #available(iOS 26, *) else { return }
-        interactiveContentPopGestureRecognizer?.isEnabled = !UnsentPages.hasDiscussion(in: topViewController)
+        interactiveContentPopGestureRecognizer?.isEnabled = topViewController.map(UnsentPages.canHoldAnAnswer) != true
+    }
+
+    /// A swipe down closes all pages of a sheet, for example a discussion that was opened from a notice. The system can not wait for the answer
+    /// of the web page, so the swipe is locked and only asks.
+    private func updateSwipeDown() {
+        let mustAsk = parent == nil && presentingViewController != nil && viewControllers.contains(where: UnsentPages.canHoldAnAnswer)
+        guard mustAsk != asksBeforeSheetCloses else { return }
+        if mustAsk {
+            // A sheet that is locked already, or that has a question of its own, stays as it is.
+            guard !isModalInPresentation, let sheet = presentationController, sheet.delegate == nil || sheet.delegate === self else { return }
+            sheet.delegate = self
+        }
+        isModalInPresentation = mustAsk
+        asksBeforeSheetCloses = mustAsk
+    }
+
+    /// VoiceOver's gesture for "back".
+    open override func accessibilityPerformEscape() -> Bool {
+        if viewControllers.count > 1 {
+            if goesBackWithAQuestion() { return true }
+        } else if asksBeforeSheetCloses {
+            UnsentPages.closeSheet(of: self)
+            return true
+        }
+        return super.accessibilityPerformEscape()
     }
 
     /// The web page can answer only a moment later, so the page does not follow the finger here. It goes back by itself if nothing is written.
@@ -117,6 +153,14 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
         }
 
         super.pushViewController(viewController, animated: animated)
+    }
+}
+
+extension CoreNavigationController: UIAdaptivePresentationControllerDelegate {
+
+    public func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) {
+        guard asksBeforeSheetCloses else { return }
+        UnsentPages.closeSheet(of: self)
     }
 }
 
