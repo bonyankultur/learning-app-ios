@@ -93,6 +93,8 @@ final class TalkReceivers: ObservableObject {
     }
 
     var families: Families { familiesBehind(ids) }
+    /// The same for all others in the conversation, for its title.
+    var familiesOfConversation: Families { familiesBehind(Set(audience.map(\.id))) }
 
     /// All others in the conversation, for the full list.
     var everybody: [Person] { audience }

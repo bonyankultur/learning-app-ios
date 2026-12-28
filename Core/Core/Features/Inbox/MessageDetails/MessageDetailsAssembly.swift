@@ -20,6 +20,16 @@ import UIKit
 
 public enum MessageDetailsAssembly {
 
+    private enum Page {
+        /// Each message for itself, the newest one at the top.
+        case letters
+        /// One talk, with the field for the answer at the bottom.
+        case talk
+    }
+
+    /// The only place that chooses between them.
+    private static let page = Page.letters
+
     public static func makeViewController(
         conversationID: String,
         allowArchive: Bool,
@@ -34,14 +44,26 @@ public enum MessageDetailsAssembly {
             allowArchive: allowArchive,
             env: env
         )
-        let view = MessageDetailsView(model: viewModel)
-        let controller = CoreHostingController(view, env: env)
+        let controller: UIViewController = switch page {
+        case .letters: CoreHostingController(MessageDetailsView(model: viewModel), env: env)
+        case .talk: CoreHostingController(TalkView(model: makeTalk(details: viewModel, env: env)), env: env)
+        }
         controller.noticeRefresh = NoticeRefresh(
             scrollView: { [weak controller] in controller?.viewIfLoaded?.outermostScrollView },
             news: { [weak viewModel] in viewModel?.messages.map { $0.id } ?? [] },
             refresh: { [weak viewModel] completion in viewModel?.refreshDidTrigger.send(completion) }
         )
         return controller
+    }
+
+    static func makeTalk(details: MessageDetailsViewModel, env: AppEnvironment) -> TalkViewModel {
+        let myID = env.currentSession?.userID ?? ""
+        return TalkViewModel(
+            details: details,
+            receivers: TalkReceivers(myID: myID, reader: env.app, interactor: FamilyInteractorLive(env: env)),
+            myID: myID,
+            reader: env.app
+        )
     }
 
 #if DEBUG

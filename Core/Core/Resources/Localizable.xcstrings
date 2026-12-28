@@ -17398,6 +17398,16 @@
         }
       }
     },
+    "%lld families" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld familjer"
+          }
+        }
+      }
+    },
     "%lld guardians" : {
       "localizations" : {
         "sv" : {
@@ -89899,6 +89909,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kopiera adressen"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiera"
           }
         }
       }
@@ -187287,6 +187307,16 @@
         }
       }
     },
+    "Guardian" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vårdnadshavare"
+          }
+        }
+      }
+    },
     "Guardians" : {
       "localizations" : {
         "sv" : {
@@ -267969,6 +267999,16 @@
         }
       }
     },
+    "Only to %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bara till %@"
+          }
+        }
+      }
+    },
     "Oops!" : {
       "localizations" : {
         "ar" : {
@@ -279394,6 +279434,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "百分比"
+          }
+        }
+      }
+    },
+    "Perhaps sent" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanske skickat"
           }
         }
       }
@@ -293165,6 +293215,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "南瓜色"
+          }
+        }
+      }
+    },
+    "Pupil" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elev"
           }
         }
       }
@@ -329750,6 +329810,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "發送每週摘要"
+          }
+        }
+      }
+    },
+    "Sending" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickar"
           }
         }
       }
