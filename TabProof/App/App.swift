@@ -20,7 +20,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let way = ProcessInfo.processInfo.environment["PAGE"].flatMap(Way.init) ?? .tap
+        // The test waits until nothing moves, and the caret never stops.
+        UIView.setAnimationsEnabled(false)
         window = UIWindow(windowScene: scene)
+        window?.tintColor = .clear
         window?.rootViewController = UINavigationController(rootViewController: WebPage(way: way))
         window?.makeKeyAndVisible()
     }
@@ -91,7 +94,7 @@ final class WebPage: UIViewController, WKScriptMessageHandler {
     /// - parameter hears: The page notes each key and its time. The proof that was red had a page that did not listen to keys at all.
     private static func html(helps: Bool, hears: Bool) -> String {
         """
-        <!doctype html><meta name="viewport" content="width=device-width">
+        <!doctype html><meta name="viewport" content="width=device-width"><style>* { caret-color: transparent }</style>
         <form>
             <p><input id="one" aria-label="one"><p><input id="two" aria-label="two" type="password">
             <p><button id="send">send</button>
