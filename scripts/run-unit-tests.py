@@ -117,15 +117,16 @@ def main():
         chosen, skipped = divide(names, part, count)
         print(f"PART {part} OF {count}: {len(chosen) or len(names) - len(skipped)} of {len(names)} classes", flush=True)
     first = run("test", [f"{target}/{name}" for name in chosen] or [target], [f"{target}/{name}" for name in skipped])
-    if count > 1:
+    if chosen or skipped:
         # Xcode says nothing about a class that it does not know. The app writes into the same log and can break a line, so a class has two
         # signs: its own line and those of its tests.
         ran = set(re.findall(r"Test Suite '(\w+)' |Test Case '-\[\w+\.(\w+) ", first.text))
         ran = {name for names_in_line in ran for name in names_in_line}
-        missing = [name for name in chosen or sorted(set(names) - set(skipped)) if name not in ran]
+        # A chosen name can also be one test of a class.
+        missing = [name for name in chosen or sorted(set(names) - set(skipped)) if name.split("/")[0] not in ran]
         extra = [name for name in skipped if name in ran]
         if (first.is_complete or first.is_green) and (missing or extra):
-            return fail(f"The part is not right. Not run: {', '.join(missing) or 'none'}. Should run elsewhere: {', '.join(extra) or 'none'}")
+            return fail(f"Not the right classes. Not run: {', '.join(missing) or 'none'}. Should run elsewhere: {', '.join(extra) or 'none'}")
     if first.is_green:
         return 0 if first.is_complete else fail("Xcode calls the run green, but it did not come to its end, so it proves nothing. Start it again.")
     if only:
