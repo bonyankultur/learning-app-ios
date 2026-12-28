@@ -55,11 +55,7 @@ public class QuizSubmissionListInteractorPreview: QuizSubmissionListInteractor {
         }
     }
 
-    public func createMessageUserInfo() -> Future<[String: Any], Never> {
-        Future<[String: Any], Never> { promise in
-            promise(.success([:]))
-        }
-    }
+    public func createMessageOptions() -> ComposeMessageOptions { .init() }
 }
 
 #endif

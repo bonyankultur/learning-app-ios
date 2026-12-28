@@ -110,29 +110,17 @@ public class QuizSubmissionListInteractorLive: QuizSubmissionListInteractor {
         submissionsStore.useCase.lastAnswer(in: env.database.viewContext) != nil
     }
 
-    public func createMessageUserInfo() -> Future<[String: Any], Never> {
-        let quizTitle = quizTitle.value
-        let submissions = submissions.value
-        let contextCode = context.canvasContextID
-        let courseName = courseStore.first?.name ?? ""
-        return Future<[String: Any], Never> {  promise in
-            let recipients: [[String: Any?]] = submissions.map {
-                [
-                    "id": $0.id,
-                    "name": $0.displayName,
-                    "avatar_url": $0.avatarURL
-                ] as [String: Any?]
-            }
-            let userInfo = [
-                "recipients": recipients,
-                "subject": quizTitle,
-                "contextName": courseName,
-                "contextCode": contextCode,
-                "canAddRecipients": false,
-                "onlySendIndividualMessages": true
-            ]
-            promise(.success(userInfo))
-        }
+    public func createMessageOptions() -> ComposeMessageOptions {
+        ComposeMessageOptions(
+            disabledFields: .init(contextDisabled: true, individualDisabled: true),
+            fieldsContents: .init(
+                selectedContext: .init(name: courseStore.first?.name ?? "", context: context),
+                // In an anonymous quiz they have no names, and the page of the message would show who they are.
+                selectedRecipients: submissions.value.filter { $0.name != nil }.map { Recipient(id: $0.id, name: $0.displayName, avatarURL: $0.avatarURL) },
+                subjectText: quizTitle.value,
+                individualSend: true
+            )
+        )
     }
 
     public func setFilter(_ newFilter: QuizSubmissionListFilter) -> Future<Void, Never> {
