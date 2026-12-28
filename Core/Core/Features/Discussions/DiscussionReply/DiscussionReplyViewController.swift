@@ -145,6 +145,7 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
             : String(localized: "Reply", bundle: .core)
 
         addCancelButton(side: .left)
+        navigationItem.leftBarButtonItem?.action = #selector(cancel)
         attachButton.accessibilityIdentifier = "DiscussionEditReply.attachmentButton"
         sendButton.accessibilityIdentifier = "DiscussionEditReply.sendButton"
         sendButton.isEnabled = false
@@ -294,6 +295,26 @@ public class DiscussionReplyViewController: ScreenViewTrackableViewController, E
 
     public func rce(_ editor: RichContentEditorViewController, didError error: Error) {
         showError(error)
+    }
+
+    @objc func cancel() {
+        let close = { [weak self] in
+            guard let self else { return }
+            env.router.dismiss(self)
+        }
+        let ask = { [weak self] in
+            guard let self else { return }
+            CloseQuestion.ask(on: self, router: env.router, close: close)
+        }
+        // The answer is on its way already.
+        guard sendButton.customView == nil else { return close() }
+        guard attachmentURL == nil else { return ask() }
+        guard editEntryID != nil else { return rceCanSubmit ? ask() : close() }
+        // The old text has not come yet, so the person cannot have changed it.
+        guard let editHTML else { return close() }
+        editor.getHTML { html in
+            if html == editHTML { close() } else { ask() }
+        }
     }
 
     @objc func sendReply() {

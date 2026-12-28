@@ -99,7 +99,8 @@ public enum DiscussionsAssembly {
     ) -> UIViewController {
         let webPageModel = DiscussionEditWebViewModel(
             discussionId: topicID,
-            isAnnouncement: isAnnouncement
+            isAnnouncement: isAnnouncement,
+            router: environment.router
         )
         return makeEmbeddedWebPage(
             context: context,

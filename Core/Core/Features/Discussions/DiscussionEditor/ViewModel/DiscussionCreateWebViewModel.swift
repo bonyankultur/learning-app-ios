@@ -49,7 +49,7 @@ public struct DiscussionCreateWebViewModel: EmbeddedWebPageViewModel {
         let isBackgroundContextColor = if #available(iOS 26, *) { false } else { true }
 
         return .cancel(isBackgroundContextColor: isBackgroundContextColor) { [router] in
-            router.dismiss(host)
+            CloseQuestion.askIfWritten(in: host, router: router) { router.dismiss(host) }
         }
     }
 
@@ -113,8 +113,9 @@ public struct DiscussionCreateWebViewModel: EmbeddedWebPageViewModel {
     }
 }
 
-private extension URL {
+extension URL {
 
+    /// Nil for the forms of a new or changed discussion.
     var discussionTopicId: String? {
         guard
             pathComponents.count > 2,

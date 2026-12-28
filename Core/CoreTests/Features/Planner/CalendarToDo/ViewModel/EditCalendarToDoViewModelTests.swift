@@ -119,6 +119,31 @@ final class EditCalendarToDoViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.calendarName, nil)
     }
 
+    // MARK: - Cancel
+
+    func test_cancelButton_shouldAskOnlyIfSomethingIsChanged() throws {
+        let testee = makeAddViewModel()
+        let page = UIViewController()
+        let controller = WeakViewController(page)
+
+        // WHEN nothing is changed
+        testee.cancelButtonDidTap(controller)
+        // THEN
+        XCTAssertEqual(router.presented, nil)
+        XCTAssertEqual(completionCallsCount, 1)
+        XCTAssertEqual(completionValue, .didCancel)
+
+        // WHEN there is a title
+        testee.title = "some title"
+        testee.cancelButtonDidTap(controller)
+        // THEN
+        let question = try XCTUnwrap(router.presented as? UIAlertController)
+        XCTAssertEqual(completionCallsCount, 1)
+        let close = try XCTUnwrap(question.actions.last as? AlertAction)
+        close.handler?(close)
+        XCTAssertEqual(completionCallsCount, 2)
+    }
+
     // MARK: - Save button enabling
 
     func testAddModeIsSaveButtonEnabled() {

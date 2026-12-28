@@ -67,7 +67,7 @@ enum DiscussionPageStub {
         let viewModel = EmbeddedWebPageContainerViewModel(
             context: .group("42"),
             webPageModel: isForm
-                ? DiscussionEditWebViewModel(discussionId: "7", isAnnouncement: false)
+                ? DiscussionEditWebViewModel(discussionId: "7", isAnnouncement: false, router: env.router)
                 : DiscussionDetailsWebViewModel(discussionId: "7", isAnnouncement: false),
             env: env
         )

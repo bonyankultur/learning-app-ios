@@ -92,6 +92,34 @@ class DiscussionReplyViewControllerTests: CoreTestCase {
         XCTAssertEqual(controller.editEntry?.first?.message, "some old text")
     }
 
+    func test_cancel_shouldAskOnlyIfSomethingIsWritten() {
+        controller.view.layoutIfNeeded()
+        let cancel = controller.navigationItem.leftBarButtonItem!
+
+        // WHEN there is a text
+        controller.rce(controller.editor, canSubmit: true)
+        _ = cancel.target?.perform(cancel.action)
+        // THEN
+        XCTAssertEqual((router.presented as? UIAlertController)?.title, "Close without saving?")
+        XCTAssertEqual(router.dismissed, nil)
+
+        // WHEN it is empty again
+        controller.rce(controller.editor, canSubmit: false)
+        _ = cancel.target?.perform(cancel.action)
+        // THEN
+        XCTAssertEqual(router.dismissed, controller)
+    }
+
+    func test_cancel_whenThereIsOnlyAFile_shouldAsk() {
+        controller.view.layoutIfNeeded()
+        controller.filePicker(didPick: workingDirectory.appendingPathComponent("some_file.txt"))
+
+        controller.cancel()
+
+        XCTAssertEqual((router.presented as? UIAlertController)?.title, "Close without saving?")
+        XCTAssertEqual(router.dismissed, nil)
+    }
+
     func testLayout() {
         let nav = UINavigationController(rootViewController: controller)
         controller.view.layoutIfNeeded()

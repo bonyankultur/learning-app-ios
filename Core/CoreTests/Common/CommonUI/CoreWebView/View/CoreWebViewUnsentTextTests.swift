@@ -87,6 +87,22 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
         XCTAssertEqual(answer(after: "document.body.innerHTML = '\(file)'"), false)
     }
 
+    func test_unsentText_inAFieldWithOneLine_shouldBeTrueOnlyAfterAChange() {
+        testee = CoreWebView(features: [.rememberFields])
+        window.rootViewController?.view.addSubview(testee)
+        testee.loadHTMLString("<body></body>", baseURL: nil)
+        waitUntil(30, shouldFail: true) { !testee.isLoading }
+        let open = """
+            document.body.innerHTML = '<input id="title" value="old title">'
+            const title = document.getElementById('title')
+            title.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+        """
+
+        XCTAssertEqual(answer(after: open), false)
+        XCTAssertEqual(answer(after: open + "; title.value = 'new title'"), true)
+        XCTAssertEqual(answer(after: open + "; title.value = 'new title'; title.value = 'old title'"), false)
+    }
+
     func test_unsentText_whenThePageDoesNotAnswer_shouldGiveNilOnce() {
         var answers: [Bool?] = []
 

@@ -143,7 +143,7 @@ struct EditCalendarEventScreen: View, ScreenViewTrackable {
         }
         .navBarItems(
             leading: AUI.NavigationBarButton.cancel {
-                viewModel.didTapCancel.send()
+                viewModel.cancelButtonDidTap(viewController)
             },
             trailing: AUI.NavigationBarButton(
                 isEnabled: viewModel.isSaveButtonEnabled,
