@@ -152,14 +152,15 @@ public final class ConfirmationViewModel<Option: Hashable> {
 
     // Don't use this function outside of this class. Internal access level is required because of tests.
     internal func notifyCompletion(option: Option?) {
+        // The action can fail at once and ask again. That new question belongs to the next press, so it must not go with these.
+        let subscribers = subscribers
+        self.subscribers.removeAll()
         for subscriber in subscribers {
             if let option {
                 subscriber.send(option)
             }
             subscriber.send(completion: .finished)
         }
-
-        subscribers.removeAll()
     }
 }
 
