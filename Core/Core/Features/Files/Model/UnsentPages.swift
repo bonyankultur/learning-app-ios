@@ -220,10 +220,12 @@ public enum UnsentPages {
     /// In a module, the page before this one stays loaded beside it. The person has given up its text already, so nobody asks for it again.
     private static func pagesInside(_ page: UIViewController) -> [UIViewController] {
         if let pages = page as? PagesViewController { return [pages.currentPage] }
-        // In a narrow window, a class shows only its left column. The system keeps the right one, and it closes with the class.
-        if let split = page as? UISplitViewController, split.style != .unspecified,
-           let right = split.viewController(for: .secondary), !split.children.contains(right) {
-            return split.children + [right]
+        if let split = page as? UISplitViewController {
+            // The columns are children only after the view has loaded.
+            var pages = split.viewControllers + split.children
+            // In a narrow window, a class shows only its left column. The system keeps the right one, and it closes with the class.
+            if split.style != .unspecified, let right = split.viewController(for: .secondary) { pages.append(right) }
+            return pages.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         }
         return page.children
     }
