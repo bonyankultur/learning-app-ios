@@ -36,7 +36,7 @@ public class K5ScheduleViewModel: ObservableObject {
 
     #endif
 
-    public init(currentDate: Date = Date(), calendar: Calendar = Calendar.current) {
+    public init(currentDate: Date = Date(), calendar: Calendar = Cal.currentCalendar) {
         let currentWeekStartDate = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: currentDate))!
         let currentWeekEndDate = calendar.date(byAdding: .weekOfYear, value: 1, to: currentWeekStartDate)!
         var weekModels: [K5ScheduleWeekViewModel] = []

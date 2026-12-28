@@ -93,9 +93,10 @@ struct AttendanceCalendar: UIViewRepresentable {
             if let day = day(of: components) { parent.choose(day) }
         }
 
+        /// As it stands on the page. A moment of that day could be on the day before, if the phone has come to another time zone meanwhile.
         private func day(of components: DateComponents?) -> AttendanceDay? {
-            guard let components, let date = components.date ?? Calendar(identifier: .gregorian).date(from: components) else { return nil }
-            return AttendanceDay(date, in: .current)
+            guard let year = components?.year, let month = components?.month, let day = components?.day else { return nil }
+            return AttendanceDay(year: year, month: month, day: day)
         }
     }
 }
