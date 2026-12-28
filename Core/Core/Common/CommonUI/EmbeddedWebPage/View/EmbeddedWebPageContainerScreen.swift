@@ -26,7 +26,8 @@ public struct EmbeddedWebPageContainerScreen: View {
         .disableZoom,
         .darkModeForWebDiscussions,
         .forceDisableHorizontalScroll,
-        .hidePeerReviewLinkInWebDiscussions
+        .hidePeerReviewLinkInWebDiscussions,
+        .rememberFields
     ]
 
     var isForReading: Bool { viewModel.isForReading }
@@ -38,10 +39,11 @@ public struct EmbeddedWebPageContainerScreen: View {
         self.viewModel = viewModel
 
         if !viewModel.isForReading {
-            // A new load would empty the form.
-            features.append(.rememberFields)
-        } else if isPullToRefreshEnabled {
-            features.append(.pullToRefresh)
+            // No pull to refresh: a new load would empty the form.
+            features.append(.hideCancelInForm)
+        } else {
+            features.append(.askBeforeCancelInForm)
+            if isPullToRefreshEnabled { features.append(.pullToRefresh) }
         }
     }
 

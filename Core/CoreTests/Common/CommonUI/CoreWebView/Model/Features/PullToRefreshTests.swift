@@ -56,6 +56,16 @@ class PullToRefreshTests: XCTestCase {
         }
     }
 
+    func test_refresh_whenAFormStandsInThePage_shouldNotLoadAgain() throws {
+        let webView = MockCoreWebView(features: [.pullToRefresh])
+        webView.answer = false
+        webView.page = URL(string: "https://school.test/courses/1/discussion_topics/7/edit")
+
+        try XCTUnwrap(refreshControl(for: webView)).sendActions(for: .valueChanged)
+
+        XCTAssertEqual(webView.reloadCalled, false)
+    }
+
     func refreshControl(for webView: CoreWebView) -> UIRefreshControl? {
         for case let refresh as UIRefreshControl in webView.scrollView.subviews {
             return refresh
@@ -68,6 +78,8 @@ class PullToRefreshTests: XCTestCase {
 class MockCoreWebView: CoreWebView {
     private(set) var reloadCalled = false
     var answer: Bool?
+    var page: URL?
+    override var url: URL? { page }
 
     override func askForUnsentText(timeout: TimeInterval, completion: @escaping (Bool?) -> Void) { completion(answer) }
 

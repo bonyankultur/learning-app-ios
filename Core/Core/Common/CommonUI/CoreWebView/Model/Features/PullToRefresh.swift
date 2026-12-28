@@ -54,6 +54,8 @@ private class PullToRefresh: CoreWebViewFeature {
 
     @objc private func refreshWebView(_ sender: UIRefreshControl) {
         guard pullToRefreshNavigation == nil, let webView else { return }
+        // A new load would empty the form, also the parts that `askForUnsentText` does not know.
+        if webView.url?.isDiscussionForm == true { return refreshControl.endRefreshing() }
         // An answer can stand in the page of a discussion, and a new load would throw it away. No answer in time can mean that too.
         webView.askForUnsentText(timeout: 2) { [weak self, weak webView] hasText in
             guard let self, pullToRefreshNavigation == nil else { return }

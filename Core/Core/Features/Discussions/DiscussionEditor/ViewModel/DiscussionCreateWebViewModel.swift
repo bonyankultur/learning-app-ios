@@ -115,6 +115,8 @@ public struct DiscussionCreateWebViewModel: EmbeddedWebPageViewModel {
 
 extension URL {
 
+    var isDiscussionForm: Bool { pathComponents.contains("discussion_topics") && ["new", "edit"].contains(lastPathComponent) }
+
     /// Nil for the forms of a new or changed discussion.
     var discussionTopicId: String? {
         guard

@@ -102,6 +102,7 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
 
     func test_unsentText_inAForm_whenAFileComesOrGoes_shouldBeTrue() {
         let file = "<i data-testid=\"removable-item\">some file</i>"
+        let attach = "<button data-testid=\"attach-btn\">some title</button>"
         let touch = "document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))"
 
         // WHEN there is an old file, and the person only looks
@@ -112,7 +113,61 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
 
         // WHEN the person attaches the first one
         loadForm()
-        XCTAssertEqual(answer(after: "\(touch); document.body.innerHTML = '\(file)'"), true)
+        let start = "document.body.innerHTML = '\(attach)'; \(touch)"
+        XCTAssertEqual(answer(after: start), false)
+        XCTAssertEqual(answer(after: start + "; document.body.innerHTML = '\(file)'"), true)
+        // WHEN it is still on its way
+        XCTAssertEqual(answer(after: start + "; document.body.innerHTML = ''"), true)
+    }
+
+    func test_unsentText_inAForm_whenCanvasGivesTheEditorAnOldText_shouldBeTrueOnlyAfterAChange() {
+        let open = """
+            const body = addFrame('<p>old text</p>', true)
+            window.editor = {
+                initialized: true, changed: false, startContent: '<p></p>',
+                getBody: () => body, getContent: () => body.innerHTML, isDirty() { return this.changed }
+            }
+            window.tinymce = { get: () => [window.editor] }
+        """
+
+        // WHEN nobody has touched it
+        loadForm()
+        XCTAssertEqual(answer(after: open), false)
+        waitForTheScript()
+        // WHEN the person only comes and goes: the editor calls that a change
+        XCTAssertEqual(answer(after: "window.editor.changed = true", isSamePage: true), false)
+        // WHEN the person makes a word bold
+        XCTAssertEqual(answer(after: "window.editor.getBody().innerHTML = '<p><b>old</b> text</p>'", isSamePage: true), true)
+
+        // WHEN the editor has not seen the writing
+        loadForm()
+        XCTAssertEqual(answer(after: open), false)
+        waitForTheScript()
+        XCTAssertEqual(answer(after: "window.editor.getBody().dispatchEvent(new InputEvent('input'))", isSamePage: true), true)
+    }
+
+    func test_unsentText_inAForm_whenTheTextIsShownAsHTML_shouldBeTrueOnlyAfterAChange() {
+        let open = "document.body.innerHTML = '<div class=\"cm-content\" contenteditable=\"true\">old text</div>'"
+
+        loadForm()
+        XCTAssertEqual(answer(after: open), false)
+        XCTAssertEqual(
+            answer(after: open + "; document.body.firstChild.dispatchEvent(new InputEvent('input', { bubbles: true }))"),
+            true
+        )
+        // WHEN the person is back in the editor, which has heard nothing of it
+        XCTAssertEqual(answer(after: ""), true)
+    }
+
+    func test_unsentText_inAFieldForASearch_shouldBeFalse() {
+        loadForm(at: "https://school.test/courses/1/discussion_topics/7")
+
+        XCTAssertEqual(answer(after: """
+            document.body.innerHTML = '<input id="search">'
+            const field = document.getElementById('search')
+            field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+            field.value = 'some search'
+        """), false)
     }
 
     func test_unsentText_whenThePageDoesNotAnswer_shouldGiveNilOnce() {
@@ -126,12 +181,19 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
 
     // MARK: - Private helpers
 
-    private func loadForm() {
+    private func loadForm(at address: String = "https://school.test/courses/1/discussion_topics/7/edit") {
         testee.removeFromSuperview()
         testee = CoreWebView(features: [.rememberFields])
         window.rootViewController?.view.addSubview(testee)
-        testee.loadHTMLString("<body></body>", baseURL: nil)
+        testee.loadHTMLString("<body></body>", baseURL: URL(string: address))
         waitUntil(30, shouldFail: true) { !testee.isLoading }
+    }
+
+    /// The script looks at the editor three times in a second.
+    private func waitForTheScript() {
+        let waited = expectation(description: "waited")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { waited.fulfill() }
+        wait(for: [waited], timeout: 10)
     }
 
     /// The form of an answer, with the marks of Canvas (DiscussionEdit.tsx, RemovableItem.tsx).
@@ -143,12 +205,14 @@ final class CoreWebViewUnsentTextTests: CoreTestCase {
         """
     }
 
-    private func answer(after script: String) -> Bool? {
+    private func answer(after script: String, isSamePage: Bool = false) -> Bool? {
         let prepared = expectation(description: "prepared")
         testee.evaluateJavaScript("""
             (() => {
-                document.body.innerHTML = ''
-                delete window.tinymce
+                if (!\(isSamePage)) {
+                    document.body.innerHTML = ''
+                    delete window.tinymce
+                }
                 const addFrame = (html, isEditor) => {
                     const frame = document.createElement('iframe')
                     document.body.append(frame)

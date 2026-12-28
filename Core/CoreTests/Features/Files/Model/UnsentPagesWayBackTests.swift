@@ -273,6 +273,20 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         XCTAssertEqual(tabs.asksBeforeSecondTap(on: navigation), false)
     }
 
+    func test_leave_afterTheNextPageOfAModule_shouldNotAskForTheOldOneAgain() {
+        let pages = PagesViewController()
+        let old = DiscussionPageStub.make(env: environment).page
+        pages.setCurrentPage(old)
+        XCTAssertEqual(UnsentPages.hasDiscussion(in: pages), true)
+
+        // WHEN the old page stays loaded beside the new one
+        pages.setCurrentPage(UIViewController(), direction: .forward)
+
+        XCTAssertEqual(old.parent, pages)
+        XCTAssertEqual(UnsentPages.hasDiscussion(in: pages), false)
+        XCTAssertEqual(UnsentPages.canHoldAnAnswer(pages), false)
+    }
+
     // MARK: - Private helpers
 
     private var beginsToSwipe: Bool {

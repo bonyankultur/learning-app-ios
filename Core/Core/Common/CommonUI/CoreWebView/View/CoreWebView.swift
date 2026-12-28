@@ -77,7 +77,7 @@ open class CoreWebView: WKWebView {
     private var fullScreenVideoSupport: FullScreenVideoSupport?
     private var contentHeight: CGFloat = .nan
 
-    private var env: AppEnvironment = .shared
+    private(set) var env: AppEnvironment = .shared
     private var subscriptions = Set<AnyCancellable>()
     private(set) var studioFeaturesInteractor: CoreWebViewStudioFeaturesInteractor?
 
@@ -510,6 +510,9 @@ open class CoreWebView: WKWebView {
     /// While a file is on its way, only that button tells it: it is off then.
     ///
     /// On the real page an old answer without a change can count too. That is the safe side.
+    ///
+    /// Canvas's form for a whole discussion or announcement works in another way, see `RememberFields`. Only an editor that nobody knows still
+    /// counts there with each text in it.
     static let hasUnsentTextScript = #"""
         (() => {
             const all = selector => [...document.querySelectorAll(selector)]
@@ -519,6 +522,11 @@ open class CoreWebView: WKWebView {
             const hasContent = element => element.textContent.replace(/[\s\u200B\uFEFF]/g, '') !== ''
                 || element.querySelector('img, video, audio, iframe, object') !== null
             const editors = [window.tinymce?.get?.() ?? []].flat()
+            const isKnown = element => editors.some(editor => editor.getBody() === element)
+            const hasChangedForm = window.hasChangedForm?.()
+            if (hasChangedForm !== undefined) {
+                return hasChangedForm || framed.some(element => hasContent(element) && !isKnown(element))
+            }
             const isAsOpened = element => {
                 const editor = editors.find(editor => editor.getBody() === element)
                 return editor !== undefined && editor.startContent === editor.getContent({ format: 'raw' })
@@ -527,7 +535,6 @@ open class CoreWebView: WKWebView {
             const form = '[data-testid="DiscussionEdit-container"]'
             return [...framed, ...all('[contenteditable="true"]')].some(element => hasContent(element) && !isAsOpened(element))
                 || all('textarea').some(field => isVisible(field) && field.value.trim() !== '')
-                || window.hasChangedForm?.() === true
                 || all(`${form} [data-testid="removable-item"], ${form} [data-testid="DiscussionEdit-submit"]:disabled`).some(isVisible)
         })()
         """#
