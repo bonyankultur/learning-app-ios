@@ -29,7 +29,8 @@ CLASS = re.compile(r"^(?:@\w+(?:\([^)\n]*\))? +)*(?:(?:final|public|open|private
 TEST = re.compile(r"^\s*(?:@\w+ +)*(?:override +)?func test\w*\(\)", re.M)
 # A text can hold the signs of a comment, for example an address or "*/*". So a text is found first, and it stays.
 COMMENT = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|(//[^\n]*|/\*[\s\S]*?\*/)')
-END = re.compile(r"Test Suite '(?:All|Selected) tests' (?:passed|failed) at")
+# Two signs, because the app can break one of the lines: the end of all, and the end of the bundle just before it.
+END = re.compile(r"Test Suite '(?:(?:All|Selected) tests|\w+\.xctest)' (?:passed|failed) at")
 
 
 class Result:
@@ -123,10 +124,10 @@ def main():
         ran = {name for names_in_line in ran for name in names_in_line}
         missing = [name for name in chosen or sorted(set(names) - set(skipped)) if name not in ran]
         extra = [name for name in skipped if name in ran]
-        if first.is_complete and (missing or extra):
+        if (first.is_complete or first.is_green) and (missing or extra):
             return fail(f"The part is not right. Not run: {', '.join(missing) or 'none'}. Should run elsewhere: {', '.join(extra) or 'none'}")
     if first.is_green:
-        return 0
+        return 0 if first.is_complete else fail("Xcode calls the run green, but it did not come to its end, so it proves nothing. Start it again.")
     if only:
         return 1
     show("RED IN THE FULL RUN", first.red)

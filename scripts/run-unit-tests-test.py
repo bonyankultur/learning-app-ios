@@ -24,7 +24,8 @@ only, skipped = named("-only-testing:"), named("-skip-testing:")
 every, red = os.environ["ALL_CLASSES"].split(), os.environ.get("RED", "").split()
 ran = [name for name in every if ("CoreTests" in only or name in only) and name not in skipped]
 print(*(f"Test Suite '{{name}}' started at now" for name in ran), sep="\\n")
-print("Test Suite 'Selected tests' passed at now")
+# The app writes into the same log, and that can break a line.
+print("Test Suite 'Selected te" + "app text\\nsts' passed at now" if "BROKEN" in os.environ else "Test Suite 'Selected tests' passed at now")
 bad = [name for name in ran if name in red and "test-alone" not in " ".join(sys.argv)]
 if bad:
     print("\\nFailing tests:", *(f"\\t{{name}}.test_one()" for name in bad), sep="\\n")
@@ -133,6 +134,20 @@ class LongTextTests: CoreTestCase {
         self.write(names)
         codes = [self.main(names[1:], PART=part, PARTS="3") for part in "123"]
         self.assertEqual(codes, [1, 0, 0])
+
+    def test_a_missing_class_is_red_also_when_the_end_of_the_run_cannot_be_read(self):
+        names = [f"A{number}Tests" for number in range(6)]
+        self.write(names)
+        self.assertEqual([self.main(names[1:], PART=part, PARTS="3", BROKEN="1") for part in "123"], [1, 1, 1])
+        self.assertEqual(self.main(names[1:], PART="1", PARTS="3", BROKEN="1"), 1)
+        self.assertIn("Not run: A0Tests", self.output)
+
+    def test_no_run_is_green_without_its_end(self):
+        self.write(["OneTests"])
+        for only in ("", "OneTests"):
+            self.assertEqual(self.main(["OneTests"], ONLY=only), 0)
+            self.assertEqual(self.main(["OneTests"], ONLY=only, BROKEN="1"), 1)
+            self.assertIn("did not come to its end", self.output)
 
     def test_one_part_works_as_before(self):
         self.write(["OneTests", "TwoTests"])
