@@ -463,6 +463,25 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.attempts.map(\.sendCount), [nil])
     }
 
+    func test_openedDraft_whenOnlyAnOlderSendIsLeft_shouldSayNotSentIfTheServerDidNotHaveThatOne() throws {
+        for isKnownMissing in [true, nil] as [Bool?] {
+            sendAndCloseThePage()
+            openWaitingDraft()
+            testee.pageDidAppear(WeakViewController())
+
+            // WHEN the watcher goes back to what was known before the refused send
+            var refused = try XCTUnwrap(waitingDrafts.first)
+            refused.lastSentAt = Date().addingTimeInterval(-MessageDraft.waitingTime - 60)
+            refused.isKnownMissing = isKnownMissing
+            try store.updateAttempts(of: refused, of: currentSession)
+            drainMainQueue()
+            // THEN
+            XCTAssertEqual(testee.isWaitingForAnswer, isKnownMissing != true)
+            XCTAssertEqual(testee.isShowingErrorDialog, isKnownMissing == true)
+            store.removeUnsentWork(of: currentSession)
+        }
+    }
+
     func test_openedDraft_whenTheOtherQuestionOrListIsClosed_shouldThenSayThatItWasRefused() {
         let cases: [(open: () -> Void, close: () -> Void)] = [
             ({ self.testee.didTapSend.accept(WeakViewController()) }, { self.testee.isShowingSendAgainDialog = false }),
