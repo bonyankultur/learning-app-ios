@@ -66,8 +66,7 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
         super.viewDidLayoutSubviews()
         // Also for pages that do not tell it themselves.
         ActAsUserWindow.fixedBottomBarDidChange()
-        updateSwipes()
-        updateBackMenus()
+        updateWaysBack()
         // The window can be narrow or wide by now.
         if let page = topViewController, !(page is UINavigationController), UnsentPages.canHoldAnAnswer(page) {
             UnsentPages.updateBackButton(of: page, in: self)
@@ -87,6 +86,14 @@ open class CoreNavigationController: UINavigationController, VisibilityObserving
     // MARK: - Unsent text
 
     private var asksBeforeSheetCloses = false
+
+    /// Call it also when a page changes what is inside it. Nothing comes on top then, for example at "Next" in a module.
+    func updateWaysBack() {
+        updateSwipes()
+        updateBackMenus()
+        // In a narrow window, the pages of the left column lie below those of the right one.
+        (parent as? CoreNavigationController)?.updateBackMenus()
+    }
 
     func updateSwipes() {
         updateSwipeOverThePage()

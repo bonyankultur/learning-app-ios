@@ -211,6 +211,7 @@ public final class ModuleItemSequenceViewController: ScreenViewTrackableViewCont
         navigationItem.rightBarButtonItems = rightBarButtonItems
         navigationItem.leftBarButtonItems = leftBarButtonItems
         observations = syncNavigationBar(with: page)
+        (navigationController as? CoreNavigationController)?.updateWaysBack()
     }
 
     @IBAction private func goPrevious() {

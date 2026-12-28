@@ -175,6 +175,22 @@ final class UnsentPagesWayBackTests: CoreTestCase {
         XCTAssertEqual([first, list, link].map(hasNoMenu), [false, false, false])
     }
 
+    /// "Next" pushes nothing. The pages change inside the page of the module, and the page of a discussion tells when it appears.
+    func test_menuOfTheBackButton_whenADiscussionAppearsInsideAPage_shouldBeAway() {
+        let module = UIViewController()
+        let pages = PagesViewController()
+        module.addChild(pages)
+        navigation.setViewControllers([first, module], animated: false)
+        pages.setCurrentPage(UIViewController())
+        navigation.updateWaysBack()
+        XCTAssertEqual(first.navigationItem.backBarButtonItem is BackButtonWithoutMenu, false)
+
+        pages.setCurrentPage(page, direction: .forward)
+        UnsentPages.watchTheWayBack(of: page, env: environment)
+
+        XCTAssertEqual(first.navigationItem.backBarButtonItem is BackButtonWithoutMenu, true)
+    }
+
     func test_backButtonWithoutMenu_shouldNotTakeTheMenuOfTheSystem() {
         let testee = BackButtonWithoutMenu.make()
 
