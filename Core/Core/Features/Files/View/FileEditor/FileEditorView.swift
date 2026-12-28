@@ -60,6 +60,8 @@ public struct FileEditorView: View {
     @State var usageRightsRequired = false
     @State var isSaving = false
     @State private var alertItem: AlertItem?
+    /// As they came from the server. Nil until then.
+    @State private var savedValues: [AnyHashable]?
 
     public init(context: Context? = nil, fileID: String) {
         self.context = context
@@ -82,7 +84,7 @@ public struct FileEditorView: View {
         form
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarItems(
-                leading: Button(action: dismiss, label: {
+                leading: Button(action: cancel, label: {
                     Text("Cancel", bundle: .core)
                 })
                     .identifier("screen.dismiss"),
@@ -94,6 +96,7 @@ public struct FileEditorView: View {
             )
             .navigationTitle(isFile ? String(localized: "Edit File", bundle: .core) : String(localized: "Edit Folder", bundle: .core), style: .modal)
 
+            .onChange(of: isLoaded) { savedValues = values }
             .reportsError(isPresented: alertItem?.error != nil, error: alertItem?.error)
             .alert(item: $alertItem) {
                 switch $0 {
@@ -358,6 +361,17 @@ public struct FileEditorView: View {
             let settings: CourseSettings? = self.env.database.viewContext.fetch(scope: useCase.scope).first
             self.usageRightsRequired = settings?.usageRightsRequired == true
         } }
+    }
+
+    private var values: [AnyHashable] {
+        let dates = access == .scheduled ? [unlockAt, lockAt] : []
+        return [name, access, dates, copyright, justification, license]
+    }
+
+    private func cancel() {
+        controller.view.endEditing(true) // dismiss keyboard
+        guard let savedValues, !isSaving, values != savedValues else { return dismiss() }
+        CloseQuestion.ask(on: controller.value, router: env.router, close: dismiss)
     }
 
     func dismiss() {

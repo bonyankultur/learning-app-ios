@@ -65,6 +65,27 @@ class CourseSettingsViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.newDefaultView, .modules)
     }
 
+    func test_cancel_shouldAskOnlyIfSomethingIsChanged() {
+        api.mock(GetUserSettings(userID: "self"), value: .make())
+        api.mock(GetCourse(courseID: "1"), value: .make(name: "some name", default_view: .syllabus))
+        let page = UIViewController()
+        let testee = CourseSettingsViewModel(context: .course("1"), environment: environment)
+        testee.viewDidAppear()
+
+        // WHEN the name is another one
+        testee.newName = "new name"
+        testee.cancelTapped(router: router, viewController: WeakViewController(page))
+        // THEN
+        XCTAssertEqual((router.presented as? UIAlertController)?.title, "Close without saving?")
+        XCTAssertEqual(router.dismissed, nil)
+
+        // WHEN it is the old one again
+        testee.newName = "some name"
+        testee.cancelTapped(router: router, viewController: WeakViewController(page))
+        // THEN
+        XCTAssertEqual(router.dismissed, page)
+    }
+
     func testSave() {
         api.mock(GetUserSettings(userID: "self"), value: .make(hide_dashcard_color_overlays: true))
         api.mock(GetCourse(courseID: "1"), value: .make(default_view: .syllabus))

@@ -82,6 +82,16 @@ public class CourseSettingsViewModel: ObservableObject {
         router.show(itemPicker, from: viewController)
     }
 
+    /// The page shows the first one if Canvas gives none.
+    private var isChanged: Bool {
+        state != .loading && (newName != courseName ?? "" || newDefaultView != course.first?.defaultView ?? .wiki)
+    }
+
+    func cancelTapped(router: Router, viewController: WeakViewController) {
+        guard isChanged, state != .saving else { return router.dismiss(viewController) }
+        CloseQuestion.ask(on: viewController.value, router: router) { router.dismiss(viewController) }
+    }
+
     public func doneTapped(router: Router, viewController: WeakViewController) {
         guard newName != courseName || newDefaultView != course.first?.defaultView else {
             router.dismiss(viewController)
