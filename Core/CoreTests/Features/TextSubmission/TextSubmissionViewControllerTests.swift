@@ -105,6 +105,29 @@ class TextSubmissionViewControllerTests: CoreTestCase {
         XCTAssertNil(router.presented)
     }
 
+    func test_submit_whenTheServerHasSaidYes_shouldCloseAndSayItOnThePageBelow() {
+        let pageBelow = UIViewController()
+        window.rootViewController = pageBelow
+        pageBelow.present(navigation, animated: false)
+        waitUntil(5, shouldFail: true) { navigation.view.window != nil }
+
+        // WHEN
+        api.mock(request, error: NSError.instructureError("some error"))
+        controller.submit()
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(pageBelow.snackBarOnScreen().visibleSnack, nil)
+        XCTAssertEqual(pageBelow.presentedViewController, navigation)
+
+        // WHEN
+        api.mock(request, value: .make())
+        controller.submit()
+        waitUntil(5, shouldFail: true) { pageBelow.snackBarOnScreen().visibleSnack != nil }
+        // THEN
+        XCTAssertEqual(pageBelow.snackBarOnScreen().visibleSnack, "Your assignment is handed in.")
+        XCTAssertEqual(pageBelow.presentedViewController, nil)
+    }
+
     func test_buttons_shouldMakeOnlyTheOneThatHandsInStrong() {
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.title, "Submit")
         XCTAssertEqual(controller.navigationItem.rightBarButtonItem?.style, .done)

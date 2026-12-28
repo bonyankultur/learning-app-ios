@@ -88,6 +88,6 @@ extension UrlSubmissionViewController: UrlSubmissionViewProtocol {
     }
 
     func dismiss() {
-        dismiss(animated: true, completion: nil)
+        closeAfterHandIn()
     }
 }
