@@ -106,6 +106,22 @@ final class TalkReceivers: ObservableObject {
         return String(localized: "It cannot be confirmed that \(person.name) is a guardian of \(pupils[0].name).", bundle: .core)
     }
 
+    enum Answer {
+        case reply, replyAll
+    }
+
+    /// Which of the two the list is now, also if the person has chosen none. Nil if it is neither, for example the people of a draft.
+    var activeAnswer: Answer? {
+        switch mode {
+        case .reply: return .reply
+        case .all: return .replyAll
+        case .rule:
+            if people.isEmpty { return nil }
+            if ids == receiverIDs(of: makeChoice(.reply)) { return .reply }
+            return ids == Set(audience.map(\.id)) ? .replyAll : nil
+        }
+    }
+
     // MARK: - Private
 
     /// What decides the list, without the answer of Canvas about the guardians.
@@ -375,14 +391,18 @@ final class TalkReceivers: ObservableObject {
     /// Puts the choice and the answer of Canvas together. This is the only place that writes the list.
     private func show() {
         guard !isEnded else { return }
+        let ids = receiverIDs(of: choice)
+        people = audience.filter { ids.contains($0.id) }
+        leftOut = choice.isFamily ? audience.filter { !ids.contains($0.id) && !$0.isOnlyTeacher } : []
+        findWhoCanRead()
+    }
+
+    private func receiverIDs(of choice: Choice) -> Set<String> {
         let confirmedIDs = choice.guardiansToCheck.filter { id in
             guard case .known(let guardians) = reach?.guardians else { return false }
             return guardians.values.contains { $0.contains(id) }
         }
-        let ids = Set(choice.ids + confirmedIDs)
-        people = audience.filter { ids.contains($0.id) }
-        leftOut = choice.isFamily ? audience.filter { !ids.contains($0.id) && !$0.isOnlyTeacher } : []
-        findWhoCanRead()
+        return Set(choice.ids + confirmedIDs)
     }
 
     /// The same when the page opens, when it opens again, and after each message.

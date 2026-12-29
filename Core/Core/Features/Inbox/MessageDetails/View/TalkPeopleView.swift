@@ -40,6 +40,8 @@ struct TalkPeopleView: View {
                 section(others, title: Text("Does not get the message", bundle: .core), isIncluded: false)
                 if purpose == .toRead, receivers.everybody.count > 1 { choice }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.backgroundGrouped)
             .safeAreaInset(edge: .bottom) {
                 if purpose == .toSend { sendButton(line) }
             }
@@ -60,6 +62,8 @@ struct TalkPeopleView: View {
         }
         // At half height the last name would lie behind the button, or "Reply All" below the edge.
         .presentationDetents(needsFullHeight(others: others.count) ? [.large] : [.medium, .large])
+        // At half height iOS lets the page shine through, and then the names are hard to read.
+        .presentationBackground(Color.backgroundGrouped)
         .onChange(of: line, initial: true) { _, line in
             receivers.didShow(line)
             receivers.didOpenNames(line, in: listID)
@@ -97,6 +101,7 @@ struct TalkPeopleView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                .listRowBackground(Color.backgroundGroupedCell)
             } header: {
                 title
                     .font(.regular14)
@@ -108,25 +113,35 @@ struct TalkPeopleView: View {
 
     private var choice: some View {
         Section {
-            choiceButton(Text("Reply", bundle: .core), action: receivers.chooseReply)
+            choiceButton(Text("Reply", bundle: .core), isActive: receivers.activeAnswer == .reply, action: receivers.chooseReply)
                 .accessibilityIdentifier("TalkPeople.reply")
             if canReplyAll {
-                choiceButton(Text("Reply All", bundle: .core), action: receivers.chooseReplyAll)
+                choiceButton(Text("Reply All", bundle: .core), isActive: receivers.activeAnswer == .replyAll, action: receivers.chooseReplyAll)
                     .accessibilityIdentifier("TalkPeople.replyAll")
             }
         }
+        .listRowBackground(Color.backgroundGroupedCell)
     }
 
-    private func choiceButton(_ title: Text, action: @escaping () -> Void) -> some View {
+    private func choiceButton(_ title: Text, isActive: Bool, action: @escaping () -> Void) -> some View {
         Button {
             action()
             field.openedNames = nil
         } label: {
-            title
-                .font(.regular16)
-                // A sheet does not get the accent colour of the page.
-                .foregroundStyle(Color(Brand.shared.linkColor))
+            HStack {
+                title
+                    .font(.regular16)
+                Spacer()
+                if isActive {
+                    Image(systemName: "checkmark")
+                        .font(.semibold16)
+                        .accessibilityHidden(true)
+                }
+            }
+            // A sheet does not get the accent colour of the page.
+            .foregroundStyle(Color(Brand.shared.linkColor))
         }
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     private func sendButton(_ line: TalkLine) -> some View {

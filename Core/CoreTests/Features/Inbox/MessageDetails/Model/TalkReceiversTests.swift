@@ -355,6 +355,29 @@ final class TalkReceiversTests: CoreTestCase {
         XCTAssertEqual(testee.isStrong, true)
     }
 
+    func test_activeAnswer_shouldBeWhatTheListIs() {
+        interactor.guardians = ["20": ["30"], "21": ["31"]]
+        XCTAssertEqual(testee.activeAnswer, nil)
+        show(twoFamilies, [(by: "30", to: ["7", "10", "20", "21", "31"])])
+        XCTAssertEqual(testee.activeAnswer, .reply)
+
+        // WHEN the person chooses
+        testee.chooseReplyAll()
+        XCTAssertEqual(testee.activeAnswer, .replyAll)
+        testee.chooseReply()
+        XCTAssertEqual(testee.activeAnswer, .reply)
+
+        // WHEN a draft has other people
+        testee.openDraft(receiverIDs: ["20"])
+        XCTAssertEqual(testee.activeAnswer, nil)
+
+        // WHEN nobody else has written, and the own message went to all
+        testee = makeReceivers()
+        show(twoFamilies, [(by: "7", to: ["10", "20", "21", "30", "31"])])
+        // THEN both are the same people
+        XCTAssertEqual(testee.activeAnswer, .reply)
+    }
+
     // MARK: - Drafts
 
     func test_case9_and10_aDraft_shouldKeepItsPeopleAsFarAsTheyAreThere() {
