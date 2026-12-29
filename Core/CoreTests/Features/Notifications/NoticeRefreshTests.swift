@@ -89,6 +89,79 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(refreshCount, 0)
     }
 
+    func test_showNews_whenSomethingHasOnlyGone_shouldBeFalse() {
+        news = ["other news", "some news"]
+
+        XCTAssertEqual(showNews(newsAfterRefresh: ["some news"]), false)
+    }
+
+    // MARK: - Many notices
+
+    func test_showNews_whenManyComeTogether_shouldLoadOnceMoreForAll() {
+        var completions: [() -> Void] = []
+        var answers: [Bool] = []
+        let testee = NoticeRefresh(
+            scrollView: { [weak self] in self?.scrollView },
+            news: { [weak self] in self?.news ?? [] },
+            refresh: { completions.append($0) }
+        )
+
+        // WHEN 20 come during the first load
+        (1...20).forEach { _ in testee.showNews(settleTime: 0) { answers.append($0) } }
+        // THEN
+        XCTAssertEqual(completions.count, 1)
+
+        // WHEN the first load brings only the first message
+        news = testData.new
+        completions[0]()
+        // THEN
+        XCTAssertEqual(completions.count, 2)
+
+        // WHEN the second one brings the others
+        news = ["newest news"] + testData.new
+        completions[1]()
+        waitUntil(5) { answers.count == 20 }
+        // THEN
+        XCTAssertEqual(answers, Array(repeating: true, count: 20))
+        XCTAssertEqual(completions.count, 2)
+    }
+
+    func test_showNews_whenThePersonGoesAwayDuringALoad_shouldNotLoadAgainBeforeTheyAreBack() {
+        var completions: [() -> Void] = []
+        let testee = NoticeRefresh(
+            scrollView: { [weak self] in self?.scrollView },
+            news: { [weak self] in self?.news ?? [] },
+            refresh: { completions.append($0) }
+        )
+        testee.showNews { _ in }
+        testee.showNews { _ in }
+
+        // WHEN
+        scrollView.contentOffset.y = 500
+        completions[0]()
+        // THEN
+        XCTAssertEqual(completions.count, 1)
+
+        // WHEN
+        scrollView.contentOffset.y = 0
+        testee.personDidArrive()
+        // THEN
+        XCTAssertEqual(completions.count, 2)
+    }
+
+    func test_showNews_whenALoadNeverEnds_shouldLoadAgainAfterSomeTime() {
+        Clock.mockNow(Date())
+        defer { Clock.reset() }
+        let testee = makeRefresh(newsAfterRefresh: nil)
+        testee.showNews { _ in }
+        testee.showNews { _ in }
+        XCTAssertEqual(refreshCount, 1)
+
+        Clock.mockNow(Clock.now.addingTimeInterval(11))
+        testee.showNews { _ in }
+        XCTAssertEqual(refreshCount, 2)
+    }
+
     // MARK: - News at the end of the page
 
     func test_showNews_whenTheNewsStandsAtTheEnd_shouldBeTrueOnlyThere() {

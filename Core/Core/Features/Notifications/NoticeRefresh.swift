@@ -78,6 +78,11 @@ public final class NoticeRefresh {
     private var lastLoad = Clock.now
     /// Without a notice, for example if the person has turned them off, nothing tells the page that a message has come.
     private static let longestTrust: TimeInterval = 30
+    private var runningLoad: (id: Foundation.UUID, startedAt: Date)?
+    /// They came while a load was running. Its answer can be older than their news, so one more load follows for all of them.
+    private var waitingForNextLoad: [() -> Void] = []
+    /// A page can go away without an answer. Then the next load must not wait for ever.
+    private static let longestLoad: TimeInterval = 10
 
     /// - parameters:
     ///   - newsPlace: Only a person who is there gets the news onto the page.
@@ -105,12 +110,34 @@ public final class NoticeRefresh {
     }
 
     private func load(completion: @escaping () -> Void) {
+        if let runningLoad, Clock.now.timeIntervalSince(runningLoad.startedAt) < Self.longestLoad {
+            waitingForNextLoad.append(completion)
+            return
+        }
+        let id = Foundation.UUID()
+        runningLoad = (id, Clock.now)
         hasMissedNews = false
         lastLoad = Clock.now
         refresh { [weak self] in
             if let self, hasFailed() { hasMissedNews = true }
             completion()
+            self?.loadDidEnd(id)
         }
+    }
+
+    private func loadDidEnd(_ id: Foundation.UUID) {
+        // A late answer of a load that nobody waits for any more.
+        guard runningLoad?.id == id else { return }
+        runningLoad = nil
+        guard !waitingForNextLoad.isEmpty else { return }
+        let waiting = waitingForNextLoad
+        waitingForNextLoad = []
+        let tellAll = { waiting.forEach { $0() } }
+        guard isNewsInView else {
+            hasMissedNews = true
+            return tellAll()
+        }
+        load(completion: tellAll)
     }
 
     /// - parameters:
@@ -131,10 +158,20 @@ public final class NoticeRefresh {
         }
         load {
             DispatchQueue.main.asyncAfter(deadline: .now() + settleTime) {
-                finish(self.isNewsInView && self.news() != before)
+                finish(self.isNewsInView && Self.hasMore(self.news(), than: before))
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false) }
+    }
+
+    /// Something that has gone from the page is no news.
+    private static func hasMore(_ news: [String?], than before: [String?]) -> Bool {
+        var known = before
+        return news.contains { one in
+            guard let index = known.firstIndex(of: one) else { return true }
+            known.remove(at: index)
+            return false
+        }
     }
 
     /// For a page on which the person waits for an answer. What came while the app was away has shown its notice already.
