@@ -29,6 +29,7 @@ public struct RecipientPillView: View {
     private let didTap: (() -> Void)?
     private let removeDidTap: ((Recipient) -> Void)?
     private let isRemovalDimmed: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// - parameters:
     ///   - text: Nil for the name of the receiver.
@@ -114,10 +115,13 @@ public struct RecipientPillView: View {
         }
         .padding(5)
         .overlay(
-            RoundedRectangle(cornerRadius: detail == nil ? 100 : 20)
+            RoundedRectangle(cornerRadius: hasSeveralLines ? 20 : 100)
                 .stroke(Color.textDark, lineWidth: 0.5)
         )
     }
+
+    /// In a very large text, one line would cut the end, and that says how many guardians get the message too.
+    private var hasSeveralLines: Bool { detail != nil || dynamicTypeSize.isAccessibilitySize }
 
     @ViewBuilder
     private var texts: some View {
@@ -138,7 +142,9 @@ public struct RecipientPillView: View {
                 .font(.regular14)
                 .foregroundColor(.textDark)
                 .truncationMode(.tail)
-                .lineLimit(1)
+                .lineLimit(hasSeveralLines ? nil : 1)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
