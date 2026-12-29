@@ -227,7 +227,6 @@ public final class Liveline {
         case .ready:
             guard !isReady else { return }
             isReady = true
-            rules.didBecomeReady()
             after(Self.timeToLast) { $0.rules.didLast() }
             after(Self.timeBetweenPings) { $0.sendPing() }
             askForCount()

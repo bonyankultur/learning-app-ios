@@ -216,6 +216,36 @@ final class LivelineTests: CoreTestCase {
         XCTAssertEqual(transport.lines.count, 2)
     }
 
+    func test_keyRefused_whenItHappensAfterEachReady_shouldNotGoOnWithoutAnEnd() {
+        api.mock(GetConversationsUnreadCountRequest()) { _ in
+            (.init(unread_count: 7), HTTPURLResponse(url: .make(), statusCode: 200, httpVersion: nil, headerFields: nil), nil)
+        }
+        makeReadyLine()
+
+        // WHEN the line does not last
+        transport.lines.last?.didEnd(.code(4401))
+        waitUntil(5, shouldFail: true) { transport.lines.count == 2 }
+        transport.lines.last?.didHear(Self.ready)
+        transport.lines.last?.didEnd(.code(4401))
+        drainMainQueue()
+        scheduler.advance(by: .seconds(3600))
+        // THEN
+        XCTAssertEqual(transport.lines.count, 2)
+
+        // WHEN it lasts, the key can end each hour
+        goToBackground()
+        makeReadyLine()
+        XCTAssertEqual(transport.lines.count, 3)
+        for count in 4...6 {
+            scheduler.advance(by: .seconds(31))
+            transport.lines.last?.didEnd(.code(4401))
+            waitUntil(5, shouldFail: true) { transport.lines.count == count }
+            transport.lines.last?.didHear(Self.ready)
+        }
+        // THEN
+        XCTAssertEqual(testee.isReady, true)
+    }
+
     func test_keyRefused_whenCanvasDoesNotAnswer_shouldTryAgain() {
         makeReadyLine()
         api.mock(GetConversationsUnreadCountRequest(), error: URLError(.notConnectedToInternet))
