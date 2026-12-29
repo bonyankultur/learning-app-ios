@@ -90,6 +90,7 @@ class SubmissionCommentsViewController: UIViewController, ErrorViewController {
         noticeRefresh = NoticeRefresh(
             scrollView: { [weak self] in self?.tableView },
             news: { [weak self] in self?.presenter?.comments.map { $0.id } ?? [] },
+            hasOneNoticeForEach: true,
             refresh: { [weak self] completion in
                 self?.presenter?.commentsStore.refresh(force: true) { _ in completion() }
             }
