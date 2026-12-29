@@ -76,6 +76,9 @@ struct TalkEnd {
     /// never says where the person wants to be.
     private var isSettling = false
     private var isTouched = false
+    private var isAway = false
+    /// How many times the person has come back to the newest message.
+    private(set) var arrivals = 0
     /// The page waits after each one, and then asks `didSettle(at:)`.
     private(set) var roomChanges = 0
     /// The answer to the last step. An older one must not move the page any more.
@@ -86,6 +89,13 @@ struct TalkEnd {
         isWanted = true
         readPart = nil
         latest = .none
+        arrive()
+    }
+
+    private mutating func arrive() {
+        guard isAway else { return }
+        isAway = false
+        arrivals += 1
     }
 
     /// A finger is on the page, so an earlier turn has nothing more to say.
@@ -115,6 +125,7 @@ struct TalkEnd {
         isWanted = isAtEnd
         readPart = isAtEnd ? nil : part
         latest = .none
+        if isAtEnd { arrive() } else { isAway = true }
     }
 
     /// What the page must do now.
@@ -128,6 +139,12 @@ struct TalkEnd {
             if isSettling { return isWanted && !new.isAtEnd ? rest(in: new, isTurn: false) : .none }
             // VoiceOver or a tap on the clock can have moved the page.
             isWanted = new.isAtEnd && readPart == nil
+            if !isWanted {
+                isAway = true
+            } else if !isTouched {
+                // Under a finger the page must not get new rows. `didScroll` comes when it stands still.
+                arrive()
+            }
             return .none
         }
         roomChanges += 1
