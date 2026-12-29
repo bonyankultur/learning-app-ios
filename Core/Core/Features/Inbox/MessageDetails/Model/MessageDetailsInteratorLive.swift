@@ -41,8 +41,13 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
         self.conversationID = conversationID
         self.conversationStore = env.subscribe(GetConversation(id: conversationID))
 
+        // The store says "loading" until the server answers, and that can last a minute. The saved messages stand there in the meantime. A
+        // conversation that only the list has saved has none, and then the page still waits.
         conversationStore
             .statePublisher
+            .combineLatest(conversationStore.allObjects)
+            .map { state, saved in state == .loading && saved.first?.messages.isEmpty == false ? .data : state }
+            .removeDuplicates()
             .subscribe(state)
             .store(in: &subscriptions)
 
@@ -74,7 +79,7 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
             .subscribe(starred)
             .store(in: &subscriptions)
 
-        // The saved messages stand there at once. But they count as new for two hours, and somebody can have written since.
+        // The saved messages count as new for two hours, but somebody can have written since.
         conversationStore.refresh(force: true)
     }
 

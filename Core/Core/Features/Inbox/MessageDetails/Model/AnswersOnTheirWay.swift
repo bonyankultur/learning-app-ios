@@ -74,19 +74,28 @@ final class AnswersOnTheirWay {
         let new = current
         guard refreshing == nil, new != rows.value else { return }
 
-        // The draft has gone, for example because the server has the message. The row waits for the real one, or the answer would be nowhere
-        // for a moment.
+        let missing = missingIDs(in: new)
+        if missing.isEmpty { rows.send(new) } else { load(for: missing) }
+    }
+
+    /// The draft has gone, for example because the server has the message. The row waits for the real one, or the answer would be nowhere for
+    /// a moment.
+    private func missingIDs(in new: [AnswerOnItsWay]) -> Set<String> {
         let arrivedIDs = AnswerOnItsWay.arrived(rows.value, in: messages, myID: session.userID)
-        let isRealOneMissing = rows.value.contains { row in
-            !new.contains { $0.id == row.id } && !arrivedIDs.contains(row.id)
-        }
-        guard isRealOneMissing else { return rows.send(new) }
+        return Set(rows.value.map(\.id)).subtracting(new.map(\.id)).subtracting(arrivedIDs)
+    }
+
+    private func load(for missing: Set<String>) {
         refreshing = refresh()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self else { return }
                 refreshing = nil
-                rows.send(current)
+                let new = current
+                // One more answer can have arrived while this was on its way, and it is not in it. The person would write it again.
+                let later = missingIDs(in: new).subtracting(missing)
+                rows.send(rows.value.filter { later.contains($0.id) } + new)
+                if !later.isEmpty { load(for: later) }
             }
     }
 }

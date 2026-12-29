@@ -131,6 +131,41 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         XCTAssertEqual(refreshes.count, 1)
     }
 
+    func test_rows_whenAnotherAnswerArrivesDuringTheLoad_shouldLoadOnceMore() throws {
+        try save("1", secondsAgo: 90)
+        try save("2", secondsAgo: 60)
+        open()
+        store.remove("1", of: currentSession)
+        waitUntil(5) { refreshes.count == 1 }
+
+        // WHEN the second one arrives before the answer that has only the first
+        store.remove("2", of: currentSession)
+        drainMainQueue()
+        XCTAssertEqual(refreshes.count, 1)
+        messages.send([makeMessage(secondsAgo: 89)])
+        refreshes.first?.send()
+        waitUntil(5) { refreshes.count == 2 }
+        // THEN it still has its row
+        XCTAssertEqual(testee.rows.value.map(\.id), ["2"])
+
+        messages.send([makeMessage(secondsAgo: 89), makeMessage(secondsAgo: 59)])
+        refreshes.last?.send()
+        waitUntil(5) { testee.rows.value.isEmpty }
+        XCTAssertEqual(refreshes.count, 2)
+    }
+
+    func test_rows_whenTheMessageIsNotThereAfterTheLoad_shouldNotLoadForEver() throws {
+        try save("1")
+        open()
+        store.remove("1", of: currentSession)
+        waitUntil(5) { refreshes.count == 1 }
+
+        refreshes.first?.send()
+        waitUntil(5) { testee.rows.value.isEmpty }
+
+        XCTAssertEqual(refreshes.count, 1)
+    }
+
     func test_rows_whenTheConversationHasTheMessageFirst_shouldNotShowItTwoTimes() throws {
         try save("1")
         open()
