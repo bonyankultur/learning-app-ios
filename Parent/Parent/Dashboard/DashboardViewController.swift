@@ -72,7 +72,6 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
         embed(tabsController, in: tabsContainer)
 
         TabBarBadgeCounts.unreadMessages
-            .dropFirst()
             .sink { [weak self] in self?.badgeCount = $0 }
             .store(in: &subscriptions)
 
