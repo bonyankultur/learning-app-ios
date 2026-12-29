@@ -430,7 +430,8 @@ final class TalkReceivers: ObservableObject {
         let ids = receiverIDs(of: choice)
         people = audience.filter { ids.contains($0.id) }
         let knownIDs = Set(audience.map(\.id) + [myID])
-        outsiders = conversation == nil ? [] : chosen.filter { !knownIDs.isSuperset(of: $0.ids) }
+        // Without anybody in it, the conversation is not loaded yet, and nobody can be called an outsider.
+        outsiders = audience.isEmpty ? [] : chosen.filter { !knownIDs.isSuperset(of: $0.ids) }
         leftOut = choice.isFamily ? audience.filter { !ids.contains($0.id) && !$0.isOnlyTeacher } : []
         findWhoCanRead()
     }
