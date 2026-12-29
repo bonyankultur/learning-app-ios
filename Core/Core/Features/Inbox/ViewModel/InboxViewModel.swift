@@ -185,11 +185,27 @@ public class InboxViewModel: ObservableObject {
 
     private func open(draftID: String, from controller: WeakViewController) {
         guard session == env.sessionOfNewPage, let draft = savedDrafts.first(where: { $0.id == draftID }) else { return }
+        if let id = talkID(of: draft) { return messageDidTap.send((messageID: id, controller: controller)) }
         env.router.show(
             ComposeMessageAssembly.makeComposeMessageViewController(options: ComposeMessageOptions(draft: draft), env: env),
             from: controller,
             options: .modal(.automatic, isDismissable: false, embedInNav: true, addDoneButton: false, animated: true)
         )
+    }
+
+    /// Where the person has left the text of an answer: in the field of its talk, with the line that says who gets it.
+    /// - returns: Nil if the talk could not show the whole draft. The page of the letter shows each one.
+    private func talkID(of draft: MessageDraft) -> String? {
+        guard MessageDetailsAssembly.opensDraft, let session, let id = draft.conversationID, draft.attempts.isEmpty,
+              // The field opens with the last one only.
+              draftStore.lastDraft(inConversation: id, of: session)?.id == draft.id,
+              // Without a network, a talk that this phone does not have would stay empty.
+              let talk: Conversation = env.database.viewContext.first(where: #keyPath(Conversation.id), equals: id),
+              !talk.messages.isEmpty, !talk.cannotReply,
+              // The talk takes out who is not in it.
+              Set(draft.content.recipients.flatMap(\.ids)).isSubset(of: talk.audienceIDs + [session.userID])
+        else { return nil }
+        return id
     }
 
     private func delete(draftID: String) {

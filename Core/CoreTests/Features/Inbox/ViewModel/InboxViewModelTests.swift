@@ -184,6 +184,63 @@ class InboxViewModelTests: CoreTestCase {
         XCTAssertTrue(router.presented is CoreHostingController<ComposeMessageView>)
     }
 
+    func test_draftDidTap_whenItIsAnAnswer_shouldOpenItsTalk() throws {
+        let store = try makeStoreWithDraft()
+        Conversation.make(from: .make(id: "42", participants: [.make(id: "2")], audience: ["2"], messages: [.make()]))
+        try store.save(makeAnswer(to: "2"), of: currentSession)
+        let sourceView = UIViewController()
+
+        testee.draftDidTap.send((id: "some answer", controller: WeakViewController(sourceView)))
+
+        wait(for: [router.routeExpectation], timeout: 5)
+        XCTAssertEqual(router.calls.last?.0, URLComponents(string: "/conversations/42"))
+        XCTAssertEqual(router.calls.last?.1, sourceView)
+        // The field of the talk opens with it
+        XCTAssertEqual(store.lastDraft(inConversation: "42", of: currentSession)?.id, "some answer")
+    }
+
+    func test_draftDidTap_whenTheTalkCannotShowTheWholeAnswer_shouldOpenThePageOfTheLetter() throws {
+        let store = try makeStoreWithDraft()
+        addTeardownBlock { ["some answer", "some newer answer"].forEach { store.setOpen(false, $0) } }
+        let assertLetter = { [unowned self] (draft: MessageDraft, line: UInt) in
+            try store.save(draft, of: currentSession)
+            router.resetExpectations()
+            testee.draftDidTap.send((id: "some answer", controller: WeakViewController()))
+            wait(for: [router.showExpectation], timeout: 5)
+            XCTAssertTrue(router.presented is CoreHostingController<ComposeMessageView>, line: line)
+            XCTAssertEqual(router.calls.count, 0, line: line)
+            closeWithoutDraft(router.presented)
+            store.setOpen(false, "some answer")
+        }
+
+        // WHEN the phone does not have the talk
+        try assertLetter(makeAnswer(to: "2"), #line)
+
+        // WHEN somebody of the draft is not in the talk
+        Conversation.make(from: .make(id: "42", participants: [.make(id: "2")], audience: ["2"], messages: [.make()]))
+        try assertLetter(makeAnswer(to: "3"), #line)
+
+        // WHEN it did not go out
+        var failed = makeAnswer(to: "2")
+        failed.isSendFailed = true
+        try assertLetter(failed, #line)
+
+        // WHEN the field would open with a newer one
+        try store.save(makeAnswer(to: "2", id: "some newer answer", changedAt: Clock.now.addingTimeInterval(60)), of: currentSession)
+        try assertLetter(makeAnswer(to: "2"), #line)
+    }
+
+    private func makeAnswer(to receiverID: String, id: String = "some answer", changedAt: Date = Clock.now) -> MessageDraft {
+        .make(
+            id: id,
+            session: currentSession,
+            kind: .reply,
+            conversationID: "42",
+            changedAt: changedAt,
+            content: .init(recipients: [Recipient(id: receiverID, name: "some name", avatarURL: nil)], text: "some text")
+        )
+    }
+
     func test_drafts_whenTheAppChangesToAnotherAccount_shouldBeThoseOfThePersonOnThePage() throws {
         let store = try makeStoreWithDraft()
         let other = LoginSession.make(userID: "some other id")

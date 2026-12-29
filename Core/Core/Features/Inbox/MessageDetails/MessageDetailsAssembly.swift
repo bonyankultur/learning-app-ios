@@ -29,6 +29,8 @@ public enum MessageDetailsAssembly {
 
     /// The only place that chooses between them.
     private static let page = Page.talk
+    /// The page has a field, and the last draft of the conversation stands in it.
+    static var opensDraft: Bool { page == .talk }
 
     public static func makeViewController(
         conversationID: String,
