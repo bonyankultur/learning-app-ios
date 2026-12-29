@@ -118,14 +118,11 @@ struct LivelineRules {
 
     // MARK: - Steps
 
-    mutating func didBecomeReady() {
-        refusals = 0
-    }
-
-    /// Only a line that has lasted for some time starts the waits from the beginning. Else a program that falls over at once would get a new
-    /// line, and a new load, each second.
+    /// Only a line that has lasted for some time starts all from the beginning. Else a program that falls over at once, or that refuses the key
+    /// after each "ready", would get a new line and a new load without an end.
     mutating func didLast() {
         tries = 0
+        refusals = 0
     }
 
     /// The question for a new key had no answer. So nobody has refused the new key yet.

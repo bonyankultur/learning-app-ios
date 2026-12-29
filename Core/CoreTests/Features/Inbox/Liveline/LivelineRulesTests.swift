@@ -107,8 +107,8 @@ final class LivelineRulesTests: XCTestCase {
 
     func test_step_whenALineEndsSoonAfterItWasReady_shouldNotStartTheWaitsFromTheBeginning() {
         _ = testee.step(after: .network)
-        testee.didBecomeReady()
 
+        // WHEN nobody has called `didLast`
         XCTAssertEqual(wait(after: .network), 2)
     }
 
@@ -141,7 +141,7 @@ final class LivelineRulesTests: XCTestCase {
     func test_step_whenTheKeyIsRefused_shouldRenewItOnceInARow() {
         // WHEN the key ends each hour
         XCTAssertEqual(testee.step(after: .code(4401)), .renewKey)
-        testee.didBecomeReady()
+        testee.didLast()
         XCTAssertEqual(testee.step(after: .refused(httpStatus: 401)), .renewKey)
 
         // WHEN the new key is refused too
