@@ -35,11 +35,13 @@ final class GetNewestInboxMessagesTests: CoreTestCase {
     override func setUp() {
         super.setUp()
         Clock.mockNow(testData.now)
+        ConversationNews.shared.forget(currentSession)
         list = .init(currentUserId: "1")
         testee = .init(list: list) { $0(true) }
     }
 
     override func tearDown() {
+        ConversationNews.shared.forget(currentSession)
         Clock.reset()
         list = nil
         testee = nil
@@ -60,16 +62,16 @@ final class GetNewestInboxMessagesTests: CoreTestCase {
         XCTAssertEqual(testee.hasGap, false)
     }
 
-    func test_write_whenARowHasGone_shouldTakeItAway() {
+    func test_write_whenThePersonHasAnsweredInAnOldTalk_shouldKeepItsRow() {
         write(testData.firstPage)
         makeRow("older", minutesAgo: 5000)
+        // Canvas does not move it up for the author, so it is not among the 20 of the answer
+        InboxMessageListItem.didWrite("some own answer", at: testData.now.addingTimeInterval(-90), in: "older", client: databaseClient)
 
-        // WHEN the second conversation is in the archive now
-        let left = testData.firstPage.filter { $0 != "2" }
-        testee.write(response: answer(left + ["21"]), urlResponse: nil, to: databaseClient)
+        testee.write(response: answer(["new"] + testData.firstPage.prefix(19), minutesAgo: ["new": 1]), urlResponse: nil, to: databaseClient)
 
-        // THEN
-        XCTAssertEqual(rowIDs, left + ["21", "older"])
+        XCTAssertEqual(rowIDs, ["new", "older"] + testData.firstPage)
+        XCTAssertEqual(rows[1].message, "some own answer")
     }
 
     func test_write_whenTheAnswerHasAllRows_shouldTakeAwayAllOthers() {
@@ -90,6 +92,24 @@ final class GetNewestInboxMessagesTests: CoreTestCase {
         XCTAssertEqual(rowIDs, ["older"])
     }
 
+    func test_write_whenTheOnlyKnownTalkComesFromFarBelow_shouldFindTheGap() {
+        makeRow("older", minutesAgo: 5000)
+        makeRow("oldest", minutesAgo: 6000)
+        let otherNewOnes = Array(testData.firstPage.prefix(19))
+
+        // WHEN somebody has written in it
+        testee.write(response: answer(["older"] + otherNewOnes, minutesAgo: ["older": 1]), urlResponse: nil, to: databaseClient)
+        // THEN
+        XCTAssertEqual(testee.hasGap, true)
+        XCTAssertEqual(rowIDs, ["older", "oldest"])
+
+        // WHEN nothing has changed in it
+        testee.write(response: answer(otherNewOnes + ["older"], minutesAgo: ["older": 5000]), urlResponse: nil, to: databaseClient)
+        // THEN
+        XCTAssertEqual(testee.hasGap, false)
+        XCTAssertEqual(rowIDs, otherNewOnes + ["older", "oldest"])
+    }
+
     func test_write_whenAnOwnAnswerHasArrivedInTheMeantime_shouldKeepItsText() {
         makeRow("1", minutesAgo: 10)
         makeRow("2", minutesAgo: 20)
@@ -99,6 +119,40 @@ final class GetNewestInboxMessagesTests: CoreTestCase {
 
         XCTAssertEqual(rowIDs, ["2", "1"])
         XCTAssertEqual(rows.first?.message, "some own answer")
+    }
+
+    func test_fetch_whenTheTalkWasReadInTheMeantime_shouldStayRead() {
+        makeRow("1", minutesAgo: 10)
+        makeRow("2", minutesAgo: 20)
+
+        // WHEN the open talk gets its answer between the question and the answer for the list
+        fetch(answer(["1", "2"])) { [self] in
+            GetConversation(id: "1").write(response: makeRead("1"), urlResponse: nil, to: databaseClient)
+        }
+        // THEN
+        XCTAssertEqual(rows.map(\.state), [.read, .unread])
+
+        // WHEN somebody writes after that, and the list asks again
+        fetch(answer(["1", "2"])) {}
+        // THEN
+        XCTAssertEqual(rows.map(\.state), [.unread, .unread])
+    }
+
+    func test_fetch_whenTheTalkWasArchivedInTheMeantime_shouldNotBringItBack() {
+        makeRow("2", minutesAgo: 20)
+        var didArrive: ((Bool) -> Void)?
+
+        // WHEN the server does not have the change yet
+        didArrive = ConversationNews.shared.stateWillChange(to: .archived, in: "1", of: currentSession)
+        fetch(answer(["1", "2"])) {}
+        // THEN
+        XCTAssertEqual(rowIDs, ["2"])
+
+        // WHEN the change fails
+        didArrive?(false)
+        fetch(answer(["1", "2"])) {}
+        // THEN
+        XCTAssertEqual(rowIDs, ["1", "2"])
     }
 
     func test_write_shouldKeepASentMessageWithoutAnAnswer() {
@@ -145,6 +199,26 @@ final class GetNewestInboxMessagesTests: CoreTestCase {
 
     private var rows: [InboxMessageListItem] { databaseClient.fetch(scope: list.scope) }
     private var rowIDs: [String] { rows.map(\.messageId) }
+
+    /// - parameters:
+    ///   - meanwhile: Happens after the answer of the server, and before the list writes it.
+    private func fetch(_ answer: [APIConversation], meanwhile: @escaping () -> Void) {
+        api.mock(list, value: answer)
+        testee = .init(list: list) { mayWrite in
+            meanwhile()
+            mayWrite(true)
+        }
+        var hasEnded = false
+        testee.fetch(environment: environment, force: true) { _, _, _ in hasEnded = true }
+        waitUntil(5, shouldFail: true) { hasEnded }
+        drainMainQueue()
+    }
+
+    private func makeRead(_ id: String) -> APIConversation {
+        var conversation = APIConversation.make(id: id, workflow_state: .read)
+        conversation.question = .init(of: currentSession)
+        return conversation
+    }
 
     private func write(_ ids: [String]) {
         list.write(response: answer(ids), urlResponse: nil, to: databaseClient)

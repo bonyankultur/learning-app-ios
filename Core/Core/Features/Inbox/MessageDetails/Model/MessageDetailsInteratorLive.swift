@@ -106,8 +106,10 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
             TabBarMessageCountUpdater().updateBadgeCount(oldState: oldState, newState: state)
         }
         let didArrive = UnreadMessageCount.shared.changeWillGoOut(env: env)
+        let stateDidArrive = ConversationNews.shared.stateWillChange(to: state, in: messageId, of: env.currentSession)
         return Future { [env] promise in
             UpdateConversationState(id: messageId, state: state).fetch(environment: env) { _, response, error in
+                stateDidArrive(error == nil)
                 didArrive()
                 if let error {
                     promise(.failure(error))

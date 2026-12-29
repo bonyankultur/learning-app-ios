@@ -129,6 +129,7 @@ public class GetConversation: APIUseCase {
         // The server takes it as read with this answer. The person can have opened it from a notice and not from the list.
         let rows: [InboxMessageListItem] = client.fetch(NSPredicate(key: #keyPath(InboxMessageListItem.messageId), equals: id))
         rows.filter { $0.state == .unread }.forEach { $0.state = .read }
+        ConversationNews.shared.didRead(id, isArchived: response.workflow_state == .archived, for: question)
     }
 }
 
