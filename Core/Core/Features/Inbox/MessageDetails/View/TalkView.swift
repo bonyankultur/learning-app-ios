@@ -32,6 +32,8 @@ struct TalkView: View {
     /// Only for the opening. A second wish for the same edge does nothing, so all later ones go through the `ScrollViewProxy`.
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var end = TalkEnd()
+    /// The messages on the screen, from the top.
+    @State private var visibleIDs: [String] = []
     private static let talkID = "talk"
 
     init(model: TalkViewModel) {
@@ -73,16 +75,21 @@ struct TalkView: View {
             end.didSend()
             withAnimation { scroll.scrollTo(Self.talkID, anchor: .bottom) }
         }
+        .onScrollTargetVisibilityChange(idType: String.self) { visibleIDs = $0 }
+        .onScrollPhaseChange { old, new, context in
+            guard new == .idle, old == .interacting || old == .decelerating else { return }
+            end.didScroll(isAtEnd: TalkEnd.Place(context.geometry).isAtEnd, topID: visibleIDs.first)
+        }
         .onScrollGeometryChange(for: TalkEnd.Place.self) {
-            TalkEnd.Place(
-                offset: $0.contentOffset.y,
-                container: $0.containerSize,
-                topInset: $0.contentInsets.top,
-                bottomInset: $0.contentInsets.bottom,
-                contentHeight: $0.contentSize.height
-            )
+            TalkEnd.Place($0)
         } action: { old, new in
-            if end.mustScroll(from: old, to: new), details.state == .data { scroll.scrollTo(Self.talkID, anchor: .bottom) }
+            let move = end.move(from: old, to: new)
+            guard details.state == .data else { return }
+            switch move {
+            case .none: break
+            case .toEnd: scroll.scrollTo(Self.talkID, anchor: .bottom)
+            case .toMessage(let id): scroll.scrollTo(id, anchor: .top)
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if details.state == .data, details.isReplyButtonVisible, let compose = field.compose {
@@ -154,6 +161,7 @@ struct TalkView: View {
             // They come with the newest first, as the drafts in the list of messages.
             ForEach(details.answersOnTheirWay.reversed()) { row($0) }
         }
+        .scrollTargetLayout()
         .frame(maxWidth: .infinity)
         .padding(16)
     }
@@ -292,6 +300,19 @@ struct TalkView: View {
         }
         .accessibilityLabel(Text("More options", bundle: .core))
         .accessibilityIdentifier("Talk.more")
+    }
+}
+
+private extension TalkEnd.Place {
+
+    init(_ geometry: ScrollGeometry) {
+        self.init(
+            offset: geometry.contentOffset.y,
+            container: geometry.containerSize,
+            topInset: geometry.contentInsets.top,
+            bottomInset: geometry.contentInsets.bottom,
+            contentHeight: geometry.contentSize.height
+        )
     }
 }
 

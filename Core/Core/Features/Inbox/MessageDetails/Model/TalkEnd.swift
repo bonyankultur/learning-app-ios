@@ -18,9 +18,11 @@
 
 import CoreGraphics
 
-/// Keeps the newest message on the screen when the room for the talk changes, for example when an iPad with an open keyboard is turned.
+/// Keeps the place in a talk when the room for it changes, for example when an iPad is turned: the newest message, or the one that the person
+/// reads further up.
 ///
-/// iOS does that by itself, but not when all messages had room before and do not have it now: then it shows the oldest ones.
+/// iOS does not always do that. If all messages had room before and do not have it now, it shows the oldest ones. And who had read further up
+/// was at the end after a turn.
 struct TalkEnd {
 
     /// Where the page stands, and in how much room.
@@ -42,21 +44,40 @@ struct TalkEnd {
         }
     }
 
-    /// False while the person reads further up. Then nothing moves the page.
+    enum Move: Equatable {
+        case none
+        case toEnd
+        /// It stands at the top then.
+        case toMessage(id: String)
+    }
+
+    /// False while the person reads further up.
     private var isWanted = true
+    /// The message at the top, where the last scroll of the person has ended. Nil if that was at the end.
+    private var readID: String?
 
     /// The own new message must be on the screen, also if the person has read further up.
     mutating func didSend() {
         isWanted = true
+        readID = nil
     }
 
-    /// Whether the page must go to the end now.
-    mutating func mustScroll(from old: Place, to new: Place) -> Bool {
-        // The same room, so it was a finger or VoiceOver that has moved the page.
+    /// The finger has left the page, and it stands still.
+    mutating func didScroll(isAtEnd: Bool, topID: String?) {
+        isWanted = isAtEnd
+        readID = isAtEnd ? nil : topID
+    }
+
+    /// What the page must do now.
+    mutating func move(from old: Place, to new: Place) -> Move {
         if old.room == new.room {
-            isWanted = new.isAtEnd
-            return false
+            // VoiceOver can have moved the page. But during a turn iOS goes to the end by itself, and that is not the place of the person.
+            isWanted = new.isAtEnd && readID == nil
+            return .none
         }
-        return isWanted && !new.isAtEnd
+        if isWanted { return new.isAtEnd ? .none : .toEnd }
+        // The keyboard or a new message below changes nothing for a person who reads further up.
+        guard old.room.width != new.room.width, let readID else { return .none }
+        return .toMessage(id: readID)
     }
 }

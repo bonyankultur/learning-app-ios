@@ -49,36 +49,65 @@ final class TalkEndTests: XCTestCase {
 
     // MARK: - Scroll
 
-    func test_mustScroll_whenTheRoomGetsSmaller_shouldBeTrueUntilTheEndIsThere() {
+    func test_move_whenTheRoomGetsSmaller_shouldGoToTheEndUntilItIsThere() {
         let upright = makePlace(offset: -100, contentHeight: 450)
         let lying = makePlace(offset: -100, height: 500, contentHeight: 450)
         let lyingWithKeyboard = makePlace(offset: -100, height: 500, bottomInset: 300, contentHeight: 450)
 
-        XCTAssertEqual(testee.mustScroll(from: upright, to: lying), true)
+        XCTAssertEqual(testee.move(from: upright, to: lying), .toEnd)
         // The keyboard comes in a second step, before the page has moved
-        XCTAssertEqual(testee.mustScroll(from: lying, to: lyingWithKeyboard), true)
+        XCTAssertEqual(testee.move(from: lying, to: lyingWithKeyboard), .toEnd)
 
         // WHEN the page has moved
         let end = makePlace(offset: 250, height: 500, bottomInset: 300, contentHeight: 450)
-        XCTAssertEqual(testee.mustScroll(from: lyingWithKeyboard, to: end), false)
+        XCTAssertEqual(testee.move(from: lyingWithKeyboard, to: end), .none)
         // THEN the next change of the room finds it at the end again
-        XCTAssertEqual(testee.mustScroll(from: end, to: upright), false)
-        XCTAssertEqual(testee.mustScroll(from: upright, to: lying), true)
+        XCTAssertEqual(testee.move(from: end, to: upright), .none)
+        XCTAssertEqual(testee.move(from: upright, to: lying), .toEnd)
     }
 
-    func test_mustScroll_whenThePersonReadsFurtherUp_shouldBeFalse() {
+    func test_move_whenThePersonReadsFurtherUp_shouldStayThere() {
         let end = makePlace(offset: 400, contentHeight: 1000)
         let furtherUp = makePlace(offset: 50, contentHeight: 1000)
         let lying = makePlace(offset: 50, height: 500, contentHeight: 1000)
 
-        XCTAssertEqual(testee.mustScroll(from: end, to: furtherUp), false)
-        XCTAssertEqual(testee.mustScroll(from: furtherUp, to: lying), false)
+        XCTAssertEqual(testee.move(from: end, to: furtherUp), .none)
+        XCTAssertEqual(testee.move(from: furtherUp, to: lying), .none)
 
-        // WHEN the person sends a message
+        // WHEN VoiceOver goes back to the end
+        XCTAssertEqual(testee.move(from: furtherUp, to: end), .none)
+        // THEN
+        XCTAssertEqual(testee.move(from: end, to: lying), .toEnd)
+
+        // WHEN the person sends a message from further up
+        testee.didScroll(isAtEnd: false, topID: "some message")
         testee.didSend()
         let withNewMessage = makePlace(offset: 50, height: 500, contentHeight: 1100)
         // THEN
-        XCTAssertEqual(testee.mustScroll(from: lying, to: withNewMessage), true)
+        XCTAssertEqual(testee.move(from: lying, to: withNewMessage), .toEnd)
+    }
+
+    func test_move_whenThePersonReadsFurtherUpAndTurnsTheIPad_shouldGoBackToTheirMessage() {
+        let furtherUp = makePlace(offset: 50, contentHeight: 1000)
+        let withKeyboard = makePlace(offset: 50, bottomInset: 400, contentHeight: 1000)
+        let lying = makePlace(offset: 50, height: 500, contentHeight: 900)
+        let lyingAtEnd = makePlace(offset: 600, height: 500, contentHeight: 900)
+
+        // WHEN
+        testee.didScroll(isAtEnd: false, topID: "some message")
+        // THEN only a turn moves the page
+        XCTAssertEqual(testee.move(from: furtherUp, to: withKeyboard), .none)
+        XCTAssertEqual(testee.move(from: furtherUp, to: lying), .toMessage(id: "some message"))
+
+        // WHEN iOS goes to the end during the turn
+        XCTAssertEqual(testee.move(from: lying, to: lyingAtEnd), .none)
+        // THEN the place is not forgotten
+        XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .toMessage(id: "some message"))
+
+        // WHEN the person goes back to the end
+        testee.didScroll(isAtEnd: true, topID: "some other message")
+        // THEN
+        XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .toEnd)
     }
 
     // MARK: - Private helpers
