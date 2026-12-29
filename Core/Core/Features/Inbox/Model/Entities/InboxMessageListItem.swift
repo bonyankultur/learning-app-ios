@@ -44,6 +44,17 @@ public final class InboxMessageListItem: NSManagedObject {
 
     // MARK: - Helper Properties
 
+    /// The person has just written in this conversation. The rows of all filters say so at once, and nobody has to pull the list down for it.
+    static func didWrite(_ text: String, at date: Date, in conversationID: String, client: NSManagedObjectContext) {
+        let rows: [InboxMessageListItem] = client.fetch(NSPredicate(format: "%K == %@", #keyPath(InboxMessageListItem.messageId), conversationID))
+        // Canvas gives only the beginning of a text too.
+        let shown = text.count > 100 ? String(text.prefix(100)) + "…" : text
+        for row in rows where row.dateRaw.map({ $0 <= date }) ?? true {
+            row.message = shown
+            row.dateRaw = date
+        }
+    }
+
     public var state: ConversationWorkflowState {
         get {
             ConversationWorkflowState(rawValue: stateRaw) ?? .unread

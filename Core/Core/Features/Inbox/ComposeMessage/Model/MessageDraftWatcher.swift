@@ -310,6 +310,9 @@ public final class MessageDraftWatcher {
         if let env, env.currentSession == session {
             env.database.performWriteTask { client in
                 GetUnansweredSentMessages.forgetAnswers(in: client)
+                if let id = draft.conversationID, let attempt = draft.attempts.last, attempt.isAnswer {
+                    InboxMessageListItem.didWrite(attempt.parameters.body, at: attempt.startedAt, in: id, client: client)
+                }
                 try? client.save()
             }
         }
