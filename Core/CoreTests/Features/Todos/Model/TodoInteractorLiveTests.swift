@@ -222,6 +222,17 @@ class TodoInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(TabBarBadgeCounts.todoListCount, 3)
     }
 
+    func test_refresh_whenAnotherPersonHasOpenedTheApp_shouldNotWriteTheNumber() {
+        mockCourses([makeCourse(id: "1", name: "Course 1")])
+        mockPlannables([makePlannable(courseId: "1", plannableId: "p1", type: "assignment", title: "Assignment 1")])
+        TabBarBadgeCounts.todoListCount = 0
+
+        environment.currentSession = .make(userID: "42")
+        XCTAssertFinish(testee.refresh(ignorePlannablesCache: false, ignoreCoursesCache: false), timeout: 5)
+
+        XCTAssertEqual(TabBarBadgeCounts.todoListCount, 0)
+    }
+
     // MARK: - Mark Item as Done Tests
 
     func testMarkItemAsDone_createsNewOverride_whenNoExistingOverride() {
