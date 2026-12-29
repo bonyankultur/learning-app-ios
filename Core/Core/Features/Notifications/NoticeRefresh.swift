@@ -82,8 +82,14 @@ public final class NoticeRefresh {
     private var runningLoad: (id: Foundation.UUID, startedAt: Date)?
     /// They came while a load was running. Its answer can be older than their news, so one more load follows for all of them.
     private var waitingForNextLoad: [(Bool) -> Void] = []
-    /// The notices that wait for their answer now, and what the page had before the first of them.
-    private var noticesTogether: (before: [String?], waiting: Int, shown: Int)?
+    /// What came onto the page without a notice of its own, for example two messages with the load for the first one. The notice for it can
+    /// still come, and it stays silent then.
+    private var newsWithoutNotice: [(news: String?, cameAt: Date)] = []
+    private static let longestWayOfANotice: TimeInterval = 60
+    /// The news that has been looked at.
+    private var knownNews: [String?] = []
+    private var loadsBeforeTheyShow = 0
+    private let hasOneNoticeForEach: Bool
     /// A page can go away without an answer. Then the next load must not wait for ever.
     private static let longestLoad: TimeInterval = 10
 
@@ -91,18 +97,22 @@ public final class NoticeRefresh {
     ///   - newsPlace: Only a person who is there gets the news onto the page.
     ///   - scrollView: The scrolling part of the page.
     ///   - news: What the page shows now of the things that a notice tells about.
+    ///   - hasOneNoticeForEach: True if each line of `news` has a notice of its own, like the messages of a talk. On other pages, one notice can
+    ///     change more than one line.
     ///   - refresh: The same as "pull to refresh". Must not touch a text that the person writes.
     ///   - hasFailed: Whether the last refresh had no answer. The news is still missing then.
     public init(
         newsPlace: NewsPlace = .beginning,
         scrollView: @escaping () -> UIScrollView?,
         news: @escaping () -> [String?],
+        hasOneNoticeForEach: Bool = false,
         refresh: @escaping (@escaping () -> Void) -> Void,
         hasFailed: @escaping () -> Bool = { false }
     ) {
         self.newsPlace = newsPlace
         self.scrollView = scrollView
         self.news = news
+        self.hasOneNoticeForEach = hasOneNoticeForEach
         self.refresh = refresh
         self.hasFailed = hasFailed
     }
@@ -136,8 +146,9 @@ public final class NoticeRefresh {
     }
 
     /// - parameters:
+    ///   - settleTime: The time from the answer of the server until the page shows it.
     ///   - completion: Gets false if there was no answer.
-    private func load(completion: @escaping (Bool) -> Void) {
+    private func load(settleTime: TimeInterval = 0.5, completion: @escaping (Bool) -> Void) {
         if let runningLoad, Clock.now.timeIntervalSince(runningLoad.startedAt) < Self.longestLoad {
             waitingForNextLoad.append(completion)
             return
@@ -146,10 +157,17 @@ public final class NoticeRefresh {
         runningLoad = (id, Clock.now)
         hasMissedNews = false
         lastLoad = Clock.now
+        // What came in another way, for example after a pull, can be there for a long time. It is no news.
+        if loadsBeforeTheyShow == 0 { knownNews = news() }
+        loadsBeforeTheyShow += 1
         refresh { [weak self] in
             let hasAnswer = self?.hasFailed() == false
             if !hasAnswer { self?.hasMissedNews = true }
             completion(hasAnswer)
+            DispatchQueue.main.asyncAfter(deadline: .now() + settleTime) {
+                self?.takeNews()
+                self?.loadsBeforeTheyShow -= 1
+            }
             self?.loadDidEnd(id)
         }
     }
@@ -185,21 +203,18 @@ public final class NoticeRefresh {
             hasMissedNews = true
             return completion(false)
         }
-        var together = noticesTogether ?? (before: news(), waiting: 0, shown: 0)
-        together.waiting += 1
-        noticesTogether = together
         var waiting: ((Bool) -> Void)? = completion
-        let finish = { [self] (isShown: Bool) in
-            guard let answer = waiting else { return }
+        let finish = { (isShown: Bool) in
+            waiting?(isShown)
             waiting = nil
-            noticeDidGetAnswer(isShown)
-            answer(isShown)
         }
-        load { hasAnswer in
+        load(settleTime: settleTime) { hasAnswer in
             // The page can show what an earlier load has brought. That says nothing about this notice.
             guard hasAnswer else { return finish(false) }
             DispatchQueue.main.asyncAfter(deadline: .now() + settleTime) {
-                let isShown = self.isNewsInView && self.hasNewsForOneMoreNotice
+                // The notice shows already.
+                guard waiting != nil else { return }
+                let isShown = self.isNewsInView && self.useNewsForNotice()
                 finish(isShown)
                 if !isShown, self.newsPlace == .end { self.lookAgain(after: secondLookTime) }
             }
@@ -213,27 +228,25 @@ public final class NoticeRefresh {
         }
     }
 
-    /// Each notice needs something new of its own. If two came and the page has only one new message, the second notice must show.
-    private var hasNewsForOneMoreNotice: Bool {
-        guard let noticesTogether else { return false }
-        return Self.count(of: news(), notIn: noticesTogether.before) > noticesTogether.shown
+    /// Each notice needs news of its own. If two came and the page has only one new message, the second notice must show.
+    private func useNewsForNotice() -> Bool {
+        takeNews()
+        guard !newsWithoutNotice.isEmpty else { return false }
+        if hasOneNoticeForEach { newsWithoutNotice.removeFirst() } else { newsWithoutNotice = [] }
+        return true
     }
 
-    private func noticeDidGetAnswer(_ isShown: Bool) {
-        guard var together = noticesTogether else { return }
-        together.waiting -= 1
-        if isShown { together.shown += 1 }
-        noticesTogether = together.waiting > 0 ? together : nil
-    }
-
-    /// Something that has gone from the page is no news.
-    private static func count(of news: [String?], notIn before: [String?]) -> Int {
-        var known = before
-        return news.filter { one in
+    private func takeNews() {
+        // Something that has gone from the page is no news.
+        var known = knownNews
+        let new = news().filter { one in
             guard let index = known.firstIndex(of: one) else { return true }
             known.remove(at: index)
             return false
-        }.count
+        }
+        knownNews = news()
+        newsWithoutNotice = newsWithoutNotice.filter { Clock.now.timeIntervalSince($0.cameAt) < Self.longestWayOfANotice }
+        newsWithoutNotice += new.map { (news: $0, cameAt: Clock.now) }
     }
 
     /// For a page on which the person waits for an answer. What came while the app was away has shown its notice already.
@@ -242,10 +255,11 @@ public final class NoticeRefresh {
             .publisher(for: UIApplication.willEnterForegroundNotification)
             // The network of the phone is often not there yet in the first moment.
             .delay(for: .seconds(1), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in self?.showNews { _ in } }
+            // This is no notice. One for the same message can still come.
+            .sink { [weak self] _ in self?.loadIfNewsIsInView() }
     }
 
-    private var isNewsInView: Bool {
+    var isNewsInView: Bool {
         // A closed drawer has a page in it too, but nobody can see that.
         guard let scrollView = scrollView(), scrollView.window != nil, scrollView.bounds.height > 100 else { return false }
         return isAtNews(scrollView)

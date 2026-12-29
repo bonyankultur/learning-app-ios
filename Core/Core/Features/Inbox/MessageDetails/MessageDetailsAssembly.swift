@@ -63,6 +63,7 @@ public enum MessageDetailsAssembly {
             scrollView: { [weak controller] in controller?.viewIfLoaded?.outermostScrollView },
             // An own answer from another device is no reason to keep the notice of somebody else silent.
             news: { [weak viewModel] in viewModel?.idsOfOthersMessages ?? [] },
+            hasOneNoticeForEach: true,
             refresh: { [weak viewModel] completion in viewModel?.newsDidCome.send(completion) },
             hasFailed: { [weak viewModel] in viewModel?.isNotUpdated == true }
         )

@@ -104,6 +104,7 @@ final class NoticeRefreshTests: XCTestCase {
         let testee = NoticeRefresh(
             scrollView: { [weak self] in self?.scrollView },
             news: { [weak self] in self?.news ?? [] },
+            hasOneNoticeForEach: true,
             refresh: { completions.append($0) }
         )
 
@@ -140,13 +141,69 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(answersOfTwoNotices(afterFirst: both, afterSecond: both), [true, true])
     }
 
-    func test_showNews_whenAnEarlierNoticeHasLeftSomethingOver_shouldNotTakeItForALaterOne() {
-        let both = ["newest news"] + testData.new
+    // MARK: - News without a notice of its own
 
-        // WHEN one notice comes, and two messages
-        XCTAssertEqual(showNews(newsAfterRefresh: both), true)
-        // THEN a later one without a message shows
-        XCTAssertEqual(showNews(newsAfterRefresh: both), false)
+    func test_showNews_whenTheLoadForAnEarlierNoticeHasBroughtTheMessage_shouldBeSilent() {
+        Clock.mockNow(Date())
+        defer { Clock.reset() }
+        var hasFailed = false
+        let testee = makeRefresh(newsAfterRefresh: ["newest news"] + testData.new, hasOneNoticeForEach: true) { hasFailed }
+
+        // WHEN two messages come with the load for the first one
+        XCTAssertEqual(answer(of: testee), true)
+        // and the load for the second notice fails
+        hasFailed = true
+        // THEN
+        XCTAssertEqual(answer(of: testee), false)
+
+        // WHEN it has an answer
+        hasFailed = false
+        // THEN
+        XCTAssertEqual(answer(of: testee), true)
+
+        // WHEN one more notice comes
+        // THEN no message is left for it
+        XCTAssertEqual(answer(of: testee), false)
+    }
+
+    func test_showNews_whenTheMessageIsOnThePageForLong_shouldShowTheNotice() {
+        Clock.mockNow(Date())
+        defer { Clock.reset() }
+        let testee = makeRefresh(newsAfterRefresh: ["newest news"] + testData.new, hasOneNoticeForEach: true)
+        XCTAssertEqual(answer(of: testee), true)
+
+        Clock.mockNow(Clock.now.addingTimeInterval(61))
+
+        XCTAssertEqual(answer(of: testee), false)
+    }
+
+    func test_showNews_whenOneChangeAltersManyLinesOfAPage_shouldCountItOnce() {
+        let testee = makeRefresh(newsAfterRefresh: ["some new name", "some new date"])
+
+        XCTAssertEqual(answer(of: testee), true)
+        XCTAssertEqual(answer(of: testee), false)
+    }
+
+    func test_showNews_whenALoadWithoutANoticeHasBroughtTheMessage_shouldBeSilent() {
+        scrollView.contentOffset.y = 1400
+        let testee = makeRefresh(newsAfterRefresh: testData.new, newsPlace: .end, hasOneNoticeForEach: true)
+        testee.showNewsWhenTheAppComesBack()
+
+        // WHEN
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        waitUntil(5) { refreshCount == 1 }
+        RunLoop.main.run(until: Date() + 0.7)
+        // THEN
+        XCTAssertEqual(answer(of: testee), true)
+    }
+
+    func test_showNews_whenAPullHasBroughtTheMessage_shouldNotTakeItForItsOwn() {
+        let testee = makeRefresh(newsAfterRefresh: testData.new, hasOneNoticeForEach: true)
+
+        // It can be there for hours
+        news = testData.new
+
+        XCTAssertEqual(answer(of: testee), false)
     }
 
     func test_showNews_whenThePersonGoesAwayDuringALoad_shouldNotLoadAgainBeforeTheyAreBack() {
@@ -377,11 +434,26 @@ final class NoticeRefreshTests: XCTestCase {
 
     // MARK: - Private helpers
 
-    private func makeRefresh(newsAfterRefresh: [String]?, newsPlace: NoticeRefresh.NewsPlace = .beginning, hasFailed: @escaping () -> Bool = { false }) -> NoticeRefresh {
+    private func answer(of testee: NoticeRefresh) -> Bool? {
+        var answer: Bool?
+        testee.showNews(settleTime: 0.05) { answer = $0 }
+        waitUntil(5) { answer != nil }
+        // The page looks at its news after the answer too
+        RunLoop.main.run(until: Date() + 0.1)
+        return answer
+    }
+
+    private func makeRefresh(
+        newsAfterRefresh: [String]?,
+        newsPlace: NoticeRefresh.NewsPlace = .beginning,
+        hasOneNoticeForEach: Bool = false,
+        hasFailed: @escaping () -> Bool = { false }
+    ) -> NoticeRefresh {
         NoticeRefresh(
             newsPlace: newsPlace,
             scrollView: { [weak self] in self?.scrollView },
             news: { [weak self] in self?.news ?? [] },
+            hasOneNoticeForEach: hasOneNoticeForEach,
             refresh: { [weak self] completion in
                 self?.refreshCount += 1
                 guard let newsAfterRefresh else { return }
@@ -399,6 +471,7 @@ final class NoticeRefreshTests: XCTestCase {
         let testee = NoticeRefresh(
             scrollView: { [weak self] in self?.scrollView },
             news: { [weak self] in self?.news ?? [] },
+            hasOneNoticeForEach: true,
             refresh: { completions.append($0) },
             hasFailed: { hasFailed }
         )
