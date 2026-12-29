@@ -16,8 +16,9 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import CoreData
-import Foundation
+import UIKit
 
 /// The number on the tab of the messages. Only the server knows it: the list has not loaded all rows, and it can have a filter.
 ///
@@ -32,6 +33,18 @@ public final class UnreadMessageCount {
     private var changesOnTheirWay: [Foundation.UUID: Date] = [:]
     private var newestQuestion = Foundation.UUID()
     private var countedSession: LoginSession?
+    private var appSubscription: AnyCancellable?
+
+    init() {
+        // Somebody can have written while the app was away, or the person has read it on another device.
+        appSubscription = NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            // The network of the phone is often not there yet in the first moment.
+            .delay(for: .seconds(1), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                if self?.countedSession != nil { self?.ask() }
+            }
+    }
 
     /// An answer for the person before counts no more.
     func personDidChange() {

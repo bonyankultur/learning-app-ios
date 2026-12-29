@@ -79,6 +79,16 @@ final class UnreadMessageCountTests: CoreTestCase {
         XCTAssertEqual(TabBarBadgeCounts.unreadMessageCount, 42)
     }
 
+    func test_count_whenTheAppComesBack_shouldBeAskedFor() {
+        testee.ask(env: environment)
+        waitUntil(5, shouldFail: true) { TabBarBadgeCounts.unreadMessageCount == 42 }
+
+        countOnServer = 7
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+
+        waitUntil(5, shouldFail: true) { TabBarBadgeCounts.unreadMessageCount == 7 }
+    }
+
     func test_changeWillGoOut_shouldLetNoOlderAnswerPutTheNumberBack() {
         testee.ask(env: environment)
         waitUntil(5, shouldFail: true) { TabBarBadgeCounts.unreadMessageCount == 42 }

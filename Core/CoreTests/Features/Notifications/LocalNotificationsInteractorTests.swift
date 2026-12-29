@@ -296,6 +296,27 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         window.isHidden = true
     }
 
+    func test_showInOpenApp_whenSomebodyHasWritten_shouldAskForTheNumberOnEachPage() {
+        defer { TabBarBadgeCounts.unreadMessageCount = 0 }
+        var askCount = 0
+        api.mock(GetConversationsUnreadCountRequest()) { _ in
+            askCount += 1
+            return (.init(unread_count: 42), nil, nil)
+        }
+
+        // WHEN it is another kind, or for another person
+        _ = show(makePush(category: "result", url: "/courses/1/assignments/7"), over: UIViewController())
+        _ = show(makePush(category: "message", url: "/conversations/42"), over: UIViewController(), owner: .otherAccount(.make(userID: "7")))
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(askCount, 0)
+
+        // WHEN
+        XCTAssertEqual(show(makePush(category: "message", url: "/conversations/42"), over: UIViewController()), everything)
+        // THEN
+        waitUntil(5, shouldFail: true) { TabBarBadgeCounts.unreadMessageCount == 42 }
+    }
+
     func test_handInTexts_shouldExistInSwedish() throws {
         // The app has only Swedish. A key without a Swedish text shows in English, as these did before.
         let path = try XCTUnwrap(Bundle.core.path(forResource: "sv", ofType: "lproj"))
