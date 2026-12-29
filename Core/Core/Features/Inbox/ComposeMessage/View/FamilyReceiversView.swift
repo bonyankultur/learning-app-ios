@@ -181,7 +181,8 @@ struct FamilyNamesView: View {
         } label: {
             Text("Add", bundle: .core)
                 .font(.regular16)
-                .foregroundStyle(Color.accentColor)
+                // A sheet does not get the accent colour of the page.
+                .foregroundStyle(Color(Brand.shared.linkColor))
                 .frame(minWidth: 44, minHeight: 44)
         }
         .buttonStyle(.borderless)

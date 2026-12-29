@@ -119,7 +119,8 @@ struct TalkPeopleView: View {
         } label: {
             title
                 .font(.regular16)
-                .foregroundStyle(Color.accentColor)
+                // A sheet does not get the accent colour of the page.
+                .foregroundStyle(Color(Brand.shared.linkColor))
         }
     }
 
