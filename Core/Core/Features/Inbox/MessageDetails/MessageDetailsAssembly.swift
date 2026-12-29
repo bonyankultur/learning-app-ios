@@ -51,9 +51,11 @@ public enum MessageDetailsAssembly {
         case .letters:
             controller = CoreHostingController(MessageDetailsView(model: viewModel), env: env)
         case .talk:
-            let talk = CoreHostingController(TalkView(model: makeTalk(details: viewModel, env: env)), env: env)
+            let model = makeTalk(details: viewModel, env: env)
+            let talk = CoreHostingController(TalkView(model: model), env: env)
             talk.startWithoutRoomForKeyboard()
             controller = talk
+            model.didArriveAtNewest = { [weak talk] in talk?.noticeRefresh?.personDidArrive() }
         }
         controller.noticeRefresh = NoticeRefresh(
             newsPlace: page == .talk ? .end : .beginning,

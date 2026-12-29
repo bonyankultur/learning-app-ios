@@ -252,6 +252,50 @@ final class TalkEndTests: XCTestCase {
         }
     }
 
+    // MARK: - Back at the newest message
+
+    func test_arrivals_shouldCountEachWayBackOnce() {
+        let end = makeIPadPlace(offset: 4221.5)
+        let furtherUp = makeIPadPlace(offset: 1000)
+
+        // WHEN the person has never been away
+        testee.didScroll(isAtEnd: true, part: 1)
+        XCTAssertEqual(testee.arrivals, 0)
+
+        // WHEN a finger goes up, and back over the end
+        testee.willScroll()
+        XCTAssertEqual(testee.move(from: end, to: furtherUp), .none)
+        XCTAssertEqual(testee.move(from: furtherUp, to: end), .none)
+        // THEN it counts when the page stands still
+        XCTAssertEqual(testee.arrivals, 0)
+        testee.didStop()
+        testee.didScroll(isAtEnd: true, part: 0.8)
+        XCTAssertEqual(testee.arrivals, 1)
+
+        // WHEN VoiceOver does it
+        XCTAssertEqual(testee.move(from: end, to: furtherUp), .none)
+        XCTAssertEqual(testee.move(from: furtherUp, to: end), .none)
+        XCTAssertEqual(testee.arrivals, 2)
+
+        // WHEN a send brings the page there
+        testee.didScroll(isAtEnd: false, part: 0.2)
+        testee.didSend()
+        testee.didSend()
+        XCTAssertEqual(testee.arrivals, 3)
+    }
+
+    func test_arrivals_whenTheIPadIsTurned_shouldNotCount() {
+        let upright = makeIPadPlace(offset: 4221.5)
+        let lying = makeIPadPlace(offset: 4581.5, isLying: true)
+        let tooHigh = makeIPadPlace(offset: 4221.5, isLying: true)
+
+        _ = testee.move(from: upright, to: lying)
+        _ = testee.move(from: lying, to: tooHigh)
+        _ = testee.move(from: tooHigh, to: lying)
+
+        XCTAssertEqual(testee.arrivals, 0)
+    }
+
     // MARK: - Until the page stands still
 
     /// The keyboard was closed, and the iPad was turned at once. iOS moved the page 18 milliseconds after the turn, in the same room.

@@ -72,6 +72,11 @@ public final class NoticeRefresh {
     private let scrollView: () -> UIScrollView?
     private let news: () -> [String?]
     private let refresh: (@escaping () -> Void) -> Void
+    /// Something new was there while the person read another part.
+    private var hasMissedNews = false
+    private var lastLoad = Clock.now
+    /// Without a notice, for example if the person has turned them off, nothing tells the page that a message has come.
+    private static let longestTrust: TimeInterval = 30
 
     /// - parameters:
     ///   - newsPlace: Only a person who is there gets the news onto the page.
@@ -90,20 +95,34 @@ public final class NoticeRefresh {
         self.refresh = refresh
     }
 
+    /// The person has read another part and is where the news stands now.
+    func personDidArrive() {
+        if hasMissedNews || Clock.now.timeIntervalSince(lastLoad) > Self.longestTrust { load {} }
+    }
+
+    private func load(completion: @escaping () -> Void) {
+        hasMissedNews = false
+        lastLoad = Clock.now
+        refresh(completion)
+    }
+
     /// - parameters:
     ///   - timeout: Without an answer after this time the notice shows as usual.
     ///   - settleTime: The time from the answer of the server until the page shows it.
     ///   - completion: Gets true only if the person can see something new. It is called once.
     func showNews(timeout: TimeInterval = 5, settleTime: TimeInterval = 0.5, completion: @escaping (Bool) -> Void) {
         // Somebody who reads another part keeps the place, and gets the notice.
-        guard isNewsInView else { return completion(false) }
+        guard isNewsInView else {
+            hasMissedNews = true
+            return completion(false)
+        }
         let before = news()
         var waiting: ((Bool) -> Void)? = completion
         let finish = { (isShown: Bool) in
             waiting?(isShown)
             waiting = nil
         }
-        refresh {
+        load {
             DispatchQueue.main.asyncAfter(deadline: .now() + settleTime) {
                 finish(self.isNewsInView && self.news() != before)
             }

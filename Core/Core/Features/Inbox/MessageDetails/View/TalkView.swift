@@ -69,6 +69,7 @@ struct TalkView: View {
             // The new row has no place before the next turn of the main queue.
             DispatchQueue.main.async { scrollView?.moveToEnd() }
         }
+        .onChange(of: end.arrivals) { model.didArriveAtNewest() }
         .onScrollPhaseChange { old, new, context in
             if new == .tracking || new == .interacting { end.willScroll() }
             if new == .idle { end.didStop() }

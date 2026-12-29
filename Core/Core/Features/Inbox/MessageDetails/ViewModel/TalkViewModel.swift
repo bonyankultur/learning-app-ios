@@ -31,6 +31,8 @@ final class TalkViewModel: ObservableObject {
     let details: MessageDetailsViewModel
     let receivers: TalkReceivers
     let field: TalkFieldViewModel
+    /// See `NoticeRefresh.personDidArrive`.
+    var didArriveAtNewest: () -> Void = {}
 
     // MARK: - Private
 

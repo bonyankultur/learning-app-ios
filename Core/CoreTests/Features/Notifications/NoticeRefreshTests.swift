@@ -130,6 +130,34 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(refreshCount, 1)
     }
 
+    // MARK: - Back at the news
+
+    func test_personDidArrive_shouldLoadWhatCameInTheMeantime() {
+        Clock.mockNow(Date())
+        defer { Clock.reset() }
+        let testee = makeRefresh(newsAfterRefresh: testData.new, newsPlace: .end)
+
+        // WHEN nothing has come, and the page is new
+        testee.personDidArrive()
+        // THEN
+        XCTAssertEqual(refreshCount, 0)
+
+        // WHEN a notice came while the person read further up
+        testee.showNews { XCTAssertEqual($0, false) }
+        XCTAssertEqual(refreshCount, 0)
+        testee.personDidArrive()
+        // THEN it loads once
+        XCTAssertEqual(refreshCount, 1)
+        testee.personDidArrive()
+        XCTAssertEqual(refreshCount, 1)
+
+        // WHEN there was no notice for some time
+        Clock.mockNow(Clock.now.addingTimeInterval(31))
+        testee.personDidArrive()
+        // THEN
+        XCTAssertEqual(refreshCount, 2)
+    }
+
     // MARK: - Page of a notice
 
     func test_noticeRefresh_shouldFindThePageInsideTheOneWithTheAddress() {
