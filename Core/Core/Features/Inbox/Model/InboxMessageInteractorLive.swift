@@ -207,7 +207,11 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
     private func uploadWorkflowStateToAPI(messageId: String, state: ConversationWorkflowState, changesCount: Bool) {
         let request = PutConversationRequest(id: messageId, workflowState: state)
         let didArrive = changesCount ? UnreadMessageCount.shared.changeWillGoOut(env: env) : {}
-        env.api.makeRequest(request, callback: { _, _, _ in didArrive() })
+        let stateDidArrive = ConversationNews.shared.stateWillChange(to: state, in: messageId, of: session)
+        env.api.makeRequest(request, callback: { _, _, error in
+            stateDidArrive(error == nil)
+            didArrive()
+        })
     }
 
     private func updateWorkflowStateLocally(message: InboxMessageListItem, newState: ConversationWorkflowState) {

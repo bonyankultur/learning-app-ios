@@ -51,6 +51,7 @@ final class ConversationNews {
     private let lock = NSLock()
     private var arrived: [Key: [(messageID: String, at: TimeInterval)]] = [:]
     private var newestQuestion: [Key: TimeInterval] = [:]
+    private var states: [Key: (state: ConversationWorkflowState, since: TimeInterval, isOnItsWay: Bool)] = [:]
 
     func didArrive(_ messageIDs: [String], in conversationID: String, for question: Question) {
         let key = Key(personID: question.personID, conversationID: conversationID)
@@ -72,11 +73,45 @@ final class ConversationNews {
         }
     }
 
+    // MARK: - Read, unread and archived
+
+    /// The server has taken the conversation as read, because the app has shown it.
+    func didRead(_ conversationID: String, isArchived: Bool, for question: Question) {
+        let key = Key(personID: question.personID, conversationID: conversationID)
+        lock.withLock { states[key] = (isArchived ? .archived : .read, Self.now, false) }
+    }
+
+    /// The person has changed it on this phone, and the server gets it now.
+    /// - returns: Call it with the answer: true if the server has taken it.
+    func stateWillChange(to state: ConversationWorkflowState, in conversationID: String, of session: LoginSession?) -> (Bool) -> Void {
+        let key = Key(personID: session?.uniqueID ?? "", conversationID: conversationID)
+        let since = Self.now
+        lock.withLock { states[key] = (state, since, true) }
+        return { [self] isTaken in
+            lock.withLock {
+                // The person can have changed it once more.
+                guard states[key]?.since == since else { return }
+                states[key] = isTaken ? (state, Self.now, false) : nil
+            }
+        }
+    }
+
+    /// - returns: The state that must stay, because the answer to this question does not know it yet. Nil if the answer is right.
+    func stateToKeep(in conversationID: String, after question: Question) -> ConversationWorkflowState? {
+        let key = Key(personID: question.personID, conversationID: conversationID)
+        return lock.withLock {
+            guard let known = states[key] else { return nil }
+            let isOnItsWay = known.isOnItsWay && Self.now - known.since < Self.longestWait
+            return isOnItsWay || known.since >= question.askedAt ? known.state : nil
+        }
+    }
+
     /// At the logout.
     func forget(_ session: LoginSession) {
         lock.withLock {
             arrived = arrived.filter { $0.key.personID != session.uniqueID }
             newestQuestion = newestQuestion.filter { $0.key.personID != session.uniqueID }
+            states = states.filter { $0.key.personID != session.uniqueID }
         }
     }
 }

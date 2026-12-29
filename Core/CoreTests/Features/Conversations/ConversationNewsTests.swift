@@ -65,6 +65,65 @@ final class ConversationNewsTests: XCTestCase {
         XCTAssertEqual(keep(after: question1), [])
     }
 
+    // MARK: - State
+
+    func test_stateToKeep_whenTheTalkWasRead_shouldStandAgainstOlderQuestionsOnly() {
+        let question = ConversationNews.Question(of: testData.person1)
+        let otherPerson = ConversationNews.Question(of: testData.person2)
+        XCTAssertEqual(state(after: question), nil)
+
+        testee.didRead(testData.conversationID, isArchived: false, for: question)
+
+        XCTAssertEqual(state(after: question), .read)
+        XCTAssertEqual(state(after: otherPerson), nil)
+        XCTAssertEqual(testee.stateToKeep(in: "43", after: question), nil)
+        XCTAssertEqual(state(after: .init(of: testData.person1)), nil)
+
+        testee.didRead(testData.conversationID, isArchived: true, for: question)
+        XCTAssertEqual(state(after: question), .archived)
+    }
+
+    func test_stateToKeep_whileTheChangeIsOnItsWay_shouldStandAgainstAllQuestions() {
+        let didArrive = testee.stateWillChange(to: .archived, in: testData.conversationID, of: testData.person1)
+        let question = ConversationNews.Question(of: testData.person1)
+        XCTAssertEqual(state(after: question), .archived)
+
+        // WHEN the server has it, a question from before still does not know it
+        didArrive(true)
+        XCTAssertEqual(state(after: question), .archived)
+        XCTAssertEqual(state(after: .init(of: testData.person1)), nil)
+    }
+
+    func test_stateToKeep_whenTheServerRefusesTheChange_shouldBeNil() {
+        let question = ConversationNews.Question(of: testData.person1)
+        let first = testee.stateWillChange(to: .archived, in: testData.conversationID, of: testData.person1)
+        let second = testee.stateWillChange(to: .unread, in: testData.conversationID, of: testData.person1)
+
+        // WHEN it is not the last change
+        first(false)
+        XCTAssertEqual(state(after: question), .unread)
+
+        // WHEN it is the last one
+        second(false)
+        XCTAssertEqual(state(after: question), nil)
+    }
+
+    func test_forget_shouldForgetTheStatesOfThisPerson() {
+        let question1 = ConversationNews.Question(of: testData.person1)
+        let question2 = ConversationNews.Question(of: testData.person2)
+        testee.didRead(testData.conversationID, isArchived: false, for: question1)
+        testee.didRead(testData.conversationID, isArchived: false, for: question2)
+
+        testee.forget(testData.person1)
+
+        XCTAssertEqual(state(after: question1), nil)
+        XCTAssertEqual(state(after: question2), .read)
+    }
+
+    private func state(after question: ConversationNews.Question) -> ConversationWorkflowState? {
+        testee.stateToKeep(in: testData.conversationID, after: question)
+    }
+
     func test_forget_shouldForgetOnlyThisPerson() {
         let question1 = ConversationNews.Question(of: testData.person1)
         let question2 = ConversationNews.Question(of: testData.person2)

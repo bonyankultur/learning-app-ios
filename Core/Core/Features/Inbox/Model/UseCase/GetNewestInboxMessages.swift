@@ -37,6 +37,7 @@ final class GetNewestInboxMessages: UseCase {
     private let list: GetInboxMessageList
     private let mayWrite: (@escaping (Bool) -> Void) -> Void
     private var askedAt = Clock.now
+    private var question = ConversationNews.Question(of: nil)
 
     /// - parameters:
     ///   - mayWrite: Answers when no row can move under a finger, or with false if the person is not at the newest row any more.
@@ -47,6 +48,7 @@ final class GetNewestInboxMessages: UseCase {
 
     func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
         askedAt = Clock.now
+        question = .init(of: environment.currentSession)
         environment.api.makeRequest(list.request) { [mayWrite] response, urlResponse, error in
             guard error == nil, response != nil else {
                 return completionHandler(nil, urlResponse, error ?? NSError.internalError())
@@ -62,10 +64,9 @@ final class GetNewestInboxMessages: UseCase {
     func write(response: [APIConversation]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         guard let response else { return }
         let rows: [InboxMessageListItem] = client.fetch(scope: scope)
-        let answeredIDs = Set(response.map(\.id.value))
-        let isWholeList = response.count < Self.rowsOnAPage
         let rowsOfServer = rows.filter { !$0.isUnansweredUnderAll }
-        hasGap = !isWholeList && !rowsOfServer.isEmpty && !rowsOfServer.contains { answeredIDs.contains($0.messageId) }
+        let isWholeList = response.count < Self.rowsOnAPage
+        hasGap = !isWholeList && !rowsOfServer.isEmpty && !hasUnchangedRow(in: response, rows: rowsOfServer)
         if hasGap { return }
 
         // An own answer can have arrived while this question was on its way. The answer of the server does not know it.
@@ -73,20 +74,48 @@ final class GetNewestInboxMessages: UseCase {
         let newerHere = rows
             .filter { $0.dateRaw.map { $0 > changedSince } == true }
             .reduce(into: [String: (text: String, date: Date?)]()) { $0[$1.messageId] = ($1.message, $1.dateRaw) }
+        // The same goes for what the person has read or put into the archive.
+        let statesHere = response.reduce(into: [String: ConversationWorkflowState]()) {
+            $0[$1.id.value] = ConversationNews.shared.stateToKeep(in: $1.id.value, after: question)
+        }
 
-        list.write(response: response, urlResponse: urlResponse, to: client)
+        list.write(response: response.filter { belongsToList(statesHere[$0.id.value]) }, urlResponse: urlResponse, to: client)
 
+        let answeredIDs = Set(response.map(\.id.value))
         let answered: [InboxMessageListItem] = client.fetch(scope: scope).filter { answeredIDs.contains($0.messageId) }
-        let oldestDate = answered.compactMap(\.dateRaw).min()
         for row in answered {
+            if let state = statesHere[row.messageId] { row.state = state }
             guard let newer = newerHere[row.messageId], let date = newer.date, date > row.dateRaw ?? .distantPast else { continue }
             row.message = newer.text
             row.dateRaw = date
         }
-        // Between the newest and the oldest row of the answer nothing is missing. What is not in it has gone, for example into the archive.
-        client.delete(rowsOfServer.filter { row in
-            guard !answeredIDs.contains(row.messageId), newerHere[row.messageId] == nil else { return false }
-            return isWholeList || (row.dateRaw ?? .distantPast) > (oldestDate ?? .distantFuture)
-        })
+        // Only the whole list says what has gone. For the author of an answer, Canvas leaves the conversation where it was, but the row here has
+        // the date of the answer. So its place in the answer of the server cannot be known from its date.
+        if isWholeList {
+            client.delete(rowsOfServer.filter { !answeredIDs.contains($0.messageId) && newerHere[$0.messageId] == nil })
+        }
+    }
+
+    /// The server has all rows down to such a one in its answer, and the saved ones go on from there. Without one, some can be missing between
+    /// them. A conversation that is only known is not enough: somebody can have written in it, and then it comes from far below.
+    private func hasUnchangedRow(in response: [APIConversation], rows: [InboxMessageListItem]) -> Bool {
+        let dates = rows.reduce(into: [String: Date]()) { $0[$1.messageId] = $1.dateRaw }
+        return response.contains { conversation in
+            let date = list.messageScope == .sent
+                ? conversation.last_authored_message_at ?? conversation.last_message_at
+                : [conversation.last_message_at, conversation.last_authored_message_at].compactMap { $0 }.max()
+            return date != nil && dates[conversation.id.value] == date
+        }
+    }
+
+    /// - parameters:
+    ///   - stateHere: Nil if the server knows it better.
+    private func belongsToList(_ stateHere: ConversationWorkflowState?) -> Bool {
+        guard let stateHere else { return true }
+        switch list.messageScope {
+        case .inbox, .unread: return stateHere != .archived
+        case .archived: return stateHere == .archived
+        case .starred, .sent: return true
+        }
     }
 }
