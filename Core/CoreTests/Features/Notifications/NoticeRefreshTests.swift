@@ -89,6 +89,47 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(refreshCount, 0)
     }
 
+    // MARK: - News at the end of the page
+
+    func test_showNews_whenTheNewsStandsAtTheEnd_shouldBeTrueOnlyThere() {
+        // WHEN the person stands at the newest message, and the keyboard covers a part of the page
+        scrollView.contentInset.bottom = 200
+        scrollView.contentOffset.y = 1600
+        // THEN
+        XCTAssertEqual(showNews(newsAfterRefresh: testData.new, newsPlace: .end), true)
+        XCTAssertEqual(refreshCount, 1)
+
+        // WHEN the person reads further up
+        news = testData.old
+        scrollView.contentOffset.y = 0
+        // THEN
+        XCTAssertEqual(showNews(newsAfterRefresh: testData.new, newsPlace: .end), false)
+        XCTAssertEqual(refreshCount, 1)
+        XCTAssertEqual(scrollView.contentOffset.y, 0)
+
+        // WHEN all messages have room
+        scrollView.contentSize.height = 100
+        // THEN
+        XCTAssertEqual(showNews(newsAfterRefresh: testData.new, newsPlace: .end), true)
+        XCTAssertEqual(refreshCount, 2)
+    }
+
+    func test_showNewsWhenTheAppComesBack_shouldAskOnlyWhereTheNewsStands() {
+        let testee = makeRefresh(newsAfterRefresh: testData.new, newsPlace: .end)
+        testee.showNewsWhenTheAppComesBack()
+
+        // WHEN the person reads further up
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(refreshCount, 0)
+
+        // WHEN the person stands at the newest message
+        scrollView.contentOffset.y = 1400
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        // THEN
+        XCTAssertEqual(refreshCount, 1)
+    }
+
     // MARK: - Page of a notice
 
     func test_noticeRefresh_shouldFindThePageInsideTheOneWithTheAddress() {
@@ -116,8 +157,9 @@ final class NoticeRefreshTests: XCTestCase {
 
     // MARK: - Private helpers
 
-    private func makeRefresh(newsAfterRefresh: [String]?) -> NoticeRefresh {
+    private func makeRefresh(newsAfterRefresh: [String]?, newsPlace: NoticeRefresh.NewsPlace = .beginning) -> NoticeRefresh {
         NoticeRefresh(
+            newsPlace: newsPlace,
             scrollView: { [weak self] in self?.scrollView },
             news: { [weak self] in self?.news ?? [] },
             refresh: { [weak self] completion in
@@ -129,10 +171,10 @@ final class NoticeRefreshTests: XCTestCase {
         )
     }
 
-    private func showNews(newsAfterRefresh: [String]?) -> Bool? {
+    private func showNews(newsAfterRefresh: [String]?, newsPlace: NoticeRefresh.NewsPlace = .beginning) -> Bool? {
         var result: Bool?
         let answered = expectation(description: "answered once")
-        makeRefresh(newsAfterRefresh: newsAfterRefresh).showNews(timeout: 0.2, settleTime: 0.05) {
+        makeRefresh(newsAfterRefresh: newsAfterRefresh, newsPlace: newsPlace).showNews(timeout: 0.2, settleTime: 0.05) {
             result = $0
             answered.fulfill()
         }

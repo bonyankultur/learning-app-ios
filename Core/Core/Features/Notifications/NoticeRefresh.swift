@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 import UIKit
 
 private var noticeRefreshKey: UInt8 = 0
@@ -60,19 +61,30 @@ extension UIViewController {
 
 /// Gets the news of a notice onto the page that is already open. Only then may the notice stay silent.
 public final class NoticeRefresh {
+
+    /// Where the news of a page stands. In a talk the newest message is the last one.
+    public enum NewsPlace {
+        case beginning, end
+    }
+
+    private let newsPlace: NewsPlace
+    private var appSubscription: AnyCancellable?
     private let scrollView: () -> UIScrollView?
     private let news: () -> [String?]
     private let refresh: (@escaping () -> Void) -> Void
 
     /// - parameters:
-    ///   - scrollView: The scrolling part of the page. The news stands where it begins.
+    ///   - newsPlace: Only a person who is there gets the news onto the page.
+    ///   - scrollView: The scrolling part of the page.
     ///   - news: What the page shows now of the things that a notice tells about.
     ///   - refresh: The same as "pull to refresh". Must not touch a text that the person writes.
     public init(
+        newsPlace: NewsPlace = .beginning,
         scrollView: @escaping () -> UIScrollView?,
         news: @escaping () -> [String?],
         refresh: @escaping (@escaping () -> Void) -> Void
     ) {
+        self.newsPlace = newsPlace
         self.scrollView = scrollView
         self.news = news
         self.refresh = refresh
@@ -83,8 +95,8 @@ public final class NoticeRefresh {
     ///   - settleTime: The time from the answer of the server until the page shows it.
     ///   - completion: Gets true only if the person can see something new. It is called once.
     func showNews(timeout: TimeInterval = 5, settleTime: TimeInterval = 0.5, completion: @escaping (Bool) -> Void) {
-        // Somebody who reads further down keeps the place, and gets the notice.
-        guard isBeginningInView else { return completion(false) }
+        // Somebody who reads another part keeps the place, and gets the notice.
+        guard isNewsInView else { return completion(false) }
         let before = news()
         var waiting: ((Bool) -> Void)? = completion
         let finish = { (isShown: Bool) in
@@ -93,15 +105,26 @@ public final class NoticeRefresh {
         }
         refresh {
             DispatchQueue.main.asyncAfter(deadline: .now() + settleTime) {
-                finish(self.isBeginningInView && self.news() != before)
+                finish(self.isNewsInView && self.news() != before)
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false) }
     }
 
-    private var isBeginningInView: Bool {
+    /// For a page on which the person waits for an answer. What came while the app was away has shown its notice already.
+    func showNewsWhenTheAppComesBack() {
+        appSubscription = NotificationCenter.default
+            .publisher(for: UIApplication.willEnterForegroundNotification)
+            .sink { [weak self] _ in self?.showNews { _ in } }
+    }
+
+    private var isNewsInView: Bool {
         // A closed drawer has a page in it too, but nobody can see that.
         guard let scrollView = scrollView(), scrollView.window != nil, scrollView.bounds.height > 100 else { return false }
-        return scrollView.contentOffset.y + scrollView.adjustedContentInset.top <= 20
+        let insets = scrollView.adjustedContentInset
+        switch newsPlace {
+        case .beginning: return scrollView.contentOffset.y + insets.top <= 20
+        case .end: return scrollView.contentOffset.y + scrollView.bounds.height - insets.bottom >= scrollView.contentSize.height - 20
+        }
     }
 }
