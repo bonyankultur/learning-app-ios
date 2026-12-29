@@ -33,6 +33,8 @@ final class TalkViewModel: ObservableObject {
     let field: TalkFieldViewModel
     /// See `NoticeRefresh.personDidArrive`.
     var didArriveAtNewest: () -> Void = {}
+    /// The page is on the screen again, for example after another tab.
+    var didAppear: () -> Void = {}
 
     // MARK: - Private
 

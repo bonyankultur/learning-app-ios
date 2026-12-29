@@ -298,6 +298,9 @@ class LocalNotificationsInteractorTests: CoreTestCase {
 
     func test_showInOpenApp_whenSomebodyHasWritten_shouldAskForTheNumberOnEachPage() {
         defer { TabBarBadgeCounts.unreadMessageCount = 0 }
+        var newsCount = 0
+        let subscription = MessageNews.shared.didGetNotice.sink { newsCount += 1 }
+        defer { subscription.cancel() }
         var askCount = 0
         api.mock(GetConversationsUnreadCountRequest()) { _ in
             askCount += 1
@@ -310,11 +313,13 @@ class LocalNotificationsInteractorTests: CoreTestCase {
         drainMainQueue()
         // THEN
         XCTAssertEqual(askCount, 0)
+        XCTAssertEqual(newsCount, 0)
 
         // WHEN
         XCTAssertEqual(show(makePush(category: "message", url: "/conversations/42"), over: UIViewController()), everything)
         // THEN
         waitUntil(5, shouldFail: true) { TabBarBadgeCounts.unreadMessageCount == 42 }
+        XCTAssertEqual(newsCount, 1)
     }
 
     func test_handInTexts_shouldExistInSwedish() throws {

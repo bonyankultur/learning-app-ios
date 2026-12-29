@@ -32,6 +32,11 @@ public protocol InboxMessageInteractor {
 
     // MARK: - Inputs
     func refresh() -> Future<Void, Never>
+    /// Brings only the newest rows. All others stay, also the older ones that the person has loaded.
+    /// - parameters:
+    ///   - mayWrite: See `GetNewestInboxMessages`.
+    /// - returns: False if the list does not have them now.
+    func loadNewest(mayWrite: @escaping (@escaping (Bool) -> Void) -> Void) -> Future<Bool, Never>
     func setContext(_ context: Context?) -> Future<Void, Never>
     func setScope(_ scope: InboxMessageScope) -> Future<Void, Never>
     func updateState(message: InboxMessageListItem, state: ConversationWorkflowState) -> Future<Void, Never>
@@ -41,4 +46,8 @@ public protocol InboxMessageInteractor {
 public extension InboxMessageInteractor {
     var error: Error? { nil }
     var isNotUpdated: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
+
+    func loadNewest(mayWrite: @escaping (@escaping (Bool) -> Void) -> Void) -> Future<Bool, Never> {
+        Future { $0(.success(false)) }
+    }
 }

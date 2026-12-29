@@ -63,8 +63,11 @@ public class LocalNotificationsInteractor {
             return answer(owner == .shownPerson && page?.isShowingFault(ofHandInTo: url.lastPathComponent) == true)
         }
         let notice = PushNotice(rawValue: request.content.categoryIdentifier)
-        // Also on a page that has nothing to do with it. The tab stands under each of them.
-        if owner == .shownPerson, notice == .message { UnreadMessageCount.shared.ask() }
+        if owner == .shownPerson, notice == .message {
+            // Also on a page that has nothing to do with it. The tab stands under each of them.
+            UnreadMessageCount.shared.ask()
+            MessageNews.shared.didGetNotice.send()
+        }
         guard owner == .shownPerson,
               let notice,
               let refresh = page?.noticeRefresh(where: { notice.isShown(at: $0, url: url, app: app) })

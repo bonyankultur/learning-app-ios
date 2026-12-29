@@ -125,6 +125,29 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
         }
     }
 
+    public func loadNewest(mayWrite: @escaping (@escaping (Bool) -> Void) -> Void) -> Future<Bool, Never> {
+        Future { [self] promise in
+            guard session == env.currentSession else { return promise(.success(false)) }
+            let loadAll = { [self] in
+                messageListStore.refresh(force: true) { [weak messageListStore] _ in promise(.success(messageListStore?.error == nil)) }
+            }
+            // Nothing stands in the list that could jump, and only the store can end its other states.
+            guard state.value == .data else { return _ = loadAll() }
+
+            // The person can choose another filter while this is on its way.
+            let list = GetInboxMessageList(currentUserId: session?.userID ?? "")
+            list.messageScope = messageListUseCase.messageScope
+            list.context = messageListUseCase.context
+            let useCase = GetNewestInboxMessages(list: list, mayWrite: mayWrite)
+            useCase.fetch(environment: env, force: true) { _, _, error in
+                performUIUpdate {
+                    if useCase.hasGap { return _ = loadAll() }
+                    promise(.success(error == nil))
+                }
+            }
+        }
+    }
+
     public func setContext(_ context: Context?) -> Future<Void, Never> {
         Future<Void, Never> { [self, messageListUseCase, messageListStore, messages, state] promise in
             messageListUseCase.context = context
