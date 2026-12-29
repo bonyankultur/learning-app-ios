@@ -80,7 +80,9 @@ public final class NoticeRefresh {
     private static let longestTrust: TimeInterval = 30
     private var runningLoad: (id: Foundation.UUID, startedAt: Date)?
     /// They came while a load was running. Its answer can be older than their news, so one more load follows for all of them.
-    private var waitingForNextLoad: [() -> Void] = []
+    private var waitingForNextLoad: [(Bool) -> Void] = []
+    /// The notices that wait for their answer now, and what the page had before the first of them.
+    private var noticesTogether: (before: [String?], waiting: Int, shown: Int)?
     /// A page can go away without an answer. Then the next load must not wait for ever.
     private static let longestLoad: TimeInterval = 10
 
@@ -106,10 +108,12 @@ public final class NoticeRefresh {
 
     /// The person has read another part and is where the news stands now.
     func personDidArrive() {
-        if hasMissedNews || Clock.now.timeIntervalSince(lastLoad) > Self.longestTrust { load {} }
+        if hasMissedNews || Clock.now.timeIntervalSince(lastLoad) > Self.longestTrust { load { _ in } }
     }
 
-    private func load(completion: @escaping () -> Void) {
+    /// - parameters:
+    ///   - completion: Gets false if there was no answer.
+    private func load(completion: @escaping (Bool) -> Void) {
         if let runningLoad, Clock.now.timeIntervalSince(runningLoad.startedAt) < Self.longestLoad {
             waitingForNextLoad.append(completion)
             return
@@ -119,8 +123,9 @@ public final class NoticeRefresh {
         hasMissedNews = false
         lastLoad = Clock.now
         refresh { [weak self] in
-            if let self, hasFailed() { hasMissedNews = true }
-            completion()
+            let hasAnswer = self?.hasFailed() == false
+            if !hasAnswer { self?.hasMissedNews = true }
+            completion(hasAnswer)
             self?.loadDidEnd(id)
         }
     }
@@ -132,10 +137,10 @@ public final class NoticeRefresh {
         guard !waitingForNextLoad.isEmpty else { return }
         let waiting = waitingForNextLoad
         waitingForNextLoad = []
-        let tellAll = { waiting.forEach { $0() } }
+        let tellAll = { (hasAnswer: Bool) in waiting.forEach { $0(hasAnswer) } }
         guard isNewsInView else {
             hasMissedNews = true
-            return tellAll()
+            return tellAll(false)
         }
         load(completion: tellAll)
     }
@@ -150,28 +155,47 @@ public final class NoticeRefresh {
             hasMissedNews = true
             return completion(false)
         }
-        let before = news()
+        var together = noticesTogether ?? (before: news(), waiting: 0, shown: 0)
+        together.waiting += 1
+        noticesTogether = together
         var waiting: ((Bool) -> Void)? = completion
-        let finish = { (isShown: Bool) in
-            waiting?(isShown)
+        let finish = { [self] (isShown: Bool) in
+            guard let answer = waiting else { return }
             waiting = nil
+            noticeDidGetAnswer(isShown)
+            answer(isShown)
         }
-        load {
+        load { hasAnswer in
+            // The page can show what an earlier load has brought. That says nothing about this notice.
+            guard hasAnswer else { return finish(false) }
             DispatchQueue.main.asyncAfter(deadline: .now() + settleTime) {
-                finish(self.isNewsInView && Self.hasMore(self.news(), than: before))
+                finish(self.isNewsInView && self.hasNewsForOneMoreNotice)
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false) }
     }
 
+    /// Each notice needs something new of its own. If two came and the page has only one new message, the second notice must show.
+    private var hasNewsForOneMoreNotice: Bool {
+        guard let noticesTogether else { return false }
+        return Self.count(of: news(), notIn: noticesTogether.before) > noticesTogether.shown
+    }
+
+    private func noticeDidGetAnswer(_ isShown: Bool) {
+        guard var together = noticesTogether else { return }
+        together.waiting -= 1
+        if isShown { together.shown += 1 }
+        noticesTogether = together.waiting > 0 ? together : nil
+    }
+
     /// Something that has gone from the page is no news.
-    private static func hasMore(_ news: [String?], than before: [String?]) -> Bool {
+    private static func count(of news: [String?], notIn before: [String?]) -> Int {
         var known = before
-        return news.contains { one in
+        return news.filter { one in
             guard let index = known.firstIndex(of: one) else { return true }
             known.remove(at: index)
             return false
-        }
+        }.count
     }
 
     /// For a page on which the person waits for an answer. What came while the app was away has shown its notice already.
