@@ -28,7 +28,7 @@ struct TalkFieldView: View {
 
     @Environment(\.viewController) private var controller
     @Environment(\.appEnvironment) private var env
-    /// Not used in the body: it draws the texts again when the text size changes.
+    /// It also draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isWaitingLong = false
     @ScaledMetric private var uiScale: CGFloat = 1
@@ -39,7 +39,18 @@ struct TalkFieldView: View {
         // The button below gives back this same line. So a press sends only to those who stood here when it was drawn.
         let line = field.pressedLine ?? TalkLine(of: receivers)
         VStack(alignment: .leading, spacing: 8) {
-            lineView(line)
+            if dynamicTypeSize.isAccessibilitySize {
+                // With the keyboard there is no room for a long line. It must not be cut: its end says what the person can do.
+                UpToHeightOfContent {
+                    ScrollView {
+                        lineView(line)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+            } else {
+                lineView(line)
+            }
             if !compose.attachments.isEmpty { files }
             if let text = compose.heldText { note(text, isRed: false) }
             HStack(alignment: .bottom, spacing: 4) {
@@ -249,6 +260,22 @@ struct TalkFieldView: View {
         .frame(maxHeight: 150)
         .fixedSize(horizontal: false, vertical: true)
         .disabled(compose.isSending)
+    }
+}
+
+/// Makes a `ScrollView` as high as its content, and less high if there is no room. Alone it takes all the room there is.
+private struct UpToHeightOfContent: Layout {
+    /// One line can always be touched.
+    private static let minHeight: CGFloat = 44
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) else { return .zero }
+        let height = max(proposal.height ?? content.height, Self.minHeight)
+        return CGSize(width: content.width, height: min(height, content.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
