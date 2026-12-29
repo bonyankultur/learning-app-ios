@@ -203,7 +203,7 @@ public class InboxViewModel: ObservableObject {
               let talk: Conversation = env.database.viewContext.first(where: #keyPath(Conversation.id), equals: id),
               !talk.messages.isEmpty, !talk.cannotReply,
               // The talk takes out who is not in it.
-              Set(draft.content.recipients.flatMap(\.ids)).isSubset(of: talk.audienceIDs + [session.userID])
+              Set(draft.content.recipients.flatMap(\.ids)).isSubset(of: talk.audience.map(\.id) + [session.userID])
         else { return nil }
         return id
     }

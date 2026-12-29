@@ -40,10 +40,7 @@ struct FamilyAnswer {
         /// - parameters:
         ///   - course: Nil if the conversation belongs to none. Then the role in any course counts.
         init(_ person: ConversationParticipant, in course: Context?) {
-            self.init(roles: Set(person.commonCourses.filter { course == nil || $0.courseID == course?.id }.map(\.role)))
-        }
-
-        init(roles: Set<String>) {
+            let roles = Set(person.commonCourses.filter { course == nil || $0.courseID == course?.id }.map(\.role))
             let has = { (role: Role) in roles.contains(role.rawValue) }
             self = if has(.student) {
                 .pupil

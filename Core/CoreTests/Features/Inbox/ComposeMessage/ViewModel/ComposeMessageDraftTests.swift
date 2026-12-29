@@ -1507,91 +1507,80 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(testee.bodyText, testData.text)
     }
 
-    func test_answer_toSomebodyWhoIsNotInTheConversation_shouldPassTheSameStops() throws {
+    func test_answer_withSomebodyWhoIsNotInTheTalk_shouldWaitUntilTheyAreTakenOut() throws {
         environment.app = .teacher
         familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
-        familyInteractor.logins = ["2": true, "8": false]
         _ = makeConversationOfTwoFamilies()
-
-        // WHEN it is a child without a login, and nobody else
-        try openAnswer(to: ["8"], in: .draft)
-        // THEN
-        XCTAssertEqual(testee.sendButtonActive, false)
-        testee.didTapSend.accept(WeakViewController())
-        XCTAssertEqual(interactor.sendCount, 0)
-
-        // WHEN nobody knows to which family somebody belongs
         try openAnswer(to: ["2", "4", "9"], in: .draft)
-        // The first press says that nobody knows if they can read it
-        testee.didTapSend.accept(WeakViewController())
-        XCTAssertNil(testee.openedNames)
+        let text = "name 9 is not in this conversation. Remove name 9, or write a new message."
+        XCTAssertEqual(testee.stopLine?.notes, [.init(text: text, isRed: true)])
+        XCTAssertEqual(testee.sendButtonActive, false)
+
+        // WHEN
         testee.didTapSend.accept(WeakViewController())
         // THEN
-        XCTAssertEqual(testee.reachText, "The answer goes to 3 people.")
-        XCTAssertEqual(testee.openedNames, .toSend)
         XCTAssertEqual(interactor.sendCount, 0)
-    }
+        XCTAssertNil(testee.openedNames)
+        XCTAssertEqual(testee.recipients.filter(testee.canRemove).flatMap(\.ids), ["9"])
 
-    func test_answer_toSomebodyElseAlone_whenNobodyKnowsIfTheyHaveALogin_shouldStopOnce() throws {
-        environment.app = .teacher
-        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
-        // The question gets no answer, the person is not in the class, or the talk has no class
-        let cases: [(logins: [String: Bool]?, context: String?)] = [(nil, "course_42"), (["2": true], "course_42"), (["8": false], nil)]
-
-        for (logins, context) in cases {
-            familyInteractor.logins = logins
-            Conversation.make(from: .make(id: "42", participants: [.make(id: "2")], audience: ["2"], context_code: context))
-            try openAnswer(to: ["8"], in: .draft)
-
-            // WHEN
-            testee.didTapSend.accept(WeakViewController())
-            // THEN
-            XCTAssertEqual(interactor.sendCount, 0)
-            XCTAssertEqual(testee.stopLine?.notes.map(\.isRed), [true])
-
-            // WHEN the person has read it
-            testee.didTapSend.accept(WeakViewController())
-            // THEN
-            XCTAssertEqual(interactor.sendCount, 1)
-        }
-    }
-
-    func test_answer_toATeacherWhomTheAddressBookKnows_shouldGoOutWithTheFirstPress() throws {
-        environment.app = .teacher
-        SearchRecipient.save(.make(id: "8", common_courses: ["42": ["TeacherEnrollment"]]), filter: "", in: databaseClient)
-        Conversation.make(from: .make(id: "42", participants: [.make(id: "2")], audience: ["2"], context_code: "course_42"))
-        try openAnswer(to: ["8"], in: .draft)
-
+        // WHEN the person takes them out
+        testee.recipients.last.map(testee.didRemoveRecipient.accept)
+        // THEN
+        XCTAssertEqual(testee.stopLine?.notes, [])
+        XCTAssertEqual(testee.bodyText, testData.text)
         testee.didTapSend.accept(WeakViewController())
-
         XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(interactor.answeredParameters?.recipientIDs.sorted(), ["2", "4"])
     }
 
-    func test_answer_toAListOfPeople_shouldNeverShowItWithoutTheirNames() throws {
+    func test_answer_withSeveralPeopleWhoAreNotInTheTalk_shouldNameThem() throws {
         environment.app = .teacher
         familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
-        familyInteractor.logins = ["8": true, "9": true]
         _ = makeConversationOfTwoFamilies()
-        try openAnswer(to: [], in: .draft, recipients: [Recipient(ids: ["8", "9"], name: "some list", avatarURL: nil)])
 
-        // WHEN the phone does not have the names
-        testee.didTapSend.accept(WeakViewController())
+        // WHEN nobody else gets it
+        try openAnswer(to: ["8", "9"], in: .draft)
         // THEN
-        XCTAssertEqual(testee.isShowingErrorDialog, true)
-        XCTAssertNil(testee.openedNames)
-        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(
+            testee.stopLine?.notes.map(\.text),
+            ["name 8 and name 9 are not in this conversation. Remove them, or write a new message."]
+        )
 
-        // WHEN the address book has come
-        for id in ["8", "9"] {
-            SearchRecipient.save(.make(id: ID(id), name: "name \(id)"), filter: "", in: databaseClient)
+        // WHEN they are taken out
+        testee.recipients.forEach(testee.didRemoveRecipient.accept)
+        // THEN the text waits for somebody
+        XCTAssertNil(testee.stopLine)
+        XCTAssertEqual(testee.sendButtonActive, false)
+        XCTAssertEqual(testee.bodyText, testData.text)
+
+        // WHEN only a part of a list is in the talk
+        let list = Recipient(ids: ["2", "9"], name: "some list", avatarURL: nil)
+        try openAnswer(to: [], in: .draft, recipients: [list])
+        // THEN
+        XCTAssertEqual(testee.stops?.outsiders, [list])
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.sendCount, 0)
+    }
+
+    func test_canAddRecipients_shouldBeTrueOnlyForANewOrForwardedMessage() throws {
+        let conversation = makeConversationOfTwoFamilies()
+
+        for type in [ComposeMessageOptions.MessageType.reply(conversation: conversation), .replyAll(conversation: conversation)] {
+            open(.init(fromType: type))
+            XCTAssertEqual(testee.isCourseVisible, true)
+            XCTAssertEqual(testee.canAddRecipients, false)
+            XCTAssertEqual(testee.recipients.contains(where: testee.canRemove), false)
         }
-        testee.isShowingErrorDialog = false
-        testee.selectedRecipients.send(testee.selectedRecipients.value)
-        testee.didTapSend.accept(WeakViewController())
-        // THEN
-        XCTAssertEqual(testee.openedNames, .toSend)
-        XCTAssertEqual(testee.stops?.people.map(\.name), ["name 8", "name 9"])
-        XCTAssertEqual(interactor.sendCount, 0)
+
+        try openAnswer(to: ["2"], in: .draft)
+        XCTAssertEqual(testee.canAddRecipients, false)
+
+        for type in [ComposeMessageOptions.MessageType.new, .forward(conversation: conversation, message: nil)] {
+            open(.init(fromType: type))
+            testee.selectedRecipients.send([testData.recipient])
+            XCTAssertEqual(testee.canAddRecipients, true)
+            XCTAssertEqual(testee.canRemove(testData.recipient), true)
+        }
     }
 
     func test_answer_toOneFamily_shouldGoOutWithTheFirstPress() throws {

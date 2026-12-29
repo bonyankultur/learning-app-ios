@@ -490,7 +490,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                         .accessibilitySortPriority(1)
                 }
 
-                if model.isCourseVisible {
+                if model.canAddRecipients {
                     TextField("", text: $model.textRecipientSearch, prompt: toPromptText)
                         .font(.regular16)
                         .focused($focusedInput, equals: .search)
@@ -509,7 +509,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             }
             Spacer()
 
-            if model.isCourseVisible {
+            if model.canAddRecipients {
                 addRecipientButton
                     .disabled(model.isReadOnly || model.isRecipientsDisabled)
                     .opacity(areReceiverButtonsDimmed ? RecipientPillView.dimmedOpacity : 1)
@@ -552,7 +552,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                 didTap: didTap(on: recipient),
                 isRemovalDimmed: areReceiverButtonsDimmed,
                 // The guardians of a fixed receiver can still change, so only the way to take the receiver out is not there.
-                removeDidTap: model.isCourseVisible && !model.isRecipientsDisabled ? { recipient in
+                removeDidTap: model.canRemove(recipient) && !model.isRecipientsDisabled ? { recipient in
                     model.didRemoveRecipient.accept(recipient)
                 } : nil
             )

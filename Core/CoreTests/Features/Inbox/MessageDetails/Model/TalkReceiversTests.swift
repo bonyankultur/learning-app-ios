@@ -426,7 +426,7 @@ final class TalkReceiversTests: CoreTestCase {
     func test_check_shouldLeaveTheMessageAsItIs() {
         interactor.guardians = ["20": ["30"], "21": ["31"]]
         show(twoFamilies, [(by: "30", to: ["7", "10", "20", "21", "31"])])
-        testee.setReceivers(["20", "21", "30"].map { TalkReceivers.Person(id: $0, name: "name \($0)", part: .unknown, isOnlyTeacher: false) })
+        testee.setReceivers(["20", "21", "30"].map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) })
         testee.didShow(line)
 
         XCTAssertEqual(testee.check(line), .readNamesFirst)
@@ -440,7 +440,7 @@ final class TalkReceiversTests: CoreTestCase {
         XCTAssertEqual(testee.check(line), .goesOut(receiverIDs: ["20", "21", "30"]))
 
         // WHEN the page chooses others
-        testee.setReceivers(["20", "21"].map { TalkReceivers.Person(id: $0, name: "name \($0)", part: .unknown, isOnlyTeacher: false) })
+        testee.setReceivers(["20", "21"].map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) })
         testee.didShow(line)
         // THEN
         XCTAssertEqual(testee.check(line), .readNamesFirst)

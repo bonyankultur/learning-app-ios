@@ -3478,6 +3478,16 @@
         }
       }
     },
+    "%@ are not in this conversation. Remove them, or write a new message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ är inte med i samtalet. Ta bort dem, eller skriv ett nytt meddelande."
+          }
+        }
+      }
+    },
     "%@ Auto" : {
       "comment" : "Weekly Auto / Daily Auto Synchronization Frequency",
       "localizations" : {
@@ -4545,6 +4555,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ har ingen egen inloggning, så ingen kan läsa ett svar här."
+          }
+        }
+      }
+    },
+    "%@ is not in this conversation. Remove %@, or write a new message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ är inte med i samtalet. Ta bort %2$@, eller skriv ett nytt meddelande."
           }
         }
       }
