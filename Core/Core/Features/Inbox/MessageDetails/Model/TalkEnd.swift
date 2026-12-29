@@ -36,24 +36,37 @@ struct TalkEnd {
 
         let room: Room
         let isAtEnd: Bool
+        fileprivate let offset: CGFloat
+        /// The offset of the oldest message, and of the newest one. If all of them have room, the end is not below the top.
+        fileprivate let top: CGFloat
+        fileprivate let end: CGFloat
 
-        init(offset: CGFloat, container: CGSize, topInset: CGFloat, bottomInset: CGFloat, contentHeight: CGFloat) {
-            room = Room(width: container.width, height: container.height - topInset - bottomInset, contentHeight: contentHeight)
+        /// - parameters:
+        ///   - container: As SwiftUI gives it, already without the insets. This was measured on an iPad: with the insets taken off once more, a
+        ///     long talk was never at its end.
+        init(offset: CGFloat, container: CGSize, topInset: CGFloat, contentHeight: CGFloat) {
+            room = Room(width: container.width, height: container.height, contentHeight: contentHeight)
+            self.offset = offset
+            top = -topInset
+            end = contentHeight - container.height - topInset
             // A part of a line does not count.
-            isAtEnd = offset + container.height - bottomInset >= contentHeight - 8
+            isAtEnd = offset >= end - 8
+        }
+
+        /// Without the offset, or the page would work at each point of a scroll.
+        static func == (lhs: Place, rhs: Place) -> Bool {
+            lhs.room == rhs.room && lhs.isAtEnd == rhs.isAtEnd
         }
     }
 
     enum Move: Equatable {
         case none
-        case toEnd
-        /// How much of the talk is above the screen, from 0 to 1.
-        case toPart(CGFloat)
+        case to(offset: CGFloat)
     }
 
     /// False while the person reads further up.
     private var isWanted = true
-    /// Where the last scroll of the person has ended, as in `Move`. Nil if that was at the end.
+    /// How much of the talk was above the screen when the last scroll of the person ended, from 0 to 1. Nil if that was at the end.
     private var readPart: CGFloat?
 
     /// The own new message must be on the screen, also if the person has read further up.
@@ -75,10 +88,13 @@ struct TalkEnd {
             isWanted = new.isAtEnd && readPart == nil
             return .none
         }
-        if isWanted { return new.isAtEnd ? .none : .toEnd }
+        // All messages have room.
+        guard new.end > new.top else { return .none }
+        // Often iOS is there already, and then nothing may move the page.
+        if isWanted { return abs(new.offset - new.end) < 1 ? .none : .to(offset: new.end) }
         // The keyboard or a new message below changes nothing for a person who reads further up.
         guard old.room.width != new.room.width, let readPart else { return .none }
-        return .toPart(readPart)
+        return .to(offset: min(max(new.room.contentHeight * readPart + new.top, new.top), new.end))
     }
 }
 
@@ -86,16 +102,18 @@ struct TalkEnd {
 /// of an iPad. Beside the list of messages it then moved the talk to the side each time by the width of the list, until the page was empty.
 extension UIScrollView {
 
-    /// Only up or down. If all messages have room, they stay where they are.
-    func make(_ move: TalkEnd.Move) {
-        let top = -adjustedContentInset.top
+    /// Only up or down. In the middle of a turn this view still has its old size, so the place comes from the numbers of the new one.
+    /// - parameters:
+    ///   - contentHeight: For which the place is right. While the page opens, the messages are not in this view yet, and one more step comes.
+    func make(_ move: TalkEnd.Move, contentHeight: CGFloat) {
+        guard case .to(let offset) = move, abs(contentSize.height - contentHeight) < 1 else { return }
+        contentOffset.y = offset
+    }
+
+    /// After a send, when nothing turns. If all messages have room, they stay where they are.
+    func moveToEnd() {
         let end = contentSize.height + adjustedContentInset.bottom - bounds.height
-        guard end > top else { return }
-        switch move {
-        case .none: return
-        case .toEnd: contentOffset.y = end
-        case .toPart(let part): contentOffset.y = min(max(contentSize.height * part + top, top), end)
-        }
+        if end > -adjustedContentInset.top { contentOffset.y = end }
     }
 
     /// A finger on the page does the same: iOS lets nobody hold a talk beside the screen.

@@ -54,16 +54,16 @@ final class TalkEndTests: XCTestCase {
         let lying = makePlace(offset: -100, height: 500, contentHeight: 450)
         let lyingWithKeyboard = makePlace(offset: -100, height: 500, bottomInset: 300, contentHeight: 450)
 
-        XCTAssertEqual(testee.move(from: upright, to: lying), .toEnd)
+        XCTAssertEqual(testee.move(from: upright, to: lying), .to(offset: 150))
         // The keyboard comes in a second step, before the page has moved
-        XCTAssertEqual(testee.move(from: lying, to: lyingWithKeyboard), .toEnd)
+        XCTAssertEqual(testee.move(from: lying, to: lyingWithKeyboard), .to(offset: 250))
 
         // WHEN the page has moved
         let end = makePlace(offset: 250, height: 500, bottomInset: 300, contentHeight: 450)
         XCTAssertEqual(testee.move(from: lyingWithKeyboard, to: end), .none)
         // THEN the next change of the room finds it at the end again
         XCTAssertEqual(testee.move(from: end, to: upright), .none)
-        XCTAssertEqual(testee.move(from: upright, to: lying), .toEnd)
+        XCTAssertEqual(testee.move(from: upright, to: lying), .to(offset: 150))
     }
 
     func test_move_whenThePersonReadsFurtherUp_shouldStayThere() {
@@ -77,14 +77,14 @@ final class TalkEndTests: XCTestCase {
         // WHEN VoiceOver goes back to the end
         XCTAssertEqual(testee.move(from: furtherUp, to: end), .none)
         // THEN
-        XCTAssertEqual(testee.move(from: end, to: lying), .toEnd)
+        XCTAssertEqual(testee.move(from: end, to: lying), .to(offset: 700))
 
         // WHEN the person sends a message from further up
         testee.didScroll(isAtEnd: false, part: 0.25)
         testee.didSend()
         let withNewMessage = makePlace(offset: 50, height: 500, contentHeight: 1100)
         // THEN
-        XCTAssertEqual(testee.move(from: lying, to: withNewMessage), .toEnd)
+        XCTAssertEqual(testee.move(from: lying, to: withNewMessage), .to(offset: 800))
     }
 
     func test_move_whenThePersonReadsFurtherUpAndTurnsTheIPad_shouldGoBackToTheirPart() {
@@ -97,17 +97,98 @@ final class TalkEndTests: XCTestCase {
         testee.didScroll(isAtEnd: false, part: 0.25)
         // THEN only a turn moves the page
         XCTAssertEqual(testee.move(from: furtherUp, to: withKeyboard), .none)
-        XCTAssertEqual(testee.move(from: furtherUp, to: lying), .toPart(0.25))
+        XCTAssertEqual(testee.move(from: furtherUp, to: lying), .to(offset: 125))
 
         // WHEN iOS goes to the end during the turn
         XCTAssertEqual(testee.move(from: lying, to: lyingAtEnd), .none)
         // THEN the place is not forgotten
-        XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .toPart(0.25))
+        XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .to(offset: 150))
 
         // WHEN the person goes back to the end
         testee.didScroll(isAtEnd: true, part: 0.75)
         // THEN
-        XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .toEnd)
+        XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .to(offset: 400))
+    }
+
+    // MARK: - Measured on an iPad
+
+    func test_isAtEnd_onAnIPad() {
+        XCTAssertEqual(makeIPadPlace(offset: 4221.5).isAtEnd, true)
+        XCTAssertEqual(makeIPadPlace(offset: 4581.5, isLying: true).isAtEnd, true)
+        // With the full keyboard
+        XCTAssertEqual(makeIPadPlace(offset: 4983.5, isLying: true, height: 158).isAtEnd, true)
+
+        // WHEN it is the end of the upright page
+        XCTAssertEqual(makeIPadPlace(offset: 4221.5, isLying: true).isAtEnd, false)
+    }
+
+    func test_move_whenAnIPadIsTurned_shouldLeaveThePlaceThatIOSHasFound() {
+        let upright = makeIPadPlace(offset: 4221.5)
+        let lying = makeIPadPlace(offset: 4581.5, isLying: true)
+
+        XCTAssertEqual(testee.move(from: upright, to: lying), .none)
+
+        // WHEN it is turned back, and iOS has not moved the page yet
+        XCTAssertEqual(testee.move(from: lying, to: makeIPadPlace(offset: 4581.5)), .to(offset: 4221.5))
+
+        // WHEN it is turned once more
+        XCTAssertEqual(testee.move(from: upright, to: lying), .none)
+    }
+
+    func test_move_whenAnIPadIsTurnedAndIOSDoesNotMoveThePage_shouldTakeTheEndOfTheNewRoom() {
+        let upright = makeIPadPlace(offset: 4221.5)
+
+        XCTAssertEqual(testee.move(from: upright, to: makeIPadPlace(offset: 4221.5, isLying: true)), .to(offset: 4581.5))
+    }
+
+    func test_move_withTheFullKeyboard_shouldFollowEachStep() {
+        let upright = makeIPadPlace(offset: 4538.5, height: 603)
+        let lying = makeIPadPlace(offset: 4538.5, isLying: true)
+        let withKeyboard = makeIPadPlace(offset: 4581.5, isLying: true, height: 243)
+        let withWords = makeIPadPlace(offset: 4898.5, isLying: true, height: 158)
+
+        XCTAssertEqual(testee.move(from: upright, to: lying), .to(offset: 4581.5))
+        XCTAssertEqual(testee.move(from: lying, to: withKeyboard), .to(offset: 4898.5))
+        XCTAssertEqual(testee.move(from: withKeyboard, to: withWords), .to(offset: 4983.5))
+
+        // WHEN the page is there
+        let end = makeIPadPlace(offset: 4983.5, isLying: true, height: 158)
+        XCTAssertEqual(testee.move(from: withWords, to: end), .none)
+        // THEN the way back finds it too
+        XCTAssertEqual(testee.move(from: end, to: makeIPadPlace(offset: 4983.5)), .to(offset: 4221.5))
+    }
+
+    func test_move_whenTheClockWasTapped_shouldNotGoToTheNewestMessage() {
+        let end = makeIPadPlace(offset: 4221.5)
+        let top = makeIPadPlace(offset: -140)
+        // Else SwiftUI would not tell it
+        XCTAssertNotEqual(end, top)
+
+        // WHEN iOS goes to the oldest message without a finger on the page
+        XCTAssertEqual(testee.move(from: end, to: top), .none)
+        // THEN
+        XCTAssertEqual(testee.move(from: top, to: makeIPadPlace(offset: -140, isLying: true)), .none)
+    }
+
+    func test_move_whenAShortTalkHasNoRoomLyingOnly_shouldShowTheNewestMessage() {
+        let upright = makeIPadPlace(offset: -140, contentHeight: 700)
+        let lying = makeIPadPlace(offset: -140, isLying: true, contentHeight: 700)
+
+        XCTAssertEqual(testee.move(from: upright, to: lying), .to(offset: 0))
+        XCTAssertEqual(testee.move(from: lying, to: makeIPadPlace(offset: 0, isLying: true, contentHeight: 700)), .none)
+        XCTAssertEqual(testee.move(from: lying, to: upright), .none)
+        XCTAssertEqual(testee.move(from: upright, to: lying), .to(offset: 0))
+    }
+
+    func test_move_whenThePersonReadsFurtherUpOnAnIPad_shouldKeepThePartInEachTurn() {
+        testee.didScroll(isAtEnd: false, part: 0.5)
+
+        for _ in 1...3 {
+            let upright = makeIPadPlace(offset: 2500.75)
+            let lying = makeIPadPlace(offset: 2500.75, isLying: true)
+            XCTAssertEqual(testee.move(from: upright, to: lying), .to(offset: 2500.75))
+            XCTAssertEqual(testee.move(from: lying, to: upright), .to(offset: 2500.75))
+        }
     }
 
     // MARK: - Scroll view
@@ -115,27 +196,27 @@ final class TalkEndTests: XCTestCase {
     func test_make_shouldNeverMoveTheTalkToTheSide() {
         let scrollView = makeScrollView(contentHeight: 1000)
 
-        scrollView.make(.toEnd)
-        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 750))
-
-        scrollView.make(.toPart(0.5))
+        scrollView.make(.to(offset: 400), contentHeight: 1000)
         XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 400))
 
-        // WHEN the talk is shorter than before
-        scrollView.make(.toPart(0.99))
-        // THEN
-        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 750))
+        scrollView.make(.none, contentHeight: 1000)
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 400))
 
-        scrollView.make(.none)
-        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 750))
+        // WHEN the messages are not in it yet
+        scrollView.make(.to(offset: 4221.5), contentHeight: 5281.5)
+        // THEN
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 400))
     }
 
-    func test_make_whenAllMessagesHaveRoom_shouldLeaveThem() {
-        let scrollView = makeScrollView(contentHeight: 90)
+    func test_moveToEnd() {
+        // WHEN the talk is longer than the screen
+        var scrollView = makeScrollView(contentHeight: 1000)
+        scrollView.moveToEnd()
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 750))
 
-        scrollView.make(.toEnd)
-        scrollView.make(.toPart(0.5))
-
+        // WHEN all messages have room
+        scrollView = makeScrollView(contentHeight: 90)
+        scrollView.moveToEnd()
         XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: -100))
     }
 
@@ -160,17 +241,27 @@ final class TalkEndTests: XCTestCase {
         return scrollView
     }
 
+    /// The numbers of a long talk on an iPad Air with 11 inches.
+    private func makeIPadPlace(offset: CGFloat, isLying: Bool = false, height: CGFloat? = nil, contentHeight: CGFloat = 5281.5) -> TalkEnd.Place {
+        .init(
+            offset: offset,
+            container: isLying ? CGSize(width: 860, height: height ?? 560) : CGSize(width: 500, height: height ?? 920),
+            topInset: 140,
+            contentHeight: contentHeight
+        )
+    }
+
     private func makePlace(
         offset: CGFloat,
+        // Of the whole screen
         height: CGFloat = 800,
         bottomInset: CGFloat = 200,
         contentHeight: CGFloat
     ) -> TalkEnd.Place {
         .init(
             offset: offset,
-            container: CGSize(width: height == 800 ? 600 : 900, height: height),
+            container: CGSize(width: height == 800 ? 600 : 900, height: height - 100 - bottomInset),
             topInset: 100,
-            bottomInset: bottomInset,
             contentHeight: contentHeight
         )
     }
