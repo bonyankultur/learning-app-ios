@@ -70,6 +70,7 @@ struct TalkView: View {
             DispatchQueue.main.async { scrollView?.moveToEnd() }
         }
         .onScrollPhaseChange { old, new, context in
+            if new == .tracking || new == .interacting { end.willScroll() }
             guard new == .idle, old == .interacting || old == .decelerating else { return }
             let geometry = context.geometry
             let part = (geometry.contentOffset.y + geometry.contentInsets.top) / max(geometry.contentSize.height, 1)
@@ -79,7 +80,11 @@ struct TalkView: View {
             TalkEnd.Place($0)
         } action: { old, new in
             let move = end.move(from: old, to: new)
-            if details.state == .data { scrollView?.make(move, contentHeight: new.room.contentHeight) }
+            guard details.state == .data, scrollView?.make(move, contentHeight: new.room.contentHeight) == false else { return }
+            DispatchQueue.main.async {
+                guard end.latest == move, let scrollView, !scrollView.isHeld else { return }
+                _ = scrollView.make(move, contentHeight: new.room.contentHeight)
+            }
         }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, _ in scrollView?.takeBackFromTheSide() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
