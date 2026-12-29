@@ -86,6 +86,9 @@ public final class NoticeRefresh {
     /// still come, and it stays silent then.
     private var newsWithoutNotice: [(news: String?, cameAt: Date)] = []
     private static let longestWayOfANotice: TimeInterval = 60
+    /// With an open line, a notice is only some seconds later than the signal for the same message.
+    private static let longestWayBehindTheLine: TimeInterval = 10
+    private var isLineReady: () -> Bool = { false }
     /// The news that has been looked at.
     private var knownNews: [String?] = []
     private var loadsBeforeTheyShow = 0
@@ -128,7 +131,10 @@ public final class NoticeRefresh {
     }
 
     /// For a page that loads at news of others, and no notice waits for its answer.
-    func follow(_ news: AnyPublisher<Void, Never>) {
+    /// - parameters:
+    ///   - isLineReady: True while the server also says each new message on the open line, see `Liveline`.
+    func follow(_ news: AnyPublisher<Void, Never>, isLineReady: @escaping () -> Bool = { false }) {
+        self.isLineReady = isLineReady
         newsSubscription = news.sink { [weak self] in self?.loadIfNewsIsInView() }
     }
 
@@ -203,6 +209,7 @@ public final class NoticeRefresh {
             hasMissedNews = true
             return completion(false)
         }
+        if hasLineBroughtNews, useNewsForNotice() { return completion(true) }
         var waiting: ((Bool) -> Void)? = completion
         let finish = { (isShown: Bool) in
             waiting?(isShown)
@@ -220,6 +227,12 @@ public final class NoticeRefresh {
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false) }
+    }
+
+    /// The signal of the line has loaded the message already. One more load for its notice would bring nothing.
+    private var hasLineBroughtNews: Bool {
+        guard isLineReady(), !hasMissedNews, loadsBeforeTheyShow == 0, let newest = newsWithoutNotice.last else { return false }
+        return Clock.now.timeIntervalSince(newest.cameAt) < Self.longestWayBehindTheLine
     }
 
     private func lookAgain(after time: TimeInterval) {

@@ -83,7 +83,7 @@ public enum InboxAssembly {
             hasFailed: { [weak model] in model?.hasMissedNewest == true }
         )
         page.noticeRefresh = refresh
-        refresh.follow(MessageNews.shared.didGetNotice.eraseToAnyPublisher())
+        refresh.follow(MessageNews.shared.news(line: .shared))
         refresh.showNewsWhenTheAppComesBack()
         model.didArriveAtNewest = { [weak page] in page?.noticeRefresh?.personIsPerhapsBack() }
     }
