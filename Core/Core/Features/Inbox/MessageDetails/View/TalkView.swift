@@ -74,7 +74,12 @@ struct TalkView: View {
             // Not before the names are there: iOS can keep the size of an empty title, and then nobody sees the name that comes later.
             if model.hasTitle {
                 ToolbarItem(placement: .principal) {
-                    AUI.NavigationBarTitleView(title: model.title, subtitle: model.subtitle)
+                    AUI.NavigationBarTitleView(
+                        title: model.title,
+                        subtitle: model.subtitle,
+                        shorterTitles: model.shorterTitles,
+                        shorterSubtitles: model.shorterSubtitles
+                    )
                 }
             }
             if !details.isReadOnly {

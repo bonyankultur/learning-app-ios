@@ -97,13 +97,22 @@ final class TalkViewModel: ObservableObject {
         let others = receivers.everybody
         if let count = familyCount { return String(localized: "\(count) families", bundle: .core) }
         if others.count == 1 { return others[0].name }
-        return names.text(of: others).nilIfEmpty ?? details.subject
+        return shortNames.first?.nilIfEmpty ?? details.subject
     }
+
+    /// The names in the title or below it: all of them, and then with one less each time.
+    private var shortNames: [String] {
+        let others = receivers.everybody
+        return TalkNames(others, isForTitle: true).titles(of: others)
+    }
+    /// What stands there if the names do not fit.
+    var shorterTitles: [String] { familyCount == nil && receivers.everybody.count > 1 ? Array(shortNames.dropFirst()) : [] }
+    var shorterSubtitles: [String] { familyCount != nil ? Array(shortNames.dropFirst()) : [] }
 
     /// The class, and for one person also who they are.
     var subtitle: String? {
         let others = receivers.everybody
-        if familyCount != nil { return names.text(of: others) }
+        if familyCount != nil { return shortNames.first }
         let role = others.count == 1 ? others[0].roleText : nil
         return [role, conversation?.contextNameWithClass?.nilIfEmpty].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
     }

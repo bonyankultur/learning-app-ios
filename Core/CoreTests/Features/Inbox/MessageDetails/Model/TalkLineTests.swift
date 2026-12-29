@@ -93,6 +93,24 @@ final class TalkLineTests: CoreTestCase {
         )
     }
 
+    func test_titles_shouldHaveFirstNamesForAllAndNeverAPartOfAName() {
+        let people = [("Ustadha Name1 Family1", FamilyAnswer.Part.teacher), ("Name2 Family2", .pupil), ("Name3 Family3", .unknown)]
+            .enumerated()
+            .map { TalkReceivers.Person(id: "\($0)", name: $1.0, part: $1.1, isOnlyTeacher: $1.1 == .teacher) }
+
+        let testee = TalkNames(people, isForTitle: true)
+
+        XCTAssertEqual(testee.titles(of: people), [
+            ListFormatter.localizedString(from: ["Ustadha Name1", "Name2", "Name3"]),
+            "Ustadha Name1, Name2 + 1 more",
+            "Ustadha Name1 + 2 more"
+        ])
+        XCTAssertEqual(testee.titles(of: [people[1]]), ["Name2"])
+        XCTAssertEqual(testee.titles(of: []), [""])
+        // The line above the field still has the whole name
+        XCTAssertEqual(TalkNames(people).name(of: people[2]), "Name3 Family3")
+    }
+
     func test_text_ofSomebodyWithoutARole_shouldBeTheWholeName() {
         show([("30", testData.guardian, nil)], by: "30")
 

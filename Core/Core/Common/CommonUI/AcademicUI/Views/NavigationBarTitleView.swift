@@ -39,23 +39,31 @@ extension AUI {
 
         private let title: String
         private let subtitle: String?
+        private let shorterTitles: [String]
+        private let shorterSubtitles: [String]
 
+        /// - parameters:
+        ///   - shorterTitles: What stands there if the title does not fit, the longest first. VoiceOver still reads the title.
         public init(
             title: String,
-            subtitle: String? = nil
+            subtitle: String? = nil,
+            shorterTitles: [String] = [],
+            shorterSubtitles: [String] = []
         ) {
             self.title = title
             self.subtitle = subtitle
+            self.shorterTitles = shorterTitles
+            self.shorterSubtitles = shorterSubtitles
         }
 
         public var body: some View {
             VStack(spacing: 1) {
-                Text(title)
+                text(title, or: shorterTitles)
                     .font(.scaledRestrictly(.semibold16))
                     .foregroundStyle(Self.isIOS26 ? .textDarkest : navBarColors.title)
 
                 if let subtitle, subtitle.isNotEmpty {
-                    Text(subtitle)
+                    text(subtitle, or: shorterSubtitles)
                         .font(.scaledRestrictly(.regular14))
                         .foregroundStyle(Self.isIOS26 ? .textDark : navBarColors.subtitle)
                 }
@@ -68,6 +76,19 @@ extension AUI {
                         .compactMap { $0 }
                         .joined(separator: "\n")
                 )
+            }
+        }
+
+        @ViewBuilder
+        private func text(_ text: String, or shorter: [String]) -> some View {
+            if shorter.isEmpty {
+                Text(text)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    ForEach([text] + shorter, id: \.self) { Text($0).lineLimit(1) }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(text)
             }
         }
     }
