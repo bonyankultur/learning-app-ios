@@ -360,9 +360,40 @@ final class LivelineTests: CoreTestCase {
 
         environment.userDidLogin(session: .make(userID: "42"), isSilent: true)
         hear(conversation: "42")
-
+        hear(conversation: "7")
+        scheduler.advance(by: .seconds(1))
+        // THEN
         XCTAssertEqual(news, [])
         XCTAssertEqual(transport.lines.count, 1)
+
+        // WHEN the account of the person is back
+        environment.userDidLogin(session: currentSession)
+        scheduler.advance()
+        // THEN everything loads once
+        XCTAssertEqual(news, [.everything])
+        XCTAssertEqual(transport.lines.count, 1)
+
+        // WHEN nothing came in the meantime
+        environment.userDidLogin(session: .make(userID: "42"), isSilent: true)
+        environment.userDidLogin(session: currentSession)
+        scheduler.advance()
+        // THEN
+        XCTAssertEqual(news, [.everything])
+    }
+
+    func test_person_whenTheLineGetsReadyDuringTheWorkOfAnotherAccount_shouldLoadLater() {
+        environment.userDidLogin(session: currentSession)
+        comeToFront()
+        environment.userDidLogin(session: .make(userID: "42"), isSilent: true)
+
+        transport.lines.last?.didHear(Self.ready)
+        scheduler.advance()
+        XCTAssertEqual(testee.isReady, true)
+        XCTAssertEqual(news, [])
+
+        environment.userDidLogin(session: currentSession)
+        scheduler.advance()
+        XCTAssertEqual(news, [.everything])
     }
 
     // MARK: - Pages

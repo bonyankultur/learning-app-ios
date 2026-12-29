@@ -50,6 +50,7 @@ open class AppEnvironment {
             // A renewed login of the same person, and the one after the question to log in again, count from now on.
             if let currentSession, currentSession == sessionOpenedByPerson { sessionOpenedByPerson = currentSession }
             guard currentSession?.uniqueID != oldValue?.uniqueID else { return }
+            performUIUpdate { NotificationCenter.default.post(name: AppEnvironment.accountAtWorkDidChange, object: nil) }
             keptForPerson.removeAll()
             #if TEST_MENU
             FaultLog.shared.clear()
@@ -69,6 +70,8 @@ open class AppEnvironment {
             }
         }
     }
+    /// `currentSession` is another account now. That can be one that only works in the background.
+    static let accountAtWorkDidChange = Notification.Name("AppEnvironment.accountAtWorkDidChange")
     /// Another person has opened the app, or nobody is here any more.
     static let personDidChange = Notification.Name("AppEnvironment.personDidChange")
     /// Whose pages are on the screen. What a person makes there belongs to this account, also while another one works in the background.
