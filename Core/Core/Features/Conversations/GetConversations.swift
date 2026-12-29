@@ -91,6 +91,7 @@ public class GetConversationsWithSent: APIUseCase {
 
 public class GetConversation: APIUseCase {
     public typealias Model = Conversation
+    public typealias Response = APIConversation
     public let id: String
     let include: [GetConversationRequest.Include]
     public var cacheKey: String? { "conversation-\(id)" }
@@ -104,6 +105,25 @@ public class GetConversation: APIUseCase {
     public init(id: String, include: [GetConversationRequest.Include] = [.participant_avatars]) {
         self.id = id
         self.include = include
+    }
+
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        let askedAt = ConversationNews.now
+        environment.api.makeRequest(request) { response, urlResponse, error in
+            var response = response
+            response?.askedAt = askedAt
+            completionHandler(response, urlResponse, error)
+        }
+    }
+
+    /// Two questions can be on their way, and an own answer can arrive in the meantime. So the last one to come is not always the newest.
+    public func write(response: APIConversation?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
+        guard let response, let keptIDs = ConversationNews.shared.messagesToKeep(in: id, askedAt: response.askedAt ?? ConversationNews.now) else { return }
+        let savedOne: Conversation? = client.first(where: #keyPath(Conversation.id), equals: id)
+        let answeredIDs = Set(response.messages?.map { $0.id.value } ?? [])
+        let kept = savedOne?.messages.filter { keptIDs.contains($0.id) && !answeredIDs.contains($0.id) } ?? []
+        let conversation = Conversation.save(response, in: client)
+        if !kept.isEmpty { conversation.messages = kept + conversation.messages }
     }
 }
 
