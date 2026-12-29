@@ -112,6 +112,18 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.messages.value.map(\.body), ["Body"])
     }
 
+    // MARK: - The number on the tab
+
+    func test_updateState_shouldChangeTheNumberAtOnce() {
+        TabBarBadgeCounts.unreadMessageCount = 7
+        defer { TabBarBadgeCounts.unreadMessageCount = 0 }
+        testee.conversation.value.first?.workflowState = .read
+
+        _ = testee.updateState(messageId: conversationID, state: .unread)
+
+        XCTAssertEqual(TabBarBadgeCounts.unreadMessageCount, 8)
+    }
+
     // MARK: - Answers of the server in another order
 
     func test_messages_whenAnOwnAnswerArrivesDuringTheFirstLoad_shouldKeepIt() {

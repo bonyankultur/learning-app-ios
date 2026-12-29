@@ -69,15 +69,6 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
             .store(in: &subscriptions)
 
         messageListStore
-            .allObjects
-            .receive(on: DispatchQueue.main)
-            .sink(receiveValue: { messages in
-                let unreadMessages = messages.filter { $0.state == .unread }
-                TabBarBadgeCounts.unreadMessageCount = UInt(unreadMessages.count)
-            })
-            .store(in: &subscriptions)
-
-        messageListStore
             .statePublisher
             .subscribe(state)
             .store(in: &subscriptions)
@@ -102,6 +93,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
         messageListStore.refresh()
         loadUnansweredMessages()
         courseListStore.exhaust()
+        UnreadMessageCount.shared.ask(env: env)
     }
 
     // MARK: - Sent messages without an answer
@@ -126,6 +118,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
         Future<Void, Never> { [self] promise in
             self.courseListStore.exhaust(force: true)
             self.loadUnansweredMessages(force: true)
+            UnreadMessageCount.shared.ask(env: self.env)
             self.messageListStore.refreshWithFuture(force: true)
                 .sink { _ in promise(.success(())) }
                 .store(in: &self.subscriptions)
@@ -170,7 +163,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
                             state: ConversationWorkflowState)
     -> Future<Void, Never> {
         Future<Void, Never> { promise in
-            self.uploadWorkflowStateToAPI(messageId: message.messageId, state: state)
+            self.uploadWorkflowStateToAPI(messageId: message.messageId, state: state, changesCount: (message.state == .unread) != (state == .unread))
             self.updateWorkflowStateLocally(message: message, newState: state)
             promise(.success(()))
         }
@@ -188,9 +181,10 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
 
     // MARK: - Private Helpers
 
-    private func uploadWorkflowStateToAPI(messageId: String, state: ConversationWorkflowState) {
+    private func uploadWorkflowStateToAPI(messageId: String, state: ConversationWorkflowState, changesCount: Bool) {
         let request = PutConversationRequest(id: messageId, workflowState: state)
-        env.api.makeRequest(request, callback: { _, _, _ in })
+        let didArrive = changesCount ? UnreadMessageCount.shared.changeWillGoOut(env: env) : {}
+        env.api.makeRequest(request, callback: { _, _, _ in didArrive() })
     }
 
     private func updateWorkflowStateLocally(message: InboxMessageListItem, newState: ConversationWorkflowState) {

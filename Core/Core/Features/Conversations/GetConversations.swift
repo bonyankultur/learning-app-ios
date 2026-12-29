@@ -126,6 +126,9 @@ public class GetConversation: APIUseCase {
         let kept = savedOne?.messages.filter { keptIDs.contains($0.id) && !answeredIDs.contains($0.id) } ?? []
         let conversation = Conversation.save(response, in: client)
         if !kept.isEmpty { conversation.messages = kept + conversation.messages }
+        // The server takes it as read with this answer. The person can have opened it from a notice and not from the list.
+        let rows: [InboxMessageListItem] = client.fetch(NSPredicate(key: #keyPath(InboxMessageListItem.messageId), equals: id))
+        rows.filter { $0.state == .unread }.forEach { $0.state = .read }
     }
 }
 

@@ -17,6 +17,7 @@
 //
 
 import UserNotifications
+import Combine
 import UIKit
 
 public class TabBarBadgeCounts: NSObject {
@@ -30,8 +31,11 @@ public class TabBarBadgeCounts: NSObject {
         didSet { updateTodoListCount() }
     }
 
+    /// For a page that shows the number in another place than on a tab.
+    public static let unreadMessages = CurrentValueSubject<UInt, Never>(0)
     @objc public static var unreadMessageCount: UInt = 0 {
         didSet {
+            unreadMessages.send(unreadMessageCount)
             updateUnreadMessageCount()
             updateApplicationIconBadgeNumber()
         }

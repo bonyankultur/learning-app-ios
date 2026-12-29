@@ -69,3 +69,26 @@ class GetConversationsWithSentTests: CoreTestCase {
         XCTAssertEqual(conversations.last?.id, "1")
     }
 }
+
+final class GetConversationTests: CoreTestCase {
+
+    func test_write_shouldMakeTheRowsRead() {
+        let unread = makeRow("42", state: .unread)
+        let archived = makeRow("42", state: .archived)
+        let other = makeRow("7", state: .unread)
+
+        GetConversation(id: "42").write(response: .make(id: "42"), urlResponse: nil, to: databaseClient)
+
+        XCTAssertEqual(unread.state, .read)
+        XCTAssertEqual(archived.state, .archived)
+        XCTAssertEqual(other.state, .unread)
+    }
+
+    // MARK: - Private helpers
+
+    private func makeRow(_ id: String, state: ConversationWorkflowState) -> InboxMessageListItem {
+        let row = InboxMessageListItem.make(id: id, in: databaseClient)
+        row.state = state
+        return row
+    }
+}

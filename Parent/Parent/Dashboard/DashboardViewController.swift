@@ -71,6 +71,11 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
         tabsController.delegate = self
         embed(tabsController, in: tabsContainer)
 
+        TabBarBadgeCounts.unreadMessages
+            .dropFirst()
+            .sink { [weak self] in self?.badgeCount = $0 }
+            .store(in: &subscriptions)
+
         permissions.refresh(force: true)
         loadStudents()
         NotificationCenter.default.addObserver(self, selector: #selector(checkForPolicyChanges), name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -168,9 +173,7 @@ class DashboardViewController: ScreenViewTrackableViewController, ErrorViewContr
     }
 
     func updateBadge() {
-        env.api.makeRequest(GetConversationsUnreadCountRequest()) { [weak self] (response, _, _) in
-            self?.badgeCount = UInt(response?.unread_count ?? 0)
-        }
+        UnreadMessageCount.shared.ask(env: env)
     }
 
     func updateCurrentStudent(_ oldValue: Core.User?) {
