@@ -29,7 +29,10 @@ struct TalkView: View {
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var width: CGFloat = 0
+    /// Only for the opening. A second wish for the same edge does nothing, so all later ones go through the `ScrollViewProxy`.
     @State private var position = ScrollPosition(edge: .bottom)
+    @State private var end = TalkEnd()
+    private static let talkID = "talk"
 
     init(model: TalkViewModel) {
         self.model = model
@@ -39,6 +42,10 @@ struct TalkView: View {
     }
 
     var body: some View {
+        ScrollViewReader { page(scroll: $0) }
+    }
+
+    private func page(scroll: ScrollViewProxy) -> some View {
         ScrollView {
             switch details.state {
             case .loading:
@@ -49,6 +56,7 @@ struct TalkView: View {
                     .padding(12)
             case .data:
                 talk
+                    .id(Self.talkID)
             case .empty, .error:
                 AUI.StateMessage.failedPage(details.loadFailure, reload: details.retryAfterError)
                     .frame(maxWidth: .infinity)
@@ -61,8 +69,20 @@ struct TalkView: View {
         .refreshable(action: details.refreshDidTrigger.send)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: details.answersOnTheirWay.count) { old, new in
-            // The own message must be on the screen, also if the person has read further up.
-            if new > old { withAnimation { position.scrollTo(edge: .bottom) } }
+            guard new > old else { return }
+            end.didSend()
+            withAnimation { scroll.scrollTo(Self.talkID, anchor: .bottom) }
+        }
+        .onScrollGeometryChange(for: TalkEnd.Place.self) {
+            TalkEnd.Place(
+                offset: $0.contentOffset.y,
+                container: $0.containerSize,
+                topInset: $0.contentInsets.top,
+                bottomInset: $0.contentInsets.bottom,
+                contentHeight: $0.contentSize.height
+            )
+        } action: { old, new in
+            if end.mustScroll(from: old, to: new), details.state == .data { scroll.scrollTo(Self.talkID, anchor: .bottom) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if details.state == .data, details.isReplyButtonVisible, let compose = field.compose {
