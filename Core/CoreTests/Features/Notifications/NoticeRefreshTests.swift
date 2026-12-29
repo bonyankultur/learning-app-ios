@@ -118,12 +118,34 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(completions.count, 2)
 
         // WHEN the second one brings the others
-        news = ["newest news"] + testData.new
+        news = (3...20).map { "news \($0)" } + ["newest news"] + testData.new
         completions[1]()
         waitUntil(5) { answers.count == 20 }
         // THEN
         XCTAssertEqual(answers, Array(repeating: true, count: 20))
         XCTAssertEqual(completions.count, 2)
+    }
+
+    func test_showNews_whenTheSecondLoadFails_shouldShowTheSecondNotice() {
+        XCTAssertEqual(answersOfTwoNotices(afterFirst: testData.new, afterSecond: testData.new, secondFails: true), [true, false])
+    }
+
+    func test_showNews_whenTheSecondLoadBringsNothing_shouldShowTheSecondNotice() {
+        XCTAssertEqual(answersOfTwoNotices(afterFirst: testData.new, afterSecond: testData.new), [true, false])
+    }
+
+    func test_showNews_whenTheFirstLoadHasBroughtBoth_shouldKeepBothSilent() {
+        let both = ["newest news"] + testData.new
+        XCTAssertEqual(answersOfTwoNotices(afterFirst: both, afterSecond: both), [true, true])
+    }
+
+    func test_showNews_whenAnEarlierNoticeHasLeftSomethingOver_shouldNotTakeItForALaterOne() {
+        let both = ["newest news"] + testData.new
+
+        // WHEN one notice comes, and two messages
+        XCTAssertEqual(showNews(newsAfterRefresh: both), true)
+        // THEN a later one without a message shows
+        XCTAssertEqual(showNews(newsAfterRefresh: both), false)
     }
 
     func test_showNews_whenThePersonGoesAwayDuringALoad_shouldNotLoadAgainBeforeTheyAreBack() {
@@ -296,6 +318,29 @@ final class NoticeRefreshTests: XCTestCase {
             },
             hasFailed: hasFailed
         )
+    }
+
+    private func answersOfTwoNotices(afterFirst: [String], afterSecond: [String], secondFails: Bool = false) -> [Bool?] {
+        var completions: [() -> Void] = []
+        var hasFailed = false
+        var answers: [Bool?] = [nil, nil]
+        let testee = NoticeRefresh(
+            scrollView: { [weak self] in self?.scrollView },
+            news: { [weak self] in self?.news ?? [] },
+            refresh: { completions.append($0) },
+            hasFailed: { hasFailed }
+        )
+        testee.showNews(settleTime: 0.05) { answers[0] = $0 }
+        testee.showNews(settleTime: 0.05) { answers[1] = $0 }
+
+        news = afterFirst
+        completions[0]()
+        waitUntil(5) { answers[0] != nil }
+        news = afterSecond
+        hasFailed = secondFails
+        completions[1]()
+        waitUntil(5) { answers[1] != nil }
+        return answers
     }
 
     private func showNews(newsAfterRefresh: [String]?, newsPlace: NoticeRefresh.NewsPlace = .beginning) -> Bool? {
