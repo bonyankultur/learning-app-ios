@@ -79,12 +79,22 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
             .store(in: &subscriptions)
 
         // The saved messages count as new for two hours, but somebody can have written since.
-        conversationStore.refresh(force: true)
+        load {}
     }
 
     // MARK: - Inputs
     public func refresh() -> Future<Void, Never> {
-        conversationStore.refreshWithFuture(force: true)
+        Future { [self] promise in
+            load { promise(.success(())) }
+        }
+    }
+
+    private func load(completion: @escaping () -> Void) {
+        conversationStore.refresh(force: true) { [env] _ in
+            // The server takes a conversation as read when it gives it to the app.
+            UnreadMessageCount.shared.ask(env: env)
+            completion()
+        }
     }
 
     public func updateStarred(starred: Bool) -> Future<URLResponse?, Error> {
@@ -92,7 +102,20 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
     }
 
     public func updateState(messageId: String, state: ConversationWorkflowState) -> Future<URLResponse?, Error> {
-        return UpdateConversationState(id: messageId, state: state).fetchWithFuture(environment: env)
+        if let oldState = conversation.value.first?.workflowState {
+            TabBarMessageCountUpdater().updateBadgeCount(oldState: oldState, newState: state)
+        }
+        let didArrive = UnreadMessageCount.shared.changeWillGoOut(env: env)
+        return Future { [env] promise in
+            UpdateConversationState(id: messageId, state: state).fetch(environment: env) { _, response, error in
+                didArrive()
+                if let error {
+                    promise(.failure(error))
+                } else {
+                    promise(.success(response))
+                }
+            }
+        }
     }
 
     public func deleteConversation(conversationId: String) -> Future<URLResponse?, Error> {

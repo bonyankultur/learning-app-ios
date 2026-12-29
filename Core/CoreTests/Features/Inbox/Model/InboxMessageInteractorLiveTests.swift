@@ -67,44 +67,17 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.messages.value.first?.id, "3")
     }
 
-    func testUnreadMessagesCountBadgeUpdate() {
-        // Given
-        let context = Context(.course, id: "course_3244")
-        mockMessageList(
-            entities: [
-                .make(id: "m1", workflow_state: .read),
-                .make(id: "m2", workflow_state: .read),
-                .make(id: "m3", workflow_state: .unread),
-                .make(id: "m4", workflow_state: .read),
-                .make(id: "m5", workflow_state: .read),
-                .make(id: "m6", workflow_state: .read),
-                .make(id: "m7", workflow_state: .unread),
-                .make(id: "m8", workflow_state: .read),
-                .make(id: "m9", workflow_state: .unread)
-            ],
-            scope: .inbox,
-            context: context
-        )
+    func test_unreadMessageCount_shouldBeTheOneOfTheServerAndNotOfTheRows() {
+        let context = Context(.course, id: "3244")
+        mockMessageList(entities: [.make(id: "1", workflow_state: .unread)], scope: .inbox, context: context)
+        api.mock(GetConversationsUnreadCountRequest(), value: .init(unread_count: 42))
 
-        // When
-        testee
-            .setContext(context)
-            .sink()
-            .store(in: &subscriptions)
-
-        testee
-            .setScope(.inbox)
-            .sink()
-            .store(in: &subscriptions)
-
-        drainMainQueue(thoroughness: 10)
-
+        testee.setContext(context).sink().store(in: &subscriptions)
+        testee.refresh().sink().store(in: &subscriptions)
         waitForState()
 
-        // Then
-        XCTAssertEqual(testee.state.value, .data)
-        XCTAssertEqual(testee.messages.value.count, 9)
-        XCTAssertEqual(TabBarBadgeCounts.unreadMessageCount, 3)
+        waitUntil(5, shouldFail: true) { TabBarBadgeCounts.unreadMessageCount == 42 }
+        XCTAssertEqual(testee.messages.value.count, 1)
     }
 
     func testRefreshesMessagesList() {
@@ -213,12 +186,13 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
             GetUnansweredSentMessages(context: nil, currentUserID: "1"),
             value: [.make(id: "7", workflow_state: .unread, last_message: nil, last_message_at: nil)]
         )
+        api.mock(GetConversationsUnreadCountRequest(), value: .init(unread_count: 1))
 
         testee.refresh().sink().store(in: &subscriptions)
         waitUntil(5) { testee.messages.value.count == 2 }
 
         XCTAssertEqual(Set(testee.messages.value.map(\.id)), ["1", "7"])
-        XCTAssertEqual(TabBarBadgeCounts.unreadMessageCount, 1)
+        waitUntil(5, shouldFail: true) { TabBarBadgeCounts.unreadMessageCount == 1 }
     }
 
     func test_unansweredMessages_whenSentWithAnotherFilter_shouldBeAskedForAgain() {
