@@ -73,7 +73,7 @@ struct TalkView: View {
         .onChange(of: details.answersOnTheirWay.count) { old, new in
             guard new > old else { return }
             end.didSend()
-            withAnimation { scroll.scrollTo(Self.talkID, anchor: .bottom) }
+            withAnimation { scroll.scrollTo(Self.talkID, anchor: .bottomLeading) }
         }
         .onScrollTargetVisibilityChange(idType: String.self) { visibleIDs = $0 }
         .onScrollPhaseChange { old, new, context in
@@ -87,8 +87,9 @@ struct TalkView: View {
             guard details.state == .data else { return }
             switch move {
             case .none: break
-            case .toEnd: scroll.scrollTo(Self.talkID, anchor: .bottom)
-            case .toMessage(let id): scroll.scrollTo(id, anchor: .top)
+            // Never the middle: during a turn the talk still has its old width, and then it would stay beside the screen.
+            case .toEnd: scroll.scrollTo(Self.talkID, anchor: .bottomLeading)
+            case .toMessage(let id): scroll.scrollTo(id, anchor: .topLeading)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -144,6 +145,7 @@ struct TalkView: View {
                 .font(.regular14)
                 .foregroundStyle(Color.textDark)
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("Talk.subject")
             ForEach(model.days) { day in
@@ -151,6 +153,7 @@ struct TalkView: View {
                     Text(day.title)
                         .font(.regular14)
                         .foregroundStyle(Color.textDark)
+                        .padding(.horizontal, 16)
                         .padding(.top, 20)
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -163,7 +166,7 @@ struct TalkView: View {
         }
         .scrollTargetLayout()
         .frame(maxWidth: .infinity)
-        .padding(16)
+        .padding(.vertical, 16)
     }
 
     // MARK: - Messages
@@ -235,6 +238,8 @@ struct TalkView: View {
             // A line as long as the whole page is hard to read on an iPad.
             .frame(maxWidth: min(520, max(width, 1) * 0.78), alignment: isOwn ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: isOwn ? .trailing : .leading)
+            // Here and not around the talk: each message begins at the edge of the page, so a scroll to it goes only up or down.
+            .padding(.horizontal, 16)
             .padding(.top, 6)
     }
 
