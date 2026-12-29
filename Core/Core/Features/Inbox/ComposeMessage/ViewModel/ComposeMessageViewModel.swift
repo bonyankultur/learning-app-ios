@@ -57,7 +57,9 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The page of such a message has its own button, beside the reason.
     var isSendButtonVisible: Bool { !isMaybeSent || isSending }
     @Published var isShowingDeleteDialog = false
-    var isReadOnly: Bool { isSending || isWaitingForAnswer || isMaybeSent || isPartlySent || hasOnlyLeftOutFiles }
+    var isReadOnly: Bool { isSending || isLocked }
+    /// It has perhaps arrived, or a part of it has, so nobody can change it.
+    private var isLocked: Bool { isWaitingForAnswer || isMaybeSent || isPartlySent || hasOnlyLeftOutFiles }
     /// The person has pressed the button to send these files at their message. So the page sends by itself as soon as they are ready.
     private let hasOnlyLeftOutFiles: Bool
     private var hasPressedSend = false
@@ -177,23 +179,32 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The names of several families come before the answer goes out.
     @Published var openedNames: TalkFieldViewModel.OpenedNames?
     private var isSendingAfterNames = false
+    private var isStoppedAfterNames = false
     /// How many presses a line has stopped. Then the page must show that line.
     @Published private(set) var stopCount = 0
 
     /// Who gets the answer, and what is in its way.
     var stopLine: TalkLine? {
         guard let stops, conversation != nil, !stops.people.isEmpty || !stops.outsiders.isEmpty else { return nil }
-        return TalkLine(of: stops)
+        return TalkLine(of: stops, isLocked: isLocked)
     }
 
     /// The phone can have the conversation without its people, if the server has left them out of an answer.
-    private var areTalkPeopleKnown: Bool { conversation?.audience.isEmpty == false }
+    ///
+    /// `conversation` itself is no answer: it changes as soon as the database has the people, and that is before `stops` hears of them.
+    private var areTalkPeopleKnown: Bool { stops?.everybody.isEmpty == false }
 
     /// Set if the answer goes to more than one family.
     var reachText: String? { stopLine.flatMap { $0.kind == .several ? $0.text : nil } }
 
     /// Only small children without a login get it, or somebody is not in the conversation.
     private var isStopped: Bool { stops.map { !$0.unreached.isEmpty || !$0.outsiders.isEmpty } ?? false }
+
+    /// A red line on the page says why the answer does not go out.
+    private var isReasonShown: Bool { stopLine?.notes.contains(where: \.isRed) == true }
+
+    /// The answer cannot go out, and nobody can change it. So the text must find its way into a new message.
+    var canOnlyCopy: Bool { isLocked && isStopped && hasText }
 
     /// An answer goes only to people who are in the conversation, as in the field of the talk.
     var canAddRecipients: Bool { isCourseVisible && !isAnswer }
@@ -263,12 +274,13 @@ final class ComposeMessageViewModel: ObservableObject {
             // A question can still be closing, and the page sees only the last value of one turn.
             openedNames = nil
             scheduler.schedule { [weak self] in self?.openedNames = .toSend }
-        case .stopped where stops.question == .failed:
+        // Nobody may think that an answer has gone out when it has not.
+        case .stopped where stops.question == .failed || !isReasonShown:
             didFailSendingMessage()
         case .stopped:
             state = .data
             stopCount += 1
-            UIAccessibility.announce(TalkLine(of: stops).spokenText)
+            UIAccessibility.announce(TalkLine(of: stops, isLocked: isLocked).spokenText)
         }
     }
 
@@ -276,12 +288,21 @@ final class ComposeMessageViewModel: ObservableObject {
     /// - parameters:
     ///   - line: The one with which the button was drawn.
     func namesDidSend(_ line: TalkLine) {
-        if case .goesOut = stops?.check(line) { isSendingAfterNames = true } else { stopCount += 1 }
+        if case .goesOut = stops?.check(line) {
+            isSendingAfterNames = true
+        } else {
+            stopCount += 1
+            isStoppedAfterNames = !isReasonShown
+        }
         openedNames = nil
     }
 
     /// While the list of names is still there, the page could not close after the send. So the message goes out when the list has gone.
     func namesDidClose() {
+        if isStoppedAfterNames {
+            isStoppedAfterNames = false
+            return didFailSendingMessage()
+        }
         guard isSendingAfterNames else { return }
         isSendingAfterNames = false
         // Another press can have been faster, for example the button of a question.
@@ -1798,7 +1819,7 @@ final class ComposeMessageViewModel: ObservableObject {
         // The person can press the button to send before the server answers.
         let saved: Conversation? = env.database.viewContext.first(where: #keyPath(Conversation.id), equals: id)
         if let saved { didFind(saved) }
-        loadConversation(id, ignoreCache: !areTalkPeopleKnown).store(in: &subscriptions)
+        loadConversation(id, ignoreCache: saved?.audience.isEmpty != false).store(in: &subscriptions)
     }
 
     /// - parameters:
@@ -2080,6 +2101,7 @@ final class ComposeMessageViewModel: ObservableObject {
     /// As after "Save Draft": the person finds the message in the list of drafts, and it is not open any more.
     func willCloseForAnotherUser() {
         isSendingAfterNames = false
+        isStoppedAfterNames = false
         // After a logout there is no draft, and nobody waits for the answer.
         let isSaved = (try? saveDraft()) != nil
         if isSending, isSaved { leaveTheSendToTheWatcher() }
