@@ -55,11 +55,9 @@ struct SideMenuMainSection: View {
                 PrimaryButton(isAvailable: !$offlineModeViewModel.isOffline) {
                     route(to: "/conversations")
                 } label: {
-                    SideMenuItem(id: "inbox", image: .emailLine, title: Text("Inbox", bundle: .core), badgeValue: $unreadCount).onAppear {
-                        env.api.makeRequest(GetConversationsUnreadCountRequest()) { (response, _, _) in
-                            self.unreadCount = response?.unread_count ?? 0
-                        }
-                    }
+                    SideMenuItem(id: "inbox", image: .emailLine, title: Text("Inbox", bundle: .core), badgeValue: $unreadCount)
+                        .onAppear { UnreadMessageCount.shared.ask(env: env) }
+                        .onReceive(TabBarBadgeCounts.unreadMessages) { unreadCount = $0 }
                 }
                 .buttonStyle(ContextButton(contextColor: Brand.shared.primary))
 
