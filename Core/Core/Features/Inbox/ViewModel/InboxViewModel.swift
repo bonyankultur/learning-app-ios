@@ -65,6 +65,11 @@ public class InboxViewModel: ObservableObject {
     let deleteDraftDidTap = PassthroughSubject<String, Never>()
     public let didTapStar = PassthroughSubject<(Bool, String), Never>()
 
+    /// The page shows the newest row again: it has appeared, or the person has scrolled up.
+    var didArriveAtNewest: () -> Void = {}
+    /// The last `loadNewest` has not brought the rows.
+    private(set) var hasMissedNewest = false
+
     // MARK: - Private State
     private static let DefaultScope: InboxMessageScope = .inbox
     private let messageInteractor: InboxMessageInteractor
@@ -171,6 +176,21 @@ public class InboxViewModel: ObservableObject {
     /// A message without an answer can have arrived since.
     func pageDidAppear() {
         draftWatcher.look()
+        // The page is not in the window yet.
+        DispatchQueue.main.async { [weak self] in self?.didArriveAtNewest() }
+    }
+
+    /// Somebody has written. This loads at once, and without the ring of a pull.
+    func loadNewest(mayWrite: @escaping (@escaping (Bool) -> Void) -> Void, completion: @escaping () -> Void) {
+        draftWatcher.look()
+        messageInteractor
+            .loadNewest(mayWrite: mayWrite)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isThere in
+                self?.hasMissedNewest = !isThere
+                completion()
+            }
+            .store(in: &subscriptions)
     }
 
     private var savedDrafts: [MessageDraft] {

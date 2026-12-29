@@ -35,6 +35,7 @@ public enum InboxAssembly {
         )
 
         let inboxVC = InboxViewController(model: viewModel)
+        loadAtNews(inboxVC, viewModel)
         // TODO: Remove the condition once horizon-specific logic is no longer needed.
         if AppEnvironment.shared.app != .horizon {
             inboxVC.navigationItem.titleView = Core.Brand.shared.headerImageView()
@@ -58,11 +59,33 @@ public enum InboxAssembly {
         )
 
         let controller = CoreHostingController(InboxView(model: viewModel))
+        loadAtNews(controller, viewModel)
 
         let titleView = TitleSubtitleView.create()
         titleView.title = String(localized: "Inbox", bundle: .core)
         controller.navigationItem.titleView = titleView
         return controller
+    }
+
+    private static func loadAtNews(_ page: UIViewController, _ model: InboxViewModel) {
+        let refresh = NoticeRefresh(
+            // In a list of SwiftUI, only this one scrolls.
+            scrollView: { [weak page] in page?.viewIfLoaded?.findAllSubviews(ofType: UICollectionView.self).first },
+            // No notice stays silent because of the list.
+            news: { [] },
+            refresh: { [weak page, weak model] completion in
+                guard let model else { return completion() }
+                model.loadNewest(
+                    mayWrite: { [weak page] in page?.noticeRefresh?.waitForTheFinger($0) ?? $0(false) },
+                    completion: completion
+                )
+            },
+            hasFailed: { [weak model] in model?.hasMissedNewest == true }
+        )
+        page.noticeRefresh = refresh
+        refresh.follow(MessageNews.shared.didGetNotice.eraseToAnyPublisher())
+        refresh.showNewsWhenTheAppComesBack()
+        model.didArriveAtNewest = { [weak page] in page?.noticeRefresh?.personIsPerhapsBack() }
     }
 
 #if DEBUG

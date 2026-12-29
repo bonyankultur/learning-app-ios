@@ -67,6 +67,11 @@ public struct InboxView: View, ScreenViewTrackable {
                     }
                     .refreshable(action: model.refreshDidTrigger.send)
                     .listStyle(PlainListStyle())
+                    .onScrollGeometryChange(for: Bool.self) {
+                        $0.contentOffset.y + $0.contentInsets.top <= 20
+                    } action: { _, isAtNewest in
+                        if isAtNewest { model.didArriveAtNewest() }
+                    }
                     .animation(.default, value: model.messages)
                     .animation(.default, value: model.drafts)
                     .notUpdatedLine(isShown: model.isNotUpdated)

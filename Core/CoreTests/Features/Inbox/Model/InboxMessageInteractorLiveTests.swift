@@ -100,6 +100,41 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.messages.value.first?.id, "1")
     }
 
+    func test_loadNewest_shouldBringNewRowsIntoTheList() {
+        mockMessageList(entities: [.make(id: "1", last_message_at: Clock.now.addingTimeInterval(-600), last_authored_message_at: nil)], scope: .inbox, context: nil)
+
+        // WHEN the list has nothing yet
+        XCTAssertSingleOutputEquals(testee.loadNewest { $0(true) }, true)
+        waitUntil(5) { testee.state.value == .data }
+        // THEN
+        XCTAssertEqual(testee.messages.value.map(\.id), ["1"])
+
+        // WHEN somebody writes
+        mockMessageList(
+            entities: [
+                .make(id: "2", last_message_at: Clock.now.addingTimeInterval(-60), last_authored_message_at: nil),
+                .make(id: "1", last_message_at: Clock.now.addingTimeInterval(-600), last_authored_message_at: nil)
+            ],
+            scope: .inbox,
+            context: nil
+        )
+        XCTAssertSingleOutputEquals(testee.loadNewest { $0(true) }, true)
+        // THEN
+        waitUntil(5) { testee.messages.value.count == 2 }
+        XCTAssertEqual(testee.messages.value.map(\.id), ["2", "1"])
+    }
+
+    func test_loadNewest_whenTheServerDoesNotAnswer_shouldSayItAndKeepTheRows() {
+        mockMessageList(entities: [.make(id: "1")], scope: .inbox, context: nil)
+        XCTAssertFinish(testee.refresh())
+        waitUntil(5) { testee.state.value == .data }
+        api.mock(GetInboxMessageList(currentUserId: "1"), error: URLError(.notConnectedToInternet))
+
+        XCTAssertSingleOutputEquals(testee.loadNewest { $0(true) }, false)
+
+        XCTAssertEqual(testee.messages.value.map(\.id), ["1"])
+    }
+
     func testUpdatesMessageState() {
         // MARK: - GIVEN
         mockMessageList(entities: [.make(id: "1")],

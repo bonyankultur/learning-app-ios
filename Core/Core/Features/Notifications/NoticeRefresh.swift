@@ -69,6 +69,7 @@ public final class NoticeRefresh {
 
     private let newsPlace: NewsPlace
     private var appSubscription: AnyCancellable?
+    private var newsSubscription: AnyCancellable?
     private let scrollView: () -> UIScrollView?
     private let news: () -> [String?]
     private let refresh: (@escaping () -> Void) -> Void
@@ -109,6 +110,29 @@ public final class NoticeRefresh {
     /// The person has read another part and is where the news stands now.
     func personDidArrive() {
         if hasMissedNews || Clock.now.timeIntervalSince(lastLoad) > Self.longestTrust { load { _ in } }
+    }
+
+    /// For a page that has only appeared, or that does not know exactly where the person is.
+    func personIsPerhapsBack() {
+        if isNewsInView { personDidArrive() }
+    }
+
+    /// For a page that loads at news of others, and no notice waits for its answer.
+    func follow(_ news: AnyPublisher<Void, Never>) {
+        newsSubscription = news.sink { [weak self] in self?.loadIfNewsIsInView() }
+    }
+
+    private func loadIfNewsIsInView() {
+        if isNewsInView { load { _ in } } else { hasMissedNews = true }
+    }
+
+    /// New rows would move the others, and the finger would hit the wrong one.
+    /// - parameters:
+    ///   - answer: Gets false if the person has gone to another part of the page. The rows there must stay where they are.
+    func waitForTheFinger(_ answer: @escaping (Bool) -> Void) {
+        guard let scrollView = scrollView() else { return answer(false) }
+        guard scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating else { return answer(isAtNews(scrollView)) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.waitForTheFinger(answer) }
     }
 
     /// - parameters:
@@ -185,8 +209,7 @@ public final class NoticeRefresh {
 
     private func lookAgain(after time: TimeInterval) {
         DispatchQueue.main.asyncAfter(deadline: .now() + time) { [weak self] in
-            guard let self else { return }
-            if isNewsInView { load { _ in } } else { hasMissedNews = true }
+            self?.loadIfNewsIsInView()
         }
     }
 
@@ -225,6 +248,10 @@ public final class NoticeRefresh {
     private var isNewsInView: Bool {
         // A closed drawer has a page in it too, but nobody can see that.
         guard let scrollView = scrollView(), scrollView.window != nil, scrollView.bounds.height > 100 else { return false }
+        return isAtNews(scrollView)
+    }
+
+    private func isAtNews(_ scrollView: UIScrollView) -> Bool {
         let insets = scrollView.adjustedContentInset
         switch newsPlace {
         case .beginning: return scrollView.contentOffset.y + insets.top <= 20

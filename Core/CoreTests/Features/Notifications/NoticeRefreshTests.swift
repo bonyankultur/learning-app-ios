@@ -17,6 +17,7 @@
 //
 
 @testable import Core
+import Combine
 import TestsFoundation
 import XCTest
 
@@ -294,6 +295,61 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(refreshCount, 3)
     }
 
+    func test_personIsPerhapsBack_shouldLoadOnlyWhereTheNewsStands() {
+        let testee = makeRefresh(newsAfterRefresh: testData.new)
+        let news = PassthroughSubject<Void, Never>()
+        testee.follow(news.eraseToAnyPublisher())
+
+        // WHEN somebody writes while the person reads older rows
+        scrollView.contentOffset.y = 500
+        news.send()
+        testee.personIsPerhapsBack()
+        // THEN
+        XCTAssertEqual(refreshCount, 0)
+
+        // WHEN
+        scrollView.contentOffset.y = 0
+        testee.personIsPerhapsBack()
+        testee.personIsPerhapsBack()
+        // THEN
+        XCTAssertEqual(refreshCount, 1)
+
+        // WHEN the person stands at the newest row
+        news.send()
+        // THEN
+        XCTAssertEqual(refreshCount, 2)
+    }
+
+    // MARK: - Finger
+
+    func test_waitForTheFinger_shouldAnswerWhenItIsGone() {
+        let touched = TouchedScrollView(frame: scrollView.frame)
+        touched.contentSize = scrollView.contentSize
+        window.addSubview(touched)
+        scrollView = touched
+        let testee = makeRefresh(newsAfterRefresh: testData.new)
+        var answer: Bool?
+
+        // WHEN
+        touched.isTouched = true
+        testee.waitForTheFinger { answer = $0 }
+        RunLoop.main.run(until: Date() + 0.3)
+        // THEN
+        XCTAssertEqual(answer, nil)
+
+        // WHEN
+        touched.isTouched = false
+        waitUntil(5) { answer != nil }
+        // THEN
+        XCTAssertEqual(answer, true)
+
+        // WHEN the person has scrolled down
+        touched.contentOffset.y = 500
+        testee.waitForTheFinger { answer = $0 }
+        // THEN
+        XCTAssertEqual(answer, false)
+    }
+
     // MARK: - Page of a notice
 
     func test_noticeRefresh_shouldFindThePageInsideTheOneWithTheAddress() {
@@ -369,4 +425,9 @@ final class NoticeRefreshTests: XCTestCase {
         wait(for: [answered], timeout: 2)
         return result
     }
+}
+
+private final class TouchedScrollView: UIScrollView {
+    var isTouched = false
+    override var isTracking: Bool { isTouched }
 }

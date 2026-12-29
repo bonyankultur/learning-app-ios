@@ -70,6 +70,7 @@ struct TalkView: View {
             DispatchQueue.main.async { scrollView?.moveToEnd() }
         }
         .onChange(of: end.arrivals) { model.didArriveAtNewest() }
+        .onAppear { DispatchQueue.main.async { model.didAppear() } }
         .onScrollPhaseChange { old, new, context in
             if new == .tracking || new == .interacting { end.willScroll() }
             if new == .idle { end.didStop() }

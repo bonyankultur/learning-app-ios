@@ -56,6 +56,7 @@ public enum MessageDetailsAssembly {
             talk.startWithoutRoomForKeyboard()
             controller = talk
             model.didArriveAtNewest = { [weak talk] in talk?.noticeRefresh?.personDidArrive() }
+            model.didAppear = { [weak talk] in talk?.noticeRefresh?.personIsPerhapsBack() }
         }
         controller.noticeRefresh = NoticeRefresh(
             newsPlace: page == .talk ? .end : .beginning,

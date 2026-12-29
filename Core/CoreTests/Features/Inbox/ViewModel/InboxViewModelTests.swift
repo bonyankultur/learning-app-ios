@@ -79,6 +79,35 @@ class InboxViewModelTests: CoreTestCase {
         XCTAssertTrue(mockInteractor.refreshCalled)
     }
 
+    func test_loadNewest_shouldAskAtOnceAndRememberIfItFailed() {
+        var completionCount = 0
+
+        // WHEN
+        mockInteractor.hasNewest = false
+        testee.loadNewest(mayWrite: { $0(true) }, completion: { completionCount += 1 })
+        // THEN
+        XCTAssertEqual(mockInteractor.loadNewestCount, 1)
+        waitUntil(5) { completionCount == 1 }
+        XCTAssertEqual(testee.hasMissedNewest, true)
+
+        // WHEN
+        mockInteractor.hasNewest = true
+        testee.loadNewest(mayWrite: { $0(true) }, completion: { completionCount += 1 })
+        waitUntil(5) { completionCount == 2 }
+        // THEN
+        XCTAssertEqual(testee.hasMissedNewest, false)
+    }
+
+    func test_pageDidAppear_shouldAskIfSomethingWasMissed() {
+        var askedCount = 0
+        testee.didArriveAtNewest = { askedCount += 1 }
+
+        testee.pageDidAppear()
+        drainMainQueue()
+
+        XCTAssertEqual(askedCount, 1)
+    }
+
     func testMenuTapRoute() {
         let sourceView = UIViewController()
 
@@ -375,6 +404,8 @@ private class InboxMessageInteractorMock: InboxMessageInteractor {
     var isParentApp: Bool = false
 
     private(set) var refreshCalled = false
+    private(set) var loadNewestCount = 0
+    var hasNewest = true
     private(set) var loadNextPageCalled = false
     private(set) var receivedContext: Context?
     private(set) var receivedScope: InboxMessageScope?
@@ -393,6 +424,11 @@ private class InboxMessageInteractorMock: InboxMessageInteractor {
     func refresh() -> Future<Void, Never> {
         refreshCalled = true
         return mockFuture
+    }
+
+    func loadNewest(mayWrite: @escaping (@escaping (Bool) -> Void) -> Void) -> Future<Bool, Never> {
+        loadNewestCount += 1
+        return Future { [hasNewest] in $0(.success(hasNewest)) }
     }
 
     func setContext(_ context: Context?) -> Future<Void, Never> {
