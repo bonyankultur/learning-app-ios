@@ -148,8 +148,14 @@ public final class NoticeRefresh {
     /// - parameters:
     ///   - timeout: Without an answer after this time the notice shows as usual.
     ///   - settleTime: The time from the answer of the server until the page shows it.
+    ///   - secondLookTime: A message can be a moment later than its notice. The notice does not wait for this second look.
     ///   - completion: Gets true only if the person can see something new. It is called once.
-    func showNews(timeout: TimeInterval = 5, settleTime: TimeInterval = 0.5, completion: @escaping (Bool) -> Void) {
+    func showNews(
+        timeout: TimeInterval = 5,
+        settleTime: TimeInterval = 0.5,
+        secondLookTime: TimeInterval = 2,
+        completion: @escaping (Bool) -> Void
+    ) {
         // Somebody who reads another part keeps the place, and gets the notice.
         guard isNewsInView else {
             hasMissedNews = true
@@ -169,10 +175,19 @@ public final class NoticeRefresh {
             // The page can show what an earlier load has brought. That says nothing about this notice.
             guard hasAnswer else { return finish(false) }
             DispatchQueue.main.asyncAfter(deadline: .now() + settleTime) {
-                finish(self.isNewsInView && self.hasNewsForOneMoreNotice)
+                let isShown = self.isNewsInView && self.hasNewsForOneMoreNotice
+                finish(isShown)
+                if !isShown, self.newsPlace == .end { self.lookAgain(after: secondLookTime) }
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { finish(false) }
+    }
+
+    private func lookAgain(after time: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + time) { [weak self] in
+            guard let self else { return }
+            if isNewsInView { load { _ in } } else { hasMissedNews = true }
+        }
     }
 
     /// Each notice needs something new of its own. If two came and the page has only one new message, the second notice must show.

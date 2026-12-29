@@ -209,6 +209,22 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(refreshCount, 2)
     }
 
+    func test_showNews_whenTheMessageIsLaterThanItsNotice_shouldShowTheNoticeAndLookOnceMore() {
+        scrollView.contentOffset.y = 1400
+        let testee = makeRefresh(newsAfterRefresh: testData.old, newsPlace: .end)
+        var isShown: Bool?
+
+        testee.showNews(settleTime: 0, secondLookTime: 0.5) { isShown = $0 }
+        waitUntil(5) { isShown != nil }
+        // THEN
+        XCTAssertEqual(isShown, false)
+        XCTAssertEqual(refreshCount, 1)
+
+        waitUntil(5) { refreshCount == 2 }
+        RunLoop.main.run(until: Date() + 1)
+        XCTAssertEqual(refreshCount, 2)
+    }
+
     func test_showNewsWhenTheAppComesBack_shouldAskOnlyWhereTheNewsStands() {
         let testee = makeRefresh(newsAfterRefresh: testData.new, newsPlace: .end)
         testee.showNewsWhenTheAppComesBack()
