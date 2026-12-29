@@ -183,6 +183,13 @@ final class TalkFieldViewModelTests: CoreTestCase {
         XCTAssertEqual(interactors.flatMap(\.sent).map { $0.recipientIDs.sorted() }, [["20", "21", "30", "31"]])
     }
 
+    func test_needsFullHeight_shouldBeFromFourPeopleOnOrThreeInTwoParts() {
+        XCTAssertEqual(testee.needsFullHeight(receivers: 3, others: 0), false)
+        XCTAssertEqual(testee.needsFullHeight(receivers: 1, others: 1), false)
+        XCTAssertEqual(testee.needsFullHeight(receivers: 1, others: 2), true)
+        XCTAssertEqual(testee.needsFullHeight(receivers: 4, others: 0), true)
+    }
+
     // MARK: - A file that the server looks for first
 
     func test_case17_whileTheFileIsLookedFor_shouldShowThePeopleOfThisMessage() throws {

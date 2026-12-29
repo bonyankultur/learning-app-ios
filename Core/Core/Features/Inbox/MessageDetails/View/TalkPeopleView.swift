@@ -26,7 +26,7 @@ struct TalkPeopleView: View {
     let canReplyAll: Bool
     let send: (TalkLine) -> Void
 
-    /// Not used in the body: it draws the texts again when the text size changes.
+    /// It also draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var listID = UUID.string
 
@@ -58,12 +58,17 @@ struct TalkPeopleView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // At half height the last name would lie behind the button, or "Reply All" below the edge.
+        .presentationDetents(needsFullHeight(others: others.count) ? [.large] : [.medium, .large])
         .onChange(of: line, initial: true) { _, line in
             receivers.didShow(line)
             receivers.didOpenNames(line, in: listID)
         }
         .onDisappear { receivers.didCloseNames(in: listID) }
+    }
+
+    private func needsFullHeight(others: Int) -> Bool {
+        dynamicTypeSize.isAccessibilitySize || field.needsFullHeight(receivers: receivers.people.count, others: others)
     }
 
     @ViewBuilder
