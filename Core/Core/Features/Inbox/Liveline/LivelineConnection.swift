@@ -102,6 +102,7 @@ private final class LivelineWebSocket: NoRedirect, LivelineConnection, URLSessio
     private var didEnd: ((LivelineRules.End) -> Void)?
     private var session: URLSession?
     private var task: URLSessionWebSocketTask?
+    private var hasHeard = false
 
     init(request: URLRequest, didHear: @escaping (String) -> Void, didEnd: @escaping (LivelineRules.End) -> Void) {
         self.didHear = didHear
@@ -124,7 +125,12 @@ private final class LivelineWebSocket: NoRedirect, LivelineConnection, URLSessio
     }
 
     func close() {
-        task?.cancel(with: .goingAway, reason: nil)
+        if hasHeard {
+            task?.cancel(with: .goingAway, reason: nil)
+        } else {
+            // It can still be on its way to the server, and must not get there after its end.
+            task?.cancel()
+        }
         forgetAll()
     }
 
@@ -141,6 +147,7 @@ private final class LivelineWebSocket: NoRedirect, LivelineConnection, URLSessio
             DispatchQueue.main.async {
                 // After a failure the end comes too, and it knows the code.
                 guard let self, case .success(let message) = result else { return }
+                hasHeard = true
                 if case .string(let text) = message { didHear?(text) }
                 listen()
             }
