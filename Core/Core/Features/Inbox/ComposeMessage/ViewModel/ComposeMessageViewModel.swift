@@ -177,6 +177,8 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The names of several families come before the answer goes out.
     @Published var openedNames: TalkFieldViewModel.OpenedNames?
     private var isSendingAfterNames = false
+    /// How many presses a line has stopped. Then the page must show that line.
+    @Published private(set) var stopCount = 0
 
     /// Who gets the answer, and what is in its way.
     var stopLine: TalkLine? {
@@ -273,6 +275,7 @@ final class ComposeMessageViewModel: ObservableObject {
             didFailSendingMessage()
         case .stopped:
             state = .data
+            stopCount += 1
             UIAccessibility.announce(TalkLine(of: stops).spokenText)
         }
     }
@@ -281,7 +284,7 @@ final class ComposeMessageViewModel: ObservableObject {
     /// - parameters:
     ///   - line: The one with which the button was drawn.
     func namesDidSend(_ line: TalkLine) {
-        if case .goesOut = stops?.check(line) { isSendingAfterNames = true }
+        if case .goesOut = stops?.check(line) { isSendingAfterNames = true } else { stopCount += 1 }
         openedNames = nil
     }
 
