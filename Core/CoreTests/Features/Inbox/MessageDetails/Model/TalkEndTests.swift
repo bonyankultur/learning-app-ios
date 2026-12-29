@@ -80,37 +80,85 @@ final class TalkEndTests: XCTestCase {
         XCTAssertEqual(testee.move(from: end, to: lying), .toEnd)
 
         // WHEN the person sends a message from further up
-        testee.didScroll(isAtEnd: false, topID: "some message")
+        testee.didScroll(isAtEnd: false, part: 0.25)
         testee.didSend()
         let withNewMessage = makePlace(offset: 50, height: 500, contentHeight: 1100)
         // THEN
         XCTAssertEqual(testee.move(from: lying, to: withNewMessage), .toEnd)
     }
 
-    func test_move_whenThePersonReadsFurtherUpAndTurnsTheIPad_shouldGoBackToTheirMessage() {
+    func test_move_whenThePersonReadsFurtherUpAndTurnsTheIPad_shouldGoBackToTheirPart() {
         let furtherUp = makePlace(offset: 50, contentHeight: 1000)
         let withKeyboard = makePlace(offset: 50, bottomInset: 400, contentHeight: 1000)
         let lying = makePlace(offset: 50, height: 500, contentHeight: 900)
         let lyingAtEnd = makePlace(offset: 600, height: 500, contentHeight: 900)
 
         // WHEN
-        testee.didScroll(isAtEnd: false, topID: "some message")
+        testee.didScroll(isAtEnd: false, part: 0.25)
         // THEN only a turn moves the page
         XCTAssertEqual(testee.move(from: furtherUp, to: withKeyboard), .none)
-        XCTAssertEqual(testee.move(from: furtherUp, to: lying), .toMessage(id: "some message"))
+        XCTAssertEqual(testee.move(from: furtherUp, to: lying), .toPart(0.25))
 
         // WHEN iOS goes to the end during the turn
         XCTAssertEqual(testee.move(from: lying, to: lyingAtEnd), .none)
         // THEN the place is not forgotten
-        XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .toMessage(id: "some message"))
+        XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .toPart(0.25))
 
         // WHEN the person goes back to the end
-        testee.didScroll(isAtEnd: true, topID: "some other message")
+        testee.didScroll(isAtEnd: true, part: 0.75)
         // THEN
         XCTAssertEqual(testee.move(from: lyingAtEnd, to: furtherUp), .toEnd)
     }
 
+    // MARK: - Scroll view
+
+    func test_make_shouldNeverMoveTheTalkToTheSide() {
+        let scrollView = makeScrollView(contentHeight: 1000)
+
+        scrollView.make(.toEnd)
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 750))
+
+        scrollView.make(.toPart(0.5))
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 400))
+
+        // WHEN the talk is shorter than before
+        scrollView.make(.toPart(0.99))
+        // THEN
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 750))
+
+        scrollView.make(.none)
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 750))
+    }
+
+    func test_make_whenAllMessagesHaveRoom_shouldLeaveThem() {
+        let scrollView = makeScrollView(contentHeight: 90)
+
+        scrollView.make(.toEnd)
+        scrollView.make(.toPart(0.5))
+
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: -100))
+    }
+
+    func test_takeBackFromTheSide_shouldChangeOnlyThat() {
+        let scrollView = makeScrollView(contentHeight: 1000)
+        scrollView.contentOffset = CGPoint(x: -640, y: 42)
+
+        scrollView.takeBackFromTheSide()
+
+        XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: 42))
+    }
+
     // MARK: - Private helpers
+
+    /// Beside a list with a width of 320, as on an iPad.
+    private func makeScrollView(contentHeight: CGFloat) -> UIScrollView {
+        let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 860, height: 300))
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.contentInset = UIEdgeInsets(top: 100, left: 320, bottom: 50, right: 0)
+        scrollView.contentSize = CGSize(width: 540, height: contentHeight)
+        scrollView.contentOffset = CGPoint(x: -320, y: -100)
+        return scrollView
+    }
 
     private func makePlace(
         offset: CGFloat,
