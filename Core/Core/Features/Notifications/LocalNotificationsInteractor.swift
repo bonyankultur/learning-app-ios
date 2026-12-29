@@ -62,16 +62,14 @@ public class LocalNotificationsInteractor {
             // The same task can be open for another person.
             return answer(owner == .shownPerson && page?.isShowingFault(ofHandInTo: url.lastPathComponent) == true)
         }
-        let notice = PushNotice(rawValue: request.content.categoryIdentifier)
-        if owner == .shownPerson, notice == .message {
-            // Also on a page that has nothing to do with it. The tab stands under each of them.
-            UnreadMessageCount.shared.ask()
+        guard owner == .shownPerson, let notice = PushNotice(rawValue: request.content.categoryIdentifier) else { return answer(false) }
+        let refresh = page?.noticeRefresh(where: { notice.isShown(at: $0, url: url, app: app) })
+        if notice == .message {
             MessageNews.shared.didGetNotice.send()
+            // Also on a page that has nothing to do with it. The tab stands under each of them. An open talk asks after its own load.
+            if refresh?.isNewsInView != true { UnreadMessageCount.shared.ask() }
         }
-        guard owner == .shownPerson,
-              let notice,
-              let refresh = page?.noticeRefresh(where: { notice.isShown(at: $0, url: url, app: app) })
-        else { return answer(false) }
+        guard let refresh else { return answer(false) }
 
         refresh.showNews(completion: answer)
     }
