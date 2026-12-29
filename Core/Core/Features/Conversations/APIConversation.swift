@@ -48,8 +48,8 @@ public struct APIConversation: Codable, Equatable {
     let context_code: String?
     let cannot_reply: Bool?
     let messages: [APIConversationMessage]?
-    /// Not from the server: when the app has asked for this, see `ConversationNews`.
-    var askedAt: TimeInterval?
+    /// Not from the server: who has asked for this, and when.
+    var question: ConversationNews.Question?
 }
 
 // https://canvas.instructure.com/doc/api/conversations.html#ConversationParticipant

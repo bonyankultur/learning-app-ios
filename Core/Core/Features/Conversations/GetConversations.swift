@@ -108,17 +108,19 @@ public class GetConversation: APIUseCase {
     }
 
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
-        let askedAt = ConversationNews.now
+        let question = ConversationNews.Question(of: environment.currentSession)
         environment.api.makeRequest(request) { response, urlResponse, error in
             var response = response
-            response?.askedAt = askedAt
+            response?.question = question
             completionHandler(response, urlResponse, error)
         }
     }
 
     /// Two questions can be on their way, and an own answer can arrive in the meantime. So the last one to come is not always the newest.
     public func write(response: APIConversation?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
-        guard let response, let keptIDs = ConversationNews.shared.messagesToKeep(in: id, askedAt: response.askedAt ?? ConversationNews.now) else { return }
+        guard let response else { return }
+        let question = response.question ?? .init(of: nil)
+        guard let keptIDs = ConversationNews.shared.messagesToKeep(in: id, after: question) else { return }
         let savedOne: Conversation? = client.first(where: #keyPath(Conversation.id), equals: id)
         let answeredIDs = Set(response.messages?.map { $0.id.value } ?? [])
         let kept = savedOne?.messages.filter { keptIDs.contains($0.id) && !answeredIDs.contains($0.id) } ?? []
