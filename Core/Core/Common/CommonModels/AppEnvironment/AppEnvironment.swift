@@ -61,11 +61,16 @@ open class AppEnvironment {
     /// The account that a person has opened. It stays while another one works in the background, and it is nil if nobody has opened one.
     private(set) var sessionOpenedByPerson: LoginSession? {
         didSet {
-            // At the start of the app nobody was here before, and the number on the icon stays until there is a new one.
-            guard let oldValue, oldValue.uniqueID != sessionOpenedByPerson?.uniqueID else { return }
-            performUIUpdate { TabBarBadgeCounts.personDidChange() }
+            guard oldValue?.uniqueID != sessionOpenedByPerson?.uniqueID else { return }
+            performUIUpdate {
+                // At the start of the app nobody was here before, and the number on the icon stays until there is a new one.
+                if oldValue != nil { TabBarBadgeCounts.personDidChange() }
+                NotificationCenter.default.post(name: AppEnvironment.personDidChange, object: nil)
+            }
         }
     }
+    /// Another person has opened the app, or nobody is here any more.
+    static let personDidChange = Notification.Name("AppEnvironment.personDidChange")
     /// Whose pages are on the screen. What a person makes there belongs to this account, also while another one works in the background.
     /// Nil if nobody has opened the app.
     public var sessionOnScreen: LoginSession? { sessionOpenedByPerson ?? (isLoggedInSilently ? nil : currentSession) }
