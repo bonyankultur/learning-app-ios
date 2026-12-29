@@ -67,7 +67,7 @@ struct TalkView: View {
             guard new > old else { return }
             end.didSend()
             // The new row has no place before the next turn of the main queue.
-            DispatchQueue.main.async { scrollView?.make(.toEnd) }
+            DispatchQueue.main.async { scrollView?.moveToEnd() }
         }
         .onScrollPhaseChange { old, new, context in
             guard new == .idle, old == .interacting || old == .decelerating else { return }
@@ -79,7 +79,7 @@ struct TalkView: View {
             TalkEnd.Place($0)
         } action: { old, new in
             let move = end.move(from: old, to: new)
-            if details.state == .data { scrollView?.make(move) }
+            if details.state == .data { scrollView?.make(move, contentHeight: new.room.contentHeight) }
         }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, _ in scrollView?.takeBackFromTheSide() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -303,7 +303,6 @@ private extension TalkEnd.Place {
             offset: geometry.contentOffset.y,
             container: geometry.containerSize,
             topInset: geometry.contentInsets.top,
-            bottomInset: geometry.contentInsets.bottom,
             contentHeight: geometry.contentSize.height
         )
     }
