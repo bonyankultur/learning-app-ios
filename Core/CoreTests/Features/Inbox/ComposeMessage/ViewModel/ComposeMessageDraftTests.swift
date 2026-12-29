@@ -1562,6 +1562,47 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.sendCount, 0)
     }
 
+    func test_answer_whenThePhoneHasTheTalkWithoutItsPeople_shouldLoadItAgain() throws {
+        environment.app = .teacher
+        familyInteractor.logins = ["2": true]
+        let makeTalk = { (audience: [String]) in
+            APIConversation.make(
+                id: "42",
+                participants: [.make(id: "2", common_courses: ["42": ["StudentEnrollment"]])],
+                audience: audience,
+                context_code: "course_42"
+            )
+        }
+        Conversation.make(from: makeTalk([]))
+        api.mock(GetConversation(id: "42"), error: URLError(.notConnectedToInternet))
+        try openAnswer(to: ["2"], in: .draft)
+        // Nobody is called an outsider
+        XCTAssertNil(testee.stopLine)
+        XCTAssertEqual(testee.sendButtonActive, true)
+
+        // WHEN there is no answer, or one without the people
+        for value in [nil, makeTalk([])] {
+            if let value { api.mock(GetConversation(id: "42"), value: value) }
+            testee.isShowingErrorDialog = false
+            testee.didTapSend.accept(WeakViewController())
+            waitUntil(5) { testee.isShowingErrorDialog }
+            // THEN
+            XCTAssertEqual(testee.isShowingErrorDialog, true)
+            XCTAssertEqual(testee.isSending, false)
+            XCTAssertNil(testee.stopLine)
+            XCTAssertEqual(interactor.sendCount, 0)
+        }
+
+        // WHEN the people come
+        api.mock(GetConversation(id: "42"), value: makeTalk(["2"]))
+        testee.isShowingErrorDialog = false
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { interactor.sendCount == 1 }
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(interactor.answeredParameters?.recipientIDs, ["2"])
+    }
+
     func test_canAddRecipients_shouldBeTrueOnlyForANewOrForwardedMessage() throws {
         let conversation = makeConversationOfTwoFamilies()
 

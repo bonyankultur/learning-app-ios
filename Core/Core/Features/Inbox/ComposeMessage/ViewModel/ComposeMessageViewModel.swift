@@ -186,6 +186,9 @@ final class ComposeMessageViewModel: ObservableObject {
         return TalkLine(of: stops)
     }
 
+    /// The phone can have the conversation without its people, if the server has left them out of an answer.
+    private var areTalkPeopleKnown: Bool { conversation?.audience.isEmpty == false }
+
     /// Set if the answer goes to more than one family.
     var reachText: String? { stopLine.flatMap { $0.kind == .several ? $0.text : nil } }
 
@@ -226,13 +229,13 @@ final class ComposeMessageViewModel: ObservableObject {
         let hasOthers = recipients.contains { $0.ids.contains { $0 != sender?.userID } }
         guard let stops, hasOthers else { return send() }
         if stops.question == .failed { stops.askAgain() }
-        guard conversation == nil || stops.isAsking else { return pass(stops, then: send) }
+        guard !areTalkPeopleKnown || stops.isAsking else { return pass(stops, then: send) }
 
         startSending()
-        if conversation == nil {
-            guard let id = draftRecorder?.opened?.conversationID else { return didFailSendingMessage() }
-            loadConversation(id) { [weak self] in
-                guard let self, isSending, conversation == nil else { return }
+        if !areTalkPeopleKnown {
+            guard let id = draftRecorder?.opened?.conversationID ?? conversation?.id else { return didFailSendingMessage() }
+            loadConversation(id, ignoreCache: true) { [weak self] in
+                guard let self, isSending, !areTalkPeopleKnown else { return }
                 didFailSendingMessage()
             }
             .store(in: &sending)
@@ -241,7 +244,7 @@ final class ComposeMessageViewModel: ObservableObject {
             .prepend(())
             // The values come after this signal.
             .receive(on: DispatchQueue.main)
-            .first { [weak self] in self?.conversation != nil && !stops.isAsking }
+            .first { [weak self] in self?.areTalkPeopleKnown == true && !stops.isAsking }
             .sink { [weak self] in
                 guard let self, isSending else { return }
                 pass(stops, then: send)
@@ -1795,23 +1798,27 @@ final class ComposeMessageViewModel: ObservableObject {
         // The person can press the button to send before the server answers.
         let saved: Conversation? = env.database.viewContext.first(where: #keyPath(Conversation.id), equals: id)
         if let saved { didFind(saved) }
-        loadConversation(id).store(in: &subscriptions)
+        loadConversation(id, ignoreCache: !areTalkPeopleKnown).store(in: &subscriptions)
     }
 
-    private func loadConversation(_ id: String, didFail: @escaping () -> Void = {}) -> AnyCancellable {
+    /// - parameters:
+    ///   - didEnd: Also if there was no answer.
+    private func loadConversation(_ id: String, ignoreCache: Bool, didEnd: @escaping () -> Void = {}) -> AnyCancellable {
         ReactiveStore(useCase: GetConversation(id: id), environment: env)
-            .getEntities()
+            .getEntities(ignoreCache: ignoreCache)
             .replaceError(with: [])
             .sink { [weak self] found in
-                if let conversation = found.first { self?.didFind(conversation) } else { didFail() }
+                if let conversation = found.first { self?.didFind(conversation) }
+                didEnd()
             }
     }
 
-    /// The conversation of an opened draft.
+    /// The conversation of an opened draft, or once more the one of this page.
     private func didFind(_ conversation: Conversation) {
-        let includedIDs = draftRecorder?.opened?.includedMessageIDs ?? []
         self.conversation = conversation
-        includedMessages = conversation.messages.filter { includedIDs.contains($0.id) }
+        if let includedIDs = draftRecorder?.opened?.includedMessageIDs {
+            includedMessages = conversation.messages.filter { includedIDs.contains($0.id) }
+        }
         stops?.update(conversation)
     }
 
