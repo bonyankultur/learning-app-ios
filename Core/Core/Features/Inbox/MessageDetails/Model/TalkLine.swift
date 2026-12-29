@@ -155,11 +155,12 @@ struct TalkNames {
 
     /// - parameters:
     ///   - everybody: All others in the conversation, also those who do not get the message.
-    init(_ everybody: [TalkReceivers.Person]) {
+    ///   - isForTitle: The title has little room, and nobody decides by it who gets a message. So teachers and people without a role are short too.
+    init(_ everybody: [TalkReceivers.Person], isForTitle: Bool = false) {
         let count = Dictionary(grouping: everybody) { Self.first($0.name).lowercased() }.mapValues(\.count)
         namesByID = everybody.reduce(into: [:]) { names, person in
             // A teacher is called by the whole name. Somebody without a role can be anybody.
-            let isShort = [.pupil, .guardian].contains(person.part) && count[Self.first(person.name).lowercased()] == 1
+            let isShort = (isForTitle || [.pupil, .guardian].contains(person.part)) && count[Self.first(person.name).lowercased()] == 1
             names[person.id] = isShort ? Self.first(person.name) : person.name
         }
     }
@@ -168,6 +169,15 @@ struct TalkNames {
 
     /// Nil for somebody who has left the conversation.
     func name(ofID id: String) -> String? { namesByID[id] }
+
+    /// All names, and then with one name less each time, for a place where they do not fit. No name is ever cut.
+    func titles(of people: [TalkReceivers.Person]) -> [String] {
+        let names = people.map(name(of:))
+        let shorter = (1..<max(names.count, 1)).reversed().map { count in
+            String(localized: "\(names.prefix(count).joined(separator: ", ")) + \(names.count - count) more", bundle: .core)
+        }
+        return [ListFormatter.localizedString(from: names)] + shorter
+    }
 
     /// Only people who are teachers and nothing else can be a number. Everybody else has a right to a name.
     /// - parameters:

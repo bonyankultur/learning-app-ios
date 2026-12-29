@@ -134,6 +134,8 @@ final class TalkViewModelTests: CoreTestCase {
 
         XCTAssertEqual(testee.title, ListFormatter.localizedString(from: ["Pupil1", "Guardian1"]))
         XCTAssertEqual(testee.subtitle, testData.course)
+        XCTAssertEqual(testee.shorterTitles, ["Pupil1 + 1 more"])
+        XCTAssertEqual(testee.shorterSubtitles, [])
     }
 
     func test_title_ofSeveralFamilies_shouldBeTheNumberOnlyWhenATeacherKnowsIt() {
@@ -143,6 +145,8 @@ final class TalkViewModelTests: CoreTestCase {
         show([pupil, guardian, pupil2])
         XCTAssertEqual(testee.title, "2 families")
         XCTAssertEqual(testee.subtitle, names)
+        XCTAssertEqual(testee.shorterTitles, [])
+        XCTAssertEqual(testee.shorterSubtitles, ["Pupil1, Guardian1 + 1 more", "Pupil1 + 2 more"])
 
         // WHEN the question fails
         interactor.guardians = nil
