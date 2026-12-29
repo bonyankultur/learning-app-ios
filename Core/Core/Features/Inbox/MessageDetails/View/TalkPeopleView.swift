@@ -81,7 +81,10 @@ struct TalkPeopleView: View {
             Section {
                 ForEach(people) { person in
                     HStack(spacing: 12) {
-                        Avatar(name: person.name, url: nil, size: 36, isAccessible: false)
+                        // A very large text needs the width: without it the word for the role breaks in the middle.
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Avatar(name: person.name, url: nil, size: 36, isAccessible: false)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(person.name)
                                 .font(.regular16)
