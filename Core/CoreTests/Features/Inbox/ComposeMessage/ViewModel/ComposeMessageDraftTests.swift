@@ -1368,6 +1368,69 @@ final class ComposeMessageDraftTests: CoreTestCase {
         }
     }
 
+    func test_answer_whenTheNamesCloseWhileItGoesOut_shouldNotGoOutTwice() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        _ = makeConversationOfTwoFamilies()
+        try openAnswer(to: ["2", "3", "4", "5"], in: .draft)
+        try pressBelowTheNames()
+
+        // WHEN another press sends it before the list has gone
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(testee.isSending, true)
+        testee.namesDidClose()
+
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 1)
+    }
+
+    func test_answer_whenThePressComesBeforeTheGuardians_shouldWaitForThem() throws {
+        environment.app = .teacher
+        let guardians = PassthroughSubject<[String: Set<String>], Error>()
+        familyInteractor.lateGuardianIDs = guardians
+        _ = makeConversationOfTwoFamilies()
+        try openAnswer(to: ["2", "3", "4", "5"], in: .draft)
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.isSending, true)
+        XCTAssertEqual(interactor.sendCount, 0)
+
+        // WHEN
+        guardians.send(["2": ["4"], "3": ["5"]])
+        waitUntil(5) { testee.openedNames == .toSend }
+        // THEN
+        XCTAssertEqual(testee.openedNames, .toSend)
+        XCTAssertEqual(testee.isSending, false)
+        XCTAssertEqual(interactor.sendCount, 0)
+    }
+
+    func test_sendAnyway_afterTheNames_shouldGoOutOnce() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        _ = makeConversationOfTwoFamilies()
+        try openAnswer(to: ["2", "3", "4", "5"], in: .waiting)
+        interactor.outcomes = [.notSent]
+
+        // WHEN
+        try pressBelowTheNames()
+        testee.namesDidClose()
+        // THEN the server does not have it yet
+        waitUntil(5) { testee.isShowingNoAnswerAlert }
+        XCTAssertEqual(testee.isShowingNoAnswerAlert, true)
+        XCTAssertEqual(interactor.sendCount, 0)
+
+        // WHEN
+        testee.sendAnywayButtonDidTap()
+        // THEN
+        XCTAssertNil(testee.openedNames)
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(interactor.answeredParameters?.recipientIDs.sorted(), ["2", "3", "4", "5"])
+    }
+
     func test_answer_thatCanBeThereAlready_shouldShowTheNamesOfSeveralFamiliesToo() throws {
         environment.app = .teacher
         familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
@@ -3056,7 +3119,11 @@ private final class FamilyInteractorStub: FamilyInteractor {
         return Just(logins.filter { pupilIDs.contains($0.key) }).setFailureType(to: Error.self).eraseToAnyPublisher()
     }
 
+    /// Set if the server needs a long time for its answer.
+    var lateGuardianIDs: PassthroughSubject<[String: Set<String>], Error>?
+
     func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error> {
+        if let lateGuardianIDs { return lateGuardianIDs.eraseToAnyPublisher() }
         guard let guardianIDs else { return Fail(error: URLError(.timedOut)).eraseToAnyPublisher() }
         return Just(guardianIDs).setFailureType(to: Error.self).eraseToAnyPublisher()
     }

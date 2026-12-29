@@ -288,6 +288,8 @@ final class ComposeMessageViewModel: ObservableObject {
     func namesDidClose() {
         guard isSendingAfterNames else { return }
         isSendingAfterNames = false
+        // Another press can have been faster, for example the button of a question.
+        guard !isSending else { return }
         sendOnce(from: viewController)
     }
 
