@@ -74,7 +74,8 @@ final class TalkEndTests: XCTestCase {
         XCTAssertEqual(testee.move(from: end, to: furtherUp), .none)
         XCTAssertEqual(testee.move(from: furtherUp, to: lying), .none)
 
-        // WHEN VoiceOver goes back to the end
+        // WHEN the page stands still, and VoiceOver goes back to the end
+        XCTAssertEqual(testee.didSettle(at: lying), .none)
         XCTAssertEqual(testee.move(from: furtherUp, to: end), .none)
         // THEN
         XCTAssertEqual(testee.move(from: end, to: lying), .to(offset: 700))
@@ -251,6 +252,94 @@ final class TalkEndTests: XCTestCase {
         }
     }
 
+    // MARK: - Until the page stands still
+
+    /// The keyboard was closed, and the iPad was turned at once. iOS moved the page 18 milliseconds after the turn, in the same room.
+    func test_move_whenIOSMovesThePageInTheMiddleOfATurn_shouldStillEndAtTheNewestMessage() {
+        let steps: [(place: TalkEnd.Place, move: TalkEnd.Move)] = [
+            (makeIPadPlace(offset: 4581.5, isLying: true), .none),
+            (makeIPadPlace(offset: 4221.5, isLying: true), .to(offset: 4581.5)),
+            (makeIPadPlace(offset: 4221.5, isLying: true, height: 509), .to(offset: 4632.5)),
+            (makeIPadPlace(offset: 4221.5, isLying: true, height: 266.5), .to(offset: 4875)),
+            (makeIPadPlace(offset: 4221.5, isLying: true, height: 279.5), .to(offset: 4862)),
+            (makeIPadPlace(offset: 4223.5, isLying: true, height: 506), .to(offset: 4635.5)),
+            (makeIPadPlace(offset: 4223.5, isLying: true), .to(offset: 4581.5))
+        ]
+        var old = makeIPadPlace(offset: 4272.5, height: 869)
+
+        for (index, step) in steps.enumerated() {
+            XCTAssertEqual(testee.move(from: old, to: step.place), step.move, "step \(index)")
+            old = step.place
+        }
+    }
+
+    func test_didSettle_shouldPutRightWhatNoStepHasTold() {
+        let upright = makeIPadPlace(offset: 4221.5)
+        let lying = makeIPadPlace(offset: 4581.5, isLying: true)
+        XCTAssertEqual(testee.move(from: upright, to: lying), .none)
+
+        XCTAssertEqual(testee.didSettle(at: makeIPadPlace(offset: 4221.5, isLying: true)), .to(offset: 4581.5))
+        // Only once for each change
+        XCTAssertEqual(testee.didSettle(at: makeIPadPlace(offset: 4221.5, isLying: true)), .none)
+
+        // WHEN the page is right
+        XCTAssertEqual(testee.move(from: lying, to: upright), .none)
+        XCTAssertEqual(testee.didSettle(at: upright), .none)
+    }
+
+    func test_didSettle_whenThePersonReadsFurtherUp_shouldKeepTheirPartAfterATurnOnly() {
+        testee.didScroll(isAtEnd: false, part: 0.5)
+        let upright = makeIPadPlace(offset: 2500.75)
+        let lying = makeIPadPlace(offset: 2500.75, isLying: true)
+
+        _ = testee.move(from: upright, to: lying)
+        XCTAssertEqual(testee.didSettle(at: makeIPadPlace(offset: 2000, isLying: true)), .to(offset: 2500.75))
+
+        // WHEN the keyboard comes
+        XCTAssertEqual(testee.move(from: lying, to: makeIPadPlace(offset: 2000, isLying: true, height: 158)), .none)
+        XCTAssertEqual(testee.didSettle(at: makeIPadPlace(offset: 2000, isLying: true, height: 158)), .none)
+    }
+
+    func test_didSettle_whenAFingerHasTakenThePage_shouldLeaveIt() {
+        let upright = makeIPadPlace(offset: 4221.5)
+        let lying = makeIPadPlace(offset: 4581.5, isLying: true)
+        _ = testee.move(from: upright, to: lying)
+
+        testee.willScroll()
+        XCTAssertEqual(testee.didSettle(at: makeIPadPlace(offset: 3000, isLying: true)), .none)
+
+        // WHEN the finger moves the page away from the newest message, and the room changes then
+        XCTAssertEqual(testee.move(from: lying, to: makeIPadPlace(offset: 3000, isLying: true)), .none)
+        let withoutKeyboard = makeIPadPlace(offset: 3000, isLying: true, height: 580)
+        XCTAssertEqual(testee.move(from: makeIPadPlace(offset: 3000, isLying: true), to: withoutKeyboard), .none)
+        // THEN
+        XCTAssertEqual(testee.didSettle(at: withoutKeyboard), .none)
+    }
+
+    func test_move_afterATapOnThePage_shouldKnowTheNextTurnAgain() {
+        testee.willScroll()
+        testee.didStop()
+        let upright = makeIPadPlace(offset: 4221.5)
+        let lying = makeIPadPlace(offset: 4581.5, isLying: true)
+        XCTAssertEqual(testee.move(from: upright, to: lying), .none)
+
+        XCTAssertEqual(testee.move(from: lying, to: makeIPadPlace(offset: 4221.5, isLying: true)), .to(offset: 4581.5))
+    }
+
+    func test_move_whenTheClockWasTappedAndTheIPadIsTurned_shouldNeverGoToTheNewestMessage() {
+        let end = makeIPadPlace(offset: 4221.5)
+        let top = makeIPadPlace(offset: -140)
+        XCTAssertEqual(testee.move(from: end, to: top), .none)
+        let lying = makeIPadPlace(offset: -140, isLying: true)
+        XCTAssertEqual(testee.move(from: top, to: lying), .none)
+
+        // WHEN iOS goes over the end for a moment
+        XCTAssertEqual(testee.move(from: lying, to: makeIPadPlace(offset: 4581.5, isLying: true)), .none)
+        XCTAssertEqual(testee.move(from: makeIPadPlace(offset: 4581.5, isLying: true), to: lying), .none)
+
+        XCTAssertEqual(testee.didSettle(at: lying), .none)
+    }
+
     // MARK: - Scroll view
 
     func test_make_shouldNeverMoveTheTalkToTheSide() {
@@ -278,6 +367,17 @@ final class TalkEndTests: XCTestCase {
         scrollView = makeScrollView(contentHeight: 90)
         scrollView.moveToEnd()
         XCTAssertEqual(scrollView.contentOffset, CGPoint(x: -320, y: -100))
+    }
+
+    func test_placeInTalk_shouldBeTheSameAsTheOneOfSwiftUI() {
+        let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 1180, height: 820))
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.contentInset = UIEdgeInsets(top: 140, left: 320, bottom: 120, right: 0)
+        scrollView.contentSize = CGSize(width: 860, height: 5281.5)
+        scrollView.contentOffset = CGPoint(x: -320, y: 4581.5)
+
+        XCTAssertEqual(scrollView.placeInTalk, makeIPadPlace(offset: 4581.5, isLying: true))
+        XCTAssertEqual(scrollView.placeInTalk.isAtEnd, true)
     }
 
     func test_takeBackFromTheSide_shouldChangeOnlyThat() {

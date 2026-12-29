@@ -70,8 +70,14 @@ struct TalkEnd {
     private var isWanted = true
     /// How much of the talk was above the screen when the last scroll of the person ended, from 0 to 1. Nil if that was at the end.
     private var readPart: CGFloat?
-    /// From a turn until the next touch. Its last steps can come later.
+    /// From a turn until the page stands still. Its last steps can come later.
     private var isAfterTurn = false
+    /// From each change of the room until the page stands still, for example while the keyboard comes. iOS moves the page then too, and that
+    /// never says where the person wants to be.
+    private var isSettling = false
+    private var isTouched = false
+    /// The page waits after each one, and then asks `didSettle(at:)`.
+    private(set) var roomChanges = 0
     /// The answer to the last step. An older one must not move the page any more.
     private(set) var latest = Move.none
 
@@ -84,8 +90,24 @@ struct TalkEnd {
 
     /// A finger is on the page, so an earlier turn has nothing more to say.
     mutating func willScroll() {
+        isTouched = true
+        isSettling = false
         isAfterTurn = false
         latest = .none
+    }
+
+    /// Also after a tap that has not moved the page.
+    mutating func didStop() {
+        isTouched = false
+    }
+
+    /// Nothing has changed for some time. If iOS has moved the page without a step, this puts it right.
+    mutating func didSettle(at place: Place) -> Move {
+        guard isSettling else { return .none }
+        let isTurn = isAfterTurn
+        isSettling = false
+        isAfterTurn = false
+        return rest(in: place, isTurn: isTurn)
     }
 
     /// The finger has left the page, and it stands still.
@@ -103,26 +125,44 @@ struct TalkEnd {
 
     private mutating func next(from old: Place, to new: Place) -> Move {
         if old.room == new.room {
-            // VoiceOver can have moved the page. But during a turn iOS goes to the end by itself, and that is not the place of the person.
+            if isSettling { return isWanted && !new.isAtEnd ? rest(in: new, isTurn: false) : .none }
+            // VoiceOver or a tap on the clock can have moved the page.
             isWanted = new.isAtEnd && readPart == nil
             return .none
         }
+        roomChanges += 1
+        isSettling = !isTouched
         let isTurn = old.room.width != new.room.width
         if isTurn { isAfterTurn = true }
-        // All messages have room.
-        guard new.end > new.top else { return .none }
-        // Often iOS is there already, and then nothing may move the page.
-        if isWanted { return abs(new.offset - new.end) < 1 ? .none : .to(offset: new.end) }
-        // The keyboard or a new message below changes nothing for a person who reads further up.
         // The top inset grows also when the person pulls the page down to load it again.
-        guard isTurn || isAfterTurn && old.room.topInset != new.room.topInset, let readPart else { return .none }
-        return .to(offset: min(max(new.room.contentHeight * readPart + new.top, new.top), new.end))
+        return rest(in: new, isTurn: isTurn || isAfterTurn && old.room.topInset != new.room.topInset)
+    }
+
+    private func rest(in place: Place, isTurn: Bool) -> Move {
+        // All messages have room.
+        guard place.end > place.top else { return .none }
+        // Often iOS is there already, and then nothing may move the page.
+        if isWanted { return abs(place.offset - place.end) < 1 ? .none : .to(offset: place.end) }
+        // The keyboard or a new message below changes nothing for a person who reads further up.
+        guard isTurn, let readPart else { return .none }
+        return .to(offset: min(max(place.room.contentHeight * readPart + place.top, place.top), place.end))
     }
 }
 
 /// The page asks the scroll view of iOS itself, and never `ScrollViewProxy.scrollTo`. SwiftUI keeps such a wish and does it again at each turn
 /// of an iPad. Beside the list of messages it then moved the talk to the side each time by the width of the list, until the page was empty.
 extension UIScrollView {
+
+    /// The numbers of iOS itself. In the middle of a turn they are still the old ones, so this is only for a page that stands still.
+    var placeInTalk: TalkEnd.Place {
+        let insets = adjustedContentInset
+        return .init(
+            offset: contentOffset.y,
+            container: CGSize(width: bounds.width - insets.left - insets.right, height: bounds.height - insets.top - insets.bottom),
+            topInset: insets.top,
+            contentHeight: contentSize.height
+        )
+    }
 
     /// Only up or down. In the middle of a turn this view still has its old size, so the place comes from the numbers of the new one.
     /// - parameters:
