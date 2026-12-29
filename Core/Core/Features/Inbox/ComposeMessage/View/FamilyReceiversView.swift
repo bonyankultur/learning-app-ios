@@ -130,6 +130,7 @@ struct FamilyNamesView: View {
                     Text("Only the student gets this message.", bundle: .core)
                         .font(.regular16)
                         .foregroundStyle(Color.textDarkest)
+                        .listRowBackground(Color.backgroundGroupedCell)
                         .accessibilityIdentifier("FamilyNames.onlyPupil")
                 }
                 Section {
@@ -145,6 +146,7 @@ struct FamilyNamesView: View {
                             }
                         }
                     }
+                    .listRowBackground(Color.backgroundGroupedCell)
                 } header: {
                     if !guardians.isEmpty {
                         Text("Guardians", bundle: .core)
@@ -156,6 +158,8 @@ struct FamilyNamesView: View {
                     footer
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.backgroundGrouped)
             .navigationTitle(Text(family.pupil.displayName))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -171,6 +175,8 @@ struct FamilyNamesView: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // At half height iOS lets the page shine through, and then the names are hard to read.
+        .presentationBackground(Color.backgroundGrouped)
     }
 
     private var guardians: [Recipient] { model.guardians(of: family) }
