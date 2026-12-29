@@ -111,14 +111,18 @@ final class TalkReceivers: ObservableObject {
     }
 
     /// Which of the two the list is now, also if the person has chosen none. Nil if it is neither, for example the people of a draft.
+    ///
+    /// A choice alone is not enough: somebody can come into the conversation after it, and does not get the message. Without the mark, the
+    /// person sees that a new press is needed to take them in.
     var activeAnswer: Answer? {
-        switch mode {
-        case .reply: return .reply
-        case .all: return .replyAll
-        case .rule:
-            if people.isEmpty { return nil }
-            if ids == receiverIDs(of: makeChoice(.reply)) { return .reply }
-            return ids == Set(audience.map(\.id)) ? .replyAll : nil
+        guard !people.isEmpty else { return nil }
+        let everybodyIDs = Set(audience.map(\.id))
+        let isAll = ids == everybodyIDs
+        let isReply = ids == receiverIDs(of: makeChoice(.reply)).intersection(everybodyIDs)
+        return switch mode {
+        case .reply: isReply ? .reply : nil
+        case .all: isAll ? .replyAll : nil
+        case .rule: isReply ? .reply : isAll ? .replyAll : nil
         }
     }
 

@@ -378,6 +378,49 @@ final class TalkReceiversTests: CoreTestCase {
         XCTAssertEqual(testee.activeAnswer, .reply)
     }
 
+    func test_activeAnswer_whenTheConversationChangesAfterTheChoice_shouldBeNilUntilTheNextPress() {
+        interactor.guardians = ["20": ["30"], "21": ["31"]]
+        let three = twoFamilies.filter { $0.key != "31" }
+
+        // WHEN somebody new comes after "Reply All"
+        show(three, [(by: "30", to: ["7", "10", "20", "21"])])
+        testee.chooseReplyAll()
+        testee.didWrite(hasContent: true)
+        XCTAssertEqual(testee.activeAnswer, .replyAll)
+        show(twoFamilies, [(by: "30", to: ["7", "10", "20", "21"])])
+        // THEN
+        XCTAssertEqual(receiverIDs, ["10", "20", "21", "30"])
+        XCTAssertEqual(testee.activeAnswer, nil)
+
+        // WHEN the person presses again
+        testee.chooseReplyAll()
+        // THEN
+        XCTAssertEqual(receiverIDs, ["10", "20", "21", "30", "31"])
+        XCTAssertEqual(testee.activeAnswer, .replyAll)
+
+        // WHEN somebody leaves
+        show(three, [(by: "30", to: ["7", "10", "20", "21"])])
+        // THEN the list is still all of them
+        XCTAssertEqual(testee.activeAnswer, .replyAll)
+
+        // WHEN another person writes after "Reply"
+        testee = makeReceivers()
+        show(twoFamilies, [(by: "30", to: ["7", "10", "20", "21", "31"])])
+        testee.chooseReply()
+        testee.didWrite(hasContent: true)
+        XCTAssertEqual(testee.activeAnswer, .reply)
+        show(twoFamilies, [(by: "31", to: ["7", "10", "20", "21", "30"])])
+        // THEN
+        XCTAssertEqual(receiverIDs, ["30"])
+        XCTAssertEqual(testee.activeAnswer, nil)
+
+        // WHEN the person presses again
+        testee.chooseReply()
+        // THEN
+        XCTAssertEqual(receiverIDs, ["31"])
+        XCTAssertEqual(testee.activeAnswer, .reply)
+    }
+
     // MARK: - Drafts
 
     func test_case9_and10_aDraft_shouldKeepItsPeopleAsFarAsTheyAreThere() {
