@@ -308,14 +308,12 @@ final class TalkReceivers: ObservableObject {
 
     /// For the page of a letter, where the person chooses who gets the answer.
     /// - parameters:
-    ///   - receivers: Also those who are not in the conversation yet.
-    func setReceivers(_ receivers: [Recipient]) {
+    ///   - receivers: Also those who are not in the conversation yet, with the part that the address book knows.
+    func setReceivers(_ receivers: [Person]) {
         let oldGuestIDs = Set(guests.map(\.id))
-        chosen = receivers
-            .flatMap { receiver in receiver.ids.map { Person(id: $0, name: receiver.displayName, part: .unknown, isOnlyTeacher: false) } }
-            .reduce(into: []) { people, person in
-                if person.id != myID, !people.contains(where: { $0.id == person.id }) { people.append(person) }
-            }
+        chosen = receivers.reduce(into: []) { people, person in
+            if person.id != myID, !people.contains(where: { $0.id == person.id }) { people.append(person) }
+        }
         if !Set(guests.map(\.id)).isSubset(of: oldGuestIDs) { forgetLogins() }
         hasContent = true
         mode = .rule
@@ -491,9 +489,9 @@ final class TalkReceivers: ObservableObject {
             case .notKnown, nil: .notKnown
             }
         // Canvas does not tell them who belongs together. Somebody without a role can be of any family.
-        case .student: return people.allSatisfy { $0.part == .guardian || $0.part == .teacher } ? .one : .notKnown
+        case .student: return people.allSatisfy { [.guardian, .teacher].contains(part(of: $0)) } ? .one : .notKnown
         case .parent:
-            let isOne = people.filter { $0.part == .pupil }.count < 2 && !people.contains { $0.part == .unknown }
+            let isOne = people.filter { part(of: $0) == .pupil }.count < 2 && !people.contains { part(of: $0) == .unknown }
             return isOne ? .one : .notKnown
         case .horizon, nil: return .notKnown
         }
@@ -565,7 +563,7 @@ final class TalkReceivers: ObservableObject {
 
     /// Only for a teacher. A small child without a login reads a message only with a guardian.
     private func findWhoCanRead() {
-        let pupils = reader == .teacher ? people.filter { part(of: $0) == .pupil && !canBeReadFor($0) } : []
+        let pupils = reader == .teacher ? people.filter { canBePupil($0) && !canBeReadFor($0) } : []
         let withoutLogin = pupils.filter { logins?[$0.id] == false }
         // Somebody outside the family can read it too, but not for this child.
         let isReadByNobody = !withoutLogin.isEmpty && withoutLogin.count == people.count
@@ -573,15 +571,19 @@ final class TalkReceivers: ObservableObject {
         self.withoutLogin = isReadByNobody ? [] : withoutLogin
         let unknown = pupils.filter { logins?[$0.id] == nil }
         maybeUnread = logins == nil ? [] : unknown
-        // Only this answer says if a guest is a pupil.
-        let hasGuest = reader == .teacher && !guests.isEmpty
-        if !unknown.isEmpty || hasGuest, logins == nil { askForLogins() }
+        if !unknown.isEmpty, logins == nil { askForLogins() }
         findGuardiansForTheText()
     }
 
-    /// Canvas names only pupils in its answer about the logins.
+    /// Nobody can say whose guardian a guest is. Canvas names only pupils in its answer about the logins.
     private func part(of person: Person) -> FamilyAnswer.Part {
-        logins?[person.id] != nil && guests.contains(person) ? .pupil : person.part
+        guard guests.contains(person) else { return person.part }
+        return person.part == .pupil || logins?[person.id] != nil ? .pupil : .unknown
+    }
+
+    /// A guest whom neither the address book nor Canvas knows can be a child without a login. So the first press stops for them too.
+    private func canBePupil(_ person: Person) -> Bool {
+        part(of: person) == .pupil || person.part == .unknown && guests.contains(person)
     }
 
     /// Only the own guardian counts, and a brother or sister with the same guardian. Who has written here can read here too.

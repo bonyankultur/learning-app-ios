@@ -1432,11 +1432,49 @@ final class ComposeMessageDraftTests: CoreTestCase {
 
         // WHEN nobody knows to which family somebody belongs
         try openAnswer(to: ["2", "4", "9"], in: .draft)
+        // The first press says that nobody knows if they can read it
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertNil(testee.openedNames)
         testee.didTapSend.accept(WeakViewController())
         // THEN
         XCTAssertEqual(testee.reachText, "The answer goes to 3 people.")
         XCTAssertEqual(testee.openedNames, .toSend)
         XCTAssertEqual(interactor.sendCount, 0)
+    }
+
+    func test_answer_toSomebodyElseAlone_whenNobodyKnowsIfTheyHaveALogin_shouldStopOnce() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        // The question gets no answer, the person is not in the class, or the talk has no class
+        let cases: [(logins: [String: Bool]?, context: String?)] = [(nil, "course_42"), (["2": true], "course_42"), (["8": false], nil)]
+
+        for (logins, context) in cases {
+            familyInteractor.logins = logins
+            Conversation.make(from: .make(id: "42", participants: [.make(id: "2")], audience: ["2"], context_code: context))
+            try openAnswer(to: ["8"], in: .draft)
+
+            // WHEN
+            testee.didTapSend.accept(WeakViewController())
+            // THEN
+            XCTAssertEqual(interactor.sendCount, 0)
+            XCTAssertEqual(testee.stopLine?.notes.map(\.isRed), [true])
+
+            // WHEN the person has read it
+            testee.didTapSend.accept(WeakViewController())
+            // THEN
+            XCTAssertEqual(interactor.sendCount, 1)
+        }
+    }
+
+    func test_answer_toATeacherWhomTheAddressBookKnows_shouldGoOutWithTheFirstPress() throws {
+        environment.app = .teacher
+        SearchRecipient.save(.make(id: "8", common_courses: ["42": ["TeacherEnrollment"]]), filter: "", in: databaseClient)
+        Conversation.make(from: .make(id: "42", participants: [.make(id: "2")], audience: ["2"], context_code: "course_42"))
+        try openAnswer(to: ["8"], in: .draft)
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertEqual(interactor.sendCount, 1)
     }
 
     func test_answer_toOneFamily_shouldGoOutWithTheFirstPress() throws {
