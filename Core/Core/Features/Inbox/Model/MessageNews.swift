@@ -25,4 +25,12 @@ final class MessageNews {
 
     /// A notice came while the app is open in front.
     let didGetNotice = PassthroughSubject<Void, Never>()
+
+    /// For the list. With an open line, the signal has loaded the message before its notice comes.
+    func news(line: Liveline) -> AnyPublisher<Void, Never> {
+        didGetNotice
+            .filter { !line.isReady }
+            .merge(with: line.didHear.map { _ in })
+            .eraseToAnyPublisher()
+    }
 }

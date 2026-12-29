@@ -68,6 +68,7 @@ public enum MessageDetailsAssembly {
             hasFailed: { [weak viewModel] in viewModel?.isNotUpdated == true }
         )
         controller.noticeRefresh?.showNewsWhenTheAppComesBack()
+        controller.noticeRefresh?.follow(Liveline.shared.news(of: conversationID), isLineReady: { Liveline.shared.isReady })
         return controller
     }
 

@@ -89,6 +89,14 @@ public final class Liveline {
         lookWhoIsHere()
     }
 
+    /// For the page of one conversation.
+    func news(of conversationID: String) -> AnyPublisher<Void, Never> {
+        didHear
+            .filter { $0 == .everything || $0 == .conversation(id: conversationID) }
+            .map { _ in }
+            .eraseToAnyPublisher()
+    }
+
     // MARK: - Person
 
     /// Only the account on the screen has a line, and only with the own key of its person. In a child's view the key is the one of the parent,

@@ -197,6 +197,56 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(answer(of: testee), true)
     }
 
+    func test_showNews_whenTheLineHasBroughtTheMessage_shouldBeSilentWithoutALoad() {
+        Clock.mockNow(Date())
+        defer { Clock.reset() }
+        let line = PassthroughSubject<Void, Never>()
+        var isLineReady = true
+        let testee = makeRefresh(newsAfterRefresh: testData.new, hasOneNoticeForEach: true)
+        testee.follow(line.eraseToAnyPublisher(), isLineReady: { isLineReady })
+
+        // WHEN the signal comes, and then the notice for the same message
+        line.send()
+        RunLoop.main.run(until: Date() + 0.7)
+        XCTAssertEqual(refreshCount, 1)
+        XCTAssertEqual(answer(of: testee), true)
+        // THEN
+        XCTAssertEqual(refreshCount, 1)
+
+        // WHEN a notice comes without a signal before it
+        XCTAssertEqual(answer(of: testee), false)
+        // THEN
+        XCTAssertEqual(refreshCount, 2)
+
+        // WHEN the line has ended since the signal
+        news = testData.old
+        line.send()
+        RunLoop.main.run(until: Date() + 0.7)
+        isLineReady = false
+        XCTAssertEqual(answer(of: testee), true)
+        // THEN
+        XCTAssertEqual(refreshCount, 4)
+    }
+
+    func test_follow_whenThereAre20SignalsInASecond_shouldLoadTwice() {
+        var completions: [() -> Void] = []
+        let line = PassthroughSubject<Void, Never>()
+        let testee = NoticeRefresh(
+            scrollView: { [weak self] in self?.scrollView },
+            news: { [weak self] in self?.news ?? [] },
+            refresh: { completions.append($0) }
+        )
+        testee.follow(line.eraseToAnyPublisher())
+
+        (1...20).forEach { _ in line.send() }
+        XCTAssertEqual(completions.count, 1)
+        completions[0]()
+        XCTAssertEqual(completions.count, 2)
+        completions[1]()
+
+        XCTAssertEqual(completions.count, 2)
+    }
+
     func test_showNews_whenAPullHasBroughtTheMessage_shouldNotTakeItForItsOwn() {
         let testee = makeRefresh(newsAfterRefresh: testData.new, hasOneNoticeForEach: true)
 

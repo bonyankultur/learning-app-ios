@@ -335,6 +335,32 @@ final class LivelineTests: CoreTestCase {
         XCTAssertEqual(transport.lines.count, 1)
     }
 
+    // MARK: - Pages
+
+    func test_news_shouldReachOnlyThePageOfTheConversation() {
+        var openTalk = 0
+        var otherTalk = 0
+        var list = 0
+        var subscriptions = Set<AnyCancellable>()
+        testee.news(of: "42").sink { openTalk += 1 }.store(in: &subscriptions)
+        testee.news(of: "7").sink { otherTalk += 1 }.store(in: &subscriptions)
+        let messageNews = MessageNews()
+        messageNews.news(line: testee).sink { list += 1 }.store(in: &subscriptions)
+
+        // WHEN a notice comes without a line
+        messageNews.didGetNotice.send()
+        XCTAssertEqual([openTalk, otherTalk, list], [0, 0, 1])
+
+        // WHEN the line is ready
+        makeReadyLine()
+        XCTAssertEqual([openTalk, otherTalk, list], [1, 1, 2])
+
+        // WHEN somebody writes, and the notice for it comes later
+        hear(conversation: "42")
+        messageNews.didGetNotice.send()
+        XCTAssertEqual([openTalk, otherTalk, list], [2, 1, 3])
+    }
+
     // MARK: - Request
 
     func test_request_shouldHaveTheKeyOnlyInTheHeader() throws {
