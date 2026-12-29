@@ -120,12 +120,14 @@ final class NoticeRefreshTests: XCTestCase {
 
         // WHEN the person reads further up
         NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        RunLoop.main.run(until: Date() + 1.2)
         // THEN
         XCTAssertEqual(refreshCount, 0)
 
         // WHEN the person stands at the newest message
         scrollView.contentOffset.y = 1400
         NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        RunLoop.main.run(until: Date() + 1.2)
         // THEN
         XCTAssertEqual(refreshCount, 1)
     }

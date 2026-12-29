@@ -51,7 +51,10 @@ class MessageDetailsViewModel: ObservableObject {
     )
 
     // MARK: - Inputs
+    /// Waits a second, so that the ring of a pull does not only flash.
     public let refreshDidTrigger = PassthroughSubject<() -> Void, Never>()
+    /// Something new is on the server, and the person waits for it. So this one loads at once.
+    let newsDidCome = PassthroughSubject<() -> Void, Never>()
     public let starDidTap = PassthroughSubject<Bool, Never>()
     public let deleteConversationDidTap = PassthroughSubject<(conversationId: String, viewController: WeakViewController), Never>()
     public let deleteConversationMessageDidTap = PassthroughSubject<(conversationId: String, messageId: String, viewController: WeakViewController), Never>()
@@ -408,6 +411,7 @@ class MessageDetailsViewModel: ObservableObject {
         refreshDidTrigger
             .handleEvents(receiveOutput: { [draftWatcher] _ in draftWatcher.look() })
             .delay(for: .seconds(1), scheduler: RunLoop.main)
+            .merge(with: newsDidCome.handleEvents(receiveOutput: { [draftWatcher] _ in draftWatcher.look() }))
             .flatMap { refreshCompletion in
                 interactor
                     .refresh()

@@ -141,6 +141,8 @@ public final class NoticeRefresh {
     func showNewsWhenTheAppComesBack() {
         appSubscription = NotificationCenter.default
             .publisher(for: UIApplication.willEnterForegroundNotification)
+            // The network of the phone is often not there yet in the first moment.
+            .delay(for: .seconds(1), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in self?.showNews { _ in } }
     }
 
