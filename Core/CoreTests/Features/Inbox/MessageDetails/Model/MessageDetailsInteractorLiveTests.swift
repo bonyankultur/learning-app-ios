@@ -77,6 +77,41 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.messages.value.map(\.body), ["some new text"])
     }
 
+    func test_state_whileTheServerHasNotAnswered_shouldBeDataOnlyWithSavedMessages() {
+        let answer = mockConversation(body: "some new text")
+        answer.suspend()
+
+        // WHEN the phone has the messages
+        testee = MessageDetailsInteractorLive(env: environment, conversationID: conversationID)
+        waitForState(.data)
+        // THEN they stand there, and the new ones come later
+        waitUntil(5) { !testee.messages.value.isEmpty }
+        XCTAssertEqual(testee.messages.value.map(\.body), ["Body"])
+        answer.resume()
+        waitUntil(5) { testee.messages.value.first?.body == "some new text" }
+        XCTAssertEqual(testee.state.value, .data)
+
+        // WHEN only the list has saved the conversation
+        Conversation.make(from: .make(id: "42", messages: nil))
+        api.mock(GetConversationRequest(id: "42", include: [.participant_avatars]), value: .make(id: "42", messages: [.make()])).suspend()
+        testee = MessageDetailsInteractorLive(env: environment, conversationID: "42")
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.state.value, .loading)
+    }
+
+    func test_state_withoutANetwork_shouldKeepTheSavedMessages() {
+        api.mock(GetConversationRequest(id: conversationID, include: [.participant_avatars]), error: URLError(.notConnectedToInternet))
+        testee = MessageDetailsInteractorLive(env: environment, conversationID: conversationID)
+        var isNotUpdated = false
+        testee.isNotUpdated.sink { isNotUpdated = $0 }.store(in: &subscriptions)
+
+        waitUntil(5, shouldFail: true) { isNotUpdated }
+
+        XCTAssertEqual(testee.state.value, .data)
+        XCTAssertEqual(testee.messages.value.map(\.body), ["Body"])
+    }
+
     func testUpdateStarred() {
         let starred = expectation(description: "Expected state reached")
         starred.assertForOverFulfill = false
@@ -94,14 +129,15 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
         subscription.cancel()
     }
 
-    private func mockConversation(body: String = "Body") {
+    @discardableResult
+    private func mockConversation(body: String = "Body") -> APIMock {
         let message = APIConversationMessage.make(
             id: "1",
             body: body
         )
         let conversation = APIConversation.make(id: "1", subject: "Subject", starred: true, messages: [message])
         let getConversationRequest = GetConversationRequest(id: conversationID, include: [.participant_avatars])
-        api.mock(getConversationRequest, value: conversation)
+        return api.mock(getConversationRequest, value: conversation)
     }
 
     private func waitForState(_ state: StoreState) {
