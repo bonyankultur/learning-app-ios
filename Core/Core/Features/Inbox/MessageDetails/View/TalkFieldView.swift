@@ -154,9 +154,9 @@ struct TalkFieldView: View {
             text: text,
             placeholder: String(localized: "Message", bundle: .core),
             font: .regular16,
-            lineLimit: 5
+            lineLimit: 5,
+            minLines: 1
         )
-        .frame(minHeight: 24)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .overlay(

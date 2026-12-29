@@ -34,18 +34,24 @@ extension AUI {
         private let lineHeight: Typography.LineHeight
         private let textColor: UIColor
         private let lineLimit: CGFloat?
+        private let minLines: CGFloat?
 
         @State private var textViewHeight: CGFloat = 0
 
         // MARK: - Init
 
+        /// - parameters:
+        ///   - minLines: How far the editor gives way if there is no room for the text, for example with a very large text and the keyboard. The
+        ///     text scrolls then. It is also the height of the empty editor. Without it the text always gets its height, and can lie over the
+        ///     views around it.
         public init(
             text: Binding<String>,
             placeholder: String? = nil,
             font: UIFont.Name,
             lineHeight: Typography.LineHeight = .fit,
             textColor: UIColor = .textDarkest,
-            lineLimit: CGFloat? = nil
+            lineLimit: CGFloat? = nil,
+            minLines: CGFloat? = nil
         ) {
             self._text = text
             self.placeholder = placeholder
@@ -53,6 +59,7 @@ extension AUI {
             self.lineHeight = lineHeight
             self.textColor = textColor
             self.lineLimit = lineLimit
+            self.minLines = minLines
         }
 
         public var body: some View {
@@ -63,16 +70,20 @@ extension AUI {
                 textView.font(.scaledNamedFont(font), lineHeight: lineHeight)
             }
             .scrollContentBackground(.hidden)
-            .frame(height: height, alignment: .topLeading)
+            .frame(minHeight: minHeight ?? height, idealHeight: height, maxHeight: height, alignment: .topLeading)
             .overlay(placeholderView, alignment: .topLeading)
         }
 
         private var height: CGFloat {
-            guard let lineLimit else { return textViewHeight }
+            let textHeight = max(textViewHeight, minHeight ?? 0)
+            guard let lineLimit else { return textHeight }
 
-            let modifiedLineHeight = lineHeight.toPoints(for: .scaledNamedFont(font))
-            return min(textViewHeight, lineLimit * modifiedLineHeight)
+            return min(textHeight, lineLimit * modifiedLineHeight)
         }
+
+        private var minHeight: CGFloat? { minLines.map { $0 * modifiedLineHeight } }
+
+        private var modifiedLineHeight: CGFloat { lineHeight.toPoints(for: .scaledNamedFont(font)) }
 
         @ViewBuilder
         private var placeholderView: some View {
@@ -80,6 +91,8 @@ extension AUI {
                 Text(placeholder)
                     .foregroundStyle(.textPlaceholder)
                     .font(font, lineHeight: lineHeight)
+                    // One long word in a very large text would be cut.
+                    .minimumScaleFactor(minLines == nil ? 1 : 0.6)
                     .allowsHitTesting(false)
                     .accessibility(hidden: true)
             }
