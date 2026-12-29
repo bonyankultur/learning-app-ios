@@ -204,11 +204,21 @@ final class ComposeMessageViewModel: ObservableObject {
     private func bindStops() {
         guard let stops else { return }
         selectedRecipients
-            .sink { [stops] in stops.setReceivers($0) }
+            .sink { [weak self] in self?.tellStops($0) }
             .store(in: &subscriptions)
         stops.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &subscriptions)
+    }
+
+    private func tellStops(_ receivers: [Recipient]) {
+        guard let stops else { return }
+        let ids = receivers.flatMap(\.ids)
+        let addressBook: [SearchRecipient] = env.database.viewContext.fetch(NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids))
+        let roles = addressBook.reduce(into: [String: Set<String>]()) { $0[$1.id, default: []].formUnion($1.commonCourses.map(\.role)) }
+        stops.setReceivers(receivers.flatMap { receiver in
+            receiver.ids.map { .init(id: $0, name: receiver.displayName, part: .init(roles: roles[$0] ?? []), isOnlyTeacher: false) }
+        })
     }
 
     /// Each press comes through here before anything goes out. What is not known yet is asked first.
@@ -639,6 +649,8 @@ final class ComposeMessageViewModel: ObservableObject {
                 guard let self else { return }
 
                 allRecipients.send(result)
+                // The address book has come.
+                tellStops(selectedRecipients.value)
 
                 if autoSelectAllRecipients {
                     autoSelectAllRecipients = false
