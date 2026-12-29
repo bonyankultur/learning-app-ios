@@ -158,6 +158,29 @@ final class NoticeRefreshTests: XCTestCase {
         XCTAssertEqual(refreshCount, 2)
     }
 
+    func test_personDidArrive_whenTheLoadHasFailed_shouldLoadAgainTheNextTime() {
+        Clock.mockNow(Date())
+        defer { Clock.reset() }
+        var hasFailed = true
+        let testee = makeRefresh(newsAfterRefresh: testData.old, newsPlace: .end) { hasFailed }
+        testee.showNews { XCTAssertEqual($0, false) }
+
+        // WHEN there is no network
+        testee.personDidArrive()
+        XCTAssertEqual(refreshCount, 1)
+        // THEN the message is still missing
+        testee.personDidArrive()
+        XCTAssertEqual(refreshCount, 2)
+
+        // WHEN the server answers
+        hasFailed = false
+        testee.personDidArrive()
+        XCTAssertEqual(refreshCount, 3)
+        // THEN
+        testee.personDidArrive()
+        XCTAssertEqual(refreshCount, 3)
+    }
+
     // MARK: - Page of a notice
 
     func test_noticeRefresh_shouldFindThePageInsideTheOneWithTheAddress() {
@@ -185,7 +208,7 @@ final class NoticeRefreshTests: XCTestCase {
 
     // MARK: - Private helpers
 
-    private func makeRefresh(newsAfterRefresh: [String]?, newsPlace: NoticeRefresh.NewsPlace = .beginning) -> NoticeRefresh {
+    private func makeRefresh(newsAfterRefresh: [String]?, newsPlace: NoticeRefresh.NewsPlace = .beginning, hasFailed: @escaping () -> Bool = { false }) -> NoticeRefresh {
         NoticeRefresh(
             newsPlace: newsPlace,
             scrollView: { [weak self] in self?.scrollView },
@@ -195,7 +218,8 @@ final class NoticeRefreshTests: XCTestCase {
                 guard let newsAfterRefresh else { return }
                 self?.news = newsAfterRefresh
                 completion()
-            }
+            },
+            hasFailed: hasFailed
         )
     }
 

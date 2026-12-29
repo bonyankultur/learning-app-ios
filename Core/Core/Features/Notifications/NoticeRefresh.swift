@@ -72,6 +72,7 @@ public final class NoticeRefresh {
     private let scrollView: () -> UIScrollView?
     private let news: () -> [String?]
     private let refresh: (@escaping () -> Void) -> Void
+    private let hasFailed: () -> Bool
     /// Something new was there while the person read another part.
     private var hasMissedNews = false
     private var lastLoad = Clock.now
@@ -83,16 +84,19 @@ public final class NoticeRefresh {
     ///   - scrollView: The scrolling part of the page.
     ///   - news: What the page shows now of the things that a notice tells about.
     ///   - refresh: The same as "pull to refresh". Must not touch a text that the person writes.
+    ///   - hasFailed: Whether the last refresh had no answer. The news is still missing then.
     public init(
         newsPlace: NewsPlace = .beginning,
         scrollView: @escaping () -> UIScrollView?,
         news: @escaping () -> [String?],
-        refresh: @escaping (@escaping () -> Void) -> Void
+        refresh: @escaping (@escaping () -> Void) -> Void,
+        hasFailed: @escaping () -> Bool = { false }
     ) {
         self.newsPlace = newsPlace
         self.scrollView = scrollView
         self.news = news
         self.refresh = refresh
+        self.hasFailed = hasFailed
     }
 
     /// The person has read another part and is where the news stands now.
@@ -103,7 +107,10 @@ public final class NoticeRefresh {
     private func load(completion: @escaping () -> Void) {
         hasMissedNews = false
         lastLoad = Clock.now
-        refresh(completion)
+        refresh { [weak self] in
+            if let self, hasFailed() { hasMissedNews = true }
+            completion()
+        }
     }
 
     /// - parameters:

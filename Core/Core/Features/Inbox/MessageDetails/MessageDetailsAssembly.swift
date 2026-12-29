@@ -61,7 +61,8 @@ public enum MessageDetailsAssembly {
             newsPlace: page == .talk ? .end : .beginning,
             scrollView: { [weak controller] in controller?.viewIfLoaded?.outermostScrollView },
             news: { [weak viewModel] in viewModel?.messages.map { $0.id } ?? [] },
-            refresh: { [weak viewModel] completion in viewModel?.refreshDidTrigger.send(completion) }
+            refresh: { [weak viewModel] completion in viewModel?.refreshDidTrigger.send(completion) },
+            hasFailed: { [weak viewModel] in viewModel?.isNotUpdated == true }
         )
         controller.noticeRefresh?.showNewsWhenTheAppComesBack()
         return controller
