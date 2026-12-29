@@ -1377,6 +1377,26 @@ final class ComposeMessageDraftTests: CoreTestCase {
         }
     }
 
+    func test_answer_whenTheListOfNamesIsNotTheOneOfNow_shouldSayThatNothingWasSent() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        _ = makeConversationOfTwoFamilies()
+        try openAnswer(to: ["2", "3", "4", "5"], in: .draft)
+        testee.didTapSend.accept(WeakViewController())
+        let oldLine = TalkLine(of: try XCTUnwrap(testee.stops))
+
+        // WHEN somebody is not in it any more, and the button still has the old names
+        testee.recipients.last.map(testee.didRemoveRecipient.accept)
+        testee.namesDidSend(oldLine)
+        XCTAssertEqual(testee.isShowingErrorDialog, false)
+        testee.namesDidClose()
+
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(testee.bodyText, testData.text)
+    }
+
     func test_answer_whenTheNamesCloseWhileItGoesOut_shouldNotGoOutTwice() throws {
         environment.app = .teacher
         familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
@@ -1601,6 +1621,42 @@ final class ComposeMessageDraftTests: CoreTestCase {
         // THEN
         XCTAssertEqual(interactor.sendCount, 1)
         XCTAssertEqual(interactor.answeredParameters?.recipientIDs, ["2"])
+    }
+
+    func test_answer_thatNobodyCanChange_shouldOfferToCopyItAndNotToRemoveSomebody() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        familyInteractor.logins = ["3": false]
+        _ = makeConversationOfTwoFamilies()
+
+        for state in [MessageDraft.State.waiting, .maybeSent] {
+            // WHEN one is not in the talk
+            try openAnswer(to: ["2", "4", "9"], in: state)
+            // THEN
+            XCTAssertEqual(testee.stopLine?.notes.map(\.text), ["name 9 is not in this conversation. Write a new message."])
+            XCTAssertEqual(testee.canOnlyCopy, true)
+
+            // WHEN several are not
+            try openAnswer(to: ["2", "4", "8", "9"], in: state)
+            // THEN
+            XCTAssertEqual(testee.stopLine?.notes.map(\.text), ["name 8 and name 9 are not in this conversation. Write a new message."])
+
+            // WHEN only a child without a login gets it. "2" has written in the talk, so they can read there.
+            try openAnswer(to: ["3"], in: state)
+            // THEN
+            XCTAssertEqual(testee.canOnlyCopy, true)
+
+            // WHEN it can go out
+            try openAnswer(to: ["2", "4"], in: state)
+            // THEN
+            XCTAssertEqual(testee.canOnlyCopy, false)
+        }
+
+        // WHEN the person can change it
+        try openAnswer(to: ["2", "4", "9"], in: .notSent)
+        // THEN
+        XCTAssertEqual(testee.stopLine?.notes.map(\.text), ["name 9 is not in this conversation. Remove name 9, or write a new message."])
+        XCTAssertEqual(testee.canOnlyCopy, false)
     }
 
     func test_canAddRecipients_shouldBeTrueOnlyForANewOrForwardedMessage() throws {

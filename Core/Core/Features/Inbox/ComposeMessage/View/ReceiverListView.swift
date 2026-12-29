@@ -46,6 +46,8 @@ struct ReceiverListView: View {
                 }
         }
         .presentationDetents([.medium, .large])
+        // At half height iOS lets the page shine through, and then the names are hard to read.
+        .presentationBackground(Color.backgroundGrouped)
     }
 
     @ViewBuilder

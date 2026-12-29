@@ -61,7 +61,9 @@ struct TalkLine: Equatable {
     let canRetry: Bool
     let notes: [Note]
 
-    init(of receivers: TalkReceivers) {
+    /// - parameters:
+    ///   - isLocked: Nobody can be taken out any more, for example because the message has perhaps arrived.
+    init(of receivers: TalkReceivers, isLocked: Bool = false) {
         let names = TalkNames(receivers.everybody)
         let people = receivers.people
         receiverIDs = Set(people.map(\.id))
@@ -91,7 +93,7 @@ struct TalkLine: Equatable {
         }
 
         var notes: [Note] = []
-        if let text = Self.outsidersText(receivers.outsiders.map(\.displayName)) { notes.append(.init(text: text, isRed: true)) }
+        if let text = Self.outsidersText(receivers.outsiders.map(\.displayName), isLocked: isLocked) { notes.append(.init(text: text, isRed: true)) }
         if canRetry {
             notes.append(.init(text: String(localized: "The guardians could not be found. The message waits until they are.", bundle: .core), isRed: true))
         }
@@ -126,12 +128,14 @@ struct TalkLine: Equatable {
         String(localized: "\(ListFormatter.localizedString(from: names)) will not get the answer.", bundle: .core)
     }
 
-    private static func outsidersText(_ names: [String]) -> String? {
+    private static func outsidersText(_ names: [String], isLocked: Bool) -> String? {
         guard let name = names.first else { return nil }
         guard names.count == 1 else {
             let list = ListFormatter.localizedString(from: names)
+            if isLocked { return String(localized: "\(list) are not in this conversation. Write a new message.", bundle: .core) }
             return String(localized: "\(list) are not in this conversation. Remove them, or write a new message.", bundle: .core)
         }
+        if isLocked { return String(localized: "\(name) is not in this conversation. Write a new message.", bundle: .core) }
         return String(localized: "\(name) is not in this conversation. Remove \(name), or write a new message.", bundle: .core)
     }
 

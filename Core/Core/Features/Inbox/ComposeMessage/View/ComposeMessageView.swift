@@ -388,6 +388,20 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                     .accessibilityHidden(true)
                     .id(Self.stopNotesID)
                 }
+                if model.canOnlyCopy {
+                    Button {
+                        UIPasteboard.general.string = model.bodyText
+                    } label: {
+                        Text("Copy", bundle: .core)
+                            .font(.semibold14)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, defaultHorizontalPaddingValue)
+                    .accessibilityIdentifier("ComposeMessage.copy")
+                }
                 if let text = model.anonymousTaskText {
                     Text(text)
                         .font(.regular14)

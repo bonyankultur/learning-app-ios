@@ -3488,6 +3488,16 @@
         }
       }
     },
+    "%@ are not in this conversation. Write a new message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ är inte med i samtalet. Skriv ett nytt meddelande."
+          }
+        }
+      }
+    },
     "%@ Auto" : {
       "comment" : "Weekly Auto / Daily Auto Synchronization Frequency",
       "localizations" : {
@@ -4565,6 +4575,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ är inte med i samtalet. Ta bort %2$@, eller skriv ett nytt meddelande."
+          }
+        }
+      }
+    },
+    "%@ is not in this conversation. Write a new message." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ är inte med i samtalet. Skriv ett nytt meddelande."
           }
         }
       }
