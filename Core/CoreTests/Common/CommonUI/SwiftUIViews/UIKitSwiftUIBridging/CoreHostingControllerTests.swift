@@ -32,4 +32,40 @@ class CoreHostingControllerTests: CoreTestCase {
             XCTAssertEqual(controller.navigationBarStyle, .color(.red))
         }
     }
+
+    // MARK: - Room for the keyboard
+
+    func test_startWithoutRoomForKeyboard_shouldGiveRoomFromTheNextKeyboardOn() {
+        let testee = CoreHostingController(Text(verbatim: "some text"))
+        XCTAssertEqual(testee.safeAreaRegions, .all)
+
+        // WHEN an earlier keyboard has gone
+        post(UIResponder.keyboardWillShowNotification)
+        post(UIResponder.keyboardDidHideNotification)
+        testee.startWithoutRoomForKeyboard()
+        // THEN
+        XCTAssertEqual(testee.safeAreaRegions, .container)
+
+        // WHEN the next one comes
+        post(UIResponder.keyboardWillShowNotification)
+        // THEN
+        XCTAssertEqual(testee.safeAreaRegions, .all)
+    }
+
+    func test_startWithoutRoomForKeyboard_whenAKeyboardIsThere_shouldKeepItsRoom() {
+        let testee = CoreHostingController(Text(verbatim: "some text"))
+        post(UIResponder.keyboardWillShowNotification)
+
+        testee.startWithoutRoomForKeyboard()
+
+        XCTAssertEqual(testee.safeAreaRegions, .all)
+    }
+
+    // MARK: - Private helpers
+
+    private func post(_ name: Notification.Name) {
+        // The state lives as long as the app.
+        addTeardownBlock { NotificationCenter.default.post(name: UIResponder.keyboardDidHideNotification, object: nil) }
+        NotificationCenter.default.post(name: name, object: nil)
+    }
 }

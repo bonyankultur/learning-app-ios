@@ -60,6 +60,7 @@ public class CoreHostingController<Content: View>: UIHostingController<CoreHosti
     private var screenViewTracker: ScreenViewTrackerLive?
     private var didAppearSubject = PassthroughSubject<Void, Never>()
     public private(set) var visibilityObservation = VisibilityObservation()
+    private var keyboardSubscription: AnyCancellable?
 
     public init(_ rootView: Content, env: AppEnvironment = .shared, customization: ((UIViewController) -> Void)? = nil) {
         let ref = WeakViewController()
@@ -73,6 +74,8 @@ public class CoreHostingController<Content: View>: UIHostingController<CoreHosti
         )
         customization?(self)
         ref.setValue(self)
+        // The first page of the app comes before the first keyboard, so from there on the state is right.
+        _ = HostedKeyboard.current
 
         if let screenViewTrackable = rootView as? ScreenViewTrackable {
             screenViewTracker = ScreenViewTrackerLive(
@@ -83,6 +86,19 @@ public class CoreHostingController<Content: View>: UIHostingController<CoreHosti
 
     @objc required dynamic init?(coder aDecoder: NSCoder) {
         super.init(coder: aDecoder)
+    }
+
+    /// For a page with something at its bottom. Call it before the page is shown.
+    ///
+    /// SwiftUI gives a new page the room of the last keyboard, also when that has gone, if the device was turned since. Measured on an iPad:
+    /// 337 points at the bottom stayed empty in a page that opened lying, and only a new keyboard took them away.
+    func startWithoutRoomForKeyboard() {
+        guard !HostedKeyboard.current.isShowing else { return }
+        safeAreaRegions = .container
+        keyboardSubscription = NotificationCenter.default
+            .publisher(for: UIResponder.keyboardWillShowNotification)
+            .first()
+            .sink { [weak self] _ in self?.safeAreaRegions = .all }
     }
 
     public override func viewWillAppear(_ animated: Bool) {
@@ -117,6 +133,11 @@ public class CoreHostingController<Content: View>: UIHostingController<CoreHosti
         defaultViewRoute = route
         if prevRoute == nil { showDefaultDetailViewIfNeeded() }
     }
+}
+
+/// A generic class cannot hold it.
+private enum HostedKeyboard {
+    static let current = KeyboardObserved()
 }
 
 public struct CoreHostingBaseView<Content: View>: View {

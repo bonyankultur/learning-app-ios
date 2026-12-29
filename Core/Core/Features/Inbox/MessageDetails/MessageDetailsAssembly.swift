@@ -46,9 +46,14 @@ public enum MessageDetailsAssembly {
             allowArchive: allowArchive,
             env: env
         )
-        let controller: UIViewController = switch page {
-        case .letters: CoreHostingController(MessageDetailsView(model: viewModel), env: env)
-        case .talk: CoreHostingController(TalkView(model: makeTalk(details: viewModel, env: env)), env: env)
+        let controller: UIViewController
+        switch page {
+        case .letters:
+            controller = CoreHostingController(MessageDetailsView(model: viewModel), env: env)
+        case .talk:
+            let talk = CoreHostingController(TalkView(model: makeTalk(details: viewModel, env: env)), env: env)
+            talk.startWithoutRoomForKeyboard()
+            controller = talk
         }
         controller.noticeRefresh = NoticeRefresh(
             scrollView: { [weak controller] in controller?.viewIfLoaded?.outermostScrollView },
