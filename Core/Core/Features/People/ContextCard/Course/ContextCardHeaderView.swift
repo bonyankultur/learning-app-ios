@@ -25,6 +25,12 @@ struct ContextCardHeaderView: View {
     let enrollment: Enrollment
     let showLastActivity: Bool
 
+    /// Nil if it only says the name of the course once more.
+    var sectionName: String? {
+        guard let name = sections.first(where: { $0.id == enrollment.courseSectionID })?.name else { return nil }
+        return name.trimmed() == course.name?.trimmed() ? nil : name
+    }
+
     var body: some View {
         VStack(spacing: 10) {
             Avatar(name: user.name, url: user.avatar_url?.rawValue, size: 80)
@@ -52,7 +58,7 @@ struct ContextCardHeaderView: View {
                     Text(course.name ?? "")
                         .font(.semibold16)
                         .identifier("ContextCard.courseLabel")
-                    if let sectionName = sections.first(where: {$0.id == enrollment.courseSectionID})?.name {
+                    if let sectionName {
                         Text(sectionName)
                             .font(.semibold12)
                             .accessibility(label: Text("Section: \(sectionName)", bundle: .core))
