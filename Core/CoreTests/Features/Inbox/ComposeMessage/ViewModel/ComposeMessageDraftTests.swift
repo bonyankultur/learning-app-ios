@@ -1361,9 +1361,18 @@ final class ComposeMessageDraftTests: CoreTestCase {
             // WHEN somebody else is chosen
             interactor.answer(URLError(.cannotFindHost))
             testee.recipients.first { $0.ids == ["5"] }.map(testee.didRemoveRecipient.accept)
+            XCTAssertEqual(testee.stopCount, 0)
+            testee.didTapSend.accept(WeakViewController())
+            // THEN nobody knows if the child of "5" can read it alone, and the page says that first
+            XCTAssertNil(testee.openedNames)
+            XCTAssertEqual(testee.stopLine?.notes.map(\.isRed), [true])
+            XCTAssertEqual(testee.stopCount, 1)
+
+            // WHEN the person has read it
             testee.didTapSend.accept(WeakViewController())
             // THEN
             XCTAssertEqual(testee.openedNames, .toSend)
+            XCTAssertEqual(testee.stopCount, 1)
             XCTAssertEqual(interactor.sendCount, 2)
         }
     }

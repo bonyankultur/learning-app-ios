@@ -54,10 +54,14 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                     // The line can be far above the text that the teacher has just written.
                     withAnimation { page.scrollTo(Self.familyStatusID, anchor: .top) }
                 }
+                .onChange(of: model.stopCount) {
+                    withAnimation { page.scrollTo(Self.stopNotesID, anchor: .top) }
+                }
         }
     }
 
     private static let familyStatusID = "familyStatus"
+    private static let stopNotesID = "stopNotes"
 
     private var screen: some View {
         // Also while the message is sent: the person can read it then.
@@ -382,6 +386,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
                     .padding(.bottom, defaultVerticalPaddingValue)
                     // VoiceOver reads them with "To".
                     .accessibilityHidden(true)
+                    .id(Self.stopNotesID)
                 }
                 if let text = model.anonymousTaskText {
                     Text(text)
