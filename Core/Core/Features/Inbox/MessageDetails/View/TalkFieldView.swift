@@ -61,7 +61,8 @@ struct TalkFieldView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Color.backgroundLightest)
+        // Also behind the keyboard: the small bar of an iPad with its own keyboard is glass, and messages were to be seen below the field.
+        .background { Color.backgroundLightest.ignoresSafeArea(.all, edges: .bottom) }
         .onChange(of: line, initial: true) { _, line in receivers.didShow(line) }
         // Here and not on the page around it: only this view is drawn again when the message changes.
         .onChange(of: compose.isSaveFailing) { UnsentPages.watchTheWayBack(of: controller.value, env: env) }
