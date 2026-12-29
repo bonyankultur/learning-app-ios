@@ -109,6 +109,14 @@ final class TalkViewModelTests: CoreTestCase {
 
     // MARK: - Title
 
+    func test_hasTitle_shouldBeFalseUntilTheConversationIsThere() {
+        XCTAssertEqual(testee.hasTitle, false)
+
+        show([pupil])
+
+        XCTAssertEqual(testee.hasTitle, true)
+    }
+
     func test_title_ofOnePerson_shouldBeTheWholeNameWithTheRole() {
         for (person, role) in [(pupil, "Pupil"), (guardian, "Guardian"), (teacher, "Teacher")] {
             testee = makeViewModel(reader: .teacher)
