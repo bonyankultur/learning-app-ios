@@ -100,5 +100,6 @@ public class AddMessage: APIUseCase {
             scopeFilter: inboxScopeFilter,
             in: client
         )
+        InboxMessageListItem.didWrite(body, at: item.messages?.first?.created_at ?? Clock.now, in: conversationID, client: client)
     }
 }

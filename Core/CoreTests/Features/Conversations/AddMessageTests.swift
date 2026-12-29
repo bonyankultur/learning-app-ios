@@ -63,6 +63,47 @@ class AddMessageTests: CoreTestCase {
         XCTAssertEqual(conversation.messageCount, 2)
     }
 
+    func test_write_shouldPutTheAnswerIntoTheRowsOfAllFilters() {
+        let date = Date.make(year: 2025, month: 9, day: 15)
+        let save = { (id: String, scope: InboxMessageScope, date: Date) in
+            InboxMessageListItem.save(
+                .make(id: id, last_message: "some old text", last_message_at: date, last_authored_message: nil, last_authored_message_at: nil),
+                currentUserID: "1", isSent: false, contextFilter: nil, scopeFilter: scope, in: self.databaseClient
+            )
+        }
+        _ = [save("1", .inbox, date), save("1", .unread, date), save("2", .inbox, date)]
+        _ = Conversation.make(from: .make(id: "1"))
+        let useCase = AddMessage(conversationID: "1", body: "some answer")
+        // The last message of the reply can still be the one of the other person
+        api.mock(useCase, value: .make(
+            id: "1",
+            last_message: "some old text",
+            last_message_at: date,
+            messages: [.make(id: "2", created_at: date.addingTimeInterval(60), body: "some answer")]
+        ))
+
+        useCase.fetch()
+
+        let rows: [InboxMessageListItem] = databaseClient.fetch()
+        let own = rows.filter { $0.messageId == "1" && $0.scopeFilter != InboxMessageScope.sent.rawValue }
+        XCTAssertEqual(own.map(\.message), ["some answer", "some answer"])
+        XCTAssertEqual(own.map(\.dateRaw), [date.addingTimeInterval(60), date.addingTimeInterval(60)])
+        XCTAssertEqual(rows.filter { $0.messageId == "2" }.map(\.message), ["some old text"])
+    }
+
+    func test_didWrite_whenTheRowIsNewer_shouldLeaveIt() {
+        let date = Date.make(year: 2025, month: 9, day: 15)
+        let row = InboxMessageListItem.make(id: "1", in: databaseClient)
+        row.message = "some text"
+        row.dateRaw = date
+
+        InboxMessageListItem.didWrite("some answer", at: date.addingTimeInterval(-60), in: "1", client: databaseClient)
+        XCTAssertEqual(row.message, "some text")
+
+        InboxMessageListItem.didWrite(String(repeating: "a", count: 101), at: date, in: "1", client: databaseClient)
+        XCTAssertEqual(row.message, String(repeating: "a", count: 100) + "…")
+    }
+
     func testUsesLastAuthoredIfLastIsNull() {
         let conversation = Conversation.make()
 
