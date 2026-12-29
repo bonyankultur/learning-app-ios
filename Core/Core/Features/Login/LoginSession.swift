@@ -242,6 +242,7 @@ public struct LoginSession: Codable, Hashable {
         var sessions = getSessions(in: keychain, forKey: key)
         sessions.remove(session)
         setSessions(sessions, in: keychain)
+        ConversationNews.shared.forget(session)
     }
 
     /// For accounts that do not get a logout of their own. Without this, their offline files would stay on the phone.

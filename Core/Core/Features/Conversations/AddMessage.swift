@@ -21,6 +21,7 @@ import CoreData
 
 public class AddMessage: APIUseCase {
     public typealias Model = Conversation
+    public typealias Response = APIConversation
 
     private let conversationID: String
     private let attachmentIDs: [String]?
@@ -68,6 +69,15 @@ public class AddMessage: APIUseCase {
         Scope.where(#keyPath(Conversation.id), equals: conversationID)
     }
 
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        let question = ConversationNews.Question(of: environment.currentSession)
+        environment.api.makeRequest(request) { response, urlResponse, error in
+            var response = response
+            response?.question = question
+            completionHandler(response, urlResponse, error)
+        }
+    }
+
     public func write(response: APIConversation?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         GetUnansweredSentMessages.forgetAnswers(in: client)
         guard
@@ -85,7 +95,9 @@ public class AddMessage: APIUseCase {
         })
 
         if let messages = item.messages, !messages.isEmpty {
-            ConversationNews.shared.didArrive(messages.map { $0.id.value }, in: conversationID)
+            if let question = item.question {
+                ConversationNews.shared.didArrive(messages.map { $0.id.value }, in: conversationID, for: question)
+            }
             model.messages = messages.map {
                 ConversationMessage.save($0, in: client)
             } + model.messages

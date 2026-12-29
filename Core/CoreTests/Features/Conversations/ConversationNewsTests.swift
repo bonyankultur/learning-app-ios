@@ -1,0 +1,89 @@
+//
+// This file is part of a modified copy of Canvas.
+// Copyright (C) 2026-present  The contributors of this copy.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as
+// published by the Free Software Foundation, either version 3 of the
+// License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+
+@testable import Core
+import XCTest
+
+final class ConversationNewsTests: XCTestCase {
+
+    private static let testData = (
+        conversationID: "42",
+        person1: LoginSession.make(userID: "1"),
+        person2: LoginSession.make(userID: "2")
+    )
+    private lazy var testData = Self.testData
+
+    private var testee: ConversationNews!
+
+    override func setUp() {
+        super.setUp()
+        testee = .init()
+    }
+
+    override func tearDown() {
+        testee = nil
+        super.tearDown()
+    }
+
+    func test_messagesToKeep_shouldBeThoseThatArrivedAfterTheQuestion() {
+        let question = ConversationNews.Question(of: testData.person1)
+        XCTAssertEqual(keep(after: question), [])
+
+        arrive("7", for: testData.person1)
+
+        XCTAssertEqual(keep(after: question), ["7"])
+        XCTAssertEqual(testee.messagesToKeep(in: "43", after: question), [])
+        // A later question decides again
+        XCTAssertEqual(keep(after: .init(of: testData.person1)), [])
+        // and the first one is too old then
+        XCTAssertEqual(keep(after: question), nil)
+    }
+
+    func test_messagesToKeep_whenAnotherPersonIsInTheSameConversation_shouldNotMix() {
+        let question1 = ConversationNews.Question(of: testData.person1)
+        let question2 = ConversationNews.Question(of: testData.person2)
+        arrive("7", for: testData.person2)
+
+        // WHEN the answer to the later question of the other person comes first
+        XCTAssertEqual(keep(after: question2), ["7"])
+        // THEN the one of this person still counts, without the message of the other
+        XCTAssertEqual(keep(after: question1), [])
+    }
+
+    func test_forget_shouldForgetOnlyThisPerson() {
+        let question1 = ConversationNews.Question(of: testData.person1)
+        let question2 = ConversationNews.Question(of: testData.person2)
+        arrive("7", for: testData.person1)
+        arrive("8", for: testData.person2)
+
+        testee.forget(testData.person1)
+
+        XCTAssertEqual(keep(after: question1), [])
+        XCTAssertEqual(keep(after: question2), ["8"])
+    }
+
+    // MARK: - Private helpers
+
+    private func arrive(_ messageID: String, for person: LoginSession) {
+        testee.didArrive([messageID], in: testData.conversationID, for: .init(of: person))
+    }
+
+    private func keep(after question: ConversationNews.Question) -> Set<String>? {
+        testee.messagesToKeep(in: testData.conversationID, after: question)
+    }
+}
