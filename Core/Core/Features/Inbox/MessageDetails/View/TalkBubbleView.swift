@@ -110,12 +110,9 @@ struct TalkBubbleView: View {
     }
 
     private func fileButton(_ name: String, icon: Image, url: URL?) -> some View {
-        fileLink(name, icon: icon, url: url, color: Color(Brand.shared.linkColor))
+        fileLink(name, icon: icon, url: url, color: isOwn ? textColor : Color(Brand.shared.linkColor))
             .padding(.horizontal, 14)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.backgroundLight)
-            )
+            .background(background)
     }
 
     private func fileLink(_ name: String, icon: Image, url: URL?, color: Color) -> some View {
@@ -132,7 +129,7 @@ struct TalkBubbleView: View {
                     .accessibilityHidden(true)
                 Text(name)
                     .font(.regular16)
-                    .foregroundStyle(isOwn && color == textColor ? textColor : Color.textDarkest)
+                    .foregroundStyle(textColor)
                     .multilineTextAlignment(.leading)
             }
             .frame(minHeight: 44)
