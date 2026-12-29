@@ -1477,6 +1477,33 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.sendCount, 1)
     }
 
+    func test_answer_toAListOfPeople_shouldNeverShowItWithoutTheirNames() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        familyInteractor.logins = ["8": true, "9": true]
+        _ = makeConversationOfTwoFamilies()
+        try openAnswer(to: [], in: .draft, recipients: [Recipient(ids: ["8", "9"], name: "some list", avatarURL: nil)])
+
+        // WHEN the phone does not have the names
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertNil(testee.openedNames)
+        XCTAssertEqual(interactor.sendCount, 0)
+
+        // WHEN the address book has come
+        for id in ["8", "9"] {
+            SearchRecipient.save(.make(id: ID(id), name: "name \(id)"), filter: "", in: databaseClient)
+        }
+        testee.isShowingErrorDialog = false
+        testee.selectedRecipients.send(testee.selectedRecipients.value)
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.openedNames, .toSend)
+        XCTAssertEqual(testee.stops?.people.map(\.name), ["name 8", "name 9"])
+        XCTAssertEqual(interactor.sendCount, 0)
+    }
+
     func test_answer_toOneFamily_shouldGoOutWithTheFirstPress() throws {
         environment.app = .teacher
         familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
@@ -1513,10 +1540,10 @@ final class ComposeMessageDraftTests: CoreTestCase {
     }
 
     /// The page of a letter, as the list of messages and "Retry" in a talk open it.
-    private func openAnswer(to receiverIDs: [String], in state: MessageDraft.State) throws {
+    private func openAnswer(to receiverIDs: [String], in state: MessageDraft.State, recipients: [Recipient]? = nil) throws {
         testee = nil
         store.drafts(of: currentSession).forEach { store.remove($0.id, of: currentSession) }
-        let recipients = receiverIDs.map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) }
+        let recipients = recipients ?? receiverIDs.map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) }
         var draft = MessageDraft.make(
             id: UUID.string,
             session: currentSession,

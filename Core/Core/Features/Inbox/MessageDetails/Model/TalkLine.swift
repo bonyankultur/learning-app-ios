@@ -90,17 +90,21 @@ struct TalkLine: Equatable {
             textToSpeak = text
         }
 
+        // The name of a list stands there once, and not for each of its people.
+        let texts = { (people: [TalkReceivers.Person]) in
+            people.filter(\.isNameKnown).map(names.name(of:)) + Set(people.filter { !$0.isNameKnown }.map(\.name)).sorted()
+        }
         var notes: [Note] = []
         if canRetry {
             notes.append(.init(text: String(localized: "The guardians could not be found. The message waits until they are.", bundle: .core), isRed: true))
         }
-        if let text = Self.unreachedText(receivers.unreached.map(names.name(of:)), canWriteToGuardians: receivers.canWriteToGuardians) {
+        if let text = Self.unreachedText(texts(receivers.unreached), canWriteToGuardians: receivers.canWriteToGuardians) {
             notes.append(.init(text: text, isRed: true))
         }
-        if let text = Self.withoutLoginText(receivers.withoutLogin.map(names.name(of:))) {
+        if let text = Self.withoutLoginText(texts(receivers.withoutLogin)) {
             notes.append(.init(text: text, isRed: receivers.hasStoppedForReading))
         }
-        if let text = PeopleNames.maybeUnreadText(receivers.maybeUnread.map(names.name(of:))) {
+        if let text = PeopleNames.maybeUnreadText(texts(receivers.maybeUnread)) {
             notes.append(.init(text: text, isRed: receivers.hasStoppedForReading))
         }
         // While the app still asks, they can come into the list.

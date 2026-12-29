@@ -216,8 +216,13 @@ final class ComposeMessageViewModel: ObservableObject {
         let ids = receivers.flatMap(\.ids)
         let addressBook: [SearchRecipient] = env.database.viewContext.fetch(NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids))
         let roles = addressBook.reduce(into: [String: Set<String>]()) { $0[$1.id, default: []].formUnion($1.commonCourses.map(\.role)) }
+        let names = addressBook.reduce(into: [String: String]()) { $0[$1.id] = $1.displayName ?? $1.name }
         stops.setReceivers(receivers.flatMap { receiver in
-            receiver.ids.map { .init(id: $0, name: receiver.displayName, part: .init(roles: roles[$0] ?? []), isOnlyTeacher: false) }
+            receiver.ids.map { id -> TalkReceivers.Person in
+                let name = receiver.isList ? names[id] : receiver.displayName
+                let part = FamilyAnswer.Part(roles: roles[id] ?? [])
+                return TalkReceivers.Person(id: id, name: name ?? receiver.displayName, part: part, isOnlyTeacher: false, isNameKnown: name != nil)
+            }
         })
     }
 
@@ -259,6 +264,10 @@ final class ComposeMessageViewModel: ObservableObject {
             state = .data
             // A question can still be closing.
             scheduler.schedule { [weak self] in self?.openedNames = .toSend }
+        case .stopped where stops.isNameMissing:
+            // "Retry" finds them if the address book comes now.
+            getRecipients()
+            didFailSendingMessage()
         case .stopped where stops.question == .failed:
             didFailSendingMessage()
         case .stopped:

@@ -34,6 +34,8 @@ final class TalkReceivers: ObservableObject {
         let part: FamilyAnswer.Part
         /// A teacher can also be the guardian of a pupil. Such a person always stands there by name.
         let isOnlyTeacher: Bool
+        /// False for one of "Everybody in the class" whom the address book does not have. `name` is then the one of the list.
+        var isNameKnown = true
     }
 
     /// Canvas tells a teacher whose guardian somebody is. Without its answer, a guardian of another family could get the message.
@@ -96,6 +98,9 @@ final class TalkReceivers: ObservableObject {
 
     /// Canvas has not answered yet, so nobody knows if the message can go out.
     var isAsking: Bool { question == .asking || isAskingForLogins }
+
+    /// The person must read who gets the answer of several families, so each of them needs a name.
+    var isNameMissing: Bool { families != .one && people.contains { !$0.isNameKnown } }
 
     var families: Families { familiesBehind(ids) }
     /// The same for all others in the conversation, for its title.
@@ -366,7 +371,7 @@ final class TalkReceivers: ObservableObject {
     /// All that can stop an answer. Nothing goes out before this has said `goesOut`, from the talk and from the page of a letter.
     func check(_ line: TalkLine) -> Press {
         let shown = line.receiverIDs
-        guard canSend, hasContent, shown == ids else { return .stopped }
+        guard canSend, hasContent, shown == ids, !isNameMissing else { return .stopped }
         // Before the names: the list with them would cover this line.
         if !warnings.isSubset(of: heardWarnings) {
             heardWarnings.formUnion(warnings)
