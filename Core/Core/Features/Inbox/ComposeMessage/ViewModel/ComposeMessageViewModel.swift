@@ -262,7 +262,8 @@ final class ComposeMessageViewModel: ObservableObject {
             send()
         case .readNamesFirst:
             state = .data
-            // A question can still be closing.
+            // A question can still be closing, and the page sees only the last value of one turn.
+            openedNames = nil
             scheduler.schedule { [weak self] in self?.openedNames = .toSend }
         case .stopped where stops.isNameMissing:
             // "Retry" finds them if the address book comes now.
