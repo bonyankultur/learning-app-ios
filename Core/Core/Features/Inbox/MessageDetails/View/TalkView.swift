@@ -29,12 +29,10 @@ struct TalkView: View {
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var width: CGFloat = 0
-    /// Only for the opening. A second wish for the same edge does nothing, so all later ones go through the `ScrollViewProxy`.
+    /// Only for the opening. All later scrolls go through `scrollView`.
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var end = TalkEnd()
-    /// The messages on the screen, from the top.
-    @State private var visibleIDs: [String] = []
-    private static let talkID = "talk"
+    private var scrollView: UIScrollView? { controller.value.viewIfLoaded?.outermostScrollView }
 
     init(model: TalkViewModel) {
         self.model = model
@@ -44,10 +42,6 @@ struct TalkView: View {
     }
 
     var body: some View {
-        ScrollViewReader { page(scroll: $0) }
-    }
-
-    private func page(scroll: ScrollViewProxy) -> some View {
         ScrollView {
             switch details.state {
             case .loading:
@@ -58,7 +52,6 @@ struct TalkView: View {
                     .padding(12)
             case .data:
                 talk
-                    .id(Self.talkID)
             case .empty, .error:
                 AUI.StateMessage.failedPage(details.loadFailure, reload: details.retryAfterError)
                     .frame(maxWidth: .infinity)
@@ -73,25 +66,22 @@ struct TalkView: View {
         .onChange(of: details.answersOnTheirWay.count) { old, new in
             guard new > old else { return }
             end.didSend()
-            withAnimation { scroll.scrollTo(Self.talkID, anchor: .bottomLeading) }
+            // The new row has no place before the next turn of the main queue.
+            DispatchQueue.main.async { scrollView?.make(.toEnd) }
         }
-        .onScrollTargetVisibilityChange(idType: String.self) { visibleIDs = $0 }
         .onScrollPhaseChange { old, new, context in
             guard new == .idle, old == .interacting || old == .decelerating else { return }
-            end.didScroll(isAtEnd: TalkEnd.Place(context.geometry).isAtEnd, topID: visibleIDs.first)
+            let geometry = context.geometry
+            let part = (geometry.contentOffset.y + geometry.contentInsets.top) / max(geometry.contentSize.height, 1)
+            end.didScroll(isAtEnd: TalkEnd.Place(geometry).isAtEnd, part: part)
         }
         .onScrollGeometryChange(for: TalkEnd.Place.self) {
             TalkEnd.Place($0)
         } action: { old, new in
             let move = end.move(from: old, to: new)
-            guard details.state == .data else { return }
-            switch move {
-            case .none: break
-            // Never the middle: during a turn the talk still has its old width, and then it would stay beside the screen.
-            case .toEnd: scroll.scrollTo(Self.talkID, anchor: .bottomLeading)
-            case .toMessage(let id): scroll.scrollTo(id, anchor: .topLeading)
-            }
+            if details.state == .data { scrollView?.make(move) }
         }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, _ in scrollView?.takeBackFromTheSide() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if details.state == .data, details.isReplyButtonVisible, let compose = field.compose {
                 TalkFieldView(field: field, compose: compose, receivers: receivers, canReplyAll: !details.isStudentAccessRestricted)
@@ -164,7 +154,6 @@ struct TalkView: View {
             // They come with the newest first, as the drafts in the list of messages.
             ForEach(details.answersOnTheirWay.reversed()) { row($0) }
         }
-        .scrollTargetLayout()
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
     }
@@ -238,7 +227,6 @@ struct TalkView: View {
             // A line as long as the whole page is hard to read on an iPad.
             .frame(maxWidth: min(520, max(width, 1) * 0.78), alignment: isOwn ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: isOwn ? .trailing : .leading)
-            // Here and not around the talk: each message begins at the edge of the page, so a scroll to it goes only up or down.
             .padding(.horizontal, 16)
             .padding(.top, 6)
     }
