@@ -57,6 +57,8 @@ public final class Liveline {
     private var connection: LivelineConnection?
     private var isPingOnItsWay = false
     private var isCountDue = false
+    /// Something came while another account had the app for its work in the background.
+    private var hasMissedNews = false
     /// Whatever has begun before the last change is of no interest any more, for example an answer for the person before.
     private var turn = 0
 
@@ -81,6 +83,11 @@ public final class Liveline {
             .store(in: &subscriptions)
         center.publisher(for: AppEnvironment.personDidChange)
             .sink { [weak self] _ in self?.lookWhoIsHere() }
+            .store(in: &subscriptions)
+        center.publisher(for: AppEnvironment.accountAtWorkDidChange)
+            // The account is not complete in the moment of the change.
+            .receive(on: scheduler)
+            .sink { [weak self] _ in self?.catchUp() }
             .store(in: &subscriptions)
     }
 
@@ -173,6 +180,8 @@ public final class Liveline {
     private func endLine() {
         nextTurn()
         isReady = false
+        // A new line loads everything.
+        hasMissedNews = false
         isPingOnItsWay = false
         connection?.close()
         connection = nil
@@ -222,20 +231,32 @@ public final class Liveline {
     // MARK: - Words of the server
 
     private func hear(_ text: String) {
-        guard isPersonAtWork, let signal = LivelineRules.signal(in: text) else { return }
+        guard let signal = LivelineRules.signal(in: text) else { return }
+        // No page can load now, because the request would have the login of the other account.
+        if !isPersonAtWork { hasMissedNews = true }
         switch signal {
         case .ready:
             guard !isReady else { return }
             isReady = true
             after(Self.timeToLast) { $0.rules.didLast() }
             after(Self.timeBetweenPings) { $0.sendPing() }
-            askForCount()
-            didHear.send(.everything)
+            if isPersonAtWork { loadEverything() }
         case .conversation(let id):
-            if isReady { didHear.send(.conversation(id: id)) }
+            if isReady, isPersonAtWork { didHear.send(.conversation(id: id)) }
         case .unread:
-            askForCount()
+            if isPersonAtWork { askForCount() }
         }
+    }
+
+    private func catchUp() {
+        guard hasMissedNews, isReady, isPersonAtWork else { return }
+        hasMissedNews = false
+        loadEverything()
+    }
+
+    private func loadEverything() {
+        askForCount()
+        didHear.send(.everything)
     }
 
     private func askForCount() {
