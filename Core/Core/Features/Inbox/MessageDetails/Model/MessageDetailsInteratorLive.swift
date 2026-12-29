@@ -47,7 +47,6 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
             .statePublisher
             .combineLatest(conversationStore.allObjects)
             .map { state, saved in state == .loading && saved.first?.messages.isEmpty == false ? .data : state }
-            .removeDuplicates()
             .subscribe(state)
             .store(in: &subscriptions)
 

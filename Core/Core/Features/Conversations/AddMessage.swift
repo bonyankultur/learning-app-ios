@@ -85,6 +85,7 @@ public class AddMessage: APIUseCase {
         })
 
         if let messages = item.messages, !messages.isEmpty {
+            ConversationNews.shared.didArrive(messages.map { $0.id.value }, in: conversationID)
             model.messages = messages.map {
                 ConversationMessage.save($0, in: client)
             } + model.messages

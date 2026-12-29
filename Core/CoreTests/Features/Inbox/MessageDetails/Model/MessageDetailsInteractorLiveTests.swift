@@ -112,6 +112,70 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.messages.value.map(\.body), ["Body"])
     }
 
+    // MARK: - Answers of the server in another order
+
+    func test_messages_whenAnOwnAnswerArrivesDuringTheFirstLoad_shouldKeepIt() {
+        // WHEN the person opens a saved conversation on a slow network
+        let slowLoad = mockConversation(subject: "some other subject")
+        slowLoad.suspend()
+        testee = MessageDetailsInteractorLive(env: environment, conversationID: conversationID)
+        waitUntil(5) { testee.messages.value.map(\.id) == ["1"] }
+        // and sends an answer, and the server takes it
+        send(messageID: "2")
+        waitUntil(5) { testee.messages.value.map(\.id) == ["2", "1"] }
+        // and then the first load ends, with the messages from before
+        slowLoad.resume()
+        waitUntil(5) { testee.subject.value == "some other subject" }
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.messages.value.map(\.id), ["2", "1"])
+
+        // WHEN a later load does not have it, for example because it was deleted
+        XCTAssertFinish(testee.refresh())
+        drainMainQueue()
+        // THEN
+        XCTAssertEqual(testee.messages.value.map(\.id), ["1"])
+    }
+
+    func test_messages_whenAnOlderAnswerComesLast_shouldStayTheNewerOnes() {
+        let slowLoad = mockConversation(body: "some old text")
+        slowLoad.suspend()
+        testee = MessageDetailsInteractorLive(env: environment, conversationID: conversationID)
+        drainMainQueue()
+
+        // WHEN a push asks again, and its answer comes first
+        mockConversation(body: "some new text")
+        XCTAssertFinish(testee.refresh())
+        waitUntil(5) { testee.messages.value.first?.body == "some new text" }
+        slowLoad.resume()
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(testee.messages.value.map(\.body), ["some new text"])
+    }
+
+    func test_state_whenThereIsStillNothingAfterANewTry_shouldSayItAgain() {
+        api.mock(GetConversationRequest(id: "42", include: [.participant_avatars]), value: nil)
+        testee = MessageDetailsInteractorLive(env: environment, conversationID: "42")
+        var states: [StoreState] = []
+        testee.state.dropFirst().sink { states.append($0) }.store(in: &subscriptions)
+        waitUntil(5) { states.last == .empty }
+        states = []
+
+        // WHEN the page shows its ring and asks again
+        XCTAssertFinish(testee.refresh())
+        waitUntil(5) { !states.isEmpty }
+
+        // THEN
+        XCTAssertEqual(states.last, .empty)
+    }
+
+    private func send(messageID: String) {
+        let answer = AddMessage(conversationID: conversationID, body: "some answer")
+        api.mock(answer, value: .make(id: conversationID, messages: [.make(id: messageID, body: "some answer")]))
+        answer.fetch(environment: environment)
+    }
+
     func testUpdateStarred() {
         let starred = expectation(description: "Expected state reached")
         starred.assertForOverFulfill = false
@@ -130,12 +194,12 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
     }
 
     @discardableResult
-    private func mockConversation(body: String = "Body") -> APIMock {
+    private func mockConversation(body: String = "Body", subject: String = "Subject") -> APIMock {
         let message = APIConversationMessage.make(
             id: "1",
             body: body
         )
-        let conversation = APIConversation.make(id: "1", subject: "Subject", starred: true, messages: [message])
+        let conversation = APIConversation.make(id: "1", subject: subject, starred: true, messages: [message])
         let getConversationRequest = GetConversationRequest(id: conversationID, include: [.participant_avatars])
         return api.mock(getConversationRequest, value: conversation)
     }
