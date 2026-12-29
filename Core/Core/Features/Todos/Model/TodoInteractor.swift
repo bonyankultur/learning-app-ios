@@ -97,6 +97,8 @@ public final class TodoInteractorLive: TodoInteractor {
     public var todoGroups = CurrentValueSubject<[TodoGroupViewModel], Never>([])
 
     private let env: AppEnvironment
+    /// Whose tasks these are.
+    private let session: LoginSession?
     private let sessionDefaults: SessionDefaults
     private let coursesStore: ReactiveStore<GetCourses>
     private let contextColorsStore: ReactiveStore<GetCustomColors>
@@ -116,6 +118,7 @@ public final class TodoInteractorLive: TodoInteractor {
         self.sessionDefaults = sessionDefaults
         self.alwaysExcludeCompleted = alwaysExcludeCompleted
         self.env = env
+        self.session = env.sessionOnScreen
         self.scheduler = scheduler
         self.coursesStore = ReactiveStore(useCase: GetCourses(), environment: env)
         self.contextColorsStore = ReactiveStore(useCase: GetCustomColors(), environment: env)
@@ -346,7 +349,8 @@ public final class TodoInteractorLive: TodoInteractor {
             }
 
         let notDoneTodos = todos.filter { $0.markAsDoneState == .notDone }
-        if shouldUpdateBadge {
+        // The answer can be late, and another person can have opened the app since.
+        if shouldUpdateBadge, env.sessionOnScreen == session {
             TabBarBadgeCounts.todoListCount = UInt(notDoneTodos.count)
         }
 
