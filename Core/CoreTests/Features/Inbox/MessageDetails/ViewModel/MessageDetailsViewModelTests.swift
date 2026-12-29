@@ -57,6 +57,16 @@ class MessageDetailsViewModelTests: CoreTestCase {
         XCTAssertTrue(mockInteractor.refreshCalled)
     }
 
+    func test_newsDidCome_shouldLoadAtOnce() {
+        testee.newsDidCome.send {}
+        XCTAssertEqual(mockInteractor.refreshCalled, true)
+    }
+
+    func test_refreshDidTrigger_shouldLeaveTheRingOfAPullItsTime() {
+        testee.refreshDidTrigger.send {}
+        XCTAssertEqual(mockInteractor.refreshCalled, false)
+    }
+
     func testStarredTap() {
         XCTAssertFalse(testee.starred)
 
