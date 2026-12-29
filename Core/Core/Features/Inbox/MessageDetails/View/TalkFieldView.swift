@@ -43,9 +43,9 @@ struct TalkFieldView: View {
             if !compose.attachments.isEmpty { files }
             if let text = compose.heldText { note(text, isRed: false) }
             HStack(alignment: .bottom, spacing: 4) {
-                addButton
+                addButton(line)
                 textField
-                if field.hasContent { sendButton(line) } else { recordButton }
+                if field.hasContent { sendButton(line) } else { recordButton(line) }
             }
         }
         .padding(.horizontal, 12)
@@ -168,34 +168,35 @@ struct TalkFieldView: View {
         .accessibilityIdentifier("Talk.field")
     }
 
-    private var addButton: some View {
-        iconButton(.addLine, label: Text("Add attachment", bundle: .core)) {
+    private func addButton(_ line: TalkLine) -> some View {
+        iconButton(.addLine, label: Text("Add attachment", bundle: .core), line: line) {
             compose.attachmentButtonDidTap(viewController: controller)
         }
-        .disabled(compose.isReadOnly)
         .accessibilityIdentifier("Talk.add")
     }
 
-    private var recordButton: some View {
-        iconButton(Image(systemName: "mic"), label: Text("Record audio", bundle: .core)) {
+    private func recordButton(_ line: TalkLine) -> some View {
+        iconButton(Image(systemName: "mic"), label: Text("Record audio", bundle: .core), line: line) {
             field.record(from: controller)
         }
-        .disabled(compose.isReadOnly)
         .accessibilityIdentifier("Talk.record")
     }
 
     /// In dark the colour of the button is too dark for a thin sign.
-    private func iconButton(_ icon: Image, label: Text, action: @escaping () -> Void) -> some View {
+    private func iconButton(_ icon: Image, label: Text, line: TalkLine, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             icon
                 .resizable()
                 .scaledToFit()
-                .foregroundStyle(Color(Brand.shared.linkColor))
+                .foregroundStyle(field.canAddFiles ? Color(Brand.shared.linkColor) : .textDark)
+                .opacity(field.canAddFiles ? 1 : 0.4)
                 .frame(width: 24 * signScale, height: 24 * signScale)
                 .frame(width: 44 * signScale, height: 44 * signScale)
                 .contentShape(Rectangle())
         }
+        .disabled(compose.isReadOnly || !field.canAddFiles)
         .accessibilityLabel(label)
+        .accessibilityValue(field.canAddFiles ? "" : line.reasonItIsOff ?? "")
     }
 
     private func sendButton(_ line: TalkLine) -> some View {

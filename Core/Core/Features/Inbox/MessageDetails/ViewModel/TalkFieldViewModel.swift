@@ -138,8 +138,11 @@ final class TalkFieldViewModel: ObservableObject {
         lastLeftAt.map { Clock.now.timeIntervalSince($0) >= Self.waitBeforeRecording } ?? true
     }
 
+    /// False for a small child who is alone in the conversation without a login. Nothing can go out there, so nobody should make a recording.
+    var canAddFiles: Bool { receivers.unreached.isEmpty }
+
     func record(from viewController: WeakViewController) {
-        if canRecord { compose?.recordButtonDidTap(viewController: viewController) }
+        if canRecord, canAddFiles { compose?.recordButtonDidTap(viewController: viewController) }
     }
 
     /// The page has gone, or another person uses the app. The text stays as a draft.

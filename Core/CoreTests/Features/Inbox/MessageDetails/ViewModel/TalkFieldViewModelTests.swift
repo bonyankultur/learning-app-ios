@@ -183,6 +183,16 @@ final class TalkFieldViewModelTests: CoreTestCase {
         XCTAssertEqual(interactors.flatMap(\.sent).map { $0.recipientIDs.sorted() }, [["20", "21", "30", "31"]])
     }
 
+    func test_canAddFiles_whenOnlyAChildWithoutALoginIsThere_shouldBeFalse() {
+        conversation = makeConversation(people: ["20"], gotIt: ["20"], writerID: testData.me)
+        openPage()
+        XCTAssertEqual(testee.canAddFiles, true)
+
+        families.hasLogin = false
+        openPage()
+        XCTAssertEqual(testee.canAddFiles, false)
+    }
+
     func test_needsFullHeight_shouldBeFromFourPeopleOnOrThreeInTwoParts() {
         XCTAssertEqual(testee.needsFullHeight(receivers: 3, others: 0), false)
         XCTAssertEqual(testee.needsFullHeight(receivers: 1, others: 1), false)
@@ -534,7 +544,7 @@ final class TalkFieldViewModelTests: CoreTestCase {
         )
     }
 
-    private func makeConversation(people: [String] = ["20", "30", "31"], gotIt: [String]) -> Conversation {
+    private func makeConversation(people: [String] = ["20", "30", "31"], gotIt: [String], writerID: String = "20") -> Conversation {
         let roles = ["2": "StudentEnrollment", "3": "ObserverEnrollment"]
         let participants = people.map { id in
             APIConversationParticipant.make(id: id, name: "name \(id)", common_courses: ["42": [roles[String(id.prefix(1))] ?? ""]])
@@ -545,7 +555,7 @@ final class TalkFieldViewModelTests: CoreTestCase {
                 participants: participants + [.make(id: testData.me, common_courses: [:])],
                 audience: people,
                 context_code: "course_42",
-                messages: [.make(id: "1", author_id: "20", participating_user_ids: (gotIt + [testData.me]).map { ID($0) })]
+                messages: [.make(id: "1", author_id: writerID, participating_user_ids: (gotIt + [testData.me]).map { ID($0) })]
             ),
             in: databaseClient
         )
@@ -605,13 +615,14 @@ private final class MessageInteractorStub: ComposeMessageInteractor {
 
 private final class FamilyInteractorStub: FamilyInteractor {
     var guardians: [String: Set<String>] = ["20": ["30", "31"]]
+    var hasLogin = true
 
     func receivers(for recipients: [Recipient], in context: Context) -> AnyPublisher<FamilyReceivers, Error> {
         Empty().eraseToAnyPublisher()
     }
 
     func logins(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Bool], Error> {
-        Just(["20": true, "21": true]).setFailureType(to: Error.self).eraseToAnyPublisher()
+        Just(["20": hasLogin, "21": hasLogin]).setFailureType(to: Error.self).eraseToAnyPublisher()
     }
 
     func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error> {
