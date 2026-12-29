@@ -83,6 +83,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         setupDefaultErrorHandling()
         PushNotificationsInteractor.shared.notificationCenter.delegate = self
         PushPermission.shared.start { UIApplication.shared.registerForPushNotifications() }
+        if !testing { Liveline.shared.start() }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         UITableView.setupDefaultSectionHeaderTopPadding()
         Appearance.update()
