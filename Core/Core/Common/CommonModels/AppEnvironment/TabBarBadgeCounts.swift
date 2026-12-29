@@ -53,6 +53,14 @@ public class TabBarBadgeCounts: NSObject {
         }
     }
 
+    /// The next person on this phone must not see the numbers of the one before, also not on the icon of the app.
+    static func personDidChange() {
+        unreadMessageCount = 0
+        todoListCount = 0
+        unreadActivityStreamCount = 0
+        UnreadMessageCount.shared.personDidChange()
+    }
+
     private static func updateApplicationIconBadgeNumber() {
         let count = Int(unreadMessageCount + todoListCount + unreadActivityStreamCount)
         notificationCenter.setBadgeCount(count) { error in

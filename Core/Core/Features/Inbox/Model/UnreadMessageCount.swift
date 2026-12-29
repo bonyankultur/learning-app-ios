@@ -33,6 +33,12 @@ public final class UnreadMessageCount {
     private var newestQuestion = Foundation.UUID()
     private var countedSession: LoginSession?
 
+    /// An answer for the person before counts no more.
+    func personDidChange() {
+        countedSession = nil
+        newestQuestion = Foundation.UUID()
+    }
+
     /// Call it on the main thread. Without an answer the number stays.
     public func ask(env: AppEnvironment = .shared) {
         // The download at night can have another account open. Its number is not for this person.
