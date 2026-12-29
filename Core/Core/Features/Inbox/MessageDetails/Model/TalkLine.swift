@@ -90,21 +90,18 @@ struct TalkLine: Equatable {
             textToSpeak = text
         }
 
-        // The name of a list stands there once, and not for each of its people.
-        let texts = { (people: [TalkReceivers.Person]) in
-            people.filter(\.isNameKnown).map(names.name(of:)) + Set(people.filter { !$0.isNameKnown }.map(\.name)).sorted()
-        }
         var notes: [Note] = []
+        if let text = Self.outsidersText(receivers.outsiders.map(\.displayName)) { notes.append(.init(text: text, isRed: true)) }
         if canRetry {
             notes.append(.init(text: String(localized: "The guardians could not be found. The message waits until they are.", bundle: .core), isRed: true))
         }
-        if let text = Self.unreachedText(texts(receivers.unreached), canWriteToGuardians: receivers.canWriteToGuardians) {
+        if let text = Self.unreachedText(receivers.unreached.map(names.name(of:)), canWriteToGuardians: receivers.canWriteToGuardians) {
             notes.append(.init(text: text, isRed: true))
         }
-        if let text = Self.withoutLoginText(texts(receivers.withoutLogin)) {
+        if let text = Self.withoutLoginText(receivers.withoutLogin.map(names.name(of:))) {
             notes.append(.init(text: text, isRed: receivers.hasStoppedForReading))
         }
-        if let text = PeopleNames.maybeUnreadText(texts(receivers.maybeUnread)) {
+        if let text = PeopleNames.maybeUnreadText(receivers.maybeUnread.map(names.name(of:))) {
             notes.append(.init(text: text, isRed: receivers.hasStoppedForReading))
         }
         // While the app still asks, they can come into the list.
@@ -127,6 +124,15 @@ struct TalkLine: Equatable {
 
     static func leftOutText(_ names: [String]) -> String {
         String(localized: "\(ListFormatter.localizedString(from: names)) will not get the answer.", bundle: .core)
+    }
+
+    private static func outsidersText(_ names: [String]) -> String? {
+        guard let name = names.first else { return nil }
+        guard names.count == 1 else {
+            let list = ListFormatter.localizedString(from: names)
+            return String(localized: "\(list) are not in this conversation. Remove them, or write a new message.", bundle: .core)
+        }
+        return String(localized: "\(name) is not in this conversation. Remove \(name), or write a new message.", bundle: .core)
     }
 
     private static func unreachedText(_ names: [String], canWriteToGuardians: Bool) -> String? {

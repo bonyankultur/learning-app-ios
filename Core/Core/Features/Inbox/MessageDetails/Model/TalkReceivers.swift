@@ -25,7 +25,7 @@ import Foundation
 /// So there is one stored list, `people`. The line above the field shows it, and `press(_:draftID:)` gives it to the message. Nobody comes into
 /// it who is not in the conversation already. It belongs to one page, one person and one conversation.
 ///
-/// The page of a letter asks it too before an answer goes out, see `setReceivers(_:)`. There the person chooses the people.
+/// The page of a letter asks it too before an answer goes out, see `setReceivers(_:)`.
 final class TalkReceivers: ObservableObject {
 
     struct Person: Equatable, Identifiable {
@@ -34,8 +34,6 @@ final class TalkReceivers: ObservableObject {
         let part: FamilyAnswer.Part
         /// A teacher can also be the guardian of a pupil. Such a person always stands there by name.
         let isOnlyTeacher: Bool
-        /// False for one of "Everybody in the class" whom the address book does not have. `name` is then the one of the list.
-        var isNameKnown = true
     }
 
     /// Canvas tells a teacher whose guardian somebody is. Without its answer, a guardian of another family could get the message.
@@ -88,19 +86,19 @@ final class TalkReceivers: ObservableObject {
     @Published private(set) var canWriteToGuardians = false
     /// Nobody knows if these pupils can read the message alone.
     @Published private(set) var maybeUnread: [Person] = []
+    /// Only on the page of a letter: an older draft can have somebody who is not in the conversation. The answer waits until they are taken out.
+    @Published private(set) var outsiders: [Recipient] = []
     /// The line about `withoutLogin` or `maybeUnread` has stopped a press, so it is red now.
     @Published private(set) var hasStoppedForReading = false
 
     /// Whether the button works. False while something is missing that the person must see or decide first.
     var canSend: Bool {
         !isEnded && !people.isEmpty && lineIDs == ids && question != .asking && question != .failed && !isAskingForLogins && unreached.isEmpty
+            && outsiders.isEmpty
     }
 
     /// Canvas has not answered yet, so nobody knows if the message can go out.
     var isAsking: Bool { question == .asking || isAskingForLogins }
-
-    /// The person must read who gets the answer of several families, so each of them needs a name.
-    var isNameMissing: Bool { families != .one && people.contains { !$0.isNameKnown } }
 
     var families: Families { familiesBehind(ids) }
     /// The same for all others in the conversation, for its title.
@@ -197,11 +195,7 @@ final class TalkReceivers: ObservableObject {
     /// Whose names the person has read, and then they have pressed the button. The same message needs no second look at them.
     private var readIDs: Set<String>?
     /// Those of the page of a letter.
-    private var chosen: [Person] = []
-    /// The chosen ones who are not in the conversation. Nobody can say to which family they belong.
-    private var guests: [Person] {
-        conversation == nil ? [] : chosen.filter { person in !audience.contains { $0.id == person.id } }
-    }
+    private var chosen: [Recipient] = []
 
     /// By the ID of the pupil. Nil if nobody has answered yet.
     private var logins: [String: Bool]?
@@ -311,18 +305,12 @@ final class TalkReceivers: ObservableObject {
         choose(.all)
     }
 
-    /// For the page of a letter, where the person chooses who gets the answer.
-    /// - parameters:
-    ///   - receivers: Also those who are not in the conversation yet, with the part that the address book knows.
-    func setReceivers(_ receivers: [Person]) {
-        let oldGuestIDs = Set(guests.map(\.id))
-        chosen = receivers.reduce(into: []) { people, person in
-            if person.id != myID, !people.contains(where: { $0.id == person.id }) { people.append(person) }
-        }
-        if !Set(guests.map(\.id)).isSubset(of: oldGuestIDs) { forgetLogins() }
+    /// For the page of a letter, which has the receivers of its draft.
+    func setReceivers(_ receivers: [Recipient]) {
+        chosen = receivers
         hasContent = true
         mode = .rule
-        choice = Choice(ids: chosen.map(\.id))
+        choice = Choice(ids: chosen.flatMap(\.ids))
         hasChoice = true
         draftIDs = nil
         newIDs = []
@@ -371,7 +359,7 @@ final class TalkReceivers: ObservableObject {
     /// All that can stop an answer. Nothing goes out before this has said `goesOut`, from the talk and from the page of a letter.
     func check(_ line: TalkLine) -> Press {
         let shown = line.receiverIDs
-        guard canSend, hasContent, shown == ids, !isNameMissing else { return .stopped }
+        guard canSend, hasContent, shown == ids else { return .stopped }
         // Before the names: the list with them would cover this line.
         if !warnings.isSubset(of: heardWarnings) {
             heardWarnings.formUnion(warnings)
@@ -440,7 +428,9 @@ final class TalkReceivers: ObservableObject {
     private func show() {
         guard !isEnded else { return }
         let ids = receiverIDs(of: choice)
-        people = (audience + guests).filter { ids.contains($0.id) }
+        people = audience.filter { ids.contains($0.id) }
+        let knownIDs = Set(audience.map(\.id) + [myID])
+        outsiders = conversation == nil ? [] : chosen.filter { !knownIDs.isSuperset(of: $0.ids) }
         leftOut = choice.isFamily ? audience.filter { !ids.contains($0.id) && !$0.isOnlyTeacher } : []
         findWhoCanRead()
     }
@@ -483,7 +473,7 @@ final class TalkReceivers: ObservableObject {
 
     /// The teachers belong to each family.
     private func familiesBehind(_ receiverIDs: Set<String>) -> Families {
-        let people = (audience + guests).filter { receiverIDs.contains($0.id) && !$0.isOnlyTeacher }
+        let people = audience.filter { receiverIDs.contains($0.id) && !$0.isOnlyTeacher }
         guard people.count > 1 else { return .one }
         switch reader {
         // Two pupils can be brother and sister. Before Canvas has said it, they are two families, and the message waits for the answer.
@@ -494,9 +484,9 @@ final class TalkReceivers: ObservableObject {
             case .notKnown, nil: .notKnown
             }
         // Canvas does not tell them who belongs together. Somebody without a role can be of any family.
-        case .student: return people.allSatisfy { [.guardian, .teacher].contains(part(of: $0)) } ? .one : .notKnown
+        case .student: return people.allSatisfy { $0.part == .guardian || $0.part == .teacher } ? .one : .notKnown
         case .parent:
-            let isOne = people.filter { part(of: $0) == .pupil }.count < 2 && !people.contains { part(of: $0) == .unknown }
+            let isOne = people.filter { $0.part == .pupil }.count < 2 && !people.contains { $0.part == .unknown }
             return isOne ? .one : .notKnown
         case .horizon, nil: return .notKnown
         }
@@ -536,7 +526,12 @@ final class TalkReceivers: ObservableObject {
         let new = AnswerReach(of: conversation)
         // The same people need no second question after each message. If the last one failed, the server answers again now.
         if let reach, question != .failed, reach.isSameQuestion(as: new) { return }
-        if reach?.isSameQuestion(as: new) != true { forgetLogins() }
+        if reach?.isSameQuestion(as: new) != true {
+            logins = nil
+            askingForLogins = nil
+            loginWait = nil
+            isAskingForLogins = false
+        }
         reach = new
         asking = nil
         guard reader == .teacher, case .loading = new.guardians, let course = new.course else { return question = .none }
@@ -568,7 +563,7 @@ final class TalkReceivers: ObservableObject {
 
     /// Only for a teacher. A small child without a login reads a message only with a guardian.
     private func findWhoCanRead() {
-        let pupils = reader == .teacher ? people.filter { canBePupil($0) && !canBeReadFor($0) } : []
+        let pupils = reader == .teacher ? people.filter { $0.part == .pupil && !canBeReadFor($0) } : []
         let withoutLogin = pupils.filter { logins?[$0.id] == false }
         // Somebody outside the family can read it too, but not for this child.
         let isReadByNobody = !withoutLogin.isEmpty && withoutLogin.count == people.count
@@ -580,23 +575,12 @@ final class TalkReceivers: ObservableObject {
         findGuardiansForTheText()
     }
 
-    /// Nobody can say whose guardian a guest is. Canvas names only pupils in its answer about the logins.
-    private func part(of person: Person) -> FamilyAnswer.Part {
-        guard guests.contains(person) else { return person.part }
-        return person.part == .pupil || logins?[person.id] != nil ? .pupil : .unknown
-    }
-
-    /// A guest whom neither the address book nor Canvas knows can be a child without a login. So the first press stops for them too.
-    private func canBePupil(_ person: Person) -> Bool {
-        part(of: person) == .pupil || person.part == .unknown && guests.contains(person)
-    }
-
     /// Only the own guardian counts, and a brother or sister with the same guardian. Who has written here can read here too.
     private func canBeReadFor(_ pupil: Person) -> Bool {
         let guardians: [String: Set<String>]? = if case .known(let guardians) = reach?.guardians { guardians } else { nil }
         let ownIDs = guardians?[pupil.id] ?? []
         return people.contains { person in
-            switch part(of: person) {
+            switch person.part {
             // Without the answer of Canvas, nobody can say that it is not the own one.
             case .guardian: guardians == nil || ownIDs.contains(person.id)
             case .pupil: (person.id == pupil.id || !ownIDs.isDisjoint(with: guardians?[person.id] ?? [])) && canRead(person)
@@ -609,13 +593,6 @@ final class TalkReceivers: ObservableObject {
         logins?[pupil.id] == true || messages.contains { $0.authorID == pupil.id }
     }
 
-    private func forgetLogins() {
-        logins = nil
-        askingForLogins = nil
-        loginWait = nil
-        isAskingForLogins = false
-    }
-
     private func askForLogins() {
         guard askingForLogins == nil else { return }
         // Without a class nobody can say it.
@@ -624,7 +601,7 @@ final class TalkReceivers: ObservableObject {
         isAskingForLogins = true
         var hasAnswer = false
         askingForLogins = interactor
-            .logins(ofPupils: reach.pupilIDs + guests.map(\.id), in: course)
+            .logins(ofPupils: reach.pupilIDs, in: course)
             .first()
             .map(Optional.some)
             // The message can go out without this answer. The line then says that nobody knows it.

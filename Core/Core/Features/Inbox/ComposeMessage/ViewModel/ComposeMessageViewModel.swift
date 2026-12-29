@@ -82,7 +82,7 @@ final class ComposeMessageViewModel: ObservableObject {
         && missingFileCount == 0
         && (hasText || !attachments.isEmpty || isForward)
         && attachments.allSatisfy(\.isReadyToSend)
-        && !isForNobody
+        && !isStopped
     }
     /// The message to a group can be there already, and the page cannot change it. So it goes to those of that press once more, also if the
     /// group is empty now or is deleted.
@@ -182,15 +182,23 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// Who gets the answer, and what is in its way.
     var stopLine: TalkLine? {
-        guard let stops, conversation != nil, !stops.people.isEmpty else { return nil }
+        guard let stops, conversation != nil, !stops.people.isEmpty || !stops.outsiders.isEmpty else { return nil }
         return TalkLine(of: stops)
     }
 
     /// Set if the answer goes to more than one family.
     var reachText: String? { stopLine.flatMap { $0.kind == .several ? $0.text : nil } }
 
-    /// Only small children without a login get it.
-    private var isForNobody: Bool { stops?.unreached.isEmpty == false }
+    /// Only small children without a login get it, or somebody is not in the conversation.
+    private var isStopped: Bool { stops.map { !$0.unreached.isEmpty || !$0.outsiders.isEmpty } ?? false }
+
+    /// An answer goes only to people who are in the conversation, as in the field of the talk.
+    var canAddRecipients: Bool { isCourseVisible && !isAnswer }
+
+    /// Nobody could come back into an answer. So only those go out who must.
+    func canRemove(_ recipient: Recipient) -> Bool {
+        isAnswer ? stops?.outsiders.contains(recipient) == true : isCourseVisible
+    }
 
     private func makeStops() -> TalkReceivers? {
         guard isAnswer, !isInTalk else { return nil }
@@ -206,26 +214,11 @@ final class ComposeMessageViewModel: ObservableObject {
     private func bindStops() {
         guard let stops else { return }
         selectedRecipients
-            .sink { [weak self] in self?.tellStops($0) }
+            .sink { [stops] in stops.setReceivers($0) }
             .store(in: &subscriptions)
         stops.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &subscriptions)
-    }
-
-    private func tellStops(_ receivers: [Recipient]) {
-        guard let stops else { return }
-        let ids = receivers.flatMap(\.ids)
-        let addressBook: [SearchRecipient] = env.database.viewContext.fetch(NSPredicate(format: "%K IN %@", #keyPath(SearchRecipient.id), ids))
-        let roles = addressBook.reduce(into: [String: Set<String>]()) { $0[$1.id, default: []].formUnion($1.commonCourses.map(\.role)) }
-        let names = addressBook.reduce(into: [String: String]()) { $0[$1.id] = $1.displayName ?? $1.name }
-        stops.setReceivers(receivers.flatMap { receiver in
-            receiver.ids.map { id -> TalkReceivers.Person in
-                let name = receiver.isList ? names[id] : receiver.displayName
-                let part = FamilyAnswer.Part(roles: roles[id] ?? [])
-                return TalkReceivers.Person(id: id, name: name ?? receiver.displayName, part: part, isOnlyTeacher: false, isNameKnown: name != nil)
-            }
-        })
     }
 
     /// Each press comes through here before anything goes out. What is not known yet is asked first.
@@ -267,10 +260,6 @@ final class ComposeMessageViewModel: ObservableObject {
             // A question can still be closing, and the page sees only the last value of one turn.
             openedNames = nil
             scheduler.schedule { [weak self] in self?.openedNames = .toSend }
-        case .stopped where stops.isNameMissing:
-            // "Retry" finds them if the address book comes now.
-            getRecipients()
-            didFailSendingMessage()
         case .stopped where stops.question == .failed:
             didFailSendingMessage()
         case .stopped:
@@ -334,7 +323,7 @@ final class ComposeMessageViewModel: ObservableObject {
     /// While a question is open, somebody can leave the conversation. The line above the field does not have them any more. On the page of a
     /// letter, the app can have learned that nobody can read the answer.
     private func canStillGoOut(_ parameters: MessageParameters) -> Bool {
-        isInTalk ? Set(parameters.recipientIDs).isSubset(of: recipients.flatMap(\.ids)) : !isForNobody
+        isInTalk ? Set(parameters.recipientIDs).isSubset(of: recipients.flatMap(\.ids)) : !isStopped
     }
 
     /// The person sees the new line, and the next press goes to those. The question is still closing, so the alert waits for it.
@@ -650,7 +639,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func getRecipients() {
         // Nobody can be chosen there who is not in the conversation.
-        guard !isInTalk else { return }
+        guard !isAnswer else { return }
         groupsSubscription = nil
         groups.send([])
         recipientInteractor
@@ -664,8 +653,6 @@ final class ComposeMessageViewModel: ObservableObject {
                 guard let self else { return }
 
                 allRecipients.send(result)
-                // The address book has come.
-                tellStops(selectedRecipients.value)
 
                 if autoSelectAllRecipients {
                     autoSelectAllRecipients = false
@@ -786,7 +773,7 @@ final class ComposeMessageViewModel: ObservableObject {
     }
 
     func addRecipientButtonDidTap(viewController: WeakViewController) {
-        guard let context = selectedContext else { return }
+        guard canAddRecipients, let context = selectedContext else { return }
         let addressbook = AddressBookAssembly.makeAddressbookRoleViewController(
             recipientContext: context,
             teacherOnly: teacherOnly,
