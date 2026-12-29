@@ -60,11 +60,14 @@ struct TalkBubbleView: View {
         return !text.isEmpty && !(message.showAttachments && text == String(localized: "[Attached file]", bundle: .core))
     }
 
-    private var textColor: Color { isOwn ? Color(Brand.shared.buttonPrimaryText) : .textDarkest }
+    // The school's colour in dark too. There the button is lighter, to stand out from a dark page, and white text on that is hard to read.
+    private var ownGround: Color { Color(Brand.shared.buttonPrimaryBackground.variantForLightMode) }
+    private var ownText: Color { Color(Brand.shared.buttonPrimaryText.variantForLightMode) }
+    private var textColor: Color { isOwn ? ownText : .textDarkest }
 
     private var background: some View {
         RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .fill(isOwn ? Color(Brand.shared.buttonPrimaryBackground) : Color.backgroundLight)
+            .fill(isOwn ? ownGround : Color.backgroundLight)
     }
 
     private func text(of message: MessageViewModel) -> some View {
