@@ -62,8 +62,11 @@ public class LocalNotificationsInteractor {
             // The same task can be open for another person.
             return answer(owner == .shownPerson && page?.isShowingFault(ofHandInTo: url.lastPathComponent) == true)
         }
+        let notice = PushNotice(rawValue: request.content.categoryIdentifier)
+        // Also on a page that has nothing to do with it. The tab stands under each of them.
+        if owner == .shownPerson, notice == .message { UnreadMessageCount.shared.ask() }
         guard owner == .shownPerson,
-              let notice = PushNotice(rawValue: request.content.categoryIdentifier),
+              let notice,
               let refresh = page?.noticeRefresh(where: { notice.isShown(at: $0, url: url, app: app) })
         else { return answer(false) }
 
