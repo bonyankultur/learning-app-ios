@@ -71,6 +71,7 @@ struct TalkView: View {
         }
         .onScrollPhaseChange { old, new, context in
             if new == .tracking || new == .interacting { end.willScroll() }
+            if new == .idle { end.didStop() }
             guard new == .idle, old == .interacting || old == .decelerating else { return }
             let geometry = context.geometry
             let part = (geometry.contentOffset.y + geometry.contentInsets.top) / max(geometry.contentSize.height, 1)
@@ -85,6 +86,13 @@ struct TalkView: View {
                 guard end.latest == move, let scrollView, !scrollView.isHeld else { return }
                 _ = scrollView.make(move, contentHeight: new.room.contentHeight)
             }
+        }
+        .task(id: end.roomChanges) {
+            // In the log of an iPad, the steps of one turn were up to half a second apart.
+            try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled, let scrollView else { return }
+            let move = end.didSettle(at: scrollView.placeInTalk)
+            if details.state == .data, !scrollView.isHeld { _ = scrollView.make(move, contentHeight: scrollView.contentSize.height) }
         }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, _ in scrollView?.takeBackFromTheSide() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
