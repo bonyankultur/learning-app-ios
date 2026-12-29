@@ -122,7 +122,7 @@ final class TalkFieldViewModel: ObservableObject {
     }
 
     /// Whether the list of names is too long for half a page of a phone.
-    func needsFullHeight(receivers: Int, others: Int) -> Bool {
+    static func needsFullHeight(receivers: Int, others: Int) -> Bool {
         let titles = receivers > 0 && others > 0 ? 2 : 1
         // Below the names are two rows with "Reply" and "Reply All", or the button to send, which is as high.
         return receivers + others + titles + 2 > 6

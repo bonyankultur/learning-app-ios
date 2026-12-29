@@ -71,15 +71,6 @@ struct AnswerReach {
         return .families(families.count)
     }
 
-    /// Nil if the answer stays in one family.
-    func textForTeacher(receiverIDs: Set<String>) -> String? {
-        switch count(ofReceivers: receiverIDs) {
-        case .oneFamily: nil
-        case .notKnown: Self.text(receiverIDs.count)
-        case .families(let count): String(localized: "The answer goes to \(count) families, \(receiverIDs.count) people.", bundle: .core)
-        }
-    }
-
     static func text(_ receiverCount: Int) -> String {
         String(localized: "The answer goes to \(receiverCount) people.", bundle: .core)
     }

@@ -75,9 +75,9 @@ struct TalkFieldView: View {
         .modifier(ComposeMessagePickers(model: compose))
         .modifier(ComposeMessageAlerts(model: compose))
         .sheet(item: $field.openedNames) { names in
-            TalkPeopleView(field: field, receivers: receivers, purpose: names, canReplyAll: canReplyAll) { line in
+            TalkPeopleView(receivers: receivers, purpose: names, canReplyAll: canReplyAll, close: { field.openedNames = nil }, send: { line in
                 field.send(line, from: controller)
-            }
+            })
             .losesNothingWhenClosed()
         }
     }

@@ -368,16 +368,20 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         VStack(spacing: 0) {
             if model.selectedContext != nil || model.alwaysShowRecipients {
                 toView
-                if let text = model.reachText {
-                    Text(text)
-                        .font(.regular14)
-                        .foregroundStyle(Color.textDark)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, defaultHorizontalPaddingValue)
-                        .padding(.bottom, defaultVerticalPaddingValue)
-                        // VoiceOver reads it with "To".
-                        .accessibilityHidden(true)
+                if !stopNotes.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(stopNotes, id: \.self) { note in
+                            Text(note.text)
+                                .font(.regular14)
+                                .foregroundStyle(note.isRed ? Color.textDanger : .textDark)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, defaultHorizontalPaddingValue)
+                    .padding(.bottom, defaultVerticalPaddingValue)
+                    // VoiceOver reads them with "To".
+                    .accessibilityHidden(true)
                 }
                 if let text = model.anonymousTaskText {
                     Text(text)
@@ -422,7 +426,19 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
         }
         .fixedSize(horizontal: false, vertical: true)
         .sheet(item: $model.openedList) { ReceiverListView(model: model, opened: $0).losesNothingWhenClosed() }
+        .sheet(item: $model.openedNames, onDismiss: model.namesDidClose) { purpose in
+            if let stops = model.stops {
+                TalkPeopleView(receivers: stops, purpose: purpose, canReplyAll: false, close: { model.openedNames = nil }, send: model.namesDidSend)
+                    .losesNothingWhenClosed()
+            }
+        }
         .sheet(item: $families.openedFamily) { FamilyNamesView(model: families, family: $0).losesNothingWhenClosed() }
+    }
+
+    /// The same words as above the field of a talk. The names stand on this page already.
+    private var stopNotes: [TalkLine.Note] {
+        let reach = model.reachText.map { TalkLine.Note(text: $0, isRed: true) }
+        return [reach].compactMap { $0 } + (model.stopLine?.notes ?? [])
     }
 
     private var canAddGuardians: Bool { !model.isReadOnly && !model.hasFixedReceivers }
@@ -511,7 +527,7 @@ public struct ComposeMessageView: View, ScreenViewTrackable {
             .font(.regular16, lineHeight: .condensed)
             .foregroundColor(.textDark)
             .padding(.vertical, 12)
-            .accessibilityLabel([String(localized: "To", bundle: .core), model.reachText].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityLabel(([String(localized: "To", bundle: .core)] + stopNotes.map(\.text)).joined(separator: ", "))
             .accessibilitySortPriority(3)
             .accessibilityIdentifier("ComposeMessage.to")
     }

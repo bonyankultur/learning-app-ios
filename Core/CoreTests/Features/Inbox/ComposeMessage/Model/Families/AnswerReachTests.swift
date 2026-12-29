@@ -101,7 +101,11 @@ final class AnswerReachTests: CoreTestCase {
     // MARK: - Private helpers
 
     private func text(_ testee: AnswerReach, _ receiverIDs: Set<String>) -> String? {
-        testee.textForTeacher(receiverIDs: receiverIDs)
+        switch testee.count(ofReceivers: receiverIDs) {
+        case .oneFamily: nil
+        case .notKnown: AnswerReach.text(receiverIDs.count)
+        case .families(let count): "The answer goes to \(count) families, \(receiverIDs.count) people."
+        }
     }
 
     private func isLoading(_ testee: AnswerReach) -> Bool {

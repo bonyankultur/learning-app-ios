@@ -1290,6 +1290,218 @@ final class ComposeMessageDraftTests: CoreTestCase {
         }
     }
 
+    // MARK: - What stops an answer
+
+    func test_answer_toAChildWithoutALogin_shouldNeverGoOut() throws {
+        environment.app = .teacher
+        familyInteractor.logins = ["2": false]
+        Conversation.make(from: .make(
+            id: "42",
+            participants: [.make(id: "2", common_courses: ["42": ["StudentEnrollment"]])],
+            audience: ["2"],
+            context_code: "course_42"
+        ))
+
+        for state in [MessageDraft.State.draft, .notSent, .waiting, .maybeSent] {
+            try openAnswer(to: ["2"], in: state)
+
+            XCTAssertEqual(testee.sendButtonActive, false)
+            XCTAssertEqual(testee.stopLine?.notes.first?.isRed, true)
+            XCTAssertEqual(testee.stopLine?.notes.first?.text.contains("has no login of their own, so nobody can read an answer here."), true)
+
+            // WHEN the button of an alert presses all the same
+            testee.didTapSend.accept(WeakViewController())
+            testee.sendAgainButtonDidTap(WeakViewController())
+            drainMainQueue()
+            // THEN the text is still there
+            XCTAssertEqual(interactor.sendCount, 0)
+            XCTAssertEqual(testee.isSending, false)
+            XCTAssertEqual(testee.bodyText, testData.text)
+            XCTAssertEqual(waitingDrafts.first?.content.text, testData.text)
+        }
+    }
+
+    func test_answer_toSeveralFamilies_shouldGoOutOnlyAfterTheNames() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        _ = makeConversationOfTwoFamilies()
+
+        for state in [MessageDraft.State.draft, .notSent] {
+            try openAnswer(to: ["2", "3", "4", "5"], in: state)
+            XCTAssertEqual(testee.reachText, "The answer goes to 2 families, 4 people.")
+
+            // WHEN
+            testee.didTapSend.accept(WeakViewController())
+            // THEN
+            XCTAssertEqual(testee.openedNames, .toSend)
+            XCTAssertEqual(interactor.sendCount, 0)
+
+            // WHEN the person closes the list
+            testee.openedNames = nil
+            testee.namesDidClose()
+            // THEN
+            XCTAssertEqual(interactor.sendCount, 0)
+
+            // WHEN the person presses below the names
+            try pressBelowTheNames()
+            // THEN it waits until the list has gone
+            XCTAssertNil(testee.openedNames)
+            XCTAssertEqual(interactor.sendCount, 0)
+            testee.namesDidClose()
+            XCTAssertEqual(interactor.sendCount, 1)
+            XCTAssertEqual(interactor.answeredParameters?.recipientIDs.sorted(), ["2", "3", "4", "5"])
+
+            // WHEN it did not go out, the person knows the names already
+            interactor.answer(URLError(.cannotFindHost))
+            testee.didTapSend.accept(WeakViewController())
+            // THEN
+            XCTAssertNil(testee.openedNames)
+            XCTAssertEqual(interactor.sendCount, 2)
+
+            // WHEN somebody else is chosen
+            interactor.answer(URLError(.cannotFindHost))
+            testee.recipients.first { $0.ids == ["5"] }.map(testee.didRemoveRecipient.accept)
+            testee.didTapSend.accept(WeakViewController())
+            // THEN
+            XCTAssertEqual(testee.openedNames, .toSend)
+            XCTAssertEqual(interactor.sendCount, 2)
+        }
+    }
+
+    func test_answer_thatCanBeThereAlready_shouldShowTheNamesOfSeveralFamiliesToo() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        _ = makeConversationOfTwoFamilies()
+
+        try openAnswer(to: ["2", "3", "4", "5"], in: .maybeSent)
+        testee.sendAgainButtonDidTap(WeakViewController())
+
+        XCTAssertEqual(testee.openedNames, .toSend)
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(interactor.lookCount, 0)
+    }
+
+    func test_answer_whenTheGuardiansAreNotKnown_shouldWait() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = nil
+        _ = makeConversationOfTwoFamilies()
+        try openAnswer(to: ["2", "3", "4", "5"], in: .draft)
+
+        // WHEN
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isShowingErrorDialog }
+        // THEN
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.isSending, false)
+
+        // WHEN Canvas answers the next time
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        testee.isShowingErrorDialog = false
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.openedNames == .toSend }
+        // THEN
+        XCTAssertEqual(testee.openedNames, .toSend)
+        XCTAssertEqual(interactor.sendCount, 0)
+    }
+
+    func test_answer_whenTheConversationIsNotKnown_shouldNotGoOut() throws {
+        environment.app = .teacher
+        api.mock(GetConversation(id: "42"), error: URLError(.notConnectedToInternet))
+        try openAnswer(to: ["2", "3"], in: .draft)
+
+        testee.didTapSend.accept(WeakViewController())
+        waitUntil(5) { testee.isShowingErrorDialog }
+
+        XCTAssertEqual(testee.isShowingErrorDialog, true)
+        XCTAssertEqual(interactor.sendCount, 0)
+        XCTAssertEqual(testee.bodyText, testData.text)
+    }
+
+    func test_answer_toSomebodyWhoIsNotInTheConversation_shouldPassTheSameStops() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        familyInteractor.logins = ["2": true, "8": false]
+        _ = makeConversationOfTwoFamilies()
+
+        // WHEN it is a child without a login, and nobody else
+        try openAnswer(to: ["8"], in: .draft)
+        // THEN
+        XCTAssertEqual(testee.sendButtonActive, false)
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(interactor.sendCount, 0)
+
+        // WHEN nobody knows to which family somebody belongs
+        try openAnswer(to: ["2", "4", "9"], in: .draft)
+        testee.didTapSend.accept(WeakViewController())
+        // THEN
+        XCTAssertEqual(testee.reachText, "The answer goes to 3 people.")
+        XCTAssertEqual(testee.openedNames, .toSend)
+        XCTAssertEqual(interactor.sendCount, 0)
+    }
+
+    func test_answer_toOneFamily_shouldGoOutWithTheFirstPress() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        _ = makeConversationOfTwoFamilies()
+        try openAnswer(to: ["2", "4"], in: .draft)
+
+        testee.didTapSend.accept(WeakViewController())
+
+        XCTAssertNil(testee.openedNames)
+        XCTAssertEqual(interactor.sendCount, 1)
+        XCTAssertEqual(interactor.answeredParameters?.recipientIDs.sorted(), ["2", "4"])
+    }
+
+    func test_newMessage_shouldHaveNoneOfTheStopsOfAnAnswer() {
+        environment.app = .teacher
+        familyInteractor.logins = ["2": false]
+        let conversation = makeConversationOfTwoFamilies()
+
+        for type in [ComposeMessageOptions.MessageType.new, .forward(conversation: conversation, message: nil)] {
+            open(.init(fromType: type))
+
+            XCTAssertNil(testee.stops)
+            XCTAssertNil(testee.stopLine)
+        }
+    }
+
+    private func pressBelowTheNames() throws {
+        testee.didTapSend.accept(WeakViewController())
+        let stops = try XCTUnwrap(testee.stops)
+        let line = TalkLine(of: stops)
+        stops.didOpenNames(line, in: "some list")
+        testee.namesDidSend(line)
+        stops.didCloseNames(in: "some list")
+    }
+
+    /// The page of a letter, as the list of messages and "Retry" in a talk open it.
+    private func openAnswer(to receiverIDs: [String], in state: MessageDraft.State) throws {
+        testee = nil
+        store.drafts(of: currentSession).forEach { store.remove($0.id, of: currentSession) }
+        let recipients = receiverIDs.map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) }
+        var draft = MessageDraft.make(
+            id: UUID.string,
+            session: currentSession,
+            kind: .replyAll,
+            conversationID: "42",
+            content: .init(recipients: recipients, subject: testData.subject, text: testData.text)
+        )
+        draft.isSendFailed = state != .draft
+        if [.waiting, .maybeSent].contains(state) {
+            let sentAt = Clock.now.addingTimeInterval(state == .waiting ? -60 : -2 * MessageDraft.waitingTime)
+            let parameters = MessageParameters(
+                subject: testData.subject, body: testData.text, recipientIDs: receiverIDs, attachmentIDs: [], context: nil, conversationID: "42",
+                bulkMessage: false, includedMessages: nil
+            )
+            draft.attempts = [SendAttempt(parameters: parameters, isAnswer: true, startedAt: sentAt)]
+            draft.lastSentAt = sentAt
+            draft.sentContent = draft.content
+        }
+        XCTAssertEqual(draft.state, state)
+        try store.save(draft, of: currentSession)
+        open(.init(draft: draft))
+    }
+
     private func makeConversationOfTwoFamilies() -> Conversation {
         .make(from: .make(
             id: "42",
@@ -2370,6 +2582,7 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(waitingDrafts.first?.attachments.map(\.name), ["some name.txt"])
 
         // WHEN the person sends the file again
+        Conversation.make(from: .make(id: "42", participants: [.make(id: "2")], audience: ["2"]))
         openWaitingDraft()
         XCTAssertEqual(testee.isReadOnly, true)
         XCTAssertEqual(testee.canCloseAtOnce, true)
@@ -2770,8 +2983,12 @@ private final class FamilyInteractorStub: FamilyInteractor {
     /// Nil if the server does not answer.
     var guardianIDs: [String: Set<String>]?
 
+    /// Nil if the server does not answer.
+    var logins: [String: Bool]?
+
     func logins(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Bool], Error> {
-        Empty().eraseToAnyPublisher()
+        guard let logins else { return Empty().eraseToAnyPublisher() }
+        return Just(logins.filter { pupilIDs.contains($0.key) }).setFailureType(to: Error.self).eraseToAnyPublisher()
     }
 
     func guardianIDs(ofPupils pupilIDs: [String], in course: Context) -> AnyPublisher<[String: Set<String>], Error> {
