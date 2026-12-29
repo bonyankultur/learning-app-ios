@@ -52,12 +52,23 @@ class CoreHostingControllerTests: CoreTestCase {
         XCTAssertEqual(testee.safeAreaRegions, .all)
     }
 
-    func test_startWithoutRoomForKeyboard_whenAKeyboardIsThere_shouldKeepItsRoom() {
-        let testee = CoreHostingController(Text(verbatim: "some text"))
+    func test_startWithoutRoomForKeyboard_whenTheKeyboardOfThePageBeforeIsStillThere() {
+        // WHEN it goes with that page
         post(UIResponder.keyboardWillShowNotification)
-
+        var testee = CoreHostingController(Text(verbatim: "some text"))
         testee.startWithoutRoomForKeyboard()
+        XCTAssertEqual(testee.safeAreaRegions, .container)
+        post(UIResponder.keyboardWillHideNotification)
+        testee.viewDidAppear(false)
+        // THEN
+        XCTAssertEqual(testee.safeAreaRegions, .container)
 
+        // WHEN it stays
+        post(UIResponder.keyboardWillShowNotification)
+        testee = CoreHostingController(Text(verbatim: "some text"))
+        testee.startWithoutRoomForKeyboard()
+        testee.viewDidAppear(false)
+        // THEN
         XCTAssertEqual(testee.safeAreaRegions, .all)
     }
 

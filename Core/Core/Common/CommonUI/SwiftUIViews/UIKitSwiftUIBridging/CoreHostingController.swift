@@ -90,15 +90,19 @@ public class CoreHostingController<Content: View>: UIHostingController<CoreHosti
 
     /// For a page with something at its bottom. Call it before the page is shown.
     ///
-    /// SwiftUI gives a new page the room of the last keyboard, also when that has gone, if the device was turned since. Measured on an iPad:
-    /// 337 points at the bottom stayed empty in a page that opened lying, and only a new keyboard took them away.
+    /// SwiftUI gives a new page the room of the last keyboard, also when that has gone or goes with the page before. Measured on an iPad: 337
+    /// points at the bottom stayed empty in a page that opened lying, and only a new keyboard took them away.
     func startWithoutRoomForKeyboard() {
-        guard !HostedKeyboard.current.isShowing else { return }
         safeAreaRegions = .container
         keyboardSubscription = NotificationCenter.default
             .publisher(for: UIResponder.keyboardWillShowNotification)
             .first()
-            .sink { [weak self] _ in self?.safeAreaRegions = .all }
+            .sink { [weak self] _ in self?.giveRoomForKeyboard() }
+    }
+
+    private func giveRoomForKeyboard() {
+        keyboardSubscription = nil
+        safeAreaRegions = .all
     }
 
     public override func viewWillAppear(_ animated: Bool) {
@@ -114,6 +118,8 @@ public class CoreHostingController<Content: View>: UIHostingController<CoreHosti
 
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // The keyboard of the page before has gone by now. This one belongs to another part of the screen, and it stays.
+        if keyboardSubscription != nil, HostedKeyboard.current.isShowing { giveRoomForKeyboard() }
         didAppearSubject.send()
         visibilityObservation.viewDidAppear()
         ActAsUserWindow.fixedBottomBarDidChange()
