@@ -67,6 +67,15 @@ class MessageDetailsViewModelTests: CoreTestCase {
         XCTAssertEqual(mockInteractor.refreshCalled, false)
     }
 
+    func test_idsOfOthersMessages_shouldLeaveOutTheOwnOnes() {
+        mockInteractor.messages.send([
+            .make(id: "7", authorID: "1", in: databaseClient),
+            .make(id: "8", authorID: "2", in: databaseClient)
+        ])
+
+        XCTAssertEqual(testee.idsOfOthersMessages, ["8"])
+    }
+
     func testStarredTap() {
         XCTAssertFalse(testee.starred)
 

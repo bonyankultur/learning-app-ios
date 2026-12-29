@@ -60,7 +60,8 @@ public enum MessageDetailsAssembly {
         controller.noticeRefresh = NoticeRefresh(
             newsPlace: page == .talk ? .end : .beginning,
             scrollView: { [weak controller] in controller?.viewIfLoaded?.outermostScrollView },
-            news: { [weak viewModel] in viewModel?.messages.map { $0.id } ?? [] },
+            // An own answer from another device is no reason to keep the notice of somebody else silent.
+            news: { [weak viewModel] in viewModel?.idsOfOthersMessages ?? [] },
             refresh: { [weak viewModel] completion in viewModel?.newsDidCome.send(completion) },
             hasFailed: { [weak viewModel] in viewModel?.isNotUpdated == true }
         )

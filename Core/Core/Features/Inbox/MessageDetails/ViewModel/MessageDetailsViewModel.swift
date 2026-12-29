@@ -25,6 +25,8 @@ class MessageDetailsViewModel: ObservableObject {
     @Published private(set) var isNotUpdated = false
     @Published public private(set) var subject: String = ""
     @Published public private(set) var messages: [MessageViewModel] = []
+    /// For the question if something new has come. Taken when they arrive, because a later load can delete the saved messages behind `messages`.
+    private(set) var idsOfOthersMessages: [String?] = []
     @Published public private(set) var conversations: [Conversation] = []
     @Published public private(set) var starred: Bool = false
     @Published public private(set) var isReplyButtonVisible: Bool = false
@@ -387,6 +389,9 @@ class MessageDetailsViewModel: ObservableObject {
             }
             .assign(to: &$conversations)
         interactor.messages
+            .handleEvents(receiveOutput: { [weak self, myID] messages in
+                self?.idsOfOthersMessages = messages.filter { $0.authorID != myID }.map { $0.id }
+            })
             .map { messages in
                 messages.map {
                     MessageViewModel(item: $0, myID: self.myID, userMap: self.interactor.userMap, router: self.env.router)
