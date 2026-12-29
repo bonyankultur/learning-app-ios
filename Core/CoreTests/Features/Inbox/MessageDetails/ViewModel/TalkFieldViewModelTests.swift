@@ -194,10 +194,10 @@ final class TalkFieldViewModelTests: CoreTestCase {
     }
 
     func test_needsFullHeight_shouldBeFromFourPeopleOnOrThreeInTwoParts() {
-        XCTAssertEqual(testee.needsFullHeight(receivers: 3, others: 0), false)
-        XCTAssertEqual(testee.needsFullHeight(receivers: 1, others: 1), false)
-        XCTAssertEqual(testee.needsFullHeight(receivers: 1, others: 2), true)
-        XCTAssertEqual(testee.needsFullHeight(receivers: 4, others: 0), true)
+        XCTAssertEqual(TalkFieldViewModel.needsFullHeight(receivers: 3, others: 0), false)
+        XCTAssertEqual(TalkFieldViewModel.needsFullHeight(receivers: 1, others: 1), false)
+        XCTAssertEqual(TalkFieldViewModel.needsFullHeight(receivers: 1, others: 2), true)
+        XCTAssertEqual(TalkFieldViewModel.needsFullHeight(receivers: 4, others: 0), true)
     }
 
     // MARK: - A file that the server looks for first

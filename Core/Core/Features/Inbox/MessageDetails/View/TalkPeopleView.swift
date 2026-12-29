@@ -20,10 +20,10 @@ import SwiftUI
 
 /// Everybody in the conversation with their role: first those who get the message, then those who do not.
 struct TalkPeopleView: View {
-    @ObservedObject var field: TalkFieldViewModel
     @ObservedObject var receivers: TalkReceivers
     let purpose: TalkFieldViewModel.OpenedNames
     let canReplyAll: Bool
+    let close: () -> Void
     let send: (TalkLine) -> Void
 
     /// It also draws the texts again when the text size changes.
@@ -49,9 +49,7 @@ struct TalkPeopleView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        field.openedNames = nil
-                    } label: {
+                    Button(action: close) {
                         (purpose == .toSend ? Text("Cancel", bundle: .core) : Text("Done", bundle: .core))
                             .font(.regular16)
                             .toolbarItemForegroundStyle(Color.accentColor)
@@ -72,7 +70,7 @@ struct TalkPeopleView: View {
     }
 
     private func needsFullHeight(others: Int) -> Bool {
-        dynamicTypeSize.isAccessibilitySize || field.needsFullHeight(receivers: receivers.people.count, others: others)
+        dynamicTypeSize.isAccessibilitySize || TalkFieldViewModel.needsFullHeight(receivers: receivers.people.count, others: others)
     }
 
     @ViewBuilder
@@ -129,7 +127,7 @@ struct TalkPeopleView: View {
     private func choiceButton(_ title: Text, isActive: Bool, action: @escaping () -> Void) -> some View {
         Button {
             action()
-            field.openedNames = nil
+            close()
         } label: {
             HStack {
                 title

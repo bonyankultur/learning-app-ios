@@ -421,6 +421,31 @@ final class TalkReceiversTests: CoreTestCase {
         XCTAssertEqual(testee.activeAnswer, .reply)
     }
 
+    // MARK: - Page of a letter
+
+    func test_check_shouldLeaveTheMessageAsItIs() {
+        interactor.guardians = ["20": ["30"], "21": ["31"]]
+        show(twoFamilies, [(by: "30", to: ["7", "10", "20", "21", "31"])])
+        testee.setReceivers(["20", "21", "30"].map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) })
+        testee.didShow(line)
+
+        XCTAssertEqual(testee.check(line), .readNamesFirst)
+        testee.didOpenNames(line, in: "1")
+        XCTAssertEqual(testee.check(line), .goesOut(receiverIDs: ["20", "21", "30"]))
+
+        // WHEN the same message goes once more
+        testee.didCloseNames(in: "1")
+        // THEN the list is still its own
+        XCTAssertEqual(receiverIDs, ["20", "21", "30"])
+        XCTAssertEqual(testee.check(line), .goesOut(receiverIDs: ["20", "21", "30"]))
+
+        // WHEN the page chooses others
+        testee.setReceivers(["20", "21"].map { Recipient(id: $0, name: "name \($0)", avatarURL: nil) })
+        testee.didShow(line)
+        // THEN
+        XCTAssertEqual(testee.check(line), .readNamesFirst)
+    }
+
     // MARK: - Drafts
 
     func test_case9_and10_aDraft_shouldKeepItsPeopleAsFarAsTheyAreThere() {

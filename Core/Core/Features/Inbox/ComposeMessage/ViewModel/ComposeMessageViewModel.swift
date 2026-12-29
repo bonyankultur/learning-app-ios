@@ -82,6 +82,7 @@ final class ComposeMessageViewModel: ObservableObject {
         && missingFileCount == 0
         && (hasText || !attachments.isEmpty || isForward)
         && attachments.allSatisfy(\.isReadyToSend)
+        && !isForNobody
     }
     /// The message to a group can be there already, and the page cannot change it. So it goes to those of that press once more, also if the
     /// group is empty now or is deleted.
@@ -168,6 +169,109 @@ final class ComposeMessageViewModel: ObservableObject {
         return !text.isEmpty && text != insertedSignature
     }
 
+    // MARK: - Who gets an answer
+
+    /// An answer from this page passes the same stops as one from the field of the talk. Nil for a new message, which has rules of its own, and
+    /// in the talk, where the field has asked already.
+    private(set) lazy var stops = makeStops()
+    /// The names of several families come before the answer goes out.
+    @Published var openedNames: TalkFieldViewModel.OpenedNames?
+    private var isSendingAfterNames = false
+
+    /// Who gets the answer, and what is in its way.
+    var stopLine: TalkLine? {
+        guard let stops, conversation != nil, !stops.people.isEmpty else { return nil }
+        return TalkLine(of: stops)
+    }
+
+    /// Set if the answer goes to more than one family.
+    var reachText: String? { stopLine.flatMap { $0.kind == .several ? $0.text : nil } }
+
+    /// Only small children without a login get it.
+    private var isForNobody: Bool { stops?.unreached.isEmpty == false }
+
+    private func makeStops() -> TalkReceivers? {
+        guard isAnswer, !isInTalk else { return nil }
+        return TalkReceivers(
+            myID: sender?.userID ?? "",
+            reader: env.app,
+            interactor: familyInteractor,
+            isBusy: { [env] in env.root.isBusyForAnotherAccount },
+            scheduler: scheduler
+        )
+    }
+
+    private func bindStops() {
+        guard let stops else { return }
+        selectedRecipients
+            .sink { [stops] in stops.setReceivers($0) }
+            .store(in: &subscriptions)
+        stops.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &subscriptions)
+    }
+
+    /// Each press comes through here before anything goes out. What is not known yet is asked first.
+    private func passStops(then send: @escaping () -> Void) {
+        let hasOthers = recipients.contains { $0.ids.contains { $0 != sender?.userID } }
+        guard let stops, hasOthers else { return send() }
+        if stops.question == .failed { stops.askAgain() }
+        guard conversation == nil || stops.isAsking else { return pass(stops, then: send) }
+
+        startSending()
+        if conversation == nil {
+            guard let id = draftRecorder?.opened?.conversationID else { return didFailSendingMessage() }
+            loadConversation(id) { [weak self] in
+                guard let self, isSending, conversation == nil else { return }
+                didFailSendingMessage()
+            }
+            .store(in: &sending)
+        }
+        stops.objectWillChange
+            .prepend(())
+            // The values come after this signal.
+            .receive(on: DispatchQueue.main)
+            .first { [weak self] in self?.conversation != nil && !stops.isAsking }
+            .sink { [weak self] in
+                guard let self, isSending else { return }
+                pass(stops, then: send)
+            }
+            .store(in: &sending)
+    }
+
+    private func pass(_ stops: TalkReceivers, then send: () -> Void) {
+        let line = TalkLine(of: stops)
+        stops.didShow(line)
+        switch stops.check(line) {
+        case .goesOut:
+            send()
+        case .readNamesFirst:
+            state = .data
+            // A question can still be closing.
+            scheduler.schedule { [weak self] in self?.openedNames = .toSend }
+        case .stopped where stops.question == .failed:
+            didFailSendingMessage()
+        case .stopped:
+            state = .data
+            UIAccessibility.announce(TalkLine(of: stops).spokenText)
+        }
+    }
+
+    /// The button below the names.
+    /// - parameters:
+    ///   - line: The one with which the button was drawn.
+    func namesDidSend(_ line: TalkLine) {
+        if case .goesOut = stops?.check(line) { isSendingAfterNames = true }
+        openedNames = nil
+    }
+
+    /// While the list of names is still there, the page could not close after the send. So the message goes out when the list has gone.
+    func namesDidClose() {
+        guard isSendingAfterNames else { return }
+        isSendingAfterNames = false
+        sendOnce(from: viewController)
+    }
+
     // MARK: - In a talk
 
     var draftID: String? { draftRecorder?.id }
@@ -202,9 +306,10 @@ final class ComposeMessageViewModel: ObservableObject {
         didLeaveTalk?(false)
     }
 
-    /// While a question is open, somebody can leave the conversation. The line above the field does not have them any more.
-    private func isStillInTalk(_ parameters: MessageParameters) -> Bool {
-        !isInTalk || Set(parameters.recipientIDs).isSubset(of: recipients.flatMap(\.ids))
+    /// While a question is open, somebody can leave the conversation. The line above the field does not have them any more. On the page of a
+    /// letter, the app can have learned that nobody can read the answer.
+    private func canStillGoOut(_ parameters: MessageParameters) -> Bool {
+        isInTalk ? Set(parameters.recipientIDs).isSubset(of: recipients.flatMap(\.ids)) : !isForNobody
     }
 
     /// The person sees the new line, and the next press goes to those. The question is still closing, so the alert waits for it.
@@ -339,9 +444,6 @@ final class ComposeMessageViewModel: ObservableObject {
     /// The person has pressed the button to send, and the message did not go out.
     @Published private var isHeldForFiles = false
     private var allRecipients = CurrentValueSubject<[Recipient], Never>([])
-    private let isAnswerToAll: Bool
-    @Published private var reach: AnswerReach?
-    private var reachSubscription: AnyCancellable?
     private let groupInteractor: GroupReceiversInteractor
     /// For the search. They cost some requests, so they come only when the teacher searches.
     private let groups = CurrentValueSubject<[Recipient], Never>([])
@@ -403,8 +505,6 @@ final class ComposeMessageViewModel: ObservableObject {
         let kind = options.draft?.kind ?? MessageDraft.Kind(options.messageType)
         self.kind = kind
         self.isInTalk = options.isInTalk
-        // "Reply" to an own message goes to all of them too.
-        self.isAnswerToAll = kind == .replyAll || kind == .reply && options.draft == nil && options.familyAnswer == nil
         self.messageID = switch options.messageType {
         case .new: nil
         case .reply(_, let message), .replyAll(_, let message), .forward(_, let message): message?.id
@@ -428,6 +528,7 @@ final class ComposeMessageViewModel: ObservableObject {
         self.timeUntilSlow = timeUntilSlow
         setIncludedMessages(messageType: options.messageType)
         setOptionItems(options: options)
+        bindStops()
         if let draft = options.draft { restore(draft) }
 
         setupOutputBindings()
@@ -441,7 +542,7 @@ final class ComposeMessageViewModel: ObservableObject {
         bindRefusal()
         if options.draft == nil {
             if let familyAnswer = options.familyAnswer { addOwnGuardians(of: familyAnswer) }
-            if let conversation { findReach(in: conversation) }
+            if let conversation { stops?.update(conversation) }
         }
 
         if let id = options.draft?.id, let familySender = sendCenter.giveBack(id) {
@@ -508,31 +609,6 @@ final class ComposeMessageViewModel: ObservableObject {
                 selectedRecipients.value += guardians
             }
             .store(in: &subscriptions)
-    }
-
-    private func findReach(in conversation: Conversation) {
-        guard isAnswer, !isInTalk, env.app == .teacher else { return }
-        let reach = AnswerReach(of: conversation)
-        self.reach = reach
-        guard case .loading = reach.guardians, let course = reach.course else { return }
-        reachSubscription = familyInteractor
-            .guardianIDs(ofPupils: reach.pupilIDs, in: course)
-            .map { AnswerReach.Guardians.known($0) }
-            .replaceError(with: .notKnown)
-            .receive(on: scheduler)
-            .sink { [weak self] in self?.reach?.guardians = $0 }
-    }
-
-    /// The person answers in a conversation that can have more people than the last message shows.
-    var reachText: String? {
-        var receiverIDs = Set(recipients.flatMap(\.ids))
-        if let id = sender?.userID { receiverIDs.remove(id) }
-        return switch env.app {
-        case .teacher: reach?.textForTeacher(receiverIDs: receiverIDs)
-        // Canvas does not tell a pupil or a guardian who belongs together.
-        case .student, .parent: isAnswerToAll && receiverIDs.count > 2 ? AnswerReach.text(receiverIDs.count) : nil
-        case .horizon, nil: nil
-        }
     }
 
     /// An answer stays in its one conversation, and a group has more than one family.
@@ -1072,6 +1148,10 @@ final class ComposeMessageViewModel: ObservableObject {
             if let nobodyText { UIAccessibility.announce(nobodyText) }
             return
         }
+        passStops { [weak self] in self?.sendToKnownReceivers() }
+    }
+
+    private func sendToKnownReceivers() {
         // An older question can still be open while the receivers change. Without the guardians the message would go to the pupils alone.
         // After a question that has failed, "Retry" in the message about it comes here too, and asks once more.
         let mustAskAgain = families.state == .failed
@@ -1333,6 +1413,7 @@ final class ComposeMessageViewModel: ObservableObject {
         // The person goes on by themselves, and this send has a result of its own.
         isRefusalUntold = false
         openedList = nil
+        openedNames = nil
         sending = []
         isSendSlow = false
         slowTimer = Just(())
@@ -1457,7 +1538,7 @@ final class ComposeMessageViewModel: ObservableObject {
             return sendToFamilies(messageParameters(), isAnyway: true)
         }
         guard let waitingMessage else { return }
-        guard isStillInTalk(waitingMessage.parameters) else { return stopInTalk() }
+        guard canStillGoOut(waitingMessage.parameters) else { return stopInTalk() }
         startSending()
         countFilesOfAnswer()
         send(waitingMessage.parameters, isRest: waitingMessage.isRest)
@@ -1486,7 +1567,7 @@ final class ComposeMessageViewModel: ObservableObject {
             .userConfirmation()
             .sink { [weak self] in
                 guard let self else { return }
-                guard isStillInTalk(parameters) else { return stopInTalk() }
+                guard canStillGoOut(parameters) else { return stopInTalk() }
                 startSending()
                 if isToFamilies {
                     sendToFamilies(parameters)
@@ -1697,20 +1778,27 @@ final class ComposeMessageViewModel: ObservableObject {
         }
 
         guard let id = draft.conversationID else { return }
-        let didFind = { [weak self] (conversation: Conversation) in
-            self?.conversation = conversation
-            self?.includedMessages = conversation.messages.filter { draft.includedMessageIDs.contains($0.id) }
-            self?.findReach(in: conversation)
-        }
         // The person can press the button to send before the server answers.
         let saved: Conversation? = env.database.viewContext.first(where: #keyPath(Conversation.id), equals: id)
         if let saved { didFind(saved) }
+        loadConversation(id).store(in: &subscriptions)
+    }
+
+    private func loadConversation(_ id: String, didFail: @escaping () -> Void = {}) -> AnyCancellable {
         ReactiveStore(useCase: GetConversation(id: id), environment: env)
             .getEntities()
             .replaceError(with: [])
-            .compactMap { $0.first }
-            .sink { didFind($0) }
-            .store(in: &subscriptions)
+            .sink { [weak self] found in
+                if let conversation = found.first { self?.didFind(conversation) } else { didFail() }
+            }
+    }
+
+    /// The conversation of an opened draft.
+    private func didFind(_ conversation: Conversation) {
+        let includedIDs = draftRecorder?.opened?.includedMessageIDs ?? []
+        self.conversation = conversation
+        includedMessages = conversation.messages.filter { includedIDs.contains($0.id) }
+        stops?.update(conversation)
     }
 
     private func bindDraft() {
@@ -1778,7 +1866,7 @@ final class ComposeMessageViewModel: ObservableObject {
         ]
         // Also an open file, and a question that is still on its way out.
         let hasPageOnTop = viewController.value.presentedViewController != nil
-        return hasPageOnTop || questions.contains(true) || openedList != nil || families.openedFamily != nil
+        return hasPageOnTop || questions.contains(true) || openedList != nil || openedNames != nil || families.openedFamily != nil
     }
 
     /// Not while the page sends: the receivers of the press belong to the message that waits.
@@ -1970,6 +2058,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     /// As after "Save Draft": the person finds the message in the list of drafts, and it is not open any more.
     func willCloseForAnotherUser() {
+        isSendingAfterNames = false
         // After a logout there is no draft, and nobody waits for the answer.
         let isSaved = (try? saveDraft()) != nil
         if isSending, isSaved { leaveTheSendToTheWatcher() }
