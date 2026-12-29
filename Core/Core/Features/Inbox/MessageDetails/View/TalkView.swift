@@ -71,14 +71,17 @@ struct TalkView: View {
         }
         .notUpdatedLine(isShown: details.isNotUpdated)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                AUI.NavigationBarTitleView(title: model.title, subtitle: model.subtitle)
+            // Not before the names are there: iOS can keep the size of an empty title, and then nobody sees the name that comes later.
+            if model.hasTitle {
+                ToolbarItem(placement: .principal) {
+                    AUI.NavigationBarTitleView(title: model.title, subtitle: model.subtitle)
+                }
             }
             if !details.isReadOnly {
                 ToolbarItem(placement: .topBarTrailing) { menu }
             }
         }
-        .navigationTitle(Text(verbatim: model.title))
+        .navigationTitle(Text(verbatim: model.hasTitle ? model.title : ""))
         .navigationBarTitleDisplayMode(.inline)
         .background(Color.backgroundLightest)
         .snackBar(viewModel: details.snackBarViewModel)

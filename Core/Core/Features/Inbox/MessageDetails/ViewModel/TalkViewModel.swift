@@ -89,6 +89,9 @@ final class TalkViewModel: ObservableObject {
 
     private var names: TalkNames { TalkNames(receivers.everybody) }
 
+    /// False until the conversation is there.
+    var hasTitle: Bool { conversation != nil && !title.isEmpty }
+
     /// The names, or how many families if there are several and Canvas has said it.
     var title: String {
         let others = receivers.everybody
