@@ -1408,6 +1408,24 @@ final class ComposeMessageDraftTests: CoreTestCase {
         XCTAssertEqual(interactor.sendCount, 0)
     }
 
+    func test_openedNames_whenTheListDidNotOpen_shouldBeSetAnew() throws {
+        environment.app = .teacher
+        familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
+        _ = makeConversationOfTwoFamilies()
+        try openAnswer(to: ["2", "3", "4", "5"], in: .draft)
+        testee.didTapSend.accept(WeakViewController())
+        XCTAssertEqual(testee.openedNames, .toSend)
+        var values: [TalkFieldViewModel.OpenedNames?] = []
+        let subscription = testee.$openedNames.dropFirst().sink { values.append($0) }
+
+        // WHEN an alert was in its way
+        testee.didTapSend.accept(WeakViewController())
+
+        // THEN
+        XCTAssertEqual(values, [nil, .toSend])
+        subscription.cancel()
+    }
+
     func test_sendAnyway_afterTheNames_shouldGoOutOnce() throws {
         environment.app = .teacher
         familyInteractor.guardianIDs = ["2": ["4"], "3": ["5"]]
