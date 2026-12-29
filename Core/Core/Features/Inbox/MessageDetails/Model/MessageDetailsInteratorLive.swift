@@ -74,7 +74,8 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
             .subscribe(starred)
             .store(in: &subscriptions)
 
-        conversationStore.refresh()
+        // The saved messages stand there at once. But they count as new for two hours, and somebody can have written since.
+        conversationStore.refresh(force: true)
     }
 
     // MARK: - Inputs

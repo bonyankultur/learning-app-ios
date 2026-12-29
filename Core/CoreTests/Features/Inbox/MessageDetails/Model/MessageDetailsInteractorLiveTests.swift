@@ -66,6 +66,17 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.subject.value, "Subject")
     }
 
+    func test_init_whenTheConversationWasLoadedAMomentAgo_shouldStillAskForNewMessages() {
+        mockConversation(body: "some new text")
+
+        // WHEN the person opens it again
+        testee = MessageDetailsInteractorLive(env: environment, conversationID: conversationID)
+
+        // THEN
+        waitUntil(5) { testee.messages.value.first?.body == "some new text" }
+        XCTAssertEqual(testee.messages.value.map(\.body), ["some new text"])
+    }
+
     func testUpdateStarred() {
         let starred = expectation(description: "Expected state reached")
         starred.assertForOverFulfill = false
@@ -83,10 +94,10 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
         subscription.cancel()
     }
 
-    private func mockConversation() {
+    private func mockConversation(body: String = "Body") {
         let message = APIConversationMessage.make(
             id: "1",
-            body: "Body"
+            body: body
         )
         let conversation = APIConversation.make(id: "1", subject: "Subject", starred: true, messages: [message])
         let getConversationRequest = GetConversationRequest(id: conversationID, include: [.participant_avatars])
