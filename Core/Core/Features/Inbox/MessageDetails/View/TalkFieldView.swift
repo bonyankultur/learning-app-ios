@@ -31,6 +31,9 @@ struct TalkFieldView: View {
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isWaitingLong = false
+    @ScaledMetric private var uiScale: CGFloat = 1
+    /// The three signs beside the field grow together, and not so much that the field gets too narrow.
+    private var signScale: CGFloat { min(uiScale.iconScale, 1.5) }
 
     var body: some View {
         // The button below gives back this same line. So a press sends only to those who stood here when it was drawn.
@@ -185,8 +188,11 @@ struct TalkFieldView: View {
     private func iconButton(_ icon: Image, label: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             icon
+                .resizable()
+                .scaledToFit()
                 .foregroundStyle(Color(Brand.shared.linkColor))
-                .frame(width: 44, height: 44)
+                .frame(width: 24 * signScale, height: 24 * signScale)
+                .frame(width: 44 * signScale, height: 44 * signScale)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -202,14 +208,17 @@ struct TalkFieldView: View {
                     ProgressView()
                 } else {
                     Image(systemName: "arrow.up")
-                        .font(.semibold16)
+                        .resizable()
+                        .scaledToFit()
+                        .fontWeight(.semibold)
                         .foregroundStyle(Color(Brand.shared.buttonPrimaryText))
-                        .frame(width: 36, height: 36)
+                        .frame(width: 16 * signScale, height: 16 * signScale)
+                        .frame(width: 36 * signScale, height: 36 * signScale)
                         .background(Circle().fill(Color(Brand.shared.buttonPrimaryBackground)))
                         .opacity(isActive ? 1 : 0.4)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 44 * signScale, height: 44 * signScale)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
