@@ -16,7 +16,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
-import Core
+@testable import Core
+import TestsFoundation
 import XCTest
 
 class GetInboxMessageListTests: CoreTestCase {
@@ -58,5 +59,19 @@ class GetInboxMessageListTests: CoreTestCase {
         guard let ttl = databaseClient.registeredObjects.first as? TTL else { return XCTFail() }
         XCTAssertEqual(ttl.key, "imbox/archived?contextCode=all")
         XCTAssertEqual(ttl.lastRefresh, .distantFuture)
+    }
+
+    func test_cacheKey_shouldNotBeTheOneOfTheOlderOrder() {
+        let testee = GetInboxMessageList(currentUserId: "1")
+        let old: TTL = databaseClient.insert()
+        old.key = "inbox/inbox?contextCode=all"
+        old.lastRefresh = Clock.now
+
+        // WHEN the app has got an update
+        XCTAssertEqual(testee.hasExpired(in: databaseClient), true)
+
+        // WHEN the list has loaded since
+        testee.updateTTL(in: databaseClient)
+        XCTAssertEqual(testee.hasExpired(in: databaseClient), false)
     }
 }
