@@ -81,11 +81,14 @@ final class ReadConversationTests: CoreTestCase {
             sentStates = []
             ConversationNews.shared.forget(currentSession)
             let put = mockServer()
+            // Its first load takes away the rows that the server does not have
+            let list = makeList()
+            drainMainQueue()
             let row = makeRow()
             if isTapSlower { put.suspend() }
 
             // WHEN the list and the talk ask in the same moment
-            makeList().updateState(message: row, state: .read).sink {}.store(in: &subscriptions)
+            list.updateState(message: row, state: .read).sink {}.store(in: &subscriptions)
             open()
             drainMainQueue()
             if isTapSlower { put.resume() }
@@ -110,12 +113,14 @@ final class ReadConversationTests: CoreTestCase {
 
     func test_open_withoutANetwork_shouldTellItWithTheFirstAnswer() {
         Conversation.make(from: .make(id: Self.conversationID, workflow_state: .unread, messages: [.make()]))
+        let list = makeList()
+        drainMainQueue()
         let row = makeRow()
 
         // WHEN the person taps the row and reads the saved messages
         hasNetwork = false
         mockServer()
-        makeList().updateState(message: row, state: .read).sink {}.store(in: &subscriptions)
+        list.updateState(message: row, state: .read).sink {}.store(in: &subscriptions)
         open()
         drainMainQueue()
         // THEN the server has not heard it
