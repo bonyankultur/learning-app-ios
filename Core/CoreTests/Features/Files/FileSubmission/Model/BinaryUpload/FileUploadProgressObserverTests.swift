@@ -81,6 +81,27 @@ class FileUploadProgressObserverTests: CoreTestCase {
         XCTAssertEqual(uploadItem.uploadError, nil)
     }
 
+    /// An account can open between the two parts, and then another observer gets the second one.
+    func test_didReceive_shouldSaveTheNumberAtOnce() throws {
+        let uploadItem: FileUploadItem = databaseClient.insert()
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let answer = try encoder.encode(APIFile.make(id: "42"))
+
+        // WHEN
+        FileUploadProgressObserver(context: databaseClient, fileUploadItemID: uploadItem.objectID)
+            .urlSession(api.urlSession, dataTask: mockTask, didReceive: answer)
+        // THEN
+        XCTAssertEqual(uploadItem.apiID, "42")
+
+        // WHEN
+        FileUploadProgressObserver(context: databaseClient, fileUploadItemID: uploadItem.objectID)
+            .urlSession(api.urlSession, task: mockTask, didCompleteWithError: nil)
+        // THEN
+        XCTAssertEqual(uploadItem.apiID, "42")
+        XCTAssertEqual(uploadItem.uploadError, nil)
+    }
+
     // MARK: - Failures
 
     func testWritesErrorToUploadItem() {

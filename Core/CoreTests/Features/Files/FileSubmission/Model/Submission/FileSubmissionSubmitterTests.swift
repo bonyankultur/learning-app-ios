@@ -16,7 +16,9 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 @testable import Core
+import TestsFoundation
 import XCTest
 
 class FileSubmissionSubmitterTests: CoreTestCase {
@@ -63,6 +65,26 @@ class FileSubmissionSubmitterTests: CoreTestCase {
         XCTAssertNil(submission.submissionError)
         XCTAssertTrue(submission.isSubmitted)
         subscription.cancel()
+    }
+
+    func test_submitFiles_shouldSayItOnlyToThePersonOnTheScreen() {
+        for (account, expected) in [(LoginSession.make(userID: "some other id"), [Bool]()), (currentSession!, [true])] {
+            let submission: FileSubmission = databaseClient.insert()
+            submission.courseID = "1"
+            submission.assignmentID = "2"
+            let body = CreateSubmissionRequest.Body.Submission(text_comment: nil, group_comment: nil, submission_type: .online_upload, file_ids: [])
+            api.mock(CreateSubmissionRequest(context: .course("1"), assignmentID: "2", body: .init(submission: body)), value: .make())
+            var said: [Bool] = []
+            let testee = FileSubmissionSubmitter(api: API(account), context: databaseClient) { isSuccessful in
+                said.append(isSuccessful)
+                return Just(()).eraseToAnyPublisher()
+            }
+
+            XCTAssertFinish(testee.submitFiles(fileSubmissionID: submission.objectID))
+
+            XCTAssertEqual(submission.isSubmitted, true)
+            XCTAssertEqual(said, expected)
+        }
     }
 
     func testFailedSubmissionStateWrittenToSubmissionEntity() {

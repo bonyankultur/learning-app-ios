@@ -39,6 +39,10 @@ final class SharedHandInAccounts {
     /// The answers do not come on the main thread. Nothing is opened inside the lock, because that can take seconds.
     private let lock = NSLock()
     private var entries: [Entry] = []
+    /// Databases that nobody has here, or that did not open a moment ago, and the time until when the app does not look for them again. An upload can
+    /// tell its progress many times in a second.
+    private var pauses: [String: TimeInterval] = [:]
+    private static let pauseAfterFault: TimeInterval = 10
 
     init(
         databaseURL: @escaping (LoginSession) -> URL = { URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: $0) },
@@ -69,17 +73,25 @@ final class SharedHandInAccounts {
     /// - returns: Nil if the account has left the phone, or if its database does not open.
     func assembly(forTask taskID: String?) -> FileSubmissionAssembly? {
         guard let databaseID = taskID.flatMap(URL.init(string:))?.host()?.lowercased(), !databaseID.isEmpty else { return nil }
-        // A child's view can go without a word when its parent logs out.
-        let sessions = LoginSession.sessions
-        if let known = lock.withLock({ entries.first { $0.databaseID == databaseID } }) {
-            return sessions.contains(known.account) ? known.assembly : nil
+        let now = ProcessInfo.processInfo.systemUptime
+        let (known, isPaused) = lock.withLock {
+            (entries.first { $0.databaseID == databaseID }?.assembly, pauses[databaseID].map { $0 > now } == true)
         }
-        return sessions.first { savedDatabaseID(of: $0) == databaseID }.flatMap(open)
+        if known != nil || isPaused { return known }
+
+        let account = LoginSession.sessions.first { savedDatabaseID(of: $0) == databaseID }
+        let assembly = account.flatMap(open)
+        if assembly == nil {
+            lock.withLock { pauses[databaseID] = account == nil ? .infinity : now + Self.pauseAfterFault }
+        }
+        return assembly
     }
 
-    /// Call it after the login is gone from the list. Then an answer that comes at the same time cannot open the account again.
+    /// Call it after the login is gone from the list. Then an answer that comes at the same time cannot open the account again. A child's view goes
+    /// without a word when its parent logs out, and it has the key of the parent.
     func forget(_ account: LoginSession) {
-        lock.withLock { entries.removeAll { $0.account == account } }
+        let sessions = LoginSession.sessions
+        lock.withLock { entries.removeAll { $0.account == account || !sessions.contains($0.account) } }
     }
 
     // MARK: - Private helpers
@@ -99,6 +111,7 @@ final class SharedHandInAccounts {
 
     private func save(_ assembly: FileSubmissionAssembly, of account: LoginSession, database: NSPersistentContainer) {
         entries.removeAll { $0.account == account }
+        pauses = [:]
         guard let databaseID = database.persistentStoreCoordinator.persistentStores.first?.identifier else { return }
         entries.append(Entry(account: account, databaseID: databaseID.lowercased(), assembly: assembly))
     }

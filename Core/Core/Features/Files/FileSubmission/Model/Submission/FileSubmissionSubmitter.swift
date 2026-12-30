@@ -28,8 +28,16 @@ public class FileSubmissionSubmitter {
     private let context: NSManagedObjectContext
     private var subscriptions = Set<AnyCancellable>()
     private let submissionRetrialState = SubmissionRetrialState()
+    private let announce: (_ isSuccessful: Bool) -> AnyPublisher<Void, Never>
 
-    public init(api: API, context: NSManagedObjectContext) {
+    /// - parameters:
+    ///   - announce: VoiceOver says how it has ended.
+    public init(
+        api: API,
+        context: NSManagedObjectContext,
+        announce: @escaping (_ isSuccessful: Bool) -> AnyPublisher<Void, Never> = { UIAccessibility.announceSubmission(isSuccessful: $0) }
+    ) {
+        self.announce = announce
         self.api = api
         self.context = context
     }
@@ -80,8 +88,9 @@ public class FileSubmissionSubmitter {
                     let isSuccessful = response != nil && error == nil
                     self.logAnalyticsEvent(isSuccessful: isSuccessful, error: error)
 
-                    UIAccessibility
-                        .announceSubmission(isSuccessful: isSuccessful)
+                    // Another person can have the phone now, and it is not their work.
+                    let isOnScreen = api.loginSession == AppEnvironment.shared.sessionOnScreen
+                    (isOnScreen ? announce(isSuccessful) : Just(()).eraseToAnyPublisher())
                         .sink { [weak self] in
                             self?.handleResponse(
                                 response,

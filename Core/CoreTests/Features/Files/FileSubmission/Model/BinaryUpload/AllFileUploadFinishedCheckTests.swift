@@ -18,6 +18,7 @@
 
 import Core
 import CoreData
+import TestsFoundation
 import XCTest
 
 class AllFileUploadFinishedCheckTests: CoreTestCase {
@@ -46,6 +47,35 @@ class AllFileUploadFinishedCheckTests: CoreTestCase {
         waitForExpectations(timeout: 1)
 
         subscription.cancel()
+    }
+
+    /// Both numbers can be there before the end of the first upload. Then each end looks like the last one.
+    func test_isAllUploadFinished_whenTheSameFilesHaveGoneOut_shouldNotSendThemTwice() {
+        let submission: FileSubmission = databaseClient.insert()
+        let items: [FileUploadItem] = ["id1", "id2"].map { id in
+            let item: FileUploadItem = databaseClient.insert()
+            item.apiID = id
+            item.fileSubmission = submission
+            return item
+        }
+        let sentHandIns = SentHandIns()
+        let check = { [unowned self] in
+            AllFileUploadFinishedCheck(context: databaseClient, fileSubmissionID: submission.objectID, sentHandIns: sentHandIns).isAllUploadFinished()
+        }
+
+        XCTAssertFinish(check())
+        XCTAssertFailure(check())
+
+        // WHEN the person tries again, the files get new numbers
+        items.forEach { $0.apiID? += " new" }
+        // THEN
+        XCTAssertFinish(check())
+
+        // WHEN the server has the work
+        items.forEach { $0.apiID? += " new" }
+        submission.isSubmitted = true
+        // THEN
+        XCTAssertFailure(check())
     }
 
     func testNotReadyErrorWhenOneFileHasNoAPIIDAndOtherHas() {

@@ -71,6 +71,11 @@ extension NSPersistentContainer {
             return  url
         }()
 
+        // The answer for an upload can open the account on another thread in the same moment. Then both would bring back the same hand-ins.
+        let lock = session == nil ? nil : openingLock(for: dbUrl)
+        lock?.lock()
+        defer { lock?.unlock() }
+
         let aside = session == nil ? nil : AsideAccountDatabase(database: dbUrl)
         let end = ProcessInfo.processInfo.systemUptime + longestWait
         // As long as a part of the database is in another place, a new one would take the rest of it.
@@ -217,6 +222,16 @@ extension NSPersistentContainer {
         }
     }
 
+    /// One for each account, so that nobody waits for the database of somebody else.
+    private static func openingLock(for url: URL) -> NSLock {
+        openingLocksLock.withLock {
+            if let lock = openingLocks[url.path] { return lock }
+            let lock = NSLock()
+            openingLocks[url.path] = lock
+            return lock
+        }
+    }
+
     /// For all tries together. The app shows nothing in this time, and iOS ends one that needs too long for its start.
     static let longestWait: TimeInterval = 3
 
@@ -295,6 +310,8 @@ extension NSPersistentContainer {
 }
 
 private var unlockSubscription: AnyCancellable?
+private let openingLocksLock = NSLock()
+private var openingLocks: [String: NSLock] = [:]
 private var writeContextKey: UInt8 = 0
 private var onlyInMemoryKey: UInt8 = 0
 private var backgroundReadContextKey: UInt8 = 0

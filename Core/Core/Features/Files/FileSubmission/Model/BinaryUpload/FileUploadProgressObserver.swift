@@ -60,6 +60,8 @@ extension FileUploadProgressObserver: URLSessionTaskDelegate {
         }
 
         context.performAndWait {
+            // The account can have opened after the number came. Then it was saved through another database.
+            if receivedFileID == nil { context.forceRefreshAllObjects() }
             guard let item = try? context.existingObject(with: fileUploadItemID) as? FileUploadItem else {
                 completionSubject.send(completion: .failure(.coreData(.uploadItemNotFound)))
                 return
@@ -67,7 +69,7 @@ extension FileUploadProgressObserver: URLSessionTaskDelegate {
 
             if let receivedFileID = receivedFileID {
                 item.apiID = receivedFileID
-            } else {
+            } else if item.apiID == nil {
                 item.uploadError = error?.textForPerson ?? String(localized: "Upload failed due to unknown reason.", bundle: .core)
             }
 
@@ -84,6 +86,12 @@ extension FileUploadProgressObserver: URLSessionDataDelegate {
         answer.append(data)
         guard let response = try? decoder.decode(APIFile.self, from: answer) else { return }
         receivedFileID = response.id.value
+        // The end of the upload is told apart from the answer. The number must not be lost in between.
+        context.performAndWait {
+            guard let item = try? context.existingObject(with: fileUploadItemID) as? FileUploadItem else { return }
+            item.apiID = response.id.value
+            try? context.saveAndNotify()
+        }
     }
 }
 

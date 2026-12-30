@@ -20,14 +20,16 @@ import Combine
 import CoreData
 
 /**
- This task completes successfully if all files in the given `FileSubmission` have a valid `apiID`.
+ This task completes successfully if all files in the given `FileSubmission` have a valid `apiID`, and one time only for the same files.
  */
 public class AllFileUploadFinishedCheck {
     private let context: NSManagedObjectContext
     private let fileSubmissionID: NSManagedObjectID
+    private let sentHandIns: SentHandIns
 
-    public init(context: NSManagedObjectContext, fileSubmissionID: NSManagedObjectID) {
+    public init(context: NSManagedObjectContext, fileSubmissionID: NSManagedObjectID, sentHandIns: SentHandIns = .init()) {
         self.context = context
+        self.sentHandIns = sentHandIns
         self.fileSubmissionID = fileSubmissionID
     }
 
@@ -37,6 +39,8 @@ public class AllFileUploadFinishedCheck {
 
     private func checkFileUploadState(promise: @escaping Future<Void, FileSubmissionErrors.UploadFinishedCheck>.Promise) {
         context.performAndWait {
+            // Another file can have been saved through another database.
+            context.forceRefreshAllObjects()
             guard let submission = try? context.existingObject(with: fileSubmissionID) as? FileSubmission else {
                 promise(.failure(.coreData(.submissionNotFound)))
                 return
@@ -49,6 +53,8 @@ public class AllFileUploadFinishedCheck {
             if isAllFileUploadFinished {
                 if isOneUploadFailed {
                     result = .failure(.uploadFailed)
+                } else if submission.isSubmitted || !sentHandIns.claim(submission) {
+                    result = .failure(.notFinished)
                 } else {
                     result = .success(())
                 }

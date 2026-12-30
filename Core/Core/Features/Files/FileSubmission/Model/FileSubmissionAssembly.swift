@@ -77,7 +77,7 @@ public class FileSubmissionAssembly {
                 .uploadCompleted
                 .handleEvents(receiveOutput: { work = backgroundSessionCompletion.begin() })
                 .mapError { $0 as Error }
-                .flatMap { AllFileUploadFinishedCheck(context: backgroundContext, fileSubmissionID: fileSubmissionID).isAllUploadFinished().mapError { $0 as Error } }
+                .flatMap { AllFileUploadFinishedCheck(context: backgroundContext, fileSubmissionID: fileSubmissionID, sentHandIns: .shared).isAllUploadFinished().mapError { $0 as Error } }
                 .flatMap { backgroundActivity.start(abortHandler: abortHandler) }
                 .flatMap { fileSubmissionSubmitter.submitFiles(fileSubmissionID: fileSubmissionID).mapError { $0 as Error } }
                 .flatMap { apiSubmission in notificationsSender.sendSuccessNofitications(fileSubmissionID: fileSubmissionID, apiSubmission: apiSubmission) }

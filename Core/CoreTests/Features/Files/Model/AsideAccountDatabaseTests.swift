@@ -305,6 +305,24 @@ final class AsideAccountDatabaseTests: CoreTestCase {
         XCTAssertEqual(lostFileCount, 1)
     }
 
+    /// The answer for an upload can open the account on another thread.
+    func test_create_onTwoThreads_shouldBringBackEachHandInOnce() throws {
+        for round in 1...5 {
+            try? FileManager.default.removeItem(at: place)
+            try makeDatabase { makeHandIn("waiting", in: $0, itemIDs: [nil]) }
+            XCTAssertEqual(testee.setAside(), true)
+
+            DispatchQueue.concurrentPerform(iterations: 2) { _ in
+                _ = NSPersistentContainer.create(appGroup: nil, session: session)
+            }
+
+            let context = NSPersistentContainer.create(appGroup: nil, session: session).newBackgroundContext()
+            let count = context.performAndWait { (context.fetch() as [FileSubmission]).count }
+            XCTAssertEqual(count, 1, "round \(round)")
+            XCTAssertEqual(testee.urls, [])
+        }
+    }
+
     // MARK: - End
 
     func test_logout_shouldDeleteItWithTheDatabaseInUse() throws {
