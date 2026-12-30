@@ -45,4 +45,33 @@ final class NotUpdatedLineTests: CoreTestCase {
         XCTAssertEqual(lines().count, 0)
         XCTAssertEqual(list.contentInset.bottom, 7)
     }
+
+    func test_showCannotSaveLine_shouldShowTheWholeText() throws {
+        let page = UIViewController()
+        let list = UIScrollView()
+        window.rootViewController = page
+
+        // WHEN the database is there
+        page.showCannotSaveLine(false, under: list)
+        // THEN
+        XCTAssertEqual(page.view.subviews.contains { $0 is NotUpdatedLine }, false)
+
+        // WHEN the app works from memory
+        page.showCannotSaveLine(true, under: list)
+        page.view.layoutIfNeeded()
+        // THEN
+        let line = try XCTUnwrap(page.view.subviews.lazy.compactMap { $0 as? NotUpdatedLine }.first)
+        let label = try XCTUnwrap(line.subviews.lazy.compactMap { $0 as? UILabel }.first)
+        XCTAssertEqual(label.text, "The app can’t save everything right now. The storage may be full. Close the app and open it again.")
+        XCTAssertEqual(label.numberOfLines, 0)
+        XCTAssertEqual(list.contentInset.bottom, line.bounds.height)
+    }
+
+    /// The first page has room for one of them only.
+    func test_firstPageLine_shouldPreferTheOneOfTheMemory() {
+        XCTAssertEqual(FirstPageLine(isNotUpdated: true, isOnlyInMemory: true), .cannotSave)
+        XCTAssertEqual(FirstPageLine(isNotUpdated: false, isOnlyInMemory: true), .cannotSave)
+        XCTAssertEqual(FirstPageLine(isNotUpdated: true, isOnlyInMemory: false), .notUpdated)
+        XCTAssertEqual(FirstPageLine(isNotUpdated: false, isOnlyInMemory: false), nil)
+    }
 }

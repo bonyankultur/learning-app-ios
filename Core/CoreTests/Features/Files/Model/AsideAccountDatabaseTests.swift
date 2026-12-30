@@ -153,6 +153,37 @@ final class AsideAccountDatabaseTests: CoreTestCase {
         XCTAssertEqual(text(at: place.appendingPathComponent("Database.sqlite-wal")), "new")
     }
 
+    /// The rest of the database would get into a new one.
+    func test_create_whenAMoveCannotEnd_shouldWorkFromMemory() throws {
+        let moving = place.appendingPathComponent("Database.moving-42", isDirectory: true)
+        try write("old", to: moving.appendingPathComponent("Database.sqlite"))
+        try write("in the way", to: place.appendingPathComponent("Database.aside-42/some file"))
+
+        for isExtension in [false, true] {
+            let container = NSPersistentContainer.create(appGroup: nil, session: session, unsentWork: .shared, isExtension: isExtension)
+            XCTAssertEqual(container.isOnlyInMemory, true, "extension: \(isExtension)")
+            XCTAssertEqual(testee.isMoving, true)
+            XCTAssertEqual(FileManager.default.fileExists(atPath: database.path), false)
+        }
+
+        // WHEN nothing is in the way any more
+        try FileManager.default.removeItem(at: place.appendingPathComponent("Database.aside-42"))
+        try open()
+        // THEN
+        XCTAssertEqual(testee.isMoving, false)
+        XCTAssertEqual(textsAside(), ["old"])
+    }
+
+    func test_create_inTheWidgetOrTheShareSheetDuringAMove_shouldWorkFromMemory() throws {
+        try write("old", to: place.appendingPathComponent("Database.moving-42/Database.sqlite-wal"))
+        try write("old", to: database)
+
+        let container = NSPersistentContainer.create(appGroup: nil, session: session, unsentWork: .shared, isExtension: true)
+
+        XCTAssertEqual(container.isOnlyInMemory, true)
+        XCTAssertEqual(try names(with: "Database"), ["Database.moving-42", "Database.sqlite"])
+    }
+
     // MARK: - Take back
 
     func test_takeBackHandIns_whenTheDatabaseOpensLater_shouldBringBackWhatWaits() throws {
@@ -226,6 +257,18 @@ final class AsideAccountDatabaseTests: CoreTestCase {
         // THEN
         XCTAssertEqual(lostFileCount, 2)
         XCTAssertEqual(foundHandIns, [])
+    }
+
+    func test_urlsThatCanOpen_shouldLeaveOutWhatTheOwnAccountHasTried() throws {
+        try setBrokenAside()
+        XCTAssertEqual(testee.urlsThatCanOpen, testee.urls)
+        XCTAssertEqual(testee.hasBrokenOnes, false)
+
+        takeBack(hasFiles: nil)
+
+        XCTAssertEqual(testee.urls.count, 1)
+        XCTAssertEqual(testee.urlsThatCanOpen, [])
+        XCTAssertEqual(testee.hasBrokenOnes, true)
     }
 
     func test_takeBackHandIns_shouldAskForTheFilesOfTheTimeOfEachDatabase() throws {

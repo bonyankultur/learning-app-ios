@@ -29,6 +29,8 @@ struct AsideAccountDatabase {
     private static let prefix = "Database.aside-"
     private static let movingPrefix = "Database.moving-"
     private static let tryingMarks = ["trying", "trying again"]
+    /// The start of the own account has tried it, also with an update of its model. For other accounts it counts as gone then.
+    private static let brokenMark = "does not open"
     /// The person has heard of it, or there is nothing to tell.
     private static let settledMark = "settled"
     private static let longestTime: TimeInterval = 30 * 24 * 60 * 60
@@ -45,6 +47,11 @@ struct AsideAccountDatabase {
 
     /// The oldest one first.
     var urls: [URL] { folders(Self.prefix).map(databaseURL) }
+    /// Those that can still open. Nobody has tried them yet, or something stood in the way that goes away again.
+    var urlsThatCanOpen: [URL] { folders(Self.prefix).filter { !isBroken($0) }.map(databaseURL) }
+    var hasBrokenOnes: Bool { folders(Self.prefix).contains(where: isBroken) }
+    /// The parts of the database are in two places. Nobody can say what is in it, and nothing may take its place.
+    var isMoving: Bool { !folders(Self.movingPrefix).isEmpty }
     /// When the last one was set aside.
     var newestDate: Date? { folders(Self.prefix).last.map(date) }
 
@@ -103,7 +110,7 @@ struct AsideAccountDatabase {
         didLoseFile: () -> Void
     ) {
         for folder in folders(Self.prefix) {
-            guard let handIns = tryToRead(folder), let known = namesOfFiles(in: context) else { continue }
+            guard case .handIns(let handIns) = tryToRead(folder), let known = namesOfFiles(in: context) else { continue }
             // The app can have ended after the last time, before the old database was gone.
             let missing = handIns.filter { handIn in !handIn.items.contains { known.contains(LostSharedCopies.name(of: $0.url)) } }
             guard insert(missing, to: context) else { continue }
@@ -117,7 +124,10 @@ struct AsideAccountDatabase {
             // A file from before this time belongs to an older database, and the person has heard of that one.
             let end = date(of: folder)
             defer { beginning = end }
-            guard !isSettled(folder), let known = namesOfFiles(in: context), let hasFiles = hasFilesOfNobody(beginning, end, known) else { continue }
+            // One that perhaps opens at the next start has lost nothing yet.
+            guard isBroken(folder), !isSettled(folder),
+                  let known = namesOfFiles(in: context), let hasFiles = hasFilesOfNobody(beginning, end, known)
+            else { continue }
             guard (try? Data().write(to: settledMark(in: folder))) != nil else { continue }
             if hasFiles { isToBeTold = true }
         }
@@ -131,17 +141,29 @@ struct AsideAccountDatabase {
             .forEach { try? FileManager.default.removeItem(at: $0) }
     }
 
+    private func isBroken(_ folder: URL) -> Bool { exists(brokenMark(in: folder)) }
+
+    private func brokenMark(in folder: URL) -> URL { folder.appendingPathComponent(Self.brokenMark, isDirectory: false) }
+
     private func isSettled(_ folder: URL) -> Bool { exists(settledMark(in: folder)) }
 
     private func settledMark(in folder: URL) -> URL { folder.appendingPathComponent(Self.settledMark, isDirectory: false) }
 
     /// A broken database can also end the app, and then the mark stays. After two such tries the app leaves it alone.
-    private func tryToRead(_ folder: URL) -> [HandIn]? {
+    private func tryToRead(_ folder: URL) -> Content {
         let marks = Self.tryingMarks.map { folder.appendingPathComponent($0, isDirectory: false) }
-        guard let mark = marks.first(where: { !exists($0) }), (try? Data().write(to: mark)) != nil else { return nil }
-        let handIns = waitingHandIns(inDatabaseAt: databaseURL(in: folder))
-        marks.forEach { try? FileManager.default.removeItem(at: $0) }
-        return handIns
+        var content = Content.broken
+        if let mark = marks.first(where: { !exists($0) }) {
+            guard (try? Data().write(to: mark)) != nil else { return .unknown }
+            content = read(databaseURL(in: folder))
+            marks.forEach { try? FileManager.default.removeItem(at: $0) }
+        }
+        switch content {
+        case .handIns: try? FileManager.default.removeItem(at: brokenMark(in: folder))
+        case .broken: try? Data().write(to: brokenMark(in: folder))
+        case .unknown: break
+        }
+        return content
     }
 
     /// Also of those that have arrived.
@@ -167,29 +189,40 @@ struct AsideAccountDatabase {
         let items: [Item]
     }
 
-    /// - returns: Nil if the database does not open or gives no answer.
-    private func waitingHandIns(inDatabaseAt url: URL) -> [HandIn]? {
+    private enum Content {
+        /// Those that wait.
+        case handIns([HandIn])
+        case broken
+        /// It can open later.
+        case unknown
+    }
+
+    private func read(_ url: URL) -> Content {
         // A missing file would become a new and empty database.
-        guard exists(url) else { return [] }
+        guard exists(url) else { return .handIns([]) }
         let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
         container.persistentStoreDescriptions = [NSPersistentStoreDescription(url: url)]
-        var isOpen = false
-        container.loadPersistentStores { _, error in isOpen = error == nil }
-        guard isOpen else { return nil }
+        var fault: Error?
+        container.loadPersistentStores { fault = $1 }
+        if let fault {
+            let canOpenLater = NSPersistentContainer.isBusy(fault) || NSPersistentContainer.isPhoneFull(fault) || NSPersistentContainer.isLocked(url)
+            return canOpenLater ? .unknown : .broken
+        }
         defer {
             let coordinator = container.persistentStoreCoordinator
             coordinator.persistentStores.forEach { try? coordinator.remove($0) }
         }
 
         let context = container.newBackgroundContext()
-        return context.performAndWait { () -> [HandIn]? in
+        return context.performAndWait { () -> Content in
             let request = NSFetchRequest<FileSubmission>(entityName: String(describing: FileSubmission.self))
             request.predicate = NSPredicate(
                 format: "%K == NO AND %K == NO",
                 #keyPath(FileSubmission.isSubmitted),
                 #keyPath(FileSubmission.isHiddenOnDashboard)
             )
-            return try? context.fetch(request).map { handIn in
+            guard let handIns = try? context.fetch(request) else { return .broken }
+            return .handIns(handIns.map { handIn in
                 HandIn(
                     courseID: handIn.courseID,
                     assignmentID: handIn.assignmentID,
@@ -198,7 +231,7 @@ struct AsideAccountDatabase {
                     isGroupComment: handIn.isGroupComment,
                     items: handIn.files.map { .init(url: $0.localFileURL, size: $0.fileSize, apiID: $0.apiID) }
                 )
-            }
+            })
         }
     }
 

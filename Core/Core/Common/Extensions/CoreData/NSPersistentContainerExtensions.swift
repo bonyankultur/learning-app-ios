@@ -19,6 +19,7 @@
 import Combine
 import CoreData
 import Foundation
+import SQLite3
 import UIKit
 
 extension NSManagedObjectModel {
@@ -70,8 +71,14 @@ extension NSPersistentContainer {
             return  url
         }()
 
-        let aside = session == nil || isExtension ? nil : AsideAccountDatabase(database: dbUrl)
-        aside?.finishMove()
+        let aside = session == nil ? nil : AsideAccountDatabase(database: dbUrl)
+        let end = ProcessInfo.processInfo.systemUptime + longestWait
+        // As long as a part of the database is in another place, a new one would take the rest of it.
+        let isWhole = isExtension ? aside?.isMoving != true : aside?.finishMove() != false
+        guard isWhole, waitUntilFree(dbUrl, until: end) else {
+            createInMemoryStore(in: container)
+            return container
+        }
 
         container.persistentStoreDescriptions = [
             NSPersistentStoreDescription(url: dbUrl)
@@ -80,7 +87,7 @@ extension NSPersistentContainer {
         container.loadPersistentStores { _, error in
             guard error == nil else {
                 if isLocked(dbUrl) { return createInMemoryStoreUntilUnlock(in: container, instead: dbUrl) }
-                return openAgainOrSetAside(dbUrl, in: container) {
+                return openAgainOrSetAside(dbUrl, in: container, until: end) {
                     if isExtension { return false }
                     return aside?.setAside() ?? unsentWork.setAsideDatabase(at: dbUrl)
                 }
@@ -97,7 +104,7 @@ extension NSPersistentContainer {
             unsentWork.removeLostFiles(in: context)
             unsentWork.markInterruptedWork(in: context)
         }
-        if let session, let aside, !aside.urls.isEmpty, container.persistentStoreCoordinator.persistentStore(for: dbUrl) != nil {
+        if let session, let aside, !isExtension, !aside.urls.isEmpty, container.persistentStoreCoordinator.persistentStore(for: dbUrl) != nil {
             aside.takeBackHandIns(
                 to: container.newBackgroundContext(),
                 hasFilesOfNobody: { beginning, end, known in
@@ -190,13 +197,15 @@ extension NSPersistentContainer {
 
     /// Work that waits to be sent is in each database, so none is destroyed at a start.
     /// - parameters:
-    ///   - tries: Another part of the app can have the database for itself, for example to take it over after an update.
+    ///   - end: See `longestWait`.
     ///   - setAside: Gives the file another name. Then a new database can take its place.
-    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer, tries: Int = 5, setAside: @escaping () -> Bool) {
-        if FileManager.default.fileExists(atPath: url.path) { Thread.sleep(forTimeInterval: 0.5) }
+    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer, until end: TimeInterval, setAside: @escaping () -> Bool) {
+        let timeLeft = end - ProcessInfo.processInfo.systemUptime
+        if timeLeft > 0, FileManager.default.fileExists(atPath: url.path) { Thread.sleep(forTimeInterval: min(0.5, timeLeft)) }
+        guard waitUntilFree(url, until: end) else { return createInMemoryStore(in: container) }
         container.loadPersistentStores { _, error in
             guard let error else { return container.setUp() }
-            if isBusy(error), tries > 1 { return openAgainOrSetAside(url, in: container, tries: tries - 1, setAside: setAside) }
+            if isBusy(error), ProcessInfo.processInfo.systemUptime < end { return openAgainOrSetAside(url, in: container, until: end, setAside: setAside) }
             // The database is not broken then, and a new one would not fit either. The next start tries again.
             if isPhoneFull(error) || isBusy(error) { return createInMemoryStore(in: container) }
             guard setAside() else { return createInMemoryStore(in: container) }
@@ -206,6 +215,22 @@ extension NSPersistentContainer {
                 container.setUp()
             }
         }
+    }
+
+    /// For all tries together. The app shows nothing in this time, and iOS ends one that needs too long for its start.
+    static let longestWait: TimeInterval = 3
+
+    /// Another part of the app can have the database for itself, for example to take it over after an update. Core Data itself waits for minutes then,
+    /// so the app asks SQLite first. This changes nothing in the database.
+    /// - returns: False if it is still not free. A database with another fault counts as free, because Core Data finds that out.
+    static func waitUntilFree(_ url: URL, until end: TimeInterval) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return true }
+        var database: OpaquePointer?
+        defer { sqlite3_close(database) }
+        guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else { return true }
+        sqlite3_busy_timeout(database, Int32(max(0, end - ProcessInfo.processInfo.systemUptime) * 1000))
+        let code = sqlite3_exec(database, "BEGIN IMMEDIATE; ROLLBACK", nil, nil, nil) & 0xff
+        return code != SQLITE_BUSY && code != SQLITE_LOCKED
     }
 
     static func isPhoneFull(_ error: Error) -> Bool {

@@ -43,7 +43,7 @@ class CoursePickerViewModelTests: CoreTestCase {
 
         let testee = CoursePickerViewModel()
 
-        XCTAssertEqual(testee.state, .error("There was an unexpected error. Please try again."))
+        XCTAssertEqual(testee.state, .error("Open the app and try again."))
         XCTAssertNil(testee.selectedCourse)
     }
 

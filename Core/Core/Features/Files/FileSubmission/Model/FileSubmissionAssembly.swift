@@ -170,11 +170,15 @@ public class FileSubmissionAssembly {
 public extension FileSubmissionAssembly {
     static let ShareExtensionSessionID = "com.instructure.icanvas.SubmitAssignment.file-uploads"
 
-    static func makeShareExtensionAssembly(sessionConfigurationProtocolClasses: [AnyClass]? = nil) -> FileSubmissionAssembly {
-        FileSubmissionAssembly(container: AppEnvironment.shared.database,
+    static func makeShareExtensionAssembly(
+        container: NSPersistentContainer = AppEnvironment.shared.database,
+        api: API = AppEnvironment.shared.api,
+        sessionConfigurationProtocolClasses: [AnyClass]? = nil
+    ) -> FileSubmissionAssembly {
+        FileSubmissionAssembly(container: container,
                                sessionID: ShareExtensionSessionID,
                                sharedContainerID: "group.instructure.shared",
                                sessionConfigurationProtocolClasses: sessionConfigurationProtocolClasses,
-                               api: AppEnvironment.shared.api)
+                               api: api)
     }
 }

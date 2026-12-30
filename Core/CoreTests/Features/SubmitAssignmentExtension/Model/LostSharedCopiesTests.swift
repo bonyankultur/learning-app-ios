@@ -173,7 +173,7 @@ final class LostSharedCopiesTests: CoreTestCase {
         try makeDatabase(of: testData.other, urls: [root.appendingPathComponent("known by other/name.txt")])
 
         // WHEN nothing is set aside
-        makeTestee(saved: [testData.account, testData.other]).deleteFilesOfAsideDatabases(of: testData.account)
+        makeTestee(saved: [testData.account, testData.other]).deleteFilesOfUnreadDatabases(of: testData.account, isOnlyInMemory: false)
         // THEN
         XCTAssertEqual(try copies(), ["known by other", "only in the broken one"])
 
@@ -183,12 +183,70 @@ final class LostSharedCopiesTests: CoreTestCase {
         try "no database".write(to: database, atomically: true, encoding: .utf8)
         XCTAssertEqual(AsideAccountDatabase(database: database).setAside(), true)
         try makeCopies(["newer"], age: -60)
-        makeTestee(saved: [testData.account, testData.other]).deleteFilesOfAsideDatabases(of: testData.account)
+        makeTestee(saved: [testData.account, testData.other]).deleteFilesOfUnreadDatabases(of: testData.account, isOnlyInMemory: false)
         // THEN
         XCTAssertEqual(try copies(), ["known by other", "newer"])
     }
 
+    func test_logout_whenTheDatabaseIsOnlyInMemory_shouldDeleteTheFilesUpToNow() throws {
+        try makeCopies(["known by other", "of this person"], age: 60)
+        try makeDatabase(of: testData.other, urls: [root.appendingPathComponent("known by other/name.txt")])
+
+        makeTestee(saved: [testData.account, testData.other]).deleteFilesOfUnreadDatabases(of: testData.account, isOnlyInMemory: true)
+
+        XCTAssertEqual(try copies(), ["known by other"])
+    }
+
+    func test_twoAccountsWithABrokenDatabase_shouldNotWaitForEachOther() throws {
+        try makeCopies(["lost"], age: testData.day + 60)
+        for account in [testData.account, testData.other] {
+            try writeBrokenDatabase(of: account)
+            XCTAssertEqual(AsideAccountDatabase(database: databaseURL(of: account)).setAside(), true)
+        }
+        // WHEN the other account has not been open since
+        XCTAssertEqual(foldersOfNobody(), nil)
+
+        // WHEN it has, and its database does not open
+        AsideAccountDatabase(database: databaseURL(of: testData.other)).takeBackHandIns(
+            to: databaseClient,
+            hasFilesOfNobody: { _, _, _ in nil },
+            didFindHandIn: { _, _ in },
+            didLoseFile: {}
+        )
+        // THEN the app can tell the person
+        XCTAssertEqual(foldersOfNobody(), ["lost"])
+
+        // WHEN it is about the deletion, the file can still be one of the other account
+        delete(saved: [testData.account, testData.other])
+        makeTestee(saved: [testData.account, testData.other]).deleteFilesOfUnreadDatabases(of: testData.account, isOnlyInMemory: false)
+        // THEN
+        XCTAssertEqual(try copies(), ["lost"])
+    }
+
+    func test_duringAMove_shouldNotKnowAndDeleteNothing() throws {
+        try makeCopies(["perhaps known"], age: testData.day + 60)
+        try makeDatabase(of: testData.other, urls: [])
+        let moving = databaseURL(of: testData.other).deletingLastPathComponent().appendingPathComponent("Database.moving-42", isDirectory: true)
+        try FileManager.default.createDirectory(at: moving, withIntermediateDirectories: true)
+
+        XCTAssertEqual(foldersOfNobody(), nil)
+        delete(saved: [testData.account, testData.other])
+        XCTAssertEqual(try copies(), ["perhaps known"])
+
+        // WHEN the move has ended
+        try FileManager.default.removeItem(at: moving)
+        delete(saved: [testData.account, testData.other])
+        // THEN
+        XCTAssertEqual(try copies(), [])
+    }
+
     // MARK: - Private helpers
+
+    private func writeBrokenDatabase(of session: LoginSession) throws {
+        let url = databaseURL(of: session)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "no database".write(to: url, atomically: true, encoding: .utf8)
+    }
 
     private func makeTestee(saved: Set<LoginSession>?) -> LostSharedCopies {
         LostSharedCopies(

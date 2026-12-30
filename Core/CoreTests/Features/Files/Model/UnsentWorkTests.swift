@@ -125,7 +125,41 @@ final class UnsentWorkTests: CoreTestCase {
         XCTAssertEqual(exists(of: currentSession), false)
     }
 
+    /// The logout would delete the real database, and nobody can say what waits in it.
+    func test_exists_whenTheDatabaseIsOnlyInMemory_shouldBeTrue() throws {
+        let session = LoginSession.make(userID: "some user of the unsent work test")
+        let database = URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: session)
+        try makeFolder(of: database)
+        defer { try? FileManager.default.removeItem(at: database.deletingLastPathComponent().deletingLastPathComponent()) }
+        try "no database".write(to: database, atomically: true, encoding: .utf8)
+
+        // WHEN
+        environment.database = .create(appGroup: Bundle.main.appGroupID(), session: session, unsentWork: .shared, isExtension: true)
+        environment.currentSession = session
+        // THEN
+        XCTAssertEqual(environment.database.isOnlyInMemory, true)
+        XCTAssertEqual(exists(of: session), true)
+    }
+
+    func test_exists_whenADatabaseIsSetAsideOrOnItsWay_shouldBeTrue() throws {
+        let database = URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: currentSession)
+        XCTAssertEqual(exists(of: currentSession), false)
+
+        for name in ["Database.aside-42", "Database.moving-42"] {
+            let folder = database.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            XCTAssertEqual(exists(of: currentSession), true, name)
+        }
+
+        XCTAssertEqual(exists(of: currentSession), false)
+    }
+
     // MARK: - Private helpers
+
+    private func makeFolder(of file: URL) throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    }
 
     private func exists(of session: LoginSession) -> Bool {
         UnsentWork.exists(of: session, env: environment)

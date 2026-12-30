@@ -75,6 +75,7 @@ class CourseListViewController: UIViewController {
         tableView.estimatedSectionFooterHeight = 50
         tableView.refreshControl = refreshControl
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: Self.homeroomCellID)
+        showCannotSaveLine(env.database.isOnlyInMemory, under: tableView)
     }
 
     override func viewWillAppear(_ animated: Bool) {

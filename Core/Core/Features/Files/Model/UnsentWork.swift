@@ -139,16 +139,21 @@ extension File.User {
 struct SharedHandIns: UnsentWorkKeeper {
     let env: AppEnvironment
 
+    /// - returns: True also if the app cannot read all that this person has here. Something can wait in it.
     func hasUnsentWork(of session: LoginSession) -> Bool {
-        read(of: session) { handIns in
+        let database = database(of: session)
+        let aside = AsideAccountDatabase(database: databaseURL(of: session))
+        guard database?.isOnlyInMemory != true, aside.urls.isEmpty, !aside.isMoving else { return true }
+        return read(database) { handIns in
             handIns.contains { !$0.isSubmitted && !$0.isHiddenOnDashboard }
         } ?? false
     }
 
     func removeUnsentWork(of session: LoginSession) {
         LocalNotificationsInteractor().removeFailedNotification(of: session)
-        LostSharedCopies().deleteFilesOfAsideDatabases(of: session)
-        read(of: session) { handIns in
+        let database = database(of: session)
+        LostSharedCopies().deleteFilesOfUnreadDatabases(of: session, isOnlyInMemory: database?.isOnlyInMemory == true)
+        read(database) { handIns in
             for item in handIns.flatMap(\.files) {
                 try? FileManager.default.removeItem(at: item.localFileURL)
             }
@@ -156,15 +161,18 @@ struct SharedHandIns: UnsentWorkKeeper {
     }
 
     @discardableResult
-    private func read<T>(of session: LoginSession, _ block: ([FileSubmission]) -> T) -> T? {
-        guard let database = database(of: session) else { return nil }
+    private func read<T>(_ database: NSPersistentContainer?, _ block: ([FileSubmission]) -> T) -> T? {
+        guard let database else { return nil }
         let context = database.newBackgroundContext()
         return context.performAndWait { block(context.fetch() as [FileSubmission]) }
     }
 
     private func database(of session: LoginSession) -> NSPersistentContainer? {
         if session == env.currentSession { return env.database }
-        let url = URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: session)
-        return FileManager.default.fileExists(atPath: url.path) ? .create(session: session) : nil
+        return FileManager.default.fileExists(atPath: databaseURL(of: session).path) ? .create(session: session) : nil
+    }
+
+    private func databaseURL(of session: LoginSession) -> URL {
+        URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: session)
     }
 }

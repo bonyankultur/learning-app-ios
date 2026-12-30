@@ -19,6 +19,7 @@
 @testable import Core
 import CoreData
 import Foundation
+import SQLite3
 import TestsFoundation
 import XCTest
 
@@ -71,6 +72,34 @@ final class NSPersistentContainerExtensionsTests: CoreTestCase {
         }
         XCTAssertEqual(NSPersistentContainer.isBusy(NSError(domain: NSSQLiteErrorDomain, code: 5)), true)
         XCTAssertEqual(NSPersistentContainer.isBusy(NSError(domain: "some domain", code: 5)), false)
+    }
+
+    func test_create_whenTheDatabaseIsBusy_shouldWaitThreeSecondsAtMostAndLeaveIt() throws {
+        let session = LoginSession.make(userID: "some user of the busy test")
+        let folder = URL.Directories.documents.appendingPathComponent(session.uniqueID, isDirectory: true)
+        let database = folder.appendingPathComponent("Offline/Database.sqlite")
+        try? FileManager.default.removeItem(at: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try open(session)
+        var other: OpaquePointer?
+        defer { sqlite3_close(other) }
+        XCTAssertEqual(sqlite3_open(database.path, &other), SQLITE_OK)
+
+        // WHEN another part of the app has it for itself
+        XCTAssertEqual(sqlite3_exec(other, "BEGIN EXCLUSIVE", nil, nil, nil), SQLITE_OK)
+        let start = ProcessInfo.processInfo.systemUptime
+        let container = NSPersistentContainer.create(appGroup: nil, session: session)
+        let time = ProcessInfo.processInfo.systemUptime - start
+        // THEN
+        XCTAssertEqual(container.isOnlyInMemory, true)
+        XCTAssertGreaterThan(time, 2)
+        XCTAssertLessThan(time, 5)
+        XCTAssertEqual(AsideAccountDatabase(database: database).urls, [])
+
+        // WHEN it is free again
+        XCTAssertEqual(sqlite3_exec(other, "ROLLBACK", nil, nil, nil), SQLITE_OK)
+        // THEN
+        XCTAssertEqual(NSPersistentContainer.create(appGroup: nil, session: session).isOnlyInMemory, false)
     }
 
     // MARK: - Backup

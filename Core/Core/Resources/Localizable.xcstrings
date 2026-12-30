@@ -368755,6 +368755,16 @@
         }
       }
     },
+    "The app can’t save everything right now. The storage may be full. Close the app and open it again." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen kan inte spara allt just nu. Minnet kan vara fullt. Stäng appen och öppna den igen."
+          }
+        }
+      }
+    },
     "The app comes without any warranty, as far as the law allows." : {
       "localizations" : {
         "sv" : {

@@ -41,6 +41,7 @@ public struct K5DashboardView: View {
                 }
             }
         }
+        .firstPageLine(isOnlyInMemory: env.database.isOnlyInMemory)
         .background(Color.backgroundLightest)
         .navigationBarGlobal()
         .navigationBarItems(
