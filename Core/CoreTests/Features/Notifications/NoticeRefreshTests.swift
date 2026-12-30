@@ -32,7 +32,7 @@ final class NoticeRefreshTests: XCTestCase {
     private var window: UIWindow!
     private var scrollView: UIScrollView!
     private var news: [String]!
-    private var refreshCount: Int!
+    private var refreshCount = 0
 
     override func setUp() {
         super.setUp()
@@ -49,7 +49,6 @@ final class NoticeRefreshTests: XCTestCase {
         window = nil
         scrollView = nil
         news = nil
-        refreshCount = nil
         super.tearDown()
     }
 

@@ -24,7 +24,7 @@ final class UnreadMessageCountTests: CoreTestCase {
 
     private var testee: UnreadMessageCount!
     private var countOnServer: UInt!
-    private var askCount: Int!
+    private var askCount = 0
 
     override func setUp() {
         super.setUp()
@@ -42,7 +42,6 @@ final class UnreadMessageCountTests: CoreTestCase {
     override func tearDown() {
         testee = nil
         countOnServer = nil
-        askCount = nil
         TabBarBadgeCounts.unreadMessageCount = 0
         super.tearDown()
     }
