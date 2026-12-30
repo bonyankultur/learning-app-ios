@@ -73,6 +73,7 @@ public class GetInboxMessageList: CollectionUseCase {
 
     public func write(response: [APIConversation]?, urlResponse: URLResponse?, to client: NSManagedObjectContext) {
         guard let response = response else { return }
+        let ownMessages = ownMessagesWithoutDate(in: response, from: client)
 
         for apiEntity in response {
             let row = InboxMessageListItem.save(apiEntity,
@@ -81,6 +82,9 @@ public class GetInboxMessageList: CollectionUseCase {
                                                 contextFilter: context,
                                                 scopeFilter: messageScope,
                                                 in: client)
+            if let own = ownMessages[apiEntity.id.value], own.isText(of: apiEntity) {
+                row.shownDateRaw = own.createdAt
+            }
             // An own answer can have arrived while this question was on its way.
             let own = ConversationNews.shared.ownTextToKeep(
                 in: apiEntity.id.value,
@@ -95,10 +99,45 @@ public class GetInboxMessageList: CollectionUseCase {
         }
     }
 
+    /// Canvas gives no date for an own answer if somebody else began the conversation. It writes the date down only for the receivers that the answer
+    /// names, and the app always names them, or the answer could reach others too. But the phone has the message itself.
+    /// - returns: By conversation, the newest own message, if it is newer than the last one of somebody else. This changes only the date that the row
+    ///   shows. The place stays the one of Canvas.
+    private func ownMessagesWithoutDate(in response: [APIConversation], from client: NSManagedObjectContext) -> [String: ConversationMessage] {
+        // Under "Sent" there are only conversations with a date.
+        guard messageScope != .sent else { return [:] }
+        let lastDates = response
+            .filter { $0.last_authored_message_at == nil }
+            .reduce(into: [String: Date]()) { $0[$1.id.value] = $1.last_message_at }
+        guard !lastDates.isEmpty else { return [:] }
+
+        let conversations: [Conversation] = client.fetch(NSPredicate(format: "%K IN %@", #keyPath(Conversation.id), Array(lastDates.keys)))
+        return conversations.reduce(into: [:]) { result, conversation in
+            let own = conversation.messages
+                .filter { $0.authorID == currentUserId && !$0.generated }
+                .max { $0.createdAt ?? .distantPast < $1.createdAt ?? .distantPast }
+            guard let own, let date = own.createdAt, let lastDate = lastDates[conversation.id], date > lastDate else { return }
+            result[conversation.id] = own
+        }
+    }
+
     public func invalidateCaches(in context: NSManagedObjectContext) {
         let predicate = NSPredicate(format: "%K BEGINSWITH 'inbox/'", #keyPath(TTL.key))
         let cacheEntries: [TTL] = context.fetch(predicate)
         context.delete(cacheEntries)
         try? context.save()
+    }
+}
+
+private extension ConversationMessage {
+
+    /// False if the person has deleted it since on another device. Then the row shows an older text of somebody else.
+    func isText(of conversation: APIConversation) -> Bool {
+        let shown = conversation.last_message ?? ""
+        if shown == body { return true }
+        // Of a long text Canvas gives 100 signs with this end, and it counts an emoji of several parts as several signs.
+        let end = "..."
+        guard shown.hasSuffix(end), shown.unicodeScalars.count == 100 else { return false }
+        return body.unicodeScalars.starts(with: shown.unicodeScalars.dropLast(end.unicodeScalars.count))
     }
 }
