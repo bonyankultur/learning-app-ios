@@ -27,7 +27,11 @@ public final class InboxMessageListItem: NSManagedObject {
 
     // MARK: Convertible Raw Properties
 
+    /// The place in the list, see `date(of:isOwnTextFirst:)`.
     @NSManaged public var dateRaw: Date?
+    /// The date of the text that the row shows. It can be the one of an own answer, which does not change the place. Nil in a row that an older
+    /// version of the app has saved.
+    @NSManaged public var shownDateRaw: Date?
     /** String value of `ConversationWorkflowState` cases. */
     @NSManaged public var stateRaw: String
     @NSManaged public var avatarNameRaw: String?
@@ -56,6 +60,7 @@ public final class InboxMessageListItem: NSManagedObject {
         // Somebody can have written after that already.
         for row in rows where row.dateRaw.map({ $0 <= date }) ?? true {
             row.message = shown
+            row.shownDateRaw = date
             if row.isSent { row.dateRaw = date }
         }
         // Also without a row: the page with it can be on its way.
@@ -84,7 +89,7 @@ public final class InboxMessageListItem: NSManagedObject {
     public var isArchiveActionAvailable: Bool { state != .archived && !isSent }
     /// The person's own message. Canvas has it only in the list "Sent" until somebody answers.
     var isUnansweredUnderAll: Bool { isSent && scopeFilter == InboxMessageScope.inbox.rawValue }
-    public var date: String { dateRaw?.relativeDateOnlyString ?? "" }
+    public var date: String { (shownDateRaw ?? dateRaw)?.relativeDateOnlyString ?? "" }
     public var avatar: InboxMessageAvatar {
         if let name = avatarNameRaw {
             return .individual(name: name, profileImageURL: avatarURLRaw)
@@ -139,6 +144,10 @@ public final class InboxMessageListItem: NSManagedObject {
             : apiEntity.last_message ?? apiEntity.last_authored_message) ?? ""
         dbEntity.isStarred = apiEntity.starred
         dbEntity.dateRaw = date(of: apiEntity, isOwnTextFirst: isOwnTextFirst)
+        // The last message is the newest one, also if the person has written it.
+        dbEntity.shownDateRaw = isOwnTextFirst
+            ? dbEntity.dateRaw
+            : [apiEntity.last_message_at, apiEntity.last_authored_message_at].compactMap { $0 }.max()
         dbEntity.stateRaw = apiEntity.workflow_state.rawValue
         dbEntity.isSent = isSent
         dbEntity.contextFilter = contextFilter?.canvasContextID
