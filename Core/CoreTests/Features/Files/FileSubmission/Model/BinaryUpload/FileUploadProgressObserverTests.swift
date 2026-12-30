@@ -102,6 +102,37 @@ class FileUploadProgressObserverTests: CoreTestCase {
         XCTAssertEqual(uploadItem.uploadError, nil)
     }
 
+    /// An older upload of the same file can have failed.
+    func test_didReceive_shouldTakeTheOldErrorAway() throws {
+        let uploadItem: FileUploadItem = databaseClient.insert()
+        uploadItem.uploadError = "some error"
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+
+        FileUploadProgressObserver(context: databaseClient, fileUploadItemID: uploadItem.objectID)
+            .urlSession(api.urlSession, dataTask: mockTask, didReceive: try encoder.encode(APIFile.make(id: "42")))
+
+        XCTAssertEqual(uploadItem.uploadError, nil)
+    }
+
+    /// The file goes up again under the same name.
+    func test_didComplete_whenTheAppHasCanceledIt_shouldSaveNoError() {
+        let uploadItem: FileUploadItem = databaseClient.insert()
+
+        // WHEN the app has done it
+        FileUploadProgressObserver(context: databaseClient, fileUploadItemID: uploadItem.objectID)
+            .urlSession(api.urlSession, task: mockTask, didCompleteWithError: URLError(.cancelled))
+        // THEN
+        XCTAssertEqual(uploadItem.uploadError, nil)
+
+        // WHEN the person has closed the app by hand
+        let error = URLError(.cancelled, userInfo: [NSURLErrorBackgroundTaskCancelledReasonKey: NSURLErrorCancelledReasonUserForceQuitApplication])
+        FileUploadProgressObserver(context: databaseClient, fileUploadItemID: uploadItem.objectID)
+            .urlSession(api.urlSession, task: mockTask, didCompleteWithError: error)
+        // THEN
+        XCTAssertNotNil(uploadItem.uploadError)
+    }
+
     // MARK: - Failures
 
     func testWritesErrorToUploadItem() {

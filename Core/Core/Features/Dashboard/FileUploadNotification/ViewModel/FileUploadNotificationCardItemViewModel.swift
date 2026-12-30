@@ -62,8 +62,9 @@ public final class FileUploadNotificationCardItemViewModel: ObservableObject, Id
         WeakViewController
     ) -> Void
     private let dismissDidTap: () -> Void
-    /// Why it cannot go out now. Nil if there is nothing to say.
-    let message: String?
+    /// What the person must know before the next tap, or why it cannot go out.
+    let messages: [String]
+    let tryAgainTitle: String
     /// Nil if there is no use in it.
     let tryAgainDidTap: (() -> Void)?
 
@@ -86,7 +87,8 @@ public final class FileUploadNotificationCardItemViewModel: ObservableObject, Id
             WeakViewController
         ) -> Void,
         dismissDidTap: @escaping () -> Void,
-        message: String? = nil,
+        messages: [String] = [],
+        tryAgainTitle: String = String(localized: "Retry", bundle: .core),
         tryAgainDidTap: (() -> Void)? = nil
     ) {
         self.id = id
@@ -98,7 +100,8 @@ public final class FileUploadNotificationCardItemViewModel: ObservableObject, Id
         self.isHiddenByUser = isHiddenByUser
         self.cardDidTap = cardDidTap
         self.dismissDidTap = dismissDidTap
-        self.message = message
+        self.messages = messages
+        self.tryAgainTitle = tryAgainTitle
         self.tryAgainDidTap = tryAgainDidTap
     }
 

@@ -49,7 +49,7 @@ struct FileUploadNotificationCard: View {
                     closeButton
                 }
                 assignmentNameText
-                if let message = viewModel.message { messageText(message) }
+                ForEach(viewModel.messages, id: \.self) { messageText($0) }
                 if let tryAgain = viewModel.tryAgainDidTap { tryAgainButton(tryAgain) }
                 if case .uploading = viewModel.state {
                     progressView
@@ -124,14 +124,14 @@ struct FileUploadNotificationCard: View {
     /// Below the name and on the left, so that no finger for it meets the cross.
     private func tryAgainButton(_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text("Retry", bundle: .core)
+            Text(viewModel.tryAgainTitle)
                 .font(.regular16)
                 .foregroundColor(Color(Brand.shared.linkColor))
                 .frame(minWidth: 44, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: String(localized: "Retry", bundle: .core) + ", " + viewModel.assignmentName))
+        .accessibilityLabel(Text(verbatim: viewModel.tryAgainTitle + ", " + viewModel.assignmentName))
         .accessibility(sortPriority: 0.5)
         .identifier("FileUploadNotificationCard.tryAgainButton")
     }

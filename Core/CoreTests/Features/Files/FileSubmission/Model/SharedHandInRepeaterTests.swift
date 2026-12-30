@@ -25,10 +25,12 @@ final class SharedHandInRepeaterTests: CoreTestCase {
 
     private var handIn: FileSubmission!
     private var decisions: [String] = []
+    private var shareDate: Date?
 
     override func setUp() {
         super.setUp()
         decisions = []
+        shareDate = Clock.now - 3600
     }
 
     override func tearDown() {
@@ -83,7 +85,53 @@ final class SharedHandInRepeaterTests: CoreTestCase {
         XCTAssertEqual(decisions, ["noAnswer", "noAnswer"])
     }
 
+    /// The old work would go over it without a word.
+    func test_decide_whenThePersonHasHandedInSomethingElseSince_shouldSendOnlyAfterAYes() throws {
+        try makeHandIn(fileIDs: [nil])
+
+        // WHEN it is older than the sharing
+        mockAssignment(.make(id: "2", submission: .make(submitted_at: Clock.now - 7200)))
+        decide()
+        // WHEN it is newer
+        mockAssignment(.make(id: "2", submission: .make(submitted_at: Clock.now - 60)))
+        decide()
+        decide(overNewer: true)
+        // WHEN nobody knows when the file was shared
+        shareDate = nil
+        mockAssignment(.make(id: "2", submission: .make(submitted_at: Clock.now - 7200)))
+        decide()
+
+        XCTAssertEqual(decisions, [
+            "send",
+            "There is a newer submission for this assignment.",
+            "send",
+            "There is a newer submission for this assignment."
+        ])
+    }
+
+    func test_decide_whenTheHandInIsNotFound_shouldNeverSayThatItHasArrived() throws {
+        try makeHandIn(fileIDs: ["5"])
+        let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        context.persistentStoreCoordinator = NSPersistentStoreCoordinator(managedObjectModel: .core)
+
+        decide(context: context)
+
+        XCTAssertEqual(decisions, ["noAnswer"])
+    }
+
     // MARK: - It cannot go out
+
+    func test_decide_whenTheAssignmentIsGoneOrThePersonHasLeft_shouldSayThatItTakesNothing() throws {
+        try makeHandIn(fileIDs: [nil])
+
+        for status in [404, 403] {
+            let refusal = HTTPURLResponse(url: .make(), statusCode: status, httpVersion: nil, headerFields: nil)
+            api.mock(assignmentRequest, response: refusal, error: NSError.instructureError("some error"))
+            decide()
+        }
+
+        XCTAssertEqual(decisions, Array(repeating: "This assignment takes no more submissions.", count: 2))
+    }
 
     func test_decide_whenTheServerTakesNothingMore_shouldSayWhy() throws {
         try makeHandIn(fileIDs: [nil])
@@ -143,18 +191,21 @@ final class SharedHandInRepeaterTests: CoreTestCase {
         api.mock(submissionRequest, value: .make(attachments: fileIDs.map { .make(id: ID($0)) }))
     }
 
-    private func decide() {
+    private func decide(overNewer: Bool = false, context: NSManagedObjectContext? = nil) {
         let count = decisions.count
         SharedHandInRepeater(
             id: handIn.objectID,
             account: currentSession,
-            context: databaseClient,
+            context: context ?? databaseClient,
             api: api,
+            shareDate: { [unowned self] _ in shareDate },
             localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
-        ).decide { [unowned self] decision in
+        ).decide(overNewer: overNewer) { [unowned self] decision in
             XCTAssertEqual(Thread.isMainThread, true)
             switch decision {
-            case .send: decisions.append("send")
+            case .send(let taskIDs):
+                XCTAssertEqual(taskIDs, Set(handIn.files.map { $0.objectID.uriRepresentation().absoluteString }))
+                decisions.append("send")
             case .end(.hasArrived): decisions.append("hasArrived")
             case .end(.noAnswer): decisions.append("noAnswer")
             case .end(let result): decisions.append(result.text ?? "")

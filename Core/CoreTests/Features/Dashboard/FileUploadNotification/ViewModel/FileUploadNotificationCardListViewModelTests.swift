@@ -191,11 +191,15 @@ class FileUploadNotificationCardViewModelTests: CoreTestCase {
 
     func test_tryAgain_shouldShowTheUploadAtOnceAndThenTheAnswer() throws {
         var completions: [(SharedHandInTry) -> Void] = []
-        viewModel = FileUploadNotificationCardListViewModel(environment: environment) { completions.append($1) }
+        var yeses: [Bool] = []
+        viewModel = FileUploadNotificationCardListViewModel(environment: environment) { _, overNewer, completion in
+            yeses.append(overNewer)
+            completions.append(completion)
+        }
         createSubmission(fileUploadItem: createFileUploadItemUploadError())
         saveFiles()
         let tryAgain = try XCTUnwrap(viewModel.items.first?.tryAgainDidTap)
-        XCTAssertEqual(viewModel.items.first?.message, nil)
+        XCTAssertEqual(viewModel.items.first?.messages, [])
 
         // WHEN the person taps twice
         tryAgain()
@@ -209,15 +213,33 @@ class FileUploadNotificationCardViewModelTests: CoreTestCase {
         completions[0](.noAnswer)
         // THEN the button stays
         XCTAssertEqual(viewModel.items.first?.state, .failure)
-        XCTAssertEqual(viewModel.items.first?.message, "Check the network and try again.")
+        XCTAssertEqual(viewModel.items.first?.messages, ["Check the network and try again."])
         XCTAssertNotNil(viewModel.items.first?.tryAgainDidTap)
+
+        // WHEN there is a newer hand-in
+        tryAgain()
+        completions[1](.newerSubmission)
+        // THEN only the next tap sends over it
+        XCTAssertEqual(viewModel.items.first?.messages, ["There is a newer submission for this assignment."])
+        XCTAssertEqual(viewModel.items.first?.tryAgainTitle, "Submit anyway")
 
         // WHEN the server takes nothing more
         tryAgain()
-        completions[1](.refused(text: "some reason"))
+        XCTAssertEqual(yeses, [false, false, true])
+        completions[2](.refused(text: "some reason"))
         // THEN
-        XCTAssertEqual(viewModel.items.first?.message, "some reason")
+        XCTAssertEqual(viewModel.items.first?.messages, ["some reason"])
         XCTAssertNil(viewModel.items.first?.tryAgainDidTap)
+    }
+
+    func test_messages_whenTheAssignmentHasALimitOfAttempts_shouldSayItBeforeTheTap() throws {
+        createSubmission(fileUploadItem: createFileUploadItemUploadError())
+        Assignment.make(from: .make(allowed_attempts: 3, id: "assignmentID"), in: databaseClient)
+        saveFiles()
+        viewModel = FileUploadNotificationCardListViewModel(environment: environment)
+
+        XCTAssertEqual(viewModel.items.first?.messages, ["If you hand in, it counts as an attempt."])
+        XCTAssertEqual(viewModel.items.first?.tryAgainTitle, "Retry")
     }
 
     func test_tryAgainDidTap_shouldBeThereOnlyAfterAFailure() {

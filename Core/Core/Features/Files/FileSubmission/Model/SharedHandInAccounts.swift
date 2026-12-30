@@ -27,6 +27,7 @@ final class SharedHandInAccounts {
     private struct Entry {
         let account: LoginSession
         let databaseID: String
+        let database: NSPersistentContainer
         let assembly: FileSubmissionAssembly
     }
 
@@ -63,6 +64,11 @@ final class SharedHandInAccounts {
         let assembly = makeAssembly(database, api, sessionCompletion)
         lock.withLock { save(assembly, of: account, database: database) }
         return assembly
+    }
+
+    /// The account can have been opened once more since, for example by the download at night, and then it has another object for the same database.
+    func assembly(of account: LoginSession, in database: NSPersistentContainer, api: API) -> FileSubmissionAssembly {
+        lock.withLock { entries.first { $0.account == account && $0.database === database }?.assembly } ?? add(account, database: database, api: api)
     }
 
     /// - returns: Nil if the database does not open.
@@ -113,7 +119,7 @@ final class SharedHandInAccounts {
         entries.removeAll { $0.account == account }
         pauses = [:]
         guard let databaseID = database.persistentStoreCoordinator.persistentStores.first?.identifier else { return }
-        entries.append(Entry(account: account, databaseID: databaseID.lowercased(), assembly: assembly))
+        entries.append(Entry(account: account, databaseID: databaseID.lowercased(), database: database, assembly: assembly))
     }
 
     /// Only the head of the file is read. The database does not open for it.

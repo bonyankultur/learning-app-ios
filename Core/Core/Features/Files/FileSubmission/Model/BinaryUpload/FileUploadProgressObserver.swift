@@ -58,6 +58,11 @@ extension FileUploadProgressObserver: URLSessionTaskDelegate {
             completionSubject.send(completion: .failure(.uploadContinuedInApp))
             return
         }
+        // The app has done that itself, because the file goes up again under the same name.
+        if error?.isCanceledByApp == true {
+            completionSubject.send(completion: .failure(.canceled))
+            return
+        }
 
         context.performAndWait {
             // The account can have opened after the number came. Then it was saved through another database.
@@ -69,6 +74,7 @@ extension FileUploadProgressObserver: URLSessionTaskDelegate {
 
             if let receivedFileID = receivedFileID {
                 item.apiID = receivedFileID
+                item.uploadError = nil
             } else if item.apiID == nil {
                 item.uploadError = error?.textForPerson ?? String(localized: "Upload failed due to unknown reason.", bundle: .core)
             }
@@ -90,12 +96,19 @@ extension FileUploadProgressObserver: URLSessionDataDelegate {
         context.performAndWait {
             guard let item = try? context.existingObject(with: fileUploadItemID) as? FileUploadItem else { return }
             item.apiID = response.id.value
+            item.uploadError = nil
             try? context.saveAndNotify()
         }
     }
 }
 
 extension Error {
+    /// False if iOS has ended the upload, for example because the person has closed the app by hand. Then the work is not handed in.
+    var isCanceledByApp: Bool {
+        guard let error = self as? URLError else { return false }
+        return error.code == .cancelled && error.backgroundTaskCancelledReason == nil
+    }
+
     var isBackgroundSessionDisconnected: Bool {
         guard let error = self as? URLError,
               error.code == .backgroundSessionWasDisconnected

@@ -42,50 +42,63 @@ public class FileSubmissionItemsUploadStarter {
      */
     public func startUploads(fileSubmissionID: NSManagedObjectID, through connection: BackgroundURLSessionProvider? = nil) -> Future<Void, Error> {
         Future<Void, Error> { promise in
-            guard let connection else {
-                return self.uploadFiles(fileSubmissionID: fileSubmissionID, session: self.backgroundSessionProvider.session) { result in
-                    // We want to disconnect from the session and tear it down after all uploads complete
-                    self.backgroundSessionProvider.close()
-                    promise(result)
+            Self.queue.async { [self] in
+                guard let uploads = prepareUploads(fileSubmissionID: fileSubmissionID) else {
+                    return promise(.failure(FileSubmissionErrors.CoreData.submissionNotFound))
                 }
-            }
-            connection.withOpenSession { session in
-                self.uploadFiles(fileSubmissionID: fileSubmissionID, session: session, promise: promise)
+                let provider = connection ?? backgroundSessionProvider
+                // The files are ready, so nothing here lasts long. iOS can end a session at any time, and the app would end with a task for such a one.
+                provider.withOpenSession { session in
+                    for upload in uploads {
+                        var task = upload.api.uploadTask(upload.prepared, in: session)
+                        task.taskID = upload.taskID
+                        task.resume()
+                    }
+                }
+                // The next work of the app needs the connection. The share sheet does not, and closes its own after the uploads.
+                if connection == nil { provider.closeAfterStart() }
+                promise(.success(()))
             }
         }
     }
 
-    private func uploadFiles(fileSubmissionID: NSManagedObjectID, session: URLSession, promise: @escaping Future<Void, Error>.Promise) {
-        context.performAndWait {
-            guard let submission = try? context.existingObject(with: fileSubmissionID) as? FileSubmission else {
-                promise(.failure(FileSubmissionErrors.CoreData.submissionNotFound))
-                return
-            }
+    /// A large film is written once more for its upload. Two hand-ins do that one after the other.
+    private static let queue = DispatchQueue(label: "FileSubmissionItemsUploadStarter", qos: .userInitiated)
 
-            for file in submission.files {
-                guard let uploadTarget = file.uploadTarget else {
-                    file.uploadError = String(localized: "Failed to start upload.", bundle: .core)
+    private struct Upload {
+        let taskID: String
+        let api: API
+        let prepared: API.PreparedUpload
+    }
+
+    /// - returns: Those that can start. The other files have an error. Nil if the hand-in is gone.
+    private func prepareUploads(fileSubmissionID: NSManagedObjectID) -> [Upload]? {
+        let files = context.performAndWait { () -> [(id: NSManagedObjectID, url: URL, target: FileUploadTarget?)]? in
+            guard let submission = try? context.existingObject(with: fileSubmissionID) as? FileSubmission else { return nil }
+            return submission.files.map { ($0.objectID, $0.localFileURL, $0.uploadTarget) }
+        }
+        guard let files else { return nil }
+
+        let uploads = files.reduce(into: [NSManagedObjectID: Upload]()) { uploads, file in
+            guard let target = file.target else { return }
+            let api = API(baseURL: target.upload_url, urlSession: .ephemeral)
+            guard let prepared = try? api.prepareUpload(PostFileUploadRequest(fileURL: file.url, target: target)) else { return }
+            uploads[file.id] = Upload(taskID: file.id.uriRepresentation().absoluteString, api: api, prepared: prepared)
+        }
+
+        context.performAndWait {
+            for file in files {
+                guard let item = try? context.existingObject(with: file.id) as? FileUploadItem else { continue }
+                guard uploads[file.id] != nil else {
+                    item.uploadError = String(localized: "Failed to start upload.", bundle: .core)
                     continue
                 }
-
-                file.apiID = nil
-                file.uploadError = nil
-                file.bytesUploaded = 0
-
-                let request = PostFileUploadRequest(fileURL: file.localFileURL, target: uploadTarget)
-                let api = API(baseURL: uploadTarget.upload_url, urlSession: session)
-
-                do {
-                    var task = try api.uploadTask(request)
-                    task.taskID = file.objectID.uriRepresentation().absoluteString
-                    task.resume()
-                } catch {
-                    file.uploadError = String(localized: "Failed to start upload.", bundle: .core)
-                }
+                item.apiID = nil
+                item.uploadError = nil
+                item.bytesUploaded = 0
             }
-
             try? context.saveAndNotify()
-            promise(.success(()))
         }
+        return files.compactMap { uploads[$0.id] }
     }
 }

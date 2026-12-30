@@ -176,11 +176,30 @@ public class API {
 
     @discardableResult
     public func uploadTask<Request: APIRequestable>(_ requestable: Request) throws -> APITask {
+        try uploadTask(prepareUpload(requestable), in: urlSession)
+    }
+
+    /// An upload whose body is in a file of its own. For a large film that takes long.
+    struct PreparedUpload {
+        let request: URLRequest
+        let bodyURL: URL
+    }
+
+    func uploadTask(_ upload: PreparedUpload, in session: URLSession) -> APITask {
+        #if DEBUG
+        if API.shouldMock(upload.request) {
+            return MockAPITask(self, request: upload.request)
+        }
+        #endif
+        return session.uploadTask(with: upload.request, fromFile: upload.bodyURL)
+    }
+
+    func prepareUpload<Request: APIRequestable>(_ requestable: Request) throws -> PreparedUpload {
         let request = try requestable.urlRequest(relativeTo: baseURL, accessToken: loginSession?.accessToken, actAsUserID: loginSession?.actAsUserID)
 
         #if DEBUG
         if API.shouldMock(request) {
-            return MockAPITask(self, request: request)
+            return PreparedUpload(request: request, bodyURL: URL.Directories.temporary)
         }
         #endif
 
@@ -189,11 +208,11 @@ public class API {
                 throw NSError.instructureError("Failed to extract boundary from HTTP header.")
             }
             let bodyFileURL: URL = try form.encode(using: boundary) // TODO: delete this file after upload completes
-            return urlSession.uploadTask(with: request, fromFile: bodyFileURL)
+            return PreparedUpload(request: request, bodyURL: bodyFileURL)
         } else {
             let url = URL.Directories.temporary.appendingPathComponent(UUID.string)
             try request.httpBody?.write(to: url) // TODO: delete this file after upload completes
-            return urlSession.uploadTask(with: request, fromFile: url)
+            return PreparedUpload(request: request, bodyURL: url)
         }
     }
 

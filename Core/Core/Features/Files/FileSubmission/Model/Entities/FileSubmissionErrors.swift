@@ -32,6 +32,7 @@ public struct FileSubmissionErrors {
     }
     public enum UploadProgress: Error, Equatable {
         case uploadContinuedInApp
+        case canceled
         case coreData(CoreData)
     }
 

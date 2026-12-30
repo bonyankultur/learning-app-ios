@@ -22,6 +22,8 @@ import SwiftUI
 import UIKit
 
 public final class FileUploadNotificationCardListViewModel: ObservableObject {
+    public typealias TryAgain = (_ id: NSManagedObjectID, _ overNewer: Bool, _ completion: @escaping (SharedHandInTry) -> Void) -> Void
+
     // MARK: - Dependencies
 
     private let environment: AppEnvironment
@@ -64,7 +66,7 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
     }()
 
     private var subscriptions = Set<AnyCancellable>()
-    private let tryAgain: (NSManagedObjectID, @escaping (SharedHandInTry) -> Void) -> Void
+    private let tryAgain: TryAgain
     /// The server is asked first, and the database does not know of the new try before that.
     private var runningTries: Set<NSManagedObjectID> = []
     private var answers: [NSManagedObjectID: SharedHandInTry] = [:]
@@ -75,10 +77,10 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
     ///   - tryAgain: See `SharedHandInReceiver.tryAgain`.
     public init(
         environment: AppEnvironment = .shared,
-        tryAgain: ((NSManagedObjectID, @escaping (SharedHandInTry) -> Void) -> Void)? = nil
+        tryAgain: TryAgain? = nil
     ) {
         self.environment = environment
-        self.tryAgain = tryAgain ?? { [unowned environment] in environment.sharedHandInReceiver.tryAgain($0, completion: $1) }
+        self.tryAgain = tryAgain ?? { [unowned environment] in environment.sharedHandInReceiver.tryAgain($0, overNewer: $1, completion: $2) }
         self.localViewContext = {
             let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
             context.persistentStoreCoordinator = environment.database.persistentStoreCoordinator
@@ -107,6 +109,18 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
                 }
             )
             .store(in: &subscriptions)
+
+        // The app can have opened the account once more, and then it writes through another object for the same database.
+        InterprocessNotificationCenter.shared
+            .subscribe(forName: NSPersistentStore.InterProcessNotifications.didWriteLocally)
+            .throttle(for: .seconds(1), scheduler: DispatchQueue.main, latest: true)
+            .sink(receiveCompletion: { _ in }, receiveValue: { [weak self] in
+                guard let self, self.environment.database.persistentStoreCoordinator !== localViewContext.persistentStoreCoordinator else { return }
+                localViewContext.forceRefreshAllObjects()
+                try? fileSubmissions.forceFetchObjects()
+                try? fileUploadItems.forceFetchObjects()
+            })
+            .store(in: &subscriptions)
     }
 
     private func refreshSubmissions() {
@@ -120,18 +134,30 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
         }
     }
 
+    /// The failed hand-in has not cost one. Nil if there is no limit, or if the app does not have the assignment.
+    private func attemptText(of handIn: FileSubmission) -> String? {
+        let assignment: Assignment? = localViewContext.first(where: (\Assignment.id).string, equals: handIn.assignmentID)
+        guard let assignment, assignment.allowedAttempts > 0 else { return nil }
+        return String(localized: "If you hand in, it counts as an attempt.", bundle: .core)
+    }
+
     private func tryAgainDidTap(_ id: NSManagedObjectID) {
         guard runningTries.insert(id).inserted else { return }
+        let overNewer = answers[id] == .newerSubmission
         answers[id] = nil
         update()
         UIAccessibility.announce(FileUploadNotificationCardItemViewModel.State.uploading.text)
-        tryAgain(id) { [weak self] answer in
+        tryAgain(id, overNewer) { [weak self] answer in
             guard let self else { return }
+            // Another object for the same database can have written it.
+            localViewContext.forceRefreshAllObjects()
             runningTries.remove(id)
             answers[id] = answer
             update()
             if let text = answer == .hasArrived ? FileUploadNotificationCardItemViewModel.State.success.text : answer.text {
-                UIAccessibility.announce(text)
+                // The button has another name now.
+                let title = answer == .newerSubmission ? items.first { $0.id == id }?.tryAgainTitle : nil
+                UIAccessibility.announce([text, title].compactMap { $0 }.joined(separator: " "))
             }
         }
     }
@@ -179,7 +205,8 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
                     try? submission.managedObjectContext?.save()
                 }
             },
-            message: state == .failure ? answers[id]?.text : nil,
+            messages: state == .failure ? [answers[id]?.text, canTryAgain ? attemptText(of: submission) : nil].compactMap { $0 } : [],
+            tryAgainTitle: answers[id] == .newerSubmission ? String(localized: "Submit anyway", bundle: .core) : String(localized: "Retry", bundle: .core),
             tryAgainDidTap: canTryAgain ? { [weak self] in self?.tryAgainDidTap(id) } : nil
         )
     }

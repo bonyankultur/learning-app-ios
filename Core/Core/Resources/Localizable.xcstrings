@@ -194795,6 +194795,16 @@
         }
       }
     },
+    "If you hand in, it counts as an attempt." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Om du lämnar in räknas det som ett försök."
+          }
+        }
+      }
+    },
     "IgniteAI Search employs \"embeddings\" to mathematically represent content and queries for comparison, understanding keywords or general queries in any language, thanks to its multilingual AI model. Write search queries using keywords, questions, sentences, or whatever is most natural for you to describe what you are trying to find." : {
       "localizations" : {
         "ar" : {

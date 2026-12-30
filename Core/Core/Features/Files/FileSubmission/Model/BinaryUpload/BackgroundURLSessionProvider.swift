@@ -38,13 +38,14 @@ public class BackgroundURLSessionProvider: NSObject {
 
     /// iOS closes the session on a thread of its own, while another one begins an upload.
     private let lock = NSRecursiveLock()
+    private let startQueue = DispatchQueue(label: "BackgroundURLSessionProvider.start")
     private var activeSession: URLSession?
     /// A session that closes takes no new upload. The app would end with one.
     private var isClosing = false
     private var waitingForNewSession: [(URLSession) -> Void] = []
     private var newestCloseID = 0
     /// iOS gives the connection to one process at a time, and refuses the second one. It shows no uploads then, although there can be some.
-    private var isRefused = false
+    private(set) var isRefused = false
     /// The refusal can come after the empty list.
     var timeForRefusal: TimeInterval = 1
     private let sessionID: String
@@ -109,11 +110,39 @@ public class BackgroundURLSessionProvider: NSObject {
     }
 
     /// - parameters:
-    ///   - start: Gets a session that takes new uploads, at once or when the old one has closed. Nobody can close it in the meantime.
+    ///   - start: Gets a session that takes new uploads, when the old one has closed. Nobody can close it in the meantime, so this must be quick and must
+    ///     not wait for a database: another thread can have that one and wait for the session.
     func withOpenSession(_ start: @escaping (URLSession) -> Void) {
-        lock.withLock {
-            guard !isClosing else { return waitingForNewSession.append(start) }
-            start(session)
+        startQueue.async { [self] in
+            lock.withLock {
+                guard !isClosing else { return waitingForNewSession.append(start) }
+                start(session)
+            }
+        }
+    }
+
+    /// Closes the session after all that waits in `withOpenSession`.
+    func closeAfterStart() {
+        withOpenSession { [weak self] _ in self?.close() }
+    }
+
+    /// An older upload of the same file has the same name, and its answer would count for the new one.
+    /// - parameters:
+    ///   - names: Those of the files that go up again.
+    ///   - completion: False if one of them is still there, or if the app cannot know it.
+    func cancelUploads(named names: Set<String>, triesLeft: Int = 25, completion: @escaping (Bool) -> Void) {
+        withOpenSession { [timeForRefusal] session in
+            session.getAllTasks { tasks in
+                let old = tasks.filter { $0.taskID.map(names.contains) == true }
+                old.forEach { $0.cancel() }
+                if old.isEmpty, !tasks.isEmpty { return completion(true) }
+                guard triesLeft > 0 else { return completion(false) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + (old.isEmpty ? timeForRefusal : 0.2)) { [weak self] in
+                    guard let self else { return completion(false) }
+                    if old.isEmpty { return completion(!isRefused) }
+                    cancelUploads(named: names, triesLeft: triesLeft - 1, completion: completion)
+                }
+            }
         }
     }
 

@@ -98,7 +98,8 @@ class BackgroundURLSessionProviderTests: CoreTestCase {
         var sessions: [URLSession] = []
 
         // WHEN it is open
-        testee.withOpenSession { sessions.append($0) }
+        testee.withOpenSession { session in DispatchQueue.main.async { sessions.append(session) } }
+        waitUntil(5) { sessions.count == 1 }
         // THEN
         XCTAssertEqual(sessions.count, 1)
 
@@ -106,14 +107,37 @@ class BackgroundURLSessionProviderTests: CoreTestCase {
         testee.close()
         testee.withOpenSession { session in
             session.dataTask(with: .make()).cancel()
-            sessions.append(session)
+            DispatchQueue.main.async { sessions.append(session) }
         }
         // THEN
-        XCTAssertEqual(sessions.count, 1)
         waitUntil(5) { sessions.count == 2 }
         XCTAssertEqual(sessions.count, 2)
         XCTAssertNotEqual(sessions.first, sessions.last)
         XCTAssertEqual(testee.isOpen, true)
+    }
+
+    /// Its answer would count for the new upload of the same file.
+    func test_cancelUploads_shouldEndOnlyThoseOfTheFiles() {
+        testee = BackgroundURLSessionProvider(
+            sessionID: "testSession",
+            sharedContainerID: "testContainer",
+            sessionConfigurationProtocolClasses: [URLProtocolSilentMock.self],
+            uploadProgressObserversCache: mockUploadProgressObserversCache
+        )
+        let tasks = ["file 1", "file 2", "some other file"].map { name in
+            let task = testee.session.dataTask(with: .make())
+            task.taskID = name
+            task.resume()
+            return task
+        }
+        defer { testee.session.invalidateAndCancel() }
+        var results: [Bool] = []
+
+        testee.cancelUploads(named: ["file 1", "file 2"]) { result in DispatchQueue.main.async { results.append(result) } }
+        waitUntil(5) { !results.isEmpty }
+
+        XCTAssertEqual(results, [true])
+        XCTAssertEqual(tasks.map { $0.state == .running }, [false, false, true])
     }
 
     func test_findRunningUploads_whenAnotherProcessHasTheConnection_shouldNotSayThatThereAreNone() {
@@ -218,5 +242,13 @@ private class URLProtocolMock: URLProtocol {
 
     override func startLoading() {}
 
+    override func stopLoading() {}
+}
+
+/// Its requests get no answer.
+private class URLProtocolSilentMock: URLProtocol {
+    override class func canInit(with _: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {}
     override func stopLoading() {}
 }

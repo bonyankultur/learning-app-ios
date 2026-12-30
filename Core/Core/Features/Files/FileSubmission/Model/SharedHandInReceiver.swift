@@ -29,10 +29,12 @@ public final class SharedHandInReceiver {
     private unowned let env: AppEnvironment
     private let accounts: SharedHandInAccounts
     private let idleTime: TimeInterval
+    private let timeAfterRefusal: TimeInterval
     /// An answer that iOS has kept comes a moment after the connection. Before this time, nothing closes it.
     private var staysOpenUntil: TimeInterval = 0
     private let makeFinder: (LoginSession, NSPersistentContainer, API) -> LostHandInFinder?
-    private var newTries: Set<NSManagedObjectID> = []
+    /// By the address of the hand-in, with all who wait for the answer.
+    private var newTries: [URL: [(SharedHandInTry) -> Void]] = [:]
     /// The one that has the connection.
     private var running: FileSubmissionAssembly?
 
@@ -42,15 +44,18 @@ public final class SharedHandInReceiver {
 
     /// - parameters:
     ///   - idleTime: See `BackgroundURLSessionProvider.closeIfIdle`.
+    ///   - timeAfterRefusal: The share sheet has the connection then, and iOS would refuse the next one at once too.
     init(
         env: AppEnvironment,
         accounts: SharedHandInAccounts,
         idleTime: TimeInterval = 10,
+        timeAfterRefusal: TimeInterval = 1.5,
         makeFinder: @escaping (LoginSession, NSPersistentContainer, API) -> LostHandInFinder? = { .init(account: $0, database: $1, api: $2) }
     ) {
         self.env = env
         self.accounts = accounts
         self.idleTime = idleTime
+        self.timeAfterRefusal = timeAfterRefusal
         self.makeFinder = makeFinder
     }
 
@@ -98,30 +103,43 @@ public final class SharedHandInReceiver {
 
     /// Sends a failed hand-in of the open account again. Its files are still here, so nobody needs the other app.
     /// - parameters:
-    ///   - completion: Called on the main thread. Not called if the app tries it already.
-    public func tryAgain(_ id: NSManagedObjectID, completion: @escaping (SharedHandInTry) -> Void) {
-        guard let account = env.currentSession, !env.database.isOnlyInMemory else { return completion(.noAnswer) }
-        guard newTries.insert(id).inserted else { return }
+    ///   - overNewer: True if the person has said yes to `SharedHandInTry.newerSubmission`.
+    ///   - completion: Called on the main thread, for each one who asks. Two pages can show the same hand-in.
+    public func tryAgain(_ id: NSManagedObjectID, overNewer: Bool = false, completion: @escaping (SharedHandInTry) -> Void) {
+        // The page can have another object for the same database, and only the address is the same in both.
+        let database = env.database
+        let name = id.uriRepresentation()
+        guard let account = env.currentSession, !database.isOnlyInMemory,
+              let id = database.persistentStoreCoordinator.managedObjectID(forURIRepresentation: name)
+        else { return completion(.noAnswer) }
+        if newTries[name] != nil {
+            newTries[name]?.append(completion)
+            return
+        }
+        newTries[name] = [completion]
         // The finder of lost hand-ins must not take this one for lost before the uploads run, and the connection must stay.
         let work = accounts.sessionCompletion.begin()
         let end = { [weak self] (result: SharedHandInTry) in
             DispatchQueue.main.async {
-                self?.newTries.remove(id)
                 work.end()
-                completion(result)
+                self?.newTries.removeValue(forKey: name)?.forEach { $0(result) }
             }
         }
 
-        let assembly = accounts.assembly(of: account) ?? accounts.add(account, database: env.database, api: env.api)
-        let repeater = SharedHandInRepeater(id: id, account: account, context: env.database.newBackgroundContext(), api: env.api)
-        repeater.decide { [weak self] decision in
+        let assembly = accounts.assembly(of: account, in: database, api: env.api)
+        let repeater = SharedHandInRepeater(id: id, account: account, context: database.newBackgroundContext(), api: env.api)
+        repeater.decide(overNewer: overNewer) { [weak self] decision in
             switch decision {
             case .end(let result):
                 end(result)
-            case .send:
+            case .send(let taskIDs):
                 guard let self else { return end(.noAnswer) }
                 if running == nil { connect(assembly, completion: nil, canAnswerCome: true) }
-                assembly.start(fileSubmissionID: id, through: running?.backgroundURLSessionProvider) { end(.started) }
+                guard let provider = running?.backgroundURLSessionProvider else { return end(.noAnswer) }
+                provider.cancelUploads(named: taskIDs) { areGone in
+                    guard areGone else { return end(.noAnswer) }
+                    assembly.start(fileSubmissionID: id, through: provider) { end(.started) }
+                }
             }
         }
     }
@@ -167,7 +185,12 @@ public final class SharedHandInReceiver {
                 guard let self, let assembly, self.running === assembly, !assembly.backgroundURLSessionProvider.isOpen else { return }
                 self.running = nil
                 // It can have come while the old one was closing, and that one gives it to nobody.
-                if self.accounts.sessionCompletion.needsConnection { self.connect(assembly, completion: nil, canAnswerCome: true) }
+                guard self.accounts.sessionCompletion.needsConnection else { return }
+                guard assembly.backgroundURLSessionProvider.isRefused else { return self.connect(assembly, completion: nil, canAnswerCome: true) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + self.timeAfterRefusal) { [weak self] in
+                    guard let self, self.running == nil, self.accounts.sessionCompletion.needsConnection else { return }
+                    self.connect(assembly, completion: nil, canAnswerCome: true)
+                }
             }
         }
         accounts.sessionCompletion.didBecomeIdle = { [weak self] in self?.stayOpen() }
