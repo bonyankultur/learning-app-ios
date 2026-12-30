@@ -31,7 +31,8 @@ final class LivelineTests: CoreTestCase {
     private var scheduler: TestSchedulerOf<DispatchQueue>!
     private var testee: Liveline!
     private var news: [Liveline.News]!
-    private var countRequests: Int!
+    /// Not taken away at the end of a test: `UnreadMessageCount.shared` lives on, and its question can come during the next class.
+    private var countRequests = 0
     private var subscription: AnyCancellable?
 
     override func setUp() {
@@ -41,6 +42,8 @@ final class LivelineTests: CoreTestCase {
         testee = Liveline(transport: transport, scheduler: scheduler.eraseToAnyScheduler()) { LivelineRules { 0 } }
         news = []
         countRequests = 0
+        // As in the app, where nobody has a line before they have opened an account
+        environment.userDidLogin(session: currentSession)
         subscription = testee.didHear.sink { [weak self] in self?.news.append($0) }
         mockCanvas()
         testee.start()
@@ -48,11 +51,11 @@ final class LivelineTests: CoreTestCase {
 
     override func tearDown() {
         subscription = nil
+        goToBackground()
         testee = nil
         transport = nil
         scheduler = nil
         news = nil
-        countRequests = nil
         TabBarBadgeCounts.unreadMessageCount = 0
         super.tearDown()
     }
@@ -296,7 +299,6 @@ final class LivelineTests: CoreTestCase {
     // MARK: - Person
 
     func test_person_whenAnotherOneOpensTheApp_shouldHearNothingOfTheFirst() {
-        environment.userDidLogin(session: currentSession)
         makeReadyLine()
         let first = transport.lines.last
 
@@ -312,22 +314,37 @@ final class LivelineTests: CoreTestCase {
         XCTAssertEqual(news, [])
     }
 
-    func test_person_whenNobodyIsHereAnyMore_shouldEndTheLine() {
-        // WHEN the person logs out
-        environment.userDidLogin(session: currentSession)
+    func test_person_whenTheyLogOut_shouldEndTheLineAtOnce() {
+        // The logout deletes the files of its person, and the other tests need those of theirs
+        let person = LoginSession.make(accessToken: "some key", userID: "7")
+        environment.userDidLogin(session: person)
         makeReadyLine()
-        environment.userDidLogout(session: currentSession)
-        // THEN
-        XCTAssertEqual(transport.lines.last?.isClosed, true)
+        news = []
 
-        // WHEN the start page opens
-        environment.userDidLogin(session: currentSession)
-        XCTAssertEqual(transport.lines.last?.isClosed, false)
+        environment.userDidLogout(session: person)
+        // THEN
+        XCTAssertEqual(transport.lines.last?.key, "some key")
+        XCTAssertEqual(transport.lines.last?.isClosed, true)
+        XCTAssertEqual(testee.isReady, false)
+        hear(conversation: "42")
+        scheduler.advance(by: .seconds(3600))
+        XCTAssertEqual(news, [])
+        XCTAssertEqual(transport.lines.count, 1)
+    }
+
+    func test_person_whenTheStartPageOpens_shouldEndTheLineAtOnce() {
+        makeReadyLine()
+
         environment.widgetUserDidLogout()
         // THEN
         XCTAssertEqual(transport.lines.last?.isClosed, true)
+
+        // WHEN another account works in the background, and nobody has opened one
+        environment.userDidLogin(session: .make(userID: "42"), isSilent: true)
         scheduler.advance(by: .seconds(3600))
-        XCTAssertEqual(transport.lines.allSatisfy(\.isClosed), true)
+        // THEN
+        XCTAssertEqual(transport.lines.count, 1)
+        XCTAssertEqual(transport.askCount, 1)
     }
 
     func test_person_whenTheyActAsSomebodyElse_shouldHaveNoLine() {
@@ -335,7 +352,7 @@ final class LivelineTests: CoreTestCase {
         let testStudent = LoginSession.make(masquerader: URL(string: "https://canvas.instructure.com/fake-students/1"))
 
         for session in [child, testStudent] {
-            environment.currentSession = session
+            environment.userDidLogin(session: session)
             comeToFront()
             scheduler.advance(by: .seconds(3600))
             goToBackground()
@@ -346,7 +363,7 @@ final class LivelineTests: CoreTestCase {
     }
 
     func test_person_whenTheServerIsNotSecure_shouldHaveNoLine() throws {
-        environment.currentSession = .make(baseURL: try XCTUnwrap(URL(string: "http://canvas.instructure.com")))
+        environment.userDidLogin(session: .make(baseURL: try XCTUnwrap(URL(string: "http://canvas.instructure.com"))))
 
         comeToFront()
 
@@ -354,7 +371,6 @@ final class LivelineTests: CoreTestCase {
     }
 
     func test_person_whenAnotherAccountWorksInTheBackground_shouldNotListen() {
-        environment.userDidLogin(session: currentSession)
         makeReadyLine()
         news = []
 
@@ -382,7 +398,6 @@ final class LivelineTests: CoreTestCase {
     }
 
     func test_person_whenTheLineGetsReadyDuringTheWorkOfAnotherAccount_shouldLoadLater() {
-        environment.userDidLogin(session: currentSession)
         comeToFront()
         environment.userDidLogin(session: .make(userID: "42"), isSilent: true)
 
