@@ -72,7 +72,9 @@ private struct UnsentWorkInMemory: UnsentWorkKeeper {
 
 extension UploadManager: UnsentWorkKeeper {
 
+    /// - returns: True also if the database of the uploads did not open. Nobody can say what waits in it.
     func hasUnsentWork(of session: LoginSession) -> Bool {
+        guard !database.isOnlyInMemory else { return true }
         let context = database.newBackgroundContext()
         return context.performAndWait {
             files(of: session, in: context).contains { $0.isUnsent }
@@ -143,7 +145,7 @@ struct SharedHandIns: UnsentWorkKeeper {
     func hasUnsentWork(of session: LoginSession) -> Bool {
         let database = database(of: session)
         let aside = AsideAccountDatabase(database: databaseURL(of: session))
-        guard database?.isOnlyInMemory != true, aside.urls.isEmpty, !aside.isMoving else { return true }
+        guard database?.isOnlyInMemory != true, !aside.hasUnsettledOnes, !aside.isMoving else { return true }
         return read(database) { handIns in
             handIns.contains { !$0.isSubmitted && !$0.isHiddenOnDashboard }
         } ?? false

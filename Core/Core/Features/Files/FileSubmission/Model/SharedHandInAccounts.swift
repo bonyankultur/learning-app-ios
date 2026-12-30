@@ -32,26 +32,31 @@ final class SharedHandInAccounts {
 
     private let databaseURL: (LoginSession) -> URL
     private let openDatabase: (LoginSession) -> NSPersistentContainer
-    private let makeAssembly: (NSPersistentContainer, API) -> FileSubmissionAssembly
+    private let makeAssembly: (NSPersistentContainer, API, BackgroundSessionCompletion) -> FileSubmissionAssembly
+    /// All accounts work for the same call of iOS.
+    let sessionCompletion: BackgroundSessionCompletion
 
     /// The answers do not come on the main thread. Nothing is opened inside the lock, because that can take seconds.
     private let lock = NSLock()
     private var entries: [Entry] = []
-    private var completion: (() -> Void)?
 
     init(
         databaseURL: @escaping (LoginSession) -> URL = { URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: $0) },
         openDatabase: @escaping (LoginSession) -> NSPersistentContainer = { .create(session: $0) },
-        makeAssembly: @escaping (NSPersistentContainer, API) -> FileSubmissionAssembly = { .makeShareExtensionAssembly(container: $0, api: $1) }
+        makeAssembly: @escaping (NSPersistentContainer, API, BackgroundSessionCompletion) -> FileSubmissionAssembly = {
+            .makeShareExtensionAssembly(container: $0, api: $1, backgroundSessionCompletion: $2)
+        },
+        sessionCompletion: BackgroundSessionCompletion = .init()
     ) {
         self.databaseURL = databaseURL
         self.openDatabase = openDatabase
         self.makeAssembly = makeAssembly
+        self.sessionCompletion = sessionCompletion
     }
 
     /// The account is open in the app. Its answers go through this database from now on.
     func add(_ account: LoginSession, database: NSPersistentContainer, api: API) -> FileSubmissionAssembly {
-        let assembly = makeAssembly(database, api)
+        let assembly = makeAssembly(database, api, sessionCompletion)
         lock.withLock { save(assembly, of: account, database: database) }
         return assembly
     }
@@ -77,21 +82,12 @@ final class SharedHandInAccounts {
         lock.withLock { entries.removeAll { $0.account == account } }
     }
 
-    /// - parameters:
-    ///   - completion: Called after the next hand-in of each account.
-    func setCompletion(_ completion: @escaping () -> Void) {
-        lock.withLock {
-            self.completion = completion
-            entries.forEach { $0.assembly.setCompletion(completion) }
-        }
-    }
-
     // MARK: - Private helpers
 
     private func open(_ account: LoginSession) -> FileSubmissionAssembly? {
         let database = openDatabase(account)
         guard !database.isOnlyInMemory else { return nil }
-        let assembly = makeAssembly(database, API(account))
+        let assembly = makeAssembly(database, API(account), sessionCompletion)
         return lock.withLock {
             // The person can have opened it in the meantime, or have logged out.
             if let known = entries.first(where: { $0.account == account })?.assembly { return known }
@@ -104,7 +100,6 @@ final class SharedHandInAccounts {
     private func save(_ assembly: FileSubmissionAssembly, of account: LoginSession, database: NSPersistentContainer) {
         entries.removeAll { $0.account == account }
         guard let databaseID = database.persistentStoreCoordinator.persistentStores.first?.identifier else { return }
-        if let completion { assembly.setCompletion(completion) }
         entries.append(Entry(account: account, databaseID: databaseID.lowercased(), assembly: assembly))
     }
 

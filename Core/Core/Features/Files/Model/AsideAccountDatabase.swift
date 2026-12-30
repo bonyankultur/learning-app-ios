@@ -49,6 +49,8 @@ struct AsideAccountDatabase {
     var urls: [URL] { folders(Self.prefix).map(databaseURL) }
     /// Those that can still open. Nobody has tried them yet, or something stood in the way that goes away again.
     var urlsThatCanOpen: [URL] { folders(Self.prefix).filter { !isBroken($0) }.map(databaseURL) }
+    /// Something can still wait in one of them. If it is settled, the person has heard that its files are lost.
+    var hasUnsettledOnes: Bool { folders(Self.prefix).contains { !isSettled($0) } }
     var hasBrokenOnes: Bool { folders(Self.prefix).contains(where: isBroken) }
     /// The parts of the database are in two places. Nobody can say what is in it, and nothing may take its place.
     var isMoving: Bool { !folders(Self.movingPrefix).isEmpty }

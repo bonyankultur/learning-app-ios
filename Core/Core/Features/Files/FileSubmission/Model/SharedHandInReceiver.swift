@@ -28,15 +28,20 @@ import Foundation
 public final class SharedHandInReceiver {
     private let env: AppEnvironment
     private let accounts: SharedHandInAccounts
-    private var running: (assembly: FileSubmissionAssembly, completions: Completions)?
+    private let idleTime: TimeInterval
+    /// The one that has the connection.
+    private var running: FileSubmissionAssembly?
 
     public convenience init(env: AppEnvironment) {
         self.init(env: env, accounts: .init())
     }
 
-    init(env: AppEnvironment, accounts: SharedHandInAccounts) {
+    /// - parameters:
+    ///   - idleTime: See `BackgroundURLSessionProvider.closeIfIdle`.
+    init(env: AppEnvironment, accounts: SharedHandInAccounts, idleTime: TimeInterval = 10) {
         self.env = env
         self.accounts = accounts
+        self.idleTime = idleTime
     }
 
     /// A person has opened an account. If the app was closed by hand during an upload, iOS does not start it for the answer.
@@ -53,10 +58,7 @@ public final class SharedHandInReceiver {
     ///   - completion: Called on the main thread when the app has done its work, or at once if the answer must wait for a start that can take it. That is
     ///     so if the database does not open, and before the first unlock of the phone, when nobody can read the accounts.
     public func systemHasAnswer(completion: @escaping () -> Void) {
-        if let running {
-            running.completions.add(completion)
-            return listen(running.assembly, completions: running.completions)
-        }
+        if let running { return running.connectToBackgroundURLSession(completion) }
         guard let account = LoginSession.mostRecent else { return completion() }
         guard account != env.currentSession else {
             guard !env.database.isOnlyInMemory else { return completion() }
@@ -72,37 +74,24 @@ public final class SharedHandInReceiver {
     }
 
     private func connect(_ assembly: FileSubmissionAssembly, completion: (() -> Void)?) {
-        assembly.backgroundURLSessionProvider.findObserversCache = { [weak accounts] taskID in
+        let provider = assembly.backgroundURLSessionProvider
+        let sessionCompletion = accounts.sessionCompletion
+        let closeIfIdle: () -> Void = { [weak provider, idleTime] in
+            provider?.closeIfIdle(after: idleTime, isBusy: { sessionCompletion.isBusy })
+        }
+        provider.findObserversCache = { [weak accounts] taskID in
             accounts?.assembly(forTask: taskID)?.uploadProgressObserversCache
         }
-        let completions = Completions()
-        if let completion { completions.add(completion) }
-        running = (assembly, completions)
-        listen(assembly, completions: completions)
-    }
-
-    private func listen(_ assembly: FileSubmissionAssembly, completions: Completions) {
-        let didEnd = { [weak self, weak assembly] in
+        provider.taskDidEnd = closeIfIdle
+        provider.didClose = { [weak self, weak assembly] in
             DispatchQueue.main.async {
-                completions.callAll()
-                if let self, let assembly, self.running?.assembly === assembly { self.running = nil }
+                // iOS can have had an answer in the meantime, and then there is a new session.
+                if let self, let assembly, self.running === assembly, !assembly.backgroundURLSessionProvider.isOpen { self.running = nil }
             }
         }
-        // The hand-in can be one of another account.
-        accounts.setCompletion(didEnd)
-        assembly.connectToBackgroundURLSession(didEnd)
-    }
-
-    /// iOS wants to hear each of them, also if another account has opened since.
-    private final class Completions {
-        private var all: [() -> Void] = []
-
-        func add(_ completion: @escaping () -> Void) { all.append(completion) }
-
-        func callAll() {
-            let all = all
-            self.all = []
-            all.forEach { $0() }
-        }
+        sessionCompletion.didBecomeIdle = closeIfIdle
+        running = assembly
+        assembly.connectToBackgroundURLSession(completion)
+        closeIfIdle()
     }
 }

@@ -141,6 +141,37 @@ final class UnsentWorkTests: CoreTestCase {
         XCTAssertEqual(exists(of: session), true)
     }
 
+    /// The work that the person has made in the app is in the database of all accounts.
+    func test_hasUnsentWork_whenTheDatabaseOfAllAccountsIsOnlyInMemory_shouldBeTrue() throws {
+        let uploads = UploadManager(env: environment, identifier: "UnsentWorkTests")
+        let folder = UnsentWorkFolder(
+            root: workingDirectory.appendingPathComponent("UnsentWorkTests"),
+            oldDatabaseFolder: workingDirectory.appendingPathComponent("UnsentWorkTests old"),
+            oldUploads: workingDirectory.appendingPathComponent("UnsentWorkTests old uploads")
+        )
+        try makeFolder(of: folder.database)
+        try "no database".write(to: folder.database, atomically: true, encoding: .utf8)
+        XCTAssertEqual(uploads.hasUnsentWork(of: currentSession), false)
+
+        environment.globalDatabase = .create(appGroup: nil, session: nil, unsentWork: folder, isExtension: true)
+
+        XCTAssertEqual(environment.globalDatabase.isOnlyInMemory, true)
+        XCTAssertEqual(uploads.hasUnsentWork(of: currentSession), true)
+    }
+
+    /// The person has heard that its files are lost, so the question would only say it again at each logout.
+    func test_exists_whenTheDatabaseThatIsSetAsideIsSettled_shouldBeFalse() throws {
+        let database = URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: currentSession)
+        let folder = database.deletingLastPathComponent().appendingPathComponent("Database.aside-42", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        XCTAssertEqual(exists(of: currentSession), true)
+
+        try Data().write(to: folder.appendingPathComponent("settled"))
+
+        XCTAssertEqual(exists(of: currentSession), false)
+    }
+
     func test_exists_whenADatabaseIsSetAsideOrOnItsWay_shouldBeTrue() throws {
         let database = URL.Directories.databaseURL(appGroup: Bundle.main.appGroupID(), session: currentSession)
         XCTAssertEqual(exists(of: currentSession), false)

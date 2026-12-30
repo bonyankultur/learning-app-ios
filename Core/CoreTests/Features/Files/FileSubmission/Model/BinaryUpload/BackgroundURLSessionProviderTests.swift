@@ -87,6 +87,27 @@ class BackgroundURLSessionProviderTests: CoreTestCase {
         XCTAssertEqual(mockUploadProgressObserversCache.receivedCompletionError?.localizedDescription, NSError.instructureError("test error").localizedDescription)
     }
 
+    func test_closeIfIdle_whenAnAnswerComesInTheMeantime_shouldWaitAgain() {
+        testee = BackgroundURLSessionProvider(
+            sessionID: "testSession",
+            sharedContainerID: "testContainer",
+            sessionConfigurationProtocolClasses: [URLProtocolMock.self],
+            uploadProgressObserversCache: mockUploadProgressObserversCache
+        )
+        _ = testee.session
+        testee.closeIfIdle(after: 0.5) { false }
+        RunLoop.main.run(until: Date() + 0.3)
+
+        // WHEN the answer for the first file comes
+        testee.closeIfIdle(after: 0.5) { false }
+        RunLoop.main.run(until: Date() + 0.35)
+        // THEN the one for the second file still has its time
+        XCTAssertEqual(testee.isOpen, true)
+
+        waitUntil(5) { !testee.isOpen }
+        XCTAssertEqual(testee.isOpen, false)
+    }
+
     func test_findObserversCache_shouldDecideWhoGetsTheAnswer() {
         let other = MockFileUploadProgressObserversCache()
         testee.findObserversCache = { $0 == "some name" ? other : nil }

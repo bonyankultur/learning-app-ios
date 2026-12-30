@@ -119,6 +119,7 @@ class FileSubmissionAssemblyTests: CoreTestCase {
         testee.connectToBackgroundURLSession {
             expectation.fulfill()
         }
+        session.delegate?.urlSessionDidFinishEvents?(forBackgroundURLSession: session)
 
         waitForExpectations(timeout: 5)
     }

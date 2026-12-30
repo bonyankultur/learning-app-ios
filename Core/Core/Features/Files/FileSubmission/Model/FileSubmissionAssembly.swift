@@ -39,19 +39,20 @@ public class FileSubmissionAssembly {
         - sessionID: The background session identifier. Must be unique for each process (app / share extension).
         - sharedContainerID: The container identifier shared between the app and its extensions. Background URLSession read/write this directory.
         - sessionConfigurationProtocolClasses: Protocol handler configurations. Not needed by default, used for unit test targets only.
+        - backgroundSessionCompletion: The same one for all accounts that get their answers through one connection.
      */
     public init(
         container: NSPersistentContainer,
         sessionID: String,
         sharedContainerID: String,
         sessionConfigurationProtocolClasses: [AnyClass]?,
-        api: API
+        api: API,
+        backgroundSessionCompletion: BackgroundSessionCompletion = .init()
     ) {
         /** A background context so we can work with it from any background thread. */
         let backgroundContext = container.newBackgroundContext()
         // If the app takes control of the upload respect what it does in CoreData and discard our context's changes
         backgroundContext.mergePolicy = NSMergePolicy.rollback
-        let backgroundSessionCompletion = BackgroundSessionCompletion()
         let fileSubmissionSubmitter = FileSubmissionSubmitter(api: api, context: backgroundContext)
         let cleaner = FileSubmissionCleanup(context: backgroundContext)
         let notificationsSender = SubmissionCompletedNotificationsSender(
@@ -61,17 +62,21 @@ public class FileSubmissionAssembly {
         let uploadProgressObserversCache = FileUploadProgressObserversCache(context: backgroundContext) { fileSubmissionID, fileUploadItemID in
             let observer = FileUploadProgressObserver(context: backgroundContext, fileUploadItemID: fileUploadItemID)
             var subscription: AnyCancellable?
+            var work: BackgroundSessionCompletion.Work?
             let abortHandler = {
                 subscription?.cancel()
                 subscription = nil
                 FileSubmissionBackgroundTerminationHandler(context: backgroundContext, notificationsSender: notificationsSender)
                     .handleTermination(fileUploadItemID: fileUploadItemID)
+                work?.end()
             }
             let backgroundActivity = BackgroundActivity(processManager: ProcessInfo.processInfo,
                                                         activityName: "File Submission")
 
             subscription = observer
-                .uploadCompleted.mapError { $0 as Error }
+                .uploadCompleted
+                .handleEvents(receiveOutput: { work = backgroundSessionCompletion.begin() })
+                .mapError { $0 as Error }
                 .flatMap { AllFileUploadFinishedCheck(context: backgroundContext, fileSubmissionID: fileSubmissionID).isAllUploadFinished().mapError { $0 as Error } }
                 .flatMap { backgroundActivity.start(abortHandler: abortHandler) }
                 .flatMap { fileSubmissionSubmitter.submitFiles(fileSubmissionID: fileSubmissionID).mapError { $0 as Error } }
@@ -84,7 +89,7 @@ public class FileSubmissionAssembly {
                     return error
                 }
                 .sink { _ in
-                    backgroundSessionCompletion.backgroundOperationsFinished()
+                    work?.end()
                     backgroundActivity.stopAndWait()
                     subscription?.cancel()
                     subscription = nil
@@ -97,6 +102,7 @@ public class FileSubmissionAssembly {
             sessionConfigurationProtocolClasses: sessionConfigurationProtocolClasses,
             uploadProgressObserversCache: uploadProgressObserversCache
         )
+        backgroundURLSessionProvider.didGetAllAnswers = { backgroundSessionCompletion.didGetAllAnswers() }
 
         self.submissionPreparation = FileSubmissionPreparation(context: backgroundContext)
         self.backgroundContext = backgroundContext
@@ -133,25 +139,12 @@ public class FileSubmissionAssembly {
     /**
      Use this method to pass he completion block received in handleEventsForBackgroundURLSession appdelegate method when the share extension
      is doing background uploading. This method also creates the necessary `URLSession` object that receives delegate method updates.
+     See `BackgroundSessionCompletion` for the moment when the block is called.
      */
     public func connectToBackgroundURLSession(_ completion: (() -> Void)?) {
-        backgroundSessionCompletion.callback = completion
+        if let completion { backgroundSessionCompletion.add(completion) }
         // This will create the background URLSession
         _ = backgroundURLSessionProvider.session
-
-        backgroundURLSessionProvider.session.getAllTasks(completionHandler: { [weak backgroundURLSessionProvider] tasks in
-            if tasks.isEmpty {
-                backgroundURLSessionProvider?.session.finishTasksAndInvalidate()
-                completion?()
-            }
-        })
-    }
-
-    /// For an assembly that gets its answers through the connection of another one.
-    /// - parameters:
-    ///   - completion: Called one time, after the next hand-in.
-    func setCompletion(_ completion: @escaping () -> Void) {
-        backgroundSessionCompletion.callback = completion
     }
 
     /**
@@ -182,12 +175,14 @@ public extension FileSubmissionAssembly {
     static func makeShareExtensionAssembly(
         container: NSPersistentContainer = AppEnvironment.shared.database,
         api: API = AppEnvironment.shared.api,
-        sessionConfigurationProtocolClasses: [AnyClass]? = nil
+        sessionConfigurationProtocolClasses: [AnyClass]? = nil,
+        backgroundSessionCompletion: BackgroundSessionCompletion = .init()
     ) -> FileSubmissionAssembly {
         FileSubmissionAssembly(container: container,
                                sessionID: ShareExtensionSessionID,
                                sharedContainerID: "group.instructure.shared",
                                sessionConfigurationProtocolClasses: sessionConfigurationProtocolClasses,
-                               api: api)
+                               api: api,
+                               backgroundSessionCompletion: backgroundSessionCompletion)
     }
 }

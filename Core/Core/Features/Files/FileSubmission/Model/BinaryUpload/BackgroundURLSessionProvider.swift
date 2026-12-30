@@ -32,7 +32,10 @@ public class BackgroundURLSessionProvider: NSObject {
         return session
     }
 
+    var isOpen: Bool { activeSession != nil }
+
     private var activeSession: URLSession?
+    private var newestCloseID = 0
     private let sessionID: String
     private let sharedContainerID: String
     private let sessionConfigurationProtocolClasses: [AnyClass]?
@@ -57,6 +60,31 @@ public class BackgroundURLSessionProvider: NSObject {
         self.sharedContainerID = sharedContainerID
         self.sessionConfigurationProtocolClasses = sessionConfigurationProtocolClasses
         self.uploadProgressObserversCache = uploadProgressObserversCache
+    }
+
+    /// iOS has given all answers that it had.
+    var didGetAllAnswers: (() -> Void)?
+    /// Not on the main thread.
+    var taskDidEnd: (() -> Void)?
+    /// The connection is gone. The next one needs a new session.
+    var didClose: (() -> Void)?
+
+    /// Two connections with the same name disturb each other, and the share sheet needs one too. So the app keeps its own no longer than it needs it.
+    ///
+    /// Call it on the main thread, and again at each answer: the time begins anew then. The answer for the second file of a hand-in can come a moment
+    /// after the first one, when iOS has no running upload any more.
+    /// - parameters:
+    ///   - time: An upload that has ended while the app was closed is not among the running ones, and its answer comes a moment later.
+    ///   - isBusy: True if the connection must stay. Then ask again when that has ended.
+    func closeIfIdle(after time: TimeInterval, isBusy: @escaping () -> Bool) {
+        newestCloseID += 1
+        let id = newestCloseID
+        DispatchQueue.main.asyncAfter(deadline: .now() + time) { [weak self] in
+            guard let self, id == newestCloseID, let session = activeSession, !isBusy() else { return }
+            session.getAllTasks { tasks in
+                if tasks.isEmpty, !isBusy() { session.finishTasksAndInvalidate() }
+            }
+        }
     }
 
     private func observersCache(for task: URLSessionTask) -> FileUploadProgressObserversCache? {
@@ -84,13 +112,15 @@ extension BackgroundURLSessionProvider: URLSessionDelegate {
      */
     public func urlSession(_: URLSession, didBecomeInvalidWithError _: Error?) {
         activeSession = nil
+        didClose?()
     }
 
     /**
-     If there are no more events to handle in this background session then we invalidate it
-     and call the completion handler received via `UIApplicationDelegate:handleEventsForBackgroundURLSession`.
+     If there are no more events to handle in this background session then we invalidate it. The completion handler received via
+     `UIApplicationDelegate:handleEventsForBackgroundURLSession` is called when the work with these events has ended too.
      */
     public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        didGetAllAnswers?()
         session.finishTasksAndInvalidate()
     }
 }
@@ -102,6 +132,7 @@ extension BackgroundURLSessionProvider: URLSessionTaskDelegate {
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         observersCache(for: task)?.urlSession(session, task: task, didCompleteWithError: error)
+        taskDidEnd?()
     }
 }
 
