@@ -24,17 +24,24 @@ import Foundation
  */
 public class BackgroundURLSessionProvider: NSObject {
     public var session: URLSession {
-        if let activeSession = activeSession {
-            return activeSession
+        lock.withLock {
+            if let activeSession = activeSession {
+                return activeSession
+            }
+            let session = createSession()
+            activeSession = session
+            return session
         }
-        let session = createSession()
-        activeSession = session
-        return session
     }
 
-    var isOpen: Bool { activeSession != nil }
+    var isOpen: Bool { lock.withLock { activeSession != nil } }
 
+    /// iOS closes the session on a thread of its own, while another one begins an upload.
+    private let lock = NSRecursiveLock()
     private var activeSession: URLSession?
+    /// A session that closes takes no new upload. The app would end with one.
+    private var isClosing = false
+    private var waitingForNewSession: [(URLSession) -> Void] = []
     private var newestCloseID = 0
     /// iOS gives the connection to one process at a time, and refuses the second one. It shows no uploads then, although there can be some.
     private var isRefused = false
@@ -84,10 +91,29 @@ public class BackgroundURLSessionProvider: NSObject {
         newestCloseID += 1
         let id = newestCloseID
         DispatchQueue.main.asyncAfter(deadline: .now() + time) { [weak self] in
-            guard let self, id == newestCloseID, let session = activeSession, !isBusy() else { return }
-            session.getAllTasks { tasks in
-                if tasks.isEmpty, !isBusy() { session.finishTasksAndInvalidate() }
+            // In this order: `isOpen` waits while uploads begin, and the main thread must not.
+            guard let self, id == newestCloseID, !isBusy(), isOpen else { return }
+            session.getAllTasks { [weak self] tasks in
+                if tasks.isEmpty, !isBusy() { self?.close() }
             }
+        }
+    }
+
+    /// The uploads that run go on, and their answers still come.
+    func close() {
+        lock.withLock {
+            guard let activeSession else { return }
+            isClosing = true
+            activeSession.finishTasksAndInvalidate()
+        }
+    }
+
+    /// - parameters:
+    ///   - start: Gets a session that takes new uploads, at once or when the old one has closed. Nobody can close it in the meantime.
+    func withOpenSession(_ start: @escaping (URLSession) -> Void) {
+        lock.withLock {
+            guard !isClosing else { return waitingForNewSession.append(start) }
+            start(session)
         }
     }
 
@@ -132,7 +158,13 @@ extension BackgroundURLSessionProvider: URLSessionDelegate {
      */
     public func urlSession(_: URLSession, didBecomeInvalidWithError error: Error?) {
         checkRefusal(error)
-        activeSession = nil
+        let waiting = lock.withLock { () -> [(URLSession) -> Void] in
+            defer { waitingForNewSession = [] }
+            activeSession = nil
+            isClosing = false
+            return waitingForNewSession
+        }
+        waiting.forEach(withOpenSession)
         didClose?()
     }
 
@@ -142,7 +174,7 @@ extension BackgroundURLSessionProvider: URLSessionDelegate {
      */
     public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         didGetAllAnswers?()
-        session.finishTasksAndInvalidate()
+        close()
     }
 }
 

@@ -187,6 +187,46 @@ class FileUploadNotificationCardViewModelTests: CoreTestCase {
         XCTAssertFalse(viewModel.items.contains(where: { $0.id == submission.objectID }))
     }
 
+    // MARK: - Try again
+
+    func test_tryAgain_shouldShowTheUploadAtOnceAndThenTheAnswer() throws {
+        var completions: [(SharedHandInTry) -> Void] = []
+        viewModel = FileUploadNotificationCardListViewModel(environment: environment) { completions.append($1) }
+        createSubmission(fileUploadItem: createFileUploadItemUploadError())
+        saveFiles()
+        let tryAgain = try XCTUnwrap(viewModel.items.first?.tryAgainDidTap)
+        XCTAssertEqual(viewModel.items.first?.message, nil)
+
+        // WHEN the person taps twice
+        tryAgain()
+        tryAgain()
+        // THEN
+        XCTAssertEqual(completions.count, 1)
+        XCTAssertEqual(viewModel.items.first?.state, .uploading)
+        XCTAssertNil(viewModel.items.first?.tryAgainDidTap)
+
+        // WHEN there is no network
+        completions[0](.noAnswer)
+        // THEN the button stays
+        XCTAssertEqual(viewModel.items.first?.state, .failure)
+        XCTAssertEqual(viewModel.items.first?.message, "Check the network and try again.")
+        XCTAssertNotNil(viewModel.items.first?.tryAgainDidTap)
+
+        // WHEN the server takes nothing more
+        tryAgain()
+        completions[1](.refused(text: "some reason"))
+        // THEN
+        XCTAssertEqual(viewModel.items.first?.message, "some reason")
+        XCTAssertNil(viewModel.items.first?.tryAgainDidTap)
+    }
+
+    func test_tryAgainDidTap_shouldBeThereOnlyAfterAFailure() {
+        createSubmission(fileUploadItem: createFileUploadItemUploading())
+        saveFiles()
+
+        XCTAssertNil(viewModel.items.first?.tryAgainDidTap)
+    }
+
     private func createFileUploadItemUploading() -> FileUploadItem {
         let file: FileUploadItem = databaseClient.insert()
         file.bytesToUpload = 10

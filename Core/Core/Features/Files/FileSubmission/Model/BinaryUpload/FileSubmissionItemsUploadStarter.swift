@@ -36,14 +36,27 @@ public class FileSubmissionItemsUploadStarter {
     }
 
     /**
+     - parameters:
+        - connection: The app has one connection for all its accounts, and it stays open. Without it, the own one is used and closes after the uploads.
      - returns: A `Future` that finishes when all available files for upload have started their uploading. Fails if the submission doesn't exist.
      */
-    public func startUploads(fileSubmissionID: NSManagedObjectID) -> Future<Void, Error> {
-        Future<Void, Error> { self.uploadFiles(fileSubmissionID: fileSubmissionID, promise: $0) }
+    public func startUploads(fileSubmissionID: NSManagedObjectID, through connection: BackgroundURLSessionProvider? = nil) -> Future<Void, Error> {
+        Future<Void, Error> { promise in
+            guard let connection else {
+                return self.uploadFiles(fileSubmissionID: fileSubmissionID, session: self.backgroundSessionProvider.session) { result in
+                    // We want to disconnect from the session and tear it down after all uploads complete
+                    self.backgroundSessionProvider.close()
+                    promise(result)
+                }
+            }
+            connection.withOpenSession { session in
+                self.uploadFiles(fileSubmissionID: fileSubmissionID, session: session, promise: promise)
+            }
+        }
     }
 
-    private func uploadFiles(fileSubmissionID: NSManagedObjectID, promise: @escaping Future<Void, Error>.Promise) {
-        context.perform { [self] in
+    private func uploadFiles(fileSubmissionID: NSManagedObjectID, session: URLSession, promise: @escaping Future<Void, Error>.Promise) {
+        context.performAndWait {
             guard let submission = try? context.existingObject(with: fileSubmissionID) as? FileSubmission else {
                 promise(.failure(FileSubmissionErrors.CoreData.submissionNotFound))
                 return
@@ -60,7 +73,7 @@ public class FileSubmissionItemsUploadStarter {
                 file.bytesUploaded = 0
 
                 let request = PostFileUploadRequest(fileURL: file.localFileURL, target: uploadTarget)
-                let api = API(baseURL: uploadTarget.upload_url, urlSession: backgroundSessionProvider.session)
+                let api = API(baseURL: uploadTarget.upload_url, urlSession: session)
 
                 do {
                     var task = try api.uploadTask(request)
@@ -71,8 +84,6 @@ public class FileSubmissionItemsUploadStarter {
                 }
             }
 
-            // We want to disconnect from the session and tear it down after all uploads complete
-            backgroundSessionProvider.session.finishTasksAndInvalidate()
             try? context.saveAndNotify()
             promise(.success(()))
         }

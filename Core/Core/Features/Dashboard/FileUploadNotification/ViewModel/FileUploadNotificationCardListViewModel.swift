@@ -19,6 +19,7 @@
 import Combine
 import CoreData
 import SwiftUI
+import UIKit
 
 public final class FileUploadNotificationCardListViewModel: ObservableObject {
     // MARK: - Dependencies
@@ -63,11 +64,21 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
     }()
 
     private var subscriptions = Set<AnyCancellable>()
+    private let tryAgain: (NSManagedObjectID, @escaping (SharedHandInTry) -> Void) -> Void
+    /// The server is asked first, and the database does not know of the new try before that.
+    private var runningTries: Set<NSManagedObjectID> = []
+    private var answers: [NSManagedObjectID: SharedHandInTry] = [:]
 
     // MARK: - Init
 
-    public init(environment: AppEnvironment = .shared) {
+    /// - parameters:
+    ///   - tryAgain: See `SharedHandInReceiver.tryAgain`.
+    public init(
+        environment: AppEnvironment = .shared,
+        tryAgain: ((NSManagedObjectID, @escaping (SharedHandInTry) -> Void) -> Void)? = nil
+    ) {
         self.environment = environment
+        self.tryAgain = tryAgain ?? { [unowned environment] in environment.sharedHandInReceiver.tryAgain($0, completion: $1) }
         self.localViewContext = {
             let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
             context.persistentStoreCoordinator = environment.database.persistentStoreCoordinator
@@ -109,6 +120,22 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
         }
     }
 
+    private func tryAgainDidTap(_ id: NSManagedObjectID) {
+        guard runningTries.insert(id).inserted else { return }
+        answers[id] = nil
+        update()
+        UIAccessibility.announce(FileUploadNotificationCardItemViewModel.State.uploading.text)
+        tryAgain(id) { [weak self] answer in
+            guard let self else { return }
+            runningTries.remove(id)
+            answers[id] = answer
+            update()
+            if let text = answer == .hasArrived ? FileUploadNotificationCardItemViewModel.State.success.text : answer.text {
+                UIAccessibility.announce(text)
+            }
+        }
+    }
+
     private func calculateProgress(for submission: FileSubmission) -> Float? {
         guard submission.state == .uploading || submission.state == .waiting else { return nil }
         let totalSize = submission.totalSize
@@ -129,13 +156,16 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
     private func createFileUploadNotificationCardItemViewModel(
         for submission: FileSubmission
     ) -> FileUploadNotificationCardItemViewModel {
+        let id = submission.objectID
+        let state = runningTries.contains(id) ? .uploading : getNotificationCardItemState(from: submission.state)
+        let canTryAgain = state == .failure && answers[id]?.canBeTriedAgain != false
         return FileUploadNotificationCardItemViewModel(
-            id: submission.objectID,
+            id: id,
             assignmentName: submission.assignmentName,
             courseID: submission.courseID,
             assignmentID: submission.assignmentID,
             progress: calculateProgress(for: submission),
-            state: getNotificationCardItemState(from: submission.state),
+            state: state,
             isHiddenByUser: submission.isHiddenOnDashboard,
             cardDidTap: { [weak self] submissionID, viewController in
                 self?.cardDidTap(
@@ -148,7 +178,9 @@ public final class FileUploadNotificationCardListViewModel: ObservableObject {
                     submission.isHiddenOnDashboard = true
                     try? submission.managedObjectContext?.save()
                 }
-            }
+            },
+            message: state == .failure ? answers[id]?.text : nil,
+            tryAgainDidTap: canTryAgain ? { [weak self] in self?.tryAgainDidTap(id) } : nil
         )
     }
 

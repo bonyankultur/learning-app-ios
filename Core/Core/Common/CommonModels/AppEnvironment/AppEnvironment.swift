@@ -33,6 +33,7 @@ open class AppEnvironment {
         case parent, student, teacher, horizon
     }
 
+    public private(set) lazy var sharedHandInReceiver = SharedHandInReceiver(env: self)
     public internal(set) lazy var uploadManager = UploadManager(
         env: self,
         identifier: "com.instructure.core.file-uploads"

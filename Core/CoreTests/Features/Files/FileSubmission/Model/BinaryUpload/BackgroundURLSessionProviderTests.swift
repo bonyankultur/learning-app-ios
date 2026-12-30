@@ -87,6 +87,35 @@ class BackgroundURLSessionProviderTests: CoreTestCase {
         XCTAssertEqual(mockUploadProgressObserversCache.receivedCompletionError?.localizedDescription, NSError.instructureError("test error").localizedDescription)
     }
 
+    /// A session that closes takes no new upload, and the app would end with one.
+    func test_withOpenSession_whenTheSessionCloses_shouldWaitForTheNextOne() {
+        testee = BackgroundURLSessionProvider(
+            sessionID: "testSession",
+            sharedContainerID: "testContainer",
+            sessionConfigurationProtocolClasses: [URLProtocolMock.self],
+            uploadProgressObserversCache: mockUploadProgressObserversCache
+        )
+        var sessions: [URLSession] = []
+
+        // WHEN it is open
+        testee.withOpenSession { sessions.append($0) }
+        // THEN
+        XCTAssertEqual(sessions.count, 1)
+
+        // WHEN it closes
+        testee.close()
+        testee.withOpenSession { session in
+            session.dataTask(with: .make()).cancel()
+            sessions.append(session)
+        }
+        // THEN
+        XCTAssertEqual(sessions.count, 1)
+        waitUntil(5) { sessions.count == 2 }
+        XCTAssertEqual(sessions.count, 2)
+        XCTAssertNotEqual(sessions.first, sessions.last)
+        XCTAssertEqual(testee.isOpen, true)
+    }
+
     func test_findRunningUploads_whenAnotherProcessHasTheConnection_shouldNotSayThatThereAreNone() {
         testee = BackgroundURLSessionProvider(
             sessionID: "testSession",

@@ -263,6 +263,44 @@ final class SharedHandInReceiverTests: CoreTestCase {
         XCTAssertEqual(completionCount, 1)
     }
 
+    // MARK: - Try again
+
+    func test_tryAgain_shouldSendTheFilesAgainThroughTheConnection() throws {
+        let file = workingDirectory.appendingPathComponent("name.txt")
+        try "some text".write(to: file, atomically: true, encoding: .utf8)
+        let handIn: FileSubmission = databaseClient.insert()
+        handIn.courseID = "1"
+        handIn.assignmentID = "2"
+        handIn.assignmentName = "some name"
+        let item: FileUploadItem = databaseClient.insert()
+        item.localFileURL = file
+        item.uploadError = "some error"
+        item.fileSubmission = handIn
+        try databaseClient.save()
+        api.mock(GetAssignmentRequest(courseID: "1", assignmentID: "2", include: [.submission, .can_submit]), value: .make(id: "2"))
+        let body = PostFileUploadTargetRequest.Body(name: "name.txt", on_duplicate: .rename, parent_folder_path: nil, size: 9)
+        let target = FileUploadTarget(upload_url: try XCTUnwrap(URL(string: "https://some-school.example/upload")), upload_params: [:])
+        api.mock(PostFileUploadTargetRequest(context: .submission(courseID: "1", assignmentID: "2", comment: nil), body: body), value: target)
+        // The upload has no end in this test
+        api.mock(url: try XCTUnwrap(URL(string: "https://some-school.example/upload?no_verifiers=1")), method: .post).suspend()
+        isUploading = true
+        var results: [SharedHandInTry] = []
+
+        // WHEN the person taps twice
+        testee.tryAgain(handIn.objectID) { results.append($0) }
+        testee.tryAgain(handIn.objectID) { results.append($0) }
+        XCTAssertEqual(accounts.sessionCompletion.isBusy, true)
+        waitUntil(5) { !results.isEmpty }
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(results, [.started])
+        XCTAssertEqual(item.uploadError, nil)
+        XCTAssertEqual(handIn.state == .failedUpload, false)
+        XCTAssertEqual(accounts.sessionCompletion.isBusy, false)
+        XCTAssertEqual(assemblies.first?.assembly.backgroundURLSessionProvider.isOpen, true)
+    }
+
     // MARK: - Moment of the completion
 
     func test_completion_whenAHandInHasTwoFiles_shouldComeAfterTheSecondOne() throws {

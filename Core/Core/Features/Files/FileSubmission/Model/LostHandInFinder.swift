@@ -183,7 +183,7 @@ final class LostHandInFinder {
 
     private func end(_ handIn: HandIn) {
         let error = String(localized: "There was an unexpected error. Please try again.", bundle: .core)
-        let isSaved = change(handIn) { submission in
+        let isSaved = SharedHandInRecord(id: handIn.id, context: context).change { submission in
             if handIn.isUploaded {
                 submission.submissionError = error
             } else {
@@ -192,20 +192,6 @@ final class LostHandInFinder {
         }
         guard isSaved else { return }
         localNotifications.sendFailedNotification(courseID: handIn.courseID, assignmentID: handIn.assignmentID, of: account)
-    }
-
-    private func change(_ handIn: HandIn, _ change: (FileSubmission) -> Void) -> Bool {
-        context.performAndWait {
-            guard let submission = try? context.existingObject(with: handIn.id) as? FileSubmission else { return false }
-            change(submission)
-            do {
-                try context.saveAndNotify()
-                return true
-            } catch {
-                context.rollback()
-                return false
-            }
-        }
     }
 
     // MARK: - Server
@@ -232,42 +218,8 @@ final class LostHandInFinder {
                     return
                 }
                 guard let attempt = submission.attempt(withOneOf: handIn.files.compactMap(\.apiID)) else { return end(handIn) }
-                didArrive(handIn, in: attempt)
+                SharedHandInRecord(id: handIn.id, context: context).didArrive(in: attempt, of: account, localNotifications: localNotifications)
             }
-        }
-    }
-
-    private func didArrive(_ handIn: HandIn, in attempt: APISubmission) {
-        var urls: [URL] = []
-        var assignmentName: String?
-        let isSaved = change(handIn) { submission in
-            submission.isSubmitted = true
-            urls = submission.files.map(\.localFileURL)
-            assignmentName = submission.assignmentName
-        }
-        guard isSaved else { return }
-        urls.forEach { try? FileManager.default.removeItem(at: $0) }
-        guard let missingFiles = MissingFiles(answer: attempt, fileIDs: handIn.files.compactMap(\.apiID)) else { return }
-        localNotifications.sendCompletedNotification(
-            courseID: handIn.courseID,
-            assignmentID: handIn.assignmentID,
-            assignmentName: assignmentName,
-            missingFiles: missingFiles,
-            areFilesHere: false,
-            of: account
-        )
-    }
-}
-
-extension APISubmission {
-
-    /// The server leaves out a file that it does not find, and the person can have handed in something else since. So one file in any attempt is enough. The
-    /// numbers belong to one upload only, and an older hand-in never has them.
-    /// - parameters:
-    ///   - fileIDs: The numbers of the files of a hand-in.
-    func attempt(withOneOf fileIDs: [String]) -> APISubmission? {
-        ([self] + (submission_history ?? [])).first { attempt in
-            attempt.attachments?.contains { fileIDs.contains($0.id.value) } == true
         }
     }
 }

@@ -123,15 +123,19 @@ public class FileSubmissionAssembly {
             )
     }
 
-    public func start(fileSubmissionID: NSManagedObjectID) {
+    /// - parameters:
+    ///   - connection: See `FileSubmissionItemsUploadStarter.startUploads`.
+    ///   - didStart: Called when the uploads run, or when they cannot start. The hand-in has an error then.
+    public func start(fileSubmissionID: NSManagedObjectID, through connection: BackgroundURLSessionProvider? = nil, didStart: @escaping () -> Void = {}) {
         submissionPreparation.prepare(submissionID: fileSubmissionID)
 
         var keepAliveSubscription = Set<AnyCancellable>()
         fileSubmissionTargetsRequester
             .request(fileSubmissionID: fileSubmissionID)
-            .flatMap { [fileSubmissionItemsUploader] in fileSubmissionItemsUploader.startUploads(fileSubmissionID: fileSubmissionID) }
+            .flatMap { [fileSubmissionItemsUploader] in fileSubmissionItemsUploader.startUploads(fileSubmissionID: fileSubmissionID, through: connection) }
             .sink(receiveCompletion: { _ in
                 keepAliveSubscription.removeAll()
+                didStart()
             }, receiveValue: {})
             .store(in: &keepAliveSubscription)
     }

@@ -62,6 +62,10 @@ public final class FileUploadNotificationCardItemViewModel: ObservableObject, Id
         WeakViewController
     ) -> Void
     private let dismissDidTap: () -> Void
+    /// Why it cannot go out now. Nil if there is nothing to say.
+    let message: String?
+    /// Nil if there is no use in it.
+    let tryAgainDidTap: (() -> Void)?
 
     // MARK: - Outputs
 
@@ -81,7 +85,9 @@ public final class FileUploadNotificationCardItemViewModel: ObservableObject, Id
             NSManagedObjectID,
             WeakViewController
         ) -> Void,
-        dismissDidTap: @escaping () -> Void
+        dismissDidTap: @escaping () -> Void,
+        message: String? = nil,
+        tryAgainDidTap: (() -> Void)? = nil
     ) {
         self.id = id
         self.assignmentName = assignmentName
@@ -92,6 +98,8 @@ public final class FileUploadNotificationCardItemViewModel: ObservableObject, Id
         self.isHiddenByUser = isHiddenByUser
         self.cardDidTap = cardDidTap
         self.dismissDidTap = dismissDidTap
+        self.message = message
+        self.tryAgainDidTap = tryAgainDidTap
     }
 
     public func hideDidTap() {

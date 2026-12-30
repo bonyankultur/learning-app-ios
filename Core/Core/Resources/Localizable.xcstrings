@@ -252439,6 +252439,16 @@
         }
       }
     },
+    "Not all files are still here. Share them again from the app where you have them." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alla filer finns inte kvar här. Dela dem igen från appen där du har dem."
+          }
+        }
+      }
+    },
     "Not enrolled" : {
       "localizations" : {
         "ar" : {
@@ -369900,6 +369910,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Filen finns inte kvar. Lägg till den igen."
+          }
+        }
+      }
+    },
+    "The file is no longer here. Share it again from the app where you have it." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filen finns inte kvar här. Dela den igen från appen där du har den."
           }
         }
       }

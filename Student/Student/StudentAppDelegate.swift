@@ -49,7 +49,6 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
     /// A tapped push of another account: its page opens when that person's view is there.
     private var openAfterLogin: (session: LoginSession, open: () -> Void)?
     private var pushNoticeAddress: PushNoticeAddress?
-    private lazy var sharedHandInReceiver = SharedHandInReceiver(env: environment)
 
     private var isSavedDataReady = false
     /// By the name of their session. A message has another name than a hand-in, and both can end while the app is closed.
@@ -143,7 +142,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         // so we manually re-connect to the background url session to check if there are any failed uploads.
         // If a debugger is attached to the app, the upload will fail with a `Could not communicate with background transfer service` error.
         if !testing {
-            sharedHandInReceiver.accountDidOpen()
+            environment.sharedHandInReceiver.accountDidOpen()
             environment.uploadManager.findStoppedUploads()
         }
 
@@ -211,7 +210,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
 
     func applicationDidEnterBackground(_: UIApplication) {
         LocalNotificationsInteractor.isAppInFront = false
-        sharedHandInReceiver.appDidLeaveFront()
+        environment.sharedHandInReceiver.appDidLeaveFront()
         Logger.shared.log()
         CoreWebView.stopCookieKeepAlive()
         BackgroundVideoPlayer.shared.background()
@@ -245,7 +244,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
         Logger.shared.log()
 
         if identifier == FileSubmissionAssembly.ShareExtensionSessionID {
-            sharedHandInReceiver.systemHasAnswer(completion: completionHandler)
+            environment.sharedHandInReceiver.systemHasAnswer(completion: completionHandler)
         } else {
             // The one from before can still wait for the answer to a hand-in, so it must not be replaced.
             let manager = backgroundUploadManagers[identifier] ?? UploadManager(env: environment, identifier: identifier)
@@ -858,7 +857,7 @@ extension StudentAppDelegate: LoginDelegate {
     func userDidStopActing(as session: LoginSession) {
         analyticsHandler.endTracking()
         LoginSession.remove(session)
-        sharedHandInReceiver.accountDidClose(session)
+        environment.sharedHandInReceiver.accountDidClose(session)
         UNUserNotificationCenter.current().setBadgeCount(0)
         deleteAssignmentRemindersAsync(userId: session.userID)
         guard environment.sessionOnScreen == session else {

@@ -26,12 +26,13 @@ import Foundation
 ///
 /// There is one connection for all accounts of the phone, see `SharedHandInAccounts`.
 public final class SharedHandInReceiver {
-    private let env: AppEnvironment
+    private unowned let env: AppEnvironment
     private let accounts: SharedHandInAccounts
     private let idleTime: TimeInterval
     /// An answer that iOS has kept comes a moment after the connection. Before this time, nothing closes it.
     private var staysOpenUntil: TimeInterval = 0
     private let makeFinder: (LoginSession, NSPersistentContainer, API) -> LostHandInFinder?
+    private var newTries: Set<NSManagedObjectID> = []
     /// The one that has the connection.
     private var running: FileSubmissionAssembly?
 
@@ -93,6 +94,36 @@ public final class SharedHandInReceiver {
     /// Call it when the login is gone. Its database is deleted, and the same person can log in again and must get a new one.
     public func accountDidClose(_ account: LoginSession) {
         accounts.forget(account)
+    }
+
+    /// Sends a failed hand-in of the open account again. Its files are still here, so nobody needs the other app.
+    /// - parameters:
+    ///   - completion: Called on the main thread. Not called if the app tries it already.
+    public func tryAgain(_ id: NSManagedObjectID, completion: @escaping (SharedHandInTry) -> Void) {
+        guard let account = env.currentSession, !env.database.isOnlyInMemory else { return completion(.noAnswer) }
+        guard newTries.insert(id).inserted else { return }
+        // The finder of lost hand-ins must not take this one for lost before the uploads run, and the connection must stay.
+        let work = accounts.sessionCompletion.begin()
+        let end = { [weak self] (result: SharedHandInTry) in
+            DispatchQueue.main.async {
+                self?.newTries.remove(id)
+                work.end()
+                completion(result)
+            }
+        }
+
+        let assembly = accounts.assembly(of: account) ?? accounts.add(account, database: env.database, api: env.api)
+        let repeater = SharedHandInRepeater(id: id, account: account, context: env.database.newBackgroundContext(), api: env.api)
+        repeater.decide { [weak self] decision in
+            switch decision {
+            case .end(let result):
+                end(result)
+            case .send:
+                guard let self else { return end(.noAnswer) }
+                if running == nil { connect(assembly, completion: nil, canAnswerCome: true) }
+                assembly.start(fileSubmissionID: id, through: running?.backgroundURLSessionProvider) { end(.started) }
+            }
+        }
     }
 
     private func findLostHandIns(_ finder: LostHandInFinder, assembly: FileSubmissionAssembly) {
