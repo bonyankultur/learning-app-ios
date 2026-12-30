@@ -22,7 +22,8 @@ public class GetInboxMessageList: CollectionUseCase {
     public typealias Model = InboxMessageListItem
     public typealias Response = [APIConversation]
 
-    public var cacheKey: String? { "inbox/\(messageScope.rawValue)?contextCode=\(context?.canvasContextID ?? "all")" }
+    /// With its order in it. An older version of the app has saved the rows in another one, and they must load once after its update.
+    public var cacheKey: String? { "inbox/\(messageScope.rawValue)?order=canvas&contextCode=\(context?.canvasContextID ?? "all")" }
     public var request: GetConversationsRequest {
         GetConversationsRequest(include: [.participant_avatars],
                                 perPage: 20,
