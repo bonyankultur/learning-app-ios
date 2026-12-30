@@ -28,6 +28,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
     private var openedAccounts: [LoginSession] = []
     private var assemblies: [(assembly: FileSubmissionAssembly, container: NSPersistentContainer, api: API)] = []
     private var isUploading = false
+    private var finderTimes: LostHandInFinder.Times?
     private var completionCount = 0
     private var subscriptions = Set<AnyCancellable>()
 
@@ -40,6 +41,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
         openedAccounts = []
         assemblies = []
         isUploading = false
+        finderTimes = nil
         completionCount = 0
         let accounts = SharedHandInAccounts(
             databaseURL: { URL.Directories.databaseURL(appGroup: nil, session: $0) },
@@ -59,7 +61,17 @@ final class SharedHandInReceiverTests: CoreTestCase {
                 return assembly
             }
         )
-        testee = .init(env: environment, accounts: accounts, idleTime: 0.2)
+        testee = .init(env: environment, accounts: accounts, idleTime: 0.2, makeFinder: { [unowned self] account, database, api in
+            guard let finderTimes else { return nil }
+            return .init(
+                account: account,
+                database: database,
+                api: api,
+                times: finderTimes,
+                shareDate: { _ in nil },
+                localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
+            )
+        })
     }
 
     override func tearDown() {
@@ -165,6 +177,27 @@ final class SharedHandInReceiverTests: CoreTestCase {
         RunLoop.main.run(until: Date() + 0.5)
         // THEN
         XCTAssertEqual(assemblies.map { $0.assembly.backgroundURLSessionProvider.isOpen }, [false, true])
+    }
+
+    func test_accountDidOpen_whenAnAnswerWasLost_shouldFindItBeforeTheConnectionCloses() throws {
+        // WHEN the hand-in is on its way, and iOS knows nothing of it
+        let container = makeDatabase()
+        _ = try makeHandIn(in: container, fileCount: 1)
+        environment.database = makeDatabase()
+        environment.currentSession = account
+        LoginSession.add(account.bumpLastUsedAt())
+        finderTimes = .init(uploads: 1)
+        testee.accountDidOpen()
+        RunLoop.main.run(until: Date() + 0.6)
+        // THEN the connection waits for the finder
+        XCTAssertEqual(assemblies.first?.assembly.backgroundURLSessionProvider.isOpen, true)
+        XCTAssertEqual(notificationCenter.requests.count, 0)
+
+        // THEN
+        waitUntil(5) { assemblies.first?.assembly.backgroundURLSessionProvider.isOpen == false }
+        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Not handed in"])
+        XCTAssertEqual(assemblies.first?.assembly.backgroundURLSessionProvider.isOpen, false)
+        XCTAssertEqual(assemblies.count, 1)
     }
 
     // MARK: - Moment of the completion

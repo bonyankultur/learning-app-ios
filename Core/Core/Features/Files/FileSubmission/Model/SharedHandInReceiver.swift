@@ -29,6 +29,9 @@ public final class SharedHandInReceiver {
     private let env: AppEnvironment
     private let accounts: SharedHandInAccounts
     private let idleTime: TimeInterval
+    private let makeFinder: (LoginSession, NSPersistentContainer, API) -> LostHandInFinder?
+    /// It needs the connection.
+    private var finder: LostHandInFinder?
     /// The one that has the connection.
     private var running: FileSubmissionAssembly?
 
@@ -38,10 +41,16 @@ public final class SharedHandInReceiver {
 
     /// - parameters:
     ///   - idleTime: See `BackgroundURLSessionProvider.closeIfIdle`.
-    init(env: AppEnvironment, accounts: SharedHandInAccounts, idleTime: TimeInterval = 10) {
+    init(
+        env: AppEnvironment,
+        accounts: SharedHandInAccounts,
+        idleTime: TimeInterval = 10,
+        makeFinder: @escaping (LoginSession, NSPersistentContainer, API) -> LostHandInFinder? = { .init(account: $0, database: $1, api: $2) }
+    ) {
         self.env = env
         self.accounts = accounts
         self.idleTime = idleTime
+        self.makeFinder = makeFinder
     }
 
     /// A person has opened an account. If the app was closed by hand during an upload, iOS does not start it for the answer.
@@ -50,6 +59,7 @@ public final class SharedHandInReceiver {
         // Also if the connection is there already: the open pages see only what is written through their own database.
         let assembly = accounts.add(account, database: env.database, api: env.api)
         if running == nil { connect(assembly, completion: nil) }
+        findLostHandIns(of: account, assembly: assembly)
     }
 
     /// iOS has an answer. It can have started the app for it, and then there is no window and no account is open. The share sheet works with the account
@@ -73,23 +83,47 @@ public final class SharedHandInReceiver {
         accounts.forget(account)
     }
 
+    private func findLostHandIns(of account: LoginSession, assembly: FileSubmissionAssembly) {
+        let database = env.database
+        guard let finder = makeFinder(account, database, env.api) else { return }
+        self.finder = finder
+        finder.start(
+            isOpen: { [weak self] in self?.env.database === database },
+            isWorking: { [accounts] in accounts.sessionCompletion.isWorking },
+            findRunningUploads: { [weak self] completion in
+                guard let self else { return }
+                if running == nil { connect(assembly, completion: nil) }
+                running?.backgroundURLSessionProvider.findRunningUploads(completion: completion)
+            },
+            uploadsAreChecked: { [weak self] in
+                guard let self, self.finder === finder else { return }
+                self.finder = nil
+                closeIfIdle()
+            }
+        )
+    }
+
+    private func closeIfIdle() {
+        running?.backgroundURLSessionProvider.closeIfIdle(after: idleTime) { [weak self] in
+            self?.finder != nil || self?.accounts.sessionCompletion.isBusy == true
+        }
+    }
+
     private func connect(_ assembly: FileSubmissionAssembly, completion: (() -> Void)?) {
         let provider = assembly.backgroundURLSessionProvider
-        let sessionCompletion = accounts.sessionCompletion
-        let closeIfIdle: () -> Void = { [weak provider, idleTime] in
-            provider?.closeIfIdle(after: idleTime, isBusy: { sessionCompletion.isBusy })
-        }
         provider.findObserversCache = { [weak accounts] taskID in
             accounts?.assembly(forTask: taskID)?.uploadProgressObserversCache
         }
-        provider.taskDidEnd = closeIfIdle
+        provider.taskDidEnd = { [weak self] in
+            DispatchQueue.main.async { self?.closeIfIdle() }
+        }
         provider.didClose = { [weak self, weak assembly] in
             DispatchQueue.main.async {
                 // iOS can have had an answer in the meantime, and then there is a new session.
                 if let self, let assembly, self.running === assembly, !assembly.backgroundURLSessionProvider.isOpen { self.running = nil }
             }
         }
-        sessionCompletion.didBecomeIdle = closeIfIdle
+        accounts.sessionCompletion.didBecomeIdle = { [weak self] in self?.closeIfIdle() }
         running = assembly
         assembly.connectToBackgroundURLSession(completion)
         closeIfIdle()

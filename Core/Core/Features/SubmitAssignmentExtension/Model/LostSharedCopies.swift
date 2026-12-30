@@ -82,6 +82,12 @@ public struct LostSharedCopies {
         url.pathComponents.drop { $0 != folderName }.dropFirst().first ?? url.path
     }
 
+    /// - returns: Nil if the copy is gone.
+    static func shareDate(of url: URL) -> Date? {
+        let folder = root?.appendingPathComponent(name(of: url), isDirectory: true)
+        return (try? folder?.resourceValues(forKeys: [.creationDateKey]))?.creationDate
+    }
+
     /// - parameters:
     ///   - session: The account whose database does not open. All its other files are in `known`.
     ///   - beginning: The time when the person shared the file must be after this one.

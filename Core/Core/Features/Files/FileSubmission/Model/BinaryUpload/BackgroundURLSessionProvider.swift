@@ -87,6 +87,12 @@ public class BackgroundURLSessionProvider: NSObject {
         }
     }
 
+    /// - parameters:
+    ///   - completion: Gets the names of the uploads that iOS still has.
+    func findRunningUploads(completion: @escaping (Set<String>) -> Void) {
+        session.getAllTasks { completion(Set($0.compactMap(\.taskID))) }
+    }
+
     private func observersCache(for task: URLSessionTask) -> FileUploadProgressObserversCache? {
         guard let findObserversCache else { return uploadProgressObserversCache }
         return findObserversCache(task.taskID)
