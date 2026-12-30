@@ -52,6 +52,8 @@ final class ConversationNews {
     private var arrived: [Key: [(messageID: String, at: TimeInterval)]] = [:]
     private var newestQuestion: [Key: TimeInterval] = [:]
     private var ownTexts: [Key: (own: OwnText, at: TimeInterval)] = [:]
+    /// The person has made them unread by hand. They stay so until the person opens them again.
+    private var markedUnread: Set<Key> = []
     private var states: [Key: (state: ConversationWorkflowState, since: TimeInterval, isOnItsWay: Bool)] = [:]
 
     func didArrive(_ messageIDs: [String], in conversationID: String, for question: Question) {
@@ -98,10 +100,13 @@ final class ConversationNews {
 
     // MARK: - Read, unread and archived
 
-    /// The server has taken the conversation as read, because the app has shown it.
+    /// The server says that the conversation is read, perhaps on another device.
     func didRead(_ conversationID: String, isArchived: Bool, for question: Question) {
         let key = Key(personID: question.personID, conversationID: conversationID)
-        lock.withLock { states[key] = (isArchived ? .archived : .read, Self.now, false) }
+        lock.withLock {
+            states[key] = (isArchived ? .archived : .read, Self.now, false)
+            markedUnread.remove(key)
+        }
     }
 
     /// The person has changed it on this phone, and the server gets it now.
@@ -109,14 +114,30 @@ final class ConversationNews {
     func stateWillChange(to state: ConversationWorkflowState, in conversationID: String, of session: LoginSession?) -> (Bool) -> Void {
         let key = Key(personID: session?.uniqueID ?? "", conversationID: conversationID)
         let since = Self.now
-        lock.withLock { states[key] = (state, since, true) }
+        lock.withLock {
+            states[key] = (state, since, true)
+            if state == .unread { markedUnread.insert(key) } else { markedUnread.remove(key) }
+        }
         return { [self] isTaken in
             lock.withLock {
                 // The person can have changed it once more.
                 guard states[key]?.since == since else { return }
                 states[key] = isTaken ? (state, Self.now, false) : nil
+                if !isTaken { markedUnread.remove(key) }
             }
         }
+    }
+
+    func didOpen(_ conversationID: String, of session: LoginSession?) {
+        let key = Key(personID: session?.uniqueID ?? "", conversationID: conversationID)
+        lock.withLock { _ = markedUnread.remove(key) }
+    }
+
+    /// For a conversation on the screen that is unread in the answer to this question.
+    /// - returns: False if the server hears it already, or if the person wants it to stay unread. A load in the background must not take that away.
+    func mustTellThatItIsRead(_ conversationID: String, after question: Question) -> Bool {
+        let key = Key(personID: question.personID, conversationID: conversationID)
+        return stateToKeep(in: conversationID, after: question) == nil && !lock.withLock { markedUnread.contains(key) }
     }
 
     /// - returns: The state that must stay, because the answer to this question does not know it yet. Nil if the answer is right.
@@ -135,6 +156,7 @@ final class ConversationNews {
             arrived = arrived.filter { $0.key.personID != session.uniqueID }
             newestQuestion = newestQuestion.filter { $0.key.personID != session.uniqueID }
             states = states.filter { $0.key.personID != session.uniqueID }
+            markedUnread = markedUnread.filter { $0.personID != session.uniqueID }
             ownTexts = ownTexts.filter { $0.key.personID != session.uniqueID }
         }
     }

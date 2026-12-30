@@ -211,7 +211,7 @@ class MessageDetailsInteractorLiveTests: CoreTestCase {
             id: "1",
             body: body
         )
-        let conversation = APIConversation.make(id: "1", subject: subject, starred: true, messages: [message])
+        let conversation = APIConversation.make(id: "1", subject: subject, workflow_state: .read, starred: true, messages: [message])
         let getConversationRequest = GetConversationRequest(id: conversationID, include: [.participant_avatars])
         return api.mock(getConversationRequest, value: conversation)
     }

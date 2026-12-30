@@ -138,6 +138,46 @@ final class ConversationNewsTests: XCTestCase {
         XCTAssertEqual(state(after: question), nil)
     }
 
+    func test_mustTellThatItIsRead_whenTheServerHearsItAlready_shouldBeFalse() {
+        XCTAssertEqual(mustTellThatItIsRead(), true)
+
+        // WHEN it is on its way
+        let first = testee.stateWillChange(to: .read, in: testData.conversationID, of: testData.person1)
+        let question = ConversationNews.Question(of: testData.person1)
+        XCTAssertEqual(mustTellThatItIsRead(after: question), false)
+        // WHEN it has arrived
+        first(true)
+        XCTAssertEqual(mustTellThatItIsRead(after: question), false)
+        // WHEN a new message has made it unread since
+        XCTAssertEqual(mustTellThatItIsRead(), true)
+
+        // WHEN it does not arrive
+        testee.stateWillChange(to: .read, in: testData.conversationID, of: testData.person1)(false)
+        XCTAssertEqual(mustTellThatItIsRead(), true)
+    }
+
+    func test_mustTellThatItIsRead_whenThePersonHasMadeItUnread_shouldBeFalseUntilTheyOpenIt() {
+        testee.stateWillChange(to: .unread, in: testData.conversationID, of: testData.person1)(true)
+        XCTAssertEqual(mustTellThatItIsRead(), false)
+        testee.didOpen(testData.conversationID, of: testData.person2)
+        XCTAssertEqual(mustTellThatItIsRead(), false)
+        testee.didOpen(testData.conversationID, of: testData.person1)
+        XCTAssertEqual(mustTellThatItIsRead(), true)
+
+        // WHEN the server has refused it
+        testee.stateWillChange(to: .unread, in: testData.conversationID, of: testData.person1)(false)
+        XCTAssertEqual(mustTellThatItIsRead(), true)
+
+        // WHEN the person has read it on another device since
+        testee.stateWillChange(to: .unread, in: testData.conversationID, of: testData.person1)(true)
+        testee.didRead(testData.conversationID, isArchived: false, for: .init(of: testData.person1))
+        XCTAssertEqual(mustTellThatItIsRead(), true)
+    }
+
+    private func mustTellThatItIsRead(after question: ConversationNews.Question? = nil) -> Bool {
+        testee.mustTellThatItIsRead(testData.conversationID, after: question ?? .init(of: testData.person1))
+    }
+
     func test_forget_shouldForgetTheStatesOfThisPerson() {
         let question1 = ConversationNews.Question(of: testData.person1)
         let question2 = ConversationNews.Question(of: testData.person2)
