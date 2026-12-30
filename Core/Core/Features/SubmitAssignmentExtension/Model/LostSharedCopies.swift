@@ -75,6 +75,17 @@ public struct LostSharedCopies {
         queue.async { [lostFolders] in lostFolders.forEach { try? FileManager.default.removeItem(at: $0) } }
     }
 
+    /// - parameters:
+    ///   - session: The account whose database did not open.
+    /// - returns: True if a file is here that no other account knows. True also if the app cannot find it out.
+    func hasFilesOfNobody(besides session: LoginSession) -> Bool {
+        guard let root, let folders = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return false }
+        let foldersWithFiles = folders.filter(hasFiles)
+        guard !foldersWithFiles.isEmpty else { return false }
+        guard let sessions = savedSessions(), let names = namesInUse(by: sessions.filter { $0 != session }) else { return true }
+        return foldersWithFiles.contains { !names.contains($0.lastPathComponent) }
+    }
+
     // MARK: - Private helpers
 
     /// A copied file has the date of its original, so only the date of the folder tells when the person shared it.
@@ -105,9 +116,12 @@ public struct LostSharedCopies {
         var names: Set<String> = []
         for session in LostOfflineFolders.withParents(sessions) {
             let url = databaseURL(session)
-            guard FileManager.default.fileExists(atPath: url.path) else { continue }
-            guard let urls = sharedURLs(inDatabaseAt: url) else { return nil }
-            names.formUnion(urls.compactMap(name))
+            // The one that did not open can know a copy too. While it stays, its copies stay.
+            let inUse = FileManager.default.fileExists(atPath: url.path) ? url : nil
+            for url in [inUse, AsideAccountDatabase(database: url).url].compactMap({ $0 }) {
+                guard let urls = sharedURLs(inDatabaseAt: url) else { return nil }
+                names.formUnion(urls.compactMap(name))
+            }
         }
         return names
     }

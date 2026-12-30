@@ -115,15 +115,58 @@ final class LostSharedCopiesTests: CoreTestCase {
         XCTAssertEqual(try String(contentsOf: brokenURL, encoding: .utf8), "some text")
     }
 
+    // MARK: - Database that did not open
+
+    func test_delete_whenADatabaseIsSetAside_shouldKeepItsCopies() throws {
+        try makeCopies(["known", "lost"], age: testData.day + 60)
+        try makeDatabase(of: testData.account, urls: [root.appendingPathComponent("known/name.txt")])
+        XCTAssertEqual(AsideAccountDatabase(database: databaseURL(of: testData.account)).setAside(), true)
+
+        // WHEN it can be read
+        delete(saved: [testData.account])
+        // THEN
+        XCTAssertEqual(try copies(), ["known"])
+
+        // WHEN it is broken, it can know any of them
+        try makeCopies(["perhaps known"], age: testData.day + 60)
+        try "no database".write(
+            to: XCTUnwrap(AsideAccountDatabase(database: databaseURL(of: testData.account)).url),
+            atomically: true,
+            encoding: .utf8
+        )
+        delete(saved: [testData.account])
+        // THEN
+        XCTAssertEqual(try copies(), ["known", "perhaps known"])
+    }
+
+    func test_hasFilesOfNobody() throws {
+        XCTAssertEqual(makeTestee(saved: [testData.account]).hasFilesOfNobody(besides: testData.account), false)
+
+        // WHEN another person of the family has shared a file
+        try makeCopies(["known by other"], age: 60)
+        try makeDatabase(of: testData.other, urls: [root.appendingPathComponent("known by other/name.txt")])
+        // THEN
+        XCTAssertEqual(makeTestee(saved: [testData.account, testData.other]).hasFilesOfNobody(besides: testData.account), false)
+
+        // WHEN no other account knows the file
+        try makeCopies(["lost"], age: 60)
+        // THEN
+        XCTAssertEqual(makeTestee(saved: [testData.account, testData.other]).hasFilesOfNobody(besides: testData.account), true)
+    }
+
     // MARK: - Private helpers
 
-    private func delete(saved: Set<LoginSession>?) {
+    private func makeTestee(saved: Set<LoginSession>?) -> LostSharedCopies {
         LostSharedCopies(
             root: root,
             savedSessions: { saved },
             databaseURL: databaseURL,
             queue: queue
-        ).delete()
+        )
+    }
+
+    private func delete(saved: Set<LoginSession>?) {
+        makeTestee(saved: saved).delete()
         queue.sync {}
     }
 
