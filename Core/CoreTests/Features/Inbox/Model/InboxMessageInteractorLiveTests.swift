@@ -193,6 +193,76 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         assertList(40, "after a new start", #line)
     }
 
+    /// Canvas gives no date for an own answer if somebody else began the conversation.
+    func test_answerInATalkThatTheOtherBegan_shouldShowItsDateAfterEachLoad() {
+        Clock.mockNow(Date.make(year: 2025, month: 9, day: 15, hour: 12))
+        defer { Clock.reset() }
+        var server = (1...40).map { ServerTalk(id: "\($0)", lastMessageAt: Clock.now.addingTimeInterval(-3600 * Double($0)), isBegunByOther: true) }
+        // From the database: the page hears of a load a moment later, and until then it has the old rows with the right date.
+        let savedRows = { [unowned self] () -> [InboxMessageListItem] in
+            databaseClient.fetch(scope: GetInboxMessageList(currentUserId: currentSession.userID).scope)
+        }
+        let assertDate = { (id: String, date: Date, step: String, line: UInt) in
+            let row = savedRows().first { $0.messageId == id }
+            XCTAssertEqual(row?.shownDateRaw, date, step, line: line)
+            XCTAssertEqual(row?.dateRaw, server.first { $0.id == id }?.lastMessageAt, step, line: line)
+        }
+        let answer = { [unowned self] (id: String, text: String, messageID: String, date: Date) in
+            server[(Int(id) ?? 1) - 1].ownText = text
+            let message = APIConversationMessage.make(id: messageID, created_at: date, body: text, author_id: currentSession.userID)
+            let response = APIConversation.make(id: id, last_message: text, last_authored_message: nil, last_authored_message_at: nil, messages: [message])
+            AddMessage(conversationID: id, body: text).write(response: response, urlResponse: nil, to: databaseClient)
+            try? databaseClient.save()
+            mockPages(server)
+            // As after a new start. The list must know it from the saved messages.
+            ConversationNews.shared.forget(currentSession)
+        }
+        for id in ["7", "35"] { Conversation.make(from: .make(id: id)) }
+        mockPages(server)
+        XCTAssertFinish(testee.refresh())
+        XCTAssertFinish(testee.loadNextPage())
+        waitUntil(5) { testee.messages.value.count == 40 }
+
+        // WHEN the person answers for the first time, and pulls the list down
+        let first = Clock.now.addingTimeInterval(-120)
+        answer("7", "some answer", "701", first)
+        answer("35", "some answer", "3501", first)
+        XCTAssertFinish(testee.refresh())
+        // THEN
+        assertDate("7", first, "after a pull", #line)
+
+        // WHEN the next page comes
+        XCTAssertFinish(testee.loadNextPage())
+        // THEN
+        assertDate("35", first, "on the next page", #line)
+
+        // WHEN the person answers once more, and a notice comes
+        let second = Clock.now.addingTimeInterval(-60)
+        answer("7", "some second answer", "702", second)
+        XCTAssertSingleOutputEquals(testee.loadNewest { $0(true) }, true)
+        // THEN
+        assertDate("7", second, "after the second answer", #line)
+
+        // WHEN the app starts again
+        testee = InboxMessageInteractorLive(
+            env: environment,
+            tabBarCountUpdater: tabBarUpdaterMock,
+            messageListStateUpdater: messageListStateUpdaterMock
+        )
+        XCTAssertFinish(testee.refresh())
+        // THEN
+        assertDate("7", second, "after a new start", #line)
+        XCTAssertEqual(savedRows().map(\.messageId), (1...20).map { "\($0)" })
+
+        // WHEN the other one writes
+        server[6].lastMessageAt = Clock.now
+        server[6].ownText = nil
+        mockPages(server)
+        XCTAssertFinish(testee.refresh())
+        // THEN
+        assertDate("7", Clock.now, "after their message", #line)
+    }
+
     func test_answerDuringALoad_shouldKeepItsText() {
         Clock.mockNow(Date.make(year: 2025, month: 9, day: 15, hour: 12))
         defer { Clock.reset() }
@@ -266,6 +336,8 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         let id: String
         var lastMessageAt: Date
         var ownText: String?
+        /// Then Canvas does not say that the text is an own one.
+        var isBegunByOther = false
 
         /// An own answer is the newest text, but the date stays the one of the last message of somebody else.
         var answer: APIConversation {
@@ -273,8 +345,8 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
                 id: id,
                 last_message: ownText ?? "some text",
                 last_message_at: lastMessageAt,
-                last_authored_message: ownText,
-                last_authored_message_at: ownText == nil ? nil : Clock.now
+                last_authored_message: isBegunByOther ? nil : ownText,
+                last_authored_message_at: isBegunByOther || ownText == nil ? nil : Clock.now
             )
         }
     }
