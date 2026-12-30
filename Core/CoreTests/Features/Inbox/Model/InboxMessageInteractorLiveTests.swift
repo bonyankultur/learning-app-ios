@@ -193,6 +193,54 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         assertList(40, "after a new start", #line)
     }
 
+    func test_answerDuringALoad_shouldKeepItsText() {
+        Clock.mockNow(Date.make(year: 2025, month: 9, day: 15, hour: 12))
+        defer { Clock.reset() }
+        let server = (1...40).map { ServerTalk(id: "\($0)", lastMessageAt: Clock.now.addingTimeInterval(-3600 * Double($0))) }
+        mockPages(server)
+        XCTAssertFinish(testee.refresh())
+        XCTAssertFinish(testee.loadNextPage())
+        let write = { [unowned self] (id: String) in
+            InboxMessageListItem.didWrite("some own answer", at: Clock.now, in: id, of: currentSession.uniqueID, client: databaseClient)
+        }
+
+        // WHEN the server has made its answers for a pull and for the next page before the own answers
+        mockPages(server) { write("7") }
+        XCTAssertFinish(testee.refresh())
+        write("35")
+        XCTAssertFinish(testee.loadNextPage())
+        // THEN
+        waitUntil(5) { testee.messages.value.count == 40 }
+        XCTAssertEqual(textOfTalk("7"), "some own answer")
+        XCTAssertEqual(textOfTalk("35"), "some own answer")
+        XCTAssertEqual(textOfTalk("36"), "some text")
+    }
+
+    func test_loadNewest_afterAnUpdateOfTheApp_shouldLoadAllOnceAtMost() {
+        Clock.mockNow(Date.make(year: 2025, month: 9, day: 15, hour: 12))
+        defer { Clock.reset() }
+        let server = (1...40).map { ServerTalk(id: "\($0)", lastMessageAt: Clock.now.addingTimeInterval(-3600 * Double($0))) }
+        var firstPageCount = 0
+        mockPages(server)
+        XCTAssertFinish(testee.refresh())
+        // The older version has saved each row at the date of an own answer
+        testee.messages.value.forEach { $0.dateRaw = $0.dateRaw?.addingTimeInterval(1800) }
+        try? databaseClient.save()
+        mockPages(server) { firstPageCount += 1 }
+
+        // WHEN the first notice comes
+        XCTAssertSingleOutputEquals(testee.loadNewest { $0(true) }, true)
+        // THEN it finds no known place, and loads all
+        XCTAssertEqual(firstPageCount, 2)
+        waitUntil(5) { testee.messages.value.first?.dateRaw == server[0].lastMessageAt }
+        XCTAssertEqual(testee.messages.value.map(\.messageId), server.prefix(20).map(\.id))
+
+        // WHEN the next one comes
+        XCTAssertSingleOutputEquals(testee.loadNewest { $0(true) }, true)
+        // THEN
+        XCTAssertEqual(firstPageCount, 3)
+    }
+
     private struct ServerTalk {
         let id: String
         var lastMessageAt: Date
@@ -215,11 +263,14 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
     }
 
     /// As Canvas: in the order of the last message of somebody else, and 20 on a page.
-    private func mockPages(_ talks: [ServerTalk]) {
+    /// - parameters:
+    ///   - didAnswer: Happens when the answer with the first page is made, and before the app has it.
+    private func mockPages(_ talks: [ServerTalk], didAnswer: @escaping () -> Void = {}) {
         let inOrder = talks.sorted { $0.lastMessageAt > $1.lastMessageAt }.map(\.answer)
         let firstPage = GetConversationsRequest(include: [.participant_avatars], perPage: 20, scope: InboxMessageScope.inbox.apiScope, filter: nil)
         api.mock(firstPage) { _ in
             let header = ["Link": "<https://next.url>; rel=\"next\""]
+            didAnswer()
             return (Array(inOrder.prefix(20)), HTTPURLResponse(url: .make(), statusCode: 200, httpVersion: nil, headerFields: header), nil)
         }
         api.mock(url: URL(string: "https://next.url?no_verifiers=1")!, data: try? APIJSONEncoder().encode(Array(inOrder.dropFirst(20))))

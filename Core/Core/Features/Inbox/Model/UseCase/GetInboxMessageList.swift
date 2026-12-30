@@ -20,6 +20,7 @@ import CoreData
 
 public class GetInboxMessageList: CollectionUseCase {
     public typealias Model = InboxMessageListItem
+    public typealias Response = [APIConversation]
 
     public var cacheKey: String? { "inbox/\(messageScope.rawValue)?contextCode=\(context?.canvasContextID ?? "all")" }
     public var request: GetConversationsRequest {
@@ -42,9 +43,16 @@ public class GetInboxMessageList: CollectionUseCase {
     public var messageScope: InboxMessageScope = .inbox
     public var context: Context?
     private let currentUserId: String
+    /// Who has asked for the first page, and when. The next pages come later, so their answers can only know more.
+    var question = ConversationNews.Question(of: nil)
 
     public init(currentUserId: String) {
         self.currentUserId = currentUserId
+    }
+
+    public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
+        question = .init(of: environment.currentSession)
+        environment.api.makeRequest(request, callback: completionHandler)
     }
 
     /// The sent messages without an answer are not in this answer of the server, see `GetUnansweredSentMessages`. So they stay.
@@ -57,12 +65,22 @@ public class GetInboxMessageList: CollectionUseCase {
         guard let response = response else { return }
 
         for apiEntity in response {
-            InboxMessageListItem.save(apiEntity,
-                                      currentUserID: currentUserId,
-                                      isSent: messageScope == .sent,
-                                      contextFilter: context,
-                                      scopeFilter: messageScope,
-                                      in: client)
+            let row = InboxMessageListItem.save(apiEntity,
+                                                currentUserID: currentUserId,
+                                                isSent: messageScope == .sent,
+                                                contextFilter: context,
+                                                scopeFilter: messageScope,
+                                                in: client)
+            // An own answer can have arrived while this question was on its way.
+            let own = ConversationNews.shared.ownTextToKeep(
+                in: apiEntity.id.value,
+                after: question,
+                lastAuthoredAt: apiEntity.last_authored_message_at
+            )
+            if let own {
+                row.message = own.text
+                if row.isSent { row.dateRaw = own.date }
+            }
         }
     }
 

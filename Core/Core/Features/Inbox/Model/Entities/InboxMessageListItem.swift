@@ -54,12 +54,12 @@ public final class InboxMessageListItem: NSManagedObject {
         // Canvas gives only the beginning of a text too.
         let shown = text.count > 100 ? String(text.prefix(100)) + "…" : text
         // Somebody can have written after that already.
-        let olderRows = rows.filter { row in row.dateRaw.map { $0 <= date } ?? true }
-        for row in olderRows {
+        for row in rows where row.dateRaw.map({ $0 <= date }) ?? true {
             row.message = shown
             if row.isSent { row.dateRaw = date }
         }
-        if let personID, !olderRows.isEmpty { ConversationNews.shared.didWrite(shown, in: conversationID, of: personID) }
+        // Also without a row: the page with it can be on its way.
+        if let personID { ConversationNews.shared.didWrite(.init(text: shown, date: date), in: conversationID, of: personID) }
     }
 
     /// The place of a row in the list. It must be the one that Canvas gives the conversation, because the list comes in pages in that order. With

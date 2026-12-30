@@ -161,6 +161,25 @@ final class GetNewestInboxMessagesTests: CoreTestCase {
         XCTAssertEqual(rowIDs, ["1", "2"])
     }
 
+    func test_fetch_whenSomebodyHasWrittenAfterTheOwnAnswer_shouldShowTheirText() {
+        makeRow("1", minutesAgo: 10)
+        let ownDate = testData.now.addingTimeInterval(-30)
+        let newest = APIConversation.make(
+            id: "1",
+            last_message: "some newer text of theirs",
+            last_message_at: testData.now.addingTimeInterval(-10),
+            last_authored_message: "some own answer",
+            last_authored_message_at: ownDate
+        )
+
+        // WHEN the question is older than both, and the answer of the server knows both
+        fetch([newest]) { [self] in
+            InboxMessageListItem.didWrite("some own answer", at: ownDate, in: "1", of: currentSession.uniqueID, client: databaseClient)
+        }
+
+        XCTAssertEqual(rows.map(\.message), ["some newer text of theirs"])
+    }
+
     func test_write_shouldKeepASentMessageWithoutAnAnswer() {
         makeRow("sent", minutesAgo: 15).isSent = true
 

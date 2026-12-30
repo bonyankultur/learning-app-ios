@@ -24,7 +24,8 @@ final class ConversationNewsTests: XCTestCase {
     private static let testData = (
         conversationID: "42",
         person1: LoginSession.make(userID: "1"),
-        person2: LoginSession.make(userID: "2")
+        person2: LoginSession.make(userID: "2"),
+        ownText: ConversationNews.OwnText(text: "some answer", date: Date(timeIntervalSince1970: 1_000_000))
     )
     private lazy var testData = Self.testData
 
@@ -70,16 +71,28 @@ final class ConversationNewsTests: XCTestCase {
     func test_ownTextToKeep_shouldStandAgainstOlderQuestionsOnly() {
         let question = ConversationNews.Question(of: testData.person1)
         let otherPerson = ConversationNews.Question(of: testData.person2)
-        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: question), nil)
+        XCTAssertEqual(ownText(after: question), nil)
 
-        testee.didWrite("some answer", in: testData.conversationID, of: testData.person1.uniqueID)
+        testee.didWrite(testData.ownText, in: testData.conversationID, of: testData.person1.uniqueID)
 
-        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: question), "some answer")
-        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: otherPerson), nil)
-        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: .init(of: testData.person1)), nil)
+        XCTAssertEqual(ownText(after: question), testData.ownText)
+        XCTAssertEqual(ownText(after: otherPerson), nil)
+        XCTAssertEqual(ownText(after: .init(of: testData.person1)), nil)
 
         testee.forget(testData.person1)
-        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: question), nil)
+        XCTAssertEqual(ownText(after: question), nil)
+    }
+
+    func test_ownTextToKeep_whenTheAnswerKnowsIt_shouldBeNil() {
+        let question = ConversationNews.Question(of: testData.person1)
+        testee.didWrite(testData.ownText, in: testData.conversationID, of: testData.person1.uniqueID)
+
+        XCTAssertEqual(ownText(after: question, lastAuthoredAt: testData.ownText.date.addingTimeInterval(-60)), testData.ownText)
+        XCTAssertEqual(ownText(after: question, lastAuthoredAt: testData.ownText.date), nil)
+    }
+
+    private func ownText(after question: ConversationNews.Question, lastAuthoredAt: Date? = nil) -> ConversationNews.OwnText? {
+        testee.ownTextToKeep(in: testData.conversationID, after: question, lastAuthoredAt: lastAuthoredAt)
     }
 
     // MARK: - State

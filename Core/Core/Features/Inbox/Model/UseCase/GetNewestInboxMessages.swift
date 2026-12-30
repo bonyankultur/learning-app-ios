@@ -79,6 +79,7 @@ final class GetNewestInboxMessages: UseCase {
             $0[$1.id.value] = ConversationNews.shared.stateToKeep(in: $1.id.value, after: question)
         }
 
+        list.question = question
         list.write(response: response.filter { belongsToList(statesHere[$0.id.value]) }, urlResponse: urlResponse, to: client)
 
         let answeredIDs = Set(response.map(\.id.value))
@@ -88,9 +89,6 @@ final class GetNewestInboxMessages: UseCase {
             if let newer = newerHere[row.messageId], let date = newer.date, date > row.dateRaw ?? .distantPast {
                 row.message = newer.text
                 row.dateRaw = date
-            } else if let text = ConversationNews.shared.ownTextToKeep(in: row.messageId, after: question) {
-                // An own answer does not change the date.
-                row.message = text
             }
         }
         // Only the whole list says what has gone.

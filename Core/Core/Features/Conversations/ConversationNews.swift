@@ -51,7 +51,7 @@ final class ConversationNews {
     private let lock = NSLock()
     private var arrived: [Key: [(messageID: String, at: TimeInterval)]] = [:]
     private var newestQuestion: [Key: TimeInterval] = [:]
-    private var ownTexts: [Key: (text: String, at: TimeInterval)] = [:]
+    private var ownTexts: [Key: (own: OwnText, at: TimeInterval)] = [:]
     private var states: [Key: (state: ConversationWorkflowState, since: TimeInterval, isOnItsWay: Bool)] = [:]
 
     func didArrive(_ messageIDs: [String], in conversationID: String, for question: Question) {
@@ -76,15 +76,24 @@ final class ConversationNews {
 
     // MARK: - Own text in the list
 
-    func didWrite(_ text: String, in conversationID: String, of personID: String) {
-        let key = Key(personID: personID, conversationID: conversationID)
-        lock.withLock { ownTexts[key] = (text, Self.now) }
+    struct OwnText: Equatable {
+        let text: String
+        /// When it was written, by the clock of the server if that one is known.
+        let date: Date
     }
 
+    func didWrite(_ own: OwnText, in conversationID: String, of personID: String) {
+        let key = Key(personID: personID, conversationID: conversationID)
+        lock.withLock { ownTexts[key] = (own, Self.now) }
+    }
+
+    /// - parameters:
+    ///   - lastAuthoredAt: The newest message of this person that the answer knows. Somebody can have written after it, and that is the newer text.
     /// - returns: The text that must stay in the list, because the answer to this question does not know it yet.
-    func ownTextToKeep(in conversationID: String, after question: Question) -> String? {
+    func ownTextToKeep(in conversationID: String, after question: Question, lastAuthoredAt: Date?) -> OwnText? {
         let key = Key(personID: question.personID, conversationID: conversationID)
-        return lock.withLock { ownTexts[key].flatMap { $0.at >= question.askedAt ? $0.text : nil } }
+        guard let known = lock.withLock({ ownTexts[key] }), known.at >= question.askedAt else { return nil }
+        return known.own.date > lastAuthoredAt ?? .distantPast ? known.own : nil
     }
 
     // MARK: - Read, unread and archived
