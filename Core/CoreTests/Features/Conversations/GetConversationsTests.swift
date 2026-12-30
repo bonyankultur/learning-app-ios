@@ -72,13 +72,19 @@ class GetConversationsWithSentTests: CoreTestCase {
 
 final class GetConversationTests: CoreTestCase {
 
-    func test_write_shouldMakeTheRowsRead() {
+    func test_write_whenTheServerSaysThatItIsRead_shouldMakeTheRowsRead() {
         let unread = makeRow("42", state: .unread)
         let archived = makeRow("42", state: .archived)
         let other = makeRow("7", state: .unread)
 
-        GetConversation(id: "42").write(response: .make(id: "42"), urlResponse: nil, to: databaseClient)
+        // WHEN
+        GetConversation(id: "42").write(response: .make(id: "42", workflow_state: .unread), urlResponse: nil, to: databaseClient)
+        // THEN
+        XCTAssertEqual(unread.state, .unread)
 
+        // WHEN
+        GetConversation(id: "42").write(response: .make(id: "42", workflow_state: .read), urlResponse: nil, to: databaseClient)
+        // THEN
         XCTAssertEqual(unread.state, .read)
         XCTAssertEqual(archived.state, .archived)
         XCTAssertEqual(other.state, .unread)

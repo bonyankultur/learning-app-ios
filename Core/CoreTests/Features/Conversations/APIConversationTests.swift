@@ -46,9 +46,12 @@ class APIConversationTests: CoreTestCase {
 
     func testGetConversationRequest() {
         XCTAssertEqual(GetConversationRequest(id: "1", include: []).path, "conversations/1")
-        XCTAssertEqual(GetConversationRequest(id: "1", include: []).queryItems, [])
+        // Canvas would take it as read, also for a question in the background
+        let staysUnread = URLQueryItem(name: "auto_mark_as_read", value: "false")
+        XCTAssertEqual(GetConversationRequest(id: "1", include: []).queryItems, [staysUnread])
         XCTAssertEqual(GetConversationRequest(id: "2", include: [.participant_avatars]).queryItems, [
-            URLQueryItem(name: "include[]", value: "participant_avatars")
+            URLQueryItem(name: "include[]", value: "participant_avatars"),
+            staysUnread
         ])
     }
 

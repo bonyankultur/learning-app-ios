@@ -33,12 +33,14 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
     private let env: AppEnvironment
     private let conversationID: String
     private let conversationStore: Store<GetConversation>
+    private let session: LoginSession?
     public var error: Error? { conversationStore.error }
     public var isNotUpdated: AnyPublisher<Bool, Never> { conversationStore.notUpdatedPublisher }
 
     public init(env: AppEnvironment, conversationID: String) {
         self.env = env
         self.conversationID = conversationID
+        self.session = env.currentSession
         self.conversationStore = env.subscribe(GetConversation(id: conversationID))
 
         // The store says "loading" until the server answers, and that can last a minute. The saved messages stand there in the meantime. A
@@ -78,6 +80,7 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
             .subscribe(starred)
             .store(in: &subscriptions)
 
+        ConversationNews.shared.didOpen(conversationID, of: session)
         // The saved messages count as new for two hours, but somebody can have written since.
         load {}
     }
@@ -90,11 +93,22 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
     }
 
     private func load(completion: @escaping () -> Void) {
-        conversationStore.refresh(force: true) { [env] _ in
-            // The server takes a conversation as read when it gives it to the app.
-            UnreadMessageCount.shared.ask(env: env)
+        conversationStore.refresh(force: true) { [weak self, env] answer in
+            // The number is asked for after the change too.
+            if self?.tellThatItIsRead(answer) != true { UnreadMessageCount.shared.ask(env: env) }
             completion()
         }
+    }
+
+    /// The only place where an opened talk becomes read, besides the tap on an unread row of the list. If that one is on its way, or has arrived
+    /// since the question, nothing goes out here. Without a network there is no answer, and the talk becomes read with the first one that comes.
+    /// - returns: True if the server hears it now.
+    private func tellThatItIsRead(_ answer: APIConversation?) -> Bool {
+        guard let answer, answer.workflow_state == .unread, let question = answer.question, session == env.currentSession,
+              ConversationNews.shared.mustTellThatItIsRead(conversationID, after: question)
+        else { return false }
+        changeState(of: conversationID, from: .unread, to: .read) { _, _ in }
+        return true
     }
 
     public func updateStarred(starred: Bool) -> Future<URLResponse?, Error> {
@@ -102,21 +116,30 @@ public class MessageDetailsInteractorLive: MessageDetailsInteractor {
     }
 
     public func updateState(messageId: String, state: ConversationWorkflowState) -> Future<URLResponse?, Error> {
-        if let oldState = conversation.value.first?.workflowState {
-            TabBarMessageCountUpdater().updateBadgeCount(oldState: oldState, newState: state)
-        }
-        let didArrive = UnreadMessageCount.shared.changeWillGoOut(env: env)
-        let stateDidArrive = ConversationNews.shared.stateWillChange(to: state, in: messageId, of: env.currentSession)
-        return Future { [env] promise in
-            UpdateConversationState(id: messageId, state: state).fetch(environment: env) { _, response, error in
-                stateDidArrive(error == nil)
-                didArrive()
+        Future { [self] promise in
+            changeState(of: messageId, from: conversation.value.first?.workflowState, to: state) { response, error in
                 if let error {
                     promise(.failure(error))
                 } else {
                     promise(.success(response))
                 }
             }
+        }
+    }
+
+    private func changeState(
+        of conversationID: String,
+        from oldState: ConversationWorkflowState?,
+        to state: ConversationWorkflowState,
+        completion: @escaping (URLResponse?, Error?) -> Void
+    ) {
+        if let oldState { TabBarMessageCountUpdater().updateBadgeCount(oldState: oldState, newState: state) }
+        let didArrive = UnreadMessageCount.shared.changeWillGoOut(env: env)
+        let stateDidArrive = ConversationNews.shared.stateWillChange(to: state, in: conversationID, of: env.currentSession)
+        UpdateConversationState(id: conversationID, state: state).fetch(environment: env) { _, response, error in
+            stateDidArrive(error == nil)
+            didArrive()
+            completion(response, error)
         }
     }
 

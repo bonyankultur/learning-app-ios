@@ -238,7 +238,12 @@ public struct GetConversationRequest: APIRequestable {
     let include: [Include]
     public var path: String { "conversations/\(id)" }
     public var query: [APIQueryItem] {
-        return [ .include(include.map { $0.rawValue }) ]
+        return [
+            .include(include.map { $0.rawValue }),
+            // Canvas takes a conversation as read when it gives it to an app. The app says that itself, see `MessageDetailsInteractorLive`. With
+            // both at the same moment, Canvas takes the conversation off its number of unread ones two times.
+            .value("auto_mark_as_read", "false")
+        ]
     }
 }
 

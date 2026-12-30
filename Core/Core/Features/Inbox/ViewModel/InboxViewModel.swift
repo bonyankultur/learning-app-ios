@@ -366,7 +366,8 @@ public class InboxViewModel: ObservableObject {
                 let message = self?.messageInteractor.messages.value.first {
                     $0.messageId == messageID
                 }
-                guard let message, let self, message.state != .archived else { return Just((messageID, controller)).eraseToAnyPublisher() }
+                // The row can also be older than the server. Then the talk finds that out when it has loaded.
+                guard let message, let self, message.state == .unread else { return Just((messageID, controller)).eraseToAnyPublisher() }
 
                 return self.messageInteractor.updateState(message: message, state: .read).map {
                     (messageID, controller)
