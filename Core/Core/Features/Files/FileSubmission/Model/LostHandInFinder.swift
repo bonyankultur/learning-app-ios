@@ -90,7 +90,7 @@ final class LostHandInFinder {
     ///   - isOpen: False when the person has left the account.
     ///   - isBusy: True while the app hands in work whose upload has ended, or while iOS has more answers.
     ///   - findRunningUploads: Asks iOS for the names of the uploads that it still has. Nil if the app cannot know it.
-    ///   - uploadsAreChecked: Called on the main thread. The connection to the uploads is not needed after that.
+    ///   - uploadsAreChecked: Called on the main thread when this has asked iOS, and not if there is nothing to ask.
     func start(
         isOpen: @escaping () -> Bool,
         isBusy: @escaping () -> Bool,
@@ -102,7 +102,7 @@ final class LostHandInFinder {
         let uploading = onTheirWay.filter { !$0.isUploaded }
 
         checkLastRequest(of: uploaded, isOpen: isOpen, isBusy: isBusy)
-        guard !uploading.isEmpty else { return uploadsAreChecked() }
+        guard !uploading.isEmpty else { return }
         wait(times.uploads, isOpen: isOpen, isBusy: isBusy, whenLeft: uploadsAreChecked) { [self] in
             findRunningUploads { running in
                 DispatchQueue.main.async { [self] in

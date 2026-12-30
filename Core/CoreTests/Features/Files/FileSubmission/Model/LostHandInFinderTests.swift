@@ -129,7 +129,8 @@ final class LostHandInFinderTests: CoreTestCase {
         start()
 
         assertIsUntouched(handIn)
-        XCTAssertEqual(checkCount, 1)
+        // THEN nothing says that the connection is not needed
+        XCTAssertEqual(checkCount, 0)
     }
 
     func test_whileTheAppHandsIn_shouldWait() throws {

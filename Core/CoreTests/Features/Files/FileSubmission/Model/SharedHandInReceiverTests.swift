@@ -30,6 +30,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
     private var assemblies: [(assembly: FileSubmissionAssembly, container: NSPersistentContainer, api: API)] = []
     private var isUploading = false
     private var finderTimes: LostHandInFinder.Times?
+    private var shareDate: Date?
     private var completionCount = 0
     private var subscriptions = Set<AnyCancellable>()
 
@@ -43,6 +44,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
         assemblies = []
         isUploading = false
         finderTimes = nil
+        shareDate = nil
         completionCount = 0
         accounts = SharedHandInAccounts(
             databaseURL: { URL.Directories.databaseURL(appGroup: nil, session: $0) },
@@ -203,19 +205,62 @@ final class SharedHandInReceiverTests: CoreTestCase {
         XCTAssertEqual(provider.isOpen, false)
     }
 
-    func test_connection_whenTheAppLeavesTheFront_shouldClose() throws {
-        testee = makeTestee(idleTime: 60)
+    /// The usual case: the person shares, and opens the app some minutes later. iOS gives the answer in the first seconds.
+    func test_connection_whenANewHandInIsOnItsWay_shouldStayForTheWholeTime() throws {
+        testee = makeTestee(idleTime: 1.5)
         try openAccountWithAHandInOnItsWay()
         finderTimes = .init()
+        shareDate = Date() - 600
+
+        // WHEN the finder has nothing to look for, and the person leaves the app
         testee.accountDidOpen()
         let provider = try XCTUnwrap(assemblies.first).assembly.backgroundURLSessionProvider
         RunLoop.main.run(until: Date() + 0.5)
         XCTAssertEqual(provider.isOpen, true)
-
         testee.appDidLeaveFront()
+        RunLoop.main.run(until: Date() + 0.5)
+        // THEN
+        XCTAssertEqual(provider.isOpen, true)
 
         waitUntil(5) { !provider.isOpen }
         XCTAssertEqual(provider.isOpen, false)
+    }
+
+    func test_connection_whenAnotherAccountCanHaveShared_shouldStayForTheWholeTime() throws {
+        testee = makeTestee(idleTime: 1.5)
+        finderTimes = .init()
+        LoginSession.add(account)
+
+        // WHEN nothing of the open account is on its way
+        testee.accountDidOpen()
+        let provider = try XCTUnwrap(assemblies.first).assembly.backgroundURLSessionProvider
+        RunLoop.main.run(until: Date() + 0.8)
+        // THEN
+        XCTAssertEqual(provider.isOpen, true)
+
+        waitUntil(5) { !provider.isOpen }
+        XCTAssertEqual(provider.isOpen, false)
+    }
+
+    func test_systemHasAnswer_whileTheConnectionCloses_shouldConnectAgain() throws {
+        isUploading = false
+        testee = makeTestee(idleTime: 60)
+        LoginSession.add(account)
+        testee.accountDidOpen()
+        let assembly = try XCTUnwrap(assemblies.first).assembly
+        let oldSession = assembly.backgroundURLSessionProvider.session
+
+        // WHEN
+        oldSession.finishTasksAndInvalidate()
+        testee.systemHasAnswer { [unowned self] in completionCount += 1 }
+        waitUntil(5) { assembly.backgroundURLSessionProvider.isOpen && assembly.backgroundURLSessionProvider.session !== oldSession }
+        // THEN
+        XCTAssertNotEqual(assembly.backgroundURLSessionProvider.session, oldSession)
+        XCTAssertEqual(completionCount, 0)
+
+        try finishEvents(of: assembly)
+        waitUntil(5) { completionCount == 1 }
+        XCTAssertEqual(completionCount, 1)
     }
 
     // MARK: - Moment of the completion
@@ -344,7 +389,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
                 database: database,
                 api: api,
                 times: finderTimes,
-                shareDate: { _ in nil },
+                shareDate: { [unowned self] _ in shareDate },
                 localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
             )
         })

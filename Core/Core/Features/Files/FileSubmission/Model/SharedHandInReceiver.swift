@@ -29,6 +29,8 @@ public final class SharedHandInReceiver {
     private let env: AppEnvironment
     private let accounts: SharedHandInAccounts
     private let idleTime: TimeInterval
+    /// An answer that iOS has kept comes a moment after the connection. Before this time, nothing closes it.
+    private var staysOpenUntil: TimeInterval = 0
     private let makeFinder: (LoginSession, NSPersistentContainer, API) -> LostHandInFinder?
     /// The one that has the connection.
     private var running: FileSubmissionAssembly?
@@ -57,15 +59,19 @@ public final class SharedHandInReceiver {
         // Also if the connection is there already: the open pages see only what is written through their own database.
         let assembly = accounts.add(account, database: env.database, api: env.api)
         let finder = makeFinder(account, env.database, env.api)
-        // An answer comes a moment after the connection, and only for work that is on its way.
-        let time = finder?.isAnythingOnItsWay == true ? idleTime : 0
-        if running == nil { connect(assembly, completion: nil, closeAfter: time) }
+        // Only for work that is on its way an answer can come. The one of another account is not in this database.
+        let canAnswerCome = finder?.isAnythingOnItsWay == true || LoginSession.sessions.count > 1
+        if running == nil {
+            connect(assembly, completion: nil, canAnswerCome: canAnswerCome)
+        } else if canAnswerCome {
+            stayOpen()
+        }
         if let finder { findLostHandIns(finder, assembly: assembly) }
     }
 
     /// The person can go to another app now and share a file from there.
     public func appDidLeaveFront() {
-        closeIfIdle(after: 0)
+        closeIfIdle()
     }
 
     /// iOS has an answer. It can have started the app for it, and then there is no window and no account is open. The share sheet works with the account
@@ -78,10 +84,10 @@ public final class SharedHandInReceiver {
         guard let account = LoginSession.mostRecent else { return completion() }
         guard account != env.currentSession else {
             guard !env.database.isOnlyInMemory else { return completion() }
-            return connect(accounts.add(account, database: env.database, api: env.api), completion: completion, closeAfter: idleTime)
+            return connect(accounts.add(account, database: env.database, api: env.api), completion: completion, canAnswerCome: true)
         }
         guard let assembly = accounts.assembly(of: account) else { return completion() }
-        connect(assembly, completion: completion, closeAfter: idleTime)
+        connect(assembly, completion: completion, canAnswerCome: true)
     }
 
     /// Call it when the login is gone. Its database is deleted, and the same person can log in again and must get a new one.
@@ -96,41 +102,47 @@ public final class SharedHandInReceiver {
             isBusy: { [accounts] in accounts.sessionCompletion.isBusy },
             findRunningUploads: { [weak self] completion in
                 guard let self else { return }
-                if running == nil { connect(assembly, completion: nil, closeAfter: idleTime) }
+                if running == nil { connect(assembly, completion: nil, canAnswerCome: true) }
                 running?.backgroundURLSessionProvider.findRunningUploads(completion: completion)
             },
-            uploadsAreChecked: { [weak self] in self?.closeIfIdle(after: 0) }
+            uploadsAreChecked: { [weak self] in self?.closeIfIdle() }
         )
     }
 
     /// The share sheet cannot send anything while the app has the connection.
-    private func closeIfIdle(after time: TimeInterval) {
+    private func closeIfIdle() {
+        let time = max(0, staysOpenUntil - ProcessInfo.processInfo.systemUptime)
         running?.backgroundURLSessionProvider.closeIfIdle(after: time) { [accounts] in accounts.sessionCompletion.isBusy }
     }
 
-    private func connect(_ assembly: FileSubmissionAssembly, completion: (() -> Void)?, closeAfter time: TimeInterval) {
+    private func stayOpen() {
+        staysOpenUntil = ProcessInfo.processInfo.systemUptime + idleTime
+        closeIfIdle()
+    }
+
+    /// - parameters:
+    ///   - canAnswerCome: False if nothing of anybody is on its way.
+    private func connect(_ assembly: FileSubmissionAssembly, completion: (() -> Void)?, canAnswerCome: Bool) {
         let provider = assembly.backgroundURLSessionProvider
         provider.findObserversCache = { [weak accounts] taskID in
             accounts?.assembly(forTask: taskID)?.uploadProgressObserversCache
         }
         provider.taskDidEnd = { [weak self] in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.closeIfIdle(after: self.idleTime)
-            }
+            DispatchQueue.main.async { self?.stayOpen() }
         }
         provider.didClose = { [weak self, weak assembly] in
             DispatchQueue.main.async {
                 // iOS can have had an answer in the meantime, and then there is a new session.
-                if let self, let assembly, self.running === assembly, !assembly.backgroundURLSessionProvider.isOpen { self.running = nil }
+                guard let self, let assembly, self.running === assembly, !assembly.backgroundURLSessionProvider.isOpen else { return }
+                self.running = nil
+                // It can have come while the old one was closing, and that one gives it to nobody.
+                if self.accounts.sessionCompletion.needsConnection { self.connect(assembly, completion: nil, canAnswerCome: true) }
             }
         }
-        accounts.sessionCompletion.didBecomeIdle = { [weak self] in
-            guard let self else { return }
-            closeIfIdle(after: idleTime)
-        }
+        accounts.sessionCompletion.didBecomeIdle = { [weak self] in self?.stayOpen() }
         running = assembly
         assembly.connectToBackgroundURLSession(completion)
-        closeIfIdle(after: time)
+        staysOpenUntil = 0
+        if canAnswerCome { stayOpen() } else { closeIfIdle() }
     }
 }
