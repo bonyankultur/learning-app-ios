@@ -73,7 +73,7 @@ final class GetNewestInboxMessages: UseCase {
         let changedSince = askedAt.addingTimeInterval(-Self.clockError)
         let newerHere = rows
             .filter { $0.dateRaw.map { $0 > changedSince } == true }
-            .reduce(into: [String: (text: String, date: Date?)]()) { $0[$1.messageId] = ($1.message, $1.dateRaw) }
+            .reduce(into: [String: (text: String, date: Date?, shownDate: Date?)]()) { $0[$1.messageId] = ($1.message, $1.dateRaw, $1.shownDateRaw) }
         // The same goes for what the person has read or put into the archive.
         let statesHere = response.reduce(into: [String: ConversationWorkflowState]()) {
             $0[$1.id.value] = ConversationNews.shared.stateToKeep(in: $1.id.value, after: question)
@@ -89,6 +89,7 @@ final class GetNewestInboxMessages: UseCase {
             if let newer = newerHere[row.messageId], let date = newer.date, date > row.dateRaw ?? .distantPast {
                 row.message = newer.text
                 row.dateRaw = date
+                row.shownDateRaw = newer.shownDate
             }
         }
         // Only the whole list says what has gone.

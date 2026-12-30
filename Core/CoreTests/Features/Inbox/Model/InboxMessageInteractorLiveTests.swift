@@ -212,6 +212,7 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         // THEN
         waitUntil(5) { testee.messages.value.count == 40 }
         XCTAssertEqual(textOfTalk("7"), "some own answer")
+        XCTAssertEqual(testee.messages.value.first { $0.messageId == "7" }?.shownDateRaw, Clock.now)
         XCTAssertEqual(textOfTalk("35"), "some own answer")
         XCTAssertEqual(textOfTalk("36"), "some text")
     }
