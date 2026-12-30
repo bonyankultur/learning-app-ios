@@ -22,6 +22,10 @@ import Foundation
 import UIKit
 
 extension NSManagedObjectModel {
+    /// The current version of "Database.xcdatamodeld".
+    ///
+    /// RULE: never change a version that has been on a phone, make a new one. The app must still have the version of the saved database, or iOS cannot
+    /// take the data over, and the work that waits to be sent is in it. All databases of the app have this model. `DatabaseUpdateTests` opens old ones.
     static let core: NSManagedObjectModel = {
         let modelFileURL = Bundle.core.url(forResource: "Database", withExtension: "momd")!
         return NSManagedObjectModel(contentsOf: modelFileURL)!
@@ -37,11 +41,17 @@ extension NSPersistentContainer {
     public static func create(appGroup: String? = Bundle.main.appGroupID(),
                               session: LoginSession? = nil)
     -> NSPersistentContainer {
+        create(appGroup: appGroup, session: session, unsentWork: .shared)
+    }
+
+    /// - parameters:
+    ///   - unsentWork: A test has a folder of its own.
+    static func create(appGroup: String?, session: LoginSession?, unsentWork: UnsentWorkFolder) -> NSPersistentContainer {
         registerCoreTransformers()
         let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
 
         // The database of all accounts knows the work that waits to be sent.
-        let movedDatabase = session == nil ? UnsentWorkFolder.shared.prepareDatabase() : nil
+        let movedDatabase = session == nil ? unsentWork.prepareDatabase() : nil
         let dbUrl = movedDatabase ?? {
             let url = URL.Directories.databaseURL(appGroup: appGroup, session: session)
             let parentDirectory = url.deletingLastPathComponent()
@@ -61,7 +71,7 @@ extension NSPersistentContainer {
         container.loadPersistentStores { _, error in
             guard error == nil else {
                 if isLocked(dbUrl) { return createInMemoryStoreUntilUnlock(in: container, instead: dbUrl) }
-                if session == nil { return openAgainOrSetAside(dbUrl, in: container) }
+                if session == nil { return openAgainOrSetAside(dbUrl, in: container, unsentWork: unsentWork) }
                 destroyAndReCreatePersistentStore(in: container)
                 return
             }
@@ -69,13 +79,13 @@ extension NSPersistentContainer {
         }
 
         // Not for a database in the memory: it knows no file, and then all of them would look lost.
-        if dbUrl == UnsentWorkFolder.shared.database, container.persistentStoreCoordinator.persistentStore(for: dbUrl) != nil {
+        if dbUrl == unsentWork.database, container.persistentStoreCoordinator.persistentStore(for: dbUrl) != nil {
             let context = container.newBackgroundContext()
-            UnsentWorkFolder.shared.moveOldUploads(in: context)
-            UnsentWorkFolder.shared.restoreLostRecords(in: context)
-            UnsentWorkFolder.shared.takeBackWork(in: context)
-            UnsentWorkFolder.shared.removeLostFiles(in: context)
-            UnsentWorkFolder.shared.markInterruptedWork(in: context)
+            unsentWork.moveOldUploads(in: context)
+            unsentWork.restoreLostRecords(in: context)
+            unsentWork.takeBackWork(in: context)
+            unsentWork.removeLostFiles(in: context)
+            unsentWork.markInterruptedWork(in: context)
         }
         return container
     }
@@ -159,12 +169,12 @@ extension NSPersistentContainer {
     }
 
     /// The database of all accounts knows the work that waits, so it is never destroyed. A new one gets its records from the files.
-    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer) {
+    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer, unsentWork: UnsentWorkFolder) {
         container.loadPersistentStores { _, error in
             guard let error else { return container.setUp() }
             // The database is not broken then, and a new one would not fit either. The next start tries again.
             if isPhoneFull(error) { return createInMemoryStore(in: container) }
-            guard UnsentWorkFolder.shared.setAsideDatabase(at: url) else { return createInMemoryStore(in: container) }
+            guard unsentWork.setAsideDatabase(at: url) else { return createInMemoryStore(in: container) }
 
             container.loadPersistentStores { _, error in
                 guard error == nil else { return createInMemoryStore(in: container) }
