@@ -75,15 +75,37 @@ public struct LostSharedCopies {
         queue.async { [lostFolders] in lostFolders.forEach { try? FileManager.default.removeItem(at: $0) } }
     }
 
+    // MARK: - Files of a database that does not open
+
+    /// The folder of a copy. The first part of the path can be another one after an update of the app.
+    static func name(of url: URL) -> String {
+        url.pathComponents.drop { $0 != folderName }.dropFirst().first ?? url.path
+    }
+
     /// - parameters:
-    ///   - session: The account whose database did not open.
-    /// - returns: True if a file is here that no other account knows. True also if the app cannot find it out.
-    func hasFilesOfNobody(besides session: LoginSession) -> Bool {
-        guard let root, let folders = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return false }
-        let foldersWithFiles = folders.filter(hasFiles)
-        guard !foldersWithFiles.isEmpty else { return false }
-        guard let sessions = savedSessions(), let names = namesInUse(by: sessions.filter { $0 != session }) else { return true }
-        return foldersWithFiles.contains { !names.contains($0.lastPathComponent) }
+    ///   - session: The account whose database does not open. All its other files are in `known`.
+    ///   - beginning: The time when the person shared the file must be after this one.
+    ///   - known: See `name(of:)`.
+    /// - returns: The files that no other account knows. Nil if the app cannot find it out.
+    func foldersOfNobody(besides session: LoginSession, after beginning: Date, until end: Date, known: Set<String>) -> [URL]? {
+        guard let root else { return [] }
+        let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        let candidates = folders.filter { folder in
+            guard !known.contains(folder.lastPathComponent),
+                  let date = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate
+            else { return false }
+            return date > beginning && date <= end && hasFiles(folder)
+        }
+        guard !candidates.isEmpty else { return [] }
+        guard let sessions = savedSessions(), let names = namesInUse(by: sessions, besides: session) else { return nil }
+        return candidates.filter { !names.contains($0.lastPathComponent) }
+    }
+
+    /// At the logout. The databases that do not open go with the person, and so must the files that only they know. If another database cannot be read
+    /// now, `delete` does it at a later start.
+    func deleteFilesOfAsideDatabases(of session: LoginSession) {
+        guard let newestDate = AsideAccountDatabase(database: databaseURL(session)).newestDate else { return }
+        foldersOfNobody(besides: session, after: .distantPast, until: newestDate, known: [])?.forEach { try? FileManager.default.removeItem(at: $0) }
     }
 
     // MARK: - Private helpers
@@ -112,23 +134,19 @@ public struct LostSharedCopies {
     }
 
     /// - returns: Nil if one of the databases does not answer. It can know any of the copies.
-    private func namesInUse(by sessions: Set<LoginSession>) -> Set<String>? {
+    private func namesInUse(by sessions: Set<LoginSession>, besides leftOut: LoginSession? = nil) -> Set<String>? {
         var names: Set<String> = []
-        for session in LostOfflineFolders.withParents(sessions) {
-            let url = databaseURL(session)
+        // The view of a child brings its parent along, so the one that is left out is found by its database.
+        let leftOutURL = leftOut.map(databaseURL)
+        for url in LostOfflineFolders.withParents(sessions).map(databaseURL) where url != leftOutURL {
             // The one that did not open can know a copy too. While it stays, its copies stay.
             let inUse = FileManager.default.fileExists(atPath: url.path) ? url : nil
-            for url in [inUse, AsideAccountDatabase(database: url).url].compactMap({ $0 }) {
+            for url in [inUse].compactMap({ $0 }) + AsideAccountDatabase(database: url).urls {
                 guard let urls = sharedURLs(inDatabaseAt: url) else { return nil }
-                names.formUnion(urls.compactMap(name))
+                names.formUnion(urls.map(Self.name))
             }
         }
         return names
-    }
-
-    /// The first part of the path can be another one after an update of the app.
-    private func name(of url: URL) -> String? {
-        url.pathComponents.drop { $0 != Self.folderName }.dropFirst().first
     }
 
     /// The usual way to open the database of an account makes a new one if the old one does not open. This one changes nothing. After an

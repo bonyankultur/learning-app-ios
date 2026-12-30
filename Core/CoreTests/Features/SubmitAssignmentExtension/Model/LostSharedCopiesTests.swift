@@ -130,7 +130,7 @@ final class LostSharedCopiesTests: CoreTestCase {
         // WHEN it is broken, it can know any of them
         try makeCopies(["perhaps known"], age: testData.day + 60)
         try "no database".write(
-            to: XCTUnwrap(AsideAccountDatabase(database: databaseURL(of: testData.account)).url),
+            to: XCTUnwrap(AsideAccountDatabase(database: databaseURL(of: testData.account)).urls.first),
             atomically: true,
             encoding: .utf8
         )
@@ -139,19 +139,53 @@ final class LostSharedCopiesTests: CoreTestCase {
         XCTAssertEqual(try copies(), ["known", "perhaps known"])
     }
 
-    func test_hasFilesOfNobody() throws {
-        XCTAssertEqual(makeTestee(saved: [testData.account]).hasFilesOfNobody(besides: testData.account), false)
+    /// 3. Nobody may hear that a file was not sent if its hand-in is fine.
+    func test_foldersOfNobody_shouldLeaveOutWhatADatabaseKnows() throws {
+        XCTAssertEqual(foldersOfNobody(), [])
 
-        // WHEN another person of the family has shared a file
-        try makeCopies(["known by other"], age: 60)
+        // WHEN a hand-in of the same person stands in the database in use, and one in that of somebody else
+        try makeCopies(["known", "known by other", "lost"], age: 60)
         try makeDatabase(of: testData.other, urls: [root.appendingPathComponent("known by other/name.txt")])
         // THEN
-        XCTAssertEqual(makeTestee(saved: [testData.account, testData.other]).hasFilesOfNobody(besides: testData.account), false)
+        XCTAssertEqual(foldersOfNobody(known: ["known"]), ["lost"])
 
-        // WHEN no other account knows the file
+        // WHEN the person shared it before or after the time of the broken database
+        XCTAssertEqual(foldersOfNobody(known: ["known"], after: Clock.now - 30), [])
+        XCTAssertEqual(foldersOfNobody(known: ["known"], until: Clock.now - 90), [])
+
+        // WHEN another database cannot be read
+        try "no database".write(to: databaseURL(of: testData.other), atomically: true, encoding: .utf8)
+        // THEN the app does not know it
+        XCTAssertEqual(foldersOfNobody(known: ["known"]), nil)
+    }
+
+    func test_foldersOfNobody_whenTheViewOfAChildIsSaved_shouldStillLeaveOutTheParent() throws {
         try makeCopies(["lost"], age: 60)
+        try FileManager.default.createDirectory(at: databaseURL(of: testData.account).deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "no database".write(to: databaseURL(of: testData.account), atomically: true, encoding: .utf8)
+        let child = testData.account.childView(of: .make(id: "42"))
+
+        XCTAssertEqual(foldersOfNobody(saved: [testData.account, child]), ["lost"])
+    }
+
+    func test_logout_shouldDeleteTheFilesOfADatabaseThatDoesNotOpen() throws {
+        try makeCopies(["known by other", "only in the broken one"], age: 60)
+        try makeDatabase(of: testData.other, urls: [root.appendingPathComponent("known by other/name.txt")])
+
+        // WHEN nothing is set aside
+        makeTestee(saved: [testData.account, testData.other]).deleteFilesOfAsideDatabases(of: testData.account)
         // THEN
-        XCTAssertEqual(makeTestee(saved: [testData.account, testData.other]).hasFilesOfNobody(besides: testData.account), true)
+        XCTAssertEqual(try copies(), ["known by other", "only in the broken one"])
+
+        // WHEN
+        let database = databaseURL(of: testData.account)
+        try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "no database".write(to: database, atomically: true, encoding: .utf8)
+        XCTAssertEqual(AsideAccountDatabase(database: database).setAside(), true)
+        try makeCopies(["newer"], age: -60)
+        makeTestee(saved: [testData.account, testData.other]).deleteFilesOfAsideDatabases(of: testData.account)
+        // THEN
+        XCTAssertEqual(try copies(), ["known by other", "newer"])
     }
 
     // MARK: - Private helpers
@@ -163,6 +197,18 @@ final class LostSharedCopiesTests: CoreTestCase {
             databaseURL: databaseURL,
             queue: queue
         )
+    }
+
+    private func foldersOfNobody(
+        known: Set<String> = [],
+        after beginning: Date = .distantPast,
+        until end: Date = Clock.now,
+        saved: Set<LoginSession>? = nil
+    ) -> [String]? {
+        makeTestee(saved: saved ?? [testData.account, testData.other])
+            .foldersOfNobody(besides: testData.account, after: beginning, until: end, known: known)?
+            .map(\.lastPathComponent)
+            .sorted()
     }
 
     private func delete(saved: Set<LoginSession>?) {
