@@ -44,7 +44,8 @@ public class GetInboxMessageList: CollectionUseCase {
     public var messageScope: InboxMessageScope = .inbox
     public var context: Context?
     private let currentUserId: String
-    /// Who has asked for the first page, and when. The next pages come later, so their answers can only know more.
+    /// Who has asked, and when, for an answer that does not say it itself. Set it before a next page is asked for: the list can be open for an hour,
+    /// and with the time of the first page, an own answer that the person has deleted since would come back.
     var question = ConversationNews.Question(of: nil)
 
     public init(currentUserId: String) {
@@ -52,8 +53,16 @@ public class GetInboxMessageList: CollectionUseCase {
     }
 
     public func makeRequest(environment: AppEnvironment, completionHandler: @escaping RequestCallback) {
-        question = .init(of: environment.currentSession)
-        environment.api.makeRequest(request, callback: completionHandler)
+        // With the answer and not in this object, because a next page can be asked for before the answer is here.
+        let question = ConversationNews.Question(of: environment.currentSession)
+        environment.api.makeRequest(request) { response, urlResponse, error in
+            let conversations = response?.map { conversation in
+                var conversation = conversation
+                conversation.question = question
+                return conversation
+            }
+            completionHandler(conversations, urlResponse, error)
+        }
     }
 
     /// The sent messages without an answer are not in this answer of the server, see `GetUnansweredSentMessages`. So they stay.
@@ -75,7 +84,7 @@ public class GetInboxMessageList: CollectionUseCase {
             // An own answer can have arrived while this question was on its way.
             let own = ConversationNews.shared.ownTextToKeep(
                 in: apiEntity.id.value,
-                after: question,
+                after: apiEntity.question ?? question,
                 lastAuthoredAt: apiEntity.last_authored_message_at
             )
             if let own {
