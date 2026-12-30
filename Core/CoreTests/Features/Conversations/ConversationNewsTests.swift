@@ -65,6 +65,23 @@ final class ConversationNewsTests: XCTestCase {
         XCTAssertEqual(keep(after: question1), [])
     }
 
+    // MARK: - Own text
+
+    func test_ownTextToKeep_shouldStandAgainstOlderQuestionsOnly() {
+        let question = ConversationNews.Question(of: testData.person1)
+        let otherPerson = ConversationNews.Question(of: testData.person2)
+        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: question), nil)
+
+        testee.didWrite("some answer", in: testData.conversationID, of: testData.person1.uniqueID)
+
+        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: question), "some answer")
+        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: otherPerson), nil)
+        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: .init(of: testData.person1)), nil)
+
+        testee.forget(testData.person1)
+        XCTAssertEqual(testee.ownTextToKeep(in: testData.conversationID, after: question), nil)
+    }
+
     // MARK: - State
 
     func test_stateToKeep_whenTheTalkWasRead_shouldStandAgainstOlderQuestionsOnly() {

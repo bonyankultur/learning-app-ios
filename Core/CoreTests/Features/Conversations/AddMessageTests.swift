@@ -87,7 +87,9 @@ class AddMessageTests: CoreTestCase {
         let rows: [InboxMessageListItem] = databaseClient.fetch()
         let own = rows.filter { $0.messageId == "1" && $0.scopeFilter != InboxMessageScope.sent.rawValue }
         XCTAssertEqual(own.map(\.message), ["some answer", "some answer"])
-        XCTAssertEqual(own.map(\.dateRaw), [date.addingTimeInterval(60), date.addingTimeInterval(60)])
+        // Canvas does not move the conversation for its author
+        XCTAssertEqual(own.map(\.dateRaw), [date, date])
+        XCTAssertEqual(rows.first { $0.scopeFilter == InboxMessageScope.sent.rawValue }?.dateRaw, date.addingTimeInterval(60))
         XCTAssertEqual(rows.filter { $0.messageId == "2" }.map(\.message), ["some old text"])
     }
 

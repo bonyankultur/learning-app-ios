@@ -115,13 +115,14 @@ class InboxMessageListItemTests: CoreTestCase {
         XCTAssertEqual(testee.dateRaw, ownDate)
     }
 
-    func test_save_whenTheOwnDateIsTheLaterOne_shouldTakeIt() {
+    func test_save_whenThePersonHasAnsweredLast_shouldStandWhereCanvasHasIt() {
         let ownDate = Date.make(year: 2025, month: 9, day: 22)
+        let placeInCanvas = Date.make(year: 2025, month: 9, day: 1)
 
         let testee = save(
             .make(
                 last_message: "newest text",
-                last_message_at: Date.make(year: 2025, month: 9, day: 1),
+                last_message_at: placeInCanvas,
                 last_authored_message: "own text",
                 last_authored_message_at: ownDate
             ),
@@ -129,7 +130,7 @@ class InboxMessageListItemTests: CoreTestCase {
         )
 
         XCTAssertEqual(testee.message, "newest text")
-        XCTAssertEqual(testee.dateRaw, ownDate)
+        XCTAssertEqual(testee.dateRaw, placeInCanvas)
     }
 
     func test_save_whenOneOfTheTwoIsMissing_shouldTakeTheOther() {

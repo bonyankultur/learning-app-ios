@@ -135,6 +135,96 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(testee.messages.value.map(\.id), ["1"])
     }
 
+    // MARK: - One place for each conversation
+
+    /// Each conversation must stand in the list one time and at the place that Canvas gives it, whatever loads the list.
+    func test_answerInATalkOfTheSecondPage_shouldNotMoveItOrLoseIt() {
+        Clock.mockNow(Date.make(year: 2025, month: 9, day: 15, hour: 12))
+        defer { Clock.reset() }
+        // The number of a conversation says how many hours old it is
+        var server = (1...40).map { ServerTalk(id: "\($0)", lastMessageAt: Clock.now.addingTimeInterval(-3600 * Double($0))) }
+        let assertList = { [unowned self] (count: Int, step: String, line: UInt) in
+            let expected = Array(server.sorted { $0.lastMessageAt > $1.lastMessageAt }.map(\.id).prefix(count))
+            waitUntil(5) { testee.messages.value.map(\.messageId) == expected }
+            XCTAssertEqual(testee.messages.value.map(\.messageId), expected, step, line: line)
+        }
+        mockPages(server)
+        XCTAssertFinish(testee.refresh())
+        XCTAssertFinish(testee.loadNextPage())
+        assertList(40, "both pages", #line)
+
+        // WHEN the person answers in a talk of the second page
+        Conversation.make(from: .make(id: "35"))
+        server[34].ownText = "some own answer"
+        AddMessage(conversationID: "35", body: "some own answer").write(response: server[34].answer, urlResponse: nil, to: databaseClient)
+        try? databaseClient.save()
+        // THEN
+        assertList(40, "after the answer", #line)
+        XCTAssertEqual(textOfTalk("35"), "some own answer")
+
+        // WHEN somebody writes in another talk, and a notice comes
+        server[6].lastMessageAt = Clock.now
+        mockPages(server)
+        XCTAssertSingleOutputEquals(testee.loadNewest { $0(true) }, true)
+        // THEN
+        assertList(40, "after the notice", #line)
+        XCTAssertEqual(textOfTalk("35"), "some own answer")
+
+        // WHEN the person pulls the list down
+        XCTAssertFinish(testee.refresh())
+        // THEN it has the first page
+        assertList(20, "after the pull", #line)
+
+        // WHEN the next page comes
+        XCTAssertFinish(testee.loadNextPage())
+        // THEN
+        assertList(40, "after the next page", #line)
+        XCTAssertEqual(textOfTalk("35"), "some own answer")
+
+        // WHEN the app starts again
+        testee = InboxMessageInteractorLive(
+            env: environment,
+            tabBarCountUpdater: tabBarUpdaterMock,
+            messageListStateUpdater: messageListStateUpdaterMock
+        )
+        XCTAssertFinish(testee.refresh())
+        XCTAssertFinish(testee.loadNextPage())
+        // THEN
+        assertList(40, "after a new start", #line)
+    }
+
+    private struct ServerTalk {
+        let id: String
+        var lastMessageAt: Date
+        var ownText: String?
+
+        /// An own answer is the newest text, but the date stays the one of the last message of somebody else.
+        var answer: APIConversation {
+            .make(
+                id: id,
+                last_message: ownText ?? "some text",
+                last_message_at: lastMessageAt,
+                last_authored_message: ownText,
+                last_authored_message_at: ownText == nil ? nil : Clock.now
+            )
+        }
+    }
+
+    private func textOfTalk(_ id: String) -> String? {
+        testee.messages.value.first { $0.messageId == id }?.message
+    }
+
+    /// As Canvas: in the order of the last message of somebody else, and 20 on a page.
+    private func mockPages(_ talks: [ServerTalk]) {
+        let inOrder = talks.sorted { $0.lastMessageAt > $1.lastMessageAt }.map(\.answer)
+        let firstPage = GetConversationsRequest(include: [.participant_avatars], perPage: 20, scope: InboxMessageScope.inbox.apiScope, filter: nil)
+        api.mock(firstPage) { _ in
+            let header = ["Link": "<https://next.url>; rel=\"next\""]
+            return (Array(inOrder.prefix(20)), HTTPURLResponse(url: .make(), statusCode: 200, httpVersion: nil, headerFields: header), nil)
+        }
+        api.mock(url: URL(string: "https://next.url?no_verifiers=1")!, data: try? APIJSONEncoder().encode(Array(inOrder.dropFirst(20))))
+    }
+
     func testUpdatesMessageState() {
         // MARK: - GIVEN
         mockMessageList(entities: [.make(id: "1")],
