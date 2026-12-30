@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 @testable import Core
 import CoreData
 import TestsFoundation
@@ -28,8 +29,9 @@ final class SharedHandInReceiverTests: CoreTestCase {
     private var assemblies: [(assembly: FileSubmissionAssembly, container: NSPersistentContainer, api: API)] = []
     private var isUploading = false
     private var completionCount = 0
+    private var subscriptions = Set<AnyCancellable>()
 
-    private let account = LoginSession.make(userID: "some user of the receiver test")
+    private let account = LoginSession.make(accessToken: "some token", userID: "some user of the receiver test")
     private var accountFolder: URL { URL.Directories.documents.appendingPathComponent(account.uniqueID, isDirectory: true) }
 
     override func setUp() {
@@ -39,8 +41,8 @@ final class SharedHandInReceiverTests: CoreTestCase {
         assemblies = []
         isUploading = false
         completionCount = 0
-        testee = .init(
-            env: environment,
+        let accounts = SharedHandInAccounts(
+            databaseURL: { URL.Directories.databaseURL(appGroup: nil, session: $0) },
             openDatabase: { [unowned self] session in
                 openedAccounts.append(session)
                 return .create(appGroup: nil, session: session)
@@ -56,11 +58,13 @@ final class SharedHandInReceiverTests: CoreTestCase {
                 return assembly
             }
         )
+        testee = .init(env: environment, accounts: accounts)
     }
 
     override func tearDown() {
         assemblies.forEach { $0.assembly.backgroundURLSessionProvider.session.invalidateAndCancel() }
         assemblies = []
+        subscriptions.removeAll()
         testee = nil
         try? FileManager.default.removeItem(at: accountFolder)
         super.tearDown()
@@ -93,7 +97,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
         LoginSession.add(account.bumpLastUsedAt())
         environment.currentSession = nil
         isUploading = true
-        let fileID = try makeHandIn()
+        let fileID = try makeHandIn(in: makeDatabase())
 
         testee.systemHasAnswer { [unowned self] in completionCount += 1 }
 
@@ -103,18 +107,11 @@ final class SharedHandInReceiverTests: CoreTestCase {
         XCTAssertEqual(environment.currentSession, nil)
 
         // WHEN the answer comes
-        let session = opened.assembly.backgroundURLSessionProvider.session
-        let delegate = try XCTUnwrap(session.delegate as? URLSessionDataDelegate)
-        let task = session.dataTask(with: .make())
-        task.taskID = fileID.absoluteString
-        try delegate.urlSession?(session, dataTask: task, didReceive: encodedFile(id: "some id of the server"))
-        delegate.urlSession?(session, task: task, didCompleteWithError: nil)
+        try answer(fileID, through: opened.assembly)
         waitUntil(5) { completionCount == 1 }
 
         // THEN the hand-in knows it
-        let context = opened.container.newBackgroundContext()
-        let ids = context.performAndWait { (context.fetch() as [FileUploadItem]).map(\.apiID) }
-        XCTAssertEqual(ids, ["some id of the server"])
+        XCTAssertEqual(savedFileIDs(in: opened.container), ["some id of the server"])
         XCTAssertEqual(completionCount, 1)
     }
 
@@ -145,16 +142,80 @@ final class SharedHandInReceiverTests: CoreTestCase {
         testee.accountDidOpen()
         testee.accountDidOpen()
         testee.systemHasAnswer { [unowned self] in completionCount += 1 }
-        XCTAssertEqual(assemblies.count, 1)
 
-        // WHEN the person logs out, the database goes
-        testee.accountDidClose(account)
+        XCTAssertEqual(assemblies.map { $0.assembly.backgroundURLSessionProvider.findObserversCache != nil }, [true, false])
+        XCTAssertEqual(completionCount, 0)
+    }
+
+    // MARK: - Another account
+
+    func test_answer_whenAnotherAccountIsOpen_shouldFinishTheHandInOfTheAccountThatHasShared() throws {
+        // WHEN one account shares a file, and another one opens
+        LoginSession.add(account)
+        let fileID = try makeHandIn(in: makeDatabase())
+        isUploading = true
         testee.accountDidOpen()
-        XCTAssertEqual(assemblies.count, 1)
-        testee.accountDidClose(currentSession)
+        XCTAssertEqual(openedAccounts, [])
+        var logins: [String?] = []
+        mockHandIn { logins.append($0.value(forHTTPHeaderField: HttpHeader.authorization)) }
+        var pagesHaveHeard = false
+        NotificationCenter.default.publisher(for: UploadManager.AssignmentSubmittedNotification)
+            .sink { _ in pagesHaveHeard = true }
+            .store(in: &subscriptions)
+
+        // WHEN the upload ends
+        try answer(fileID, through: XCTUnwrap(assemblies.first).assembly)
+        waitUntil(10) { isHandedIn(in: assemblies.last?.container) }
+        drainMainQueue()
+
+        // THEN the first one has handed in, with its own login
+        XCTAssertEqual(openedAccounts, [account])
+        XCTAssertEqual(isHandedIn(in: assemblies.last?.container), true)
+        XCTAssertEqual(savedFileIDs(in: assemblies.last?.container), ["some id of the server"])
+        XCTAssertEqual(logins, ["Bearer some token"])
+        // THEN the open one has nothing of it
+        XCTAssertEqual(assemblies.first?.container === environment.database, true)
+        XCTAssertEqual(savedFileIDs(in: environment.database), [])
+        XCTAssertEqual(databaseClient.fetch() as [FileSubmission], [])
+        XCTAssertEqual(databaseClient.fetch() as [Submission], [])
+        XCTAssertEqual(pagesHaveHeard, false)
+    }
+
+    func test_answer_whenTheAccountOpensDuringTheUpload_shouldGoThroughTheDatabaseOfThePages() throws {
+        // WHEN iOS has started the app, and then the person opens it
+        LoginSession.add(account.bumpLastUsedAt())
+        environment.currentSession = nil
+        isUploading = true
+        let fileID = try makeHandIn(in: makeDatabase())
+        testee.systemHasAnswer { [unowned self] in completionCount += 1 }
+        environment.database = .create(appGroup: nil, session: account)
+        environment.currentSession = account
         testee.accountDidOpen()
+        try answer(fileID, through: XCTUnwrap(assemblies.first).assembly)
+        waitUntil(5) { completionCount == 1 }
+
         // THEN
         XCTAssertEqual(assemblies.count, 2)
+        XCTAssertEqual(savedFileIDs(in: environment.database), ["some id of the server"])
+        XCTAssertEqual(completionCount, 1)
+    }
+
+    func test_answer_whenTheAccountHasLoggedOut_shouldGoNowhere() throws {
+        LoginSession.add(account)
+        let fileID = try makeHandIn(in: makeDatabase())
+        isUploading = true
+        testee.accountDidOpen()
+        try answer(fileID, through: XCTUnwrap(assemblies.first).assembly, isComplete: false)
+        XCTAssertEqual(openedAccounts, [account])
+
+        LoginSession.remove(account)
+        testee.accountDidClose(account)
+        try answer(fileID, through: XCTUnwrap(assemblies.first).assembly)
+        drainMainQueue()
+
+        XCTAssertEqual(openedAccounts, [account])
+        XCTAssertEqual(savedFileIDs(in: assemblies.last?.container), [nil])
+        XCTAssertEqual(savedFileIDs(in: environment.database), [])
     }
 
     // MARK: - Private helpers
@@ -165,10 +226,49 @@ final class SharedHandInReceiverTests: CoreTestCase {
         try "no database".write(to: database, atomically: true, encoding: .utf8)
     }
 
-    /// As from the share sheet, in the database of the account.
+    private func makeDatabase() -> NSPersistentContainer { .create(appGroup: nil, session: account) }
+
+    private func mockHandIn(_ didSend: @escaping (URLRequest) -> Void) {
+        let body = CreateSubmissionRequest.Body.Submission(
+            text_comment: nil,
+            group_comment: nil,
+            submission_type: .online_upload,
+            file_ids: ["some id of the server"]
+        )
+        api.mock(CreateSubmissionRequest(context: .course("1"), assignmentID: "2", body: .init(submission: body))) { request in
+            didSend(request)
+            return (.make(), nil, nil)
+        }
+    }
+
+    /// - parameters:
+    ///   - isComplete: False if only the progress of the upload comes.
+    private func answer(_ fileID: URL, through assembly: FileSubmissionAssembly, isComplete: Bool = true) throws {
+        let session = assembly.backgroundURLSessionProvider.session
+        let delegate = try XCTUnwrap(session.delegate as? URLSessionDataDelegate)
+        let task = session.dataTask(with: .make())
+        task.taskID = fileID.absoluteString
+        guard isComplete else {
+            delegate.urlSession?(session, task: task, didSendBodyData: 1, totalBytesSent: 2, totalBytesExpectedToSend: 42)
+            return
+        }
+        try delegate.urlSession?(session, dataTask: task, didReceive: encodedFile(id: "some id of the server"))
+        delegate.urlSession?(session, task: task, didCompleteWithError: nil)
+    }
+
+    private func savedFileIDs(in container: NSPersistentContainer?) -> [String?] {
+        guard let context = container?.newBackgroundContext() else { return [] }
+        return context.performAndWait { (context.fetch() as [FileUploadItem]).map(\.apiID) }
+    }
+
+    private func isHandedIn(in container: NSPersistentContainer?) -> Bool {
+        guard let context = container?.newBackgroundContext() else { return false }
+        return context.performAndWait { (context.fetch() as [FileSubmission]).first?.isSubmitted == true }
+    }
+
+    /// As from the share sheet.
     /// - returns: The name of the upload.
-    private func makeHandIn() throws -> URL {
-        let container = NSPersistentContainer.create(appGroup: nil, session: account)
+    private func makeHandIn(in container: NSPersistentContainer) throws -> URL {
         let context = container.viewContext
         let handIn: FileSubmission = context.insert()
         handIn.courseID = "1"

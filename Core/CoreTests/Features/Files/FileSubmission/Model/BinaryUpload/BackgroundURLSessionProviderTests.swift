@@ -86,6 +86,25 @@ class BackgroundURLSessionProviderTests: CoreTestCase {
         testee.urlSession(api.urlSession, task: mockTask, didCompleteWithError: NSError.instructureError("test error"))
         XCTAssertEqual(mockUploadProgressObserversCache.receivedCompletionError?.localizedDescription, NSError.instructureError("test error").localizedDescription)
     }
+
+    func test_findObserversCache_shouldDecideWhoGetsTheAnswer() {
+        let other = MockFileUploadProgressObserversCache()
+        testee.findObserversCache = { $0 == "some name" ? other : nil }
+        let task = api.urlSession.dataTask(with: .make())
+        let data = Data("some answer".utf8)
+
+        // WHEN nobody knows it
+        testee.urlSession(api.urlSession, dataTask: task, didReceive: data)
+        // THEN
+        XCTAssertEqual(other.receivedData, nil)
+
+        // WHEN
+        task.taskID = "some name"
+        testee.urlSession(api.urlSession, dataTask: task, didReceive: data)
+        // THEN
+        XCTAssertEqual(other.receivedData, data)
+        XCTAssertEqual(mockUploadProgressObserversCache.receivedData, nil)
+    }
 }
 
 final class MockFileUploadProgressObserversCache: FileUploadProgressObserversCache {

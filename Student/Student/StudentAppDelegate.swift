@@ -856,8 +856,8 @@ extension StudentAppDelegate: LoginDelegate {
 
     func userDidStopActing(as session: LoginSession) {
         analyticsHandler.endTracking()
-        sharedHandInReceiver.accountDidClose(session)
         LoginSession.remove(session)
+        sharedHandInReceiver.accountDidClose(session)
         UNUserNotificationCenter.current().setBadgeCount(0)
         deleteAssignmentRemindersAsync(userId: session.userID)
         guard environment.sessionOnScreen == session else {

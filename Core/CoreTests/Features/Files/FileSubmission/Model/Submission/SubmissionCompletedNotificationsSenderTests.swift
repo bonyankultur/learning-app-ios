@@ -99,6 +99,26 @@ class SubmissionCompletedNotificationSenderTests: CoreTestCase {
         subscription.cancel()
     }
 
+    func test_sendSuccessNotifications_shouldTellTheOpenPagesOnlyAboutWorkOfTheirPerson() {
+        let submission: FileSubmission = databaseClient.insert()
+        submission.courseID = "1"
+        submission.assignmentID = "2"
+        submission.assignmentName = "some name"
+        var count = 0
+        let pages = NotificationCenter.default.publisher(for: UploadManager.AssignmentSubmittedNotification).sink { _ in count += 1 }
+        defer { pages.cancel() }
+
+        for (account, expectedCount) in [(LoginSession.make(userID: "some other id"), 0), (currentSession!, 1)] {
+            let testee = SubmissionCompletedNotificationsSender(
+                context: databaseClient,
+                account: { account },
+                localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
+            )
+            XCTAssertFinish(testee.sendSuccessNofitications(fileSubmissionID: submission.objectID, apiSubmission: .make()))
+            XCTAssertEqual(count, expectedCount)
+        }
+    }
+
     func testFailedNotificationBeingSent() {
         // MARK: - GIVEN
 

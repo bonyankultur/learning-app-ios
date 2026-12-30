@@ -47,12 +47,15 @@ public class SubmissionCompletedNotificationsSender {
                 let courseID = submission.courseID
                 let assignmentID = submission.assignmentID
 
-                NotificationCenter.default.post(
-                    name: UploadManager.AssignmentSubmittedNotification,
-                    object: nil,
-                    userInfo: ["assignmentID": assignmentID, "submission": apiSubmission]
-                )
-                NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)
+                // The pages belong to the person on the screen, who can have the same task and has not handed it in.
+                if let account = account(), account == AppEnvironment.shared.sessionOnScreen {
+                    NotificationCenter.default.post(
+                        name: UploadManager.AssignmentSubmittedNotification,
+                        object: nil,
+                        userInfo: ["assignmentID": assignmentID, "submission": apiSubmission]
+                    )
+                    NotificationCenter.default.post(name: .moduleItemRequirementCompleted, object: nil)
+                }
                 localNotifications.sendCompletedNotification(
                     courseID: courseID,
                     assignmentID: assignmentID,

@@ -23,6 +23,7 @@ public class FileSubmissionAssembly {
     public private(set) var composer: FileSubmissionComposer
 
     let backgroundURLSessionProvider: BackgroundURLSessionProvider
+    let uploadProgressObserversCache: FileUploadProgressObserversCache
     private let fileSubmissionTargetsRequester: FileSubmissionTargetsRequester
     private let fileSubmissionItemsUploader: FileSubmissionItemsUploadStarter
     private let backgroundSessionCompletion: BackgroundSessionCompletion
@@ -101,6 +102,7 @@ public class FileSubmissionAssembly {
         self.backgroundContext = backgroundContext
         self.backgroundSessionCompletion = backgroundSessionCompletion
         self.backgroundURLSessionProvider = backgroundURLSessionProvider
+        self.uploadProgressObserversCache = uploadProgressObserversCache
         self.composer = FileSubmissionComposer(context: backgroundContext)
         self.fileSubmissionTargetsRequester = FileSubmissionTargetsRequester(api: api, context: backgroundContext)
         self.fileSubmissionItemsUploader = FileSubmissionItemsUploadStarter(api: api, context: backgroundContext, backgroundSessionProvider: backgroundURLSessionProvider)
@@ -143,6 +145,13 @@ public class FileSubmissionAssembly {
                 completion?()
             }
         })
+    }
+
+    /// For an assembly that gets its answers through the connection of another one.
+    /// - parameters:
+    ///   - completion: Called one time, after the next hand-in.
+    func setCompletion(_ completion: @escaping () -> Void) {
+        backgroundSessionCompletion.callback = completion
     }
 
     /**

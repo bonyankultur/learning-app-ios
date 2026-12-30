@@ -37,6 +37,9 @@ public class BackgroundURLSessionProvider: NSObject {
     private let sharedContainerID: String
     private let sessionConfigurationProtocolClasses: [AnyClass]?
     private let uploadProgressObserversCache: FileUploadProgressObserversCache
+    /// The app gets the answers for all its accounts here, and each account has a database of its own. The parameter is the name of the upload. An answer
+    /// that belongs to nobody goes nowhere. Nil in the share sheet, which sends the files of one account only.
+    var findObserversCache: ((_ taskID: String?) -> FileUploadProgressObserversCache?)?
 
     /**
      - parameters:
@@ -54,6 +57,11 @@ public class BackgroundURLSessionProvider: NSObject {
         self.sharedContainerID = sharedContainerID
         self.sessionConfigurationProtocolClasses = sessionConfigurationProtocolClasses
         self.uploadProgressObserversCache = uploadProgressObserversCache
+    }
+
+    private func observersCache(for task: URLSessionTask) -> FileUploadProgressObserversCache? {
+        guard let findObserversCache else { return uploadProgressObserversCache }
+        return findObserversCache(task.taskID)
     }
 
     private func createSession() -> URLSession {
@@ -89,16 +97,16 @@ extension BackgroundURLSessionProvider: URLSessionDelegate {
 
 extension BackgroundURLSessionProvider: URLSessionTaskDelegate {
     public func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
-        uploadProgressObserversCache.urlSession(session, task: task, didSendBodyData: bytesSent, totalBytesSent: totalBytesSent, totalBytesExpectedToSend: totalBytesExpectedToSend)
+        observersCache(for: task)?.urlSession(session, task: task, didSendBodyData: bytesSent, totalBytesSent: totalBytesSent, totalBytesExpectedToSend: totalBytesExpectedToSend)
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        uploadProgressObserversCache.urlSession(session, task: task, didCompleteWithError: error)
+        observersCache(for: task)?.urlSession(session, task: task, didCompleteWithError: error)
     }
 }
 
 extension BackgroundURLSessionProvider: URLSessionDataDelegate {
     public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        uploadProgressObserversCache.urlSession(session, dataTask: dataTask, didReceive: data)
+        observersCache(for: dataTask)?.urlSession(session, dataTask: dataTask, didReceive: data)
     }
 }
