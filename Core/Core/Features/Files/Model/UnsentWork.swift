@@ -147,6 +147,7 @@ struct SharedHandIns: UnsentWorkKeeper {
 
     func removeUnsentWork(of session: LoginSession) {
         LocalNotificationsInteractor().removeFailedNotification(of: session)
+        LostSharedCopies().deleteFilesOfAsideDatabases(of: session)
         read(of: session) { handIns in
             for item in handIns.flatMap(\.files) {
                 try? FileManager.default.removeItem(at: item.localFileURL)

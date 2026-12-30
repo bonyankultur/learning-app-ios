@@ -46,7 +46,13 @@ extension NSPersistentContainer {
 
     /// - parameters:
     ///   - unsentWork: A test has a folder of its own.
-    static func create(appGroup: String?, session: LoginSession?, unsentWork: UnsentWorkFolder) -> NSPersistentContainer {
+    ///   - isExtension: True in the widget and in the share sheet. They move no database, because the app can have it open.
+    static func create(
+        appGroup: String?,
+        session: LoginSession?,
+        unsentWork: UnsentWorkFolder,
+        isExtension: Bool = Bundle.isExtension
+    ) -> NSPersistentContainer {
         registerCoreTransformers()
         let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
 
@@ -64,6 +70,9 @@ extension NSPersistentContainer {
             return  url
         }()
 
+        let aside = session == nil || isExtension ? nil : AsideAccountDatabase(database: dbUrl)
+        aside?.finishMove()
+
         container.persistentStoreDescriptions = [
             NSPersistentStoreDescription(url: dbUrl)
         ]
@@ -72,7 +81,8 @@ extension NSPersistentContainer {
             guard error == nil else {
                 if isLocked(dbUrl) { return createInMemoryStoreUntilUnlock(in: container, instead: dbUrl) }
                 return openAgainOrSetAside(dbUrl, in: container) {
-                    session == nil ? unsentWork.setAsideDatabase(at: dbUrl) : AsideAccountDatabase(database: dbUrl).setAside()
+                    if isExtension { return false }
+                    return aside?.setAside() ?? unsentWork.setAsideDatabase(at: dbUrl)
                 }
             }
             container.setUp()
@@ -87,21 +97,17 @@ extension NSPersistentContainer {
             unsentWork.removeLostFiles(in: context)
             unsentWork.markInterruptedWork(in: context)
         }
-        if let session, container.persistentStoreCoordinator.persistentStore(for: dbUrl) != nil {
-            takeBackHandIns(of: session, from: AsideAccountDatabase(database: dbUrl), to: container)
+        if let session, let aside, !aside.urls.isEmpty, container.persistentStoreCoordinator.persistentStore(for: dbUrl) != nil {
+            aside.takeBackHandIns(
+                to: container.newBackgroundContext(),
+                hasFilesOfNobody: { beginning, end, known in
+                    LostSharedCopies().foldersOfNobody(besides: session, after: beginning, until: end, known: known).map { !$0.isEmpty }
+                },
+                didFindHandIn: { LocalNotificationsInteractor().sendFailedNotification(courseID: $0, assignmentID: $1, of: session) },
+                didLoseFile: { LocalNotificationsInteractor().sendFailedNotification() }
+            )
         }
         return container
-    }
-
-    private static func takeBackHandIns(of session: LoginSession, from aside: AsideAccountDatabase, to container: NSPersistentContainer) {
-        // The share page can be open at the same time, and then both would take them.
-        guard aside.url != nil, !Bundle.isExtension else { return }
-        aside.takeBackHandIns(
-            to: container.newBackgroundContext(),
-            hasFilesOfNobody: { LostSharedCopies().hasFilesOfNobody(besides: session) },
-            didFindHandIn: { LocalNotificationsInteractor().sendFailedNotification(courseID: $0, assignmentID: $1, of: session) },
-            didLoseFile: { LocalNotificationsInteractor().sendFailedNotification() }
-        )
     }
 
     public static func registerCoreTransformers() {
@@ -184,14 +190,15 @@ extension NSPersistentContainer {
 
     /// Work that waits to be sent is in each database, so none is destroyed at a start.
     /// - parameters:
+    ///   - tries: Another part of the app can have the database for itself, for example to take it over after an update.
     ///   - setAside: Gives the file another name. Then a new database can take its place.
-    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer, setAside: @escaping () -> Bool) {
-        // At the first start after an update, another part of the app can be taking the database over in this moment.
+    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer, tries: Int = 5, setAside: @escaping () -> Bool) {
         if FileManager.default.fileExists(atPath: url.path) { Thread.sleep(forTimeInterval: 0.5) }
         container.loadPersistentStores { _, error in
             guard let error else { return container.setUp() }
+            if isBusy(error), tries > 1 { return openAgainOrSetAside(url, in: container, tries: tries - 1, setAside: setAside) }
             // The database is not broken then, and a new one would not fit either. The next start tries again.
-            if isPhoneFull(error) { return createInMemoryStore(in: container) }
+            if isPhoneFull(error) || isBusy(error) { return createInMemoryStore(in: container) }
             guard setAside() else { return createInMemoryStore(in: container) }
 
             container.loadPersistentStores { _, error in
@@ -201,18 +208,40 @@ extension NSPersistentContainer {
         }
     }
 
-    /// Core Data gives the error of the file system or the one of SQLite, and both can be inside another error.
     static func isPhoneFull(_ error: Error) -> Bool {
-        let error = error as NSError
         let sqliteFull = 13
-        if error.domain == NSCocoaErrorDomain, error.code == NSFileWriteOutOfSpaceError { return true }
-        if error.domain == NSPOSIXErrorDomain, error.code == Int(ENOSPC) { return true }
-        if error.domain == NSSQLiteErrorDomain, error.code == sqliteFull { return true }
-        if (error.userInfo[NSSQLiteErrorDomain] as? NSNumber)?.intValue == sqliteFull { return true }
-        return (error.userInfo[NSUnderlyingErrorKey] as? Error).map(isPhoneFull) ?? false
+        return isAny(error) { error in
+            error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError
+                || error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC)
+                || sqliteCode(of: error) == sqliteFull
+        }
     }
 
+    /// Another part of the app works with the database in this moment.
+    static func isBusy(_ error: Error) -> Bool {
+        let sqliteBusy = 5
+        let sqliteLocked = 6
+        return isAny(error) { [sqliteBusy, sqliteLocked].contains(sqliteCode(of: $0)) }
+    }
+
+    /// Core Data gives the error of the file system or the one of SQLite, and both can be inside another error.
+    private static func isAny(_ error: Error, _ isWanted: (NSError) -> Bool) -> Bool {
+        let error = error as NSError
+        if isWanted(error) { return true }
+        return (error.userInfo[NSUnderlyingErrorKey] as? Error).map { isAny($0, isWanted) } ?? false
+    }
+
+    private static func sqliteCode(of error: NSError) -> Int? {
+        let code = error.domain == NSSQLiteErrorDomain ? error.code : (error.userInfo[NSSQLiteErrorDomain] as? NSNumber)?.intValue
+        // The upper part of the number only says more about the same fault.
+        return code.map { $0 & 0xff }
+    }
+
+    /// True if the real database could not be opened. What is written here is lost with the end of the app.
+    public var isOnlyInMemory: Bool { objc_getAssociatedObject(self, &onlyInMemoryKey) as? Bool ?? false }
+
     private static func createInMemoryStore(in container: NSPersistentContainer) {
+        objc_setAssociatedObject(container, &onlyInMemoryKey, true, .OBJC_ASSOCIATION_RETAIN)
         container.persistentStoreDescriptions = [
             NSPersistentStoreDescription(url: URL(fileURLWithPath: "/dev/null"))
         ]
@@ -242,4 +271,5 @@ extension NSPersistentContainer {
 
 private var unlockSubscription: AnyCancellable?
 private var writeContextKey: UInt8 = 0
+private var onlyInMemoryKey: UInt8 = 0
 private var backgroundReadContextKey: UInt8 = 0

@@ -54,6 +54,25 @@ final class NSPersistentContainerExtensionsTests: CoreTestCase {
         XCTAssertEqual(NSPersistentContainer.isPhoneFull(brokenError), false)
     }
 
+    /// 2. A database that another part of the app uses is not broken.
+    func test_isBusy_shouldBeTrueForBusyAndLockedOnly() {
+        let make = { (code: Int) in NSError(domain: NSCocoaErrorDomain, code: 42, userInfo: [NSSQLiteErrorDomain: code]) }
+
+        // busy, locked, and the longer numbers of the same two
+        for code in [5, 6, 5 + 256, 5 + 512, 6 + 256] {
+            XCTAssertEqual(NSPersistentContainer.isBusy(make(code)), true, "\(code)")
+            let outerError = NSError(domain: "some domain", code: 7, userInfo: [NSUnderlyingErrorKey: make(code)])
+            XCTAssertEqual(NSPersistentContainer.isBusy(outerError), true, "\(code)")
+            XCTAssertEqual(NSPersistentContainer.isPhoneFull(make(code)), false, "\(code)")
+        }
+        // broken, full, no database
+        for code in [11, 13, 26] {
+            XCTAssertEqual(NSPersistentContainer.isBusy(make(code)), false, "\(code)")
+        }
+        XCTAssertEqual(NSPersistentContainer.isBusy(NSError(domain: NSSQLiteErrorDomain, code: 5)), true)
+        XCTAssertEqual(NSPersistentContainer.isBusy(NSError(domain: "some domain", code: 5)), false)
+    }
+
     // MARK: - Backup
 
     func test_create_shouldKeepTheFolderOfTheAccountOutOfTheBackup() throws {
