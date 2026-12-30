@@ -101,10 +101,14 @@ final class ConversationNews {
     // MARK: - Read, unread and archived
 
     /// The server says that the conversation is read, perhaps on another device.
+    ///
+    /// That was so at the time of the question. Somebody can have written before the answer came, and a question from after that knows more. A later
+    /// change on this phone knows more too, so the time never goes back.
     func didRead(_ conversationID: String, isArchived: Bool, for question: Question) {
         let key = Key(personID: question.personID, conversationID: conversationID)
         lock.withLock {
-            states[key] = (isArchived ? .archived : .read, Self.now, false)
+            if let known = states[key], known.since > question.askedAt { return }
+            states[key] = (isArchived ? .archived : .read, question.askedAt, false)
             markedUnread.remove(key)
         }
     }

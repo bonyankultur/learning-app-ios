@@ -113,6 +113,38 @@ final class ConversationNewsTests: XCTestCase {
         XCTAssertEqual(state(after: question), .archived)
     }
 
+    func test_didRead_whenSomebodyHasWrittenBeforeTheAnswer_shouldNotStandAgainstTheNextQuestion() {
+        let first = ConversationNews.Question(of: testData.person1)
+        let second = ConversationNews.Question(of: testData.person1)
+
+        // WHEN the first answer says read, and the second one says unread because of the new message
+        testee.didRead(testData.conversationID, isArchived: false, for: first)
+
+        XCTAssertEqual(state(after: second), nil)
+        XCTAssertEqual(mustTellThatItIsRead(after: second), true)
+    }
+
+    func test_didRead_whenThePhoneHasChangedItSince_shouldKeepTheLaterTime() {
+        // WHEN the server has taken "read" after two questions
+        let first = ConversationNews.Question(of: testData.person1)
+        let ofTheList = ConversationNews.Question(of: testData.person1)
+        testee.stateWillChange(to: .read, in: testData.conversationID, of: testData.person1)(true)
+        testee.didRead(testData.conversationID, isArchived: false, for: first)
+        // THEN the row does not become unread again
+        XCTAssertEqual(state(after: ofTheList), .read)
+
+        // WHEN the person makes it unread after the question
+        let third = ConversationNews.Question(of: testData.person1)
+        let didArrive = testee.stateWillChange(to: .unread, in: testData.conversationID, of: testData.person1)
+        testee.didRead(testData.conversationID, isArchived: false, for: third)
+        // THEN
+        XCTAssertEqual(state(after: third), .unread)
+        didArrive(true)
+        testee.didRead(testData.conversationID, isArchived: false, for: third)
+        XCTAssertEqual(state(after: third), .unread)
+        XCTAssertEqual(mustTellThatItIsRead(), false)
+    }
+
     func test_stateToKeep_whileTheChangeIsOnItsWay_shouldStandAgainstAllQuestions() {
         let didArrive = testee.stateWillChange(to: .archived, in: testData.conversationID, of: testData.person1)
         let question = ConversationNews.Question(of: testData.person1)
