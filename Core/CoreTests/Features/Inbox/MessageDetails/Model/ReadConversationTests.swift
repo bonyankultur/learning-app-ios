@@ -166,6 +166,30 @@ final class ReadConversationTests: CoreTestCase {
         XCTAssertEqual(sentStates, [.read, .read])
     }
 
+    func test_newMessage_whenItComesBetweenTwoLoads_shouldBeTold() {
+        stateOnServer = .read
+        open()
+        drainMainQueue()
+        let request = GetConversationRequest(id: Self.conversationID, include: [.participant_avatars])
+
+        // WHEN somebody writes after the first question and before the second one
+        let first = api.mock(request, value: .make(id: Self.conversationID, workflow_state: .read, messages: [.make()]))
+        first.suspend()
+        testee.refresh().sink {}.store(in: &subscriptions)
+        let second = api.mock(request, value: .make(id: Self.conversationID, workflow_state: .unread, messages: [.make()]))
+        second.suspend()
+        testee.refresh().sink {}.store(in: &subscriptions)
+        first.resume()
+        drainMainQueue()
+        XCTAssertEqual(sentStates, [])
+        second.resume()
+        waitUntil(5) { !sentStates.isEmpty }
+        drainMainQueue()
+
+        // THEN
+        XCTAssertEqual(sentStates, [.read])
+    }
+
     // MARK: - Private helpers
 
     private func open() {
