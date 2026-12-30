@@ -51,6 +51,7 @@ final class ConversationNews {
     private let lock = NSLock()
     private var arrived: [Key: [(messageID: String, at: TimeInterval)]] = [:]
     private var newestQuestion: [Key: TimeInterval] = [:]
+    private var ownTexts: [Key: (text: String, at: TimeInterval)] = [:]
     private var states: [Key: (state: ConversationWorkflowState, since: TimeInterval, isOnItsWay: Bool)] = [:]
 
     func didArrive(_ messageIDs: [String], in conversationID: String, for question: Question) {
@@ -71,6 +72,19 @@ final class ConversationNews {
             newestQuestion[key] = question.askedAt
             return Set(arrived[key, default: []].filter { $0.at >= question.askedAt }.map(\.messageID))
         }
+    }
+
+    // MARK: - Own text in the list
+
+    func didWrite(_ text: String, in conversationID: String, of personID: String) {
+        let key = Key(personID: personID, conversationID: conversationID)
+        lock.withLock { ownTexts[key] = (text, Self.now) }
+    }
+
+    /// - returns: The text that must stay in the list, because the answer to this question does not know it yet.
+    func ownTextToKeep(in conversationID: String, after question: Question) -> String? {
+        let key = Key(personID: question.personID, conversationID: conversationID)
+        return lock.withLock { ownTexts[key].flatMap { $0.at >= question.askedAt ? $0.text : nil } }
     }
 
     // MARK: - Read, unread and archived
@@ -112,6 +126,7 @@ final class ConversationNews {
             arrived = arrived.filter { $0.key.personID != session.uniqueID }
             newestQuestion = newestQuestion.filter { $0.key.personID != session.uniqueID }
             states = states.filter { $0.key.personID != session.uniqueID }
+            ownTexts = ownTexts.filter { $0.key.personID != session.uniqueID }
         }
     }
 }

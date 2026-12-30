@@ -69,7 +69,7 @@ final class GetNewestInboxMessages: UseCase {
         hasGap = !isWholeList && !rowsOfServer.isEmpty && !hasUnchangedRow(in: response, rows: rowsOfServer)
         if hasGap { return }
 
-        // An own answer can have arrived while this question was on its way. The answer of the server does not know it.
+        // Another load can have brought something newer while this question was on its way.
         let changedSince = askedAt.addingTimeInterval(-Self.clockError)
         let newerHere = rows
             .filter { $0.dateRaw.map { $0 > changedSince } == true }
@@ -85,12 +85,15 @@ final class GetNewestInboxMessages: UseCase {
         let answered: [InboxMessageListItem] = client.fetch(scope: scope).filter { answeredIDs.contains($0.messageId) }
         for row in answered {
             if let state = statesHere[row.messageId] { row.state = state }
-            guard let newer = newerHere[row.messageId], let date = newer.date, date > row.dateRaw ?? .distantPast else { continue }
-            row.message = newer.text
-            row.dateRaw = date
+            if let newer = newerHere[row.messageId], let date = newer.date, date > row.dateRaw ?? .distantPast {
+                row.message = newer.text
+                row.dateRaw = date
+            } else if let text = ConversationNews.shared.ownTextToKeep(in: row.messageId, after: question) {
+                // An own answer does not change the date.
+                row.message = text
+            }
         }
-        // Only the whole list says what has gone. For the author of an answer, Canvas leaves the conversation where it was, but the row here has
-        // the date of the answer. So its place in the answer of the server cannot be known from its date.
+        // Only the whole list says what has gone.
         if isWholeList {
             client.delete(rowsOfServer.filter { !answeredIDs.contains($0.messageId) && newerHere[$0.messageId] == nil })
         }
@@ -101,9 +104,7 @@ final class GetNewestInboxMessages: UseCase {
     private func hasUnchangedRow(in response: [APIConversation], rows: [InboxMessageListItem]) -> Bool {
         let dates = rows.reduce(into: [String: Date]()) { $0[$1.messageId] = $1.dateRaw }
         return response.contains { conversation in
-            let date = list.messageScope == .sent
-                ? conversation.last_authored_message_at ?? conversation.last_message_at
-                : [conversation.last_message_at, conversation.last_authored_message_at].compactMap { $0 }.max()
+            let date = InboxMessageListItem.date(of: conversation, isOwnTextFirst: list.messageScope == .sent)
             return date != nil && dates[conversation.id.value] == date
         }
     }

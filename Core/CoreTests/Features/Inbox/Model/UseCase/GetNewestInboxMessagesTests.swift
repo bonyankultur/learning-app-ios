@@ -70,8 +70,8 @@ final class GetNewestInboxMessagesTests: CoreTestCase {
 
         testee.write(response: answer(["new"] + testData.firstPage.prefix(19), minutesAgo: ["new": 1]), urlResponse: nil, to: databaseClient)
 
-        XCTAssertEqual(rowIDs, ["new", "older"] + testData.firstPage)
-        XCTAssertEqual(rows[1].message, "some own answer")
+        XCTAssertEqual(rowIDs, ["new"] + testData.firstPage + ["older"])
+        XCTAssertEqual(rows.last?.message, "some own answer")
     }
 
     func test_write_whenTheAnswerHasAllRows_shouldTakeAwayAllOthers() {
@@ -113,12 +113,18 @@ final class GetNewestInboxMessagesTests: CoreTestCase {
     func test_write_whenAnOwnAnswerHasArrivedInTheMeantime_shouldKeepItsText() {
         makeRow("1", minutesAgo: 10)
         makeRow("2", minutesAgo: 20)
-        InboxMessageListItem.didWrite("some own answer", at: testData.now, in: "2", client: databaseClient)
 
-        testee.write(response: answer(["1", "2"]), urlResponse: nil, to: databaseClient)
+        fetch(answer(["1", "2"])) { [self] in
+            InboxMessageListItem.didWrite("some own answer", at: testData.now, in: "2", of: currentSession.uniqueID, client: databaseClient)
+        }
+        // THEN
+        XCTAssertEqual(rowIDs, ["1", "2"])
+        XCTAssertEqual(rows.last?.message, "some own answer")
 
-        XCTAssertEqual(rowIDs, ["2", "1"])
-        XCTAssertEqual(rows.first?.message, "some own answer")
+        // WHEN the list asks again, the server knows it
+        fetch(answer(["1", "2"])) {}
+        // THEN
+        XCTAssertEqual(rows.last?.message, "some text")
     }
 
     func test_fetch_whenTheTalkWasReadInTheMeantime_shouldStayRead() {

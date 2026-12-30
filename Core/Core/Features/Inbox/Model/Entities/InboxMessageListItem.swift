@@ -45,14 +45,31 @@ public final class InboxMessageListItem: NSManagedObject {
     // MARK: - Helper Properties
 
     /// The person has just written in this conversation. The rows of all filters say so at once, and nobody has to pull the list down for it.
-    static func didWrite(_ text: String, at date: Date, in conversationID: String, client: NSManagedObjectContext) {
+    ///
+    /// The row stays where it is, except under "Sent", see `date(of:isOwnTextFirst:)`.
+    /// - parameters:
+    ///   - personID: Whose answer it is, see `ConversationNews`.
+    static func didWrite(_ text: String, at date: Date, in conversationID: String, of personID: String? = nil, client: NSManagedObjectContext) {
         let rows: [InboxMessageListItem] = client.fetch(NSPredicate(format: "%K == %@", #keyPath(InboxMessageListItem.messageId), conversationID))
         // Canvas gives only the beginning of a text too.
         let shown = text.count > 100 ? String(text.prefix(100)) + "…" : text
-        for row in rows where row.dateRaw.map({ $0 <= date }) ?? true {
+        // Somebody can have written after that already.
+        let olderRows = rows.filter { row in row.dateRaw.map { $0 <= date } ?? true }
+        for row in olderRows {
             row.message = shown
-            row.dateRaw = date
+            if row.isSent { row.dateRaw = date }
         }
+        if let personID, !olderRows.isEmpty { ConversationNews.shared.didWrite(shown, in: conversationID, of: personID) }
+    }
+
+    /// The place of a row in the list. It must be the one that Canvas gives the conversation, because the list comes in pages in that order. With
+    /// another date, a conversation is in no page where the person looks for it, and it comes and goes with each load.
+    ///
+    /// For the author of an answer, Canvas leaves the conversation where it was. Only a message of somebody else moves it up.
+    static func date(of conversation: APIConversation, isOwnTextFirst: Bool) -> Date? {
+        isOwnTextFirst
+            ? conversation.last_authored_message_at ?? conversation.last_message_at
+            : conversation.last_message_at ?? conversation.last_authored_message_at
     }
 
     public var state: ConversationWorkflowState {
@@ -121,10 +138,7 @@ public final class InboxMessageListItem: NSManagedObject {
             ? apiEntity.last_authored_message ?? apiEntity.last_message
             : apiEntity.last_message ?? apiEntity.last_authored_message) ?? ""
         dbEntity.isStarred = apiEntity.starred
-        // Canvas does not always update both of them, so the later one is right.
-        dbEntity.dateRaw = isOwnTextFirst
-            ? apiEntity.last_authored_message_at ?? apiEntity.last_message_at
-            : [apiEntity.last_message_at, apiEntity.last_authored_message_at].compactMap { $0 }.max()
+        dbEntity.dateRaw = date(of: apiEntity, isOwnTextFirst: isOwnTextFirst)
         dbEntity.stateRaw = apiEntity.workflow_state.rawValue
         dbEntity.isSent = isSent
         dbEntity.contextFilter = contextFilter?.canvasContextID
