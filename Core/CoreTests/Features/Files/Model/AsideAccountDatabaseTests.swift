@@ -38,13 +38,13 @@ final class AsideAccountDatabaseTests: CoreTestCase {
 
     private let session = LoginSession.make(userID: "some user of the aside test")
     private var accountFolder: URL { URL.Directories.documents.appendingPathComponent(session.uniqueID, isDirectory: true) }
-    private var database: URL { URL.Directories.databaseURL(appGroup: nil, session: session) }
-    private var place: URL { database.deletingLastPathComponent() }
+    private var databaseURL: URL { URL.Directories.databaseURL(appGroup: nil, session: session) }
+    private var place: URL { databaseURL.deletingLastPathComponent() }
 
     override func setUp() {
         super.setUp()
         try? FileManager.default.removeItem(at: accountFolder)
-        testee = .init(database: database)
+        testee = .init(database: databaseURL)
         foundHandIns = []
         lostFileCount = 0
     }
@@ -60,7 +60,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     // MARK: - Start of the app
 
     func test_create_whenTheDatabaseIsBroken_shouldSetItAsideAndStartWithANewOne() throws {
-        try write(testData.broken, to: database)
+        try write(testData.broken, to: databaseURL)
 
         // WHEN
         try open()
@@ -85,18 +85,18 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     func test_create_whenItBreaksAgain_shouldKeepThreeAndDeleteNothing() throws {
         for number in 1...3 {
             try removeParts()
-            try write("number \(number)", to: database)
+            try write("number \(number)", to: databaseURL)
             try open()
         }
         XCTAssertEqual(textsAside(), ["number 1", "number 2", "number 3"])
 
         // WHEN there are three already
         try removeParts()
-        try write("number 4", to: database)
+        try write("number 4", to: databaseURL)
         let container = NSPersistentContainer.create(appGroup: nil, session: session)
         // THEN it stays in its place, and the app works from memory
         XCTAssertEqual(container.isOnlyInMemory, true)
-        XCTAssertEqual(text(at: database), "number 4")
+        XCTAssertEqual(text(at: databaseURL), "number 4")
         XCTAssertEqual(textsAside(), ["number 1", "number 2", "number 3"])
 
         // WHEN the first three are old
@@ -108,12 +108,12 @@ final class AsideAccountDatabaseTests: CoreTestCase {
 
     /// 2. The app can have the database open while the widget starts.
     func test_create_inTheWidgetOrTheShareSheet_shouldMoveNothing() throws {
-        try write(testData.broken, to: database)
+        try write(testData.broken, to: databaseURL)
 
         let container = NSPersistentContainer.create(appGroup: nil, session: session, unsentWork: .shared, isExtension: true)
 
         XCTAssertEqual(container.isOnlyInMemory, true)
-        XCTAssertEqual(text(at: database), testData.broken)
+        XCTAssertEqual(text(at: databaseURL), testData.broken)
         XCTAssertEqual(testee.urls, [])
     }
 
@@ -143,13 +143,13 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     func test_finishMove_whenThereIsANewDatabaseAlready_shouldLeaveItAlone() throws {
         let moving = place.appendingPathComponent("Database.moving-42", isDirectory: true)
         try write("old", to: moving.appendingPathComponent("Database.sqlite"))
-        try write("new", to: database)
+        try write("new", to: databaseURL)
         try write("new", to: place.appendingPathComponent("Database.sqlite-wal"))
 
         XCTAssertEqual(testee.finishMove(), true)
 
         XCTAssertEqual(textsAside(), ["old"])
-        XCTAssertEqual(text(at: database), "new")
+        XCTAssertEqual(text(at: databaseURL), "new")
         XCTAssertEqual(text(at: place.appendingPathComponent("Database.sqlite-wal")), "new")
     }
 
@@ -163,7 +163,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
             let container = NSPersistentContainer.create(appGroup: nil, session: session, unsentWork: .shared, isExtension: isExtension)
             XCTAssertEqual(container.isOnlyInMemory, true, "extension: \(isExtension)")
             XCTAssertEqual(testee.isMoving, true)
-            XCTAssertEqual(FileManager.default.fileExists(atPath: database.path), false)
+            XCTAssertEqual(FileManager.default.fileExists(atPath: databaseURL.path), false)
         }
 
         // WHEN nothing is in the way any more
@@ -176,7 +176,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
 
     func test_create_inTheWidgetOrTheShareSheetDuringAMove_shouldWorkFromMemory() throws {
         try write("old", to: place.appendingPathComponent("Database.moving-42/Database.sqlite-wal"))
-        try write("old", to: database)
+        try write("old", to: databaseURL)
 
         let container = NSPersistentContainer.create(appGroup: nil, session: session, unsentWork: .shared, isExtension: true)
 
@@ -194,7 +194,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
             makeHandIn("dismissed", in: context, itemIDs: [nil]).isHiddenOnDashboard = true
         }
         XCTAssertEqual(testee.setAside(), true)
-        XCTAssertEqual(FileManager.default.fileExists(atPath: database.path), false)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: databaseURL.path), false)
 
         takeBack()
 
@@ -308,7 +308,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     // MARK: - End
 
     func test_logout_shouldDeleteItWithTheDatabaseInUse() throws {
-        try write(testData.broken, to: database)
+        try write(testData.broken, to: databaseURL)
         try open()
         XCTAssertEqual(testee.urls.count, 1)
         let hasEnded = expectation(description: "The files of the person are gone")
@@ -355,7 +355,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     }
 
     private func setBrokenAside() throws {
-        try write(testData.broken, to: database)
+        try write(testData.broken, to: databaseURL)
         XCTAssertEqual(testee.setAside(), true)
     }
 
@@ -376,9 +376,9 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     }
 
     private func makeDatabase(fill: (NSManagedObjectContext) -> Void) throws {
-        try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: databaseURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
-        container.persistentStoreDescriptions = [NSPersistentStoreDescription(url: database)]
+        container.persistentStoreDescriptions = [NSPersistentStoreDescription(url: databaseURL)]
         container.loadPersistentStores { XCTAssertNil($1) }
         fill(container.viewContext)
         try container.viewContext.save()
