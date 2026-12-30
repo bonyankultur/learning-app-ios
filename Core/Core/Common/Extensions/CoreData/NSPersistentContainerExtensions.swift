@@ -71,9 +71,9 @@ extension NSPersistentContainer {
         container.loadPersistentStores { _, error in
             guard error == nil else {
                 if isLocked(dbUrl) { return createInMemoryStoreUntilUnlock(in: container, instead: dbUrl) }
-                if session == nil { return openAgainOrSetAside(dbUrl, in: container, unsentWork: unsentWork) }
-                destroyAndReCreatePersistentStore(in: container)
-                return
+                return openAgainOrSetAside(dbUrl, in: container) {
+                    session == nil ? unsentWork.setAsideDatabase(at: dbUrl) : AsideAccountDatabase(database: dbUrl).setAside()
+                }
             }
             container.setUp()
         }
@@ -87,7 +87,21 @@ extension NSPersistentContainer {
             unsentWork.removeLostFiles(in: context)
             unsentWork.markInterruptedWork(in: context)
         }
+        if let session, container.persistentStoreCoordinator.persistentStore(for: dbUrl) != nil {
+            takeBackHandIns(of: session, from: AsideAccountDatabase(database: dbUrl), to: container)
+        }
         return container
+    }
+
+    private static func takeBackHandIns(of session: LoginSession, from aside: AsideAccountDatabase, to container: NSPersistentContainer) {
+        // The share page can be open at the same time, and then both would take them.
+        guard aside.url != nil, !Bundle.isExtension else { return }
+        aside.takeBackHandIns(
+            to: container.newBackgroundContext(),
+            hasFilesOfNobody: { LostSharedCopies().hasFilesOfNobody(besides: session) },
+            didFindHandIn: { LocalNotificationsInteractor().sendFailedNotification(courseID: $0, assignmentID: $1, of: session) },
+            didLoseFile: { LocalNotificationsInteractor().sendFailedNotification() }
+        )
     }
 
     public static func registerCoreTransformers() {
@@ -168,13 +182,17 @@ extension NSPersistentContainer {
             .sink { _ in exit(EXIT_SUCCESS) }
     }
 
-    /// The database of all accounts knows the work that waits, so it is never destroyed. A new one gets its records from the files.
-    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer, unsentWork: UnsentWorkFolder) {
+    /// Work that waits to be sent is in each database, so none is destroyed at a start.
+    /// - parameters:
+    ///   - setAside: Gives the file another name. Then a new database can take its place.
+    private static func openAgainOrSetAside(_ url: URL, in container: NSPersistentContainer, setAside: @escaping () -> Bool) {
+        // At the first start after an update, another part of the app can be taking the database over in this moment.
+        if FileManager.default.fileExists(atPath: url.path) { Thread.sleep(forTimeInterval: 0.5) }
         container.loadPersistentStores { _, error in
             guard let error else { return container.setUp() }
             // The database is not broken then, and a new one would not fit either. The next start tries again.
             if isPhoneFull(error) { return createInMemoryStore(in: container) }
-            guard unsentWork.setAsideDatabase(at: url) else { return createInMemoryStore(in: container) }
+            guard setAside() else { return createInMemoryStore(in: container) }
 
             container.loadPersistentStores { _, error in
                 guard error == nil else { return createInMemoryStore(in: container) }
@@ -192,22 +210,6 @@ extension NSPersistentContainer {
         if error.domain == NSSQLiteErrorDomain, error.code == sqliteFull { return true }
         if (error.userInfo[NSSQLiteErrorDomain] as? NSNumber)?.intValue == sqliteFull { return true }
         return (error.userInfo[NSUnderlyingErrorKey] as? Error).map(isPhoneFull) ?? false
-    }
-
-    private static func destroyAndReCreatePersistentStore(in container: NSPersistentContainer) {
-        container.destroy() // ignore migration conflicts
-        container.loadPersistentStores { _, error in
-            guard error == nil else {
-                destroyAndCreateInMemoryStore(in: container)
-                return
-            }
-            container.setUp()
-        }
-    }
-
-    private static func destroyAndCreateInMemoryStore(in container: NSPersistentContainer) {
-        container.destroy() // ignore migration conflicts
-        createInMemoryStore(in: container)
     }
 
     private static func createInMemoryStore(in container: NSPersistentContainer) {
