@@ -147,9 +147,9 @@ private final class LivelineWebSocket: NoRedirect, LivelineConnection, URLSessio
             DispatchQueue.main.async {
                 // After a failure the end comes too, and it knows the code.
                 guard let self, case .success(let message) = result else { return }
-                hasHeard = true
-                if case .string(let text) = message { didHear?(text) }
-                listen()
+                self.hasHeard = true
+                if case .string(let text) = message { self.didHear?(text) }
+                self.listen()
             }
         }
     }
