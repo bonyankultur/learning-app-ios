@@ -110,7 +110,8 @@ public final class Liveline {
     /// and the server cannot see for whom the app would use what it hears.
     private var personForLine: LoginSession? {
         guard isInFront, SchoolLogin.servesPupils,
-              let session = AppEnvironment.shared.sessionOnScreen,
+              // Not `sessionOnScreen`: at a logout, that one is still the person who leaves when `personDidChange` comes.
+              let session = AppEnvironment.shared.sessionOpenedByPerson,
               session.masquerader == nil,
               // The key must not go out in the clear.
               session.baseURL.scheme == "https"
@@ -131,7 +132,7 @@ public final class Liveline {
     /// The download at night can have another account open. Then no request would be for this person.
     private var isPersonAtWork: Bool {
         let env = AppEnvironment.shared
-        return person != nil && env.sessionOnScreen == person && env.currentSession == person
+        return person != nil && env.sessionOpenedByPerson == person && env.currentSession == person
     }
 
     // MARK: - Line
