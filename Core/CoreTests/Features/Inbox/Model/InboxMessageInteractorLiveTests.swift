@@ -216,19 +216,24 @@ class InboxMessageInteractorLiveTests: CoreTestCase {
         XCTAssertEqual(textOfTalk("36"), "some text")
     }
 
-    func test_loadNewest_afterAnUpdateOfTheApp_shouldLoadAllOnceAtMost() {
+    func test_loadNewest_afterAnUpdateOfTheApp_shouldLoadAllOnceAtMost() throws {
         Clock.mockNow(Date.make(year: 2025, month: 9, day: 15, hour: 12))
         defer { Clock.reset() }
         let server = (1...40).map { ServerTalk(id: "\($0)", lastMessageAt: Clock.now.addingTimeInterval(-3600 * Double($0))) }
         var firstPageCount = 0
         mockPages(server)
         XCTAssertFinish(testee.refresh())
+        // The page hears of the rows a moment after the answer. Before that, each notice loads all, and there is no gap to find.
+        waitUntil(5, shouldFail: true) { testee.state.value == .data && testee.messages.value.count == 20 }
         // The older version has saved each row at the date of an own answer
         testee.messages.value.forEach { $0.dateRaw = $0.dateRaw?.addingTimeInterval(1800) }
-        try? databaseClient.save()
+        try databaseClient.save()
+        let rows: [InboxMessageListItem] = databaseClient.fetch(scope: .all)
+        XCTAssertEqual(rows.compactMap(\.dateRaw).sorted(by: >), server.prefix(20).map { $0.lastMessageAt.addingTimeInterval(1800) })
         mockPages(server) { firstPageCount += 1 }
 
         // WHEN the first notice comes
+        XCTAssertEqual(testee.state.value, .data)
         XCTAssertSingleOutputEquals(testee.loadNewest { $0(true) }, true)
         // THEN it finds no known place, and loads all
         XCTAssertEqual(firstPageCount, 2)
