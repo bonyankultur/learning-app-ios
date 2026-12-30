@@ -211,6 +211,7 @@ class StudentAppDelegate: UIResponder, UIApplicationDelegate, AppEnvironmentDele
 
     func applicationDidEnterBackground(_: UIApplication) {
         LocalNotificationsInteractor.isAppInFront = false
+        sharedHandInReceiver.appDidLeaveFront()
         Logger.shared.log()
         CoreWebView.stopCookieKeepAlive()
         BackgroundVideoPlayer.shared.background()

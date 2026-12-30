@@ -33,6 +33,8 @@ final class LostHandInFinder {
         var uploads: TimeInterval = 60
         /// The last request, with which the work is handed in, can take a minute.
         var lastRequest: TimeInterval = 70
+        /// If a wait lasts so much longer, the app has slept. iOS wakes it with an answer then, and the timer can end before that one is saved.
+        var longestDelay: TimeInterval = 5
     }
 
     private struct HandIn: Equatable {
@@ -56,17 +58,20 @@ final class LostHandInFinder {
     private let api: API
     private let times: Times
     private let shareDate: (URL) -> Date?
+    private let now: () -> Date
     private let localNotifications: LocalNotificationsInteractor
 
     /// - parameters:
     ///   - account: The open one.
     ///   - shareDate: Nil if the file is gone.
+    ///   - now: The clock that goes on while the app sleeps.
     init(
         account: LoginSession,
         database: NSPersistentContainer,
         api: API,
         times: Times = .init(),
         shareDate: @escaping (URL) -> Date? = LostSharedCopies.shareDate,
+        now: @escaping () -> Date = { Date() },
         localNotifications: LocalNotificationsInteractor = .init()
     ) {
         self.account = account
@@ -74,34 +79,35 @@ final class LostHandInFinder {
         self.api = api
         self.times = times
         self.shareDate = shareDate
+        self.now = now
         self.localNotifications = localNotifications
     }
 
+    /// Also one that is too young for this class.
+    var isAnythingOnItsWay: Bool { !handInsOnTheirWay(youngestAge: nil).isEmpty }
+
     /// - parameters:
     ///   - isOpen: False when the person has left the account.
-    ///   - isWorking: True while the app hands in work whose upload has ended.
-    ///   - findRunningUploads: Asks iOS for the names of the uploads that it still has.
+    ///   - isBusy: True while the app hands in work whose upload has ended, or while iOS has more answers.
+    ///   - findRunningUploads: Asks iOS for the names of the uploads that it still has. Nil if the app cannot know it.
     ///   - uploadsAreChecked: Called on the main thread. The connection to the uploads is not needed after that.
     func start(
         isOpen: @escaping () -> Bool,
-        isWorking: @escaping () -> Bool,
-        findRunningUploads: @escaping (_ completion: @escaping (Set<String>) -> Void) -> Void,
+        isBusy: @escaping () -> Bool,
+        findRunningUploads: @escaping (_ completion: @escaping (Set<String>?) -> Void) -> Void,
         uploadsAreChecked: @escaping () -> Void
     ) {
-        let onTheirWay = handInsOnTheirWay()
+        let onTheirWay = handInsOnTheirWay(youngestAge: times.youngestAge)
         let uploaded = onTheirWay.filter(\.isUploaded)
         let uploading = onTheirWay.filter { !$0.isUploaded }
 
-        if !uploaded.isEmpty {
-            wait(times.lastRequest, isOpen: isOpen, isWorking: isWorking) { [self] in
-                unchanged(uploaded).forEach { askServer(about: $0, isOpen: isOpen) }
-            }
-        }
+        checkLastRequest(of: uploaded, isOpen: isOpen, isBusy: isBusy)
         guard !uploading.isEmpty else { return uploadsAreChecked() }
-        wait(times.uploads, isOpen: isOpen, isWorking: isWorking, whenLeft: uploadsAreChecked) { [self] in
+        wait(times.uploads, isOpen: isOpen, isBusy: isBusy, whenLeft: uploadsAreChecked) { [self] in
             findRunningUploads { running in
                 DispatchQueue.main.async { [self] in
-                    if isOpen() {
+                    // Without an answer of iOS, the next opening asks again.
+                    if let running, isOpen(), !isBusy() {
                         unchanged(uploading)
                             .filter { handIn in !handIn.files.contains { $0.apiID == nil && running.contains($0.taskID) } }
                             .forEach { end($0) }
@@ -115,20 +121,24 @@ final class LostHandInFinder {
     private func wait(
         _ time: TimeInterval,
         isOpen: @escaping () -> Bool,
-        isWorking: @escaping () -> Bool,
+        isBusy: @escaping () -> Bool,
         whenLeft: @escaping () -> Void = {},
         then check: @escaping () -> Void
     ) {
+        let start = now()
         DispatchQueue.main.asyncAfter(deadline: .now() + time) { [self] in
             guard isOpen() else { return whenLeft() }
-            guard !isWorking() else { return wait(time, isOpen: isOpen, isWorking: isWorking, whenLeft: whenLeft, then: check) }
+            let hasSlept = now().timeIntervalSince(start) > time + times.longestDelay
+            guard !isBusy(), !hasSlept else { return wait(time, isOpen: isOpen, isBusy: isBusy, whenLeft: whenLeft, then: check) }
             check()
         }
     }
 
     // MARK: - Database
 
-    private func handInsOnTheirWay() -> [HandIn] {
+    /// - parameters:
+    ///   - youngestAge: Nil for all.
+    private func handInsOnTheirWay(youngestAge: TimeInterval?) -> [HandIn] {
         context.performAndWait {
             context.forceRefreshAllObjects()
             // One that the person has put away is not here.
@@ -138,7 +148,7 @@ final class LostHandInFinder {
                 #keyPath(FileSubmission.submissionError),
                 #keyPath(FileSubmission.isHiddenOnDashboard)
             ))
-            return all.filter(isOnItsWay).map { handIn in
+            return all.filter { isOnItsWay($0, youngestAge: youngestAge) }.map { handIn in
                 HandIn(
                     id: handIn.objectID,
                     courseID: handIn.courseID,
@@ -158,16 +168,17 @@ final class LostHandInFinder {
         }
     }
 
-    private func isOnItsWay(_ handIn: FileSubmission) -> Bool {
+    private func isOnItsWay(_ handIn: FileSubmission, youngestAge: TimeInterval?) -> Bool {
         guard !handIn.files.isEmpty, handIn.files.allSatisfy({ $0.uploadError == nil }) else { return false }
+        guard let youngestAge else { return true }
         let dates = handIn.files.compactMap { shareDate($0.localFileURL) }
-        return dates.allSatisfy { Clock.now.timeIntervalSince($0) > times.youngestAge }
+        return dates.allSatisfy { Clock.now.timeIntervalSince($0) > youngestAge }
     }
 
     /// Whoever works with a hand-in changes it.
     private func unchanged(_ handIns: [HandIn]) -> [HandIn] {
-        let now = handInsOnTheirWay()
-        return handIns.filter(now.contains)
+        let onTheirWay = handInsOnTheirWay(youngestAge: times.youngestAge)
+        return handIns.filter(onTheirWay.contains)
     }
 
     private func end(_ handIn: HandIn) {
@@ -199,30 +210,64 @@ final class LostHandInFinder {
 
     // MARK: - Server
 
-    /// All files are there, so the server can have taken the work too. The person must not hear that it is not handed in then.
-    private func askServer(about handIn: HandIn, isOpen: @escaping () -> Bool) {
-        let request = GetAssignmentRequest(courseID: handIn.courseID, assignmentID: handIn.assignmentID, include: [.submission])
-        api.makeRequest(request) { [self] assignment, response, _ in
+    private func checkLastRequest(of handIns: [HandIn], isOpen: @escaping () -> Bool, isBusy: @escaping () -> Bool) {
+        guard !handIns.isEmpty else { return }
+        wait(times.lastRequest, isOpen: isOpen, isBusy: isBusy) { [self] in
+            unchanged(handIns).forEach { askServer(about: $0, isOpen: isOpen, isBusy: isBusy) }
+        }
+    }
+
+    /// All files are there, so the server can have taken the work too. The person must not hear that it is not handed in then: they would send it again.
+    private func askServer(about handIn: HandIn, isOpen: @escaping () -> Bool, isBusy: @escaping () -> Bool) {
+        let request = GetSubmissionRequest(context: .course(handIn.courseID), assignmentID: handIn.assignmentID, userID: account.userID)
+        api.makeRequest(request) { [self] submission, response, _ in
             DispatchQueue.main.async { [self] in
-                guard isOpen(), unchanged([handIn]) == [handIn] else { return }
-                guard let assignment else {
+                guard isOpen() else { return }
+                // The app can have begun to hand it in during the question. The answer of the server is too old then.
+                guard !isBusy() else { return checkLastRequest(of: [handIn], isOpen: isOpen, isBusy: isBusy) }
+                guard unchanged([handIn]) == [handIn] else { return }
+                guard let submission else {
                     // Without an answer, the next opening asks again.
                     if HandInAnswer(refusal: response) == .isMissing { end(handIn) }
                     return
                 }
-                let arrived = Set(assignment.submission?.values.first?.attachments?.map(\.id.value) ?? [])
-                guard arrived == Set(handIn.files.compactMap(\.apiID)) else { return end(handIn) }
-                didArrive(handIn)
+                guard let attempt = submission.attempt(withOneOf: handIn.files.compactMap(\.apiID)) else { return end(handIn) }
+                didArrive(handIn, in: attempt)
             }
         }
     }
 
-    private func didArrive(_ handIn: HandIn) {
+    private func didArrive(_ handIn: HandIn, in attempt: APISubmission) {
         var urls: [URL] = []
+        var assignmentName: String?
         let isSaved = change(handIn) { submission in
             submission.isSubmitted = true
             urls = submission.files.map(\.localFileURL)
+            assignmentName = submission.assignmentName
         }
-        if isSaved { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+        guard isSaved else { return }
+        urls.forEach { try? FileManager.default.removeItem(at: $0) }
+        guard let missingFiles = MissingFiles(answer: attempt, fileIDs: handIn.files.compactMap(\.apiID)) else { return }
+        localNotifications.sendCompletedNotification(
+            courseID: handIn.courseID,
+            assignmentID: handIn.assignmentID,
+            assignmentName: assignmentName,
+            missingFiles: missingFiles,
+            areFilesHere: false,
+            of: account
+        )
+    }
+}
+
+extension APISubmission {
+
+    /// The server leaves out a file that it does not find, and the person can have handed in something else since. So one file in any attempt is enough. The
+    /// numbers belong to one upload only, and an older hand-in never has them.
+    /// - parameters:
+    ///   - fileIDs: The numbers of the files of a hand-in.
+    func attempt(withOneOf fileIDs: [String]) -> APISubmission? {
+        ([self] + (submission_history ?? [])).first { attempt in
+            attempt.attachments?.contains { fileIDs.contains($0.id.value) } == true
+        }
     }
 }

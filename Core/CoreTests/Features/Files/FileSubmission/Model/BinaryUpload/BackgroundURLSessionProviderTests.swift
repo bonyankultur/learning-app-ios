@@ -87,6 +87,31 @@ class BackgroundURLSessionProviderTests: CoreTestCase {
         XCTAssertEqual(mockUploadProgressObserversCache.receivedCompletionError?.localizedDescription, NSError.instructureError("test error").localizedDescription)
     }
 
+    func test_findRunningUploads_whenAnotherProcessHasTheConnection_shouldNotSayThatThereAreNone() {
+        testee = BackgroundURLSessionProvider(
+            sessionID: "testSession",
+            sharedContainerID: "testContainer",
+            sessionConfigurationProtocolClasses: [URLProtocolMock.self],
+            uploadProgressObserversCache: mockUploadProgressObserversCache
+        )
+        testee.timeForRefusal = 0.3
+        var answers: [Set<String>?] = []
+
+        // WHEN
+        testee.findRunningUploads { answers.append($0) }
+        waitUntil(5) { answers.count == 1 }
+        // THEN
+        XCTAssertEqual(answers, [[]])
+
+        // WHEN the refusal comes after the empty list
+        testee.findRunningUploads { answers.append($0) }
+        let task = api.urlSession.dataTask(with: .make())
+        testee.urlSession(api.urlSession, task: task, didCompleteWithError: URLError(.backgroundSessionInUseByAnotherProcess))
+        waitUntil(5) { answers.count == 2 }
+        // THEN
+        XCTAssertEqual(answers, [[], nil])
+    }
+
     func test_closeIfIdle_whenAnAnswerComesInTheMeantime_shouldWaitAgain() {
         testee = BackgroundURLSessionProvider(
             sessionID: "testSession",

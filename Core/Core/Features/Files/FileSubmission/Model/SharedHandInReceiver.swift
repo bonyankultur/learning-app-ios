@@ -30,8 +30,6 @@ public final class SharedHandInReceiver {
     private let accounts: SharedHandInAccounts
     private let idleTime: TimeInterval
     private let makeFinder: (LoginSession, NSPersistentContainer, API) -> LostHandInFinder?
-    /// It needs the connection.
-    private var finder: LostHandInFinder?
     /// The one that has the connection.
     private var running: FileSubmissionAssembly?
 
@@ -58,8 +56,16 @@ public final class SharedHandInReceiver {
         guard let account = env.currentSession, !env.database.isOnlyInMemory else { return }
         // Also if the connection is there already: the open pages see only what is written through their own database.
         let assembly = accounts.add(account, database: env.database, api: env.api)
-        if running == nil { connect(assembly, completion: nil) }
-        findLostHandIns(of: account, assembly: assembly)
+        let finder = makeFinder(account, env.database, env.api)
+        // An answer comes a moment after the connection, and only for work that is on its way.
+        let time = finder?.isAnythingOnItsWay == true ? idleTime : 0
+        if running == nil { connect(assembly, completion: nil, closeAfter: time) }
+        if let finder { findLostHandIns(finder, assembly: assembly) }
+    }
+
+    /// The person can go to another app now and share a file from there.
+    public func appDidLeaveFront() {
+        closeIfIdle(after: 0)
     }
 
     /// iOS has an answer. It can have started the app for it, and then there is no window and no account is open. The share sheet works with the account
@@ -72,10 +78,10 @@ public final class SharedHandInReceiver {
         guard let account = LoginSession.mostRecent else { return completion() }
         guard account != env.currentSession else {
             guard !env.database.isOnlyInMemory else { return completion() }
-            return connect(accounts.add(account, database: env.database, api: env.api), completion: completion)
+            return connect(accounts.add(account, database: env.database, api: env.api), completion: completion, closeAfter: idleTime)
         }
         guard let assembly = accounts.assembly(of: account) else { return completion() }
-        connect(assembly, completion: completion)
+        connect(assembly, completion: completion, closeAfter: idleTime)
     }
 
     /// Call it when the login is gone. Its database is deleted, and the same person can log in again and must get a new one.
@@ -83,39 +89,35 @@ public final class SharedHandInReceiver {
         accounts.forget(account)
     }
 
-    private func findLostHandIns(of account: LoginSession, assembly: FileSubmissionAssembly) {
+    private func findLostHandIns(_ finder: LostHandInFinder, assembly: FileSubmissionAssembly) {
         let database = env.database
-        guard let finder = makeFinder(account, database, env.api) else { return }
-        self.finder = finder
         finder.start(
             isOpen: { [weak self] in self?.env.database === database },
-            isWorking: { [accounts] in accounts.sessionCompletion.isWorking },
+            isBusy: { [accounts] in accounts.sessionCompletion.isBusy },
             findRunningUploads: { [weak self] completion in
                 guard let self else { return }
-                if running == nil { connect(assembly, completion: nil) }
+                if running == nil { connect(assembly, completion: nil, closeAfter: idleTime) }
                 running?.backgroundURLSessionProvider.findRunningUploads(completion: completion)
             },
-            uploadsAreChecked: { [weak self] in
-                guard let self, self.finder === finder else { return }
-                self.finder = nil
-                closeIfIdle()
-            }
+            uploadsAreChecked: { [weak self] in self?.closeIfIdle(after: 0) }
         )
     }
 
-    private func closeIfIdle() {
-        running?.backgroundURLSessionProvider.closeIfIdle(after: idleTime) { [weak self] in
-            self?.finder != nil || self?.accounts.sessionCompletion.isBusy == true
-        }
+    /// The share sheet cannot send anything while the app has the connection.
+    private func closeIfIdle(after time: TimeInterval) {
+        running?.backgroundURLSessionProvider.closeIfIdle(after: time) { [accounts] in accounts.sessionCompletion.isBusy }
     }
 
-    private func connect(_ assembly: FileSubmissionAssembly, completion: (() -> Void)?) {
+    private func connect(_ assembly: FileSubmissionAssembly, completion: (() -> Void)?, closeAfter time: TimeInterval) {
         let provider = assembly.backgroundURLSessionProvider
         provider.findObserversCache = { [weak accounts] taskID in
             accounts?.assembly(forTask: taskID)?.uploadProgressObserversCache
         }
         provider.taskDidEnd = { [weak self] in
-            DispatchQueue.main.async { self?.closeIfIdle() }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.closeIfIdle(after: self.idleTime)
+            }
         }
         provider.didClose = { [weak self, weak assembly] in
             DispatchQueue.main.async {
@@ -123,9 +125,12 @@ public final class SharedHandInReceiver {
                 if let self, let assembly, self.running === assembly, !assembly.backgroundURLSessionProvider.isOpen { self.running = nil }
             }
         }
-        accounts.sessionCompletion.didBecomeIdle = { [weak self] in self?.closeIfIdle() }
+        accounts.sessionCompletion.didBecomeIdle = { [weak self] in
+            guard let self else { return }
+            closeIfIdle(after: idleTime)
+        }
         running = assembly
         assembly.connectToBackgroundURLSession(completion)
-        closeIfIdle()
+        closeIfIdle(after: time)
     }
 }

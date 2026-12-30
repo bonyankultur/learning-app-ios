@@ -81,8 +81,11 @@ public class FileSubmissionSubmitter {
             )
 
             submissionRetrialState.validate(for: request)
-            API(self.api.loginSession, baseURL: baseURL)
+            let courseAPI = API(self.api.loginSession, baseURL: baseURL)
+            courseAPI
                 .makeRequest(request) { [weak self] response, _, error in
+                    // Without this, nobody holds it. Then it does not send again after "too many requests", and it does not renew an old login.
+                    withExtendedLifetime(courseAPI) {}
                     guard let self else { return }
 
                     let isSuccessful = response != nil && error == nil
@@ -123,6 +126,8 @@ public class FileSubmissionSubmitter {
 
     private func handleResponse(_ response: APISubmission?, error: Error?, fileSubmissionID: NSManagedObjectID, promise: @escaping Future<APISubmission, FileSubmissionErrors.Submission>.Promise) {
         context.perform { [self] in
+            // This context gives way to a newer change of the same row. What the server says must not be lost that way.
+            context.forceRefreshAllObjects()
             guard let submission = try? context.existingObject(with: fileSubmissionID) as? FileSubmission else {
                 promise(.failure(.coreData(.submissionNotFound)))
                 return

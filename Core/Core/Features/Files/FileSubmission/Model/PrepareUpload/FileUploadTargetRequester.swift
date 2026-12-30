@@ -59,6 +59,8 @@ public class FileUploadTargetRequester {
             let request = PostFileUploadTargetRequest(context: fileItem.fileSubmission.fileUploadContext, body: body)
             let uploadApi = API(api.loginSession, baseURL: baseURL)
             uploadApi.makeRequest(request) { [self] response, _, error in
+                // Nobody else holds it, and it must be there for a second try after "too many requests".
+                withExtendedLifetime(uploadApi) {}
                 handleResponse(response, error: error, promise: promise)
             }
         }

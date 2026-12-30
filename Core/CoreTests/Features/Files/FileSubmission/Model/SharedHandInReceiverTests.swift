@@ -25,6 +25,7 @@ import XCTest
 final class SharedHandInReceiverTests: CoreTestCase {
 
     private var testee: SharedHandInReceiver!
+    private var accounts: SharedHandInAccounts!
     private var openedAccounts: [LoginSession] = []
     private var assemblies: [(assembly: FileSubmissionAssembly, container: NSPersistentContainer, api: API)] = []
     private var isUploading = false
@@ -43,7 +44,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
         isUploading = false
         finderTimes = nil
         completionCount = 0
-        let accounts = SharedHandInAccounts(
+        accounts = SharedHandInAccounts(
             databaseURL: { URL.Directories.databaseURL(appGroup: nil, session: $0) },
             openDatabase: { [unowned self] session in
                 openedAccounts.append(session)
@@ -61,17 +62,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
                 return assembly
             }
         )
-        testee = .init(env: environment, accounts: accounts, idleTime: 0.2, makeFinder: { [unowned self] account, database, api in
-            guard let finderTimes else { return nil }
-            return .init(
-                account: account,
-                database: database,
-                api: api,
-                times: finderTimes,
-                shareDate: { _ in nil },
-                localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
-            )
-        })
+        testee = makeTestee(idleTime: 0.2)
     }
 
     override func tearDown() {
@@ -79,6 +70,7 @@ final class SharedHandInReceiverTests: CoreTestCase {
         assemblies = []
         subscriptions.removeAll()
         testee = nil
+        accounts = nil
         try? FileManager.default.removeItem(at: accountFolder)
         super.tearDown()
     }
@@ -181,23 +173,49 @@ final class SharedHandInReceiverTests: CoreTestCase {
 
     func test_accountDidOpen_whenAnAnswerWasLost_shouldFindItBeforeTheConnectionCloses() throws {
         // WHEN the hand-in is on its way, and iOS knows nothing of it
-        let container = makeDatabase()
-        _ = try makeHandIn(in: container, fileCount: 1)
-        environment.database = makeDatabase()
-        environment.currentSession = account
-        LoginSession.add(account.bumpLastUsedAt())
+        try openAccountWithAHandInOnItsWay()
         finderTimes = .init(uploads: 1)
         testee.accountDidOpen()
-        RunLoop.main.run(until: Date() + 0.6)
-        // THEN the connection waits for the finder
-        XCTAssertEqual(assemblies.first?.assembly.backgroundURLSessionProvider.isOpen, true)
+        let provider = try XCTUnwrap(assemblies.first).assembly.backgroundURLSessionProvider
+        XCTAssertEqual(provider.isOpen, true)
+        // THEN the share sheet can have the connection during the wait
+        waitUntil(5) { !provider.isOpen }
+        XCTAssertEqual(provider.isOpen, false)
         XCTAssertEqual(notificationCenter.requests.count, 0)
 
         // THEN
-        waitUntil(5) { assemblies.first?.assembly.backgroundURLSessionProvider.isOpen == false }
+        waitUntil(5) { !notificationCenter.requests.isEmpty }
         XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Not handed in"])
-        XCTAssertEqual(assemblies.first?.assembly.backgroundURLSessionProvider.isOpen, false)
+        waitUntil(5) { !provider.isOpen }
+        XCTAssertEqual(provider.isOpen, false)
         XCTAssertEqual(assemblies.count, 1)
+    }
+
+    /// iOS gives the connection to one process at a time, and a share fails while the app has it.
+    func test_connection_whenNothingIsOnItsWay_shouldCloseAtOnce() throws {
+        testee = makeTestee(idleTime: 60)
+        finderTimes = .init()
+
+        testee.accountDidOpen()
+
+        let provider = try XCTUnwrap(assemblies.first).assembly.backgroundURLSessionProvider
+        waitUntil(5) { !provider.isOpen }
+        XCTAssertEqual(provider.isOpen, false)
+    }
+
+    func test_connection_whenTheAppLeavesTheFront_shouldClose() throws {
+        testee = makeTestee(idleTime: 60)
+        try openAccountWithAHandInOnItsWay()
+        finderTimes = .init()
+        testee.accountDidOpen()
+        let provider = try XCTUnwrap(assemblies.first).assembly.backgroundURLSessionProvider
+        RunLoop.main.run(until: Date() + 0.5)
+        XCTAssertEqual(provider.isOpen, true)
+
+        testee.appDidLeaveFront()
+
+        waitUntil(5) { !provider.isOpen }
+        XCTAssertEqual(provider.isOpen, false)
     }
 
     // MARK: - Moment of the completion
@@ -316,6 +334,27 @@ final class SharedHandInReceiverTests: CoreTestCase {
         let database = URL.Directories.databaseURL(appGroup: nil, session: account)
         try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
         try "no database".write(to: database, atomically: true, encoding: .utf8)
+    }
+
+    private func makeTestee(idleTime: TimeInterval) -> SharedHandInReceiver {
+        .init(env: environment, accounts: accounts, idleTime: idleTime, makeFinder: { [unowned self] account, database, api in
+            guard let finderTimes else { return nil }
+            return .init(
+                account: account,
+                database: database,
+                api: api,
+                times: finderTimes,
+                shareDate: { _ in nil },
+                localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
+            )
+        })
+    }
+
+    private func openAccountWithAHandInOnItsWay() throws {
+        _ = try makeHandIn(in: makeDatabase(), fileCount: 1)
+        environment.database = makeDatabase()
+        environment.currentSession = account
+        LoginSession.add(account.bumpLastUsedAt())
     }
 
     private func makeDatabase() -> NSPersistentContainer { .create(appGroup: nil, session: account) }

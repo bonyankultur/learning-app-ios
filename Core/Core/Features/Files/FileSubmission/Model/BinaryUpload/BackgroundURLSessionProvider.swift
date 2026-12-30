@@ -36,6 +36,10 @@ public class BackgroundURLSessionProvider: NSObject {
 
     private var activeSession: URLSession?
     private var newestCloseID = 0
+    /// iOS gives the connection to one process at a time, and refuses the second one. It shows no uploads then, although there can be some.
+    private var isRefused = false
+    /// The refusal can come after the empty list.
+    var timeForRefusal: TimeInterval = 1
     private let sessionID: String
     private let sharedContainerID: String
     private let sessionConfigurationProtocolClasses: [AnyClass]?
@@ -88,9 +92,18 @@ public class BackgroundURLSessionProvider: NSObject {
     }
 
     /// - parameters:
-    ///   - completion: Gets the names of the uploads that iOS still has.
-    func findRunningUploads(completion: @escaping (Set<String>) -> Void) {
-        session.getAllTasks { completion(Set($0.compactMap(\.taskID))) }
+    ///   - completion: Gets the names of the uploads that iOS still has. Nil if the app cannot know it, because the share sheet has the connection.
+    func findRunningUploads(completion: @escaping (Set<String>?) -> Void) {
+        session.getAllTasks { [timeForRefusal] tasks in
+            guard tasks.isEmpty else { return completion(Set(tasks.compactMap(\.taskID))) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeForRefusal) { [weak self] in
+                completion(self?.isRefused == false ? [] : nil)
+            }
+        }
+    }
+
+    private func checkRefusal(_ error: Error?) {
+        if (error as? URLError)?.code == .backgroundSessionInUseByAnotherProcess { isRefused = true }
     }
 
     private func observersCache(for task: URLSessionTask) -> FileUploadProgressObserversCache? {
@@ -99,6 +112,7 @@ public class BackgroundURLSessionProvider: NSObject {
     }
 
     private func createSession() -> URLSession {
+        isRefused = false
         let configuration: URLSessionConfiguration
 
         if let sessionConfigurationProtocolClasses {
@@ -116,7 +130,8 @@ extension BackgroundURLSessionProvider: URLSessionDelegate {
     /**
      The session became invalid and it's no longer safe to use. We clear up the cached instance so next time a new session will be created.
      */
-    public func urlSession(_: URLSession, didBecomeInvalidWithError _: Error?) {
+    public func urlSession(_: URLSession, didBecomeInvalidWithError error: Error?) {
+        checkRefusal(error)
         activeSession = nil
         didClose?()
     }
@@ -137,6 +152,7 @@ extension BackgroundURLSessionProvider: URLSessionTaskDelegate {
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        checkRefusal(error)
         observersCache(for: task)?.urlSession(session, task: task, didCompleteWithError: error)
         taskDidEnd?()
     }

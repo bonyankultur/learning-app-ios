@@ -31,9 +31,6 @@ public final class BackgroundSessionCompletion {
     /// True while iOS waits, or while a hand-in is on its way.
     var isBusy: Bool { lock.withLock { runningCount > 0 || !waiting.isEmpty } }
 
-    /// True while a hand-in is on its way.
-    var isWorking: Bool { lock.withLock { runningCount > 0 } }
-
     private let longestWait: TimeInterval
     private let lock = NSLock()
     private var waiting: [(id: Int, completion: () -> Void)] = []

@@ -25,16 +25,18 @@ final class LostHandInFinderTests: CoreTestCase {
 
     private var testee: LostHandInFinder!
     private var isOpen = true
-    private var isWorking = false
-    private var running: Set<String> = []
+    private var isBusy = false
+    private var running: Set<String>? = []
+    private var clockError: TimeInterval = 0
     private var checkCount = 0
     private var shareDate: Date?
 
     override func setUp() {
         super.setUp()
         isOpen = true
-        isWorking = false
+        isBusy = false
         running = []
+        clockError = 0
         checkCount = 0
         shareDate = Clock.now - 7200
     }
@@ -93,6 +95,31 @@ final class LostHandInFinderTests: CoreTestCase {
         XCTAssertEqual(checkCount, 1)
     }
 
+    /// The share sheet has the connection, and iOS shows its uploads to nobody else.
+    func test_whenTheAppCannotKnowTheUploads_shouldAskAtTheNextOpening() throws {
+        let handIn = try makeHandIn(fileIDs: [nil])
+        running = nil
+
+        start()
+        assertIsUntouched(handIn)
+
+        running = []
+        start(until: { self.checkCount == 2 })
+        XCTAssertEqual(handIn.state, .failedUpload)
+    }
+
+    /// iOS wakes the app with the answer, and the timer has ended already.
+    func test_whenTheAppHasSlept_shouldWaitOnceMore() throws {
+        let handIn = try makeHandIn(fileIDs: [nil])
+
+        start(until: { false }, meanwhile: { self.clockError = 600 }, time: 0.4)
+        assertIsUntouched(handIn)
+        XCTAssertEqual(checkCount, 0)
+
+        waitUntil(5) { checkCount == 1 }
+        XCTAssertEqual(handIn.state, .failedUpload)
+    }
+
     // MARK: - Somebody works with it
 
     func test_whenTheFileWasSharedLessThanAnHourAgo_shouldLeaveItToTheShareSheet() throws {
@@ -107,14 +134,14 @@ final class LostHandInFinderTests: CoreTestCase {
 
     func test_whileTheAppHandsIn_shouldWait() throws {
         let handIn = try makeHandIn(fileIDs: [nil])
-        isWorking = true
+        isBusy = true
 
         start(until: { false })
         assertIsUntouched(handIn)
         XCTAssertEqual(checkCount, 0)
 
         // WHEN that has ended
-        isWorking = false
+        isBusy = false
         waitUntil(5) { checkCount == 1 }
         // THEN
         XCTAssertEqual(handIn.state, .failedUpload)
@@ -154,6 +181,49 @@ final class LostHandInFinderTests: CoreTestCase {
         XCTAssertEqual(notificationCenter.requests.count, 0)
     }
 
+    /// The server leaves out a file that it does not find, and says yes.
+    func test_whenTheServerHasOnlyOneOfTheFiles_shouldBeHandedInAndSayWhatIsMissing() throws {
+        let handIn = try makeHandIn(fileIDs: ["5", "6"])
+        mockServer(fileIDs: ["6"])
+
+        start(until: { handIn.isSubmitted })
+
+        XCTAssertEqual(handIn.state, .submitted)
+        XCTAssertEqual(notificationCenter.requests.map(\.content.title), ["Handed in, but one file is missing"])
+    }
+
+    func test_whenThePersonHasHandedInSomethingElseSince_shouldFindTheOlderAttempt() throws {
+        let handIn = try makeHandIn(fileIDs: ["5"])
+        mockServer(fileIDs: ["42"], olderFileIDs: ["5"])
+
+        start(until: { handIn.isSubmitted })
+
+        XCTAssertEqual(handIn.state, .submitted)
+        XCTAssertEqual(notificationCenter.requests.count, 0)
+    }
+
+    func test_whenTheAppHandsInDuringTheQuestion_shouldNotBelieveTheOldAnswer() throws {
+        let handIn = try makeHandIn(fileIDs: ["5"])
+        var questionCount = 0
+        api.mock(submissionRequest) { [unowned self] _ in
+            questionCount += 1
+            // WHEN the last answer of iOS comes in this moment
+            isBusy = questionCount == 1
+            return (.make(attachments: questionCount == 1 ? [] : [.make(id: "5")]), nil, nil)
+        }
+
+        start(until: { questionCount == 1 })
+        // THEN
+        assertIsUntouched(handIn)
+
+        // WHEN that has ended
+        isBusy = false
+        waitUntil(5) { handIn.isSubmitted }
+        // THEN
+        XCTAssertEqual(handIn.state, .submitted)
+        XCTAssertEqual(questionCount, 2)
+    }
+
     func test_whenTheServerDoesNotHaveTheWork_shouldSayIt() throws {
         let handIn = try makeHandIn(fileIDs: ["5", "6"])
         mockServer(fileIDs: ["42"])
@@ -167,7 +237,7 @@ final class LostHandInFinderTests: CoreTestCase {
 
     func test_whenTheServerDoesNotAnswer_shouldAskAtTheNextOpening() throws {
         let handIn = try makeHandIn(fileIDs: ["5"])
-        api.mock(assignmentRequest, error: URLError(.notConnectedToInternet))
+        api.mock(submissionRequest, error: URLError(.notConnectedToInternet))
 
         start(until: { false })
         assertIsUntouched(handIn)
@@ -179,27 +249,33 @@ final class LostHandInFinderTests: CoreTestCase {
 
     // MARK: - Private helpers
 
-    private let assignmentRequest = GetAssignmentRequest(courseID: "1", assignmentID: "2", include: [.submission])
+    private var submissionRequest: GetSubmissionRequest {
+        GetSubmissionRequest(context: .course("1"), assignmentID: "2", userID: currentSession.userID)
+    }
 
-    private func mockServer(fileIDs: [String]) {
-        let submission = APISubmission.make(attachments: fileIDs.map { .make(id: ID($0)) })
-        api.mock(assignmentRequest, value: .make(id: "2", submission: submission))
+    private func mockServer(fileIDs: [String], olderFileIDs: [String] = []) {
+        let makeFiles = { (ids: [String]) -> [APIFile] in ids.map { .make(id: ID($0)) } }
+        api.mock(submissionRequest, value: .make(
+            attachments: makeFiles(fileIDs),
+            submission_history: [.make(attachments: makeFiles(olderFileIDs)), .make(attachments: makeFiles(fileIDs))]
+        ))
     }
 
     /// - parameters:
     ///   - isDone: When the test can go on. If it never comes, the test waits half a second.
-    private func start(until isDone: (() -> Bool)? = nil, meanwhile: () -> Void = {}) {
+    private func start(until isDone: (() -> Bool)? = nil, meanwhile: () -> Void = {}, time: TimeInterval = 0.1) {
         testee = LostHandInFinder(
             account: currentSession,
             database: database,
             api: api,
-            times: .init(uploads: 0.1, lastRequest: 0.1),
+            times: .init(uploads: time, lastRequest: time),
             shareDate: { [unowned self] _ in shareDate },
+            now: { [unowned self] in Date() + clockError },
             localNotifications: LocalNotificationsInteractor(notificationCenter: notificationCenter)
         )
         testee.start(
             isOpen: { [unowned self] in isOpen },
-            isWorking: { [unowned self] in isWorking },
+            isBusy: { [unowned self] in isBusy },
             findRunningUploads: { [unowned self] completion in completion(running) },
             uploadsAreChecked: { [unowned self] in checkCount += 1 }
         )
