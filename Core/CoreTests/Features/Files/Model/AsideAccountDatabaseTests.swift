@@ -32,15 +32,14 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     private lazy var testData = Self.testData
 
     private var testee: AsideAccountDatabase!
-    private var foundHandIns: [String]!
+    private var foundHandIns: [String] = []
     private var lostFileCount = 0
     private var subscriptions = Set<AnyCancellable>()
 
     private let session = LoginSession.make(userID: "some user of the aside test")
     private var accountFolder: URL { URL.Directories.documents.appendingPathComponent(session.uniqueID, isDirectory: true) }
     private var database: URL { URL.Directories.databaseURL(appGroup: nil, session: session) }
-    private var asideFolder: URL { database.deletingLastPathComponent().appendingPathComponent("Database.aside", isDirectory: true) }
-    private var asideDatabase: URL { asideFolder.appendingPathComponent("Database.sqlite") }
+    private var place: URL { database.deletingLastPathComponent() }
 
     override func setUp() {
         super.setUp()
@@ -55,7 +54,6 @@ final class AsideAccountDatabaseTests: CoreTestCase {
         Clock.reset()
         subscriptions.removeAll()
         testee = nil
-        foundHandIns = nil
         super.tearDown()
     }
 
@@ -67,35 +65,92 @@ final class AsideAccountDatabaseTests: CoreTestCase {
         // WHEN
         try open()
         // THEN
-        XCTAssertEqual(text(at: asideDatabase), testData.broken)
+        XCTAssertEqual(textsAside(), [testData.broken])
 
         // WHEN the app starts again
         try open()
         // THEN the old one stays, because it still does not open
-        XCTAssertEqual(text(at: asideDatabase), testData.broken)
-    }
-
-    func test_create_whenItBreaksAtEachStart_shouldKeepOnlyTheFirstOne() throws {
-        try write("the first one", to: database)
-        try open()
-
-        for number in 2...4 {
-            try removeParts()
-            try write("number \(number)", to: database)
-            try open()
-        }
-
-        XCTAssertEqual(text(at: asideDatabase), "the first one")
-        let names = try FileManager.default.contentsOfDirectory(atPath: database.deletingLastPathComponent().path)
-        XCTAssertEqual(names.filter { $0.contains("aside") }, ["Database.aside"])
+        XCTAssertEqual(textsAside(), [testData.broken])
     }
 
     func test_create_whenTheDatabaseOpens_shouldSetNothingAside() throws {
         try open()
         try open()
 
-        XCTAssertEqual(testee.url, nil)
-        XCTAssertEqual(FileManager.default.fileExists(atPath: asideFolder.path), false)
+        XCTAssertEqual(testee.urls, [])
+        XCTAssertEqual(try names(with: "Database.aside") + names(with: "Database.moving"), [])
+    }
+
+    /// 1. A second fault must not delete the database in use.
+    func test_create_whenItBreaksAgain_shouldKeepThreeAndDeleteNothing() throws {
+        for number in 1...3 {
+            try removeParts()
+            try write("number \(number)", to: database)
+            try open()
+        }
+        XCTAssertEqual(textsAside(), ["number 1", "number 2", "number 3"])
+
+        // WHEN there are three already
+        try removeParts()
+        try write("number 4", to: database)
+        let container = NSPersistentContainer.create(appGroup: nil, session: session)
+        // THEN it stays in its place, and the app works from memory
+        XCTAssertEqual(container.isOnlyInMemory, true)
+        XCTAssertEqual(text(at: database), "number 4")
+        XCTAssertEqual(textsAside(), ["number 1", "number 2", "number 3"])
+
+        // WHEN the first three are old
+        Clock.mockNow(Date().addingTimeInterval(31 * testData.day))
+        try open()
+        // THEN the last one gets its place
+        XCTAssertEqual(textsAside(), ["number 4"])
+    }
+
+    /// 2. The app can have the database open while the widget starts.
+    func test_create_inTheWidgetOrTheShareSheet_shouldMoveNothing() throws {
+        try write(testData.broken, to: database)
+
+        let container = NSPersistentContainer.create(appGroup: nil, session: session, unsentWork: .shared, isExtension: true)
+
+        XCTAssertEqual(container.isOnlyInMemory, true)
+        XCTAssertEqual(text(at: database), testData.broken)
+        XCTAssertEqual(testee.urls, [])
+    }
+
+    // MARK: - Move
+
+    /// 4. The app can end between any two steps.
+    func test_finishMove_whenTheAppEndedInTheMiddle_shouldGoOn() throws {
+        let moving = place.appendingPathComponent("Database.moving-42", isDirectory: true)
+        let movedParts = ["Database.sqlite-shm", "Database.sqlite-wal", "Database.sqlite"]
+
+        for count in 0...movedParts.count {
+            try? FileManager.default.removeItem(at: place)
+            try FileManager.default.createDirectory(at: moving, withIntermediateDirectories: true)
+            for (index, part) in movedParts.enumerated() {
+                try write(part, to: (index < count ? moving : place).appendingPathComponent(part))
+            }
+
+            XCTAssertEqual(testee.finishMove(), true)
+
+            let aside = place.appendingPathComponent("Database.aside-42", isDirectory: true)
+            XCTAssertEqual(testee.urls, [aside.appendingPathComponent("Database.sqlite", isDirectory: false)], "\(count) moved")
+            XCTAssertEqual(movedParts.map { text(at: aside.appendingPathComponent($0)) }, movedParts, "\(count) moved")
+            XCTAssertEqual(try names(with: "Database"), ["Database.aside-42"], "\(count) moved")
+        }
+    }
+
+    func test_finishMove_whenThereIsANewDatabaseAlready_shouldLeaveItAlone() throws {
+        let moving = place.appendingPathComponent("Database.moving-42", isDirectory: true)
+        try write("old", to: moving.appendingPathComponent("Database.sqlite"))
+        try write("new", to: database)
+        try write("new", to: place.appendingPathComponent("Database.sqlite-wal"))
+
+        XCTAssertEqual(testee.finishMove(), true)
+
+        XCTAssertEqual(textsAside(), ["old"])
+        XCTAssertEqual(text(at: database), "new")
+        XCTAssertEqual(text(at: place.appendingPathComponent("Database.sqlite-wal")), "new")
     }
 
     // MARK: - Take back
@@ -112,7 +167,6 @@ final class AsideAccountDatabaseTests: CoreTestCase {
 
         takeBack()
 
-        let handIns = (databaseClient.fetch() as [FileSubmission]).sorted { $0.assignmentID < $1.assignmentID }
         XCTAssertEqual(handIns.map(\.assignmentID), ["all files arrived", "waiting"])
         XCTAssertEqual(handIns.map(\.comment), ["some comment", "some comment"])
         XCTAssertEqual(handIns.map(\.isGroupComment), [true, true])
@@ -121,44 +175,90 @@ final class AsideAccountDatabaseTests: CoreTestCase {
         XCTAssertNotNil(handIns.first?.submissionError)
         XCTAssertEqual(handIns.last?.files.count, 2)
         XCTAssertEqual(Set(handIns.last?.files.map(\.apiID) ?? []), [nil, "some id of the server"])
-        XCTAssertEqual(handIns.last?.files.first?.localFileURL.path, "/some/folder/waiting.txt")
+        XCTAssertEqual(handIns.last?.files.first?.localFileURL.path, "/some/share-submit/waiting/name.txt")
         XCTAssertEqual(foundHandIns.count, 1)
         XCTAssertEqual(lostFileCount, 0)
-
-        // WHEN the app starts again
-        takeBack()
-        // THEN nothing comes two times
-        XCTAssertEqual((databaseClient.fetch() as [FileSubmission]).count, 2)
-        XCTAssertEqual(testee.url, nil)
+        XCTAssertEqual(testee.urls, [])
     }
 
-    func test_takeBackHandIns_whenItDoesNotOpen_shouldTellThePersonOnce() throws {
-        try write(testData.broken, to: database)
+    /// 5. The app can end after the save, and before the old database is gone.
+    func test_takeBackHandIns_whenAHandInIsBackAlready_shouldNotBringItTwoTimes() throws {
+        try makeDatabase { context in
+            makeHandIn("back already", in: context, itemIDs: [nil])
+            makeHandIn("still missing", in: context, itemIDs: [nil])
+        }
         XCTAssertEqual(testee.setAside(), true)
+        // Another folder of the app, as after an update
+        makeHandIn("back already", in: databaseClient, itemIDs: [nil], root: "/some/other")
+        try databaseClient.save()
 
-        // WHEN no shared file is on the phone
-        takeBack(hasFiles: false)
-        // THEN nothing is lost, so nobody hears of it
+        takeBack()
+
+        XCTAssertEqual(handIns.map(\.assignmentID), ["back already", "still missing"])
+        XCTAssertEqual(foundHandIns, ["still missing"])
+        XCTAssertEqual(testee.urls, [])
+    }
+
+    func test_takeBackHandIns_whenItDoesNotOpen_shouldTellThePersonOnceForEachDatabase() throws {
+        // WHEN the app cannot find out if a file is lost
+        try setBrokenAside()
+        takeBack(hasFiles: nil)
+        // THEN nobody hears a word that is perhaps wrong
         XCTAssertEqual(lostFileCount, 0)
 
-        // WHEN there is one
+        // WHEN it can
         takeBack()
         takeBack()
         // THEN
         XCTAssertEqual(lostFileCount, 1)
+
+        // WHEN there is a second fault
+        try setBrokenAside()
+        takeBack()
+        takeBack()
+        // THEN the person hears of that one too
+        XCTAssertEqual(lostFileCount, 2)
+        XCTAssertEqual(testee.urls.count, 2)
+
+        // WHEN there is a third one without a lost file
+        try setBrokenAside()
+        takeBack(hasFiles: false)
+        // THEN
+        XCTAssertEqual(lostFileCount, 2)
         XCTAssertEqual(foundHandIns, [])
-        XCTAssertEqual(text(at: asideDatabase), testData.broken)
+    }
+
+    func test_takeBackHandIns_shouldAskForTheFilesOfTheTimeOfEachDatabase() throws {
+        let dates = [100, 200].map { Date(timeIntervalSince1970: $0) }
+        for date in dates {
+            Clock.mockNow(date)
+            try setBrokenAside()
+        }
+        var times: [[Date]] = []
+
+        testee.takeBackHandIns(
+            to: databaseClient,
+            hasFilesOfNobody: { beginning, end, _ in
+                times.append([beginning, end])
+                return nil
+            },
+            didFindHandIn: { _, _ in },
+            didLoseFile: {}
+        )
+
+        XCTAssertEqual(times, [[.distantPast, dates[0]], [dates[0], dates[1]]])
     }
 
     func test_takeBackHandIns_whenItHasEndedTheAppTwice_shouldNotOpenItAgain() throws {
         try makeDatabase { makeHandIn("waiting", in: $0, itemIDs: [nil]) }
         XCTAssertEqual(testee.setAside(), true)
-        try write("", to: asideFolder.appendingPathComponent("trying"))
-        try write("", to: asideFolder.appendingPathComponent("trying again"))
+        let folder = try XCTUnwrap(testee.urls.first).deletingLastPathComponent()
+        try write("", to: folder.appendingPathComponent("trying"))
+        try write("", to: folder.appendingPathComponent("trying again"))
 
         takeBack()
 
-        XCTAssertEqual(databaseClient.fetch() as [FileSubmission], [])
+        XCTAssertEqual(handIns, [])
         XCTAssertEqual(lostFileCount, 1)
     }
 
@@ -167,7 +267,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     func test_logout_shouldDeleteItWithTheDatabaseInUse() throws {
         try write(testData.broken, to: database)
         try open()
-        XCTAssertNotNil(testee.url)
+        XCTAssertEqual(testee.urls.count, 1)
         let hasEnded = expectation(description: "The files of the person are gone")
 
         CourseSyncCleanupInteractor(appGroup: nil, session: session)
@@ -176,21 +276,24 @@ final class AsideAccountDatabaseTests: CoreTestCase {
             .store(in: &subscriptions)
         wait(for: [hasEnded], timeout: 10)
 
-        XCTAssertEqual(testee.url, nil)
-        XCTAssertEqual(FileManager.default.fileExists(atPath: database.deletingLastPathComponent().path), false)
+        XCTAssertEqual(testee.urls, [])
+        XCTAssertEqual(FileManager.default.fileExists(atPath: place.path), false)
     }
 
-    func test_age_shouldEndAfterThirtyDays() throws {
-        try write(testData.broken, to: database)
-        XCTAssertEqual(testee.setAside(), true)
+    func test_age_shouldEndAfterThirtyDaysIfItIsSettled() throws {
+        try setBrokenAside()
 
-        Clock.mockNow(Date().addingTimeInterval(29 * testData.day))
-        takeBack()
-        XCTAssertNotNil(testee.url)
-
+        // WHEN the app could never find out if a file is lost
         Clock.mockNow(Date().addingTimeInterval(31 * testData.day))
+        takeBack(hasFiles: nil)
+        // THEN
+        XCTAssertEqual(testee.urls.count, 1)
+
+        // WHEN the person has heard of it
         takeBack()
-        XCTAssertEqual(testee.url, nil)
+        // THEN
+        XCTAssertEqual(lostFileCount, 1)
+        XCTAssertEqual(testee.urls, [])
     }
 
     // MARK: - Private helpers
@@ -204,10 +307,26 @@ final class AsideAccountDatabaseTests: CoreTestCase {
         try coordinator.persistentStores.forEach { try coordinator.remove($0) }
     }
 
-    private func takeBack(hasFiles: Bool = true) {
+    private var handIns: [FileSubmission] {
+        (databaseClient.fetch() as [FileSubmission]).sorted { $0.assignmentID < $1.assignmentID }
+    }
+
+    private func setBrokenAside() throws {
+        try write(testData.broken, to: database)
+        XCTAssertEqual(testee.setAside(), true)
+    }
+
+    /// The oldest one first.
+    private func textsAside() -> [String?] { testee.urls.map(text) }
+
+    private func names(with prefix: String) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: place.path).filter { $0.hasPrefix(prefix) }.sorted()
+    }
+
+    private func takeBack(hasFiles: Bool? = true) {
         testee.takeBackHandIns(
             to: databaseClient,
-            hasFilesOfNobody: { hasFiles },
+            hasFilesOfNobody: { _, _, _ in hasFiles },
             didFindHandIn: { [unowned self] _, assignmentID in foundHandIns.append(assignmentID) },
             didLoseFile: { [unowned self] in lostFileCount += 1 }
         )
@@ -225,7 +344,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
     }
 
     @discardableResult
-    private func makeHandIn(_ name: String, in context: NSManagedObjectContext, itemIDs: [String?]) -> FileSubmission {
+    private func makeHandIn(_ name: String, in context: NSManagedObjectContext, itemIDs: [String?], root: String = "/some") -> FileSubmission {
         let handIn: FileSubmission = context.insert()
         handIn.courseID = "1"
         handIn.assignmentID = name
@@ -234,7 +353,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
         handIn.isGroupComment = true
         handIn.files = Set(itemIDs.map { id in
             let item: FileUploadItem = context.insert()
-            item.localFileURL = URL(fileURLWithPath: "/some/folder/\(name).txt")
+            item.localFileURL = URL(fileURLWithPath: "\(root)/share-submit/\(name)/name.txt")
             item.apiID = id
             item.fileSize = 42
             return item
@@ -244,7 +363,7 @@ final class AsideAccountDatabaseTests: CoreTestCase {
 
     private func removeParts() throws {
         for part in UnsentWorkFolder.databaseParts {
-            try? FileManager.default.removeItem(at: database.deletingLastPathComponent().appendingPathComponent(part))
+            try? FileManager.default.removeItem(at: place.appendingPathComponent(part))
         }
     }
 

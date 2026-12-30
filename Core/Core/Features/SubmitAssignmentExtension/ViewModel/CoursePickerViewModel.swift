@@ -40,6 +40,11 @@ public class CoursePickerViewModel: ObservableObject {
     #endif
 
     public init() {
+        // The hand-in would be lost with the end of the share sheet. Without a course, nobody can start one.
+        guard !AppEnvironment.shared.database.isOnlyInMemory else {
+            state = .error(String(localized: "There was an unexpected error. Please try again.", bundle: .core))
+            return
+        }
         let request = GetCoursesRequest(enrollmentState: .active, perPage: 100)
         AppEnvironment.shared.api.makeRequest(request) { courses, _, error in
             let newState: ViewModelState<[Course]>

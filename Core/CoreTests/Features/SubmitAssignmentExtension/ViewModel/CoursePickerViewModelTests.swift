@@ -32,6 +32,21 @@ class CoursePickerViewModelTests: CoreTestCase {
         XCTAssertEqual(testee.state, .error("Something went wrong"))
     }
 
+    func test_init_whenTheDatabaseIsOnlyInMemory_shouldTakeNoHandIn() throws {
+        api.mock(GetCoursesRequest(enrollmentState: .active, perPage: 100), value: [.make(id: "1", name: "some name")])
+        let session = LoginSession.make(userID: "some user of the picker test")
+        let database = URL.Directories.databaseURL(appGroup: nil, session: session)
+        try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: URL.Directories.documents.appendingPathComponent(session.uniqueID)) }
+        try "no database".write(to: database, atomically: true, encoding: .utf8)
+        environment.database = .create(appGroup: nil, session: session, unsentWork: .shared, isExtension: true)
+
+        let testee = CoursePickerViewModel()
+
+        XCTAssertEqual(testee.state, .error("There was an unexpected error. Please try again."))
+        XCTAssertNil(testee.selectedCourse)
+    }
+
     func testAPIError() {
         api.mock(GetCoursesRequest(enrollmentState: .active, perPage: 100), data: nil, response: nil, error: NSError.instructureError("Custom error"))
         let testee = CoursePickerViewModel()

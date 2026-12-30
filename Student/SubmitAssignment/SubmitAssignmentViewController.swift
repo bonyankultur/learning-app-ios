@@ -38,8 +38,9 @@ class SubmitAssignmentViewController: UIViewController {
         /**
          If we already logged in the user during a previous share but our process didn't terminate we skip logging in the user again,
          otherwise the CoreData stack will be re-initialized resulting in strange errors.
+         A database that was not there the last time gets another try.
         */
-        if currentSession != lastApplicationSession {
+        if currentSession != lastApplicationSession || AppEnvironment.shared.database.isOnlyInMemory {
             if let lastApplicationSession {
                 AppEnvironment.shared.userDidLogin(session: lastApplicationSession)
             } else if let currentSession {
