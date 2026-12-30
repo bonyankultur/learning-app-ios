@@ -79,6 +79,7 @@ class AddMessageTests: CoreTestCase {
             id: "1",
             last_message: "some old text",
             last_message_at: date,
+            last_authored_message_at: date,
             messages: [.make(id: "2", created_at: date.addingTimeInterval(60), body: "some answer")]
         ))
 
