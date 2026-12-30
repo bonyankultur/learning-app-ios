@@ -195,6 +195,7 @@ public class InboxMessageInteractorLive: InboxMessageInteractor {
     public func loadNextPage() -> Future<Void, Never> {
         Future<Void, Never> { promise in
             self.isLoadingNextPage.send(true)
+            self.messageListUseCase.question = .init(of: self.session)
             self.messageListStore.getNextPage { _ in
                 self.isLoadingNextPage.send(false)
                 promise(.success(()))
