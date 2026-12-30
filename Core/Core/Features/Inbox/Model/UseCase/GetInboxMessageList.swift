@@ -80,6 +80,7 @@ public class GetInboxMessageList: CollectionUseCase {
             )
             if let own {
                 row.message = own.text
+                row.shownDateRaw = own.date
                 if row.isSent { row.dateRaw = own.date }
             }
         }

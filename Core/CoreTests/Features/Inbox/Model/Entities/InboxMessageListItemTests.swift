@@ -131,6 +131,7 @@ class InboxMessageListItemTests: CoreTestCase {
 
         XCTAssertEqual(testee.message, "newest text")
         XCTAssertEqual(testee.dateRaw, placeInCanvas)
+        XCTAssertEqual(testee.date, ownDate.relativeDateOnlyString)
     }
 
     func test_save_whenOneOfTheTwoIsMissing_shouldTakeTheOther() {
