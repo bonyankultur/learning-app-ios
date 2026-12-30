@@ -86,8 +86,16 @@ public struct LostSharedCopies {
     ///   - session: The account whose database does not open. All its other files are in `known`.
     ///   - beginning: The time when the person shared the file must be after this one.
     ///   - known: See `name(of:)`.
+    ///   - countsBroken: True if the files are to be deleted. A broken database of another account can know one of them, so the answer is nil as long as
+    ///     there is one. With false, two accounts with such a database would wait for each other for ever if it counted.
     /// - returns: The files that no other account knows. Nil if the app cannot find it out.
-    func foldersOfNobody(besides session: LoginSession, after beginning: Date, until end: Date, known: Set<String>) -> [URL]? {
+    func foldersOfNobody(
+        besides session: LoginSession,
+        after beginning: Date,
+        until end: Date,
+        known: Set<String>,
+        countsBroken: Bool = false
+    ) -> [URL]? {
         guard let root else { return [] }
         let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey])) ?? []
         let candidates = folders.filter { folder in
@@ -97,15 +105,19 @@ public struct LostSharedCopies {
             return date > beginning && date <= end && hasFiles(folder)
         }
         guard !candidates.isEmpty else { return [] }
-        guard let sessions = savedSessions(), let names = namesInUse(by: sessions, besides: session) else { return nil }
+        guard let sessions = savedSessions(), let names = namesInUse(by: sessions, besides: session, countsBroken: countsBroken) else { return nil }
         return candidates.filter { !names.contains($0.lastPathComponent) }
     }
 
     /// At the logout. The databases that do not open go with the person, and so must the files that only they know. If another database cannot be read
     /// now, `delete` does it at a later start.
-    func deleteFilesOfAsideDatabases(of session: LoginSession) {
-        guard let newestDate = AsideAccountDatabase(database: databaseURL(session)).newestDate else { return }
-        foldersOfNobody(besides: session, after: .distantPast, until: newestDate, known: [])?.forEach { try? FileManager.default.removeItem(at: $0) }
+    /// - parameters:
+    ///   - isOnlyInMemory: The database in use does not open now either. Then all files up to now can be of this person.
+    func deleteFilesOfUnreadDatabases(of session: LoginSession, isOnlyInMemory: Bool) {
+        let aside = AsideAccountDatabase(database: databaseURL(session))
+        guard let end = isOnlyInMemory || aside.isMoving ? Clock.now : aside.newestDate else { return }
+        foldersOfNobody(besides: session, after: .distantPast, until: end, known: [], countsBroken: true)?
+            .forEach { try? FileManager.default.removeItem(at: $0) }
     }
 
     // MARK: - Private helpers
@@ -134,14 +146,16 @@ public struct LostSharedCopies {
     }
 
     /// - returns: Nil if one of the databases does not answer. It can know any of the copies.
-    private func namesInUse(by sessions: Set<LoginSession>, besides leftOut: LoginSession? = nil) -> Set<String>? {
+    private func namesInUse(by sessions: Set<LoginSession>, besides leftOut: LoginSession? = nil, countsBroken: Bool = true) -> Set<String>? {
         var names: Set<String> = []
         // The view of a child brings its parent along, so the one that is left out is found by its database.
         let leftOutURL = leftOut.map(databaseURL)
         for url in LostOfflineFolders.withParents(sessions).map(databaseURL) where url != leftOutURL {
+            let aside = AsideAccountDatabase(database: url)
             // The one that did not open can know a copy too. While it stays, its copies stay.
+            guard !aside.isMoving, !(countsBroken && aside.hasBrokenOnes) else { return nil }
             let inUse = FileManager.default.fileExists(atPath: url.path) ? url : nil
-            for url in [inUse].compactMap({ $0 }) + AsideAccountDatabase(database: url).urls {
+            for url in [inUse].compactMap({ $0 }) + aside.urlsThatCanOpen {
                 guard let urls = sharedURLs(inDatabaseAt: url) else { return nil }
                 names.formUnion(urls.map(Self.name))
             }
@@ -156,6 +170,8 @@ public struct LostSharedCopies {
         let container = NSPersistentContainer(name: "Database", managedObjectModel: .core)
         let description = NSPersistentStoreDescription(url: url)
         description.shouldMigrateStoreAutomatically = false
+        // The app is starting and shows nothing yet.
+        description.timeout = NSPersistentContainer.longestWait
         container.persistentStoreDescriptions = [description]
         var isOpen = false
         container.loadPersistentStores { _, error in isOpen = error == nil }

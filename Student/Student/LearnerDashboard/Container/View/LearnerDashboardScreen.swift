@@ -88,6 +88,7 @@ struct LearnerDashboardScreen: View, ScreenViewTrackable {
                 )
             )
         }
+        .firstPageLine(isOnlyInMemory: env.database.isOnlyInMemory)
         .tint(viewModel.mainColor)
         .animation(.dashboardWidget, value: viewModel.mainColor)
         .snackBar(viewModel: viewModel.snackBarViewModel)

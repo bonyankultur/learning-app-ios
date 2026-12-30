@@ -88,7 +88,10 @@ public struct DashboardContainerView: View, ScreenViewTrackable {
             .refreshable { onComplete in
                 refresh(force: true, onComplete: onComplete)
             }
-            .notUpdatedLine(isShown: courseCardListViewModel.state == .data && courseCardListViewModel.isNotUpdated)
+            .firstPageLine(
+                isNotUpdated: courseCardListViewModel.state == .data && courseCardListViewModel.isNotUpdated,
+                isOnlyInMemory: env.database.isOnlyInMemory
+            )
         }
         .background(Color.backgroundLightest.edgesIgnoringSafeArea(.all))
         .navigationBarDashboard()

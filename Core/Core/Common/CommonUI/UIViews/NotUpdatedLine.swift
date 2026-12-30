@@ -25,12 +25,12 @@ final class NotUpdatedLine: UIView {
     /// What the list has got at its end for this line
     private var room: CGFloat = 0
 
-    init(list: UIScrollView) {
+    init(list: UIScrollView, text: String = NotUpdatedText.text) {
         self.list = list
         super.init(frame: .zero)
         backgroundColor = .backgroundLightest
 
-        addNotUpdatedLabel()
+        addQuietLabel(text)
     }
 
     required init?(coder: NSCoder) {
@@ -67,7 +67,7 @@ final class NotUpdatedHeader: UIView {
 
     init() {
         super.init(frame: .zero)
-        addNotUpdatedLabel()
+        addQuietLabel(NotUpdatedText.text)
     }
 
     required init?(coder: NSCoder) {
@@ -91,9 +91,9 @@ final class NotUpdatedHeader: UIView {
 
 private extension UIView {
 
-    func addNotUpdatedLabel() {
+    func addQuietLabel(_ text: String) {
         let label = UILabel()
-        label.text = String(localized: "Could not update.", bundle: .core)
+        label.text = text
         label.font = .scaledNamedFont(.regular14)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = .textDark
@@ -138,12 +138,23 @@ extension UIViewController {
     ///   - isShown: See `Store.isNotUpdated`.
     ///   - field: A field for writing at the bottom of the page. The line stands above it and moves up with it.
     public func showNotUpdatedLine(_ isShown: Bool, under list: UIScrollView, above field: UIView? = nil) {
+        showQuietLine(isShown ? NotUpdatedText.text : nil, under: list, above: field)
+    }
+
+    /// For the first page of a role. Call it when the page has loaded: the state lasts until the app starts again.
+    public func showCannotSaveLine(_ isShown: Bool, under list: UIScrollView) {
+        showQuietLine(isShown ? CannotSaveText.text : nil, under: list)
+        if isShown { UIAccessibility.announce(CannotSaveText.text) }
+    }
+
+    private func showQuietLine(_ text: String?, under list: UIScrollView, above field: UIView? = nil) {
         let current = view.subviews.lazy.compactMap { $0 as? NotUpdatedLine }.first
-        guard isShown != (current != nil) else { return }
-        if let current {
-            return current.removeFromSuperview()
+        guard (text != nil) != (current != nil) else { return }
+        guard let text else {
+            current?.removeFromSuperview()
+            return
         }
-        let line = NotUpdatedLine(list: list)
+        let line = NotUpdatedLine(list: list, text: text)
         line.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(line)
         NSLayoutConstraint.activate([
@@ -164,26 +175,78 @@ extension View {
             if isShown { NotUpdatedText() }
         }
     }
+
+    /// The same for the first page of a role. If the app works from memory, only that is said here: then an update often fails too.
+    /// - parameters:
+    ///   - isNotUpdated: See `Store.notUpdatedPublisher`.
+    ///   - isOnlyInMemory: See `NSPersistentContainer.isOnlyInMemory`.
+    public func firstPageLine(isNotUpdated: Bool = false, isOnlyInMemory: Bool) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            switch FirstPageLine(isNotUpdated: isNotUpdated, isOnlyInMemory: isOnlyInMemory) {
+            case .cannotSave: CannotSaveText()
+            case .notUpdated: NotUpdatedText()
+            case nil: SwiftUI.EmptyView()
+            }
+        }
+    }
+}
+
+enum FirstPageLine {
+    case cannotSave
+    case notUpdated
+
+    init?(isNotUpdated: Bool, isOnlyInMemory: Bool) {
+        if isOnlyInMemory {
+            self = .cannotSave
+        } else if isNotUpdated {
+            self = .notUpdated
+        } else {
+            return nil
+        }
+    }
 }
 
 /// The line itself, for a page where it stands between two parts.
 public struct NotUpdatedText: View {
-
-    /// Not used in the body: it draws the texts again when the text size changes.
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    static var text: String { String(localized: "Could not update.", bundle: .core) }
 
     public init() {}
 
     public var body: some View {
-        Text("Could not update.", bundle: .core)
+        QuietText(text: Self.text)
+            .accessibilityIdentifier("NotUpdatedLine")
+    }
+}
+
+/// The database of the person did not open, so the app forgets what it loads. Drafts and the files of a hand-in have a place of their own.
+struct CannotSaveText: View {
+    static var text: String {
+        String(localized: "The app can’t save everything right now. The storage may be full. Close the app and open it again.", bundle: .core)
+    }
+
+    var body: some View {
+        QuietText(text: Self.text)
+            .onFirstAppear { UIAccessibility.announce(Self.text) }
+            .accessibilityIdentifier("CannotSaveLine")
+    }
+}
+
+private struct QuietText: View {
+    let text: String
+
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Text(text)
             .font(.regular14)
             .foregroundStyle(Color.textDark)
             .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
             .background(Color.backgroundLightest, ignoresSafeAreaEdges: [])
-            .accessibilityIdentifier("NotUpdatedLine")
     }
 }
 
