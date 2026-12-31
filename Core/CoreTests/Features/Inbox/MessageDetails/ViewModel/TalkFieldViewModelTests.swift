@@ -73,10 +73,12 @@ final class TalkFieldViewModelTests: CoreTestCase {
     func test_case1_send_shouldGoToThePeopleOfTheLineAndFreeTheField() {
         write()
         XCTAssertEqual(testee.hasContent, true)
+        XCTAssertEqual(testee.hasSent, false)
 
         // WHEN
         send()
         // THEN
+        XCTAssertEqual(testee.hasSent, true)
         XCTAssertEqual(interactors[0].sent.map { $0.recipientIDs.sorted() }, [["20", "30", "31"]])
         XCTAssertEqual(interactors[0].sent.first?.body, testData.text)
         XCTAssertEqual(interactors[0].sent.first?.conversationID, "1")

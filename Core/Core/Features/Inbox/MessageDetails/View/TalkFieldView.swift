@@ -28,7 +28,7 @@ struct TalkFieldView: View {
     /// False where the title of the page says it, because there is only one who can get it.
     var showsReceivers = true
     /// See `GuardianTalk`.
-    var accountText: String?
+    var contactText: String?
 
     @Environment(\.viewController) private var controller
     @Environment(\.appEnvironment) private var env
@@ -43,8 +43,11 @@ struct TalkFieldView: View {
         // The button below gives back this same line. So a press sends only to those who stood here when it was drawn.
         let line = field.pressedLine ?? TalkLine(of: receivers)
         VStack(alignment: .leading, spacing: 8) {
-            if let accountText {
-                note(accountText, isRed: false)
+            if let contactText {
+                Text(contactText)
+                    .font(.regular14)
+                    .foregroundStyle(Color.textDarkest)
+                    .multilineTextAlignment(.leading)
                     .padding(.horizontal, 8)
             }
             if !showsReceivers {

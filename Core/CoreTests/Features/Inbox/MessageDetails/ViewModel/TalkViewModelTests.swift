@@ -202,7 +202,7 @@ final class TalkViewModelTests: CoreTestCase {
         let contact = GuardianOfPupil(id: "30", contactName: "Other Name", pupilID: "20", pupilName: testData.pupil, course: .course("42"))
         testee.openedFrom = GuardianTalk(guardian: contact, name: testData.guardian, courseName: testData.course, conversationID: "1")
         show([guardian])
-        XCTAssertEqual(testee.accountText, "The account belongs to \(testData.guardian).")
+        XCTAssertEqual(testee.contactText, "The list of contacts says Other Name.")
         XCTAssertEqual(testee.title, testData.guardian)
         XCTAssertEqual(testee.subtitle, "Guardian of \(testData.pupil)")
 
@@ -210,7 +210,7 @@ final class TalkViewModelTests: CoreTestCase {
         show([guardian, teacher])
         // THEN
         XCTAssertEqual(testee.subtitle, testData.course)
-        XCTAssertEqual(testee.accountText, nil)
+        XCTAssertEqual(testee.contactText, nil)
     }
 
     // MARK: - Private helpers

@@ -25,7 +25,7 @@ public struct GuardianOfPupil: Equatable {
     let id: String
     let pupilID: String
     let pupilName: String
-    /// As the list of contacts has it. It never says who the person is, see `GuardianTalk.accountText`.
+    /// As the list of contacts has it. It never says who the person is, see `GuardianTalk.contactText`.
     let contactName: String
     let course: Context
 
@@ -52,12 +52,24 @@ public struct GuardianTalk: Equatable {
     /// Nil if there is none for sure, and also if nobody knows.
     let conversationID: String?
 
-    /// For the teacher, if the two lists do not have the same first name. It only says it: people are called by more than one name, and only the
-    /// teacher can know if this is the right one.
-    var accountText: String? {
-        let first = { (name: String) in name.split(separator: " ").first.map(String.init) ?? "" }
-        let isSame = first(name).compare(first(guardian.contactName), options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
-        return isSame ? nil : String(localized: "The account belongs to \(name).", bundle: .core)
+    /// The teacher has written here since the contacts were open.
+    var hasWritten = false
+
+    /// For the teacher, if the first name of the contact is nowhere in the name of the account. The title has only that one. It says it and stops
+    /// nothing: people are called by more than one name, and only the teacher can know if this is the right one.
+    var contactText: String? {
+        guard !hasWritten, !Self.hasFirstName(of: guardian.contactName, in: name) else { return nil }
+        return String(localized: "The list of contacts says \(guardian.contactName.withoutFullStop).", bundle: .core)
+    }
+
+    /// "Anna-Karin" and "Anna Karin" are the same, and the family name can stand first. But "Ali" is not in "Alina".
+    private static func hasFirstName(of contactName: String, in name: String) -> Bool {
+        let words = { (text: String) in
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split(whereSeparator: \.isWhitespace)
+        }
+        let known = Set(words(name).flatMap { $0.split(separator: "-") + [Substring($0.filter { $0 != "-" })] })
+        guard let first = words(contactName).first else { return true }
+        return first.split(separator: "-").allSatisfy(known.contains) || known.contains(Substring(first.filter { $0 != "-" }))
     }
 }
 

@@ -76,6 +76,8 @@ public enum GuardianTalkAssembly {
 
     private static func newTalk(_ talk: GuardianTalk, on page: UIViewController, didEnd end: TalkFieldViewModel.NewTalkEnd, env: AppEnvironment) {
         if case .sent(let id?) = end, let navigation = page.navigationController {
+            var talk = talk
+            talk.hasWritten = true
             return navigation.setViewControllers([makeTalk(id, of: talk, env: env)], animated: false)
         }
         let below = page.presentingViewController

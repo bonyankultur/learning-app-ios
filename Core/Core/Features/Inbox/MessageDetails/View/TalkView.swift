@@ -104,7 +104,7 @@ struct TalkView: View {
                     compose: compose,
                     receivers: receivers,
                     canReplyAll: !details.isStudentAccessRestricted,
-                    accountText: model.accountText
+                    contactText: model.contactText
                 )
             }
         }
