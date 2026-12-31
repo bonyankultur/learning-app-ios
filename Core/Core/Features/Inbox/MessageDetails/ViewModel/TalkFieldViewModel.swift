@@ -33,6 +33,14 @@ final class TalkFieldViewModel: ObservableObject {
         var id: String { rawValue }
     }
 
+    /// How the page of a new conversation comes to its end.
+    enum NewTalkEnd: Equatable {
+        /// The ID is nil if the app has only learned later that the message is there.
+        case sent(conversationID: String?)
+        /// The person has gone back. What they have written waits as a draft.
+        case closed
+    }
+
     // MARK: - Outputs
 
     /// Nil until the conversation is there.
@@ -51,6 +59,7 @@ final class TalkFieldViewModel: ObservableObject {
     private let makeCompose: (ComposeMessageOptions) -> ComposeMessageViewModel
     private let didSend: () -> Void
     private var conversation: Conversation?
+    private var newTalkDidEnd: ((NewTalkEnd) -> Void)?
     /// The message is on its way out of the field.
     private var pressed: [TalkReceivers.Person]?
     private var isClosed = false
@@ -97,6 +106,14 @@ final class TalkFieldViewModel: ObservableObject {
         let draft = lastDraft(conversation.id)
         if let draft { receivers.openDraft(receiverIDs: draft.content.recipients.flatMap(\.ids)) }
         start(ComposeMessageOptions(inTalk: conversation, draft: draft))
+    }
+
+    /// For the first message to one person. Another page follows it.
+    func openNewTalk(with person: TalkReceivers.Person, options: ComposeMessageOptions, didEnd: @escaping (NewTalkEnd) -> Void) {
+        guard compose == nil, !isClosed else { return }
+        newTalkDidEnd = didEnd
+        receivers.startNewTalk(with: person)
+        start(options)
     }
 
     /// - parameters:
@@ -193,6 +210,14 @@ final class TalkFieldViewModel: ObservableObject {
         pressed = nil
         pressedLine = nil
         lastLeftAt = Clock.now
+        if let newTalkDidEnd {
+            guard !isClosed else { return }
+            // The message has left this page, so nothing may save or send it from here once more.
+            isClosed = true
+            composeSubscriptions = []
+            receivers.end()
+            return newTalkDidEnd(isSent ? .sent(conversationID: compose?.newConversationID) : .closed)
+        }
         guard let conversation, !isClosed else { return }
         start(ComposeMessageOptions(inTalk: conversation))
         if isSent { didSend() }

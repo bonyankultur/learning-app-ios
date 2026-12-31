@@ -187377,6 +187377,16 @@
         }
       }
     },
+    "Guardian of %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vårdnadshavare till %@"
+          }
+        }
+      }
+    },
     "Guardians" : {
       "localizations" : {
         "sv" : {

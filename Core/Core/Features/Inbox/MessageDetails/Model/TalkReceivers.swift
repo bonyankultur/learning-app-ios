@@ -196,6 +196,8 @@ final class TalkReceivers: ObservableObject {
     private var readIDs: Set<String>?
     /// Those of the page of a letter.
     private var chosen: [Recipient] = []
+    /// There is no conversation yet, so nobody can come into it or leave it.
+    private var isNewTalk = false
 
     /// By the ID of the pupil. Nil if nobody has answered yet.
     private var logins: [String: Bool]?
@@ -238,7 +240,7 @@ final class TalkReceivers: ObservableObject {
 
     /// For each answer of the server, and when an answer of the person comes or goes.
     func update(_ conversation: Conversation, answers: [AnswerOnItsWay] = []) {
-        guard !isEnded, conversationID == nil || conversationID == conversation.id else { return }
+        guard !isEnded, !isNewTalk, conversationID == nil || conversationID == conversation.id else { return }
         conversationID = conversation.id
         self.conversation = conversation
         self.answers = answers
@@ -249,6 +251,16 @@ final class TalkReceivers: ObservableObject {
         if isLoginAnswerMissing { logins = nil }
         if lastDraftID != nil, answers.contains(where: { $0.id == lastDraftID && $0.state == .notSent }) { return didNotGoOut() }
         follow()
+    }
+
+    /// For the first message to one person. Nothing that comes later changes who gets it.
+    func startNewTalk(with person: Person) {
+        guard !isEnded, conversationID == nil else { return }
+        isNewTalk = true
+        audience = [person]
+        choice = Choice(ids: [person.id])
+        hasChoice = true
+        show()
     }
 
     /// The last message did not go out, and there is no draft that says it, for example on a full phone.
@@ -384,6 +396,7 @@ final class TalkReceivers: ObservableObject {
     // MARK: - The rule
 
     private func choose(_ mode: Mode) {
+        guard !isNewTalk else { return }
         self.mode = mode
         choice = makeChoice(mode)
         hasChoice = true
@@ -404,7 +417,7 @@ final class TalkReceivers: ObservableObject {
 
     /// The list follows the messages as long as nothing is written. After that only the people of the old choice can still come or go.
     private func follow() {
-        if mode != .all, !hasContent || !hasChoice {
+        if !isNewTalk, mode != .all, !hasContent || !hasChoice {
             choice = makeChoice(mode)
             hasChoice = !events.isEmpty
         }

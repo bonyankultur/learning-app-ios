@@ -37,6 +37,17 @@ public enum MessageDetailsAssembly {
         allowArchive: Bool,
         env: AppEnvironment
     ) -> UIViewController {
+        makeViewController(conversationID: conversationID, allowArchive: allowArchive, pupilOfContacts: nil, env: env)
+    }
+
+    /// - parameters:
+    ///   - pupilOfContacts: See `TalkViewModel`.
+    static func makeViewController(
+        conversationID: String,
+        allowArchive: Bool,
+        pupilOfContacts: String?,
+        env: AppEnvironment
+    ) -> UIViewController {
         let interactor = MessageDetailsInteractorLive(env: env, conversationID: conversationID)
         let studentAccessInteractor = StudentAccessInteractorLive(env: env)
         let viewModel = MessageDetailsViewModel(
@@ -52,6 +63,7 @@ public enum MessageDetailsAssembly {
             controller = CoreHostingController(MessageDetailsView(model: viewModel), env: env)
         case .talk:
             let model = makeTalk(details: viewModel, env: env)
+            model.pupilOfContacts = pupilOfContacts
             let talk = CoreHostingController(TalkView(model: model), env: env)
             talk.startWithoutRoomForKeyboard()
             controller = talk

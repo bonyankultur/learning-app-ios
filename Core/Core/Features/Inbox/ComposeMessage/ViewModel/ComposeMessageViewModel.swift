@@ -321,9 +321,12 @@ final class ComposeMessageViewModel: ObservableObject {
         isWritten(text) || !files.isEmpty || missingFileCount > 0
     }
 
-    /// The app has found them, so they are no unsaved change.
+    /// Set as soon as the server has the first message of a new conversation.
+    private(set) var newConversationID: String?
+
+    /// The app has found them, so they are no unsaved change. A new conversation keeps the one receiver with which it was opened.
     func setReceivers(_ receivers: [Recipient]) {
-        guard isInTalk, !isReadOnly, receivers != selectedRecipients.value else { return }
+        guard isInTalk, isAnswer, !isReadOnly, receivers != selectedRecipients.value else { return }
         untouched.recipients = receivers
         selectedRecipients.send(receivers)
     }
@@ -332,13 +335,16 @@ final class ComposeMessageViewModel: ObservableObject {
     ///   - receivers: The answer of `TalkReceivers` to this press.
     func send(to receivers: [Recipient], from viewController: WeakViewController) {
         guard isInTalk, !isReadOnly, !receivers.isEmpty else { return }
+        guard isAnswer || Set(receivers.flatMap(\.ids)) == Set(recipients.flatMap(\.ids)) else { return }
         setReceivers(receivers)
         didTapSend.accept(viewController)
     }
 
     /// The draft is on the phone and waits for the answer. On a full phone it is not, and then the text stays in the field until the answer.
+    ///
+    /// A new conversation has no place for a bubble yet. So its text stays in the field until the answer.
     private func leaveTalkIfSaved(_ attempt: SendAttempt) {
-        guard isInTalk, draftRecorder?.saved?.lastSentAt == attempt.startedAt else { return }
+        guard isInTalk, isAnswer, draftRecorder?.saved?.lastSentAt == attempt.startedAt else { return }
         leaveTheSendToTheWatcher()
         interactor.release()
         didLeaveTalk?(false)
@@ -611,14 +617,15 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func makeFamilies() -> FamilyReceiversViewModel {
         // An answer stays in its conversation. A forwarded message is a new one.
-        let isAnswer = isAnswer
+        // The one receiver of a new talk is a guardian, and nobody comes along.
+        let hasOnlyItsReceivers = isAnswer || isInTalk
         let app = env.app
         let draft = draftRecorder?.opened
         return FamilyReceiversViewModel(
             interactor: familyInteractor,
             recipients: selectedRecipients.eraseToAnyPublisher(),
             context: $selectedContext.map { $0?.context }.eraseToAnyPublisher(),
-            isNeeded: { context in !isAnswer && GuardianRule.includesGuardians(sender: app, context: context) },
+            isNeeded: { context in !hasOnlyItsReceivers && GuardianRule.includesGuardians(sender: app, context: context) },
             addedGuardianIDs: draft?.addedGuardianIDs ?? [:],
             draftOfBefore: draft.flatMap { draft in
                 guard draft.addedGuardianIDs == nil else { return draft.receiversOfBefore }
@@ -663,7 +670,7 @@ final class ComposeMessageViewModel: ObservableObject {
 
     private func getRecipients() {
         // Nobody can be chosen there who is not in the conversation.
-        guard !isAnswer else { return }
+        guard !isAnswer, !isInTalk else { return }
         groupsSubscription = nil
         groups.send([])
         recipientInteractor
@@ -1322,6 +1329,14 @@ final class ComposeMessageViewModel: ObservableObject {
         }
     }
 
+    private func rememberConversationWhenItArrives() {
+        let next = interactor.didAnswer
+        interactor.didAnswer = { [weak self] conversation, parameters in
+            next?(conversation, parameters)
+            self?.newConversationID = conversation.id.value
+        }
+    }
+
     /// - returns: Nil if the draft is not on the phone. Then the field waits for the answer, and there is no second message.
     private func answerInTurn(_ parameters: MessageParameters, _ attempt: SendAttempt) -> Future<URLResponse?, Error>? {
         guard isInTalk, let sender, let conversationID = parameters.conversationID,
@@ -1661,7 +1676,11 @@ final class ComposeMessageViewModel: ObservableObject {
         // On a full phone this fails, and the message must go out all the same.
         try? saveDraft()
 
-        if isAnswer { tellWatcherWhenItArrives() }
+        if isAnswer {
+            tellWatcherWhenItArrives()
+        } else if isInTalk {
+            rememberConversationWhenItArrives()
+        }
         let request = isAnswer
             ? answerInTurn(parameters, attempt) ?? draftWatcher.withBackgroundTime { interactor.addConversationMessage(parameters: parameters) }
             : interactor.createConversation(parameters: parameters)

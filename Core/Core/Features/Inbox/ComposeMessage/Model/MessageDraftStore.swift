@@ -76,6 +76,16 @@ struct MessageDraftStore {
         }
     }
 
+    /// The first message to this guardian in this class that has not arrived for sure, whatever its state is.
+    ///
+    /// The locked receiver and the subject are the signs of a page that `GuardianTalkAssembly` has made.
+    func firstMessage(to guardian: GuardianOfPupil, of session: LoginSession) -> MessageDraft? {
+        drafts(of: session).first {
+            $0.kind == .new && $0.hasOnlyLeftOutFiles != true && $0.disabledFields.recipientsDisabled && $0.disabledFields.subjectDisabled
+                && $0.content.recipients.flatMap(\.ids) == [guardian.id] && $0.content.context == guardian.course
+        }
+    }
+
     /// It makes no folder, so it also works on a full phone.
     func url(ofCopy copy: String, in id: String, of session: LoginSession) -> URL {
         folder(of: id, of: session).appendingPathComponent(copy, isDirectory: false)
