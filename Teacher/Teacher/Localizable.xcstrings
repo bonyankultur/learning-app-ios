@@ -263,6 +263,16 @@
         }
       }
     },
+    "You cannot write to %@ right now." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det går inte att skriva till %@ just nu."
+          }
+        }
+      }
+    },
     "“%@” could not be saved." : {
       "localizations" : {
         "sv" : {
@@ -65294,6 +65304,16 @@
         }
       }
     },
+    "Write" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv"
+          }
+        }
+      }
+    },
     "Write percentage here" : {
       "localizations" : {
         "ar" : {
@@ -65814,6 +65834,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在此寫下分數"
+          }
+        }
+      }
+    },
+    "Write to %@" : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv till %@"
           }
         }
       }

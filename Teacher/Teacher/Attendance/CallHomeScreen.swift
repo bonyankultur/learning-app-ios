@@ -175,10 +175,50 @@ private struct EmergencyContactsView: View {
                 PhoneNumberText(phone: phone)
                     .padding(.top, 8)
             }
-            if let call = caller.action(for: contact.phone) {
-                CallButton(title: Text("Call \(contact.firstName)", bundle: .teacher), kind: isFirst ? .main : .pale, action: call)
-                    .padding(.top, 12)
+            ways(to: contact, isFirst: isFirst)
+            if viewModel.refusedContact == contact {
+                Text(EmergencyContactsViewModel.refusalText(for: contact))
+                    .font(.regular16)
+                    .foregroundStyle(Color.textDanger)
+                    .padding(.top, 8)
             }
+        }
+    }
+
+    /// To call comes first and is larger, because somebody can be hurt.
+    @ViewBuilder
+    private func ways(to contact: EmergencyContact, isFirst: Bool) -> some View {
+        let call = caller.action(for: contact.phone).map { action in
+            CallButton(title: Text("Call \(contact.firstName)", bundle: .teacher), kind: isFirst ? .main : .pale, action: action)
+        }
+        if viewModel.canWrite(to: contact) {
+            let write = WriteButton(name: contact.firstName, isAsking: viewModel.askedContact == contact) { viewModel.write(to: contact) }
+            SwiftUI.Group {
+                if let call {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        VStack(spacing: 12) {
+                            call
+                            write
+                        }
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 10) {
+                                call
+                                write.fixedSize(horizontal: true, vertical: false)
+                            }
+                            VStack(spacing: 12) {
+                                call
+                                write
+                            }
+                        }
+                    }
+                } else {
+                    write
+                }
+            }
+            .padding(.top, 12)
+        } else if let call {
+            call.padding(.top, 12)
         }
     }
 }
@@ -301,6 +341,33 @@ private struct PhoneNumberText: View {
             .minimumScaleFactor(0.5)
             // Only the person copies it. The copy is the system's own, so the app cannot keep it from their other devices.
             .textSelection(.enabled)
+    }
+}
+
+/// Pale also for the first contact, so that nobody takes it for the button to call.
+private struct WriteButton: View {
+    let name: String
+    let isAsking: Bool
+    let action: () -> Void
+    /// Not used in the body: it draws the texts again when the text size changes.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                // The ring takes the place of the sign, so nothing moves.
+                Image(systemName: "bubble")
+                    .opacity(isAsking ? 0 : 1)
+                    .overlay { if isAsking { ProgressView() } }
+                    .accessibilityHidden(true)
+                Text("Write", bundle: .teacher)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(MainButtonStyle(kind: .pale, height: 56))
+        .accessibilityLabel(Text("Write to \(name)", bundle: .teacher))
+        .identifier("CallHome.writeButton")
     }
 }
 

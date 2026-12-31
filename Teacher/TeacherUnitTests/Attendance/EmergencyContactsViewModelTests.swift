@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+import Combine
 @testable import Core
 @testable import Teacher
 import TestsFoundation
@@ -36,6 +37,12 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
     private var session: RollCallSession!
     private var receiver: TelemetryReceiverMock!
     private var isOffline = false
+    /// Whom the app has asked Canvas about, and its answer.
+    private var askedGuardians: [GuardianOfPupil] = []
+    private var answer: PassthroughSubject<GuardianTalk?, Never>!
+    private var openedTalks: [GuardianTalk] = []
+    private var chatPage: UIViewController?
+    private var isChatOpen = false
 
     override func setUp() {
         super.setUp()
@@ -50,6 +57,11 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
 
     override func tearDown() {
         testee = nil
+        askedGuardians = []
+        answer = nil
+        openedTalks = []
+        chatPage = nil
+        isChatOpen = false
         session = nil
         SchoolTelemetry.forgetWhatHappened()
         SchoolTelemetry.receiver = nil
@@ -130,6 +142,89 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
             "There are no students in this group."
         ])
         XCTAssertEqual(problems.map(\.canTryAgain), [false, true, false, true, false])
+    }
+
+    // MARK: - Write
+
+    func test_canWrite_shouldNeedAnAccountOfSomebodyElse() {
+        XCTAssertEqual(testee.canWrite(to: makeContact(id: "30")), true)
+        XCTAssertEqual(testee.canWrite(to: makeContact(id: nil)), false)
+        XCTAssertEqual(testee.canWrite(to: makeContact(id: environment.currentSession?.userID)), false)
+    }
+
+    func test_write_withTwoFastTaps_shouldOpenOnePageForThisGuardian() {
+        let (first, second) = showContactsWithAChat()
+
+        // WHEN
+        testee.write(to: second)
+        testee.write(to: second)
+        testee.write(to: first)
+        // THEN
+        XCTAssertEqual(askedGuardians, [makeGuardian(id: "31")])
+        XCTAssertEqual(testee.askedContact, second)
+
+        // WHEN
+        let talk = GuardianTalk(guardian: makeGuardian(id: "31"), name: "some name", conversationID: nil)
+        answer.send(talk)
+        testee.write(to: second)
+        testee.write(to: first)
+        // THEN
+        XCTAssertEqual(openedTalks, [talk])
+        XCTAssertEqual(askedGuardians.count, 1)
+        XCTAssertEqual(testee.askedContact, nil)
+        XCTAssertEqual(testee.refusedContact, nil)
+    }
+
+    func test_write_whenItIsNotPossible_shouldSayItAndKeepTheContacts() {
+        let (first, second) = showContactsWithAChat()
+
+        // WHEN Canvas does not name the person as a guardian any more, or does not answer
+        testee.write(to: first)
+        answer.send(nil)
+        // THEN
+        XCTAssertEqual(openedTalks, [])
+        XCTAssertEqual(testee.refusedContact, first)
+        XCTAssertEqual(EmergencyContactsViewModel.refusalText(for: first), "You cannot write to name right now.")
+        XCTAssertEqual(testee.state, .contacts([first, second]))
+
+        // WHEN the teacher tries it again
+        testee.write(to: first)
+        // THEN
+        XCTAssertEqual(testee.refusedContact, nil)
+        XCTAssertEqual(askedGuardians.count, 2)
+    }
+
+    func test_write_whenThePageHasClosedBeforeTheAnswer_shouldOpenNothing() {
+        let (first, _) = showContactsWithAChat()
+        testee.write(to: first)
+
+        testee.pageDidDisappear()
+        answer.send(GuardianTalk(guardian: makeGuardian(id: "30"), name: "some name", conversationID: nil))
+
+        XCTAssertEqual(openedTalks, [])
+        XCTAssertEqual(testee.state, .loading)
+    }
+
+    func test_contacts_whileTheChatCoversThem_shouldNotBeAskedForAgain() {
+        let (first, second) = showContactsWithAChat()
+        testee.write(to: first)
+        answer.send(GuardianTalk(guardian: makeGuardian(id: "30"), name: "some name", conversationID: nil))
+        api.mock(withData: request) { _ in
+            XCTFail("The server would write down a second look")
+            return (nil, nil, nil)
+        }
+
+        // WHEN the chat opens, and the teacher comes back
+        testee.pageDidDisappear()
+        testee.pageDidAppear()
+        // THEN
+        XCTAssertEqual(testee.state, .contacts([first, second]))
+
+        // WHEN the contacts close
+        isChatOpen = false
+        testee.pageDidDisappear()
+        // THEN
+        XCTAssertEqual(testee.state, .loading)
     }
 
     // MARK: - Wait
@@ -214,6 +309,43 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
     }
 
     // MARK: - Private helpers
+
+    private func makeContact(order: Int = 1, id: String?) -> EmergencyContact {
+        EmergencyContact(order: order, name: "name \(order)", relation: nil, mobile: nil, canvasUserID: id)
+    }
+
+    private func makeGuardian(id: String) -> GuardianOfPupil {
+        .init(id: id, pupilID: "4711", pupilName: "first last", course: .course("42"), courseName: "some class")
+    }
+
+    /// Two guardians, and each has an account.
+    private func showContactsWithAChat() -> (first: EmergencyContact, second: EmergencyContact) {
+        let chat = GuardianChat(
+            find: { [unowned self] in
+                askedGuardians.append($0)
+                answer = .init()
+                return answer.eraseToAnyPublisher()
+            },
+            open: { [unowned self] in
+                openedTalks.append($0)
+                chatPage = UIViewController()
+                isChatOpen = true
+                return chatPage
+            },
+            isOpen: { [unowned self] _ in isChatOpen }
+        )
+        testee = .init(pupil: .init(id: "4711", name: "first last"), session: session, className: "some class", chat: chat) { false }
+        mock(Data("""
+            {"emergency_contacts": [
+                {"order": 1, "name": "name 1", "canvas_user_id": "30"},
+                {"order": 2, "name": "name 2", "canvas_user_id": "31"}
+            ]}
+        """.utf8))
+        testee.pageDidAppear()
+        let contacts = (makeContact(order: 1, id: "30"), makeContact(order: 2, id: "31"))
+        XCTAssertEqual(testee.state, .contacts([contacts.0, contacts.1]))
+        return contacts
+    }
 
     private var request: URLRequest { URLRequest(url: URL(string: testData.path, relativeTo: session.baseURL)!) }
 

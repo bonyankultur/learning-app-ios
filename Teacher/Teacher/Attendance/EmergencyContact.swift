@@ -25,6 +25,14 @@ struct EmergencyContact: Decodable, Equatable {
     /// A word of the server. It can have words that this app does not know yet.
     let relation: String?
     let mobile: String?
+    /// Set only if the server knows for sure that this person is a guardian of the pupil now. Nobody may be found by name, number or place in the
+    /// list: a message about a child could reach a wrong person.
+    var canvasUserID: String?
+
+    enum CodingKeys: String, CodingKey {
+        case order, name, relation, mobile
+        case canvasUserID = "canvas_user_id"
+    }
 
     struct Answer: Decodable {
         let contacts: [EmergencyContact]
@@ -50,6 +58,20 @@ struct EmergencyContact: Decodable, Equatable {
 
     static func firstName(of name: String) -> String {
         name.split(separator: " ").first.map(String.init) ?? name
+    }
+}
+
+extension EmergencyContact {
+
+    /// An account that the app cannot read is no account. It must never take the numbers to call away.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        order = try container.decode(Int.self, forKey: .order)
+        name = try container.decode(String.self, forKey: .name)
+        relation = try container.decodeIfPresent(String.self, forKey: .relation)
+        mobile = try container.decodeIfPresent(String.self, forKey: .mobile)
+        let id = try? container.decode(String.self, forKey: .canvasUserID)
+        canvasUserID = id.flatMap { $0.wholeMatch(of: #/[0-9]+/#) == nil ? nil : $0 }
     }
 }
 
