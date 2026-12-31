@@ -23,7 +23,7 @@ import SwiftUI
 final class NewTalkViewModel: ObservableObject {
     let title: String
     let subtitle: String
-    let accountText: String?
+    let contactText: String?
     let field: TalkFieldViewModel
     var didEnd: (TalkFieldViewModel.NewTalkEnd) -> Void = { _ in }
     var opening: AnyCancellable?
@@ -33,7 +33,7 @@ final class NewTalkViewModel: ObservableObject {
     init(talk: GuardianTalk, draft: MessageDraft?, field: TalkFieldViewModel) {
         title = talk.name
         subtitle = GuardianOfPupil.text(ofPupil: talk.guardian.pupilName)
-        accountText = talk.accountText
+        contactText = talk.contactText
         self.field = field
         field.openNewTalk(
             with: .init(id: talk.guardian.id, name: talk.name, part: .guardian, isOnlyTeacher: false),
@@ -78,7 +78,7 @@ struct NewTalkView: View {
                         receivers: field.receivers,
                         canReplyAll: false,
                         showsReceivers: false,
-                        accountText: model.accountText
+                        contactText: model.contactText
                     )
                 }
             }

@@ -37,8 +37,8 @@ final class TalkViewModel: ObservableObject {
     var didAppear: () -> Void = {}
     /// Set if the page lies over the contacts of a pupil. It then has a button of its own to go back there.
     var openedFrom: GuardianTalk?
-    /// Not if somebody else has come into the conversation. The line above the field has the names then.
-    var accountText: String? { receivers.everybody.count == 1 ? openedFrom?.accountText : nil }
+    /// Until the first message. Not if somebody else has come into the conversation: the line above the field has the names then.
+    var contactText: String? { receivers.everybody.count == 1 && !field.hasSent ? openedFrom?.contactText : nil }
 
     // MARK: - Private
 

@@ -368745,16 +368745,6 @@
         }
       }
     },
-    "The account belongs to %@." : {
-      "localizations" : {
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kontot tillhör %@."
-          }
-        }
-      }
-    },
     "The answer goes to %lld families, %lld people." : {
       "localizations" : {
         "sv" : {
@@ -370789,6 +370779,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後一個 %@"
+          }
+        }
+      }
+    },
+    "The list of contacts says %@." : {
+      "localizations" : {
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I kontaktlistan står %@."
           }
         }
       }

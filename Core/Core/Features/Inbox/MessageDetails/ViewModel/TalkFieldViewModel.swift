@@ -53,6 +53,8 @@ final class TalkFieldViewModel: ObservableObject {
     /// Nil until the conversation is there.
     @Published private(set) var compose: ComposeMessageViewModel?
     @Published private(set) var hasContent = false
+    /// A message has left the field since the page has opened.
+    @Published private(set) var hasSent = false
     /// Set while the message still stands in the field and goes out, for example because the server looks for its file first. The list is the
     /// one of the next message already, but the page must show who gets this one.
     @Published private(set) var pressedLine: TalkLine?
@@ -228,6 +230,7 @@ final class TalkFieldViewModel: ObservableObject {
         pressed = nil
         pressedLine = nil
         lastLeftAt = Clock.now
+        hasSent = true
         if let newTalkDidEnd {
             guard !isClosed else { return }
             // The message has left this page, so nothing may save or send it from here once more.

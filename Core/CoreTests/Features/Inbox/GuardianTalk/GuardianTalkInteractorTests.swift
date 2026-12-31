@@ -110,19 +110,35 @@ final class GuardianTalkInteractorTests: CoreTestCase {
         assertNoTalk()
     }
 
-    func test_accountText_shouldOnlySayThatTheFirstNamesDiffer() {
+    func test_contactText_shouldBeThereOnlyIfTheFirstNameIsNowhereInTheAccount() {
         let text = { [unowned self] (contactName: String, name: String) in
-            GuardianTalk(
-                guardian: makeContact(id: testData.guardian, name: contactName),
-                name: name,
-                courseName: testData.courseName,
-                conversationID: nil
-            ).accountText
+            makeTalk(contactName: contactName, name: name).contactText
         }
 
         XCTAssertEqual(text("first last", "first other"), nil)
         XCTAssertEqual(text("Élise last", "elise last"), nil)
-        XCTAssertEqual(text("first last", "second last"), "The account belongs to second last.")
+        // WHEN the name has another order
+        XCTAssertEqual(text("first last", "last first"), nil)
+        // WHEN only one of them has a hyphen
+        XCTAssertEqual(text("one-two last", "one two last"), nil)
+        XCTAssertEqual(text("one two last", "one-two last"), nil)
+        XCTAssertEqual(text("onetwo last", "one-two last"), nil)
+        XCTAssertEqual(text("one-two last", "onetwo last"), nil)
+
+        XCTAssertEqual(text("first last", "second last"), "The list of contacts says first last.")
+        XCTAssertEqual(text("first l.", "second last"), "The list of contacts says first l.")
+        // WHEN it is only a part of a word
+        XCTAssertEqual(text("fir last", "first last"), "The list of contacts says fir last.")
+        XCTAssertEqual(text("one-two last", "one last"), "The list of contacts says one-two last.")
+    }
+
+    func test_contactText_afterTheFirstMessage_shouldBeGone() {
+        var talk = makeTalk(contactName: "first last", name: "second last")
+        XCTAssertNotNil(talk.contactText)
+
+        talk.hasWritten = true
+
+        XCTAssertEqual(talk.contactText, nil)
     }
 
     // MARK: - A conversation with exactly these two
@@ -203,6 +219,10 @@ final class GuardianTalkInteractorTests: CoreTestCase {
 
     private var guardiansRequest: GetGuardiansRequest {
         .init(userID: currentSession.userID, course: testData.course, pupilIDs: [testData.pupil])
+    }
+
+    private func makeTalk(contactName: String, name: String) -> GuardianTalk {
+        GuardianTalk(guardian: makeContact(id: testData.guardian, name: contactName), name: name, courseName: testData.courseName, conversationID: nil)
     }
 
     private var courseRequest: GetCourseRequest { .init(courseID: testData.course.id, include: []) }
