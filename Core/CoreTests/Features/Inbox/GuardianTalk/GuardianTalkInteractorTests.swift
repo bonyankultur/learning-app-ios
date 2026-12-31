@@ -181,10 +181,16 @@ final class GuardianTalkInteractorTests: CoreTestCase {
     }
 
     func test_conversation_whenTheTeacherIsAnAdministratorToo_shouldCount() {
-        // Canvas gives the school in place of the class
-        mockLists(inbox: [makeConversation("1", course: "account_1")])
-
+        // Canvas gives the school in place of the class, and the name of the class
+        mockLists(inbox: [makeConversation("1", course: "account_1", courseName: testData.courseName)])
         assertTalk(name: testData.name, conversationID: "1")
+
+        // WHEN the message was written from the school or from another class
+        for name in ["some school", "", nil] {
+            mockLists(inbox: [makeConversation("1", course: "account_1", courseName: name)])
+            // THEN
+            assertTalk(name: testData.name, conversationID: nil)
+        }
     }
 
     func test_conversation_onALaterPage_shouldBeFound() {
@@ -283,6 +289,7 @@ final class GuardianTalkInteractorTests: CoreTestCase {
         people: [String] = ["30"],
         audience: [String]? = nil,
         course: String? = "course_42",
+        courseName: String? = nil,
         date: Date? = nil,
         cannotReply: Bool = false
     ) -> APIConversation {
@@ -292,6 +299,7 @@ final class GuardianTalkInteractorTests: CoreTestCase {
             last_authored_message_at: nil,
             participants: (people + [currentSession.userID]).map { .make(id: $0) },
             audience: audience ?? people,
+            context_name: courseName,
             context_code: course,
             cannot_reply: cannotReply
         )
