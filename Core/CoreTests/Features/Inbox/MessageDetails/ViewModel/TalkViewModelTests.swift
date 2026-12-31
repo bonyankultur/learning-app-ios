@@ -198,6 +198,18 @@ final class TalkViewModelTests: CoreTestCase {
         XCTAssertEqual(watcher.conversationOnScreen, nil)
     }
 
+    func test_subtitle_whenThePageLiesOverTheContactsOfAPupil_shouldNameThePupil() {
+        testee.pupilOfContacts = testData.pupil
+        show([guardian])
+        XCTAssertEqual(testee.title, testData.guardian)
+        XCTAssertEqual(testee.subtitle, "Guardian of \(testData.pupil)")
+
+        // WHEN somebody has come into the conversation since
+        show([guardian, teacher])
+        // THEN
+        XCTAssertEqual(testee.subtitle, testData.course)
+    }
+
     // MARK: - Private helpers
 
     private typealias Person = (id: String, name: String, role: String)

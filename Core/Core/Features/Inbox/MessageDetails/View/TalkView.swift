@@ -115,6 +115,11 @@ struct TalkView: View {
                     )
                 }
             }
+            if model.pupilOfContacts != nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    BackToContactsButton { UnsentPages.closeSheet(of: controller.value, env: env) }
+                }
+            }
             if !details.isReadOnly {
                 ToolbarItem(placement: .topBarTrailing) { menu }
             }
@@ -141,7 +146,8 @@ struct TalkView: View {
 
     /// The field stands where the tabs are on a phone. On an iPad they are at the top.
     private func showTabs(_ isShown: Bool) {
-        if UIDevice.current.userInterfaceIdiom == .phone { env.tabBar(isVisible: isShown) }
+        // The page below the contacts has hidden them, and it still needs their place.
+        if UIDevice.current.userInterfaceIdiom == .phone, model.pupilOfContacts == nil { env.tabBar(isVisible: isShown) }
     }
 
     private var talk: some View {

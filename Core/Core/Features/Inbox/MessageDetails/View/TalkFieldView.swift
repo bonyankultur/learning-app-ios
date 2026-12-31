@@ -25,6 +25,8 @@ struct TalkFieldView: View {
     @ObservedObject var receivers: TalkReceivers
     /// "Reply All" is not for everybody.
     let canReplyAll: Bool
+    /// False where the title of the page says it, because there is only one who can get it.
+    var showsReceivers = true
 
     @Environment(\.viewController) private var controller
     @Environment(\.appEnvironment) private var env
@@ -39,7 +41,9 @@ struct TalkFieldView: View {
         // The button below gives back this same line. So a press sends only to those who stood here when it was drawn.
         let line = field.pressedLine ?? TalkLine(of: receivers)
         VStack(alignment: .leading, spacing: 8) {
-            if dynamicTypeSize.isAccessibilitySize {
+            if !showsReceivers {
+                SwiftUI.EmptyView()
+            } else if dynamicTypeSize.isAccessibilitySize {
                 // With the keyboard there is no room for a long line. It must not be cut: its end says what the person can do.
                 UpToHeightOfContent {
                     ScrollView {
