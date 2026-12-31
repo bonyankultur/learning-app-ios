@@ -99,7 +99,13 @@ struct TalkView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, _ in scrollView?.takeBackFromTheSide() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if details.state == .data, details.isReplyButtonVisible, let compose = field.compose {
-                TalkFieldView(field: field, compose: compose, receivers: receivers, canReplyAll: !details.isStudentAccessRestricted)
+                TalkFieldView(
+                    field: field,
+                    compose: compose,
+                    receivers: receivers,
+                    canReplyAll: !details.isStudentAccessRestricted,
+                    accountText: model.accountText
+                )
             }
         }
         .notUpdatedLine(isShown: details.isNotUpdated)
@@ -115,7 +121,7 @@ struct TalkView: View {
                     )
                 }
             }
-            if model.pupilOfContacts != nil {
+            if model.openedFrom != nil {
                 ToolbarItem(placement: .topBarLeading) {
                     BackToContactsButton { UnsentPages.closeSheet(of: controller.value, env: env) }
                 }
@@ -147,7 +153,7 @@ struct TalkView: View {
     /// The field stands where the tabs are on a phone. On an iPad they are at the top.
     private func showTabs(_ isShown: Bool) {
         // The page below the contacts has hidden them, and it still needs their place.
-        if UIDevice.current.userInterfaceIdiom == .phone, model.pupilOfContacts == nil { env.tabBar(isVisible: isShown) }
+        if UIDevice.current.userInterfaceIdiom == .phone, model.openedFrom == nil { env.tabBar(isVisible: isShown) }
     }
 
     private var talk: some View {

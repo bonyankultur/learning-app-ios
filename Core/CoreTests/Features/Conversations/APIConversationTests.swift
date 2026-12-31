@@ -36,6 +36,11 @@ class APIConversationTests: CoreTestCase {
     func testGetConversationsRequest() {
         XCTAssertEqual(GetConversationsRequest(include: [], perPage: nil, scope: nil, filter: nil).path, "conversations")
         XCTAssertEqual(GetConversationsRequest(include: [], perPage: nil, scope: nil, filter: nil).queryItems, [])
+        XCTAssertEqual(GetConversationsRequest(include: [], perPage: nil, scope: nil, filter: "course_1", secondFilter: "user_2").queryItems, [
+            URLQueryItem(name: "filter[]", value: "course_1"),
+            URLQueryItem(name: "filter[]", value: "user_2"),
+            URLQueryItem(name: "filter_mode", value: "and")
+        ])
         XCTAssertEqual(GetConversationsRequest(include: [.participant_avatars], perPage: 50, scope: .sent, filter: "course_1").queryItems, [
             URLQueryItem(name: "include[]", value: "participant_avatars"),
             URLQueryItem(name: "per_page", value: "50"),

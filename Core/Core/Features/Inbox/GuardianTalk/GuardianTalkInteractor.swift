@@ -25,15 +25,16 @@ public struct GuardianOfPupil: Equatable {
     let id: String
     let pupilID: String
     let pupilName: String
+    /// As the list of contacts has it. It never says who the person is, see `GuardianTalk.accountText`.
+    let contactName: String
     let course: Context
-    let courseName: String
 
-    public init(id: String, pupilID: String, pupilName: String, course: Context, courseName: String) {
+    public init(id: String, contactName: String, pupilID: String, pupilName: String, course: Context) {
         self.id = id
+        self.contactName = contactName
         self.pupilID = pupilID
         self.pupilName = pupilName
         self.course = course
-        self.courseName = courseName
     }
 
     static func text(ofPupil name: String) -> String {
@@ -46,8 +47,18 @@ public struct GuardianTalk: Equatable {
     let guardian: GuardianOfPupil
     /// The one that Canvas has for this ID, and not the one of the contacts. If another server ever gave a wrong ID, the teacher sees it.
     let name: String
+    /// The one that all people of the class know. A teacher can have a private name for it, and the guardian must not read that.
+    let courseName: String
     /// Nil if there is none for sure, and also if nobody knows.
     let conversationID: String?
+
+    /// For the teacher, if the two lists do not have the same first name. It only says it: people are called by more than one name, and only the
+    /// teacher can know if this is the right one.
+    var accountText: String? {
+        let first = { (name: String) in name.split(separator: " ").first.map(String.init) ?? "" }
+        let isSame = first(name).compare(first(guardian.contactName), options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        return isSame ? nil : String(localized: "The account belongs to \(name).", bundle: .core)
+    }
 }
 
 /// A message about a child must never reach a wrong person. So Canvas has the last word before a page to write opens.
@@ -76,11 +87,11 @@ public struct GuardianTalkInteractor {
             return Just(nil).eraseToAnyPublisher()
         }
         return name(of: guardian, for: session)
-            .zip(conversationID(with: guardian, for: session))
+            .zip(courseName(of: guardian.course), conversationID(with: guardian, for: session))
             .receive(on: DispatchQueue.main)
-            .map { [env] name, conversationID -> GuardianTalk? in
-                guard let name, env.currentSession == session else { return nil }
-                return GuardianTalk(guardian: guardian, name: name, conversationID: conversationID)
+            .map { [env] name, courseName, conversationID -> GuardianTalk? in
+                guard let name, let courseName, env.currentSession == session else { return nil }
+                return GuardianTalk(guardian: guardian, name: name, courseName: courseName, conversationID: conversationID)
             }
             .eraseToAnyPublisher()
     }
@@ -97,13 +108,30 @@ public struct GuardianTalkInteractor {
             .eraseToAnyPublisher()
     }
 
+    /// With a private name for the class, Canvas gives that one as the name, and the real one beside it.
+    private func courseName(of course: Context) -> AnyPublisher<String?, Never> {
+        env.api
+            .makeRequest(GetCourseRequest(courseID: course.id, include: []))
+            .map { course, _ -> String? in course.original_name?.nilIfEmpty ?? course.name?.nilIfEmpty }
+            .replaceError(with: nil)
+            .timeout(longestCheck, scheduler: DispatchQueue.main)
+            .replaceEmpty(with: nil)
+            .eraseToAnyPublisher()
+    }
+
     /// Canvas never takes a person out of a conversation, and it names all of them, also those without an account today. So the IDs say for sure who
     /// can read it. If one of the lists is missing, there can be a newer one in it, and then a new conversation is the right answer.
     private func conversationID(with guardian: GuardianOfPupil, for session: LoginSession) -> AnyPublisher<String?, Never> {
         let scopes: [GetConversationsRequest.Scope?] = [nil, .sent, .archived]
         let lists = scopes.map { scope in
             env.api
-                .exhaust(GetConversationsRequest(include: [], perPage: 100, scope: scope, filter: "user_\(guardian.id)"))
+                .exhaust(GetConversationsRequest(
+                    include: [],
+                    perPage: 100,
+                    scope: scope,
+                    filter: guardian.course.canvasContextID,
+                    secondFilter: "user_\(guardian.id)"
+                ))
                 .map { conversations, _ in conversations }
         }
         return Publishers.MergeMany(lists)
@@ -130,7 +158,12 @@ private extension APIConversation {
     func isOnly(with guardian: GuardianOfPupil, for session: LoginSession) -> Bool {
         Set((audience ?? []).map(\.value)) == [guardian.id]
             && Set(participants.map(\.id.value)).subtracting([session.userID]) == [guardian.id]
-            && context_code == guardian.course.canvasContextID
+            && isInClass(of: guardian)
             && cannot_reply != true
+    }
+
+    /// The list has only conversations of this class. If the teacher is an administrator too, Canvas gives the school here and not the class.
+    private func isInClass(of guardian: GuardianOfPupil) -> Bool {
+        context_code == guardian.course.canvasContextID || context_code?.hasPrefix("account_") == true
     }
 }

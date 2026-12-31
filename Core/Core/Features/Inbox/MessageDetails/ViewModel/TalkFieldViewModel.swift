@@ -33,6 +33,13 @@ final class TalkFieldViewModel: ObservableObject {
         var id: String { rawValue }
     }
 
+    /// What the person has begun to write before this conversation was there.
+    struct EarlierText {
+        let text: String
+        /// The field has it, and it is on the phone as a draft of this conversation.
+        let didMove: () -> Void
+    }
+
     /// How the page of a new conversation comes to its end.
     enum NewTalkEnd: Equatable {
         /// The ID is nil if the app has only learned later that the message is there.
@@ -52,6 +59,8 @@ final class TalkFieldViewModel: ObservableObject {
     /// The list of all people of the conversation.
     @Published var openedNames: OpenedNames?
     let receivers: TalkReceivers
+    /// It comes into the field when the conversation opens, if there is no newer draft in it.
+    var earlierText: EarlierText?
 
     // MARK: - Private
 
@@ -106,6 +115,15 @@ final class TalkFieldViewModel: ObservableObject {
         let draft = lastDraft(conversation.id)
         if let draft { receivers.openDraft(receiverIDs: draft.content.recipients.flatMap(\.ids)) }
         start(ComposeMessageOptions(inTalk: conversation, draft: draft))
+        if draft == nil { takeEarlierText() }
+    }
+
+    private func takeEarlierText() {
+        guard let earlierText, let compose, !earlierText.text.trimmed().isEmpty else { return }
+        self.earlierText = nil
+        compose.bodyText = earlierText.text
+        // On a full phone the old draft is the only one.
+        if compose.isSavedAsDraft { earlierText.didMove() }
     }
 
     /// For the first message to one person. Another page follows it.

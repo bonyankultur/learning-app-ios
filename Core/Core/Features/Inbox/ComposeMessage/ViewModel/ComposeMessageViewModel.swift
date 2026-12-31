@@ -1329,11 +1329,26 @@ final class ComposeMessageViewModel: ObservableObject {
         }
     }
 
-    private func rememberConversationWhenItArrives() {
+    /// With some settings of the school, Canvas can say "created" with an empty list. Then nobody knows if the message is there, and that must
+    /// also be true for the list of messages, which goes on after the page.
+    private func createTalk(_ parameters: MessageParameters) -> Future<URLResponse?, Error> {
+        var isThere = false
         let next = interactor.didAnswer
         interactor.didAnswer = { [weak self] conversation, parameters in
             next?(conversation, parameters)
+            isThere = true
             self?.newConversationID = conversation.id.value
+        }
+        let answer = interactor.createConversation(parameters: parameters)
+        return Future { promise in
+            var waiting: AnyCancellable?
+            waiting = answer.sink(
+                receiveCompletion: { completion in
+                    if case .failure(let error) = completion { promise(.failure(error)) }
+                    if waiting != nil { waiting = nil }
+                },
+                receiveValue: { promise(isThere ? .success($0) : .failure(URLError(.badServerResponse))) }
+            )
         }
     }
 
@@ -1676,14 +1691,10 @@ final class ComposeMessageViewModel: ObservableObject {
         // On a full phone this fails, and the message must go out all the same.
         try? saveDraft()
 
-        if isAnswer {
-            tellWatcherWhenItArrives()
-        } else if isInTalk {
-            rememberConversationWhenItArrives()
-        }
+        if isAnswer { tellWatcherWhenItArrives() }
         let request = isAnswer
             ? answerInTurn(parameters, attempt) ?? draftWatcher.withBackgroundTime { interactor.addConversationMessage(parameters: parameters) }
-            : interactor.createConversation(parameters: parameters)
+            : isInTalk ? createTalk(parameters) : interactor.createConversation(parameters: parameters)
 
         runningSend = (request, earlier)
         // From here the bubble of the message says how far it is.

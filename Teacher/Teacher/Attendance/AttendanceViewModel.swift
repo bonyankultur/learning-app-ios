@@ -90,7 +90,7 @@ final class AttendanceViewModel: ObservableObject {
     }
 
     func makeContacts(of pupil: CallHomePupil) -> EmergencyContactsViewModel {
-        EmergencyContactsViewModel(pupil: pupil, session: session, className: className, isOffline: isOffline)
+        EmergencyContactsViewModel(pupil: pupil, session: session, isOffline: isOffline)
     }
 
     /// The group only if there is a choice, and the day only if it is not today.

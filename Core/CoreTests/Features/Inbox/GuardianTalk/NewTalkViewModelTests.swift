@@ -196,6 +196,32 @@ final class NewTalkViewModelTests: CoreTestCase {
         XCTAssertEqual(interactor.sent.count, 1)
     }
 
+    /// With some settings of the school, Canvas says "created" and gives an empty list.
+    func test_send_whenTheServerNamesNoConversation_shouldTakeItAsNoClearAnswer() {
+        write()
+        send()
+        interactor.outcomes = [.notSent]
+
+        interactor.answer(nil)
+
+        XCTAssertEqual(ends, [])
+        XCTAssertEqual(testee.field.compose?.isShowingNoAnswerAlert, true)
+        XCTAssertEqual(testee.field.compose?.bodyText, testData.text)
+        XCTAssertEqual(interactor.sent.count, 1)
+    }
+
+    func test_send_whenTheServerNamesNoConversationAfterThePage_shouldKeepTheTextInTheListOfMessages() {
+        write()
+        send()
+        testee.goBack(from: page)
+
+        interactor.answer(nil)
+        drainMainQueue()
+
+        XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting])
+        XCTAssertEqual(store.drafts(of: currentSession).first?.content.text, testData.text)
+    }
+
     // MARK: - Back
 
     func test_goBack_whenNothingIsWritten_shouldLeaveNoDraft() {
@@ -240,6 +266,7 @@ final class NewTalkViewModelTests: CoreTestCase {
         XCTAssertEqual(store.drafts(of: currentSession).map(\.state), [.waiting])
 
         // WHEN
+        interactor.didAnswer?(.make(id: "99"), MessageParameters(subject: "", body: "", recipientIDs: [], bulkMessage: false))
         interactor.answer(nil)
         // THEN
         waitUntil(5, shouldFail: true) { store.drafts(of: currentSession).isEmpty }
@@ -256,12 +283,30 @@ final class NewTalkViewModelTests: CoreTestCase {
         // WHEN there is none
         XCTAssertTrue(makePage(conversationID: nil) is CoreHostingController<NewTalkView>)
 
-        // WHEN a message to this guardian is perhaps there
+        // WHEN there is a draft, and a conversation since then
         write()
+        testee.goBack(from: page)
+        // THEN its text goes there
+        XCTAssertTrue(makePage(conversationID: "1") is CoreHostingController<TalkView>)
+        // It is not gone before the field has it
+        XCTAssertEqual(store.drafts(of: currentSession).count, 1)
+
+        // WHEN a message to this guardian is perhaps there
+        openPage()
         send()
         testee.goBack(from: page)
         // THEN no empty field invites to write it again
         XCTAssertTrue(makePage(conversationID: nil) is CoreHostingController<ComposeMessageView>)
+    }
+
+    func test_makePage_whenTheDraftHasAFile_shouldOpenTheDraft() throws {
+        write()
+        testee.goBack(from: page)
+        var draft = try XCTUnwrap(store.drafts(of: currentSession).first)
+        draft.attachments = [.init(name: "some name.pdf", size: 42, mimeClass: nil, contentType: nil, id: "8", isFromCanvas: false)]
+        try store.save(draft, of: currentSession)
+
+        XCTAssertTrue(makePage(conversationID: "1") is CoreHostingController<NewTalkView>)
     }
 
     // MARK: - Private helpers
@@ -284,7 +329,7 @@ final class NewTalkViewModelTests: CoreTestCase {
             didSend: {}
         )
         testee = NewTalkViewModel(
-            talk: .init(guardian: guardian, name: testData.name, conversationID: nil),
+            talk: .init(guardian: guardian, name: testData.name, courseName: testData.courseName, conversationID: nil),
             draft: store.firstMessage(to: guardian, of: currentSession),
             field: field
         )
@@ -293,14 +338,14 @@ final class NewTalkViewModelTests: CoreTestCase {
 
     private func makePage(conversationID: String?) -> UIViewController {
         GuardianTalkAssembly.makePage(
-            .init(guardian: makeGuardian(), name: testData.name, conversationID: conversationID),
+            .init(guardian: makeGuardian(), name: testData.name, courseName: testData.courseName, conversationID: conversationID),
             env: environment,
             store: store
         )
     }
 
     private func makeGuardian(id: String? = nil, pupilID: String = "20", course: Context? = nil) -> GuardianOfPupil {
-        .init(id: id ?? testData.guardian, pupilID: pupilID, pupilName: "pupil 1", course: course ?? testData.course, courseName: testData.courseName)
+        .init(id: id ?? testData.guardian, contactName: testData.name, pupilID: pupilID, pupilName: "pupil 1", course: course ?? testData.course)
     }
 
     private func write() {

@@ -133,7 +133,6 @@ final class EmergencyContactsViewModel: ObservableObject {
     let pupil: CallHomePupil
 
     private let session: RollCallSession
-    private let className: String
     private let chat: GuardianChat
     private var asking: AnyCancellable?
     private weak var chatPage: UIViewController?
@@ -142,10 +141,9 @@ final class EmergencyContactsViewModel: ObservableObject {
     private var loadCount = 0
     private var isOpen = false
 
-    init(pupil: CallHomePupil, session: RollCallSession, className: String = "", chat: GuardianChat? = nil, isOffline: @escaping () -> Bool) {
+    init(pupil: CallHomePupil, session: RollCallSession, chat: GuardianChat? = nil, isOffline: @escaping () -> Bool) {
         self.pupil = pupil
         self.session = session
-        self.className = className
         self.chat = chat ?? GuardianChat(env: session.env)
         self.isOffline = isOffline
     }
@@ -179,7 +177,7 @@ final class EmergencyContactsViewModel: ObservableObject {
         guard isOpen, askedContact == nil, !isChatOpen, canWrite(to: contact), let id = contact.canvasUserID else { return }
         refusedContact = nil
         askedContact = contact
-        let guardian = GuardianOfPupil(id: id, pupilID: pupil.id, pupilName: pupil.name, course: session.context, courseName: className)
+        let guardian = GuardianOfPupil(id: id, contactName: contact.name, pupilID: pupil.id, pupilName: pupil.name, course: session.context)
         asking = chat.find(guardian).sink { [weak self] talk in
             guard let self, askedContact == contact else { return }
             askedContact = nil
@@ -192,6 +190,11 @@ final class EmergencyContactsViewModel: ObservableObject {
 
     static func refusalText(for contact: EmergencyContact) -> String {
         String(localized: "You cannot write to \(contact.firstName) right now.", bundle: .teacher)
+    }
+
+    /// Somebody can be hurt. Nothing may come over the numbers now.
+    func willCall() {
+        stopAsking()
     }
 
     private func stopAsking() {

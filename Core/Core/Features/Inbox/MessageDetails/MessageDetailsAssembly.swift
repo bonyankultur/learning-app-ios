@@ -37,15 +37,17 @@ public enum MessageDetailsAssembly {
         allowArchive: Bool,
         env: AppEnvironment
     ) -> UIViewController {
-        makeViewController(conversationID: conversationID, allowArchive: allowArchive, pupilOfContacts: nil, env: env)
+        makeViewController(conversationID: conversationID, allowArchive: allowArchive, openedFrom: nil, env: env)
     }
 
     /// - parameters:
-    ///   - pupilOfContacts: See `TalkViewModel`.
+    ///   - openedFrom: See `TalkViewModel`.
+    ///   - earlierText: See `TalkFieldViewModel`.
     static func makeViewController(
         conversationID: String,
         allowArchive: Bool,
-        pupilOfContacts: String?,
+        openedFrom: GuardianTalk?,
+        earlierText: TalkFieldViewModel.EarlierText? = nil,
         env: AppEnvironment
     ) -> UIViewController {
         let interactor = MessageDetailsInteractorLive(env: env, conversationID: conversationID)
@@ -63,7 +65,8 @@ public enum MessageDetailsAssembly {
             controller = CoreHostingController(MessageDetailsView(model: viewModel), env: env)
         case .talk:
             let model = makeTalk(details: viewModel, env: env)
-            model.pupilOfContacts = pupilOfContacts
+            model.openedFrom = openedFrom
+            model.field.earlierText = earlierText
             let talk = CoreHostingController(TalkView(model: model), env: env)
             talk.startWithoutRoomForKeyboard()
             controller = talk
