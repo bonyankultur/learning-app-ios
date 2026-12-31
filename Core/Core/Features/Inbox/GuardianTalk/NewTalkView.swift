@@ -23,6 +23,7 @@ import SwiftUI
 final class NewTalkViewModel: ObservableObject {
     let title: String
     let subtitle: String
+    let accountText: String?
     let field: TalkFieldViewModel
     var didEnd: (TalkFieldViewModel.NewTalkEnd) -> Void = { _ in }
     var opening: AnyCancellable?
@@ -32,10 +33,11 @@ final class NewTalkViewModel: ObservableObject {
     init(talk: GuardianTalk, draft: MessageDraft?, field: TalkFieldViewModel) {
         title = talk.name
         subtitle = GuardianOfPupil.text(ofPupil: talk.guardian.pupilName)
+        accountText = talk.accountText
         self.field = field
         field.openNewTalk(
             with: .init(id: talk.guardian.id, name: talk.name, part: .guardian, isOnlyTeacher: false),
-            options: ComposeMessageOptions(inNewTalkWith: talk.guardian, name: talk.name, draft: draft),
+            options: ComposeMessageOptions(inNewTalk: talk, draft: draft),
             didEnd: { [weak self] in self?.didEnd($0) }
         )
     }
@@ -70,7 +72,14 @@ struct NewTalkView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let compose = field.compose {
-                    TalkFieldView(field: field, compose: compose, receivers: field.receivers, canReplyAll: false, showsReceivers: false)
+                    TalkFieldView(
+                        field: field,
+                        compose: compose,
+                        receivers: field.receivers,
+                        canReplyAll: false,
+                        showsReceivers: false,
+                        accountText: model.accountText
+                    )
                 }
             }
             .background(Color.backgroundLightest)

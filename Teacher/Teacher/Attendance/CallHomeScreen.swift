@@ -135,7 +135,7 @@ private struct EmergencyContactsView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // If nobody answers.
-                    ReceptionView(phone: reception, isOnlyWay: false)
+                    ReceptionView(phone: reception, isOnlyWay: false, willCall: viewModel.willCall)
                     if dynamicTypeSize.isAccessibilitySize { savedLine }
                 }
                 .padding(20)
@@ -189,7 +189,10 @@ private struct EmergencyContactsView: View {
     @ViewBuilder
     private func ways(to contact: EmergencyContact, isFirst: Bool) -> some View {
         let call = caller.action(for: contact.phone).map { action in
-            CallButton(title: Text("Call \(contact.firstName)", bundle: .teacher), kind: isFirst ? .main : .pale, action: action)
+            CallButton(title: Text("Call \(contact.firstName)", bundle: .teacher), kind: isFirst ? .main : .pale) {
+                viewModel.willCall()
+                action()
+            }
         }
         if viewModel.canWrite(to: contact) {
             let write = WriteButton(name: contact.firstName, isAsking: viewModel.askedContact == contact) { viewModel.write(to: contact) }
@@ -274,13 +277,15 @@ private struct ReceptionView: View {
     let phone: PhoneNumber?
     /// See `PhoneCaller.way`.
     let isOnlyWay: Bool
+    let willCall: () -> Void
     /// Not used in the body: it draws the texts again when the text size changes.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let caller = PhoneCaller()
 
-    init(phone: PhoneNumber?, isOnlyWay: Bool = true) {
+    init(phone: PhoneNumber?, isOnlyWay: Bool = true, willCall: @escaping () -> Void = {}) {
         self.phone = phone
         self.isOnlyWay = isOnlyWay
+        self.willCall = willCall
     }
 
     var body: some View {
@@ -288,9 +293,11 @@ private struct ReceptionView: View {
         case .button:
             CallButton(
                 title: Text("Call Reception", bundle: .teacher),
-                kind: isOnlyWay ? .main : .quiet,
-                action: caller.action(for: phone) ?? {}
-            )
+                kind: isOnlyWay ? .main : .quiet
+            ) {
+                willCall()
+                caller.action(for: phone)?()
+            }
         case .number where !isOnlyWay:
             likeContact
         case .number, .words:

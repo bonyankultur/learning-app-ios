@@ -160,11 +160,11 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
         testee.write(to: second)
         testee.write(to: first)
         // THEN
-        XCTAssertEqual(askedGuardians, [makeGuardian(id: "31")])
+        XCTAssertEqual(askedGuardians, [makeGuardian("31")])
         XCTAssertEqual(testee.askedContact, second)
 
         // WHEN
-        let talk = GuardianTalk(guardian: makeGuardian(id: "31"), name: "some name", conversationID: nil)
+        let talk = GuardianTalk(guardian: makeGuardian("31"), name: "some name", courseName: "some class", conversationID: nil)
         answer.send(talk)
         testee.write(to: second)
         testee.write(to: first)
@@ -199,16 +199,29 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
         testee.write(to: first)
 
         testee.pageDidDisappear()
-        answer.send(GuardianTalk(guardian: makeGuardian(id: "30"), name: "some name", conversationID: nil))
+        answer.send(GuardianTalk(guardian: makeGuardian("30"), name: "some name", courseName: "some class", conversationID: nil))
 
         XCTAssertEqual(openedTalks, [])
         XCTAssertEqual(testee.state, .loading)
     }
 
+    func test_write_whenTheTeacherCallsBeforeTheAnswer_shouldOpenNothing() {
+        let (first, second) = showContactsWithAChat()
+        testee.write(to: first)
+
+        testee.willCall()
+        answer.send(GuardianTalk(guardian: makeGuardian("30"), name: "some name", courseName: "some class", conversationID: nil))
+
+        XCTAssertEqual(openedTalks, [])
+        XCTAssertEqual(testee.askedContact, nil)
+        XCTAssertEqual(testee.refusedContact, nil)
+        XCTAssertEqual(testee.state, .contacts([first, second]))
+    }
+
     func test_contacts_whileTheChatCoversThem_shouldNotBeAskedForAgain() {
         let (first, second) = showContactsWithAChat()
         testee.write(to: first)
-        answer.send(GuardianTalk(guardian: makeGuardian(id: "30"), name: "some name", conversationID: nil))
+        answer.send(GuardianTalk(guardian: makeGuardian("30"), name: "some name", courseName: "some class", conversationID: nil))
         api.mock(withData: request) { _ in
             XCTFail("The server would write down a second look")
             return (nil, nil, nil)
@@ -314,8 +327,8 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
         EmergencyContact(order: order, name: "name \(order)", relation: nil, mobile: nil, canvasUserID: id)
     }
 
-    private func makeGuardian(id: String) -> GuardianOfPupil {
-        .init(id: id, pupilID: "4711", pupilName: "first last", course: .course("42"), courseName: "some class")
+    private func makeGuardian(_ id: String) -> GuardianOfPupil {
+        .init(id: id, contactName: id == "30" ? "name 1" : "name 2", pupilID: "4711", pupilName: "first last", course: .course("42"))
     }
 
     /// Two guardians, and each has an account.
@@ -334,7 +347,7 @@ final class EmergencyContactsViewModelTests: TeacherTestCase {
             },
             isOpen: { [unowned self] _ in isChatOpen }
         )
-        testee = .init(pupil: .init(id: "4711", name: "first last"), session: session, className: "some class", chat: chat) { false }
+        testee = .init(pupil: .init(id: "4711", name: "first last"), session: session, chat: chat) { false }
         mock(Data("""
             {"emergency_contacts": [
                 {"order": 1, "name": "name 1", "canvas_user_id": "30"},

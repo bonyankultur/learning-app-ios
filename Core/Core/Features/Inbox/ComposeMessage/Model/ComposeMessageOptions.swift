@@ -206,16 +206,16 @@ extension ComposeMessageOptions {
     /// The first message to a guardian. Nobody can change who gets it, also not on the page of a letter that opens the draft later.
     ///
     /// The subject is the class and never the pupil: brothers and sisters share the conversation, and a subject can also stand in an e-mail.
-    convenience init(inNewTalkWith guardian: GuardianOfPupil, name: String, draft: MessageDraft? = nil) {
+    convenience init(inNewTalk talk: GuardianTalk, draft: MessageDraft? = nil) {
         if let draft {
             self.init(draft: draft)
         } else {
             self.init(
                 disabledFields: .init(contextDisabled: true, recipientsDisabled: true, subjectDisabled: true, individualDisabled: true),
                 fieldsContents: .init(
-                    selectedContext: RecipientContext(name: guardian.courseName, context: guardian.course),
-                    selectedRecipients: [Recipient(id: guardian.id, name: name, avatarURL: nil)],
-                    subjectText: guardian.courseName
+                    selectedContext: RecipientContext(name: talk.courseName, context: talk.guardian.course),
+                    selectedRecipients: [Recipient(id: talk.guardian.id, name: talk.name, avatarURL: nil)],
+                    subjectText: talk.courseName
                 ),
                 extras: .init(alwaysShowRecipients: true)
             )

@@ -419,6 +419,42 @@ final class TalkFieldViewModelTests: CoreTestCase {
         XCTAssertEqual(store.drafts(of: currentSession).count, 0)
     }
 
+    func test_earlierText_shouldMoveIntoTheEmptyField() {
+        var moveCount = 0
+        openPage(earlierText: .init(text: "some earlier text") { moveCount += 1 })
+
+        XCTAssertEqual(testee.compose?.bodyText, "some earlier text")
+        XCTAssertEqual(testee.hasContent, true)
+        XCTAssertEqual(moveCount, 1)
+        XCTAssertEqual(store.allDrafts(of: currentSession).map(\.content.text), ["some earlier text"])
+
+        // WHEN it goes out
+        send()
+        // THEN the next message begins empty
+        XCTAssertEqual(testee.compose?.bodyText, "")
+    }
+
+    func test_earlierText_whenTheConversationHasADraft_shouldStayWhereItIs() {
+        write()
+        testee.close()
+        var moveCount = 0
+
+        openPage(earlierText: .init(text: "some earlier text") { moveCount += 1 })
+
+        XCTAssertEqual(testee.compose?.bodyText, testData.text)
+        XCTAssertEqual(moveCount, 0)
+    }
+
+    func test_earlierText_whenThePhoneIsFull_shouldNotLoseItsDraft() throws {
+        try fillThePhone()
+        var moveCount = 0
+
+        openPage(earlierText: .init(text: "some earlier text") { moveCount += 1 })
+
+        XCTAssertEqual(testee.compose?.bodyText, "some earlier text")
+        XCTAssertEqual(moveCount, 0)
+    }
+
     func test_close_whenNothingIsWritten_shouldLeaveNoDraft() {
         receivers.chooseReplyAll()
         receivers.chooseReply()
@@ -473,7 +509,7 @@ final class TalkFieldViewModelTests: CoreTestCase {
         testee.send(line, from: page)
     }
 
-    private func openPage() {
+    private func openPage(earlierText: TalkFieldViewModel.EarlierText? = nil) {
         testee = nil
         receivers = TalkReceivers(myID: testData.me, reader: .teacher, interactor: families, isBusy: { false }, scheduler: .immediate)
         testee = TalkFieldViewModel(
@@ -482,6 +518,7 @@ final class TalkFieldViewModelTests: CoreTestCase {
             makeCompose: { [unowned self] in makeCompose($0) },
             didSend: { [unowned self] in didSendCount += 1 }
         )
+        testee.earlierText = earlierText
         update(conversation)
     }
 

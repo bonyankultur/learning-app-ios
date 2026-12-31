@@ -35,8 +35,10 @@ final class TalkViewModel: ObservableObject {
     var didArriveAtNewest: () -> Void = {}
     /// The page is on the screen again, for example after another tab.
     var didAppear: () -> Void = {}
-    /// Set if the page lies over the contacts of this pupil. It then has a button of its own to go back there.
-    var pupilOfContacts: String?
+    /// Set if the page lies over the contacts of a pupil. It then has a button of its own to go back there.
+    var openedFrom: GuardianTalk?
+    /// Not if somebody else has come into the conversation. The line above the field has the names then.
+    var accountText: String? { receivers.everybody.count == 1 ? openedFrom?.accountText : nil }
 
     // MARK: - Private
 
@@ -119,7 +121,7 @@ final class TalkViewModel: ObservableObject {
     var subtitle: String? {
         let others = receivers.everybody
         if familyCount != nil { return shortNames.first }
-        if let pupilOfContacts, others.count == 1 { return GuardianOfPupil.text(ofPupil: pupilOfContacts) }
+        if let openedFrom, others.count == 1 { return GuardianOfPupil.text(ofPupil: openedFrom.guardian.pupilName) }
         let role = others.count == 1 ? others[0].roleText : nil
         return [role, conversation?.contextNameWithClass?.nilIfEmpty].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
     }

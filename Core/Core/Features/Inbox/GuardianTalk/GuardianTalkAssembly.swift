@@ -35,10 +35,18 @@ public enum GuardianTalkAssembly {
     }
 
     static func makePage(_ talk: GuardianTalk, env: AppEnvironment, store: MessageDraftStore = MessageDraftStore()) -> UIViewController {
-        if let id = talk.conversationID { return makeTalk(id, of: talk, env: env) }
-
-        let draft = env.sessionOfNewPage.flatMap { store.firstMessage(to: talk.guardian, of: $0) }
-        if let draft, [.waiting, .maybeSent].contains(draft.state) {
+        let session = env.sessionOfNewPage
+        let draft = session.flatMap { store.firstMessage(to: talk.guardian, of: $0) }
+        let isPerhapsSent = draft.map { [.waiting, .maybeSent].contains($0.state) } ?? false
+        // The conversation shows if the message is there. Files cannot move into its field, so a draft with files opens as it is.
+        if let id = talk.conversationID, isPerhapsSent || draft?.attachments.isEmpty != false {
+            var earlierText: TalkFieldViewModel.EarlierText?
+            if let draft, let session, !isPerhapsSent {
+                earlierText = .init(text: draft.content.text) { store.remove(draft.id, of: session) }
+            }
+            return makeTalk(id, of: talk, earlierText: earlierText, env: env)
+        }
+        if let draft, isPerhapsSent {
             // It is perhaps there. An empty field would invite the teacher to write it a second time, and this page says what is known.
             return ComposeMessageAssembly.makeComposeMessageViewController(options: ComposeMessageOptions(draft: draft), env: env)
         }
@@ -76,7 +84,12 @@ public enum GuardianTalkAssembly {
         }
     }
 
-    private static func makeTalk(_ id: String, of talk: GuardianTalk, env: AppEnvironment) -> UIViewController {
-        MessageDetailsAssembly.makeViewController(conversationID: id, allowArchive: true, pupilOfContacts: talk.guardian.pupilName, env: env)
+    private static func makeTalk(
+        _ id: String,
+        of talk: GuardianTalk,
+        earlierText: TalkFieldViewModel.EarlierText? = nil,
+        env: AppEnvironment
+    ) -> UIViewController {
+        MessageDetailsAssembly.makeViewController(conversationID: id, allowArchive: true, openedFrom: talk, earlierText: earlierText, env: env)
     }
 }

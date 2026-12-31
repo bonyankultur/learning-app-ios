@@ -214,6 +214,8 @@ public struct GetConversationsRequest: APIRequestable {
     let perPage: Int?
     let scope: Scope?
     let filter: String?
+    /// Only conversations that fit both filters.
+    var secondFilter: String?
 
     public var query: [APIQueryItem] {
         var q: [APIQueryItem] = [
@@ -222,7 +224,8 @@ public struct GetConversationsRequest: APIRequestable {
             .optionalValue("scope", scope?.rawValue)
         ]
         if let filter = filter {
-            q.append( .array("filter", [ filter ]) )
+            q.append( .array("filter", [filter, secondFilter].compactMap { $0 }) )
+            if secondFilter != nil { q.append(.value("filter_mode", "and")) }
         }
         return q
     }

@@ -27,6 +27,7 @@ final class GuardianTalkInteractorTests: CoreTestCase {
         pupil: "20",
         course: Context.course("42"),
         name: "some name",
+        courseName: "some class",
         date1: Date.make(year: 2025, month: 9, day: 15),
         date2: Date.make(year: 2025, month: 9, day: 16)
     )
@@ -39,6 +40,7 @@ final class GuardianTalkInteractorTests: CoreTestCase {
         testee = .init(env: environment)
         mockGuardians([makeGuardian(testData.guardian, of: [testData.pupil])])
         mockLists()
+        mockCourse(name: testData.courseName)
     }
 
     override func tearDown() {
@@ -90,6 +92,39 @@ final class GuardianTalkInteractorTests: CoreTestCase {
         XCTAssertFirstValue(testee.talk(with: makeContact(id: currentSession.userID))) { XCTAssertEqual($0, nil) }
     }
 
+    // MARK: - Names
+
+    func test_courseName_whenTheTeacherHasAPrivateNameForTheClass_shouldBeTheRealOne() {
+        mockCourse(name: "some private name", originalName: testData.courseName)
+        assertTalk(name: testData.name, conversationID: nil)
+
+        mockCourse(name: testData.courseName, originalName: "")
+        assertTalk(name: testData.name, conversationID: nil)
+    }
+
+    func test_talk_whenNobodyKnowsTheNameOfTheClass_shouldBeNil() {
+        mockCourse(name: nil)
+        assertNoTalk()
+
+        api.mock(courseRequest, error: URLError(.timedOut))
+        assertNoTalk()
+    }
+
+    func test_accountText_shouldOnlySayThatTheFirstNamesDiffer() {
+        let text = { [unowned self] (contactName: String, name: String) in
+            GuardianTalk(
+                guardian: makeContact(id: testData.guardian, name: contactName),
+                name: name,
+                courseName: testData.courseName,
+                conversationID: nil
+            ).accountText
+        }
+
+        XCTAssertEqual(text("first last", "first other"), nil)
+        XCTAssertEqual(text("Élise last", "elise last"), nil)
+        XCTAssertEqual(text("first last", "second last"), "The account belongs to second last.")
+    }
+
     // MARK: - A conversation with exactly these two
 
     func test_conversation_withExactlyTheseTwo_shouldBeTheNewestInAllLists() {
@@ -129,6 +164,32 @@ final class GuardianTalkInteractorTests: CoreTestCase {
         assertTalk(name: testData.name, conversationID: nil)
     }
 
+    func test_conversation_whenTheTeacherIsAnAdministratorToo_shouldCount() {
+        // Canvas gives the school in place of the class
+        mockLists(inbox: [makeConversation("1", course: "account_1")])
+
+        assertTalk(name: testData.name, conversationID: "1")
+    }
+
+    func test_conversation_onALaterPage_shouldBeFound() {
+        let next = GetNextRequest<[APIConversation]>(path: "https://next.url")
+        let header = ["Link": "<https://next.url>; rel=\"next\""]
+        let response = HTTPURLResponse(url: .make(), statusCode: 200, httpVersion: nil, headerFields: header)
+        api.mock(listRequest(nil), value: [makeConversation("1", people: [testData.guardian, "31"])], response: response)
+
+        // WHEN
+        api.mock(next, value: [makeConversation("2")])
+        // THEN
+        assertTalk(name: testData.name, conversationID: "2")
+
+        // WHEN the later page does not come
+        mockLists(sent: [makeConversation("3")])
+        api.mock(listRequest(nil), value: [], response: response)
+        api.mock(next, error: URLError(.timedOut))
+        // THEN there can be a newer one in it
+        assertTalk(name: testData.name, conversationID: nil)
+    }
+
     func test_conversation_whenOneListIsMissing_shouldBeNil() {
         for scope in [nil, .sent, .archived] as [GetConversationsRequest.Scope?] {
             mockLists(inbox: [makeConversation("1")], sent: [makeConversation("1")], archived: [makeConversation("1")])
@@ -144,14 +205,24 @@ final class GuardianTalkInteractorTests: CoreTestCase {
         .init(userID: currentSession.userID, course: testData.course, pupilIDs: [testData.pupil])
     }
 
-    private func makeContact(id: String) -> GuardianOfPupil {
-        .init(id: id, pupilID: testData.pupil, pupilName: "some pupil", course: testData.course, courseName: "some class")
+    private var courseRequest: GetCourseRequest { .init(courseID: testData.course.id, include: []) }
+
+    private func mockCourse(name: String?, originalName: String? = nil) {
+        api.mock(courseRequest, value: .make(id: "42", name: name, original_name: originalName))
+    }
+
+    private func makeContact(id: String, name: String = "some name") -> GuardianOfPupil {
+        .init(id: id, contactName: name, pupilID: testData.pupil, pupilName: "some pupil", course: testData.course)
     }
 
     private func assertTalk(name: String, conversationID: String?, line: UInt = #line) {
         let guardian = makeContact(id: testData.guardian)
         XCTAssertFirstValue(testee.talk(with: guardian)) {
-            XCTAssertEqual($0, GuardianTalk(guardian: guardian, name: name, conversationID: conversationID), line: line)
+            XCTAssertEqual(
+                $0,
+                GuardianTalk(guardian: guardian, name: name, courseName: Self.testData.courseName, conversationID: conversationID),
+                line: line
+            )
         }
     }
 
@@ -176,7 +247,7 @@ final class GuardianTalkInteractorTests: CoreTestCase {
     }
 
     private func listRequest(_ scope: GetConversationsRequest.Scope?) -> GetConversationsRequest {
-        .init(include: [], perPage: 100, scope: scope, filter: "user_\(testData.guardian)")
+        .init(include: [], perPage: 100, scope: scope, filter: "course_42", secondFilter: "user_\(testData.guardian)")
     }
 
     private func mockLists(inbox: [APIConversation] = [], sent: [APIConversation] = [], archived: [APIConversation] = []) {
