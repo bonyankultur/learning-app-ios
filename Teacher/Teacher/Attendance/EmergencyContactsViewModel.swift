@@ -101,6 +101,22 @@ final class CallHomeWait: ObservableObject {
     }
 }
 
+/// The way to a conversation with a guardian.
+struct GuardianChat {
+    var find: (GuardianOfPupil) -> AnyPublisher<GuardianTalk?, Never>
+    /// - returns: The page, or nil if it could not open.
+    var open: (GuardianTalk) -> UIViewController?
+    var isOpen: (UIViewController) -> Bool = { $0.presentingViewController != nil }
+}
+
+extension GuardianChat {
+
+    init(env: AppEnvironment) {
+        find = { GuardianTalkInteractor(env: env).talk(with: $0) }
+        open = { GuardianTalkAssembly.show($0, env: env) }
+    }
+}
+
 /// The people to call for one pupil. They are asked for when the page opens, and forgotten when it closes.
 final class EmergencyContactsViewModel: ObservableObject {
     enum State: Equatable {
@@ -110,17 +126,27 @@ final class EmergencyContactsViewModel: ObservableObject {
     }
 
     @Published private(set) var state = State.loading
+    /// The app asks Canvas now if the teacher may write to this one.
+    @Published private(set) var askedContact: EmergencyContact?
+    /// The teacher wanted to write to this one, and it is not possible now.
+    @Published private(set) var refusedContact: EmergencyContact?
     let pupil: CallHomePupil
 
     private let session: RollCallSession
+    private let className: String
+    private let chat: GuardianChat
+    private var asking: AnyCancellable?
+    private weak var chatPage: UIViewController?
     private let isOffline: () -> Bool
     /// The page can be gone, or have asked again, before an answer comes.
     private var loadCount = 0
     private var isOpen = false
 
-    init(pupil: CallHomePupil, session: RollCallSession, isOffline: @escaping () -> Bool) {
+    init(pupil: CallHomePupil, session: RollCallSession, className: String = "", chat: GuardianChat? = nil, isOffline: @escaping () -> Bool) {
         self.pupil = pupil
         self.session = session
+        self.className = className
+        self.chat = chat ?? GuardianChat(env: session.env)
         self.isOffline = isOffline
     }
 
@@ -131,12 +157,53 @@ final class EmergencyContactsViewModel: ObservableObject {
     }
 
     func pageDidDisappear() {
+        // The teacher comes back to the same contacts. A new question would be written down as a second look.
+        guard !isChatOpen else { return }
         isOpen = false
+        stopAsking()
         loadCount += 1
         state = .loading
     }
 
+    // MARK: - Write
+
+    private var isChatOpen: Bool { chatPage.map(chat.isOpen) ?? false }
+
+    func canWrite(to contact: EmergencyContact) -> Bool {
+        guard let id = contact.canvasUserID, let person = session.env.currentSession else { return false }
+        return person.canWriteMessages && id != person.userID
+    }
+
+    /// Two fast taps open one page.
+    func write(to contact: EmergencyContact) {
+        guard isOpen, askedContact == nil, !isChatOpen, canWrite(to: contact), let id = contact.canvasUserID else { return }
+        refusedContact = nil
+        askedContact = contact
+        let guardian = GuardianOfPupil(id: id, pupilID: pupil.id, pupilName: pupil.name, course: session.context, courseName: className)
+        asking = chat.find(guardian).sink { [weak self] talk in
+            guard let self, askedContact == contact else { return }
+            askedContact = nil
+            chatPage = talk.flatMap(chat.open)
+            guard chatPage == nil else { return }
+            refusedContact = contact
+            UIAccessibility.announce(Self.refusalText(for: contact))
+        }
+    }
+
+    static func refusalText(for contact: EmergencyContact) -> String {
+        String(localized: "You cannot write to \(contact.firstName) right now.", bundle: .teacher)
+    }
+
+    private func stopAsking() {
+        asking = nil
+        askedContact = nil
+        refusedContact = nil
+    }
+
+    // MARK: - Load
+
     func load() {
+        stopAsking()
         state = .loading
         loadCount += 1
         let load = loadCount

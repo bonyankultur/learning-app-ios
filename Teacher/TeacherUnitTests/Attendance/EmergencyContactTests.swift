@@ -38,6 +38,23 @@ final class EmergencyContactTests: XCTestCase {
         XCTAssertEqual(makeContact(name: "first").firstName, "first")
     }
 
+    // MARK: - Account
+
+    func test_canvasUserID_shouldBeThereOnlyIfTheServerSaysIt() throws {
+        let ids = try ["\"30\"", "null", "30", "\"\"", "\"30,31\"", "\"course_42\"", "\"-30\"", "[\"30\"]"].map { value in
+            let data = Data("{\"order\": 1, \"name\": \"name 1\", \"mobile\": \"+46701740605\", \"canvas_user_id\": \(value)}".utf8)
+            let contact = try JSONDecoder().decode(EmergencyContact.self, from: data)
+            // The number to call is there in each case
+            XCTAssertEqual(contact.mobile, "+46701740605", value)
+            return contact.canvasUserID
+        }
+        XCTAssertEqual(ids, ["30", nil, nil, nil, nil, nil, nil, nil])
+
+        // WHEN the server is older
+        let data = Data("{\"order\": 2, \"name\": \"name 2\"}".utf8)
+        XCTAssertEqual(try JSONDecoder().decode(EmergencyContact.self, from: data), EmergencyContact(order: 2, name: "name 2", relation: nil, mobile: nil))
+    }
+
     // MARK: - Number
 
     func test_callURL_shouldBeThereOnlyForAPlusAndDigits() {
