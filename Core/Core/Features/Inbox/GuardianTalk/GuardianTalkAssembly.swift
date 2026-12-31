@@ -38,10 +38,10 @@ public enum GuardianTalkAssembly {
         let session = env.sessionOfNewPage
         let draft = session.flatMap { store.firstMessage(to: talk.guardian, of: $0) }
         let isPerhapsSent = draft.map { [.waiting, .maybeSent].contains($0.state) } ?? false
-        // The conversation shows if the message is there. Files cannot move into its field, so a draft with files opens as it is.
-        if let id = talk.conversationID, isPerhapsSent || draft?.attachments.isEmpty != false {
+        // Files cannot move into the field of a conversation, so a draft with files opens as it is.
+        if let id = talk.conversationID, !isPerhapsSent, draft?.attachments.isEmpty != false {
             var earlierText: TalkFieldViewModel.EarlierText?
-            if let draft, let session, !isPerhapsSent {
+            if let draft, let session {
                 earlierText = .init(text: draft.content.text) { store.remove(draft.id, of: session) }
             }
             return makeTalk(id, of: talk, earlierText: earlierText, env: env)

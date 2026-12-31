@@ -299,6 +299,14 @@ final class NewTalkViewModelTests: CoreTestCase {
         XCTAssertTrue(makePage(conversationID: nil) is CoreHostingController<ComposeMessageView>)
     }
 
+    func test_makePage_whenAMessageIsPerhapsThereAndAnOlderConversationToo_shouldOpenTheMessage() {
+        write()
+        send()
+        testee.goBack(from: page)
+
+        XCTAssertTrue(makePage(conversationID: "1") is CoreHostingController<ComposeMessageView>)
+    }
+
     func test_makePage_whenTheDraftHasAFile_shouldOpenTheDraft() throws {
         write()
         testee.goBack(from: page)

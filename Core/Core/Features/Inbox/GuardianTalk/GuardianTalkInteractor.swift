@@ -99,11 +99,14 @@ public struct GuardianTalkInteractor {
             return Just(nil).eraseToAnyPublisher()
         }
         return name(of: guardian, for: session)
-            .zip(courseName(of: guardian.course), conversationID(with: guardian, for: session))
+            .zip(courseName(of: guardian.course), conversations(with: guardian, for: session))
             .receive(on: DispatchQueue.main)
-            .map { [env] name, courseName, conversationID -> GuardianTalk? in
+            .map { [env] name, courseName, conversations -> GuardianTalk? in
                 guard let name, let courseName, env.currentSession == session else { return nil }
-                return GuardianTalk(guardian: guardian, name: name, courseName: courseName, conversationID: conversationID)
+                let newest = conversations
+                    .filter { $0.isInClass(of: guardian, named: courseName) }
+                    .max { $0.lastDate < $1.lastDate }
+                return GuardianTalk(guardian: guardian, name: name, courseName: courseName, conversationID: newest?.id.value)
             }
             .eraseToAnyPublisher()
     }
@@ -133,7 +136,7 @@ public struct GuardianTalkInteractor {
 
     /// Canvas never takes a person out of a conversation, and it names all of them, also those without an account today. So the IDs say for sure who
     /// can read it. If one of the lists is missing, there can be a newer one in it, and then a new conversation is the right answer.
-    private func conversationID(with guardian: GuardianOfPupil, for session: LoginSession) -> AnyPublisher<String?, Never> {
+    private func conversations(with guardian: GuardianOfPupil, for session: LoginSession) -> AnyPublisher<[APIConversation], Never> {
         let scopes: [GetConversationsRequest.Scope?] = [nil, .sent, .archived]
         let lists = scopes.map { scope in
             env.api
@@ -148,16 +151,10 @@ public struct GuardianTalkInteractor {
         }
         return Publishers.MergeMany(lists)
             .collect()
-            .map { lists -> String? in
-                lists
-                    .flatMap { $0 }
-                    .filter { $0.isOnly(with: guardian, for: session) }
-                    .max { $0.lastDate < $1.lastDate }?
-                    .id.value
-            }
-            .replaceError(with: nil)
+            .map { lists in lists.flatMap { $0 }.filter { $0.isOnly(with: guardian, for: session) } }
+            .replaceError(with: [])
             .timeout(longestSearch, scheduler: DispatchQueue.main)
-            .replaceEmpty(with: nil)
+            .replaceEmpty(with: [])
             .eraseToAnyPublisher()
     }
 }
@@ -170,12 +167,13 @@ private extension APIConversation {
     func isOnly(with guardian: GuardianOfPupil, for session: LoginSession) -> Bool {
         Set((audience ?? []).map(\.value)) == [guardian.id]
             && Set(participants.map(\.id.value)).subtracting([session.userID]) == [guardian.id]
-            && isInClass(of: guardian)
             && cannot_reply != true
     }
 
-    /// The list has only conversations of this class. If the teacher is an administrator too, Canvas gives the school here and not the class.
-    private func isInClass(of guardian: GuardianOfPupil) -> Bool {
-        context_code == guardian.course.canvasContextID || context_code?.hasPrefix("account_") == true
+    /// If the teacher is an administrator too, Canvas gives the school as the code, and only the name says the class. A message from the school has
+    /// the name of the school there.
+    func isInClass(of guardian: GuardianOfPupil, named courseName: String) -> Bool {
+        if context_code == guardian.course.canvasContextID { return true }
+        return context_code?.hasPrefix("account_") == true && context_name == courseName
     }
 }
