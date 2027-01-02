@@ -253,6 +253,24 @@ final class MessageDraftWatcherTests: CoreTestCase {
         }
     }
 
+    /// The open line says "something new" for the own message too, often before the send has its result.
+    func test_look_whileTheResultOfTheSendIsExpected_shouldNotAskTheServer() throws {
+        testee.start(env: environment)
+        let draft = makeAnswer(id: "1", secondsAgo: 0)
+        try store.save(draft, of: currentSession)
+        var promise: ((Result<URLResponse?, Error>) -> Void)?
+        _ = testee.sendInTurn(draft, in: "42", owner: currentSession) { Future { promise = $0 } }
+
+        testee.look()
+        XCTAssertEqual(askedTexts.count, 0)
+
+        // WHEN the send ends without a clear answer
+        promise?(.failure(URLError(.timedOut)))
+        testee.look()
+        // THEN
+        XCTAssertEqual(askedTexts.count, 1)
+    }
+
     // MARK: - One after the other
 
     func test_sendInTurn_shouldWaitForTheResultOfTheOneBefore() throws {

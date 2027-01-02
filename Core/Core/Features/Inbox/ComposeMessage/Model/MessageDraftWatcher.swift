@@ -44,6 +44,11 @@ public final class MessageDraftWatcher {
     private var timer: Timer?
     private var nextLookAt: Date?
     private var asked: [String: AnyCancellable] = [:]
+    /// The answers that are on their way to the server, by the draft, with their start.
+    private var running: [String: Date] = [:]
+    /// The result of a send comes soon, and it says more than a question. The open line says "something new" for an own message too, and the page
+    /// loads the conversation then.
+    private static let timeForResult: TimeInterval = 10
     private var followed = Set<AnyCancellable>()
     /// The own messages of a conversation that belong to a known attempt, with the start of that attempt.
     private var arrived: [String: [String: Date]] = [:]
@@ -92,7 +97,7 @@ public final class MessageDraftWatcher {
         planNextLook()
         guard let env, let session = env.currentSession, session == env.sessionOnScreen else { return }
 
-        for draft in store.drafts(of: session) where draft.isAsSent && asked[draft.id] == nil {
+        for draft in store.drafts(of: session) where draft.isAsSent && asked[draft.id] == nil && !isResultExpected(of: draft) {
             // Only the last send has the text of the draft. If an older text has arrived, the new one must stay.
             asked[draft.id] = ask(env, session, question(about: draft.attempts.suffix(1), of: draft.id, owner: session))
                 .receive(on: DispatchQueue.main)
@@ -107,6 +112,10 @@ public final class MessageDraftWatcher {
                     }
                 )
         }
+    }
+
+    private func isResultExpected(of draft: MessageDraft) -> Bool {
+        running[draft.id].map { (0..<Self.timeForResult).contains(Clock.now.timeIntervalSince($0)) } ?? false
     }
 
     // MARK: - One after the other
@@ -124,8 +133,12 @@ public final class MessageDraftWatcher {
         let hasResult = CurrentValueSubject<Bool, Never>(false)
         let before = lastTurns.updateValue(hasResult, forKey: key(conversationID, owner))
         let start = { [weak self] () -> Future<URLResponse?, Error> in
+            self?.running[draft.id] = Clock.now
             let answer = send()
-            self?.whenOver(answer) { _ in hasResult.send(true) }
+            self?.whenOver(answer) { _ in
+                hasResult.send(true)
+                performUIUpdate { self?.running[draft.id] = nil }
+            }
             return answer
         }
         guard let before, !before.value else { return withBackgroundTime(start) }

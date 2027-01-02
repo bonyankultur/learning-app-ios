@@ -29,6 +29,8 @@ final class AnswersOnTheirWay {
     private var conversationID: String?
     private var messages: [ConversationMessage] = []
     private var refreshing: AnyCancellable?
+    /// The answer of the send has the message, and it can reach the page a moment after the draft has gone. Then no load is needed.
+    private static let timeToArrive: TimeInterval = 0.3
     private var subscriptions = Set<AnyCancellable>()
 
     /// - parameters:
@@ -72,9 +74,13 @@ final class AnswersOnTheirWay {
 
     private func update() {
         let new = current
-        guard refreshing == nil, new != rows.value else { return }
-
         let missing = missingIDs(in: new)
+        if refreshing != nil {
+            guard missing.isEmpty else { return }
+            refreshing = nil
+        }
+        guard new != rows.value else { return }
+
         if missing.isEmpty { rows.send(new) } else { load(for: missing) }
     }
 
@@ -86,7 +92,9 @@ final class AnswersOnTheirWay {
     }
 
     private func load(for missing: Set<String>) {
-        refreshing = refresh()
+        refreshing = Just(())
+            .delay(for: .seconds(Self.timeToArrive), scheduler: DispatchQueue.main)
+            .flatMap { [refresh] in refresh() }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self else { return }
