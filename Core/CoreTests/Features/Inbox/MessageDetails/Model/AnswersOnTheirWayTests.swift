@@ -131,6 +131,20 @@ final class AnswersOnTheirWayTests: CoreTestCase {
         XCTAssertEqual(refreshes.count, 1)
     }
 
+    func test_rows_whenTheAnswerOfTheSendBringsTheMessage_shouldNotLoad() throws {
+        try save("1")
+        open()
+
+        store.remove("1", of: currentSession)
+        drainMainQueue()
+        XCTAssertEqual(testee.rows.value.map(\.id), ["1"])
+        messages.send([makeMessage()])
+
+        XCTAssertEqual(testee.rows.value, [])
+        waitUntil(1) { !refreshes.isEmpty }
+        XCTAssertEqual(refreshes.count, 0)
+    }
+
     func test_rows_whenAnotherAnswerArrivesDuringTheLoad_shouldLoadOnceMore() throws {
         try save("1", secondsAgo: 90)
         try save("2", secondsAgo: 60)
